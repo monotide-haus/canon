@@ -13,8 +13,8 @@
 
 use std::path::{Path, PathBuf};
 
-use canon_model::{paths, ChangeId};
-use chrono::{SecondsFormat, Utc};
+use canon_model::{paths, ChangeId, Review, SessionId};
+use chrono::{DateTime, SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +46,15 @@ impl Author {
             "actor `{}` in session `{}` wrote the brief at {} (digest {})",
             self.actor, self.session, self.at, self.digest
         )
+    }
+
+    /// Whether the record was made no later than `at`. One whose time does not read counts as made by then: who wrote the
+    /// brief is never told in the reviewer's favor.
+    pub fn written_by(&self, at: DateTime<Utc>) -> bool {
+        self.at
+            .parse::<DateTime<Utc>>()
+            .ok()
+            .is_none_or(|written| written <= at)
     }
 }
 
@@ -98,6 +107,16 @@ pub struct Records {
     pub read_error: Option<String>,
 }
 
+impl Records {
+    /// Why the file may have lost an author, which `canon briefs attribute` cannot repair; `None` when every line reads.
+    pub fn corrupt(&self) -> Option<AttributionIssue> {
+        self.read_error
+            .clone()
+            .map(AttributionIssue::ReadError)
+            .or_else(|| self.bad_line.map(AttributionIssue::BadLine))
+    }
+}
+
 /// Why a brief lacks a clean author record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AttributionIssue {
@@ -134,9 +153,13 @@ impl AttributionIssue {
     }
 }
 
-/// The records of `change`; empty only when the file is absent (`NotFound`).
+/// The records of `change`, beside the brief canon reads for it (a live change's before an archived one's); empty only when the
+/// file is absent (`NotFound`).
 pub fn read(repo: &Path, change: &ChangeId) -> Records {
-    match canon_store::eio::read_to_string(path(repo, change)) {
+    let file = crate::brief::canon_brief(repo, change)
+        .map_or_else(|| path(repo, change), |brief| brief.with_file_name(FILE));
+    let text = canon_store::eio::read_to_string(file);
+    match text {
         Ok(text) => {
             let mut records = Records::default();
             for (index, line) in text.lines().enumerate() {
@@ -166,27 +189,34 @@ pub fn check_attribution(
     text: &str,
 ) -> Option<AttributionIssue> {
     let records = read(repo, change);
-    if let Some(err) = records.read_error {
-        return Some(AttributionIssue::ReadError(err));
-    }
-    if let Some(line) = records.bad_line {
-        return Some(AttributionIssue::BadLine(line));
-    }
-    if !stands(&records.list, judge, text) {
-        return Some(AttributionIssue::Missing);
-    }
-    None
+    records
+        .corrupt()
+        .or_else(|| (!stands(&records.list, judge, text)).then_some(AttributionIssue::Missing))
 }
 
 /// The first record whose actor is one of `actors` or whose session is one of `sessions`.
 pub fn matching<'a>(
-    records: &'a [Author],
+    records: impl IntoIterator<Item = &'a Author>,
     actors: &[&str],
     sessions: &[&str],
 ) -> Option<&'a Author> {
-    records.iter().find(|record| {
+    records.into_iter().find(|record| {
         actors.contains(&record.actor.as_str()) || sessions.contains(&record.session.as_str())
     })
+}
+
+/// The first record that names who made `review`: its reviewer, the actor that recorded it, or that actor's session.
+pub fn of_reviewer<'a>(
+    records: impl IntoIterator<Item = &'a Author>,
+    review: &Review,
+) -> Option<&'a Author> {
+    let actor = &review.envelope.actor;
+    let session = actor.session_id.as_ref().map(SessionId::as_str);
+    matching(
+        records,
+        &[review.reviewer.as_str(), actor.agent_id.as_str()],
+        session.as_slice(),
+    )
 }
 
 /// Whether a record stands for the brief `text`: its author wrote the contract it has now. The newest is asked first,

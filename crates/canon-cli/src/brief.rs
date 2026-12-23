@@ -66,10 +66,10 @@
 //! The approval is read only from that canon `brief.md`. A change
 //! `canon changes create` wrote has its brief there already. A change
 //! imported from an external plan (a `superpowers` plan) gets its brief as
-//! a canon file too: a `brief.md` whose `Source: <path>` line points at
-//! the external document and which, once the human answers, holds the
-//! `Approved:` line. Canon never edits the external document; an
-//! `Approved:` line in it is not read.
+//! a canon file too: a `brief.md` whose `Source: <path>` line
+//! ([`contract::source_of`]) points at the external document and which, once
+//! the human answers, holds the `Approved:` line. Canon never edits the
+//! external document; an `Approved:` line in it is not read.
 //!
 //! # Enforced only where a brief exists
 //! The approval is enforced ([`BriefStatus::enforced`]) only when there
@@ -105,7 +105,6 @@ use std::path::{Path, PathBuf};
 use canon_gate::spec_coverage::{latest_scenario, latest_subjects, subject_change_ids};
 use canon_gate::GateContext;
 use canon_ingest::contract::{self, ContractChanges, Standing};
-use canon_ingest::markdown::field;
 use canon_model::{paths, ChangeId, ProjectId, ScenarioId, Subject, SubjectStatus, TaskId};
 use chrono::{DateTime, NaiveDate, Utc};
 use schemars::JsonSchema;
@@ -675,7 +674,7 @@ pub fn brief_of(
                 change: Some(change.as_str().to_string()),
                 brief: Some(rel(repo, &path)),
                 brief_exists: true,
-                source: field(&text, "Source:").map(str::to_string),
+                source: contract::source_of(&text),
                 relay: match head_record.as_ref() {
                     Some(h) => h.relay.clone(),
                     None => approval.as_deref().and_then(crate::relay::parse_marker),

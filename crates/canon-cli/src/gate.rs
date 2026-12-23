@@ -300,6 +300,7 @@ pub fn run_check(
 
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.
     crate::inventory::overlay_stale_index(&mut gate_context);
+    crate::brief_findings::attach(&mut gate_context);
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
     // exist (0.16 M6): fail closed, one violation per unrefreshable root.

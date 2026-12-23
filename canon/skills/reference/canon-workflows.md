@@ -52,7 +52,8 @@ that leads to it.
 ## Commands
 
 - `canon workflows check`: every problem with its file and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then each
-  version's lock state. Reads only.
+  version's lock state. A warning (`data.warnings`, `meta.warnings`) refuses nothing and leaves the exit status as it
+  is. Reads only.
 - `canon workflows lock`: lock the versions not yet locked.
 - `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends`.
 - `canon workflows status <change>`: the scale judgement, each step (done, skipped, not selected, pending, awaiting
@@ -110,6 +111,13 @@ inherits it unchanged, the message ends with `; or record it under <id>@<version
   default when `verify` is set) refuses a verification from the session or actor of that `done`; `independent: false`
   lets the doer verify.
 - `review` and `record` evidence is checked for its form (a ULID; a scenario id, finding id or event id), not looked up.
+- Separate branches cannot each hold a required step: canon asks for every step, so they would not be alternatives. A
+  step with two or more `next` splits into branches; a branch holds every step reached from one `next` without passing
+  the splitting step or an earlier step (one every path from the first step to it passes). A branch that holds a
+  terminal step is judged; one that cannot end is a loop. Two judged branches that share no step and each hold a step
+  that is not `skippable` fail `canon workflows check` and `canon workflows lock`: make a branch skippable, or join the
+  branches. Branches that join later are a parallel split and pass. A version locked as it stands is not refused: it is
+  used as before and `check` warns (`WORKFLOW_BRANCHES_REQUIRED`), so publish a new version file.
 - A scale judgement is the judge's answers: canon checks that they are complete and that the level is at least the one
   they force, not that they are true. A level's `steps` selects by step id in every workflow the change follows (an
   extending workflow's effective steps included), or every step of a workflow whose `labels` match a `labels`

@@ -116,6 +116,7 @@ use canon_ingest::contract::{self, ContractChanges, Layout};
 use canon_ingest::markdown::{fence_of, field};
 use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS};
 use canon_model::{paths, ChangeId, SubjectStatus};
+use canon_store::snapshot::Snapshot;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -3131,15 +3132,20 @@ fn change_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> bool {
         .contains(change)
 }
 
-/// The ledger of `repo`, loaded into `ledger` when first asked for; `None` when it cannot be read.
+/// The ledger of `repo`, loaded into `ledger` when first asked for, over `read` when a caller already walked a kind of
+/// it; `None` when it cannot be read.
 fn ledger_in<'a>(
     repo: &Path,
     ledger: &'a std::cell::OnceCell<Option<GateContext>>,
+    read: Option<Snapshot>,
 ) -> Option<&'a GateContext> {
     ledger
         .get_or_init(|| {
-            GateContext::load(
-                GateCtx::from_repo(repo),
+            let ctx = GateCtx::from_repo(repo);
+            let records = read.unwrap_or_else(|| Snapshot::new(&ctx.ledger_root));
+            GateContext::load_over(
+                ctx,
+                records,
                 &canon_policy::SchemaRegistry::load(),
                 chrono::Utc::now(),
             )
@@ -3275,7 +3281,8 @@ pub fn check_text(
     // The phase of a brief that carries an `Approved:` line needs the subjects: without a `held` ledger one is loaded for
     // it, once, and what follows is answered from the records it holds.
     let ledger = std::cell::OnceCell::new();
-    let loaded = held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger)));
+    let loaded =
+        held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger, None)));
     let phase = phase_of(loaded, &change, text);
     let flows = match (phase, loaded) {
         (Phase::Building, Some(ctx)) if !is_chore(text) => Some(
@@ -3285,12 +3292,16 @@ pub fn check_text(
         _ => None,
     };
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
-    // (`brief::approval_in`), never from a hand-added `Approved:` display line alone.
+    // (`brief::approval_in`), never from a hand-added `Approved:` display line alone. Without a ledger at hand they are
+    // read alone, and a draft that then has to be asked whether it shipped loads the ledger over that read.
+    let walked = std::cell::Cell::new(None);
     let read;
     let states: &[canon_model::ChangeState] = if let Some(ctx) = loaded {
         &ctx.change_states
     } else {
-        read = crate::change_state::local_states(repo);
+        let records = Snapshot::new(&GateCtx::from_repo(repo).ledger_root);
+        read = crate::change_state::states_in(&records);
+        walked.set(Some(records));
         &read
     };
     let approval = crate::brief::approval_in(repo, states, &change, text);
@@ -3304,7 +3315,7 @@ pub fn check_text(
         Some(approval),
         &|| {
             loaded
-                .or_else(|| ledger_in(repo, &ledger))
+                .or_else(|| ledger_in(repo, &ledger, walked.take()))
                 .is_some_and(|ctx| change_shipped(repo, ctx, &change))
         },
     );

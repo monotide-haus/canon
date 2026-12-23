@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "MigratePlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:02:47.551394385Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-migrate-truth",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:443b6248bde226136329f996f6069fc1e3a911bddc7f440b6d40176ee816fb6f",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-61-4-migrate-truth/brief.md Intent, F2, F4",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF0XTB4MWYW4SBSDBZT6ADP",
+  "reviewed_sha": "221048476bb5382736fd9f113728975c28fd7b05",
+  "reviewer": "MigratePlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Reviews made from 0.15 to 0.22 fall outside the wording. Intent defines 'old' as before 0.15 and F4 speaks of an 'unpinned old review', but these reviews are pinned (to evidence records); the gate gives them the same 'canon migrate rewrites it' message and migrate leaves the changed ones as they are, so their owner is sent to a command that does nothing. F4's acceptance also checks only unpinned ones. F2's list of reviews left not current omits them too. Smallest fix: F4 covers every review from before 0.23 (pinned to evidence records, or to nothing), and F2 says whether the list includes them.",
+  "worktree_dirty": false
+}

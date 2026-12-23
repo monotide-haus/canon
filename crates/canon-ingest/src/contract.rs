@@ -4,8 +4,9 @@
 //! The contract is the brief's kind and its contract sections: a feature's seven, for a chore also Category,
 //! Invariants and Checks, and every section the repository requires ([`required_sections`]), wherever it sits. A `##`
 //! heading that is none of these is text of the section above it. Outside are `## Materials`, the frontmatter, the
-//! title, canon's approval line and the one `Source:` line above the first section; anything else above the first
-//! section is bound as [`PREAMBLE`]. A brief with fewer than two known sections is bound [`WHOLE`], as written.
+//! title, canon's approval line and the one `Source:` line above the first section, in a paragraph of its own
+//! ([`source_of`]); anything else above the first section is bound as [`PREAMBLE`]. A brief with fewer than two known
+//! sections is bound [`WHOLE`], as written.
 //!
 //! Each section is compared after `normalise`: line endings, blank lines, wrapping and repeated spaces are gone,
 //! while list items, headings, table rows, quotes, nesting and code blocks remain. Sections are keyed by name, so
@@ -76,7 +77,7 @@ pub struct Layout {
     pub parts: Vec<Part>,
     /// The `# ` title, 0-based: outside the contract.
     pub title_line: Option<usize>,
-    /// The one `Source:` line above the first section: outside the contract.
+    /// The one `Source:` line above the first section ([`source_of`]): outside the contract.
     pub source_line: Option<usize>,
     /// canon's approval line ([`approval_line`]): outside the contract.
     pub approval_line: Option<usize>,
@@ -132,10 +133,7 @@ fn layout_of(text: &str, brief: &Brief, required: &[String]) -> Layout {
     layout.title_line = preamble
         .clone()
         .find(|&index| is_title(&brief.lines[index].text));
-    layout.source_line = field_lines(text, "Source:")
-        .map(|(index, _)| index)
-        .find(|&index| index >= body_start)
-        .filter(|&index| index < preamble.end);
+    layout.source_line = source(brief, text).map(|(index, _)| index);
     layout
 }
 
@@ -209,6 +207,43 @@ fn ends_in_digest(value: &str) -> bool {
         .strip_suffix(')')
         .and_then(|inner| inner.rsplit_once("(brief sha256:"))
         .is_some_and(|(_, hex)| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// The pointer to an external plan the brief `text` carries (0.17 D3): what its one `Source:` line says. That line sits
+/// above the first `##` heading, starts a paragraph and stands alone in it. Any other line that starts `Source:` is
+/// text of the brief: the contract binds it, and it makes no brief a pointer (0.62).
+pub fn source_of(text: &str) -> Option<String> {
+    let text = unix_endings(text);
+    source(&parse(&text), &text).map(|(_, value)| value.to_string())
+}
+
+/// The 0-based line of [`source_of`] and what it says; `text` has `\n` line endings and `brief` is its parse, whose
+/// lines are blank where a comment, a fence or the frontmatter stands.
+fn source<'t>(brief: &Brief, text: &'t str) -> Option<(usize, &'t str)> {
+    let body_start = brief.frontmatter.as_ref().map_or(0, |front| front.end_line);
+    // A blank line or a heading ends the paragraph on either side; a rule does only above, since below it would make
+    // the line a setext heading.
+    let ends_block = |line: &str| {
+        let (columns, text) = indented(line);
+        text.is_empty() || (columns <= 3 && is_heading(text))
+    };
+    let found = field_lines(text, "Source:")
+        .filter(|&(index, _)| index >= body_start)
+        .find(|&(index, _)| {
+            indented(&brief.lines[index].text).0 <= 3
+                && index.checked_sub(1).is_none_or(|above| {
+                    let above = &brief.lines[above].text;
+                    ends_block(above) || is_rule(above.trim())
+                })
+                && brief
+                    .lines
+                    .get(index + 1)
+                    .is_none_or(|below| ends_block(&below.text))
+        })?;
+    let above_sections = brief.lines[..found.0]
+        .iter()
+        .all(|line| h2_text(&line.text).is_none());
+    above_sections.then_some(found)
 }
 
 /// `text` without a byte-order mark and with `\n` line endings.
@@ -1010,6 +1045,21 @@ mod tests {
             "Source: request 1\nSource: request 2",
         );
         assert_eq!(named(&approved, &second), [PREAMBLE]);
+    }
+
+    #[test]
+    fn a_source_line_inside_a_paragraph_above_the_sections_is_contract_text() {
+        let wrapped = edit(
+            FEATURE,
+            "Source: request 1",
+            "The rows come from the\nSource: column.",
+        );
+        assert_eq!(source_of(FEATURE).as_deref(), Some("request 1"));
+        assert_eq!(source_of(&wrapped), None);
+        assert_eq!(
+            named(&wrapped, &edit(&wrapped, "column.", "header.")),
+            [PREAMBLE]
+        );
     }
 
     #[test]

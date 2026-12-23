@@ -263,3 +263,23 @@ fn status_and_the_gate_walk_each_kind_once() {
     let (_, made) = run(dir.path(), &["gate", "check"]);
     assert_eq!(over(&made, 1), [], "gate check: {made:?}");
 }
+
+/// A draft that cites code is judged on its approval records first and then on whether it shipped: both stand on one read.
+#[test]
+fn checking_a_draft_that_cites_code_walks_each_kind_once() {
+    let dir = repo();
+    let path = dir.path().join(".canon/changes/cart-share/brief.md");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        path,
+        text.replace("lose their cart", "lose the `cart_items` rows"),
+    )
+    .unwrap();
+    let (code, made) = run(dir.path(), &["briefs", "check", "cart-share"]);
+    assert_ne!(code, ExitCode::SUCCESS, "the citation blocks the draft");
+    assert_eq!(over(&made, 1), [], "{made:?}");
+    // The ship question was asked: it reads the subjects.
+    for kind in ["change_state", "subject"] {
+        assert_eq!(made.get(&format!("ledger/kind={kind}")), Some(&1), "{kind}");
+    }
+}

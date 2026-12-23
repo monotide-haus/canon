@@ -699,15 +699,29 @@ pub struct Met {
     pub concerns: Vec<String>,
 }
 
-/// The plan reviews of `change`, newest last ([`plan_order`]).
-fn plan_reviews<'a>(ctx: &'a GateContext, change: &ChangeId) -> Vec<&'a Review> {
-    let mut reviews: Vec<&Review> = ctx
-        .reviews
-        .iter()
+/// The plan reviews of `change` among `reviews`, newest last: by round, then by the time they were recorded. Which of
+/// them still stand for the brief is [`review_standing`]'s answer.
+pub(crate) fn plan_reviews<'a>(
+    reviews: impl IntoIterator<Item = &'a Review>,
+    change: &ChangeId,
+) -> Vec<&'a Review> {
+    let mut reviews: Vec<&Review> = reviews
+        .into_iter()
         .filter(|review| review.change_id.as_ref() == Some(change) && review.is_plan())
         .collect();
     reviews.sort_by_key(|review| plan_order(review));
     reviews
+}
+
+/// Whether the plan review `review` still stands for the brief `text` (0.62), and when not, what moved: what decides
+/// that it counts for a delegated approval, holds a round and settles a blocker of a brief review.
+pub(crate) fn review_standing(judge: &Judge, review: &Review, text: &str) -> BriefStanding {
+    review
+        .plan
+        .as_ref()
+        .map_or(BriefStanding::Unrecoverable, |plan| {
+            judge.standing(&plan.digest, review.brief_read.as_ref(), text)
+        })
 }
 
 /// The order of plan reviews: by round, then by the time they were recorded.
@@ -758,23 +772,39 @@ pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
     }
 }
 
-/// The round after which the open P0/P1 plan findings go to the owner: the policy's review round cap (`reviews.max_rounds`), else the
-/// team rule's 3.
-fn last_round(ctx: &GateContext) -> u32 {
-    match ctx.policy.reviews {
-        Some(canon_gate::ReviewsPolicy::Active { max_rounds }) => max_rounds,
-        _ => 3,
-    }
+/// The limit of the plan stage of `change` under the policy's review round cap ([`canon_gate::review_round_cap::Limit`]); `None` without one.
+fn plan_limit(ctx: &GateContext, change: &ChangeId) -> Option<canon_gate::review_round_cap::Limit> {
+    let Some(canon_gate::ReviewsPolicy::Active(cap)) = ctx.policy.reviews else {
+        return None;
+    };
+    let plan_ids =
+        canon_gate::review_round_cap::plan_review_ids(canon_gate::history::review_history(ctx));
+    Some(canon_gate::review_round_cap::limit_in(
+        ctx,
+        cap,
+        change,
+        canon_model::FindingStage::Plan,
+        &plan_ids,
+    ))
 }
 
-/// The `--round` of the next plan review of `change` as the hints print it, with `--escalation <ref>` when the round is past the
-/// policy's review round cap (0.61), and the sentence that says why (empty within the cap).
+/// The round after which the open P0/P1 plan findings of `change` go to the owner: the limit of its plan stage, else the team rule's 3.
+fn last_round(ctx: &GateContext, change: &ChangeId) -> u32 {
+    plan_limit(ctx, change).map_or(3, |limit| limit.round)
+}
+
+/// The `--round` of the next plan review of `change` as the hints print it ([`round_call`]).
 fn next_round_call(ctx: &GateContext, change: &ChangeId) -> (String, String) {
-    let round = next_round(ctx, change);
-    match ctx.policy.reviews {
-        Some(canon_gate::ReviewsPolicy::Active { max_rounds }) if round > max_rounds => (
+    round_call(ctx, change, next_round(ctx, change))
+}
+
+/// `--round <round>` as the hints print it, with `--escalation <ref>` when the round is past the limit of the plan stage of `change`
+/// (0.61), and the sentence that says why (empty within it).
+pub(crate) fn round_call(ctx: &GateContext, change: &ChangeId, round: u32) -> (String, String) {
+    match plan_limit(ctx, change) {
+        Some(limit) if round > limit.round => (
             format!("--round {round} --escalation <ref>"),
-            format!("; round {round} is past the policy's cap of {max_rounds} review rounds (reviews.max_rounds): the team rule sends the open P0/P1 findings to the human after round {max_rounds}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})", crate::round_cap::ESCALATION_SHAPES),
+            format!("; round {round} is past {}: the team rule sends the open P0/P1 findings to the human after round {}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})", limit.named(" review rounds"), limit.round, crate::round_cap::ESCALATION_SHAPES),
         ),
         _ => (format!("--round {round}"), String::new()),
     }
@@ -994,7 +1024,7 @@ pub fn check(
         };
         return Err(Unmet::new("SELF_APPROVAL", Some(field), format!("the approving {by} wrote the brief: {}; the author is a third party to the approval", record.describe())));
     }
-    let recorded = plan_reviews(ctx, change);
+    let recorded = plan_reviews(&ctx.reviews, change);
     let reviews: Vec<&Review> = recorded
         .iter()
         .copied()
@@ -1037,20 +1067,7 @@ pub fn check(
     {
         return Err(unmet("SAME_ACTOR", Some("/actor"), format!("the plan review, round {} by `{}`, is by the actor approving (`{actor}`); the reviewer must be another actor", plan.round, latest.reviewer)));
     }
-    let reviewer_session = latest
-        .envelope
-        .actor
-        .session_id
-        .as_ref()
-        .map(canon_model::SessionId::as_str);
-    if let Some(record) = crate::authors::matching(
-        &authors,
-        &[
-            latest.reviewer.as_str(),
-            latest.envelope.actor.agent_id.as_str(),
-        ],
-        reviewer_session.as_slice(),
-    ) {
+    if let Some(record) = crate::authors::of_reviewer(&authors, latest) {
         return Err(unmet("SELF_REVIEW", None, format!("the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief", review_id.as_deref().unwrap_or("(unrecorded)"), plan.round, latest.reviewer, record.describe())));
     }
     let open = open_blockers(ctx, change, &reviews);
@@ -1279,13 +1296,7 @@ impl BriefFacts {
 
     /// Whether the plan review `review` still stands for the brief, and when not, what moved.
     fn standing_of(&self, review: &Review) -> BriefStanding {
-        review
-            .plan
-            .as_ref()
-            .map_or(BriefStanding::Unrecoverable, |plan| {
-                self.judge
-                    .standing(&plan.digest, review.brief_read.as_ref(), &self.text)
-            })
+        review_standing(&self.judge, review, &self.text)
     }
 
     /// What a `NO_REVIEW` adds about the newest plan review: the sections changed since it read the brief.
@@ -1362,12 +1373,9 @@ pub(crate) fn held_touches(
     approving
         .iter()
         .rev()
-        .find_map(|review| {
-            let plan = review.plan.as_ref()?;
-            match judge.standing(&plan.digest, review.brief_read.as_ref(), text) {
-                BriefStanding::Stands { touches } => Some(touches),
-                _ => None,
-            }
+        .find_map(|review| match review_standing(judge, review, text) {
+            BriefStanding::Stands { touches } => Some(touches),
+            _ => None,
         })
         .map_or(Held::Nothing, Held::Read)
 }
@@ -1483,7 +1491,7 @@ pub fn steps(
         command: format!("canon briefs check {id}"),
         why: {
             let (round, cap) = next_round_call(ctx, change);
-            let last = last_round(ctx);
+            let last = last_round(ctx, change);
             // A revise still standing is one the brief's contract did not move since: its fix, if made, was outside it.
             let outside = if unmet.reason == "REVIEW_REVISE" {
                 "; after a revise over text outside the contract (Materials, a waive, other frontmatter) the verdict stands through the fix, so the reviewer closes the findings and records that next round"

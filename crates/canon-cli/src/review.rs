@@ -1012,6 +1012,23 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
     let actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), Some(&session));
     let plan_authority = crate::authority::for_policy(&repo);
+    let ask = crate::round_cap::Ask {
+        change: &checked.change,
+        stage: canon_model::FindingStage::Plan,
+        round: args.round,
+        cap,
+        escalation: args.escalation.as_deref(),
+        digest: Some(&digest),
+    };
+    let escalation = match crate::round_cap::escalation_to_store(
+        &ask,
+        &args.actor_id,
+        "REVIEW_ARGUMENT_INVALID",
+        |cap| crate::round_cap::RoundState::read(&gate_ctx.ledger_root, cap, false),
+    ) {
+        Ok(escalation) => escalation,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     let mut review = Review::for_plan(
         Envelope::current(RecordKind::Review, Utc::now(), actor)
             .with_authority(plan_authority)
@@ -1025,12 +1042,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             round: args.round,
             verdict: args.verdict,
             digest: digest.clone(),
-            escalation: crate::round_cap::stored_escalation(
-                cap,
-                args.round,
-                args.escalation.as_deref(),
-                &args.actor_id,
-            ),
+            escalation,
         },
     )
     .with_review_id(ReviewId::new());
@@ -1099,34 +1111,30 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     // stage is the plan reviews and the plan-stage findings together.
     let state = match cap {
         // No finding promote follows a plan review, so a staged finding that does not read refuses it.
-        Some(_) => match crate::round_cap::RoundState::read(ledger_root, false) {
+        Some(cap) => match crate::round_cap::RoundState::read(ledger_root, cap, false) {
             Ok(state) => Some(state),
             Err(error) => return error.emit(COMMAND, args.json),
         },
         None => None,
     };
-    // A review of the same contract recorded at this round, under another spelling of the digest, is this round's.
-    let held = cap.map(|_| {
-        round_digest(
-            ledger_root,
-            &judge,
-            &checked.change,
-            args.round,
-            &text,
-            &digest,
-        )
+    // The backward rule compares the digests as recorded. A review at this round that still stands for the brief holds it
+    // under another spelling (0.61's whole-file digest), so its round may be repeated (0.62).
+    let held = state.as_ref().and_then(|state| {
+        state
+            .plan_reviews_at(&checked.change, args.round)
+            .find(|review| {
+                matches!(
+                    crate::delegation::review_standing(&judge, review, &text),
+                    Standing::Stands { .. }
+                )
+            })
+            .and_then(|review| review.plan.as_ref())
     });
-    if let Err(error) = crate::round_cap::check(
-        &crate::round_cap::Ask {
-            change: &checked.change,
-            stage: canon_model::FindingStage::Plan,
-            round: args.round,
-            cap,
-            escalation: args.escalation.as_deref(),
-            digest: Some(held.as_deref().unwrap_or(&digest)),
-        },
-        state.as_ref(),
-    ) {
+    let ask = crate::round_cap::Ask {
+        digest: Some(held.map_or(digest.as_str(), |plan| plan.digest.as_str())),
+        ..ask
+    };
+    if let Err(error) = crate::round_cap::check(&ask, state.as_ref()) {
         return error.emit(COMMAND, args.json);
     }
     if let Err(error) = ensure_review_dir(ledger_root) {
@@ -1168,38 +1176,6 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         &report(entry, review_id),
     );
     0
-}
-
-/// The digest the round cap holds a plan review of `change` to (0.62): the one recorded by a review at `round` that
-/// still stands for the brief `text`, so a round reviewed under canon 0.61's whole-file digest of the same contract may
-/// be repeated; else `digest`, the brief's now.
-fn round_digest(
-    ledger_root: &Path,
-    judge: &Judge,
-    change: &ChangeId,
-    round: u32,
-    text: &str,
-    digest: &str,
-) -> String {
-    // The round state was read just before; a history that no longer reads leaves the cap the brief's own digest.
-    let Ok(history) = GitTier::new(ledger_root).read_history(RecordKind::Review) else {
-        return digest.to_string();
-    };
-    history
-        .records
-        .into_iter()
-        .filter_map(|raw| serde_json::from_value::<Review>(raw.0).ok())
-        .filter(|review| review.change_id.as_ref() == Some(change))
-        .find_map(|review| {
-            let plan = review.plan?;
-            let stands = plan.round == round
-                && matches!(
-                    judge.standing(&plan.digest, review.brief_read.as_ref(), text),
-                    Standing::Stands { .. }
-                );
-            stands.then_some(plan.digest)
-        })
-        .unwrap_or_else(|| digest.to_string())
 }
 
 /// The brief of the chore change `change` as it is now, for a change-level

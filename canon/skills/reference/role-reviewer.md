@@ -340,8 +340,9 @@ A review of code that is not committed yet is allowed: the record carries
 `codeTree` and `worktreeDirty: true`, and the commit made from that working
 tree has the same `codeTree`, so the review survives the commit; only its
 pins (above) make it stale, never the commit or the code tree. Reviews
-written before 0.23 do not count until `canon migrate` re-pins them (an
-advisory names it); that is the orchestrator's step, not yours.
+written before 0.23 do not count; `canon migrate` re-pins only those it can
+show are still current (the orchestrator's step), and the others need a new
+review (an advisory names them).
 
 Run `gate check` once, before `reviews scenario`: its `unreviewed-promotion`
 violations are the subjects and scenarios that need your review. Do not loop
@@ -465,6 +466,12 @@ Record every defect with `canon findings create --change add-login --review <rev
 | P2 | `should-fix` |
 | P3 | `note` |
 
+`--review` on a `blocker` says what settles it after the planner closes it `fixed`: a blocker that names this review and no
+scenario is about the brief's text, so a later approving brief review settles it with no new evidence. So a defect of the brief's
+text names the review and never a scenario. A defect of the code you find while reading a brief is another matter, since no brief
+review shows that code was fixed: record it without `--review`, or name each affected scenario with `--scenario`, and new evidence
+is asked for.
+
 `--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts while the brief's
 contract is the one you read: when the planner edits a decision section, record the next round (`--round 2`) on the new digest.
 A fix outside the contract (Materials, a waive, other frontmatter) leaves the digest as it was: close the findings and record
@@ -472,7 +479,7 @@ the next round on it. A digest that is not the brief's now is `RELAY_DIGEST_STAL
 after round 3 with P0 or P1 findings still open, the orchestrator stops and reports to the owner. With `reviews: { max_rounds: <n> }`
 (the starter policy of `canon init` sets 3) canon counts the rounds of each stage, plan reviews and plan-stage findings together:
 a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until the human decides and the round is recorded with
-`--escalation <guillotine#<n>|MEM-<id>|https://…>`, and a round lower than one already recorded is refused (`BACKWARD`). An
+`--escalation <GT-<number>|MEM-<id>|https://…>`, and a round lower than one already recorded is refused (`BACKWARD`). An
 `--escalation` on a round within the cap is refused (`ESCALATION_UNNEEDED`). A plan review is not a chore's sign-off (`reviews change`).
 
 ## Record
@@ -502,7 +509,9 @@ a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until
   again for those scenarios alone (`evidence add --scenario <id>`); the
   close inherits the list. A blocker naming no scenario asks for the whole
   suite again (`evidence add-all`), which on a big suite is
-  a long e2e run for a one-scenario fix, so name them. Your pinned review
+  a long e2e run for a one-scenario fix, so name them. The one exception is a
+  defect of a brief's text raised with `--review <brief review id>`: it names no
+  scenario, and a later approving brief review settles it. Your pinned review
   stays current when the new evidence says the same, otherwise look again.
 - Fixes you ask for return as a re-review of the same change. When new
   evidence changes a verdict or the checks and so stales your review, look

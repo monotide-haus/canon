@@ -40,7 +40,7 @@ use canon_model::records::{
 };
 use canon_model::{ChangeId, QuotedFrom, RoleId};
 use canon_store::atomic::{sync_dir, write_atomic};
-use canon_store::git::GitCall;
+use canon_store::git::{GitCall, GitError};
 use canon_store::partition::{content_digest, resolve_name};
 use canon_store::sqlite_tier::SqliteTier;
 use canon_store::storage::StorageConfig;
@@ -2042,7 +2042,7 @@ fn validate_relay_args(relay: &RelayArgs) -> Result<(), CliError> {
     if !quoted.is_well_formed() {
         return Err(refused(
             "INPUT_INVALID",
-            format!("malformed `--relay-ref` `{rref}` for `--relayed-via {via}`"),
+            format!("malformed `--relay-ref` `{rref}` for `--relayed-via {via}`: it is `GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>` or an `https://` URL"),
         )
         .reason("QUOTE_INVALID")
         .field("/relayRef"));
@@ -2154,8 +2154,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     let mut removals_set: BTreeSet<String> = BTreeSet::new();
     let mut summary_effects: Vec<Effect> = Vec::new();
     let mut input_sha256s: Vec<String> = Vec::new();
-    let mut output_digests: Vec<String> = Vec::new();
-    let mut history_copies: Vec<String> = Vec::new();
+    let mut history_copies: Vec<(String, String)> = Vec::new();
     let mut unavailable_retirement_digests: Vec<String> = Vec::new();
     let mut unmatched_relay_entries: Vec<String> = Vec::new();
     let mut local_only_retired_count: usize = 0;
@@ -2170,9 +2169,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     let mut planned_records: BTreeMap<String, (RecordKind, Value, String)> = BTreeMap::new();
     let mut fixity_checked_objects: Vec<PreservationObject> = Vec::new();
 
-    let mut record_upgrades = 0usize;
+    // The record files this run upgrades and the approval records it folds, for the migration event's counts.
+    let mut upgraded_rels: Vec<String> = Vec::new();
     let mut ssh_retirements = 0usize;
-    let mut brief_approvals_folded = 0usize;
+    let mut folded_rels: Vec<String> = Vec::new();
     let mut relay_files_removed = 0usize;
 
     // ------------------------------------------------------------------------
@@ -2300,7 +2300,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                     bytes,
                 } => {
                     writes_map.insert(history_rel.clone(), bytes);
-                    history_copies.push(format!("{history_rel} ({raw_sha})"));
+                    history_copies.push((history_rel, raw_sha));
                 }
                 SshRetireAction::LocalOnly {
                     local_rel,
@@ -2337,7 +2337,6 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         let new_rel = rel_slash(repo, &new_full);
 
         input_sha256s.push(format!("{rel}={raw_hash}"));
-        output_digests.push(format!("{new_rel}={new_digest}"));
         path_map.insert(rel.clone(), (new_rel.clone(), new_digest.clone()));
         if let Some(ok) = old_key {
             if let Some(od8) = old_digest8 {
@@ -2356,9 +2355,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         if new_rel != rel {
             removals_set.insert(rel.clone());
         }
+        upgraded_rels.push(new_rel.clone());
         planned_records.insert(new_rel, (kind, upgraded, new_digest));
-        record_upgrades += 1;
     }
+    let record_upgrades = upgraded_rels.len();
 
     if !fixity_failures.is_empty() {
         return Err(refused(
@@ -2404,7 +2404,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         if tracked {
             let hist_rel = format!("{}/{rel}", paths::HISTORY_057_DIR);
             writes_map.insert(hist_rel.clone(), raw_bytes);
-            history_copies.push(format!("{hist_rel} ({raw_hash})"));
+            history_copies.push((hist_rel, raw_hash));
         } else {
             let local_rel = format!("{}/{rel}", paths::LEARN_HISTORY_057_DIR);
             writes_map.insert(local_rel.clone(), raw_bytes);
@@ -2597,15 +2597,15 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
                     }
                     path_map.insert(old_path, (new_rel.clone(), dig.clone()));
                 } else {
-                    brief_approvals_folded += 1;
+                    folded_rels.push(new_rel.clone());
                 }
-                output_digests.push(format!("{new_rel}={dig}"));
                 planned_records.insert(new_rel, (RecordKind::ChangeState, val, dig.clone()));
                 prev_digest = Some(dig);
             }
             chained_changes.insert(change_id);
         }
     }
+    let brief_approvals_folded = folded_rels.len();
 
     // Step 3b: Chain `supersedes` for every change that has `change_state` records (e.g. deferred/
     // dropped/reopened or moved from `.canon/archive/kind=change_state/`) even without `Approved:`
@@ -2693,7 +2693,6 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             if let Some(od) = old_dig {
                 digest_map.insert(od, dig.clone());
             }
-            output_digests.push(format!("{new_rel}={dig}"));
             planned_records.insert(new_rel, (RecordKind::ChangeState, val, dig.clone()));
             prev_digest = Some(dig);
         }
@@ -2843,8 +2842,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         }
     }
 
-    // Materialize all modified/new records into `writes_map`
-    for (rel, (_kind, val, _dig)) in &planned_records {
+    // Materialize all modified/new records into `writes_map`. What this loop writes is what the run leaves on disk,
+    // so it is also where the migration event's output list comes from: each record written, at its final digest.
+    let mut written_records: Vec<(&str, &str)> = Vec::new();
+    for (rel, (_kind, val, dig)) in &planned_records {
         let on_disk = repo.join(rel);
         let bytes = pretty_json_bytes(val)?;
         let unchanged =
@@ -2852,6 +2853,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         if !unchanged {
             writes_map.insert(rel.clone(), bytes);
             removals_set.remove(rel);
+            written_records.push((rel, dig));
         }
     }
 
@@ -3013,6 +3015,16 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         let fixity_op_id = deterministic_ulid_from_seed(&format!("fixity:{plan_digest}"));
         let migration_op_id = deterministic_ulid_from_seed(&format!("migration:{plan_digest}"));
 
+        // The migration event lists and counts only what git keeps: an ignored file is migrated and left out.
+        let ignored = ignored_record_paths(
+            repo,
+            written_records
+                .iter()
+                .map(|(rel, _)| *rel)
+                .chain(history_copies.iter().map(|(rel, _)| rel.as_str())),
+        )?;
+        let kept = |rel: &str| !ignored.contains(final_rel(&path_map, rel));
+
         // Event 1: fixity check
         let fixity_actor = match RoleId::parse("system") {
             Ok(r) => Actor::new("canon-migrate", r),
@@ -3072,8 +3084,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             format!(
                 "migrated repository to format {}: {} record(s), {} brief approval(s), {} SSH retirement(s), {} SQLite row(s)",
                 paths::FORMAT_VERSION,
-                record_upgrades,
-                brief_approvals_folded,
+                upgraded_rels.iter().filter(|rel| kept(rel)).count(),
+                folded_rels.iter().filter(|rel| kept(rel)).count(),
                 ssh_retirements,
                 sqlite_upgrades
             ),
@@ -3097,7 +3109,16 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             });
         }
         input_sha256s.sort();
-        output_digests.sort();
+        let output_digests = written_records
+            .iter()
+            .filter(|(rel, _)| !ignored.contains(*rel))
+            .map(|(rel, dig)| format!("{rel}={dig}"))
+            .collect();
+        let mut history_copies: Vec<String> = history_copies
+            .into_iter()
+            .filter(|(rel, _)| !ignored.contains(rel))
+            .map(|(rel, raw_sha)| format!("{rel} ({raw_sha})"))
+            .collect();
         history_copies.sort();
         unavailable_retirement_digests.sort();
         unmatched_relay_entries.sort();
@@ -4497,6 +4518,17 @@ fn extract_filename_key(path: &Path) -> Option<String> {
         .then(|| key.to_string())
 }
 
+/// The path the record planned at `rel` ends the run at, after the renames that followed (Steps 3 and 4).
+fn final_rel<'a>(path_map: &'a BTreeMap<String, (String, String)>, mut rel: &'a str) -> &'a str {
+    for _ in 0..path_map.len() {
+        match path_map.get(rel) {
+            Some((next, _)) if next != rel => rel = next,
+            _ => break,
+        }
+    }
+    rel
+}
+
 // ============================================================================
 // Low-Level Deterministic & FS/Git Utilities
 // ============================================================================
@@ -4710,6 +4742,45 @@ fn is_git_ignored(repo: &Path, path: &Path) -> bool {
         .args(["check-ignore", "-q", "--", &rel])
         .run()
         .is_ok()
+}
+
+/// Of the repo-relative `rels`, those git ignores in the repository the records are committed to: the remote records
+/// copy in remote mode (the product repository ignores all of `.canon/` there), else the work tree. Outside git
+/// nothing is ignored.
+fn ignored_record_paths<'a>(
+    repo: &Path,
+    rels: impl Iterator<Item = &'a str>,
+) -> Result<BTreeSet<String>, CliError> {
+    let copy = remote_copy_root(repo);
+    if copy.is_none() && !in_git_work_tree(repo) {
+        return Ok(BTreeSet::new());
+    }
+    // A path in the copy starts below `.canon/`: the prefix comes off the question and goes back on the answer.
+    let prefix = if copy.is_some() { ".canon/" } else { "" };
+    let mut input = Vec::new();
+    for rel in rels {
+        input.extend_from_slice(rel.strip_prefix(prefix).unwrap_or(rel).as_bytes());
+        input.push(0);
+    }
+    let asked = GitCall::new(copy.as_deref().unwrap_or(repo))
+        .args(["check-ignore", "-z", "--stdin"])
+        .stdin(&input)
+        .tree_listing()
+        .run();
+    match asked {
+        Ok(out) => Ok(out
+            .stdout
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| format!("{prefix}{}", String::from_utf8_lossy(path)))
+            .collect()),
+        // Exit 1: git ignores none of them.
+        Err(GitError::Exit { code: Some(1), .. }) => Ok(BTreeSet::new()),
+        Err(e) => Err(refused(
+            "MIGRATION_INVALID",
+            format!("cannot ask git which migrated files it ignores: {e}"),
+        )),
+    }
 }
 
 fn git_tree_paths_under_canon(repo: &Path, commit: &str) -> BTreeSet<String> {

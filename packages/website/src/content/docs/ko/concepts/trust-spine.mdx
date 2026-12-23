@@ -42,7 +42,7 @@ description: canon gate가 태스크 완료를 자가 보고에서 증거 기반
 | `approval-envelope-malformed` | 저장된 DSSE 승인 봉투의 구조가 깨졌거나 `payloadType`이 틀림. |
 | `approval-signature-invalid` | 저장된 DSSE 승인 봉투가 Ed25519 서명, 서명자, 키, 의미, 연산 결속 검사 중 하나를 통과하지 못함. |
 | `finding-id-conflict` | 서로 다른 finding 둘 이상이 레저에서 같은 `(change, round, seq)` id를 가짐. |
-| `review-round-cap` | `reviews.max_rounds`가 설정된 경우, 열린 change(deferred·dropped가 아니고 출시되지 않은 것)의 한 단계, 즉 plan(plan 리뷰와 plan 단계 finding) 또는 code(code 단계 finding)에 상한을 넘는 리뷰 라운드가 있고 그 라운드나 그 뒤 라운드의 escalation 기록(`--escalation`)이 그것을 덮지 않음. change·단계·라운드마다 위반 하나이며 subject는 `<change>#plan.<round>` 또는 `<change>#code.<round>`입니다. 형식이 잘못된 `reviews:` 섹션이나 파싱되지 않는 `policy.yaml`은 subject `reviews`인 위반 하나이고, 읽을 수 없는 리뷰·finding 레코드(아카이브의 것은 항상, 레저의 것은 다른 검사가 지목하지 않을 때)는 그 레코드를 subject로 하는 위반 하나입니다. 출시 가드가 이를 거부하며, 상태 override로도 면제되지 않습니다. |
+| `review-round-cap` | `reviews.max_rounds`가 설정된 경우, 열린 change(deferred·dropped가 아니고 출시되지 않은 것)의 한 단계, 즉 plan(plan 리뷰와 plan 단계 finding) 또는 code(code 단계 finding)에 한도(상한, `reviews.since`가 있으면 그 전 라운드보다 하나 뒤까지)를 넘는 리뷰 라운드가 있고 그 라운드나 그 뒤 라운드의 escalation 기록(`--escalation`)이 그것을 덮지 않음. change·단계·라운드마다 위반 하나이며 subject는 `<change>#plan.<round>` 또는 `<change>#code.<round>`입니다. 형식이 잘못된 `reviews:` 섹션이나 파싱되지 않는 `policy.yaml`은 subject `reviews`인 위반 하나이고, 읽을 수 없는 리뷰·finding 레코드(아카이브의 것은 항상, 레저의 것은 다른 검사가 지목하지 않을 때)는 그 레코드를 subject로 하는 위반 하나입니다. 출시 가드가 이를 거부하며, 상태 override로도 면제되지 않습니다. |
 
 ## 스펙 커버리지: 해야 할 일 목록
 
@@ -136,11 +136,14 @@ subject가 `require_review.scope`에 있는 모든 시나리오(`spec_coverage.s
 또는 둘 다를 명시한 `unreviewed-promotion`이 됩니다. `signed` 리뷰만 인정되며,
 `--review-outcome indeterminate`나 `unavailable`로 기록된 리뷰어 실행은 공백이고,
 리뷰어별 최신 리뷰가 이깁니다. 0.23 이전에 쓴 리뷰는 증거 레코드 파일(0.15 이전에는 리뷰한 커밋만)을 고정하고
-있어서, `canon migrate`가 증거가 지금 말하는 내용으로 다시 쓰기 전까지는 인정되지
-않습니다. migrate는 당시 유효했던 리뷰는 유지하고 낡은 리뷰는 낡은 채로 둡니다.
-`gate check`는 아직 리뷰를 기다리는 시나리오 수를 알리는 advisory 한 줄을
-출력합니다. CI에서는 `canon migrate`를 실행하는 job의 체크아웃을 전체
-히스토리(`actions/checkout`의 `fetch-depth: 0`)로 받으세요. 옵션 없이 실행하면
+있어서 인정되지 않습니다. `canon migrate`는 아직 유효하다고 확인할 수 있는 리뷰만 증거가 지금 말하는
+내용으로 다시 쓰고, 나머지는 이유(시나리오 변경, 더 새로운 증거, 확인 불가)와 함께 나열합니다. 그 시나리오는
+새 리뷰가 필요합니다. `gate check`는 아직 리뷰를 기다리는 시나리오 수를 알리는 advisory 한 줄을
+출력합니다. 리뷰를 판정할 히스토리가 없는 클론(shallow, 브랜치 하나, 필터)은 아무것도 쓰지 않고 거절하며
+히스토리를 채우는 fetch 명령을 알려 줍니다. CI에서는 `canon migrate`를 실행하는 job의 체크아웃을 전체
+히스토리(`actions/checkout`의 `fetch-depth: 0`)로 받으세요. 원격이 없거나 원격도 shallow 또는 partial이면
+`.git`을 체크아웃 밖으로 옮기고 `canon migrate`를 실행해 그 계획을 적용한 뒤 `.git`을 되돌리세요. 그 리뷰는
+확인하지 못한 채 남으므로 새 리뷰가 필요합니다. 옵션 없이 실행하면
 미리보기와 `planDigest`만 출력하고, `--commit --plan-digest`가 그 계획을 그대로
 적용합니다. 0.28의 `migrate`는 리뷰 pin 외에도 0.27 설치의 훅 명령과 canon
 스크립트를 0.28 철자로 고치고 전체 스킬 프로젝션을 스텁으로 교체합니다.
@@ -163,6 +166,12 @@ open-blocker c-demo#1.1 — open blocker finding by `reviewer-2` on change `c-de
 
 `c-demo#1.1`을 닫으려면 `canon findings close c-demo_1_1 --disposition fixed --resolution-rev <rev>`를 실행하세요.
 
+`fixed`로 닫은 blocker는 이름을 적은 시나리오에 새 증거가 생길 때까지 계속
+보고됩니다. 시나리오를 적지 않았으면 증거가 있는 시나리오 전부가 대상입니다.
+brief 리뷰에서 나온 blocker(`--review`가 `canon reviews brief` 기록을 가리킴)이고
+시나리오를 적지 않았으면, 지금 brief의 contract를 작성자가 아닌 리뷰어가 뒤
+라운드에서 승인해도 해소됩니다.
+
 `should-fix`와 `note` finding은 절대 차단하지 않습니다.
 
 ### 리뷰 라운드 상한
@@ -174,9 +183,15 @@ brief`)와 plan 단계 finding을 함께 세고, code 단계는 code 단계 find
 라운드(`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`)와 이미 기록된 라운드보다
 낮은 라운드(`BACKWARD`)를 거부합니다. 상한을 넘으면 열린 P0/P1 finding은
 사람에게 올라가고, 다음 라운드는 그 결정을 가리키는 `--escalation <ref>`
-(`guillotine#<digits>`, `MEM-<id>`, `https://` URL)와 함께 기록합니다.
+(`GT-<number>`, `MEM-<id>`, `https://` URL)와 함께 기록합니다.
 상한 안의 라운드에 붙인 escalation은 거부됩니다(`ESCALATION_UNNEEDED`).
 `reviews:`가 없으면 라운드 상한도 없습니다.
+
+`reviews.since`는 상한의 시작 시각입니다. 이미 라운드를 기록해 온 저장소가
+상한을 켤 때 씁니다. 날짜(그날 00:00 UTC)나 RFC 3339 시각을 받으며, 지금보다
+뒤일 수 없습니다. 그 시각부터 기록한 라운드만 상한을 어길 수 있습니다. 단계의
+한도는 `max_rounds`와 시작 전 가장 높은 라운드에 1을 더한 값 중 큰 쪽입니다.
+상한이 3이면 5라운드까지 간 단계는 6라운드에서 끝납니다.
 
 `canon gate check`는 escalation 기록이 덮지 않은 상한 초과 라운드마다
 `review-round-cap`을 보고하며, subject는 `<change>#plan.<round>` 또는

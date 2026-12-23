@@ -31,7 +31,8 @@ escalation to the human. The team rule is three rounds per stage, then the open 
 
 ```yaml
 reviews:
-  max_rounds: 3   # an integer of at least 1; the one key of the section
+  max_rounds: 3        # an integer of at least 1; required
+  since: 2026-12-22    # optional (0.61.5): the cap's start time
 ```
 
 - Rounds count per change and per stage. The plan stage is the change's plan reviews (`canon reviews brief --round`)
@@ -43,16 +44,25 @@ reviews:
   `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
   may always repeat it. Nothing is written.
 - `--escalation <ref>` lets an over-cap round through and is stored with the actor (`plan.escalation` on the plan
-  review, `escalation` on the finding; `canon findings close` keeps it). `ref` is one line: `guillotine#<digits>`,
-  `MEM-<id>` or an `https://` URL; canon stores the claim and does not judge what it points at. Any other shape is
+  review, `escalation` on the finding; `canon findings close` keeps it). `ref` is one line: the decision ticket
+  `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (the `guillotine#<digits>` of an older
+  record is still read); canon stores the claim and does not judge what it points at. Any other shape is
   `ESCALATION_SHAPE`; an escalation for a round within the cap, or without a cap, is `ESCALATION_UNNEEDED`. A backward
   round is never lifted.
 - `canon gate check` reports `review-round-cap` for each over-cap round of an open change (not deferred, dropped or
   shipped) that no escalated record at that round or later covers, subject `<change>#plan.<round>` or
   `<change>#code.<round>`. `canon subjects move --to shipped` refuses it (`SUBJECT_INVALID`, reason `REVIEW_ROUND_CAP`),
   and a status override does not waive it.
-- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, an unknown
-  key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
+- `since` gives the cap a start time, for a repository that sets a cap after it has recorded rounds. It takes a date (00:00
+  UTC of that day) or an RFC 3339 time with `Z` or an offset. Only a round recorded at or after it can break the cap.
+  The limit of a stage is then the larger of `max_rounds` and one past the highest round recorded before the start: with a
+  cap of 3, a stage at round 2 ends at 3, one at 3 ends at 4 and one at 5 ends at 6. The write commands, the gate and the
+  delegation hints all use that limit, and each refusal says how it was reached. A round's time is when its record was
+  first written, as its writer recorded it; closing a finding does not move it. Moving `since` later gives every stage a
+  new last round, and like every policy edit it needs the human's approval again. `canon init` does not write it. A canon
+  before 0.61.5 reads the key as a malformed section.
+- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, a `since`
+  that names no time or a time later than now, an unknown key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
   they do for a `policy.yaml` that does not parse.
 - Without the section nothing is capped and no round is checked. The write commands read the working-tree policy
   whatever its approval state.
@@ -227,7 +237,7 @@ loop). `canon briefs approve` records both in one call. `canon policy
 approve` is a human's decision: with a role declared (`--as` or `CANON_ROLE`)
 it is refused with `ACTOR_DENIED` (exit 2, not retryable) unless it records the
 answer the human gave in the conversation: show them `.canon/policy.yaml`, ask,
-and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--relay-ref <source>`, `--actor`,
+and on an explicit approval run it (the steps are in `canon skills get role-planner`) with `--relayed-via <tool>`, `--relay-ref <source>` (`GT-<number>` when the answer was given on a decision ticket), `--actor`,
 `--approver` and `--note` (their name and words); the file then carries `on_behalf_of` and `quoted_from` (plus `relay`
 with role, actor, tool). The human may run it themselves, for a policy-only change
 or after the brief answer, supplying `--approver` and `--note`. It

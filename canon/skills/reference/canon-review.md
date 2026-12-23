@@ -102,6 +102,7 @@ closed each closed finding and under which role (`closedBy`, `closedRole`).
 about. After a `fixed` close, fresh evidence for those scenarios alone
 re-verifies the fix; a finding naming none asks every evidenced scenario of
 the subject, as before. `findings close` copies the list.
+The one exception is a blocker of a brief review: see `open-blocker` below.
 
 Both stage a candidate. Under `write: { promote: auto }` (what
 `canon init` writes) the same run promotes it and the success line names
@@ -415,7 +416,7 @@ The scenario is reviewed when at least one of those latest reviews:
 2. still matches its pins — the scenario record's current
    `scenario_digest` (or `source_digest` for a file pin), and the verdict and
    checks of its latest evidence per role — when it has pins; reviews
-   written before 0.23 count only after `canon migrate` (below);
+   written before 0.23 do not count unless `canon migrate` rewrote them (below);
 3. passes `distinct_actor`, when that is on.
 
 ### Reviews written before 0.23 pinning
@@ -423,15 +424,15 @@ The scenario is reviewed when at least one of those latest reviews:
 A review written before 0.23 pins something the gate no longer compares: a
 0.15–0.22 review pins evidence record files, and a review written before
 0.15 has no pins, only `pin`, the commit it reviewed. Such a review does not
-count until `canon migrate` rewrites it to what the evidence says (see
-`canon-gate`). A review that was current under the rule it was written under
-becomes a current review; one that was stale stays stale, and its scenario
-needs a new `canon reviews scenario`, which pins what it saw and replaces the
-reviewer's earlier one. The gate, `canon status` and `canon subjects move`
-print one advisory naming how many scenarios are waiting for `canon
-migrate`. In CI, check out full history (`fetch-depth: 0`) for the job that
-runs `canon migrate`, or a pre-0.15 review whose commit is missing is pinned
-as the scenario stands instead of being checked.
+count. `canon migrate` rewrites it to what the evidence says only if it can
+show it is still current (see `canon-gate`); it leaves every other one as it
+is and lists it, and that scenario needs a new `canon reviews scenario`, which
+pins what it saw and replaces the same reviewer's earlier one. The gate,
+`canon status` and `canon subjects move` print one advisory naming how many
+scenarios are waiting. `canon migrate` refuses a clone that lacks the history
+a pre-0.15 review is judged against (shallow, one branch, or filtered) and
+names the command that completes it; in CI, check out full history
+(`fetch-depth: 0`) for the job that runs it.
 
 ### `unreviewed-promotion`
 
@@ -483,6 +484,18 @@ subject's `change_ids` (`canon subjects adopt`). The subject string is
 ```
 open-blocker c-demo#1.1 — open blocker finding by `reviewer-2` on change `c-demo` (subject `demo-subject`): unbounded subprocess wait; fix it and `canon findings close <change>_<n>_<n> --disposition fixed`, or have a reviewer close it as rejected or deferred
 ```
+
+A blocker closed `fixed` stays reported until newer evidence covers the
+scenarios it names, or every evidenced one when it names none. A blocker
+that a brief review raised (`--review` names a `canon reviews brief` record
+of the same change) and that names no scenario is settled by new evidence or
+by a brief review: the latest one that stands for the brief as it is now (its
+contract is the one that review read), with `--verdict approve`, of a later
+round than the finding and the review that raised it, by a reviewer and a
+session that wrote no version of the brief. Until then the violation names
+`canon reviews brief` and the round to record. Before the change ships, an edit
+of a contract section or a later `revise` brings the report back, and an edit
+outside the contract does not; after it ships, neither does.
 
 Findings on changes no in-scope subject has adopted do not block.
 

@@ -1381,6 +1381,7 @@ pub fn run_move(
             Ok(mut ctx) => {
                 // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
                 crate::inventory::overlay_stale_index(&mut ctx);
+                crate::brief_findings::attach(&mut ctx);
                 Some(ctx)
             }
             Err(e) => {
@@ -1500,6 +1501,11 @@ pub fn run_move(
     };
     approve_call = approve_call.or_else(|| brief_gap.as_ref().and_then(|gap| gap.call.clone()));
     let review_gaps = !waivable.is_empty();
+    // Whether a scenario lacks its review or a blocker is still open: a blocker closed `fixed` names its own step.
+    let unreviewed = waivable.iter().any(|v| {
+        !canon_gate::review_gate::is_reverify(v)
+            && canon_gate::review_gate::brief_review_step(v).is_none()
+    });
     waivable.extend(brief_gap.iter().map(|gap| gap.violation.clone()));
 
     if !blocking.is_empty() {
@@ -1512,6 +1518,9 @@ pub fn run_move(
         )
         .into_iter()
         .collect();
+        hints.extend(crate::reverify::brief_review_hints(
+            blocking.iter().chain(&waivable),
+        ));
         if let Some(ctx) = &gate_context {
             let divergent = divergent_cells(ctx, subject_id, &blocking);
             if !divergent.is_empty() {
@@ -1546,9 +1555,10 @@ pub fn run_move(
     if !waivable.is_empty() {
         let Some(reason) = override_reason else {
             let mut fixes: Vec<String> = Vec::new();
-            if review_gaps && !waivable.iter().all(canon_gate::review_gate::is_reverify) {
+            if unreviewed {
                 fixes.push("record an independent review (`canon reviews scenario`) and close blocker findings".to_string());
             }
+            fixes.extend(crate::reverify::brief_review_hints(&waivable));
             if brief_gap.is_some() {
                 fixes.push(match &approve_call {
                     Some(call) => format!("get the human's answer to the briefs; {call}"),

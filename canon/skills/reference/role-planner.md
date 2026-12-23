@@ -371,8 +371,8 @@ ids); the human step comes after it. A policy that no longer matches its approva
    policy goes to the questions: never decide it yourself. A change that
    comes from an external plan the human
    prepared (a superpowers plan document read through `plans.sources`) gets a
-   `brief.md` whose `Source: <path>` line points at the plan; canon never
-   edits the plan.
+   `brief.md` whose `Source: <path>` line, in a paragraph of its own above the
+   first section, points at the plan; canon never edits the plan.
 3. **Check it.** `briefs check` (read-only) lists findings: fix every blocker
    (structure, code citations) before you stop. Four optional refinement passes, each
    standing alone and none needing another first; the text of each is

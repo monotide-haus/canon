@@ -32,6 +32,7 @@ use chrono::{DateTime, Utc};
 
 use crate::derived::Derived;
 use crate::policy::PolicyResolution;
+use crate::review_gate::JudgeBriefReview;
 use crate::Violation;
 
 /// Rebindable roots every S5 wave-2 check reads through — the direct
@@ -105,6 +106,10 @@ pub struct GateContext {
     /// file declares it any more) is absent, every generation of it
     /// ([`without_removed`]).
     pub scenarios: Vec<Scenario>,
+    /// How a blocker of a brief review closed `fixed` is judged ([`crate::review_gate::FixedBlocker::waits`]): the brief, its
+    /// author records and the change's ship history are read by canon-cli, which sets this after [`GateContext::load`].
+    /// `None` (a context nobody set it on) keeps the evidence rule for every blocker, the stricter one.
+    pub judge_brief_review: Option<JudgeBriefReview>,
     /// The `(project_id, scenario_id)` of every scenario whose latest generation is a tombstone: the keys
     /// [`without_removed`] dropped from [`GateContext::scenarios`], kept so a reader can tell "a scenario
     /// a feature file used to declare" from "nothing is known about it", including when the corpus is empty
@@ -209,9 +214,20 @@ impl GateContext {
         registry: &SchemaRegistry,
         now: DateTime<Utc>,
     ) -> Result<Self, GateContextError> {
+        let records = Snapshot::new(&ctx.ledger_root);
+        Self::load_over(ctx, records, registry, now)
+    }
+
+    /// [`Self::load`] over `records`, a snapshot of `ctx.ledger_root` the caller already read from: a kind it asked for
+    /// is not walked again.
+    pub fn load_over(
+        ctx: GateCtx,
+        records: Snapshot,
+        registry: &SchemaRegistry,
+        now: DateTime<Utc>,
+    ) -> Result<Self, GateContextError> {
         let policy = PolicyResolution::resolve(&ctx.repo, registry);
 
-        let records = Snapshot::new(&ctx.ledger_root);
         let read = records.ledger(RecordKind::Evidence)?;
         let (accepted, validation_violations) = validate_evidence_batch(&read.records);
         let (audits, evidence): (Vec<EvidenceRecord>, Vec<EvidenceRecord>) =
@@ -296,6 +312,7 @@ impl GateContext {
             change_states,
             scenario_states,
             set_aside,
+            judge_brief_review: None,
             divergences,
             subjects,
             changes,

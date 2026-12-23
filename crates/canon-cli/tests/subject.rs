@@ -1917,13 +1917,25 @@ fn plant_unpinned_review(repo: &Path) {
     std::fs::write(&path, serde_json::to_vec_pretty(&legacy).unwrap()).unwrap();
 }
 
-/// gate.check.40 (0.23): a review written before 0.23 pinning (planted by
-/// hand, no `pins` or `outcome` keys) does not count: the ship guard and
-/// `canon gate check` refuse naming `canon migrate`, and `canon gate check`,
-/// `canon subject move` and `canon status` each print the one advisory
-/// line counting the scenarios whose review waits for it.
+/// What every surface says about a review that predates 0.23 pinning: it does
+/// not count, and what clears it.
+fn assert_says_what_clears_an_old_review(said: &str) {
+    assert!(
+        said.contains("does not count")
+            && said.contains("`canon migrate`")
+            && said.contains("only if it can show the review is still current")
+            && said.contains("`canon reviews scenario`"),
+        "{said}"
+    );
+}
+
+/// gate.check.40: a review written before 0.23 pinning (planted by hand, no
+/// `pins` or `outcome` keys) does not count, and the ship guard, `canon gate
+/// check`, `canon subjects move` and `canon status` say what clears it:
+/// `canon migrate`, only if it can show the review is still current, or else a
+/// new review.
 #[test]
-fn an_unmigrated_review_does_not_count_and_every_surface_names_migrate() {
+fn gate_check_40_an_old_review_does_not_count_and_every_surface_names_what_clears_it() {
     let dir = repo();
     write_policy(dir.path(), REQUIRE_REVIEW);
     seed_attested_subject(dir.path());
@@ -1939,11 +1951,7 @@ fn an_unmigrated_review_does_not_count_and_every_surface_names_migrate() {
         "the unpinned review does not count: {}",
         stderr(&guard)
     );
-    assert!(
-        stderr(&guard).contains("`canon migrate`"),
-        "{}",
-        stderr(&guard)
-    );
+    assert_says_what_clears_an_old_review(&stderr(&guard));
     assert_eq!(current_subject(dir.path())["status"], "building");
 
     let gate = run(dir.path(), &["gate", "check"]);
@@ -1954,15 +1962,18 @@ fn an_unmigrated_review_does_not_count_and_every_surface_names_migrate() {
         stdout(&gate)
     );
 
+    assert_says_what_clears_an_old_review(&format!("{}{}", stdout(&gate), stderr(&gate)));
+
     let status = run(dir.path(), &["status"]);
     assert_eq!(status.status.code(), Some(0));
+    assert_says_what_clears_an_old_review(&format!("{}{}", stdout(&status), stderr(&status)));
 }
 
-/// gate.check.40 (0.23): once the subject is in review scope, the gate itself
-/// exits 1 with unreviewed-promotion on the scenario whose review predates
-/// pinning, saying `canon migrate` rewrites it, and prints the advisory.
+/// gate.check.40: once the subject is in review scope, the gate itself exits 1
+/// with unreviewed-promotion on the scenario whose review predates pinning,
+/// saying it does not count and what clears it.
 #[test]
-fn an_unmigrated_review_does_not_count_and_the_gate_itself_refuses_a_verifying_subject() {
+fn gate_check_40_the_gate_refuses_a_verifying_subject_whose_review_predates_pinning() {
     let dir = repo();
     write_policy(dir.path(), REQUIRE_REVIEW);
     seed_attested_subject_with(dir.path(), None, SubjectStatus::Verifying);
@@ -1975,18 +1986,14 @@ fn an_unmigrated_review_does_not_count_and_the_gate_itself_refuses_a_verifying_s
         .lines()
         .find(|line| line.contains("unreviewed-promotion world.demo.01"))
         .unwrap_or_else(|| panic!("the gate raises it: {out}"));
-    assert!(
-        violation.contains("`canon migrate`"),
-        "the violation line names the repair: {violation}"
-    );
+    assert_says_what_clears_an_old_review(violation);
     assert_eq!(current_subject(dir.path())["status"], "verifying");
 }
 
-/// review.add.61 (0.23): the status guard judges a review that predates
-/// 0.23 pinning as the gate does: it refuses with the gate's detail naming
-/// `canon migrate` and prints the advisory, `canon status` counts the
-/// scenario as a stale review, and once the scenario is reviewed again the
-/// same move goes through.
+/// review.add.61: the status guard judges a review that predates 0.23 pinning
+/// as the gate does: it refuses with the gate's detail, which says it does not
+/// count and what clears it, `canon status` counts the scenario as a stale
+/// review, and once the scenario is reviewed again the same move goes through.
 #[test]
 fn review_add_61_the_guard_and_status_judge_a_review_that_predates_pinning_as_the_gate_does() {
     let dir = repo();
@@ -2000,10 +2007,8 @@ fn review_add_61_the_guard_and_status_judge_a_review_that_predates_pinning_as_th
     );
     assert_eq!(guard.status.code(), Some(2), "{}", stderr(&guard));
     let err = stderr(&guard);
-    assert!(
-        err.contains("unreviewed-promotion world.demo.01") && err.contains("`canon migrate`"),
-        "{err}"
-    );
+    assert!(err.contains("unreviewed-promotion world.demo.01"), "{err}");
+    assert_says_what_clears_an_old_review(&err);
     assert_eq!(current_subject(dir.path())["status"], "building");
 
     let report = data_of(&run(dir.path(), &["status", "--json"]));

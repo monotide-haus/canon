@@ -695,7 +695,8 @@ uses, so status and the gate cannot disagree about a gap:
   stale or whose latest reviews are all `indeterminate`/`unavailable`
   (see `canon-review`), and the `canon reviews scenario` step names both. With
   `require_review` on, a `warning:` line counts the in-effect reviews that
-  predate 0.23 review pinning and wait for `canon migrate`.
+  predate 0.23 review pinning and do not count (`canon migrate` rewrites only
+  those it can show are still current; review the others again).
 - **Brief** (0.16, 0.17, 0.19) — for each `building`, `verifying` or `shipped`
   subject, and each `proposed` subject whose adopted change has a
   brief (a canon `brief.md`, or an external `proposal.md`), a `brief:`

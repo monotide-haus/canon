@@ -1,0 +1,28 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "GuardsPlanR2",
+    "role": "reviewer",
+    "session_id": "01a29da4-90a6-77e8-9f7e-2bbb976992b4"
+  },
+  "at": "2026-12-22T12:07:12.764867857Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-2-cli-guards",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:cc1fe8eabe6e1f511decd4d34ff5bc67de4edababf57d827b9478d9bd45af987",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "resolution_sha": "47abde18d921db67a30b0b8bdd671e0efa17a527",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAENG1AP8T32DC84WC2P8GVH",
+  "reviewed_sha": "156ee0fdae0e0ea3e80f96cdff6bde5a5a534443",
+  "reviewer": "PlanReviewGuards",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1 F1 step 1: the loop clause lets #338 through. 'A next leading back to it is a loop, not a branch' drops a branch that goes back AND can end the change on its own: intake.next=[dispatch,no-surface], dispatch -> review, review.next=[close,intake]. dispatch leads back to intake, so it is no branch, only no-surface is left, check is clean, lock succeeds and no change can finish honestly. The shape (a branch with a way back and its own end) occurs at many splits in agent-catalog. Fix: a next is a loop only when it goes to a step before the splitting step (one every path to the split passes), or no terminal step can be reached from it without passing the splitting step; a branch stops at those earlier steps, so a shared return target does not join two branches. Add an acceptance line: two required branches, one with a way back to the splitting step, is refused. This reading hits 0 of 97 versions at rhodeve/agent-catalog 136d2e36.",
+  "worktree_dirty": false
+}

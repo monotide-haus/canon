@@ -5,8 +5,9 @@
 //!
 //! - a blocker finding closed `fixed` (trigger: when it was closed `fixed`); that
 //!   half lives in the gate's `require_review` rule
-//!   ([`canon_gate::review_gate::fixed_blockers`]) and keeps blocking
-//!   under `block_on_findings`;
+//!   ([`canon_gate::review_gate::FixedBlocker::waits`]) and keeps blocking
+//!   under `block_on_findings`. One that a brief review raised can wait for a
+//!   brief review instead ([`brief_waits`], [`crate::brief_findings`]);
 //! - an approved chore change on the subject (trigger: its approval time,
 //!   [`crate::brief::approved_at`]); this half needs the change's
 //!   `brief.md`, so it is read here, from the repo.
@@ -47,8 +48,9 @@ use canon_gate::freshness::{
     latest_evidence, scenario_evidence, scenarios_without_evidence_after_on_code,
 };
 use canon_gate::review_gate::{
-    active_require_review, batch_commands, change_review_gap, fixed_blockers, is_reverify,
+    active_require_review, batch_commands, brief_review_step, change_review_gap, is_reverify,
     is_scoped_reverify, reverify_remedy, reverify_scenarios, scoped_reverify_remedy,
+    waiting_blockers, BriefStep, Waits,
 };
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{FailureClass, GateContext, Violation};
@@ -691,9 +693,10 @@ fn reviewed_scenario_by_scenario_since(
         })
 }
 
-/// Every unmet trigger of `subject`, for `canon status`: the chore
-/// triggers and, when `require_review.block_on_findings` is on, the
-/// fixed blockers on its changes.
+/// Every unmet trigger of `subject` that asks for evidence, for `canon
+/// status`: the chore triggers and, when `require_review.block_on_findings`
+/// is on, the fixed blockers on its changes that wait for evidence (the ones
+/// that wait for a brief review are [`brief_waits`]).
 pub fn gaps(
     repo: &Path,
     ctx: &GateContext,
@@ -702,41 +705,63 @@ pub fn gaps(
 ) -> Vec<Gap> {
     let mut gaps = chore_gaps(repo, ctx, code_tree, subject);
     if active_require_review(ctx).is_some_and(|(rr, _)| rr.block_on_findings) {
-        let changes = subject_change_ids(ctx, subject);
-        for fixed in fixed_blockers(ctx)
-            .into_iter()
-            .filter(|f| changes.contains(&f.finding.change_id))
-        {
-            let scenarios: Vec<(String, String)> = fixed
-                .unmet(ctx, &subject.subject_id)
-                .into_iter()
-                .map(|s| {
-                    (
-                        s.project_id.as_str().to_string(),
-                        s.scenario_id.as_str().to_string(),
-                    )
-                })
-                .collect();
-            if !scenarios.is_empty() {
-                let f = fixed.finding;
-                gaps.push(Gap::new(
-                    repo,
-                    ctx,
-                    format!(
-                        "blocker finding {}#{}.{} was closed fixed",
-                        f.change_id.as_str(),
-                        f.round,
-                        f.seq
-                    ),
-                    fixed.closed,
-                    scenarios,
-                    fixed.is_scoped(),
-                    None,
-                ));
-            }
+        for (fixed, waits) in waiting_blockers(ctx, subject) {
+            let Waits::Evidence(unmet) = waits else {
+                continue;
+            };
+            gaps.push(Gap::new(
+                repo,
+                ctx,
+                format!("blocker finding {} was closed fixed", fixed.id()),
+                fixed.closed,
+                unmet
+                    .into_iter()
+                    .map(|(project, id)| (project.to_string(), id.to_string()))
+                    .collect(),
+                fixed.is_scoped(),
+                None,
+            ));
         }
     }
     gaps
+}
+
+/// A blocker closed `fixed` that waits for a brief review, for `canon status`.
+#[derive(Debug, Clone)]
+pub struct BriefWait {
+    /// `<change>#<round>.<seq>`, as `canon gate check` names it.
+    pub finding: String,
+    pub step: BriefStep,
+}
+
+/// The blockers on `subject`'s changes that wait for a brief review, when
+/// `require_review.block_on_findings` is on.
+pub fn brief_waits(ctx: &GateContext, subject: &Subject) -> Vec<BriefWait> {
+    if active_require_review(ctx).is_none_or(|(rr, _)| !rr.block_on_findings) {
+        return Vec::new();
+    }
+    waiting_blockers(ctx, subject)
+        .into_iter()
+        .filter_map(|(fixed, waits)| match waits {
+            Waits::BriefReview(step) => Some(BriefWait {
+                finding: fixed.id(),
+                step,
+            }),
+            Waits::Evidence(_) => None,
+        })
+        .collect()
+}
+
+/// The brief review steps `violations` name, each once: what a refused
+/// `canon subjects move` hints for the blockers that wait for one.
+pub fn brief_review_hints<'a>(violations: impl IntoIterator<Item = &'a Violation>) -> Vec<String> {
+    let mut hints: Vec<String> = Vec::new();
+    for step in violations.into_iter().filter_map(brief_review_step) {
+        if !hints.iter().any(|known| known == step) {
+            hints.push(step.to_string());
+        }
+    }
+    hints
 }
 
 /// The `verifying → shipped` violations of the chore trigger: one
