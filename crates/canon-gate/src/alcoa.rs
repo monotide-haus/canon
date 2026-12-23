@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::{EvidenceJudgmentKind, EvidenceRecord, EvidenceVerdict};
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 use crate::context::GateContext;
@@ -172,17 +173,7 @@ fn find_inconsistent(ctx: &GateContext) -> Vec<InconsistentEvidence> {
         if recs.len() < 2 {
             continue;
         }
-        // The digest settles a tie only: it writes the whole record out.
-        let digest = |record: &EvidenceRecord| {
-            canon_store::partition::content_digest(
-                &serde_json::to_value(record).unwrap_or_default(),
-            )
-        };
-        recs.sort_by(|a, b| {
-            (a.envelope.at, a.envelope.schema)
-                .cmp(&(b.envelope.at, b.envelope.schema))
-                .then_with(|| digest(a).cmp(&digest(b)))
-        });
+        in_generation_order(&mut recs);
         let latest = recs[recs.len() - 1];
         let prev = recs[recs.len() - 2];
         let (Some(tree_latest), Some(tree_prev)) = (&latest.code_tree, &prev.code_tree) else {
@@ -206,4 +197,98 @@ fn find_inconsistent(ctx: &GateContext) -> Vec<InconsistentEvidence> {
         }
     }
     inconsistent
+}
+
+/// Oldest first, by `(at, schema)`. Records equal in both are ordered by the digest of their content. A digest writes the
+/// whole record out, so it is made for those records only, once for each, and not at every comparison.
+fn in_generation_order(recs: &mut [&EvidenceRecord]) {
+    fn generation(record: &EvidenceRecord) -> (DateTime<Utc>, u32) {
+        (record.envelope.at, record.envelope.schema)
+    }
+    recs.sort_by_key(|record| generation(record));
+    for tie in recs.chunk_by_mut(|a, b| generation(a) == generation(b)) {
+        if tie.len() > 1 {
+            tie.sort_by_cached_key(|record| tie_digest(record));
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many records this thread's [`tie_digest`] wrote out.
+    static DIGESTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn tie_digest(record: &EvidenceRecord) -> String {
+    #[cfg(test)]
+    DIGESTED.set(DIGESTED.get() + 1);
+    canon_store::partition::content_digest(&serde_json::to_value(record).unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use canon_model::{Actor, Envelope, RecordKind, RoleId};
+    use chrono::TimeDelta;
+
+    use super::*;
+
+    fn record(at: DateTime<Utc>, agent: &str) -> EvidenceRecord {
+        let envelope = Envelope::new(
+            1,
+            RecordKind::Evidence,
+            at,
+            Actor::new(agent, RoleId::parse("implementer").unwrap()),
+        );
+        EvidenceRecord::new(envelope, None, None, None, EvidenceVerdict::Faithful)
+    }
+
+    fn agents(recs: &[&EvidenceRecord]) -> Vec<String> {
+        recs.iter()
+            .map(|r| r.envelope.actor.agent_id.clone())
+            .collect()
+    }
+
+    #[test]
+    fn records_of_one_time_and_schema_are_ordered_by_the_digest_of_their_content() {
+        let at = Utc::now();
+        let tied: Vec<EvidenceRecord> = ["a", "b", "c", "d"]
+            .iter()
+            .map(|agent| record(at, agent))
+            .collect();
+        let older = record(at - TimeDelta::seconds(1), "older");
+        let newer = record(at + TimeDelta::seconds(1), "newer");
+        let mut by_digest: Vec<&EvidenceRecord> = tied.iter().collect();
+        by_digest.sort_by_key(|r| {
+            canon_store::partition::content_digest(&serde_json::to_value(r).unwrap())
+        });
+        let expected: Vec<String> = std::iter::once("older".to_string())
+            .chain(agents(&by_digest))
+            .chain(std::iter::once("newer".to_string()))
+            .collect();
+
+        let mut forward: Vec<&EvidenceRecord> =
+            [&newer].into_iter().chain(&tied).chain([&older]).collect();
+        let mut backward: Vec<&EvidenceRecord> = forward.iter().rev().copied().collect();
+        in_generation_order(&mut forward);
+        in_generation_order(&mut backward);
+
+        assert_eq!(agents(&forward), expected);
+        assert_eq!(agents(&backward), expected);
+    }
+
+    #[test]
+    fn a_record_is_written_out_only_for_a_tie_and_once() {
+        let at = Utc::now();
+        // 37 is coprime to 64: every time differs and none is in place
+        let apart: Vec<EvidenceRecord> = (0..64)
+            .map(|i| record(at + TimeDelta::seconds(i * 37 % 64), "a"))
+            .collect();
+        let tied: Vec<EvidenceRecord> = (0..64).map(|i| record(at, &format!("a{i}"))).collect();
+        for (records, written) in [(apart, 0), (tied, 64)] {
+            let mut recs: Vec<&EvidenceRecord> = records.iter().collect();
+            DIGESTED.set(0);
+            in_generation_order(&mut recs);
+            assert_eq!(DIGESTED.get(), written);
+        }
+    }
 }
