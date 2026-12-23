@@ -11,14 +11,16 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 | `owners` | the GitHub accounts served, each `{name, code}` with `code: mirror` or `code: github-app` |
 | `mirror.url` | a git host that serves `<url>/<owner>/<name>.git`; needed by an owner on the mirror |
 | `mirror.usernameFile`, `mirror.tokenFile` (chart) | files with its user name and token |
-| `githubApp.webhookPath` | the path GitHub sends its news to, for example `/webhooks/github`; needed by an owner on the app, like the next line |
-| `githubApp.appIdFile`, `.privateKeyFile`, `.webhookSecretFile` (chart) | files with the app's id, key and webhook secret |
+| `githubApp.webhookPath` | optional: the path GitHub sends its news to, by default `/webhooks/github`. It cannot be `/web`, `/healthz` or under `/repos/` |
+| `githubApp.appIdFile`, `.privateKeyFile`, `.webhookSecretFile` (chart) | files with the app's id, key and webhook secret; needed by an owner on the app |
+| `githubApp.apiUrl`, `githubApp.gitUrl` | optional: the addresses of GitHub's API and of its repositories, by default `https://api.github.com` and `https://github.com`. Set them for GitHub Enterprise Server |
 | `signOn.header` | the request header in which your single sign-on passes the ID token. Without `signOn` there are no web pages |
 | `signOn.emailHeader` | optional: the header with the person's e-mail address. It is shown, never trusted |
 | `signOn.issuer`, `signOn.audience` | the ID token's `iss` and `aud` |
 | `signOn.jwksUrl` | optional: where the issuer's public keys are; by default the issuer's discovery document says |
 | `approversFile` (chart) | who may approve on the web: `name=sub` entries, separated by commas or line breaks. Needed with `signOn` |
 | `githubActions` | `true` accepts the identity token of a GitHub Actions job, for the job's own repository. Default `false` |
+| `githubActionsIssuer` | optional: who signs that identity token, by default `https://token.actions.githubusercontent.com`. Set it for GitHub Enterprise |
 | `backup.dir` (chart) | where the server writes a backup at its start and every hour after it; without it there is none |
 | `canon`, `web` | the canon binary and the folder of the web pages. The image has both in the default places |
 
