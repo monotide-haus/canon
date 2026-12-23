@@ -38,9 +38,35 @@ export function PageFrame({ current, children }: { current: PageName; children: 
   );
 }
 
+/** While two pages cross, a press lands on the browser's picture of them and not on the page. No press waits for a
+ * motion here: it ends the crossing, and goes on to what stands under it. */
+function pressThrough(crossing: ViewTransition): void {
+  const listening = new AbortController();
+  const { signal } = listening;
+  let isPressed = false;
+  const press = () => {
+    isPressed = true;
+    crossing.skipTransition();
+  };
+  const click = ({ target, clientX, clientY }: MouseEvent) => {
+    listening.abort();
+    if (target !== document.documentElement) return;
+    const under = document.elementFromPoint(clientX, clientY);
+    under?.closest<HTMLElement>("a, button, label, summary")?.click();
+  };
+  addEventListener("pointerdown", press, { signal });
+  addEventListener("click", click, { signal });
+  void crossing.finished.finally(() => {
+    if (!isPressed) listening.abort();
+  });
+}
+
 /** Draws a page into the document's `#root`, at once: the page before it stays on the screen until this one has its
  * header (`blocking="render"`, vite.config.ts), and the two then cross. */
 export function mountPage(page: ReactNode): void {
+  addEventListener("pagereveal", ({ viewTransition }) => {
+    if (viewTransition) pressThrough(viewTransition);
+  });
   const root = document.querySelector("#root");
   if (!root) throw new Error("missing #root element");
   flushSync(() => createRoot(root).render(<StrictMode>{page}</StrictMode>));

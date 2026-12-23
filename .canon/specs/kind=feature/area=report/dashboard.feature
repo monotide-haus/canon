@@ -394,6 +394,7 @@ Feature: report dashboard
     When the user goes to Briefs and back
     Then the page that arrives is shown only once its header is drawn
     And the browser crosses the two pages with the header as a part of its own
+    And a link pressed while they still cross is followed
     And Panels reads the same snapshot again
 
   # canon: {"schema":1,"at":"2026-12-23T08:09:11Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}

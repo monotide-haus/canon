@@ -65,10 +65,11 @@ const approved = (changeIds: string[]) =>
   });
 
 beforeAll(async () => {
+  // 290 rows: the last page is shorter than the others.
   if (duckdbAvailable())
     queryJson(
       `COPY (SELECT matrix.* REPLACE (matrix.task_id || '.' || lpad(copy::VARCHAR, 2, '0') AS task_id)
-         FROM read_parquet(${sqlLiteral(`${ROOT}fixtures/snapshot/${LONG}`)}) AS matrix, range(60) AS copies(copy))
+         FROM read_parquet(${sqlLiteral(`${ROOT}fixtures/snapshot/${LONG}`)}) AS matrix, range(60) AS copies(copy) LIMIT 290)
        TO ${sqlLiteral(join(scratch, LONG))} (FORMAT parquet)`,
     );
   server = serve((file) => new Response(file));
@@ -376,7 +377,7 @@ const arrival = (page: Page) =>
 async function follow(page: Page, name: "Panels" | "Briefs"): Promise<void> {
   const link = `nav[aria-label='Pages'] a[href${name === "Briefs" ? '="briefs.html"' : '^="./"'}]`;
   await Promise.all([page.waitForNavigation(), page.click(link)]);
-  await page.waitForSelector("body[data-status='ready']", { timeout: 20_000 });
+  await page.waitForSelector("header");
 }
 
 test(
@@ -388,9 +389,11 @@ test(
     const { href } = await page.evaluate(() => ({ href: location.href }));
     await follow(page, "Briefs");
     expect(await arrival(page)).toEqual({ isCrossed: true, part: "header" });
+    // Pressed at once, while the two may still cross.
     await follow(page, "Panels");
     expect(await arrival(page)).toEqual({ isCrossed: true, part: "header" });
     expect(await page.evaluate(() => location.href)).toBe(href);
+    await page.waitForSelector("body[data-status='ready']", { timeout: 20_000 });
     await page.close();
   },
   PLAYED,
@@ -408,6 +411,7 @@ test(
     await follow(page, "Panels");
     expect(await arrival(page)).toMatchObject({ isCrossed: false });
     expect(await page.evaluate(() => location.href)).toBe(href);
+    await page.waitForSelector("body[data-status='ready']", { timeout: 20_000 });
     await page.close();
   },
   PLAYED,

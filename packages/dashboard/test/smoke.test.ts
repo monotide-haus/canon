@@ -486,13 +486,15 @@ test(
     const overflow = () =>
       page.evaluate(() => ({
         page: document.documentElement.scrollWidth - window.innerWidth,
-        pastCard: [...document.querySelectorAll("main > section dl *")].filter((box) => {
-          const edge = box.closest("section")!.getBoundingClientRect().right;
-          return [...box.getClientRects()].some((rect) => rect.right > edge);
-        }).length,
+        pastCard: [...document.querySelectorAll("main section[id^='panel-'] dl *")].filter(
+          (box) => {
+            const edge = box.closest("section")!.getBoundingClientRect().right;
+            return [...box.getClientRects()].some((rect) => rect.right > edge);
+          },
+        ).length,
       }));
     const tapAll = async () => {
-      for (const button of await page.$$("main > section button[aria-expanded]")) {
+      for (const button of await page.$$("main section[id^='panel-'] button[aria-expanded]")) {
         await button.tap();
       }
     };
