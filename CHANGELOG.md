@@ -9,6 +9,7 @@ A command searches the git history of briefs at most once, and later commands on
 ### Fixed
 
 - An approval recorded before 0.62 names the digest of the whole brief. When the brief was edited since, 0.62.0 looked up the approved text in the history of every branch, once for each such brief, in every command. One search now answers for all briefs, and what it lists is kept. A later command in any worktree of the clone searches only the commits that came since. A command that needs no old text searches nothing. The answers are those of 0.62.0.
+- `canon status`, and the commands that read or act on one change, no longer open the records of past migrations and approvals, and `canon status` no longer opens the archive unless a rule has to judge history (`canon-0-62-2-fewer-reads`, #374). In a repository with a long history these were most of what a command read, so it now uses less memory and time. `canon status` reports unreadable records only among those it reads: damage in an archived or migration record is named by `canon gate check`, and `canon status --json` lists fewer files and so another digest of them.
 
 ### Upgrade notes
 
