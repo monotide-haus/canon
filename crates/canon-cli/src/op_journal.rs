@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
 use canon_learn::{ParquetStrategyStore, StrategyId, StrategyLifecycle, StrategyStore as _};
+use canon_model::layout::{name, Component};
 use canon_model::{PreservationEvent, RawRecord, RecordKind};
 use canon_store::git_tier::GitTier;
 use canon_store::storage::LEDGER_ROOT;
@@ -382,6 +383,20 @@ fn promoted_preservation_events(repo: &Path) -> Vec<PreservationEvent> {
         .collect()
 }
 
+/// Whether the ledger holds the preservation event of `operation_id`. A record's file is named by its operation, so only
+/// the files of that name are opened: a call with nothing to recover opens no migration record (#374).
+fn is_promoted(repo: &Path, operation_id: &str) -> bool {
+    let own = name(&[Component::Id(operation_id.to_ascii_lowercase())], "").key;
+    GitTier::new(repo.join(LEDGER_ROOT))
+        .record_names(RecordKind::PreservationEvent)
+        .and_then(|names| names.read(|key| key == own))
+        .is_ok_and(|read| {
+            read.records
+                .iter()
+                .any(|raw| raw.0["operation_id"] == operation_id)
+        })
+}
+
 /// Find an already-promoted `preservation_event` with `idempotency_key` (Step 1).
 pub fn find_by_idempotency_key(repo: &Path, key: &str) -> Option<PreservationEvent> {
     promoted_preservation_events(repo)
@@ -413,10 +428,6 @@ fn remove_if_exists_durable(path: &Path) -> Result<(), OpJournalError> {
 /// checking idempotency or starting a new write.
 pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
     let mut summary = ReconcileSummary::default();
-    let promoted_ops: BTreeSet<String> = promoted_preservation_events(repo)
-        .into_iter()
-        .map(|ev| ev.operation_id)
-        .collect();
     let mut seen_op_ids = BTreeSet::new();
 
     let ops_dir = repo.join(OPS_DIR_REL);
@@ -461,7 +472,7 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                 .iter()
                 .filter(|s| **s == TargetState::MatchesBefore)
                 .count();
-            let already_promoted = promoted_ops.contains(&journal.operation_id);
+            let already_promoted = is_promoted(repo, &journal.operation_id);
 
             let staged_path = journal
                 .staged_event_rel_path
@@ -558,7 +569,7 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                 continue;
             }
             remove_if_exists_durable(&path)?;
-            if !promoted_ops.contains(&op_id) {
+            if !is_promoted(repo, &op_id) {
                 summary.warnings.push(format!(
                     "discarded orphaned staged preservation_event `{op_id}` with no op-journal"
                 ));
