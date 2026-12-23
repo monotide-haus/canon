@@ -18,7 +18,6 @@ use atip::doc::ValueType;
 use atip::Hint;
 use canon_model::server::{self, Run};
 use serde_json::{json, Map, Value};
-use sha2::Digest as _;
 
 use super::address::{self, Address};
 use super::http::{self, Request, Server};
@@ -213,11 +212,21 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
     };
 
     upload(&server, address, &files)?;
-    let mut answer = server.send(&request)?;
+    let send = || {
+        server.send(&request).map_err(|error| {
+            if key.as_ref().is_none_or(Key::is_kept) {
+                return error;
+            }
+            error.hint(Hint::text(
+                "canon could not keep the key of this write in its state directory, so the same command run again is a new write: read what the server holds first",
+            ))
+        })
+    };
+    let mut answer = send()?;
     if !files.is_empty() && code_of(&answer) == "UPLOAD_NOT_FOUND" {
         // the server dropped a file between the two calls
         upload(&server, address, &files)?;
-        answer = server.send(&request)?;
+        answer = send()?;
     }
     if let Some(theirs) = answer
         .version

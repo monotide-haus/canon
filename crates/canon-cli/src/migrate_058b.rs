@@ -43,7 +43,6 @@ use canon_store::atomic::{sync_dir, write_atomic};
 use canon_store::git::{GitCall, GitError};
 use canon_store::partition::{content_digest, resolve_name};
 use canon_store::sqlite_tier::SqliteTier;
-use canon_store::storage::StorageConfig;
 use canon_store::tier::{RowRekey, StoredRow};
 use chrono::{TimeZone as _, Utc};
 use schemars::JsonSchema;

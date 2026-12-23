@@ -29,7 +29,7 @@ const OPTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// The Canon-defined commands the steps of all four roles use.
-const ALL_ROLES: [&str; 27] = [
+const ALL_ROLES: [&str; 21] = [
     "completion",
     "context",
     "divergences list",
@@ -37,9 +37,9 @@ const ALL_ROLES: [&str; 27] = [
     "findings settle",
     "format",
     "gate check",
-    "query",
     "login",
     "logout",
+    "query",
     "retrieve",
     "roadmap check",
     "search",
@@ -55,7 +55,7 @@ const ALL_ROLES: [&str; 27] = [
 const CRATE_OPERATIONS: [&str; 3] = ["schema", "skills get", "skills list"];
 
 /// The commands only a human runs: the empty array of roles.
-const HUMAN_ONLY: [&str; 10] = [
+const HUMAN_ONLY: [&str; 7] = [
     "changes defer",
     "changes drop",
     "changes reopen",

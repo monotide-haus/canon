@@ -16,8 +16,10 @@ const KEPT_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 #[derive(Debug)]
 pub struct Key {
     pub text: String,
-    /// Where it is kept; `None` when no directory takes it: a run that repeats within itself still sends one key.
+    /// Where canon keeps it; `None` for a caller's own, and when no directory takes it.
     file: Option<PathBuf>,
+    /// Whether the same command, run again, sends this key again.
+    kept: bool,
 }
 
 impl Key {
@@ -26,13 +28,17 @@ impl Key {
         Key {
             text: text.to_string(),
             file: None,
+            kept: true,
         }
     }
 
     /// The key of the request whose digest is `fingerprint`: the one an unanswered run left, else a new one, kept.
     pub fn of(fingerprint: &str) -> Key {
         directory().map_or_else(
-            || Key::given(&ulid::Ulid::new().to_string()),
+            || Key {
+                kept: false,
+                ..Key::given(&ulid::Ulid::new().to_string())
+            },
             |dir| Key::in_directory(&dir, fingerprint),
         )
     }
@@ -43,19 +49,21 @@ impl Key {
             return Key {
                 text,
                 file: Some(file),
+                kept: true,
             };
         }
         let text = ulid::Ulid::new().to_string();
-        let kept = canon_store::write_atomic(&file, text.as_bytes());
+        let kept = canon_store::write_atomic(&file, text.as_bytes()).is_ok();
         Key {
             text,
-            file: kept.is_ok().then_some(file),
+            file: kept.then_some(file),
+            kept,
         }
     }
 
     /// Whether the same command, run again, sends this key again.
     pub fn is_kept(&self) -> bool {
-        self.file.is_some()
+        self.kept
     }
 
     /// The write was answered: its key is not used again.
@@ -74,7 +82,9 @@ fn unanswered(file: &Path) -> Option<String> {
         return None;
     }
     let text = std::fs::read_to_string(file).ok()?;
-    ulid::Ulid::from_string(&text).ok().map(|key| key.to_string())
+    ulid::Ulid::from_string(&text)
+        .ok()
+        .map(|key| key.to_string())
 }
 
 fn directory() -> Option<PathBuf> {
