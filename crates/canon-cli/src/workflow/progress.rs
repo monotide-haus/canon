@@ -156,7 +156,7 @@ pub fn selected(effective: &Effective, level: Option<&ScaleLevel>) -> BTreeSet<S
 }
 
 /// The one order of a change's events: by `seq`, then the time written, then the id.
-fn order(event: &WorkflowEvent) -> (u32, DateTime<Utc>, WorkflowEventId) {
+pub fn order(event: &WorkflowEvent) -> (u32, DateTime<Utc>, WorkflowEventId) {
     (event.seq, event.envelope.at, event.event_id)
 }
 

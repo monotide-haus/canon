@@ -470,7 +470,7 @@ impl Held<'_> {
             {
                 self.place() > other.place()
             }
-            _ => self.event.seq > other.event.seq,
+            _ => super::progress::order(self.event) > super::progress::order(other.event),
         }
     }
 }
@@ -960,7 +960,7 @@ pub fn violations(
     let mut out = Vec::new();
     let none = BTreeSet::new();
     for (change, mut events) in by_change {
-        events.sort_by_key(|event| event.seq);
+        events.sort_by_key(|event| super::progress::order(event));
         let released = released.get(change.as_str()).unwrap_or(&none);
         let Some(judged) = Judged::of(&ctx.defs, &events, released) else {
             continue;
