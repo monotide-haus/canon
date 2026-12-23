@@ -365,6 +365,8 @@ struct Checked {
     note: String,
     /// The delegation of a delegated approval (0.46).
     delegation: Option<ApprovalDelegation>,
+    /// The risks the entry of a delegated approval keeps for a person (0.62.2).
+    untouched: Option<Vec<canon_model::files::brief::Touch>>,
     /// What a plan review still holds against a brief approved on the approver's own reading, said as warnings (0.61.3).
     concerns: Vec<String>,
     /// The digest the approval binds: the brief's contract digest, or the one the standing approval already holds.
@@ -379,6 +381,8 @@ struct Checked {
     quoted_from: Option<canon_model::QuotedFrom>,
     /// Unpaired format-2 entry's `approved_at` reused during entry-first crash recovery (0.58a F2).
     reuse_approved_at: Option<String>,
+    /// The code names the approval passes over because a standing approving review read them (0.62.3), said as a warning.
+    passed: Option<String>,
     /// True when the `change_state` approved head already matches this brief and only the
     /// `Approved:` display line (and/or policy co-approval) needs repair without appending a
     /// duplicate `change_state` record (0.58b F4).
@@ -434,28 +438,30 @@ fn check_one(
             crate::json_out::warn("BRIEF_DESIGN_PATH_UNMATCHED", found.hint.clone());
         }
     }
-    // Coverage rules (a flow step with no scenario or no failure case) gate
-    // shipping, not approval: the human approves the scope before its
-    // scenarios exist, and re-approves a changed scope mid-build (0.19 D3).
-    let blockers = approval_blockers(&checked.evaluation.findings);
-    if !blockers.is_empty() {
-        let listed = blockers
-            .iter()
-            .map(|f| format!("{} line {}", f.rule, f.line))
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(refuse(
-            "BRIEF_INVALID",
-            &format!("{} has {} blocker finding(s): {listed}; `canon briefs check` shows them, and the human approves a brief only once they are cleared", checked.brief, blockers.len()),
-        )
-        .reason("BLOCKERS").hint(atip::Hint::text("run `canon briefs check`, clear the blockers it lists, then ask the human to approve")));
-    }
     let text = canon_store::eio::read_to_string(&path).map_err(|e| {
         crate::read_cause::brief_unreadable(refuse(
             crate::read_cause::brief_code(&e),
             &format!("cannot read `{}`: {e}", checked.brief),
         ))
     })?;
+    // Coverage rules (a flow step with no scenario or no failure case) gate
+    // shipping, not approval: the human approves the scope before its
+    // scenarios exist, and re-approves a changed scope mid-build (0.19 D3).
+    let (blockers, passed) = split_blockers(
+        repo,
+        &checked.change,
+        &checked.evaluation.findings,
+        &text,
+        checked.ledger.as_ref(),
+    );
+    if !blockers.is_empty() {
+        return Err(refuse(
+            "BRIEF_INVALID",
+            &format!("{} has {} blocker finding(s): {}; `canon briefs check` shows them, and the human approves a brief only once they are cleared", checked.brief, blockers.len(), lines_of(&blockers)),
+        )
+        .reason("BLOCKERS").hint(atip::Hint::text("run `canon briefs check`, clear the blockers it lists, then ask the human to approve")));
+    }
+    let passed = (!passed.is_empty()).then(|| lines_of(&passed));
     let (bound, read) = crate::brief_bind::bind(repo, &text)?;
     if let Some(expected) = item.expected_sha256 {
         verify_page(&checked.brief, Some(&bound), expected)?;
@@ -643,7 +649,10 @@ fn check_one(
             .map_err(|e| crate::write_mode::unwritable(target, &e))?;
     }
     let (by, note, delegation) = (by.to_string(), note.to_string(), delegation.cloned());
-    let concerns = granted.map_or_default(|granted| granted.concerns);
+    let (concerns, untouched) = granted.map_or_else(
+        || (Vec::new(), None),
+        |granted| (granted.concerns, Some(granted.untouched)),
+    );
     Ok(Checked {
         change: checked.change,
         brief: checked.brief,
@@ -654,6 +663,7 @@ fn check_one(
         by,
         note,
         delegation,
+        untouched,
         concerns,
         digest,
         waivers,
@@ -665,6 +675,7 @@ fn check_one(
         quoted_from: want_quote,
         reuse_approved_at: None,
         repair_line_only,
+        passed,
         write_line,
     })
 }
@@ -832,6 +843,9 @@ fn write_one(
     } else {
         None
     };
+    if let Some(passed) = &checked.passed {
+        crate::json_out::warn("BRIEF_CITATION_REVIEWED", format!("{} names code and is approved over it, because its standing approving plan review read this text: {passed}", checked.brief));
+    }
     let op_id = crate::op_journal::new_operation_id();
     let states = crate::change_state::local_states(repo);
     let prev_head = crate::change_state::current_state_checked(&states, &checked.change).map_err(
@@ -911,6 +925,7 @@ fn write_one(
         .and_then(|d| d.review_id.as_deref())
         .and_then(|id| canon_model::ReviewId::parse(id).ok());
     cs.reference_waivers.clone_from(&checked.waivers);
+    cs.untouched.clone_from(&checked.untouched);
     cs.relay = relay.cloned();
     if relay.is_some() {
         cs.on_behalf_of = Some(checked.by.clone());
@@ -1388,6 +1403,57 @@ pub fn approval_blockers(
         .collect()
 }
 
+/// [`approval_blockers`] of the brief `text` of `change`, without what a standing approving review lets by (0.62.3): a code
+/// name on a line that review read, and a waiver of its rule. Those come second. The ledger is read only when the brief
+/// names code, and `ledger` is used when the caller holds it.
+pub(crate) fn split_blockers<'a>(
+    repo: &Path,
+    change: &ChangeId,
+    findings: &'a [crate::brief_check::Finding],
+    text: &str,
+    ledger: Option<&GateContext>,
+) -> (
+    Vec<&'a crate::brief_check::Finding>,
+    Vec<&'a crate::brief_check::Finding>,
+) {
+    let blockers = approval_blockers(findings);
+    if !blockers.iter().any(|f| crate::brief_check::names_code(f)) {
+        return (blockers, Vec::new());
+    }
+    let loaded;
+    let ctx = if let Some(ctx) = ledger {
+        ctx
+    } else {
+        let Ok(ctx) = crate::delegation::load_context(repo) else {
+            return (blockers, Vec::new());
+        };
+        loaded = ctx;
+        &loaded
+    };
+    let Some(layout) = crate::delegation::reviewed(ctx, change, text) else {
+        return (blockers, Vec::new());
+    };
+    let read = |line: usize| {
+        layout
+            .parts
+            .iter()
+            .any(|part| part.bound && part.lines.contains(&(line - 1)))
+    };
+    blockers.into_iter().partition(|f| {
+        // a waiver is in the frontmatter, which no review binds, and it clears nothing
+        !crate::brief_check::names_code(f) || (f.rule != "brief.waiver-invalid" && !read(f.line))
+    })
+}
+
+/// The rule and line of each finding, as a refusal and a warning name them.
+fn lines_of(findings: &[&crate::brief_check::Finding]) -> String {
+    findings
+        .iter()
+        .map(|f| format!("{} line {}", f.rule, f.line))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// `Err` unless `digest`, the contract digest of the brief as read now, is the one whose hex the page holds
 /// (`expected`): an edit outside the contract is no change of what the page showed.
 fn verify_page(brief: &str, digest: Option<&str>, expected: &str) -> Result<(), CliError> {
@@ -1487,7 +1553,7 @@ pub(crate) fn shown_digests(entries: &[String]) -> Result<BTreeMap<String, Strin
     for entry in entries {
         let Some((change, digest)) = entry
             .split_once('=')
-            .filter(|(c, d)| !c.is_empty() && d.starts_with("sha256:"))
+            .filter(|(c, d)| !c.is_empty() && crate::short::is_digest(d))
         else {
             return Err(crate::cli_error::refused("INPUT_INVALID", "--digest takes `<change>=<sha256:digest>`").reason("INVALID_VALUE").field("/digest").hint(atip::Hint::text("copy the change id and the `digest:` line `canon briefs get <change> --body` printed")));
         };

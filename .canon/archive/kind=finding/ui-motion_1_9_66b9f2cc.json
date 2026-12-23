@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "01a2a1d8-abe9-7043-b4e9-779fc6ecd222"
+  },
+  "at": "2026-12-23T07:44:54.955677375Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa",
+  "digest": "sha256:7070a63ecb24dadaa9e7c4cc8c28002813f50097a0d333ff258a363364ea7bf6",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAGXPAHVK4W6EKCFMS6D2T92",
+  "reviewed_sha": "aa23eefd0c157d8506a3c98e6227f293e2a25bcd",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2, Step detail and Acceptance: no line checks the bold promise that what leaves takes no press or focus and is not read; F1 Step 2 (panels met once) and F3 Step 4 (the message leaves with its words) have no check either. Focus moves today only when the active element is gone or disabled, which a leaving copy is not. Code: packages/dashboard/src/briefs-page.tsx:74-80",
+  "worktree_dirty": false
+}

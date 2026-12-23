@@ -451,7 +451,8 @@ fn finding_add_39_a_review_id_that_no_review_has_is_refused_and_the_ledger_is_un
     let out = add_finding(repo, "kept", "1", "note", &["--review", ABSENT_ID]);
     assert_eq!(out.status.code(), Some(2));
     assert!(
-        text(&out).contains("FINDING_REVIEW_NOT_FOUND") && text(&out).contains(ABSENT_ID),
+        text(&out).contains("FINDING_REVIEW_NOT_FOUND")
+            && text(&out).contains(&canon_cli::short::of_id(ABSENT_ID)[..8]),
         "{}",
         text(&out)
     );

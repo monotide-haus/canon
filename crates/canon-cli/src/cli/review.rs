@@ -52,7 +52,7 @@ pub struct ReviewBriefArgs {
     /// approve (the brief has no blocker left in the reviewer's view) or revise (it needs changes; its blockers are findings)
     #[arg(long, value_parser = crate::review::plan_verdict_parser(), value_name = "VERDICT")]
     pub verdict: canon_model::PlanVerdict,
-    /// The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused
+    /// The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused
     #[arg(long = "digest", value_name = "DIGEST")]
     pub digest: Option<String>,
     /// The commit the reviewer had before them, as the review's pin: any git revision; the full sha is recorded. Outside git, or with no commit, the command refuses (COMMIT_REQUIRED)

@@ -10,7 +10,9 @@ import {
   Collapsible,
   CollapsibleContent,
   DisclosureChevron,
+  GlideHeight,
   InlineCode,
+  Presence,
 } from "@rhodeve/rhei-ui";
 import { CircleAlert, ClockAlert, Lock, OctagonX, TriangleAlert } from "lucide-react";
 import { useId } from "react";
@@ -118,12 +120,15 @@ export function briefTitleId(changeId: string): string {
   return `brief-${changeId}`;
 }
 
-export function RefusedBadge() {
+/** The mark of a brief that a refused approval named: it fades in beside the name. */
+export function RefusedBadge({ isVisible }: { isVisible: boolean }) {
   return (
-    <Badge variant="soft" tone="destructive">
-      <CircleAlert aria-hidden="true" data-icon="inline-start" />
-      Refused
-    </Badge>
+    <Presence as="span" kind="fade" collapse={false} isVisible={isVisible} className="flex">
+      <Badge variant="soft" tone="destructive">
+        <CircleAlert aria-hidden="true" data-icon="inline-start" />
+        Refused
+      </Badge>
+    </Presence>
   );
 }
 
@@ -156,35 +161,42 @@ export function BriefCard({
       data-change={brief.changeId}
       data-refused={isRefused || undefined}
     >
-      <Card className={isRefused ? "ring-destructive dark:ring-destructive" : undefined}>
+      <Card
+        className={cn(
+          "transition-shadow duration-(--motion-enter) ease-out-expo motion-reduce:duration-(--motion-fade)",
+          isRefused && "ring-destructive dark:ring-destructive",
+        )}
+      >
         <CardHeader>
-          {/* The margin keeps the card's top in view when the list leads here. */}
-          <h2
-            id={briefTitleId(brief.changeId)}
-            tabIndex={-1}
-            className="flex scroll-mt-6 items-center gap-2 rounded-md"
-          >
-            <Checkbox
-              aria-label={`Select ${brief.changeId}`}
-              aria-describedby={blocked ? reasonId : undefined}
-              isSelected={isSelected}
-              isDisabled={!brief.approvable || isBusy}
-              onChange={onSelectionChange}
-              className={cn(
-                "min-w-0 text-base/6 font-semibold data-[disabled]:text-foreground",
-                // The part's disabled box is a fainter box, read as a free one: a lock stands in its place.
-                !brief.approvable && "[&_[data-slot=checkbox]]:hidden",
-              )}
+          <GlideHeight>
+            {/* The margin keeps the card's top in view when the list leads here. */}
+            <h2
+              id={briefTitleId(brief.changeId)}
+              tabIndex={-1}
+              className="flex scroll-mt-6 items-center gap-2 rounded-md"
             >
-              {brief.approvable ? null : (
-                <Lock aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
-              )}
-              <span id={titleId} className="min-w-0 wrap-anywhere">
-                {brief.changeId}
-              </span>
-            </Checkbox>
-            {isRefused ? <RefusedBadge /> : null}
-          </h2>
+              <Checkbox
+                aria-label={`Select ${brief.changeId}`}
+                aria-describedby={blocked ? reasonId : undefined}
+                isSelected={isSelected}
+                isDisabled={!brief.approvable || isBusy}
+                onChange={onSelectionChange}
+                className={cn(
+                  "min-w-0 text-base/6 font-semibold data-[disabled]:text-foreground",
+                  // The part's disabled box is a fainter box, read as a free one: a lock stands in its place.
+                  !brief.approvable && "[&_[data-slot=checkbox]]:hidden",
+                )}
+              >
+                {brief.approvable ? null : (
+                  <Lock aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+                )}
+                <span id={titleId} className="min-w-0 wrap-anywhere">
+                  {brief.changeId}
+                </span>
+              </Checkbox>
+              <RefusedBadge isVisible={isRefused} />
+            </h2>
+          </GlideHeight>
           {blocked ? (
             <p id={reasonId} className="flex items-start gap-2 text-destructive">
               <OctagonX aria-hidden="true" className={MARK} />

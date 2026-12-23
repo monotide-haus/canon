@@ -450,7 +450,7 @@ fn subject_lifecycle_44_an_edited_approved_brief_no_scenario_tags_refuses_ship()
     assert!(ship(repo, "s").status.success());
 }
 
-/// subject.lifecycle.45: an unapproved chore, and an approved one edited
+/// subject.lifecycle.45: an unapproved chore, and an approved one whose scope is edited
 /// afterwards, refuse reopen (no override) and ship.
 #[test]
 fn subject_lifecycle_45_a_chore_that_is_not_approved_now_refuses_reopen_and_ship() {
@@ -522,14 +522,14 @@ fn subject_lifecycle_45_a_chore_that_is_not_approved_now_refuses_reopen_and_ship
     let text = std::fs::read_to_string(brief_path(repo, "bump")).unwrap();
     std::fs::write(
         brief_path(repo, "bump"),
-        text.replace("security fix", "security fix, urgent"),
+        text.replace("scope\n\nNone.", "scope\n\nThe server."),
     )
     .unwrap();
     let out = reopen(repo, "s");
     assert_eq!(
         out.status.code(),
         Some(2),
-        "an edited chore refuses the reopen too: {}",
+        "a chore of another scope refuses the reopen too: {}",
         stderr(&out)
     );
     assert!(
@@ -546,7 +546,7 @@ fn subject_lifecycle_45_a_chore_that_is_not_approved_now_refuses_reopen_and_ship
     let text = std::fs::read_to_string(brief_path(repo, "bump")).unwrap();
     std::fs::write(
         brief_path(repo, "bump"),
-        text.replace("security fix", "security fix, urgent!"),
+        text.replace("The server.", "The server and its tests."),
     )
     .unwrap();
     let out = ship(repo, "s");
@@ -557,6 +557,90 @@ fn subject_lifecycle_45_a_chore_that_is_not_approved_now_refuses_reopen_and_ship
         "{}",
         stderr(&out)
     );
+}
+
+/// brief.contract.50: a corrected step of a brief a person approved stops nothing. Evidence, the gate check, the ship and
+/// the reopen go on and say what changed, their records name it, and status has no step for a person.
+#[test]
+fn brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded() {
+    let dir = repo();
+    let repo = dir.path();
+    change(repo, "s", "a", true);
+    cover(repo, 1, "s", "a");
+    let path = brief_path(repo, "a");
+    let approved = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, approved.replace("issues the", "opens the")).unwrap();
+    let said = "(BRIEF_APPROVAL_STALE): Step detail; the approval holds";
+    for id in ["shop.cart.01", "shop.cart.02"] {
+        let out = attest(repo, id);
+        assert!(
+            out.status.success() && stderr(&out).contains(said),
+            "{id}: {}",
+            stderr(&out)
+        );
+    }
+
+    let gate = ok(repo, &["gate", "check", "--json"]);
+    let gate: Value = serde_json::from_str(&stdout(&gate)).unwrap();
+    let warned = gate["meta"]["warnings"].as_array().unwrap();
+    assert!(
+        warned.iter().any(|w| w["code"] == "BRIEF_APPROVAL_STALE"
+            && w["message"].as_str().unwrap().contains("Step detail")),
+        "{gate}"
+    );
+    let next = status(repo)["next"].clone();
+    assert!(
+        next.as_array()
+            .into_iter()
+            .flatten()
+            .all(|step| step["actor"] != "human"),
+        "{next}"
+    );
+
+    let note = serde_json::json!([{
+        "code": "BRIEF_APPROVAL_STALE", "reason": "Step detail", "subject": "a"
+    }]);
+    for (moved, to) in [
+        (ship(repo, "s"), "shipped"),
+        (reopen(repo, "s"), "verifying"),
+    ] {
+        assert!(
+            moved.status.success() && stderr(&moved).contains(said),
+            "{to}: {}",
+            stderr(&moved)
+        );
+    }
+    let notes = subject_notes(repo);
+    assert_eq!(notes, [note.clone(), note], "the ship and the reopen");
+
+    // With the approved text put back the next move says and records nothing.
+    std::fs::write(&path, approved).unwrap();
+    let out = ship(repo, "s");
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(!stderr(&out).contains("BRIEF_APPROVAL_STALE"));
+    assert_eq!(subject_notes(repo).len(), 2);
+}
+
+/// The `approval_carried` of every subject record that has one.
+fn subject_notes(repo: &Path) -> Vec<Value> {
+    fn walk(dir: &Path, out: &mut Vec<Value>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+                continue;
+            }
+            let record = std::fs::read(&path)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+            if let Some(record) = record.filter(|record| record["kind"] == "subject") {
+                out.extend(record.get("approval_carried").cloned());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&repo.join(".canon"), &mut out);
+    out
 }
 
 /// subject.lifecycle.46: a never-approved untagged feature brief blocks

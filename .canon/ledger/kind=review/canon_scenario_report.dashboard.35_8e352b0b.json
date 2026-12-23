@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-ui-399",
+    "role": "reviewer",
+    "session_id": "01a2a339-b9e2-72e6-a6c7-19084af570ce"
+  },
+  "at": "2026-12-23T16:54:45.382007815Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d23c63df388938c4f844e766a34a1c793d32b002",
+  "digest": "sha256:3d0a1b3bd98bdc34e8315991b0aa2cd128b4e8ce87c79409e04e3183de9c8614",
+  "kind": "review",
+  "pin": "6e2a168b863fae500e34ee98a75ebc9588116c0b",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:report.dashboard.35 a refusal opens its message, and on the next try it leaves with its own words"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "29494f783be609d236657c692f411cc2b2e9971032b66a03d9441d10be11d15d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/ui-motion/brief.md"
+  },
+  "review_id": "01MAHX78C674DNACDDHDQPAHXC",
+  "reviewer": "reviewer-ui-399",
+  "scenario_id": "report.dashboard.35",
+  "schema": 3,
+  "worktree_dirty": false
+}

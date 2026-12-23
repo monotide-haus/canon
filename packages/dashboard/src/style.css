@@ -20,3 +20,35 @@
 html {
   scroll-padding-top: calc(var(--spacing-row) + 1px);
 }
+
+/* Panels and Briefs are two documents: the header stands still between them and the rest crosses, on the times of the
+ * design system's parts. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: var(--motion-exit) var(--ease-in-quint) both page-leaves;
+}
+::view-transition-new(root) {
+  animation: var(--motion-enter) var(--ease-out-expo) both page-arrives;
+}
+@keyframes page-leaves {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-arrives {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(header) {
+    animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--motion-fade);
+    animation-timing-function: ease-out;
+  }
+}

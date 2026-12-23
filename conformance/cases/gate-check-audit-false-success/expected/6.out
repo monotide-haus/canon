@@ -1,7 +1,7 @@
 canon gate check: 1 violation(s)
 
 false-success (1):
-  false-success cart.add.01 — latest audit refuted this scenario's declared success (evaluator `testjack` 1.4.0, sha256 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0, counterexamples: reports/counter.xml); a declared faithful verdict does not override it — fix the behavior, re-attest, and record the evaluator's new audit with `canon evidence audit <SCENARIO_ID>`
+  false-success cart.add.01 — latest audit refuted this scenario's declared success (evaluator `testjack` 1.4.0, sha256 0f1e2d3c, counterexamples: reports/counter.xml); a declared faithful verdict does not override it — fix the behavior, re-attest, and record the evaluator's new audit with `canon evidence audit <SCENARIO_ID>`
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 

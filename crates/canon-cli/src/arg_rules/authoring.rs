@@ -23,7 +23,7 @@ const NAME_AT_VERSION: &str = "the id is `NAME@VERSION`: both parts non-empty, a
 const PACK_ID: &str = "the id is a context pack id: `sha256:` and 64 lower-case hex digits.";
 const TASK_NUMBER: &str = "the id is the task's number in its change's plan: digits, with `.` between levels (`3`, `3.1`).";
 /// One `--digest` entry: `<change>=sha256:<digest>`, the change not empty.
-const DIGEST: &str = "^[^=]+=sha256:[^\u{0}]*$";
+const DIGEST: &str = "^[^=]+=(sha256:[^\u{0}]*|[0-9a-fA-F]{8,63})$";
 
 pub(crate) static TABLES: Tables = Tables {
     rules: &[

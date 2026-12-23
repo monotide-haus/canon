@@ -223,15 +223,15 @@ fn a_missing_or_altered_review_artifact_is_stale_evidence_naming_the_review() {
         title.contains("`reviewer-2`") && title.contains(&at),
         "the review and its own time `{at}`: {title}"
     );
-    assert!(title.contains(&sha(TITLE)), "{title}");
+    assert!(title.contains(&sha(TITLE)[..8]), "{title}");
     assert!(title.contains(&format!("{title_blob}: missing")), "{title}");
-    assert!(title.contains(&sha(b"a later capture")), "{title}");
+    assert!(title.contains(&sha(b"a later capture")[..8]), "{title}");
 
     // The altered blob while the working-tree file still matches: stale all the same.
     let hud = line_of("reports/hud.webm");
-    assert!(hud.contains(&at) && hud.contains(&sha(HUD)), "{hud}");
+    assert!(hud.contains(&at) && hud.contains(&sha(HUD)[..8]), "{hud}");
     assert!(
-        hud.contains(&format!("{hud_blob}: {}", sha(b"tampered"))),
+        hud.contains(&format!("{hud_blob}: {}", &sha(b"tampered")[..8])),
         "the store holds the tampered bytes' digest: {hud}"
     );
     assert!(
@@ -271,7 +271,7 @@ fn a_lost_review_blob_with_a_matching_working_tree_is_a_vault_advisory() {
     assert!(
         out.lines()
             .any(|l| l.contains("unstored game.title.01 reports/title.png")
-                && l.contains(&sha(TITLE))),
+                && l.contains(&sha(TITLE)[..8])),
         "{out}"
     );
 

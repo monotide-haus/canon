@@ -12,5 +12,5 @@ canon migrate: note — 1 scenario index file(s) under .canon/ledger/kind=scenar
 canon ledger compact: moved 4 superseded version(s) to .canon/archive; `canon query --history` reads them
 canon migrate: rebuilt the scenario index: 1 record(s) written
 canon migrate: left 1 old review(s) as they are; none of them counts until its scenario is reviewed again (`canon reviews scenario`), and a later `canon migrate` judges them again:
-  cart.add.01 (project root), reviewed by reviewer-2 at <ts>: cannot check: commit 0123456789abcdef0123456789abcdef01234567 is not in this repository; if it exists elsewhere, run `git fetch <remote> 0123456789abcdef0123456789abcdef01234567` and preview again
+  cart.add.01 (project root), reviewed by reviewer-2 at <ts>: cannot check: commit 01234567 is not in this repository; if it exists elsewhere, run `git fetch <remote> 0123456789abcdef0123456789abcdef01234567` and preview again
 canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.58 when it needs it

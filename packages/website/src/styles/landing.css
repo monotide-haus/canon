@@ -181,7 +181,6 @@ body.lp {
   border-radius: calc(9 * var(--u));
   box-shadow: 0 0 0 1px var(--background);
   cursor: pointer;
-  transition: background-color 160ms ease-out, border-color 160ms ease-out;
   position: relative;
 }
 
@@ -212,6 +211,27 @@ body.lp {
 .cmd-copy.is-copied {
   color: var(--success);
   border-color: var(--success);
+}
+
+/* Both words lie in one cell, so the button is as wide as the wider one. */
+.cmd-label {
+  display: grid;
+  justify-items: center;
+}
+
+.cmd-label > span {
+  grid-area: 1 / 1;
+}
+
+.cmd-label > span + span,
+.is-copied .cmd-label > span {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.is-copied .cmd-label > span + span {
+  visibility: visible;
+  opacity: 1;
 }
 
 /* ── PR panel ───────────────────────────────────────────── */
@@ -386,10 +406,6 @@ body.lp {
 
   .pr-badge {
     animation: badge-answer 1100ms cubic-bezier(0.16, 1, 0.3, 1) 1300ms backwards;
-  }
-
-  .check-chev {
-    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms ease-out;
   }
 }
 

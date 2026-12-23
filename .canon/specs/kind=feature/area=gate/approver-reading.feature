@@ -76,8 +76,9 @@ Feature: gate approver-reading
   @case:failure
   @flow:canon-0-61-3-approver-reading.F3
   @flow:canon-0-62-brief-contract-digest.F2
+  @flow:canon-0-62-2-approval-carries.F1
   @gate.approver-reading.08
-  Scenario: A contract edit after the approval asks for a new approval
+  Scenario: A contract edit keeps an approver's reading, and a new reading covers the new text
     Given a brief approved under requires: approver-reading
     When a contract section of the brief is edited, canon briefs get runs, the author record is added, and the approver approves the new text
-    Then the edited brief does not read as approved until the new approval, and reads as approved after it
+    Then the edited brief reads as approved and names the changed section until the new approval, and names none after it

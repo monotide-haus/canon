@@ -437,9 +437,9 @@ Feature: subject lifecycle
   @flow:canon-0-31-loop.F3
   @flow:canon-0-62-brief-contract-digest.F2
   @subject.lifecycle.43
-  Scenario: An approved tagged change whose contract was edited afterwards, with or without its tags removed, still refuses reopen
-    Given a shipped subject adopting two approved tagged changes
-    When a contract section of one's brief is edited after its approval, and then its scenarios' tags are removed too
+  Scenario: An approved tagged change whose scope was edited afterwards, with or without its tags removed, still refuses reopen
+    Given a shipped subject adopting two tagged changes a person approved
+    When the Out of scope of one's brief is edited after its approval, and then its scenarios' tags are removed too
     Then reopen refuses naming that change's brief.md as changed since its approval, BRIEF_APPROVAL_STALE
     And the other approved change is not named, and approving the edited brief again lets the reopen go through
 
@@ -449,9 +449,9 @@ Feature: subject lifecycle
   @flow:canon-0-31-loop.F3
   @flow:canon-0-62-brief-contract-digest.F2
   @subject.lifecycle.44
-  Scenario: An approved feature brief no scenario tags, its contract edited afterwards, refuses ship and is named
-    Given a verifying subject adopting an approved feature change no scenario is tagged for and an approved tagged change
-    When a contract section of the untagged change's brief is edited after its approval and the subject ships
+  Scenario: An approved feature brief no scenario tags, its scope edited afterwards, refuses ship and is named
+    Given a verifying subject adopting a feature change a person approved that no scenario is tagged for and an approved tagged change
+    When the Out of scope of the untagged change's brief is edited after its approval and the subject ships
     Then shipping exits 2 naming that change's brief.md with BRIEF_APPROVAL_STALE, and not the other change's
     And status lists that change's brief as changed with reason approved, and approving it again lets the subject ship
 
@@ -460,9 +460,9 @@ Feature: subject lifecycle
   @case:failure
   @flow:canon-0-31-loop.F3
   @subject.lifecycle.45
-  Scenario: An unapproved or edited chore refuses reopen and ship
+  Scenario: An unapproved chore, or one whose approved scope was edited, refuses reopen and ship
     Given a shipped subject adopting a chore change whose brief has no Approved line
-    When it is reopened with --override-reason, then the chore is approved and edited and the subject is reopened, then approved again and reopened, and edited again and shipped
+    When it is reopened with --override-reason, then a person approves the chore and its Out of scope is edited and the subject is reopened, then approved again and reopened, and edited there again and shipped
     Then each is refused with exit 2 naming the chore's brief.md, the first with status listing the brief as unapproved for reason chore, the others with BRIEF_APPROVAL_STALE
     And --override-reason does not waive the first reopen refusal, and once the chore is approved the subject reopens
 

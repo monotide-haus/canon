@@ -29,6 +29,13 @@
         }
       ]
     },
+    "approval_carried": {
+      "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PassedRefusal"
+      }
+    },
     "at": {
       "type": "string",
       "format": "date-time"

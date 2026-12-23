@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::brief::approval_in;
-use crate::brief_approve::approval_blockers;
+use crate::brief_approve::split_blockers;
 use crate::brief_check::{check_text, parse_sections};
 use crate::cli_error::{CliError, CliErrorExt as _};
 
@@ -156,6 +156,7 @@ pub fn list(repo: &Path) -> Reply {
         let line = match &approval {
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
+            | crate::brief::Approval::Carried { line, .. }
             | crate::brief::Approval::Changed { line, .. }
             | crate::brief::Approval::Reopened { line, .. } => Some(line.as_str()),
             crate::brief::Approval::Missing => None,
@@ -169,6 +170,7 @@ pub fn list(repo: &Path) -> Reply {
             Some(h) => crate::brief::delegation_from_record(h, line),
             None => line.and_then(crate::delegation::parse_marker),
         };
+        // An approval that holds past an edit waits for nobody, so the page does not ask about it.
         if approval.approved() {
             let brief_path = path
                 .strip_prefix(repo)
@@ -197,7 +199,13 @@ pub fn list(repo: &Path) -> Reply {
             Err(e) => return Reply::error(500, &e),
         };
         let counts = checked.evaluation.counts();
-        let blocking = approval_blockers(&checked.evaluation.findings);
+        let (blocking, _) = split_blockers(
+            repo,
+            &change,
+            &checked.evaluation.findings,
+            &text,
+            ledger.as_ref(),
+        );
         let findings: Vec<BriefFinding> = checked
             .evaluation
             .findings

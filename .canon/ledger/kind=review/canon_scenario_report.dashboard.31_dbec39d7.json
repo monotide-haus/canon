@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-ui-399",
+    "role": "reviewer",
+    "session_id": "01a2a339-b9e2-72e6-a6c7-19084af570ce"
+  },
+  "at": "2026-12-23T16:54:32.416501188Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d23c63df388938c4f844e766a34a1c793d32b002",
+  "digest": "sha256:3eadc402d43771b7145a4132065f0c36c83a1bc25055eef01bfbca4339221b63",
+  "kind": "review",
+  "pin": "6e2a168b863fae500e34ee98a75ebc9588116c0b",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:report.dashboard.31 with a snapshot that cannot be read the loading picture leaves and no panel is drawn"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b192d35fc9c943b07a6d6ceff19fad520802b766852117433ffe99d4d38954d7",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/ui-motion/brief.md"
+  },
+  "review_id": "01MAHX6VQ4BWCWH11YSQAFZXMA",
+  "reviewer": "reviewer-ui-399",
+  "scenario_id": "report.dashboard.31",
+  "schema": 3,
+  "worktree_dirty": false
+}

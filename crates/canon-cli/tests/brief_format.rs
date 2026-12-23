@@ -547,7 +547,7 @@ fn authoring_brief_check_17_english_headings_without_comments_pass_and_every_rea
     );
     assert!(reviewed.status.success(), "{}", out_text(&reviewed));
     assert!(
-        out_text(&reviewed).contains(&chore_pin(NEW_CHORE).as_str()[..12]),
+        out_text(&reviewed).contains(&chore_pin(NEW_CHORE).as_str()[..8]),
         "the review pins the new chore: {}",
         out_text(&reviewed)
     );
@@ -2002,7 +2002,7 @@ fn review_add_103_a_change_review_pins_a_new_chore_brief_and_refuses_an_old_form
     );
     assert!(out.status.success(), "{}", out_text(&out));
     assert!(
-        out_text(&out).contains(&chore_pin(NEW_CHORE).as_str()[..12]),
+        out_text(&out).contains(&chore_pin(NEW_CHORE).as_str()[..8]),
         "{}",
         out_text(&out)
     );

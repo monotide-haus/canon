@@ -42,7 +42,7 @@ pub struct EvidenceApprovalPayloadArgs {
     /// The scenario the approval is for; give this or --task
     #[arg(long = "scenario", value_parser = crate::review::parse_scenario_id, value_name = "SCENARIO_ID")]
     pub scenario_id: Option<ScenarioId>,
-    /// The dispatch run the approved work belongs to
+    /// The dispatch run the approved work belongs to, or 8 or more digits of its short number
     #[arg(long = "run", value_parser = crate::dispatch::parse_run_id, value_name = "RUN_ID")]
     pub run_id: Option<RunId>,
     #[command(flatten)]

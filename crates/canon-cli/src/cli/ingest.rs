@@ -26,7 +26,7 @@ pub struct IngestRecordsArgs {
     pub dry_run: crate::cli::DryRunArgs,
     #[arg(from_global)]
     pub json: bool,
-    /// Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`)
+    /// Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`), or 8 or more digits of its short number
     #[arg(long = "run", value_name = "RUN_ID", value_parser = crate::dispatch::parse_run_id)]
     pub run_id: Option<RunId>,
 }

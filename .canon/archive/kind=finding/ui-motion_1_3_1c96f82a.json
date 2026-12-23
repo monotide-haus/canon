@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "01a2a1d8-abe9-7043-b4e9-779fc6ecd222"
+  },
+  "at": "2026-12-23T07:44:39.689516060Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa",
+  "digest": "sha256:337e9898f6472fcc5e5248567e745a6746ab1ae783f6200b02f87e211777a123",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAGXPAHVK4W6EKCFMS6D2T92",
+  "reviewed_sha": "aa23eefd0c157d8506a3c98e6227f293e2a25bcd",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2, F2: three one-frame places are missed. The clear button of Find a row appears and goes by visibility; the column head of a folded table (sr-only until it has focus) appears and pushes the rows; columns are max-content of the rows drawn, so a page turn or a search re-fits widths and cells jump sideways, which the part does not ease. Code: rhei-ui 8.3.0 src/components/Inputs.tsx:421; packages/dashboard/src/render-table.tsx:159,214",
+  "worktree_dirty": false
+}

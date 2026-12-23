@@ -29,7 +29,7 @@ pub enum ContextPackCommand {
 
 #[derive(Debug, Args)]
 pub struct ContextPackShowArgs {
-    /// Context pack id (sha256:<64 hex digits>)
+    /// Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID")]
     pub pack: String,
     #[command(flatten)]
@@ -40,7 +40,7 @@ pub struct ContextPackShowArgs {
 
 #[derive(Debug, Args)]
 pub struct ContextPackVerifyArgs {
-    /// Context pack id (sha256:<64 hex digits>)
+    /// Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID")]
     pub pack: String,
     #[command(flatten)]
