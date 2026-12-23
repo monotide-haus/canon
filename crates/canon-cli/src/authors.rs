@@ -464,13 +464,17 @@ pub fn run_attribute(
         .unwrap_or(&brief)
         .display()
         .to_string();
+    let named = crate::served::named(&rel, || format!("the brief of `{}`", change.as_str()));
     if recorded {
-        crate::say!(json, "{command}: recorded `{actor}` as an author of {rel}");
+        crate::say!(
+            json,
+            "{command}: recorded `{actor}` as an author of {named}"
+        );
     } else {
         crate::json_out::mark_unchanged();
         crate::say!(
             json,
-            "{command}: {rel} is already attributed at {digest}; nothing written"
+            "{command}: {named} is already attributed at {digest}; nothing written"
         );
     }
     crate::next::finish(

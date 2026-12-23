@@ -725,9 +725,11 @@ pub(crate) fn run_put(args: &TextPutArgs) -> u8 {
                     None => crate::json_out::data("texts put", &saved.report),
                 }
             } else {
+                let named = crate::served::named(&saved.report.path, || {
+                    format!("the text `{}`", saved.report.id)
+                });
                 println!(
-                    "canon texts put: {} {} (sha256 {})",
-                    saved.report.path,
+                    "canon texts put: {named} {} (sha256 {})",
                     if saved.changed { "saved" } else { "unchanged" },
                     saved.report.sha256.get(..8).unwrap_or_default()
                 );

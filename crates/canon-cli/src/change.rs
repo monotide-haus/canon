@@ -301,7 +301,12 @@ pub fn run_new(
     published.keep();
 
     let brief = display_rel(&dir.join("brief.md"), &repo);
-    crate::say!(json, "canon changes create: wrote {brief}");
+    let made = if crate::served::served() {
+        format!("started the brief of `{}`", slug.as_str())
+    } else {
+        format!("wrote {brief}")
+    };
+    crate::say!(json, "canon changes create: {made}");
     crate::say!(
         json,
         "canon changes create: recorded change `{}` adopted into subject `{}` — {}",

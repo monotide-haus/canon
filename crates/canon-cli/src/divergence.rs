@@ -463,7 +463,12 @@ fn run_commit(verb: &str, status: DivergenceStatus, args: CommitArgs<'_>) -> u8 
     }
     match stage_and_promote(&gate_ctx.ledger_root, &candidate) {
         Ok(target) => {
-            crate::say!(json, "canon divergences {verb}: committed {} — {}", target.display(), crate::write_mode::PROMOTED);
+            let done = if crate::served::served() {
+                "recorded".to_string()
+            } else {
+                format!("committed {}", target.display())
+            };
+            crate::say!(json, "canon divergences {verb}: {done} — {}", crate::write_mode::PROMOTED);
             if json {
                 crate::json_out::data(&format!("divergences {verb}"), &DivergenceCommitReport { committed: target.display().to_string() });
             }
@@ -791,11 +796,15 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
         return error.emit(CMD, args.json);
     }
     for (scenario, target) in &wrote {
+        let at = if crate::served::served() {
+            String::new()
+        } else {
+            format!(" -> {}", target.display())
+        };
         crate::say!(
             args.json,
-            "canon divergences accept: {scenario} accepted as a known gap ({}) -> {} — {}",
+            "canon divergences accept: {scenario} accepted as a known gap ({}){at} — {}",
             args.tracking,
-            target.display(),
             crate::write_mode::PROMOTED
         );
     }

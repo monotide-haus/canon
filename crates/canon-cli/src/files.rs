@@ -328,9 +328,11 @@ pub(crate) fn run_put(args: &FilePutArgs) -> u8 {
             if args.json {
                 crate::json_out::data("files put", &report);
             } else {
+                let named = crate::served::named(&report.path, || {
+                    format!("`{}` of change `{}`", report.name, report.change)
+                });
                 println!(
-                    "canon files put: {} {} (sha256 {})",
-                    report.path,
+                    "canon files put: {named} {} (sha256 {})",
                     if changed { "written" } else { "unchanged" },
                     report.sha256.get(..8).unwrap_or_default()
                 );

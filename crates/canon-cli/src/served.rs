@@ -3,6 +3,7 @@
 //! folder every function here gives back what the message said before.
 
 use std::borrow::Cow;
+use std::path::Path;
 
 use canon_model::paths;
 
@@ -56,6 +57,38 @@ pub(crate) fn place<'a>(local: &'a str, path: &str) -> Cow<'a, str> {
     }
 }
 
+/// How a result line names what was written: `local`, its path in a folder; on a server, what `remote` calls it.
+pub(crate) fn named(local: &str, remote: impl FnOnce() -> String) -> Cow<'_, str> {
+    if served() {
+        Cow::Owned(remote())
+    } else {
+        Cow::Borrowed(local)
+    }
+}
+
+/// How a result line names the text at `path` under `repo`: the path in a folder, its id on a server.
+pub(crate) fn text_at<'a>(repo: &Path, path: &'a Path) -> Cow<'a, str> {
+    if !served() {
+        return path.to_string_lossy();
+    }
+    path.strip_prefix(repo)
+        .unwrap_or(path)
+        .to_str()
+        .and_then(|rel| crate::texts::id_of(rel).ok())
+        .map_or(Cow::Borrowed("the text"), |id| {
+            Cow::Owned(format!("the text `{id}`"))
+        })
+}
+
+/// What a result line says of the record written at `path`: the path in a folder; on a server, only that it is recorded.
+pub(crate) fn wrote(path: &str) -> String {
+    if served() {
+        "recorded".to_string()
+    } else {
+        format!("wrote {path}")
+    }
+}
+
 /// `text`, which says where a human approves a brief: on a server that is its web page, not a dashboard of one's own.
 pub(crate) fn approval_page(text: String) -> String {
     if served() {
@@ -102,7 +135,7 @@ fn how_to_edit(path: &str) -> String {
         let id = crate::texts::id_of(name).unwrap_or_else(|_| "<name>".to_string());
         return format!("the file `{name}` of change `{change}` (`canon files put {id} --parent {change} --file <your file>`)");
     }
-    let id = std::path::Path::new(path)
+    let id = Path::new(path)
         .extension()
         .and_then(|_| crate::texts::id_of(path).ok());
     match id {

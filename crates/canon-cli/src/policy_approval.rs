@@ -735,7 +735,7 @@ pub fn run_approve_with_options(
         if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
             if let ApprovalState::Approved(approval) = approval_state(&repo) {
                 crate::json_out::mark_unchanged();
-                crate::say!(json, "canon policy approve: {} ({}) already recorded under idempotency key `{key}` — unchanged; nothing written", paths::POLICY_FILE, approval.policy_digest);
+                crate::say!(json, "canon policy approve: {} ({}) already recorded under idempotency key `{key}` — unchanged; nothing written", crate::served::or(paths::POLICY_FILE, "the policy"), approval.policy_digest);
                 let data = PolicyApproveReport {
                     policy: paths::POLICY_FILE,
                     policy_digest: &approval.policy_digest,
@@ -787,15 +787,19 @@ pub fn run_approve_with_options(
         Ok(approval) => {
             if unchanged {
                 crate::json_out::mark_unchanged();
-                crate::say!(json, "canon policy approve: {} ({}) already approved by `{}` — unchanged; nothing written", paths::POLICY_FILE, approval.policy_digest, approval.approved_by);
+                crate::say!(json, "canon policy approve: {} ({}) already approved by `{}` — unchanged; nothing written", crate::served::or(paths::POLICY_FILE, "the policy"), approval.policy_digest, approval.approved_by);
             } else {
+                let wrote = if crate::served::served() {
+                    String::new()
+                } else {
+                    format!(" — wrote {}", paths::POLICY_APPROVAL_FILE)
+                };
                 crate::say!(
                     json,
-                    "canon policy approve: {} ({}) approved by `{}` — wrote {} — {}",
-                    paths::POLICY_FILE,
+                    "canon policy approve: {} ({}) approved by `{}`{wrote} — {}",
+                    crate::served::or(paths::POLICY_FILE, "the policy"),
                     approval.policy_digest,
                     approval.approved_by,
-                    paths::POLICY_APPROVAL_FILE,
                     crate::write_mode::DIRECT
                 );
             }

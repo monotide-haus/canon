@@ -119,7 +119,9 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
         for key in &locked {
             crate::say!(json, "locked {key}");
         }
-        crate::say!(json, "commit {LOCK_FILE} with the definitions");
+        if !crate::served::served() {
+            crate::say!(json, "commit {LOCK_FILE} with the definitions");
+        }
     }
     if json {
         crate::json_out::data(

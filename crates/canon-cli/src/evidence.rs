@@ -3670,7 +3670,7 @@ pub fn run_store(repo: &Path, max_artifact_mib: u64, dry_run: bool, json: bool) 
     for line in &missing {
         crate::say!(json, "  not stored {line}");
     }
-    if !stored.is_empty() && !dry_run {
+    if !stored.is_empty() && !dry_run && !crate::served::served() {
         crate::say!(
             json,
             "commit {}/ with the ledger",
