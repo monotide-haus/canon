@@ -299,7 +299,7 @@ fn skills_install_07_an_unknown_provider_is_refused_before_anything_is_written()
     assert!(!repo.join(".canon/skills").exists());
 }
 
-/// skills.install.21: the leaves open to no agent role are exactly the human-only acts (0.46: `brief approve` is also the planner's and the orchestrator's under a delegation; 0.51: the three moves of remote mode are an organization administrator's);
+/// skills.install.21: the leaves open to no agent role are exactly the human-only acts (0.46: `brief approve` is also the planner's and the orchestrator's under a delegation);
 /// `schema`, `skills get` and `skills list` carry no role list, and every other leaf names an agent role.
 #[test]
 fn skills_install_21_only_the_eight_human_acts_name_no_agent_role() {
@@ -331,9 +331,6 @@ fn skills_install_21_only_the_eight_human_acts_name_no_agent_role() {
             "changes.reopen",
             "divergences.accept",
             "policy.approve",
-            "remote.archive",
-            "remote.disable",
-            "remote.enable",
             "scenarios.retire",
             "scenarios.supersede"
         ]

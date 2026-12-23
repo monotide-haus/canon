@@ -23,7 +23,8 @@
 //! (the scenario and change records `canon inventory sync` and `canon ingest-plans`
 //! write) exists on one machine and not on a fresh clone, so it is no
 //! source, and two checkouts of one commit report the same references. Outside
-//! git, every ledger file counts.
+//! git, every ledger file counts, and so it does on a server ([`canon_store::code_commit::records_ref`]): its folder
+//! holds the only copy, and each file in it is part of the records' history.
 //!
 //! The reviews a 0.23 `canon migrate` re-pinned, and the pins of a review
 //! written before 0.23, are not references and are never looked at. `canon
@@ -39,6 +40,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use canon_model::{Finding, FindingSettlement, RawRecord, RecordKind, SettledTarget};
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -484,8 +486,11 @@ fn json_files(dir: &Path, out: &mut Vec<PathBuf>) {
 /// The repo-relative files under `roots` that git tracks or would add
 /// (`git ls-files --cached --others --exclude-standard`): a gitignored file is
 /// not in the set. `None` when `repo` is not a git work tree, git cannot run,
-/// or a root lies outside the repo.
+/// a root lies outside the repo, or the records have a history of their own.
 fn visible_files(repo: &Path, roots: &[PathBuf]) -> Option<BTreeSet<PathBuf>> {
+    if code_commit::records_ref().is_some() {
+        return None;
+    }
     let specs: Vec<&Path> = roots
         .iter()
         .map(|root| root.strip_prefix(repo).ok())

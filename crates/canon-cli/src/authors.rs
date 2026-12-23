@@ -3,8 +3,7 @@
 //! `canon changes create` and `canon briefs attribute <id>` append one line `{actor, session, digest, at}` to
 //! `.canon/changes/<slug>/authors.jsonl`, beside `brief.md`: the actor and session that wrote the brief, the digest of its
 //! contract ([`crate::brief_bind::bind`]) and the time. The file is outside the brief, so
-//! recording an author never moves it; in remote mode it is a record file of the records commit like any file the leaf writes under
-//! `.canon/`. Records only accumulate: a later author removes no earlier one, so every session that wrote any version of the brief
+//! recording an author never moves it. Records only accumulate: a later author removes no earlier one, so every session that wrote any version of the brief
 //! stays excluded from approving it under a delegation ([`crate::delegation::check`], `SELF_APPROVAL`). A brief for whose
 //! contract no record stands ([`stands`]) is `UNATTRIBUTED`: it was edited without `canon briefs attribute`.
 //!
@@ -291,6 +290,15 @@ pub const HARNESS_SESSION_ENV: [&str; 3] = [
     "CLAUDE_SESSION_ID",
     "ANTIGRAVITY_CONVERSATION_ID",
 ];
+
+/// The session the environment names: canon's own variable, else the harness's.
+pub(crate) fn session_of_environment() -> Option<String> {
+    std::env::var(SESSION_ENV)
+        .ok()
+        .map(|session| session.trim().to_string())
+        .filter(|session| !session.is_empty())
+        .or_else(|| harness_session().map(|(_, session)| session))
+}
 
 /// The harness variable that is set, and its value.
 fn harness_session() -> Option<(&'static str, String)> {

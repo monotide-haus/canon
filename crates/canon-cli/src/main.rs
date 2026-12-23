@@ -138,6 +138,10 @@ fn relocate_json(args: Vec<OsString>) -> Vec<OsString> {
 }
 
 fn run(args: Vec<OsString>) -> ExitCode {
+    let args = match canon_cli::remote::address::take(args) {
+        Ok(args) => args,
+        Err(error) => return ExitCode::from(error.emit("canon", atip::argv_wants_json())),
+    };
     #[cfg(debug_assertions)]
     assert!(
         std::env::var_os("CANON_TEST_PANIC").is_none()
@@ -207,6 +211,10 @@ fn run(args: Vec<OsString>) -> ExitCode {
     if let Some(error) = unknown_role {
         return ExitCode::from(error.emit("canon", atip::argv_wants_json()));
     }
+    // canon as a client (0.63): the call is the server's from here on, and nothing below reads or writes this folder for it.
+    if let Some(code) = canon_cli::remote::client::answer(&parsed) {
+        return code;
+    }
     if let Some(code) = refuse_without_config(&command, &parsed) {
         return code;
     }
@@ -223,7 +231,7 @@ fn run(args: Vec<OsString>) -> ExitCode {
         Ok(hold) => hold,
         Err(code) => return code,
     };
-    // ATIP-0043 1 idempotency key: checked under `PLAN_LOCK` before any remote sync or write so
+    // ATIP-0043 1 idempotency key: checked under `PLAN_LOCK` before any write so
     // repeats replay verbatim with zero side effects, payload mismatches refuse with
     // `IDEMPOTENCY_KEY_CONFLICT` at `/idempotencyKey`, and concurrent calls serialize on `PLAN_LOCK`.
     let idempotency_pending = match canon_cli::idempotency::begin(&command, &parsed) {
@@ -237,25 +245,10 @@ fn run(args: Vec<OsString>) -> ExitCode {
             return code;
         }
     };
-    // Remote mode (0.51): refuse what it does not do, make the copy ready, and open a records write; a local-mode repository
-    // is untouched. An open write runs in a child, and its answer is printed once its records are on the server
-    // (`remote::write::run_call`).
-    if let Err(code) = canon_cli::remote::write::begin_for_call(&command, &parsed) {
-        if let Some(hold) = write_lock {
-            hold.leave_no_trace();
-        }
-        return code;
+    let code = canon_cli::run::run(cli);
+    if code == ExitCode::SUCCESS && write_lock.is_some() {
+        canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
     }
-    let line = || canon_cli::input::child_line(&command, &parsed, &args);
-    let code = canon_cli::remote::write::run_call(line).unwrap_or_else(|| {
-        let code = canon_cli::run::run(cli);
-        if code == ExitCode::SUCCESS && (write_lock.is_some() || canon_cli::remote::child()) {
-            canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
-        }
-        code
-    });
-    canon_cli::remote::access::go_home();
-    canon_cli::remote::write::answered();
     if code == ExitCode::SUCCESS {
         if let Some(pending) = idempotency_pending {
             if let Err(err) = pending.commit(canon_cli::json_out::take_last_success_envelope()) {

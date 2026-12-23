@@ -245,7 +245,7 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.2 (0.62): the optional `storage.recordsBranch`, `storage.unmerged`, `danglingReferences.settled` and `advisoryMode`;
+    /// 1.2 (0.62): the optional `danglingReferences.settled` and `advisoryMode`;
     /// 1.1 (0.51): the optional `storage`.
     const SCHEMA_VERSION: &'static str = "1.2";
 }
@@ -254,61 +254,20 @@ impl Report for StatusReport {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusStorage {
-    /// `local` (in the product repository) or `remote` (in a records repository of a canon server).
+    /// `local` (in the product repository) or `remote` (on a canon server).
     pub mode: &'static str,
-    /// Remote mode: the local copy of the records, absent before it is made.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub copy: Option<crate::remote::ops::CopyState>,
-    /// Remote mode: the records branch this report reads (0.62).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub records_branch: Option<String>,
-    /// Remote mode: the other records branches with records the default branch does not have (0.62): their names and the
-    /// changes, not their records. Read them with `canon status --branch <branch>`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub unmerged: Vec<UnmergedBranch>,
-}
-
-/// A records branch with unmerged records (0.62).
-#[derive(Debug, Clone, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct UnmergedBranch {
-    pub branch: String,
-    /// The changes its unmerged records name.
-    pub changes: Vec<String>,
 }
 
 impl StatusStorage {
     /// The storage of the repository at `repo`; `None` when canon.yaml cannot be read.
     fn of(repo: &Path) -> Option<Self> {
-        if crate::remote::settings(repo).ok()?.is_none() {
-            return Some(Self {
-                mode: "local",
-                copy: None,
-                records_branch: None,
-                unmerged: Vec::new(),
-            });
-        }
-        let (copy, records_branch) = crate::remote::ops::copy_state(repo)
-            .map_or((None, None), |(copy, branch, _)| (Some(copy), branch));
-        let records = crate::remote::copy::Copy::new(repo, None);
-        let unmerged = copy
-            .as_ref()
-            .and_then(|_| records.default_branch())
-            .and_then(|default| crate::remote::choose::unmerged_changes(&records, &default).ok())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|(branch, _)| records_branch.as_ref() != Some(branch))
-            .map(|(branch, changes)| UnmergedBranch {
-                branch,
-                changes: changes.into_iter().collect(),
-            })
-            .collect();
-        Some(Self {
-            mode: "remote",
-            copy,
-            records_branch,
-            unmerged,
-        })
+        crate::stores::read_storage(&repo.join("canon.yaml")).ok()?;
+        let mode = if canon_store::code_commit::records_ref().is_some() {
+            "remote"
+        } else {
+            "local"
+        };
+        Some(Self { mode })
     }
 }
 
@@ -1387,8 +1346,13 @@ fn advisory_state(
         if on.is_ending(ctx.now) {
             ctx.code_tree = code_tree.get(repo).map(str::to_string);
             // No record that does not read is a process problem, so the records are not judged: the archive stays closed.
-            let found =
-                crate::gate::collect_violations(repo, ctx, code_tree, false, None, None, false).0;
+            let found = crate::gate::collect_violations(
+                repo,
+                ctx,
+                code_tree,
+                &crate::gate::Asked::default(),
+            )
+            .0;
             state.ending = on.ending(
                 ctx.now,
                 found
@@ -2652,21 +2616,6 @@ fn subject_steps(
 pub fn render(report: &StatusReport) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "canon {}", report.canon_version);
-    let unmerged = report.storage.iter().flat_map(|storage| &storage.unmerged);
-    for (index, other) in unmerged.enumerate() {
-        if index == 0 {
-            let _ = writeln!(
-                out,
-                "unmerged records on other branches (read them with `canon status --branch <branch>`):"
-            );
-        }
-        let _ = writeln!(
-            out,
-            "  {}: {}",
-            other.branch,
-            list_or(&other.changes, "<no change named>")
-        );
-    }
     match (&report.policy.present, &report.policy.spec_coverage) {
         (false, _) => {
             let _ = writeln!(out, "policy: absent");

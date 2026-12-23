@@ -98,6 +98,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use canon_model::{paths, EvidenceAttachment, EvidenceRecord, Review, ReviewArtifact};
+use canon_store::code_commit;
 use canon_store::file_lock::{FileLock, FileLockError};
 use canon_store::git::GitCall;
 use sha2::{Digest, Sha256};
@@ -666,7 +667,11 @@ pub fn working_tree_path(repo: &Path, relative: &str) -> Option<PathBuf> {
         .then(|| repo.join(path))
 }
 
+/// What the working tree holds at `relative`, which on a server is what the commit it judges holds.
 fn working_tree(repo: &Path, relative: &str) -> Observed {
+    if let Ok(Some(bytes)) = code_commit::committed(repo, relative) {
+        return Observed::Sha256(format!("{:x}", Sha256::digest(bytes)));
+    }
     working_tree_path(repo, relative).map_or(Observed::Missing, |path| Observed::of(&path))
 }
 
