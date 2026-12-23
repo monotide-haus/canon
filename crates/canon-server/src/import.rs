@@ -1,0 +1,598 @@
+//! Moving a repository's records in and out.
+//!
+//! **In** ([`import`]): the settings and records of one product commit become the first commit of the records' history, on
+//! top of that product commit, and the commits the records name are fetched and pinned with it. git carries the files as the
+//! objects they are, and each one on the disk is hashed again before the repository is there. With [`OldHost`] the records
+//! come from the records repository of canon 0.51 to 0.62 instead, and only the settings from the product commit.
+//!
+//! **Out** ([`export`]): the last commit's files as a plain folder for local mode, with the progress database.
+//!
+//! Nothing is changed where the records come from.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use canon_model::paths;
+use serde_json::{json, Value};
+
+use crate::code::{self, Code, CredentialFiles, Credentials as _, Failed, Remote, FIRST_FETCH};
+use crate::git::Git;
+use crate::run::{Repository, StoreError, Writer};
+use crate::store::{
+    at, commit_tree, differing, entries, history, init, is_left_out, record_places, records_tip,
+    revision, settle, unavailable, Entry, Note, Store, CANON_YAML,
+};
+
+/// The file at the top of an old records repository, and the only layout there is.
+const OLD_LAYOUT_FILE: &str = "canon-layout.json";
+const OLD_LAYOUT: u64 = 1;
+/// Where the branches of an old records repository are while it is read.
+const OLD_REFS: &str = "refs/canon/old/";
+
+/// What an export leaves out besides: files the server's own runs add and canon never commits in local mode.
+const SERVER_ONLY: [&str; 3] = [
+    paths::MIGRATE_GITIGNORE,
+    paths::SCENARIO_INDEX_GITIGNORE,
+    paths::SCENARIO_ARCHIVE_GITIGNORE,
+];
+
+/// Where the records come from.
+#[derive(Debug, Default)]
+pub struct Request<'a> {
+    /// The product commit, a full sha; the tip of the default branch when absent.
+    pub commit: Option<&'a str>,
+    /// The old records repository, when the records are not in the product commit.
+    pub records: Option<OldHost<'a>>,
+}
+
+/// A records repository of canon 0.51 to 0.62.
+#[derive(Debug)]
+pub struct OldHost<'a> {
+    pub url: &'a str,
+    pub credentials: Option<CredentialFiles>,
+    /// Records branches the operator gives up on.
+    pub leave: &'a [String],
+}
+
+fn invalid(what: &str, problem: impl Into<String>) -> StoreError {
+    StoreError::Invalid {
+        what: what.to_string(),
+        problem: problem.into(),
+    }
+}
+
+/// What an import takes.
+struct Taken {
+    files: Vec<Entry>,
+    /// A line of the history entry for each branch that was left, `<branch> (<n> records, <m> files)`.
+    left: Vec<String>,
+}
+
+/// Take the records of `request` into the store as `repository`: what was taken.
+///
+/// # Errors
+/// [`StoreError::Exists`] when the store has the repository; [`StoreError::Invalid`] when the owner is not served, the
+/// commit holds no records, or branches of the old host would be left behind; [`StoreError::Unavailable`] when a host gives
+/// no answer or a file does not have the hash it had. The store then has nothing of it.
+pub fn import(
+    store: &Store,
+    code: &Code,
+    repository: &Repository,
+    request: &Request<'_>,
+) -> Result<Value, StoreError> {
+    if code.source(repository).is_none() {
+        return Err(invalid(
+            "repository",
+            format!(
+                "belongs to {}, which is not an owner in the server's settings",
+                repository.owner()
+            ),
+        ));
+    }
+    store.create(repository, |folder| {
+        let remote = code.remote(repository)?;
+        let commit = clone(folder, &remote, request.commit)?;
+        let settings = text(folder, &format!("{commit}:{CANON_YAML}"))?
+            .ok_or_else(|| invalid("commit", format!("{commit} has no canon.yaml")))?;
+        let taken = match &request.records {
+            None => from_product(folder, &commit, &settings)?,
+            Some(old) => from_old_host(folder, &commit, &settings, old)?,
+        };
+        let (files, dropped): (Vec<Entry>, Vec<Entry>) = taken
+            .files
+            .into_iter()
+            .partition(|file| !is_left_out(&file.path));
+        check(&files)?;
+        save(folder, &commit, &files, &taken.left)?;
+        no_pointers(folder, &files)?;
+        let (commits, missing) = bring_named(folder, &remote, &files)?;
+        Ok(json!({
+            "repository": repository.to_string(),
+            "commit": commit,
+            "revision": revision(folder)?,
+            "files": files.len(),
+            "notTaken": dropped.into_iter().map(|file| file.path).collect::<Vec<_>>(),
+            "leftBranches": taken.left,
+            "commits": commits,
+            "missingCommits": missing,
+        }))
+    })
+}
+
+/// Make `folder` a clone of `remote` without files, `HEAD` at the product commit: that commit.
+fn clone(folder: &Path, remote: &Remote, wanted: Option<&str>) -> Result<String, StoreError> {
+    init(folder, &remote.url)?;
+    code::fetch_refs(folder, remote, true, FIRST_FETCH)?;
+    if let Some(branch) = code::default_branch(folder, remote, FIRST_FETCH)? {
+        code::set_default_branch(folder, &branch)?;
+    }
+    let commit = match wanted {
+        Some(sha) if code::is_full_sha(sha) => sha.to_string(),
+        Some(sha) => {
+            return Err(invalid(
+                "commit",
+                format!("{sha:?} is not a full commit id, 40 characters of 0-9 and a-f"),
+            ))
+        }
+        None => code::tip(folder)?
+            .ok_or_else(|| invalid("commit", "is needed: the code host names no default branch"))?,
+    };
+    if !code::pin(folder, &commit)? {
+        match code::by_name(folder, remote, &commit, FIRST_FETCH) {
+            Ok(()) | Err(Failed::Absent) => {}
+            Err(silent) => return Err(silent.into()),
+        }
+        if !code::pin(folder, &commit)? {
+            return Err(invalid(
+                "commit",
+                format!("{commit} is not on the code host"),
+            ));
+        }
+    }
+    Git::new(folder, ["update-ref", "--no-deref", "HEAD", &commit]).run()?;
+    Ok(commit)
+}
+
+/// The text of the object `name`, `None` when there is none.
+fn text(folder: &Path, name: &str) -> Result<Option<String>, StoreError> {
+    let kind = Git::new(folder, ["cat-file", "-t", name]).answer()?;
+    if kind.as_deref() != Some("blob") {
+        return Ok(None);
+    }
+    let bytes = Git::new(folder, ["cat-file", "blob", name]).run()?;
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_not_text| invalid(name, "is not text"))
+}
+
+/// Whether the settings are those of a repository whose records are elsewhere.
+fn records_elsewhere(settings: &str) -> Result<bool, StoreError> {
+    let settings: serde_yaml::Value = serde_yaml::from_str(settings)
+        .map_err(|cause| invalid(CANON_YAML, format!("is not YAML: {cause}")))?;
+    Ok(!settings["remote"].is_null() || settings["storage"]["mode"].as_str() == Some("remote"))
+}
+
+fn from_product(folder: &Path, commit: &str, settings: &str) -> Result<Taken, StoreError> {
+    if records_elsewhere(settings)? {
+        return Err(invalid(
+            "commit",
+            format!("{commit} is in remote mode, so its records are not in it; name the old records repository with --records, or a commit from before the move"),
+        ));
+    }
+    let files = entries(folder, commit, &record_places(settings)?)?;
+    if !files
+        .iter()
+        .any(|file| Path::new(&file.path).starts_with(paths::CANON_DIR))
+    {
+        return Err(invalid("commit", format!("{commit} has no .canon/ folder")));
+    }
+    Ok(Taken {
+        files,
+        left: Vec::new(),
+    })
+}
+
+/// The settings of a repository in the old remote mode, as the server keeps them: without `remote:`, and with
+/// `storage.mode: local`. Every other line stays.
+fn server_settings(settings: &str) -> Result<String, StoreError> {
+    let mut out = String::with_capacity(settings.len());
+    let mut section = "";
+    for line in settings.split_inclusive('\n') {
+        if !line.starts_with([' ', '\t', '#', '\n', '\r', '-']) {
+            section = line.split(':').next().unwrap_or_default();
+        }
+        match section {
+            "remote" => {}
+            "storage" if line.trim_start().starts_with("mode:") => {
+                out.push_str(&line.replacen("remote", "local", 1));
+            }
+            _ => out.push_str(line),
+        }
+    }
+    if records_elsewhere(&out)? {
+        return Err(invalid(
+            CANON_YAML,
+            "has a `remote:` or `storage:` section in a form this command does not rewrite; write each key on its own line",
+        ));
+    }
+    Ok(out)
+}
+
+fn from_old_host(
+    folder: &Path,
+    commit: &str,
+    settings: &str,
+    old: &OldHost<'_>,
+) -> Result<Taken, StoreError> {
+    let credential = old
+        .credentials
+        .as_ref()
+        .map(|files| files.credential(""))
+        .transpose()
+        .map_err(unavailable)?;
+    let host = Remote {
+        url: old.url.to_string(),
+        credential,
+    };
+    let branches = format!("+refs/heads/*:{OLD_REFS}*");
+    let fetch = [
+        "fetch",
+        "-q",
+        "--no-tags",
+        "--no-write-fetch-head",
+        old.url,
+        &branches,
+    ];
+    code::ask(folder, &host, &fetch, FIRST_FETCH)?;
+    let default = code::default_branch(folder, &host, FIRST_FETCH)?
+        .ok_or_else(|| invalid("records", format!("{} has no default branch", old.url)))?;
+    let landed = format!("{OLD_REFS}{default}");
+    let layout = text(folder, &format!("{landed}:{OLD_LAYOUT_FILE}"))?
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|layout| layout["layout"].as_u64());
+    if layout != Some(OLD_LAYOUT) {
+        return Err(invalid(
+            "records",
+            format!("{} is not a records repository of canon", old.url),
+        ));
+    }
+    let left = left_behind(folder, &default, old.leave)?;
+
+    let mut files: Vec<Entry> = entries(folder, &landed, &[])?
+        .into_iter()
+        .filter(|file| ![OLD_LAYOUT_FILE, ".gitignore"].contains(&file.path.as_str()))
+        .map(|file| Entry {
+            path: format!("{}/{}", paths::CANON_DIR, file.path),
+            ..file
+        })
+        .collect();
+    let settings = server_settings(settings)?;
+    let outside: Vec<String> = record_places(&settings)?
+        .into_iter()
+        .filter(|place| place != CANON_YAML && place != paths::CANON_DIR)
+        .collect();
+    if !outside.is_empty() {
+        files.extend(entries(folder, commit, &outside)?);
+    }
+    let blob = Git::new(folder, ["hash-object", "-w", "--stdin"])
+        .stdin(settings)
+        .text()?;
+    files.push(Entry {
+        mode: "100644".to_string(),
+        blob,
+        path: CANON_YAML.to_string(),
+    });
+    for name in old_refs(folder)? {
+        Git::new(folder, ["update-ref", "-d", &format!("{OLD_REFS}{name}")]).run()?;
+    }
+    Ok(Taken { files, left })
+}
+
+/// The branches of the old records repository.
+fn old_refs(folder: &Path) -> Result<Vec<String>, StoreError> {
+    let refs = Git::new(folder, ["for-each-ref", "--format=%(refname)", OLD_REFS]).text()?;
+    Ok(refs
+        .lines()
+        .filter_map(|name| name.strip_prefix(OLD_REFS))
+        .map(str::to_string)
+        .collect())
+}
+
+/// The branches that hold files the default branch does not have in the same bytes. Each must be named in `leave`, or the
+/// import would lose them in silence.
+fn left_behind(folder: &Path, default: &str, leave: &[String]) -> Result<Vec<String>, StoreError> {
+    let branches = old_refs(folder)?;
+    if let Some(unknown) = leave.iter().find(|name| !branches.contains(name)) {
+        return Err(invalid(
+            "leave",
+            format!("names {unknown}, which is not a branch of the old records repository"),
+        ));
+    }
+    let landed = format!("{OLD_REFS}{default}");
+    let changed = |range: &[&str]| -> Result<Option<Vec<String>>, StoreError> {
+        let mut args = vec![
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "--diff-filter=AMT",
+            "-z",
+        ];
+        args.extend(range);
+        Ok(Git::new(folder, args)
+            .answer()?
+            .map(|names| names.split_terminator('\0').map(str::to_string).collect()))
+    };
+    let (mut left, mut refused) = (Vec::new(), Vec::new());
+    for branch in &branches {
+        // the progress branches of the old layout never held records
+        if branch == default || branch == "progress" || branch.starts_with("progress/") {
+            continue;
+        }
+        let tip = format!("{OLD_REFS}{branch}");
+        let mut files = changed(&[&landed, &tip])?
+            .ok_or_else(|| unavailable(format!("the records branch {branch} cannot be read")))?;
+        // without a common commit every file of the branch counts
+        if let Some(since) = changed(&[&format!("{landed}...{tip}")])? {
+            files.retain(|file| since.contains(file));
+        }
+        if files.is_empty() {
+            continue;
+        }
+        let records = files
+            .iter()
+            .filter(|file| file.starts_with("ledger/"))
+            .count();
+        let line = format!("{branch} ({records} records, {} files)", files.len());
+        if leave.contains(branch) {
+            left.push(line);
+        } else {
+            refused.push(line);
+        }
+    }
+    if refused.is_empty() {
+        Ok(left)
+    } else {
+        Err(invalid(
+            "records",
+            format!(
+                "would leave records behind on branches that never landed: {}; land or drop them on the old host first, or give one up with --leave <branch>",
+                refused.join(", ")
+            ),
+        ))
+    }
+}
+
+/// Only plain files whose names git can be given one per line.
+fn check(files: &[Entry]) -> Result<(), StoreError> {
+    match files
+        .iter()
+        .find(|file| !file.mode.starts_with("100") || file.path.contains('\n'))
+    {
+        Some(file) => Err(invalid(
+            &file.path,
+            "is not a plain file; a records folder holds no link and no submodule",
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Make `files` the first commit of the history, write them to the disk and compare every hash.
+fn save(folder: &Path, commit: &str, files: &[Entry], left: &[String]) -> Result<(), StoreError> {
+    let mut index = String::new();
+    for file in files {
+        index.push_str(&format!("{} {}\t{}\0", file.mode, file.blob, file.path));
+    }
+    history(folder, &["update-index", "-z", "--index-info"])
+        .stdin(index)
+        .run()?;
+    let tree = history(folder, &["write-tree"]).text()?;
+    let mut trailers = vec![("Canon-Operation", "import"), ("Canon-Code", commit)];
+    trailers.extend(
+        left.iter()
+            .map(|branch| ("Canon-Left-Branch", branch.as_str())),
+    );
+    let note = Note {
+        subject: "import",
+        writer: Writer {
+            token: "canon-server",
+            actor: "",
+            session: "",
+        },
+        trailers: &trailers,
+    };
+    commit_tree(folder, &tree, commit, 1, &note)?;
+    settle(folder)?;
+    unchanged(folder, folder, files)
+}
+
+/// Refuse when a file of `files` below `dir` does not have its hash.
+pub(crate) fn unchanged(folder: &Path, dir: &Path, files: &[Entry]) -> Result<(), StoreError> {
+    let wrong = differing(folder, dir, files)?;
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(unavailable(format!(
+            "{} of {} files do not have the bytes they had: {}",
+            wrong.len(),
+            files.len(),
+            wrong.join(", ")
+        )))
+    }
+}
+
+/// Refuse stored evidence that is a pointer into git LFS: the bytes it stands for are not in the commit.
+fn no_pointers(folder: &Path, files: &[Entry]) -> Result<(), StoreError> {
+    for file in files
+        .iter()
+        .filter(|file| file.path.starts_with(paths::ARTIFACTS_SHA256_DIR))
+    {
+        let path = folder.join(&file.path);
+        let small = at("read", &path, path.metadata())?.len() < 1024;
+        if small && at("read", &path, fs::read(&path))?.starts_with(b"version https://git-lfs") {
+            return Err(invalid(
+                &file.path,
+                "is a git LFS pointer; commit the stored evidence as plain files (`storage.attachments: git`) and import that commit",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The commits `files` name, each with a file that names it. The flag: whether the field it stands in always holds a
+/// commit; any other text with 40 hex characters may be a commit or something else.
+fn named(folder: &Path, files: &[Entry]) -> Result<BTreeMap<String, (String, bool)>, StoreError> {
+    fn note(found: &mut BTreeMap<String, (String, bool)>, text: &str, path: &str, sure: bool) {
+        for word in text.split(|c: char| !c.is_ascii_alphanumeric()) {
+            if code::is_full_sha(word) {
+                let held = found
+                    .entry(word.to_string())
+                    .or_insert_with(|| (path.to_string(), sure));
+                held.1 |= sure;
+            }
+        }
+    }
+    fn walk(found: &mut BTreeMap<String, (String, bool)>, value: &Value, key: &str, path: &str) {
+        match value {
+            Value::String(text) => {
+                let sure =
+                    key == "sha" || key.ends_with("_sha") || matches!(key, "pin" | "introduced_by");
+                note(found, text, path, sure);
+            }
+            Value::Array(items) => {
+                for item in items {
+                    walk(found, item, key, path);
+                }
+            }
+            Value::Object(fields) => {
+                // the id of a code tree is computed and never an object of the product
+                for (key, value) in fields.iter().filter(|(key, _)| !key.ends_with("code_tree")) {
+                    walk(found, value, key, path);
+                }
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+    let mut found = BTreeMap::new();
+    for file in files {
+        if file.path.starts_with(paths::ARTIFACTS_SHA256_DIR) {
+            continue;
+        }
+        let path = folder.join(&file.path);
+        let bytes = at("read", &path, fs::read(&path))?;
+        match serde_json::from_slice(&bytes) {
+            Ok(value) => walk(&mut found, &value, "", &file.path),
+            // a brief, a feature file, a settings file, lines of JSON
+            Err(_) => note(
+                &mut found,
+                &String::from_utf8_lossy(&bytes),
+                &file.path,
+                false,
+            ),
+        }
+    }
+    Ok(found)
+}
+
+/// Fetch and pin the commits `files` name: how many there are now, and those the host does not have.
+fn bring_named(
+    folder: &Path,
+    remote: &Remote,
+    files: &[Entry],
+) -> Result<(usize, Vec<Value>), StoreError> {
+    let (mut commits, mut missing) = (0, Vec::new());
+    for (sha, (path, sure)) in named(folder, files)? {
+        if !code::pin(folder, &sha)? {
+            match code::by_name(folder, remote, &sha, FIRST_FETCH) {
+                Ok(()) | Err(Failed::Absent) => {}
+                Err(silent) => return Err(silent.into()),
+            }
+            if !code::pin(folder, &sha)? {
+                if sure {
+                    missing.push(json!({"commit": sha, "namedBy": path}));
+                }
+                continue;
+            }
+        }
+        commits += 1;
+    }
+    Ok((commits, missing))
+}
+
+/// Write the records of `repository` to `out`, a folder that is not there or empty: what was written.
+///
+/// # Errors
+/// [`StoreError::NotFound`]; [`StoreError::Invalid`] when `out` holds something; [`StoreError::Unavailable`] when a file
+/// cannot be written or does not have its hash.
+pub fn export(store: &Store, repository: &Repository, out: &Path) -> Result<Value, StoreError> {
+    let folder = store.folder(repository)?;
+    let out = at("resolve", out, std::path::absolute(out))?;
+    at("make", &out, fs::create_dir_all(&out))?;
+    if at("list", &out, fs::read_dir(&out))?.next().is_some() {
+        return Err(invalid("out", format!("{} is not empty", out.display())));
+    }
+    let tip = records_tip(&folder)?;
+    let files: Vec<Entry> = entries(&folder, &tip, &[])?
+        .into_iter()
+        .filter(|file| !SERVER_ONLY.iter().any(|dir| file.path.starts_with(dir)))
+        .collect();
+    let index = folder.join(format!(".git/canon-export-{}.index", std::process::id()));
+    let mut names = String::new();
+    for file in &files {
+        names.push_str(&file.path);
+        names.push('\0');
+    }
+    let prefix = format!("--prefix={}/", out.display());
+    let written = Git::new(&folder, ["read-tree", &tip])
+        .env("GIT_INDEX_FILE", &index)
+        .run()
+        .and_then(|_quiet| {
+            Git::new(&folder, ["checkout-index", "-z", "--stdin", &prefix])
+                .env("GIT_INDEX_FILE", &index)
+                .stdin(names)
+                .run()
+        });
+    // it is a cache of its own; one that stays is never read
+    drop(fs::remove_file(&index));
+    written?;
+    unchanged(&folder, &out, &files)?;
+    let progress = store.exclusive(repository, |folder| {
+        copy_progress(&folder.join(paths::CANON_DIR), &out.join(paths::CANON_DIR))
+    })?;
+    Ok(json!({
+        "repository": repository.to_string(),
+        "out": out.display().to_string(),
+        "records": tip,
+        "files": files.len(),
+        "progress": progress,
+    }))
+}
+
+/// Copy the progress database from one folder to another, with what SQLite keeps beside it: whether there is one. No canon
+/// process may have it open.
+pub(crate) fn copy_progress(from: &Path, to: &Path) -> Result<bool, StoreError> {
+    let mut copied = false;
+    for name in ["progress.db", "progress.db-wal", "progress.db-journal"] {
+        let source = from.join(name);
+        if at("read", &source, source.try_exists())? {
+            at("copy", &source, fs::copy(&source, to.join(name)))?;
+            copied = true;
+        }
+    }
+    Ok(copied)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_settings_of_the_old_remote_mode_lose_the_pointer_and_nothing_else() {
+        let old = "# ours\nstorage:\n  mode: remote # was local\n  attachments: git\nremote:\n  url: https://canon.example.com\n  git: https://git.example.com\n\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n";
+        assert_eq!(
+            server_settings(old).unwrap(),
+            "# ours\nstorage:\n  mode: local # was local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n"
+        );
+        assert!(server_settings("storage: {mode: remote}\n").is_err());
+    }
+}
