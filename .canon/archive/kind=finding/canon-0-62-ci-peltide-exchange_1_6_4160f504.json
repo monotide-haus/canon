@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "PlanReviewJwt",
+    "role": "reviewer",
+    "session_id": "01a29d3f-1426-77db-b5cc-496396d134f0"
+  },
+  "at": "2026-12-22T23:51:05.319797922Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-ci-peltide-exchange",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:038258412baa09d685ac31d1cd74564b7e03f0b33a47966bcd0aab8fe4885003",
+  "disposition": "open",
+  "introduced_by": "431482fd5ee75cd354d68c217c38eec6ae7331fc",
+  "kind": "finding",
+  "review_id": "01MAEM3YWM71Z14W2WYBC98J53",
+  "reviewed_sha": "7a875183d4c770f9801e1286cef4b0800e25ee42",
+  "reviewer": "PlanReviewJwt",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3 pelago 02.3.10 item 3 says canon-server takes the organization from the isl claim alone and not from the request body; the brief keeps <organization>:<name> and refuses a mismatch. Same isolation, but the relay must put the organization in the request. Say so for the consumer.",
+  "worktree_dirty": false
+}

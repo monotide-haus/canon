@@ -136,6 +136,39 @@ findings.create --json` shows `input` (its limits and a complete `example`) and 
 repeat is `unchanged` (`data.unchanged`) and writes nothing; a different
 finding under an occupied key is `FINDING_EXISTS`.
 
+### A finding whose change or review is gone (`findings settle`, 0.62)
+
+A finding names its change, and often the review it was raised in. When that source was never committed (an abandoned
+branch, a deleted folder) the reference dangles forever: nothing in the finding can be edited, and closing it changes its
+disposition, not its references. `canon findings settle` records that the source is lost.
+
+```bash
+# preview: each finding, each missing source, a digest
+canon findings settle
+# narrow to one missing change (--review narrows to a review)
+canon findings settle --change add-login
+# record the settlement of what the preview listed
+canon findings settle --commit --plan-digest <digest> \
+  --reason "the branch was dropped before its change was committed" --approver "Alex Rivera"
+```
+
+- A settlement is its own record (`finding_settlement`). No finding changes, and no disposition: a lost source says nothing
+  about whether the defect was fixed. An open `blocker` still blocks until it is closed, and review rounds count as before.
+- A person decides. An agent role records the person's relayed answer (`--approver <name> --relayed-via <tool>
+  --relay-ref <source> --actor <id>`), or settles under a delegation (`--delegated`, see `canon-policy.md`).
+- The reason is one line (`FINDING_REASON_REQUIRED` without it) and applies to every finding of the call; settle different
+  causes in separate calls. All or nothing: `PLAN_STALE` when the list changed since the preview, `SOURCE_PRESENT` when a
+  named source exists, `SOURCES_UNREADABLE` when canon cannot read where a reference may resolve (reasons of
+  `FINDING_CONFLICT`), and `FINDING_NOT_FOUND` when nothing refers to a named source. A repeated call reports the findings
+  as already settled and writes nothing.
+- canon cannot tell why a source is missing: one that exists only on another branch is listed too. Read the preview.
+- `canon status` counts settled references apart (`danglingReferences.settled`), `canon findings list` and `canon query`
+  show the reason and the approver, and `spec_coverage.disallow_dangling_references` no longer counts them.
+- A settlement covers only the references it names. Once the source returns, the reference resolves again and the
+  settlement has no effect; another reference of the finding, or a new finding on the same source, is dangling.
+- In a repository whose `.gitignore` ignores `.canon/ledger/*`, add `!.canon/ledger/kind=finding_settlement/`: an ignored
+  settlement stays on one machine.
+
 ### A defect the author found in its own work
 
 Record it like any other finding, at the moment you find it and before
@@ -240,7 +273,7 @@ checks, so the same verdicts from the same cases change nothing). What the
 chore needs instead is one change-level review: the reviewer signs its
 invariants and checks against the diff with `canon reviews change
 <slug>`, in place of `reviews scenario`. The review pins the chore's brief
-(its digest, less the `Approved:` line), so an edit to the brief stales it,
+(the digest of its contract, what an approval binds), so an edit of the contract stales it,
 and `--to shipped` refuses a chore with no signed, current change-level
 review (`spec_coverage.require_review.distinct_actor` asks it of a reviewer
 and session that did not attest the subject's evidence). `reviews change` takes a
@@ -489,12 +522,18 @@ A blocker closed `fixed` stays reported until newer evidence covers the
 scenarios it names, or every evidenced one when it names none. A blocker
 that a brief review raised (`--review` names a `canon reviews brief` record
 of the same change) and that names no scenario is settled by new evidence or
-by a brief review: the latest one of the brief's text as it is now, with
-`--verdict approve`, of a later round than the finding and the review that
-raised it, by a reviewer and a session that wrote no version of the brief.
-Until then the violation names `canon reviews brief` and the round to
-record. Before the change ships, an edit of the brief or a later `revise`
-brings the report back; after it ships, neither does.
+by a brief review: the latest one that stands for the brief as it is now (its
+contract is the one that review read), with `--verdict approve`, of a later
+round than the finding and the review that raised it, by a reviewer and a
+session that wrote no version of the brief. Until then the violation names
+`canon reviews brief` and the round to record. Before the change ships, an edit
+of a contract section or a later `revise` brings the report back, and an edit
+outside the contract does not; after it ships, neither does. Only a ship canon
+can prove counts. When the history cannot tell, the change is judged as not
+shipped; where an older approval would otherwise settle the finding, the
+violation says why the ship cannot be told and which command could tell it
+(`git fetch --unshallow` in a shallow clone), and its `reason` in `--json` is
+`ship_unproven`.
 
 Findings on changes no in-scope subject has adopted do not block.
 

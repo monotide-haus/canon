@@ -1,0 +1,22 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-23T06:35:18.923162Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:788b0113632f162512da87a73bf7c05a492a90d643a772bfe905d95cbd1bf519",
+  "change_id": "canon-0-62-workflow-retire",
+  "code_tree": "ca75fd8227056dec97d990e1a7a17bff29fa0070",
+  "digest": "sha256:2f0ea564da48d1decb19aee811cd6f21329f73bb22bda331226e1e8704c862e7",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 3 approve, no open blocker (review 01MAGSQK2JHZT03FYHFJ0CEAS5)",
+  "review_id": "01MAGSQK2JHZT03FYHFJ0CEAS5",
+  "schema": 3,
+  "state": "approved",
+  "supersedes": "sha256:561f800b44c13109888ae837a6a9535d5c873558f64bd9e2846d39982e14bd5e",
+  "words": "clean plan review: round 3 approve, no open blocker (review 01MAGSQK2JHZT03FYHFJ0CEAS5)"
+}

@@ -17,10 +17,11 @@ Feature: gate brief-findings
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-61-4-brief-findings.F1
+  @flow:canon-0-62-brief-contract-digest.F3
   @gate.brief-findings.02
   Scenario: A fixed brief with no author record of its current text is attributed before it is reviewed
     Given a shipped subject with two evidenced and reviewed scenarios, and a new change whose brief review raised a blocker
-    And the blocker is closed `fixed` and the brief was then edited without being attributed
+    And the blocker is closed `fixed` and a contract section of the brief was then edited without being attributed
     When `canon gate check` and `canon status` run
     Then both name `canon briefs attribute` before the round 2 `canon reviews brief`
 
@@ -142,12 +143,13 @@ Feature: gate brief-findings
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-61-4-brief-findings.F2
+  @flow:canon-0-62-brief-contract-digest.F2
   @gate.brief-findings.13
-  Scenario: Before the change ships, a brief edit after the approve brings the report back until a new approve
+  Scenario: Before the change ships, a contract edit after the approve brings the report back until a new approve
     Given a shipped subject with two evidenced and reviewed scenarios, and a new change whose brief review raised a blocker
     And the brief was fixed and attributed and the blocker closed `fixed`
     And the brief was approved by an independent reviewer in round 2 and by the owner
-    When the brief is edited and attributed
+    When a contract section of the brief is edited and attributed
     Then the blocker is reported again, asking for round 3
     And an independent round 3 approve of the new text settles it
 
@@ -221,3 +223,37 @@ Feature: gate brief-findings
     And new evidence for both scenarios settled it
     When a later review says `revise`, the brief is edited without attribution, and the author record and the named review become unreadable
     Then `canon gate check` reports no open blocker after any of these
+
+  # canon: {"schema":1,"at":"2026-12-23T04:25:21Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-brief-contract-digest.F2
+  @gate.brief-findings.20
+  Scenario: Only a contract edit reopens a settled brief finding and the approval
+    Given a brief blocker settled by an approving review, and the brief approved by the owner
+    When the title is changed and a Materials section added
+    Then the finding stays settled and the brief stays approved
+    And after Out of scope is changed the gate waits for a round 3 review and canon briefs get names Out of scope
+    And with that text restored both stand again
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:10Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-61-6-small-fixes.F1
+  @gate.brief-findings.21
+  Scenario: Where the ship is proven, an approval of an older text settles the blocker, in a shallow clone too
+    Given a fixed brief blocker approved by a reviewer and the owner, its subject then shipped, and the brief edited afterwards
+    When canon gate check runs with the whole history, and again in a shallow clone that holds an approval older than the ship
+    Then neither reports the blocker
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:12Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-61-6-small-fixes.F1
+  @gate.brief-findings.22
+  Scenario: A ship that cannot be told is reported with its reason until an approval of the current text
+    Given a fixed brief blocker, the brief edited after its approving review, its subject then shipped, and the owner's approval recorded after the ship
+    When canon gate check --json runs with the whole history, and again in a shallow clone
+    Then the whole history reports open-blocker with no reason, waiting for a round 3 review
+    And the shallow clone reports open-blocker with the reason ship_unproven and names git fetch --unshallow
+    And after an approving review of the current text the blocker is no longer reported

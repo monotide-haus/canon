@@ -25,11 +25,14 @@ Feature: atip schema: the L1 self-description documents
   @subject:atip-schema
   @case:happy
   @flow:canon-0-34-atip-schema-doc.F2
+  @flow:canon-0-62-dangling-findings.F1
   @atip.schemadoc.03
-  Scenario: A group document lists its direct children, and a path given in words or as one string is one answer
+  Scenario: A collection document lists its operations, and an operation is named by its id
     Given a built canon
-    When canon schema finding --json runs, and canon schema "finding close" --json and canon schema finding close --json run
-    Then the group document has kind group and the three direct children; the two path forms answer the same document; every group of the tree answers with the entries the tree lists for its children
+    When canon schema findings --json, canon schema findings.close --json and canon schema findings close --json run
+    Then the collection lists findings.close, findings.create, findings.list and findings.settle, and the id answers the operation
+    And the two words are refused with INPUT_INVALID reason UNKNOWN_ARGUMENT, hinting findings.close
+    And every collection of the tree answers with the operations the tree lists under it
 
   # canon: {"schema":1,"at":"2026-11-01T09:33:18Z","actor":{"agent_id":"impl-schema-doc","role":"implementer","session_id":"s-0-34-schema-doc"}}
   @subject:atip-schema

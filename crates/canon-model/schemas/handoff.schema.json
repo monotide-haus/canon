@@ -26,6 +26,17 @@
     "actor": {
       "$ref": "#/$defs/Actor"
     },
+    "advisory": {
+      "description": "What advisory mode let this write past (0.62). Absent unless something was let through.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdvisoryMark"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "at": {
       "type": "string",
       "format": "date-time"
@@ -206,6 +217,32 @@
         "agent_id"
       ]
     },
+    "AdvisoryMark": {
+      "description": "The note a record carries when advisory mode let its write through (0.62): what a missing process step would have\nrefused. Additive on the wire, so an older canon reads the record as a normal one and keeps the note.",
+      "type": "object",
+      "properties": {
+        "passed": {
+          "description": "Each refusal the mode let the write past.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PassedRefusal"
+          }
+        },
+        "policy": {
+          "description": "The digest of the approved policy that declared the mode (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "until": {
+          "description": "The last day of the mode the record was written under (`YYYY-MM-DD`, UTC).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "until",
+        "policy",
+        "passed"
+      ]
+    },
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
@@ -248,6 +285,31 @@
         "abandoned"
       ]
     },
+    "PassedRefusal": {
+      "description": "One refusal advisory mode turned into a warning.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The code of the refusal, which is also the warning's.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The reason the refusal named, for a code that has several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "description": "What the refusal was about: a scenario, a step, a round, a finding.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "subject"
+      ]
+    },
     "RecordActivity": {
       "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
       "type": "string",
@@ -285,7 +347,8 @@
         "change_state",
         "workflow_event",
         "preservation_event",
-        "scenario_state"
+        "scenario_state",
+        "finding_settlement"
       ]
     },
     "RoleId": {

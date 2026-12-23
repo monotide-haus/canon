@@ -202,19 +202,25 @@ fn run() -> ExitCode {
             return code;
         }
     };
-    // Remote mode (0.51): refuse what it does not do, make the copy ready, and open a records write, which is pushed
-    // before the answer (`remote::write`); a local-mode repository is untouched.
+    // Remote mode (0.51): refuse what it does not do, make the copy ready, and open a records write; a local-mode repository
+    // is untouched. An open write runs in a child, and its answer is printed once its records are on the server
+    // (`remote::write::run_call`).
     if let Err(code) = canon_cli::remote::write::begin_for_call(&command, &parsed) {
         if let Some(hold) = write_lock {
             hold.leave_no_trace();
         }
         return code;
     }
-    let run_code = canon_cli::run::run(cli);
-    if run_code == ExitCode::SUCCESS && write_lock.is_some() {
-        canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
-    }
-    let code = canon_cli::remote::write::end_for_call(run_code);
+    let line = || canon_cli::input::child_line(&command, &parsed, &args);
+    let code = canon_cli::remote::write::run_call(line).unwrap_or_else(|| {
+        let code = canon_cli::run::run(cli);
+        if code == ExitCode::SUCCESS && (write_lock.is_some() || canon_cli::remote::child()) {
+            canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
+        }
+        code
+    });
+    canon_cli::remote::access::go_home();
+    canon_cli::remote::write::answered();
     if code == ExitCode::SUCCESS {
         if let Some(pending) = idempotency_pending {
             if let Err(err) = pending.commit(canon_cli::json_out::take_last_success_envelope()) {

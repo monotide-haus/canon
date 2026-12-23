@@ -11,11 +11,13 @@
 //! review of another change, or a review that cannot be read keeps the evidence rule. Nothing else is read for those.
 //!
 //! # Which review settles it
-//! The latest brief review of the brief's text as it is now ([`crate::delegation::plan_reviews`]) settles the finding when
-//! it says `approve`, is of a later round than the finding and the review that raised it, and is by a reviewer and session
-//! no author record made up to that review names. So an edit of the brief or a later `revise` opens the finding again.
+//! The latest brief review that stands for the brief as it is now ([`crate::delegation::review_standing`]: the contract
+//! it read is the brief's, 0.62) settles the finding when it says `approve`, is of a later round than the finding and the
+//! review that raised it, and is by a reviewer and session no author record made up to that review names. So what keeps a
+//! plan review valid keeps the finding settled: an edit outside the contract does, and an edit of a contract section or a
+//! later `revise` opens it again.
 //!
-//! Once the change shipped, as `canon changes drop` judges it ([`crate::change_state::refused_as_shipped`]), any brief
+//! Once the change shipped, as the history proves it ([`crate::change_state::ship_proof`]), any brief
 //! review that meets those conditions settles it for good, whatever text it was of and whatever was recorded since.
 //!
 //! # Fail closed
@@ -28,9 +30,15 @@ use std::path::Path;
 use canon_gate::history::{archived_reviews, review_history, unreadable_archived_reviews};
 use canon_gate::review_gate::{fixed_blockers, BriefReview, BriefStep, FixedBlocker};
 use canon_gate::GateContext;
+use canon_ingest::contract::Standing;
 use canon_model::{paths, ChangeId, Finding, FindingStage, PlanVerdict, RecordKind, Review};
 
 use crate::authors::{self, Author};
+use crate::brief_bind::Judge;
+use crate::change_state::ShipProof;
+
+/// The `reason` of an `open-blocker` that an older brief approval would settle, had the history proven the ship.
+const SHIP_UNPROVEN: &str = "ship_unproven";
 
 /// Lets `ctx` judge the blockers of brief reviews. Every command that reports or guards on them calls it once after loading.
 pub fn attach(ctx: &mut GateContext) {
@@ -45,11 +53,22 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     let records = authors::read(repo, change);
     let corrupt = records.corrupt();
     let unreadable = unreadable_review(ctx);
-    let digest = digest_now(repo, change);
-    let latest = digest.as_ref().ok().and_then(|digest| {
-        crate::delegation::plan_reviews(review_history(ctx), change, digest).pop()
+    let brief = brief_now(repo, change);
+    // Newest first, so a 0.61 review asks git for history only when the newer ones no longer stand.
+    let latest = brief.as_ref().ok().and_then(|(text, judge)| {
+        crate::delegation::plan_reviews(review_history(ctx), change)
+            .into_iter()
+            .rev()
+            .find(|review| {
+                matches!(
+                    crate::delegation::review_standing(judge, review, text),
+                    Standing::Stands { .. }
+                )
+            })
     });
     let short = latest.and_then(|review| falls_short(review, after, &records.list));
+    // Set when an older approval would settle the finding, had the history proven the ship.
+    let mut unproven = None;
     if corrupt.is_none() {
         if latest.is_some() && short.is_none() && unreadable.is_none() {
             return Some(BriefReview::Settled);
@@ -60,19 +79,20 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
                 && review.is_plan()
                 && falls_short(review, after, &records.list).is_none()
         });
-        if ever_approved && crate::change_state::refused_as_shipped(ctx, change) {
-            return Some(BriefReview::Settled);
+        if ever_approved {
+            match crate::change_state::ship_proof(ctx, change) {
+                ShipProof::Proven => return Some(BriefReview::Settled),
+                ShipProof::NotShipped => {}
+                ShipProof::Untold { why, cure } => unproven = Some((why, cure)),
+            }
         }
     }
 
     let id = change.as_str();
     // What has to be put right before a review is taken or can settle anything: the command and the words, in order.
     let mut first: Vec<(String, String)> = Vec::new();
-    if let Err(why) = &digest {
-        first.push((
-            format!("canon briefs get {id}"),
-            format!("restore the brief ({why}): while it cannot be read no brief review settles the finding"),
-        ));
+    if let Err(why) = &brief {
+        first.push((format!("canon briefs get {id}"), why.clone()));
     }
     if let Some(issue) = &corrupt {
         first.push((
@@ -80,7 +100,8 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
             format!(
                 "{}; until then no brief review settles the finding ({})",
                 issue.hint(change),
-                issue.message(change, digest.as_deref().unwrap_or_default())
+                // A corrupt file names no digest.
+                issue.message(change, "")
             ),
         ));
     }
@@ -90,8 +111,8 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
             format!("fix or restore the review record {record}: without it canon cannot tell which brief review is the latest"),
         ));
     }
-    if let (None, Ok(digest)) = (&corrupt, &digest) {
-        if !authors::carries(&records.list, digest) {
+    if let (None, Ok((body, judge))) = (&corrupt, &brief) {
+        if !authors::stands(&records.list, judge, body) {
             // The step reads the brief: canon does not know the planner, and a step has to run as it stands.
             first.push((
                 format!("canon briefs get {id}"),
@@ -101,6 +122,13 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     }
 
     let mut text = String::new();
+    if let Some((why, cure)) = &unproven {
+        let cure = match cure {
+            Some(command) => format!("`{command}` gives canon what it lacks"),
+            None => "no command can prove it from this history".to_string(),
+        };
+        text.push_str(&format!("an older brief review approved, but canon cannot prove that `{id}` shipped, so that approval does not settle the finding ({why}; {cure}); "));
+    }
     if let (Some(review), Some(why)) = (latest, &short) {
         text.push_str(&format!(
             "the latest review of the brief as it is now, by `{}`, {why}; ",
@@ -122,6 +150,7 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
         command,
         text,
         planner,
+        reason: unproven.map(|_| SHIP_UNPROVEN),
     }))
 }
 
@@ -190,14 +219,26 @@ fn settling_round(ctx: &GateContext, change: &ChangeId) -> u32 {
         .fold(crate::delegation::next_round(ctx, change), u32::max)
 }
 
-/// The approval digest of `change`'s brief as it is now, or why it cannot be read.
-fn digest_now(repo: &Path, change: &ChangeId) -> Result<String, String> {
+/// The text of `change`'s brief as it is now and the judge of what its reviews and authors recorded, or what to put
+/// right first: until then no brief review settles a finding.
+fn brief_now(repo: &Path, change: &ChangeId) -> Result<(String, Judge), String> {
     let named = format!("{}/{}/brief.md", paths::CHANGES_DIR, change.as_str());
-    let path = crate::brief::canon_brief(repo, change)
-        .ok_or_else(|| format!("`{named}` does not exist"))?;
-    canon_store::eio::read_to_string(&path)
-        .map(|text| crate::brief_approve::approval_digest(&text))
-        .map_err(|e| format!("`{named}` cannot be read: {e}"))
+    let text = crate::brief::canon_brief(repo, change)
+        .ok_or_else(|| format!("`{named}` does not exist"))
+        .and_then(|path| {
+            canon_store::eio::read_to_string(&path)
+                .map_err(|e| format!("`{named}` cannot be read: {e}"))
+        })
+        .map_err(|why| {
+            format!("restore the brief ({why}): while it cannot be read no brief review settles the finding")
+        })?;
+    let judge = Judge::new(repo, change).map_err(|e| {
+        format!(
+            "{}; until then no brief review settles the finding",
+            e.message()
+        )
+    })?;
+    Ok((text, judge))
 }
 
 /// The first review record, of the ledger or the archive, that does not read, with why.

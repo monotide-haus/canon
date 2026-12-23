@@ -29,11 +29,12 @@ const OPTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// The Canon-defined commands the steps of all four roles use.
-const ALL_ROLES: [&str; 25] = [
+const ALL_ROLES: [&str; 27] = [
     "completion",
     "context",
     "divergences list",
     "findings list",
+    "findings settle",
     "format",
     "gate check",
     "query",
@@ -52,6 +53,7 @@ const ALL_ROLES: [&str; 25] = [
     "trace",
     "workflows check",
     "workflows done",
+    "workflows retire",
     "workflows show",
     "workflows skip",
     "workflows status",

@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "RolesPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:07:22.074317371Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-role-binding",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:7b5c255c6bfc631973de93770e2840c09a7f0957e606a06b49836883018a4373",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF16WGQGTVTXX63DW9523BG",
+  "reviewed_sha": "0af4f24f8381f06ff45a778c34a2dc176173a938",
+  "reviewer": "RolesPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "F1 Declaring: 'A child can narrow a rule, never loosen it' is not true with today's composition. An `override: true` entry replaces a step's `role` or `verify.role` list (workflow/define.rs compose), so a child can rename the parent's bound role or add an unbound alternative; `workflows check` passes, and a change following the child records that step with no writer rule and outside the separation group. The author of the parent's rules loses them silently. Smallest fix: `workflows check` refuses a child override whose `role` or `verify.role` holds a name the parent's list for that step lacks, when the parent's list holds a ruled or grouped name; add one acceptance line with a renamed role. Blast radius: coverage of the parent version is not affected, since an overridden step is not inherited.",
+  "worktree_dirty": false
+}

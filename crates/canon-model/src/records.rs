@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::approval::{DsseEnvelope, RetiredApproval};
 use crate::envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
+use crate::files::brief::BriefRead;
 use crate::ids::{
     is_kebab_slug, ChangeId, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId,
     SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkflowEventId,
@@ -965,6 +966,10 @@ pub struct Review {
     /// The step of `workflow` (0.58, `--step`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<String>,
+    /// What a plan review or a chore's sign-off read of the brief (0.62), beside the digest it holds. Absent on a
+    /// scenario review and on a record of 0.61, so those reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_read: Option<BriefRead>,
 }
 
 /// A file a [`Review`] binds (0.16 D5): what the reviewer looked at,
@@ -1142,6 +1147,7 @@ impl Review {
             plan: None,
             workflow: None,
             step: None,
+            brief_read: None,
         }
     }
 
@@ -1186,6 +1192,7 @@ impl Review {
             plan: None,
             workflow: None,
             step: None,
+            brief_read: None,
         }
     }
 
@@ -1423,6 +1430,20 @@ pub struct ApprovalRelay {
     /// The human's answer as given, when the record holds it nowhere else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<String>,
+}
+
+/// The delegation a finding settlement or a workflow retirement was recorded under (0.62): the owner of the policy entry
+/// that gave the act, the role and the agent that took it, and the approved policy the entry stood in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ActDelegation {
+    /// The policy entry's `approver`: the owner who delegated.
+    pub approver: String,
+    /// The role the act was taken as.
+    pub role: String,
+    /// The agent that recorded it.
+    pub actor: String,
+    /// The digest of the approved policy (`sha256:<hex>`).
+    pub policy_digest: String,
 }
 
 /// A divergence's fold-relevant state (design D8). `Open`/`Resolved`
@@ -3188,6 +3209,15 @@ impl Finding {
         .expect("a finding identity always serializes")
     }
 
+    /// [`Finding::identity_key`] as a digest (`sha256:<hex>`): what a settlement names its finding by (0.62).
+    pub fn identity_digest(&self) -> String {
+        use sha2::{Digest as _, Sha256};
+        format!(
+            "sha256:{:x}",
+            Sha256::digest(self.identity_key().as_bytes())
+        )
+    }
+
     /// The `disposition` ⇔ `resolution_sha` biconditional, re-checked
     /// on the READ path. `Finding`'s constructors already make an
     /// incoherent pair unconstructible in Rust, but a record read back
@@ -3311,6 +3341,16 @@ impl ChangeDecision {
     }
 }
 
+/// A `waive` entry that can clear a design reference finding, as it stood when an approval was recorded (0.62, with
+/// `briefs.require_refs.design.pin` on).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReferenceWaiver {
+    pub rule: String,
+    pub reason: String,
+    #[serde(rename = "match", default, skip_serializing_if = "Option::is_none")]
+    pub match_text: Option<String>,
+}
+
 /// One human decision about a change (0.42 `change-drop`): `canon changes
 /// defer|drop|reopen` appends it. It is its own kind, not a field of
 /// [`Change`]: a `Change` record is rewritten by every import of its brief
@@ -3369,6 +3409,13 @@ pub struct ChangeState {
     /// Operation ULID linking a policy-co-approving `briefs approve` to its preservation event (0.58b F6).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation_id: Option<String>,
+    /// What an approval read of the brief (0.62), beside `brief_digest`. Absent on every other state and on a record
+    /// of 0.61, so those reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_read: Option<BriefRead>,
+    /// The design reference waivers in force at the approval of a brief a `pin` was on for (0.62).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reference_waivers: Vec<ReferenceWaiver>,
 }
 
 impl ChangeState {
@@ -3410,6 +3457,8 @@ impl ChangeState {
             legacy_line: None,
             legacy_relay_ref: None,
             operation_id: None,
+            brief_read: None,
+            reference_waivers: Vec::new(),
         }
     }
 }
@@ -3421,7 +3470,8 @@ impl CanonRecord for ChangeState {
     }
 }
 
-/// What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, or a verification.
+/// What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, a verification, or the retirement of
+/// a workflow version (0.62).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkflowEventKind {
@@ -3429,15 +3479,17 @@ pub enum WorkflowEventKind {
     Skip,
     Judge,
     Verify,
+    Retire,
 }
 
 impl WorkflowEventKind {
     /// Every kind, in the order `canon workflows` lists its writers.
-    pub const ALL: [WorkflowEventKind; 4] = [
+    pub const ALL: [WorkflowEventKind; 5] = [
         WorkflowEventKind::Done,
         WorkflowEventKind::Skip,
         WorkflowEventKind::Judge,
         WorkflowEventKind::Verify,
+        WorkflowEventKind::Retire,
     ];
 
     /// The wire spelling.
@@ -3447,6 +3499,7 @@ impl WorkflowEventKind {
             WorkflowEventKind::Skip => "skip",
             WorkflowEventKind::Judge => "judge",
             WorkflowEventKind::Verify => "verify",
+            WorkflowEventKind::Retire => "retire",
         }
     }
 }
@@ -3475,8 +3528,9 @@ impl VerifyVerdict {
 /// reports.
 ///
 /// `workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and
-/// carries `level`, `answers` and the `scale` version instead. The envelope's actor carries the actor and the session
-/// that wrote the event; `at` is when.
+/// carries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names
+/// the retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The
+/// envelope's actor carries the actor and the session that wrote the event; `at` is when.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkflowEvent {
     #[serde(flatten)]
@@ -3495,7 +3549,7 @@ pub struct WorkflowEvent {
     /// `done`: the evidence value, of the step's evidence kind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<String>,
-    /// `skip`: why.
+    /// `skip`, `retire`: why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rationale: Option<String>,
     /// `judge`: the scale level judged.
@@ -3522,6 +3576,21 @@ pub struct WorkflowEvent {
     /// `skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waived_trigger: Option<String>,
+    /// `retire`: the newer version of `workflow` the change follows instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub successor: Option<String>,
+    /// `retire`: the person who decided: `--approver`, or the `approver` of the delegation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approver: Option<String>,
+    /// `retire`: set when an agent recorded the person's relayed answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<ApprovalRelay>,
+    /// `retire`: where the relayed answer was given, and its words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quoted_from: Option<QuotedFrom>,
+    /// `retire`: set when a role decided under a delegation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delegation: Option<ActDelegation>,
 }
 
 impl WorkflowEvent {
@@ -3552,6 +3621,11 @@ impl WorkflowEvent {
             from: None,
             evidence_digest: None,
             waived_trigger: None,
+            successor: None,
+            approver: None,
+            relay: None,
+            quoted_from: None,
+            delegation: None,
         }
     }
 }
@@ -3787,6 +3861,61 @@ impl ScenarioState {
 
 impl CanonRecord for ScenarioState {
     const KIND: RecordKind = RecordKind::ScenarioState;
+    fn envelope(&self) -> &Envelope {
+        &self.envelope
+    }
+}
+
+/// The kind of source a settled reference of a finding names (0.62).
+// The wire values are `change` and `review`; plain comments on the variants keep schemars' flat `enum`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SettledTarget {
+    Change,
+    Review,
+}
+
+/// One reference of a finding that nothing committed held when it was settled.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+pub struct SettledReference {
+    pub target: SettledTarget,
+    /// The change id or the review id the finding names.
+    pub id: String,
+}
+
+/// `canon findings settle` (0.62): a person, or a role the owner delegated to, settled references of one finding whose
+/// source is gone. The finding stays as recorded; a settlement covers only the references it names, and has no effect
+/// while one of them resolves again.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FindingSettlement {
+    #[serde(flatten)]
+    pub envelope: Envelope,
+    pub change_id: ChangeId,
+    pub round: u32,
+    pub seq: u32,
+    /// [`Finding::identity_digest`] of the finding: two reviewers' findings under one key are settled apart, and a close
+    /// of the finding keeps it.
+    pub finding_identity: String,
+    pub missing: Vec<SettledReference>,
+    /// Why, one line.
+    pub reason: String,
+    /// The person who decided, or the owner who delegated.
+    pub approver: String,
+    /// Set when an agent recorded the person's relayed answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<ApprovalRelay>,
+    /// Where the relayed answer was given, and its words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quoted_from: Option<QuotedFrom>,
+    /// Set when a role decided under a delegation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delegation: Option<ActDelegation>,
+}
+
+impl CanonRecord for FindingSettlement {
+    const KIND: RecordKind = RecordKind::FindingSettlement;
     fn envelope(&self) -> &Envelope {
         &self.envelope
     }

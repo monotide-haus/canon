@@ -101,6 +101,7 @@ fn command_without_negatives() -> clap::Command {
     let root = Cli::command()
         .subcommand(atip::project::schema_command())
         .subcommand(skills);
+    let root = crate::remote::with_branch_argument(root);
     atip::project::point_help_at_schema(root, "canon", atip::doc::Level::L2)
 }
 
@@ -533,6 +534,43 @@ pub struct SafetyArgs {
         help = "The digest of the preview this commit carries out."
     )]
     pub plan_digest: Option<String>,
+}
+
+/// Who decides a previewed write a person takes unless the owner delegated it (`workflows retire`, `findings settle`, 0.62):
+/// read on a commit only.
+#[derive(clap::Args, Clone, Debug, Default)]
+pub struct DecisionArgs {
+    /// Who decided (the human, not the agent); with --commit, required unless --delegated
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub approver: Option<String>,
+    /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit only with it or with --delegated
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub relayed_via: Option<String>,
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed decisions
+    #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
+    pub relay_ref: Option<String>,
+    /// With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable)
+    #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
+    pub actor: Option<String>,
+    /// Decide under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a person: the declared role (--as or CANON_ROLE) must hold an entry for this act. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written
+    #[arg(long)]
+    pub delegated: bool,
+    /// The deciding session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); required with --delegated, and a value that differs from the harness's is refused
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    pub session_id: Option<canon_model::SessionId>,
+}
+
+impl DecisionArgs {
+    pub fn request(&self) -> crate::decision::Request<'_> {
+        crate::decision::Request {
+            approver: self.approver.as_deref(),
+            relayed_via: self.relayed_via.as_deref(),
+            relay_ref: self.relay_ref.as_deref(),
+            actor: self.actor.as_deref(),
+            session: self.session_id.as_ref(),
+            delegated: self.delegated,
+        }
+    }
 }
 
 /// `--rev <REV>`, declared once and flattened into every leaf that records the

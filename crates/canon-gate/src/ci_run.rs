@@ -173,11 +173,14 @@ pub fn scenario_violation(
             )
         }
     };
-    Some(Violation::new(
-        gap.class(),
-        scenario.scenario_id.as_str(),
-        detail,
-    ))
+    let violation = Violation::new(gap.class(), scenario.scenario_id.as_str(), detail);
+    Some(match gap {
+        // Git gives no code tree: whether the record is current cannot be told, which is no missing step.
+        Gap::CodeTreeUnknown => violation,
+        Gap::NoCiRun | Gap::OtherCodeTree { .. } | Gap::DirtyWorktree | Gap::ShortRun { .. } => {
+            violation.process()
+        }
+    })
 }
 
 /// The corpus-wide rule `canon gate check` applies: every in-scope scenario, as of the code tree

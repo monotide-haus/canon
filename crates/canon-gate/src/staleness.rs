@@ -716,11 +716,14 @@ fn evaluate(ctx: &GateContext, code_tree: Option<&str>) -> Staleness {
         }
 
         if !reasons.is_empty() {
-            violations.push(Violation::new(
-                FailureClass::StaleEvidence,
-                cell.subject.clone(),
-                reasons.join("; "),
-            ));
+            violations.push(
+                Violation::new(
+                    FailureClass::StaleEvidence,
+                    cell.subject.clone(),
+                    reasons.join("; "),
+                )
+                .process(),
+            );
         }
     }
 

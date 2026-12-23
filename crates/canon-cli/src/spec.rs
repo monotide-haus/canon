@@ -51,7 +51,7 @@ struct EnvVar {
 /// `crates/` that is neither here nor in [`INTERNAL_ENV`] fails
 /// `tests/cli_spec.rs`.
 const ENV_VARS: &[EnvVar] = &[
-    EnvVar { name: "CANON_ACTOR", about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop` and `changes reopen`, and the actor of `query` and `export` audit lines; falls back to `USER`" },
+    EnvVar { name: "CANON_ACTOR", about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`" },
     EnvVar { name: "CANON_ROLE", about: "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it" },
     EnvVar { name: "CANON_SESSION", about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief" },
     EnvVar { name: "CANON_SKILLS_SOURCE", about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)" },
@@ -70,7 +70,10 @@ const ENV_VARS: &[EnvVar] = &[
 /// (a release build has no such variable and always allows 300 seconds), for the tests of the git deadline (`canon_store::git`);
 /// `CANON_BATCH_CHILD`: set by a local batch on the child process of each item (`next.rs`);
 /// `CANON_REMOTE_BATCH_CHILD`: set by a remote-mode batch on each element it runs, which then writes its files and pushes nothing (the batch
-/// pushes them as one commit); `CANON_SERVER_TEST_OIDC_ISSUER`: the OIDC issuer a debug build of `canon-server` trusts in place of GitHub
+/// pushes them as one commit); `CANON_REMOTE_CHILD`: set by a remote-mode records write on the children that make its files, which push nothing
+/// (`remote/`); `CANON_REMOTE_LOST_EVENTS`: the workflow events of its pushes without an answer that did land, handed to those children;
+/// `CANON_REMOTE_JOURNAL`: the journal of the write those children belong to, without which they write nothing;
+/// `CANON_TEST_REMOTE_BEFORE_PUSH`, `CANON_TEST_REMOTE_AFTER_PUSH`: a shell command a debug build runs before or after each push of a remote-mode run, so a test makes the race happen; `CANON_SERVER_TEST_OIDC_ISSUER`: the OIDC issuer a debug build of `canon-server` trusts in place of GitHub
 /// Actions, for its hermetic tests; `CANON_REMOTE`: `fake` makes a build with the test-only `remote-fake` feature answer the canon
 /// server's calls in the process, for `atip check`; a release build has no such feature and never reads it).
 pub const INTERNAL_ENV: &[&str] = &[
@@ -82,6 +85,11 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_LEARN_ROOT",
     "CANON_REMOTE",
     "CANON_REMOTE_BATCH_CHILD",
+    "CANON_REMOTE_CHILD",
+    "CANON_REMOTE_JOURNAL",
+    "CANON_REMOTE_LOST_EVENTS",
+    "CANON_TEST_REMOTE_AFTER_PUSH",
+    "CANON_TEST_REMOTE_BEFORE_PUSH",
     "CANON_SERVER_TEST_OIDC_ISSUER",
     "CANON_TEST_EIO",
     "CANON_TEST_FAIL_MIGRATE_AT",
@@ -292,6 +300,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         "workflows waive",
         &["change", "trigger", "workflowRole", "rationale", "actor"],
     ),
+    ("workflows retire", &["changes", "workflow", "successor"]),
     ("plugins sync", &["id"]),
     ("policy approve", &["approver"]),
     ("prompts create", &["id", "manifest"]),

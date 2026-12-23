@@ -13,9 +13,12 @@ Feature: gate delegated-digest
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-57-fixes.F1
+  @flow:canon-0-62-brief-contract-digest.F2
   @gate.delegated-digest.02
-  Scenario: briefs approve --delegated with the digest of a brief edited since is refused with RELAY_DIGEST_STALE and nothing is written
-    Given a step
+  Scenario: briefs approve --delegated with the digest of a brief whose contract changed since is refused with RELAY_DIGEST_STALE and nothing is written
+    Given a reviewed brief and its digest
+    When a contract section is edited and canon briefs approve --delegated --digest is given that digest
+    Then it is refused with RELAY_DIGEST_STALE and nothing is written
 
   # canon: {"schema":1,"at":"2026-12-16T09:20:15Z","actor":{"agent_id":"canon-implementer-057","role":"implementer"}}
   @subject:gate-trust-spine

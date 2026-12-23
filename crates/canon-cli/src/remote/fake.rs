@@ -155,7 +155,7 @@ fn describe(state: &Path, id: &str) -> Result<Value, Value> {
         "defaultBranch": branch,
         "layout": exists.then_some(remote::LAYOUT),
         "exists": exists,
-        "protections": {"default": true, "progress": true},
+        "protections": {"default": true, "progress": true, "records": true},
         "gitUrl": dir.display().to_string(),
         "archived": dir.with_extension("archived").exists(),
     }))

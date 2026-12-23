@@ -3,8 +3,10 @@
 //!
 //! - [`credentials`]: the credentials canon keeps per server, in the user's configuration directory;
 //! - [`server`]: the canon server's `atip/2` HTTP operations;
-//! - [`copy`]: the local copy (`.canon/.git`): made on first use, fetched, put on the records branch of the product branch;
-//! - [`write`]: one records commit per write, pushed before the command answers;
+//! - [`choose`]: which product branch a command works for;
+//! - [`copy`]: the local copy (`.canon/.git`): made on first use, fetched; [`access`] puts it on the branch's records;
+//! - [`write`]: one records commit per write, pushed before the command answers; [`works`]: which work a record is about,
+//!   so a rejected push is judged again only when it has to be;
 //! - [`ops`]: the `remote` singleton's operations;
 //! - [`land`], [`sync`], [`enable`]: the moves between the product repository and the records repository;
 //! - [`checks`]: the three checks `gate check` adds in remote mode.
@@ -14,15 +16,18 @@
 
 pub mod access;
 pub mod checks;
+pub mod choose;
 pub mod copy;
 pub mod credentials;
 pub mod enable;
 #[cfg(feature = "remote-fake")]
 pub mod fake;
+pub mod journal;
 pub mod land;
 pub mod ops;
 pub mod server;
 pub mod sync;
+pub mod works;
 pub mod write;
 
 use std::path::{Path, PathBuf};
@@ -76,12 +81,14 @@ pub const CLASSES: &[(&str, Class, &str)] = &[
     ("features create", Class::Record, RECORDS),
     ("findings close", Class::Record, RECORDS),
     ("findings create", Class::Record, RECORDS),
+    ("findings settle", Class::Record, RECORDS),
     ("workflows lock", Class::Product, "appends to .canon/workflows.lock, committed with the definitions in the product repository"),
     ("workflows done", Class::Record, RECORDS),
     ("workflows skip", Class::Record, RECORDS),
     ("workflows judge", Class::Record, RECORDS),
     ("workflows verify", Class::Record, RECORDS),
     ("workflows waive", Class::Record, RECORDS),
+    ("workflows retire", Class::Record, RECORDS),
     ("gate install-hooks", Class::Record, "writes the tracked .canon/pre-commit.sh (the git hook itself is the product's)"),
     ("gate promote", Class::Record, RECORDS),
     ("ingest-plans", Class::Record, RECORDS),
@@ -124,6 +131,36 @@ pub const CLASSES: &[(&str, Class, &str)] = &[
     ("tasks done", Class::Record, "flips a task checkbox in a tracked plan file and records its evidence"),
 ];
 
+/// The reads that take `--branch` beside `gate check`, which declares its own: `status`, and the one read someone decides on.
+pub const NAMES_BRANCH: &[&str] = &["briefs get", "status"];
+
+/// `root` with `--branch` on every records write and on the reads of [`NAMES_BRANCH`]: added where the command tree is made,
+/// so a new writer takes it without declaring it. The branch is settled before the command runs ([`write::begin_for_call`]),
+/// so no handler reads it.
+pub fn with_branch_argument(root: clap::Command) -> clap::Command {
+    fn walk(node: clap::Command, path: &str) -> clap::Command {
+        let help = if class_of(path) == Some(Class::Record) {
+            "In remote mode, the product branch whose records branch takes the record (default: the checked-out branch when it fits, else the only branch that has the change's unmerged records and, for a verdict on code, the judged commit)"
+        } else if NAMES_BRANCH.contains(&path) {
+            "In remote mode, the product branch whose records to read (default: the checked-out branch, else the only one that fits)"
+        } else {
+            return node.mut_subcommands(|sub| {
+                let path = format!("{path} {}", sub.get_name())
+                    .trim_start()
+                    .to_string();
+                walk(sub, &path)
+            });
+        };
+        node.arg(
+            clap::Arg::new("branch")
+                .long("branch")
+                .value_name("REF")
+                .help(help),
+        )
+    }
+    walk(root, "")
+}
+
 /// What the catalog adds to the `effectNote` of every records write.
 pub const PUSH_NOTE: &str = "in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers";
 
@@ -144,13 +181,14 @@ pub fn unclassified() -> Vec<&'static str> {
         .collect()
 }
 
-/// The internal variable a batch run sets for its children: the parent holds the records commit of the whole batch, so a
-/// child writes its files and pushes nothing.
-pub const BATCH_CHILD_ENV: &str = "CANON_REMOTE_BATCH_CHILD";
+/// The internal variable a records write sets for the children that make its files: the parent holds the write lock and the
+/// one records commit, so a child writes its files and pushes nothing. Its value is what the child puts where the answer
+/// names the commit ([`write::answer_mark`]), empty for an element of a batch.
+pub const CHILD_ENV: &str = "CANON_REMOTE_CHILD";
 
-/// Whether this process is a child of a remote-mode batch.
-pub fn batch_child() -> bool {
-    std::env::var_os(BATCH_CHILD_ENV).is_some()
+/// Whether this process makes the files of a records write its parent sends.
+pub fn child() -> bool {
+    std::env::var_os(CHILD_ENV).is_some()
 }
 
 /// The remote settings of the repository rooted at `root`: `None` in local mode.
@@ -272,33 +310,21 @@ pub fn current_branch(root: &Path) -> Option<String> {
         .filter(|branch| !branch.is_empty())
 }
 
-/// The product branch a command works for: `explicit` (`gate check --branch`), the branch HEAD points at, and with
-/// `--from-ci` on a detached HEAD `GITHUB_HEAD_REF`, then `GITHUB_REF_NAME`.
-///
-/// # Errors
-/// `REMOTE_BRANCH_REQUIRED` on a detached HEAD without a branch from any of them.
-pub fn product_branch(
-    root: &Path,
-    explicit: Option<&str>,
-    from_ci: bool,
-) -> Result<String, CliError> {
-    if let Some(branch) = explicit.filter(|branch| !branch.is_empty()) {
-        return Ok(branch.to_string());
-    }
-    if let Some(branch) = current_branch(root) {
-        return Ok(branch);
-    }
-    if from_ci {
-        for name in ["GITHUB_HEAD_REF", "GITHUB_REF_NAME"] {
-            if let Some(branch) = std::env::var(name).ok().filter(|value| !value.is_empty()) {
-                return Ok(branch);
-            }
-        }
-    }
-    Err(refused(
-        "REMOTE_BRANCH_REQUIRED",
-        "HEAD is detached, so there is no product branch whose records to write",
-    ))
+/// The branch a GitHub Actions job names: `GITHUB_HEAD_REF`, then `GITHUB_REF_NAME`.
+pub fn ci_branch() -> Option<String> {
+    ["GITHUB_HEAD_REF", "GITHUB_REF_NAME"]
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+}
+
+/// The product branch the call and the work tree name: `explicit` (`--branch`), the branch HEAD points at, and with
+/// `--from-ci` on a detached HEAD the job's.
+pub fn product_branch(root: &Path, explicit: Option<&str>, from_ci: bool) -> Option<String> {
+    explicit
+        .filter(|branch| !branch.is_empty())
+        .map(str::to_string)
+        .or_else(|| current_branch(root))
+        .or_else(|| from_ci.then(ci_branch).flatten())
 }
 
 /// The refusal of a records write from `branch` when the product's default branch is `default`.

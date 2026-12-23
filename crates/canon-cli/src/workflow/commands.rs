@@ -6,12 +6,14 @@
 //!   and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then reports each version's lock state; a well-formed
 //!   definition that is not locked is `WORKFLOW_UNLOCKED`, one whose bytes changed `WORKFLOW_CHANGED` (exit 2). What a
 //!   locked version is only warned about goes to `data.warnings` and `meta.warnings` and changes no exit status.
-//! - `show` prints a version as written, or with `--effective` its steps after composition.
+//! - `show` prints a version as written, or with `--effective` its steps after composition and the rules on who may
+//!   write its roles.
 //! - `status` prints where a change stands: its scale judgement, each followed workflow's steps, its events and tags.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_model::files::brief::TouchEntry;
 use canon_model::files::workflow::VerifyMode;
 use canon_model::{
     ChangeId, RecordKind, SubjectStatus, VerifyVerdict, WorkflowEvent, WorkflowEventKind,
@@ -23,6 +25,8 @@ use super::artifact::ArtifactGateError;
 use super::define::{Definitions, LockState, Problem, Step, LOCK_FILE};
 use super::progress::{StepStatus, WorkflowProgress};
 use super::record::{Context, Tag, Workflows, TAGGED_KINDS};
+use super::roles::{RoleRule, SeparateGroup};
+use crate::advisory::Tolerance;
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -141,7 +145,7 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     }
     if let Some(changed) = report.versions.iter().find(|v| v.lock == "changed") {
         return super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{} (`{}`) has digest {}, but {LOCK_FILE} locked it at {}: a published version never changes", changed.file, changed.workflow, changed.digest, changed.locked_digest.as_deref().unwrap_or_default()))
-            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file, then run `canon workflows lock`", changed.file, changed.file)))
+            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file (a new rule in a new schema file it names), then run `canon workflows lock`", changed.file, changed.file)))
             .emit(CMD, json);
     }
     let unlocked: Vec<&str> = report
@@ -196,12 +200,22 @@ pub struct WorkflowShowReport {
     /// With `--effective`, the effective steps, every default and composition applied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<Vec<Step>>,
+    /// With `--effective`, who may write the workflow roles: the rules of every version of `chain`, each with the version
+    /// it comes from.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<RoleRule>,
+    /// With `--effective`, the groups of workflow roles no actor or session may hold two of in one change, likewise.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub separate: Vec<SeparateGroup>,
     /// Without `--effective`, the file's step entries as written.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entries: Option<Vec<canon_model::files::workflow::StepEntry>>,
 }
 
-impl crate::reports::Report for WorkflowShowReport {}
+impl crate::reports::Report for WorkflowShowReport {
+    /// 1.1 (0.62): the optional `roles` and `separate`, and `schema` in a step's evidence.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// `canon workflows show <ID> [--effective]`.
 pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 {
@@ -217,7 +231,7 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
             Ok(_) => 0,
         };
     };
-    let lock = defs.lock_state(&version.key, &version.digest);
+    let lock = defs.standing(version).state;
     let resolved = defs.effective.get(workflow);
     if effective && resolved.is_none() {
         return match defs.resolve(workflow) {
@@ -230,6 +244,9 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
     } else {
         (None, version.def.as_ref().map(|d| d.steps.clone()))
     };
+    let (roles, separate) = resolved
+        .filter(|_| effective)
+        .map_or_default(|e| (e.rules.roles.clone(), e.rules.separate.clone()));
     let report = WorkflowShowReport {
         workflow: workflow.to_string(),
         file: version.file.clone(),
@@ -238,6 +255,8 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
         extends: version.def.as_ref().and_then(|d| d.extends.clone()),
         chain: resolved.map_or_else(|| vec![workflow.to_string()], |e| e.chain.clone()),
         steps,
+        roles,
+        separate,
         entries,
     };
     if json {
@@ -256,6 +275,21 @@ pub fn run_show(repo: &Path, workflow: &str, effective: bool, json: bool) -> u8 
     if effective {
         for step in resolved.map_or_default(|e| e.steps.as_slice()) {
             print_step(step);
+        }
+        for rule in &report.roles {
+            println!(
+                "  roles.{}: {}  (from {})",
+                rule.role,
+                rule.asks(),
+                rule.defined_in
+            );
+        }
+        for group in &report.separate {
+            println!(
+                "  separate: {}  (from {})",
+                group.roles.join(", "),
+                group.defined_in
+            );
         }
     } else if let Some(def) = &version.def {
         for entry in &def.steps {
@@ -350,6 +384,33 @@ pub struct TagView {
     pub step: String,
 }
 
+/// One retired version of a change (`canon workflows retire`, 0.62).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RetirementView {
+    /// The retired version.
+    pub workflow: String,
+    /// The newer version the change follows instead.
+    pub successor: String,
+    pub rationale: String,
+    /// The person who decided, or the owner who delegated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approver: Option<String>,
+    pub actor: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    pub at: String,
+    pub event: String,
+    /// Set when an agent recorded the person's relayed answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relay: Option<canon_model::ApprovalRelay>,
+    /// Set when a role decided under a delegation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delegation: Option<canon_model::ActDelegation>,
+    /// A scale level, a trigger or the brief asks for the retired version, so its steps are asked again.
+    pub asked_again: bool,
+}
+
 /// `canon workflows status`: where a change stands.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -357,14 +418,20 @@ pub struct WorkflowStatusReport {
     pub change: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub judgement: Option<JudgementView>,
-    /// Each workflow the change follows: the level's `always` ones and those its events and tags name.
+    /// Each workflow the change follows: the level's `always` ones and those its events and tags name, less the retired.
     pub workflows: Vec<WorkflowProgress>,
     /// The change's events, in `seq` order.
     pub events: Vec<WorkflowEvent>,
     pub tags: Vec<TagView>,
+    /// The retired versions, beside the old events and tags that still name them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub retired: Vec<RetirementView>,
 }
 
-impl crate::reports::Report for WorkflowStatusReport {}
+impl crate::reports::Report for WorkflowStatusReport {
+    /// 1.1 (0.62): the optional `retired`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// The tagged records of `change`: its findings and change reviews, the evidence of its tasks, and the evidence and
 /// reviews of the scenarios whose `@flow:` tags name it.
@@ -447,12 +514,49 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
     let judge = super::progress::latest_judge(&events);
     let level = ctx.level(change)?;
     let brief_wf = brief_workflow_tag(&ctx.repo, change);
+    let retirements = super::progress::retirements(&events);
+    let asked = (!retirements.is_empty())
+        .then(|| ctx.asked_for(change))
+        .transpose()?
+        .unwrap_or_default();
+    let released: BTreeSet<&str> = retirements
+        .keys()
+        .copied()
+        .filter(|old| !asked.asks(old))
+        .collect();
+    let retired: Vec<RetirementView> = retirements
+        .iter()
+        .map(|(old, event)| RetirementView {
+            workflow: (*old).to_string(),
+            successor: event.successor.clone().unwrap_or_default(),
+            rationale: event.rationale.clone().unwrap_or_default(),
+            approver: event.approver.clone(),
+            actor: event.envelope.actor.agent_id.clone(),
+            session: event
+                .envelope
+                .actor
+                .session_id
+                .as_ref()
+                .map(ToString::to_string),
+            at: event.envelope.at.to_rfc3339(),
+            event: event.event_id.to_string(),
+            relay: event.relay.clone(),
+            delegation: event.delegation.clone(),
+            asked_again: !released.contains(old),
+        })
+        .collect();
     let mut followed: Vec<String> = Vec::new();
     for workflow in level
         .iter()
         .flat_map(|l| l.always.iter().map(|w| w.0.clone()))
-        .chain(events.iter().filter_map(|e| e.workflow.clone()))
-        .chain(tags.iter().map(|t| t.workflow.clone()))
+        .chain(
+            events
+                .iter()
+                .filter_map(|e| e.workflow.clone())
+                .chain(tags.iter().map(|t| t.workflow.clone()))
+                .chain(retired.iter().map(|r| r.successor.clone()))
+                .filter(|workflow| !released.contains(workflow.as_str())),
+        )
         .chain(brief_wf)
     {
         if !followed.contains(&workflow) {
@@ -465,25 +569,27 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
             workflows.push(ctx.progress(change, effective)?);
         }
     }
+    let judgement = judge.map(|j| JudgementView {
+        level: j.level.clone().unwrap_or_default(),
+        scale: j.scale.clone().unwrap_or_default(),
+        answers: j.answers.clone(),
+        actor: j.envelope.actor.agent_id.clone(),
+        session: j
+            .envelope
+            .actor
+            .session_id
+            .as_ref()
+            .map(ToString::to_string),
+        at: j.envelope.at.to_rfc3339(),
+        event: j.event_id.to_string(),
+    });
     Ok(WorkflowStatusReport {
         change: change.as_str().to_string(),
-        judgement: judge.map(|j| JudgementView {
-            level: j.level.clone().unwrap_or_default(),
-            scale: j.scale.clone().unwrap_or_default(),
-            answers: j.answers.clone(),
-            actor: j.envelope.actor.agent_id.clone(),
-            session: j
-                .envelope
-                .actor
-                .session_id
-                .as_ref()
-                .map(ToString::to_string),
-            at: j.envelope.at.to_rfc3339(),
-            event: j.event_id.to_string(),
-        }),
+        judgement,
         workflows,
         events,
         tags,
+        retired,
     })
 }
 
@@ -540,13 +646,29 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
             tag.kind, tag.record, tag.workflow, tag.step
         );
     }
+    for retirement in &report.retired {
+        println!(
+            "  retired: {} for {} — {} (approved by {}, recorded by {} at {}){}",
+            retirement.workflow,
+            retirement.successor,
+            retirement.rationale,
+            retirement.approver.as_deref().unwrap_or("-"),
+            retirement.actor,
+            retirement.at,
+            if retirement.asked_again {
+                "; asked again by a scale level, a trigger or the brief"
+            } else {
+                ""
+            }
+        );
+    }
     0
 }
 
 // ------------------------------------------------------------------------------------------------ the gate
 
 /// The `workflow:` frontmatter key of `change`'s brief, when present.
-fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<String> {
+pub fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<String> {
     let path = crate::brief::canon_brief(repo, change)?;
     let text = canon_store::eio::read_to_string(&path).ok()?;
     canon_ingest::brief::parse(&text)
@@ -555,21 +677,58 @@ fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<String> {
         .and_then(|tag| tag.workflow)
 }
 
-/// Repository-relative paths declared in `change`'s brief frontmatter `touches:` (0.59).
-fn brief_touched_paths(repo: &Path, change: &ChangeId) -> Vec<String> {
+/// The `workflow:` tag of `change`'s brief as its approval read it.
+pub(crate) fn approved_workflow_tag(
+    repo: &Path,
+    ctx: &Context<'_>,
+    change: &ChangeId,
+) -> Result<crate::delegation::ApprovedWorkflow, CliError> {
+    let text = crate::brief::canon_brief(repo, change)
+        .and_then(|path| canon_store::eio::read_to_string(&path).ok())
+        .unwrap_or_default();
+    let judge = crate::brief_bind::Judge::new(repo, change)?;
+    let (states, _) = ctx.held_records()?;
+    Ok(crate::delegation::approved_workflow(
+        states, &judge, change, &text,
+    ))
+}
+
+/// The paths `change`'s brief is held to by the workflow triggers (0.59), and of them the ones it no longer lists: its
+/// frontmatter `touches:` names them, or, so that a later edit releases no trigger, what was read of it did (0.62).
+pub fn brief_touched_paths(
+    repo: &Path,
+    ctx: &Context<'_>,
+    change: &ChangeId,
+) -> Result<(Vec<String>, Vec<String>), CliError> {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
-        return Vec::new();
+        return Ok((Vec::new(), Vec::new()));
     };
     let Ok(text) = canon_store::eio::read_to_string(&path) else {
-        return Vec::new();
+        return Ok((Vec::new(), Vec::new()));
     };
-    canon_ingest::brief::parse(&text)
+    let mut touched = canon_ingest::brief::parse(&text)
         .frontmatter
-        .map_or_default(|fm| fm.touched_paths)
+        .map_or_default(|fm| fm.touched_paths);
+    let judge = crate::brief_bind::Judge::new(repo, change)?;
+    let (states, reviews) = ctx.held_records()?;
+    let crate::delegation::Held::Read(Some(held)) =
+        crate::delegation::held_touches(states, reviews, &judge, change, &text)
+    else {
+        return Ok((touched, Vec::new()));
+    };
+    let released: Vec<String> = held
+        .into_iter()
+        .filter_map(|entry| match entry {
+            TouchEntry::Path(path) if !touched.contains(&path) => Some(path),
+            _ => None,
+        })
+        .collect();
+    touched.extend(released.iter().cloned());
+    Ok((touched, released))
 }
 
 /// Trigger ids validly waived by committed `workflow_event` records in `events` (0.59 F1).
-fn valid_waived_triggers(defs: &Definitions, events: &[WorkflowEvent]) -> BTreeSet<String> {
+pub fn valid_waived_triggers(defs: &Definitions, events: &[WorkflowEvent]) -> BTreeSet<String> {
     let mut waived = BTreeSet::new();
     for event in events {
         let Some(trigger_id) = event.waived_trigger.as_deref() else {
@@ -756,16 +915,55 @@ fn definition_and_lock_violations(
     out
 }
 
+/// The reason a `skip` against its definition, and a missing evidence, are let past with.
+const NOT_SKIPPABLE: &str = "WORKFLOW_STEP_NOT_SKIPPABLE";
+const NO_EVIDENCE: &str = "WORKFLOW_EVIDENCE_PATTERN";
+
+/// Whether advisory mode (0.62) let `event` past the refusal with this `reason`. A mark for another refusal excuses nothing.
+fn let_through(event: &WorkflowEvent, reason: &str) -> bool {
+    event.envelope.advisory.as_ref().is_some_and(|mark| {
+        mark.passed
+            .iter()
+            .any(|passed| passed.reason.as_deref() == Some(reason))
+    })
+}
+
+fn lacks_evidence(event: &WorkflowEvent) -> bool {
+    event
+        .evidence
+        .as_deref()
+        .map(str::trim)
+        .is_none_or(str::is_empty)
+}
+
+/// The detail of an event that settles `step` with no evidence where its definition requires one.
+fn without_evidence(
+    prefix: &str,
+    event: &WorkflowEvent,
+    workflow: &str,
+    step: &str,
+    does: &str,
+    as_what: &str,
+) -> String {
+    format!(
+        "{prefix}workflow_event {} {does} `{step}` of `{workflow}` {as_what}without required evidence (WORKFLOW_EVIDENCE_INVALID)",
+        event.event_id
+    )
+}
+
 /// Ledger integrity checks on `workflow_event` records: duplicate `(change_id, seq)`, trigger waiver integrity
 /// (`waived_trigger`), unapproved `skip` of a `skippable: false` step, self-verification (`verify` from the same
 /// actor or session as `done`), cross-role session reuse or missing session under `verify.mode: all`
-/// (`WORKFLOW_VERIFY_SESSION_COLLISION`), missing required evidence on `done`, and artifact digest/`requiredKeys`
-/// re-verification for active settling `done` and `verify` events.
+/// (`WORKFLOW_VERIFY_SESSION_COLLISION`), missing required evidence on `done`, a `retire` event that retires nothing, and
+/// artifact digest/`requiredKeys`/`schema` re-verification for active settling `done` and `verify` events, except those of
+/// a version in `released` (by change, [`released_versions`]). An event advisory mode let through is judged as a process
+/// problem, and only while it is the step's latest record.
 fn event_integrity_violations(
     repo: &Path,
     defs: Option<&Definitions>,
     events: &[WorkflowEvent],
     prefix: &str,
+    released: &BTreeMap<String, BTreeSet<String>>,
 ) -> Vec<canon_gate::Violation> {
     let class = canon_gate::FailureClass::MalformedEvidence;
     let mut out = Vec::new();
@@ -811,7 +1009,25 @@ fn event_integrity_violations(
         // per workflow role under `verify.mode: all` (an absent role is the empty one), the latest pass otherwise.
         let mut active_verify_events: BTreeMap<(String, String), BTreeMap<&str, &WorkflowEvent>> =
             BTreeMap::new();
+        // A skip advisory mode let through (0.62) is judged only while it is the step's latest record.
+        let mut let_through_skips: BTreeMap<(String, String), canon_gate::Violation> =
+            BTreeMap::new();
         for event in change_events {
+            if event.event == WorkflowEventKind::Retire
+                && !super::progress::well_formed_retirement(event)
+            {
+                out.push(canon_gate::Violation::new(
+                    class,
+                    format!("workflow {change}"),
+                    format!(
+                        "{prefix}workflow_event {} retires `{}` for `{}` without a newer version of the same workflow and a rationale; it retires nothing",
+                        event.event_id,
+                        event.workflow.as_deref().unwrap_or_default(),
+                        event.successor.as_deref().unwrap_or_default()
+                    ),
+                ));
+                continue;
+            }
             if let Some(trigger_id) = event.waived_trigger.as_deref() {
                 if event.event != WorkflowEventKind::Skip
                     || event.workflow.is_some()
@@ -899,18 +1115,16 @@ fn event_integrity_violations(
             match event.event {
                 WorkflowEventKind::Done => {
                     if step.evidence.required
-                        && event
-                            .evidence
-                            .as_deref()
-                            .map(str::trim)
-                            .is_none_or(str::is_empty)
+                        && lacks_evidence(event)
+                        && !let_through(event, NO_EVIDENCE)
                     {
                         out.push(canon_gate::Violation::new(
                             class,
                             format!("workflow {change}:{workflow}:{step_id}"),
-                            format!("{prefix}workflow_event {} marks `{step_id}` of `{workflow}` done without required evidence (WORKFLOW_EVIDENCE_INVALID)", event.event_id),
+                            without_evidence(prefix, event, workflow, step_id, "marks", "done "),
                         ));
                     }
+                    let_through_skips.remove(&step_key);
                     last_done.insert(
                         step_key.clone(),
                         (
@@ -928,12 +1142,18 @@ fn event_integrity_violations(
                     active_verify_events.remove(&step_key);
                 }
                 WorkflowEventKind::Skip => {
+                    let_through_skips.remove(&step_key);
                     if !step.skippable && selection.contains(step_id) {
-                        out.push(canon_gate::Violation::new(
+                        let violation = canon_gate::Violation::new(
                             class,
                             format!("workflow {change}:{workflow}:{step_id}"),
                             format!("{prefix}workflow_event {} skips non-skippable step `{step_id}` of `{workflow}` (WORKFLOW_STEP_NOT_SKIPPABLE)", event.event_id),
-                        ));
+                        );
+                        if let_through(event, NOT_SKIPPABLE) {
+                            let_through_skips.insert(step_key.clone(), violation.process());
+                        } else {
+                            out.push(violation);
+                        }
                     }
                     last_done.remove(&step_key);
                     pass_verifiers.remove(&step_key);
@@ -1008,22 +1228,53 @@ fn event_integrity_violations(
                     active_done_events.remove(&step_key);
                     active_verify_events.remove(&step_key);
                 }
-                WorkflowEventKind::Judge => {}
+                WorkflowEventKind::Judge | WorkflowEventKind::Retire => {}
             }
         }
+        // A version the change released asks for nothing, and takes no record that could answer.
+        let released = released.get(&change);
+        let is_released =
+            |workflow: &str| released.is_some_and(|versions| versions.contains(workflow));
+        out.extend(
+            let_through_skips
+                .into_iter()
+                .filter(|((workflow, _), _)| !is_released(workflow))
+                .map(|(_, violation)| violation),
+        );
         // Re-verify active settling artifact evidence on disk (0.59 F3).
         for ((workflow, step_id), done_event) in active_done_events {
             let Some(step) = defs.effective.get(&workflow).and_then(|e| e.step(&step_id)) else {
                 continue;
             };
+            // As the skips above: a `done` let through without its evidence has no artifact to verify.
+            if step.evidence.required
+                && lacks_evidence(done_event)
+                && let_through(done_event, NO_EVIDENCE)
+            {
+                if !is_released(&workflow) {
+                    out.push(
+                        canon_gate::Violation::new(
+                            class,
+                            format!("workflow {change}:{workflow}:{step_id}"),
+                            without_evidence(
+                                prefix, done_event, &workflow, &step_id, "marks", "done ",
+                            ),
+                        )
+                        .process(),
+                    );
+                }
+                continue;
+            }
             if step.evidence.kind == "artifact"
                 && (step.evidence.required || done_event.evidence.is_some())
+                && !is_released(&workflow)
             {
                 if let Err(err) = super::artifact::verify_at_gate(
                     repo,
                     done_event.evidence.as_deref(),
                     done_event.evidence_digest.as_deref(),
                     &step.evidence.required_keys,
+                    defs.evidence_schema(&step.evidence),
                 ) {
                     let (vc, msg) = match err {
                         ArtifactGateError::Stale(m) => (canon_gate::FailureClass::StaleEvidence, m),
@@ -1049,16 +1300,31 @@ fn event_integrity_violations(
             else {
                 continue;
             };
-            if verify_ev.kind != "artifact" {
+            if is_released(&workflow) {
                 continue;
             }
             for ve in verify_events.into_values() {
+                if verify_ev.required && lacks_evidence(ve) && let_through(ve, NO_EVIDENCE) {
+                    out.push(
+                        canon_gate::Violation::new(
+                            class,
+                            format!("workflow {change}:{workflow}:{step_id}"),
+                            without_evidence(prefix, ve, &workflow, &step_id, "verifies", ""),
+                        )
+                        .process(),
+                    );
+                    continue;
+                }
+                if verify_ev.kind != "artifact" {
+                    continue;
+                }
                 if verify_ev.required || ve.evidence.is_some() {
                     if let Err(err) = super::artifact::verify_at_gate(
                         repo,
                         ve.evidence.as_deref(),
                         ve.evidence_digest.as_deref(),
                         &verify_ev.required_keys,
+                        defs.evidence_schema(verify_ev),
                     ) {
                         let (vc, msg) = match err {
                             ArtifactGateError::Stale(m) => {
@@ -1100,14 +1366,43 @@ fn change_completion_violations(
     let events = ctx.change_events(change);
     let tags = change_tags(ctx, change);
     let brief_wf = brief_workflow_tag(repo, change);
+    let mut out = Vec::new();
     let mut forced_all: BTreeSet<String> = extra_forced_all.clone();
-    let touched = brief_touched_paths(repo, change);
-    if !touched.is_empty() && !ctx.defs.config.triggers.is_empty() {
-        let waived = valid_waived_triggers(&ctx.defs, &events);
-        for (trigger, _) in super::define::matching_triggers(&ctx.defs.config.triggers, &touched) {
-            if !waived.contains(&trigger.id) {
+    // Why a workflow is still required by a path the brief no longer lists, by workflow.
+    let mut released_notes: BTreeMap<String, String> = BTreeMap::new();
+    if !ctx.defs.config.triggers.is_empty() {
+        let (touched, released) = brief_touched_paths(repo, ctx, change).unwrap_or_else(|error| {
+            out.push(canon_gate::Violation::new(
+                canon_gate::FailureClass::MalformedEvidence,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}the `touches` of change `{}`'s brief cannot be read: {}",
+                    change.as_str(),
+                    error.message()
+                ),
+            ));
+            (Vec::new(), Vec::new())
+        });
+        if !touched.is_empty() {
+            let waived = valid_waived_triggers(&ctx.defs, &events);
+            for (trigger, hits) in
+                super::define::matching_triggers(&ctx.defs.config.triggers, &touched)
+            {
+                if waived.contains(&trigger.id) {
+                    continue;
+                }
+                let only_released = hits.iter().all(|hit| released.contains(hit));
                 for wf in &trigger.require_workflows {
                     forced_all.insert(wf.0.clone());
+                    if only_released {
+                        released_notes.entry(wf.0.clone()).or_insert_with(|| {
+                            format!(
+                                "; trigger `{}` still requires it for `{}`, which the brief's approval or approving review read and `touches` no longer lists: only a new approval accepts a changed list",
+                                trigger.id,
+                                hits.join("`, `")
+                            )
+                        });
+                    }
                 }
             }
         }
@@ -1115,9 +1410,8 @@ fn change_completion_violations(
     let has_activity =
         !events.is_empty() || !tags.is_empty() || brief_wf.is_some() || !forced_all.is_empty();
     if !require_unconditional && !has_activity {
-        return Vec::new();
+        return out;
     }
-    let mut out = Vec::new();
     let judge = super::progress::latest_judge(&events);
     let missing_scale =
         ctx.defs.config.required && ctx.defs.config.scale.is_some() && judge.is_none();
@@ -1130,7 +1424,7 @@ fn change_completion_violations(
                 change.as_str(),
                 change.as_str()
             ),
-        ));
+        ).process());
     }
     let level = match ctx.level(change) {
         Ok(level) => level,
@@ -1147,13 +1441,32 @@ fn change_completion_violations(
             None
         }
     };
+    // A retired version is asked for only by a scale level, a trigger or the brief; its events and tags ask for nothing.
+    let retirements = super::progress::retirements(&events);
+    // What cannot be read releases nothing.
+    let asked = (!retirements.is_empty())
+        .then(|| ctx.asked_for(change).ok())
+        .flatten();
+    let released: BTreeSet<&str> = retirements
+        .keys()
+        .copied()
+        .filter(|old| {
+            !forced_all.contains(*old) && asked.as_ref().is_some_and(|asked| !asked.asks(old))
+        })
+        .collect();
     let mut followed: Vec<String> = Vec::new();
     for workflow in level
         .iter()
         .flat_map(|l| l.always.iter().map(|w| w.0.clone()))
         .chain(forced_all.iter().cloned())
-        .chain(events.iter().filter_map(|e| e.workflow.clone()))
-        .chain(tags.iter().map(|t| t.workflow.clone()))
+        .chain(
+            events
+                .iter()
+                .filter_map(|e| e.workflow.clone())
+                .chain(tags.iter().map(|t| t.workflow.clone()))
+                .chain(retirements.values().filter_map(|e| e.successor.clone()))
+                .filter(|workflow| !released.contains(workflow.as_str())),
+        )
         .chain(brief_wf)
     {
         if !followed.contains(&workflow) {
@@ -1169,7 +1482,7 @@ fn change_completion_violations(
                 change.as_str(),
                 change.as_str()
             ),
-        ));
+        ).process());
     }
     for workflow in &followed {
         let Some(effective) = ctx.defs.effective.get(workflow) else {
@@ -1208,7 +1521,7 @@ fn change_completion_violations(
             if forced && step.status == StepStatus::Skipped {
                 if let Some(def_step) = effective.step(&step.step) {
                     if !def_step.skippable {
-                        out.push(canon_gate::Violation::new(
+                        let violation = canon_gate::Violation::new(
                             canon_gate::FailureClass::MalformedEvidence,
                             format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
                             format!(
@@ -1216,7 +1529,16 @@ fn change_completion_violations(
                                 change.as_str(),
                                 step.step
                             ),
-                        ));
+                        );
+                        let passed = events.iter().any(|e| {
+                            let_through(e, NOT_SKIPPABLE)
+                                && step.event.as_deref() == Some(&*e.event_id.to_string())
+                        });
+                        out.push(if passed {
+                            violation.process()
+                        } else {
+                            violation
+                        });
                         continue;
                     }
                 }
@@ -1266,11 +1588,17 @@ fn change_completion_violations(
                     step.step
                 ),
             };
-            out.push(canon_gate::Violation::new(
-                canon_gate::FailureClass::UncoveredCell,
-                format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
-                detail,
-            ));
+            out.push(
+                canon_gate::Violation::new(
+                    canon_gate::FailureClass::UncoveredCell,
+                    format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
+                    format!(
+                        "{detail}{}",
+                        released_notes.get(workflow).map_or("", String::as_str)
+                    ),
+                )
+                .process(),
+            );
         }
     }
     out
@@ -1323,11 +1651,19 @@ pub fn ship_violations(
         .filter(|e| judged.contains(&e.change_id) && !gate_ctx.set_aside.is_closed(&e.change_id))
         .cloned()
         .collect();
+    let released = released_versions(wf_ctx, &BTreeMap::new());
     out.extend(event_integrity_violations(
         repo,
         Some(&wf_ctx.defs),
         &judged_events,
         prefix,
+        &released,
+    ));
+    out.extend(super::roles::violations(
+        wf_ctx,
+        |change| judged.contains(change) && !gate_ctx.set_aside.is_closed(change),
+        prefix,
+        &released,
     ));
     let empty_forced = BTreeSet::new();
     for change in judged {
@@ -1349,8 +1685,9 @@ pub fn ship_violations(
 /// What `canon gate check` enforces for workflows: definition and `.canon/workflows.lock` integrity (whenever
 /// `workflows.root` is configured or any record names a workflow), ledger event integrity (duplicate `seq`,
 /// trigger waiver authorization, unapproved `skip` of non-skippable steps, self-`verify`, cross-role session
-/// collision, missing required evidence, artifact digest/`requiredKeys`), and full step completion for
-/// every active change of a `shipped` subject that follows a workflow.
+/// collision, missing required evidence, artifact digest/`requiredKeys`), the `roles` and `separate` rules of the
+/// versions each open change has events under ([`super::roles::violations`]), and full step completion for every
+/// active change of a `shipped` subject that follows a workflow.
 pub fn gate_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
@@ -1389,7 +1726,7 @@ pub fn gate_violations_with_scope(
     let config = match super::define::config(repo) {
         Ok(config) => config,
         Err(error) => {
-            let mut out = event_integrity_violations(repo, None, &events, "");
+            let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
             out.push(canon_gate::Violation::new(
                 class,
                 "workflows",
@@ -1403,7 +1740,7 @@ pub fn gate_violations_with_scope(
     };
     if config.root.is_none() && config.triggers.is_empty() && named.is_empty() && scales.is_empty()
     {
-        let mut out = event_integrity_violations(repo, None, &events, "");
+        let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
         if let Some(change) = explicit_change {
             if !change_exists_in_repo(repo, records, change) {
                 out.push(canon_gate::Violation::new(
@@ -1421,7 +1758,7 @@ pub fn gate_violations_with_scope(
     let defs = match Definitions::load(repo) {
         Ok(defs) => defs,
         Err(error) => {
-            let mut out = event_integrity_violations(repo, None, &events, "");
+            let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
             out.push(canon_gate::Violation::new(
                 class,
                 "workflows",
@@ -1434,16 +1771,17 @@ pub fn gate_violations_with_scope(
         }
     };
     let mut out = definition_and_lock_violations(&defs, &named, &scales, "");
-    out.extend(event_integrity_violations(repo, Some(&defs), &events, ""));
     if defs.configured {
         let flows = FlowChangesIndex::lazy();
         let wf_ctx = Context::new(repo, defs, events, records, &flows);
-        // Collect per-change requirements: (require_unconditional, forced_all_workflows).
+        // Collect per-change requirements: (require_unconditional, forced_all_workflows). What the diff forces is known
+        // before the events are judged, since a retired version it asks for is read again.
         let mut scoped: BTreeMap<ChangeId, (bool, BTreeSet<String>)> = BTreeMap::new();
+        let mut scope_violations: Vec<canon_gate::Violation> = Vec::new();
         let mut explicit_valid = false;
         if let Some(change) = explicit_change {
             if !change_exists_in_repo(repo, records, change) {
-                out.push(canon_gate::Violation::new(
+                scope_violations.push(canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
                     format!("workflow {}", change.as_str()),
                     format!(
@@ -1452,7 +1790,7 @@ pub fn gate_violations_with_scope(
                     ),
                 ));
             } else if gate_ctx.set_aside.is_closed(change) {
-                out.push(canon_gate::Violation::new(
+                scope_violations.push(canon_gate::Violation::new(
                     class,
                     format!("workflow {}", change.as_str()),
                     format!(
@@ -1490,7 +1828,7 @@ pub fn gate_violations_with_scope(
                         if explicit_change.is_none() {
                             let sample: Vec<&str> =
                                 hits.iter().take(3).map(String::as_str).collect();
-                            out.push(canon_gate::Violation::new(
+                            scope_violations.push(canon_gate::Violation::new(
                                 canon_gate::FailureClass::UncoveredCell,
                                 format!("workflow trigger:{}", trigger.id),
                                 format!(
@@ -1499,7 +1837,7 @@ pub fn gate_violations_with_scope(
                                     sample.join(", "),
                                     req_list.join(", ")
                                 ),
-                            ));
+                            ).process());
                         }
                         continue;
                     }
@@ -1520,21 +1858,26 @@ pub fn gate_violations_with_scope(
                 }
             }
         }
-        for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
-            if subject.status != SubjectStatus::Shipped {
-                continue;
-            }
-            let changes = canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject);
-            let governing = crate::brief::governing(repo, gate_ctx, &flows, subject, &changes);
-            for change in governing.judged() {
-                if gate_ctx.set_aside.is_closed(&change) {
-                    continue;
-                }
-                scoped
-                    .entry(change)
-                    .or_insert_with(|| (false, BTreeSet::new()));
-            }
+        for change in shipped_judged(repo, gate_ctx, &flows) {
+            scoped
+                .entry(change)
+                .or_insert_with(|| (false, BTreeSet::new()));
         }
+        let released = released_versions(&wf_ctx, &scoped);
+        out.extend(event_integrity_violations(
+            repo,
+            Some(&wf_ctx.defs),
+            &wf_ctx.events,
+            "",
+            &released,
+        ));
+        out.extend(super::roles::violations(
+            &wf_ctx,
+            |change| !gate_ctx.set_aside.is_closed(change),
+            "",
+            &released,
+        ));
+        out.append(&mut scope_violations);
         for (change, (require_unconditional, forced_all)) in scoped {
             out.extend(change_completion_violations(
                 repo,
@@ -1545,16 +1888,125 @@ pub fn gate_violations_with_scope(
                 &forced_all,
             ));
         }
+    } else {
+        out.extend(event_integrity_violations(
+            repo,
+            Some(&defs),
+            &events,
+            "",
+            &BTreeMap::new(),
+        ));
     }
     out
 }
 
-/// The check of a tag given to a tagged command (module doc of [`super::record`]).
+/// The versions `change` released, `events` being its events: retired, and no scale level, trigger or brief asks for them. A
+/// level or a brief that cannot be read releases nothing: the records are judged again, and completion says why.
+pub fn released_of(
+    ctx: &Context<'_>,
+    change: &ChangeId,
+    events: &[WorkflowEvent],
+) -> BTreeSet<String> {
+    let retired = super::progress::retirements(events);
+    if retired.is_empty() {
+        return BTreeSet::new();
+    }
+    let Ok(asked) = ctx.asked_for(change) else {
+        return BTreeSet::new();
+    };
+    retired
+        .into_keys()
+        .filter(|old| !asked.asks(old))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The versions each change released ([`released_of`]): the gate judges no record of them again. A version the diff's
+/// `forced` triggers ask for is not released.
+fn released_versions(
+    ctx: &Context<'_>,
+    forced: &BTreeMap<ChangeId, (bool, BTreeSet<String>)>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let retiring: BTreeSet<&ChangeId> = ctx
+        .events
+        .iter()
+        .filter(|event| event.event == WorkflowEventKind::Retire)
+        .map(|event| &event.change_id)
+        .collect();
+    retiring
+        .into_iter()
+        .map(|change| {
+            let mut released = released_of(ctx, change, &ctx.change_events(change));
+            if let Some((_, asked)) = forced.get(change) {
+                released.retain(|old| !asked.contains(old));
+            }
+            (change.as_str().to_string(), released)
+        })
+        .collect()
+}
+
+/// The changes every `canon gate check` judges: those that govern a shipped subject, closed ones left out.
+fn shipped_judged(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    flows: &FlowChangesIndex,
+) -> BTreeSet<ChangeId> {
+    let mut judged = BTreeSet::new();
+    for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
+        if subject.status != SubjectStatus::Shipped {
+            continue;
+        }
+        let changes = canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject);
+        let governing = crate::brief::governing(repo, gate_ctx, flows, subject, &changes);
+        judged.extend(
+            governing
+                .judged()
+                .into_iter()
+                .filter(|change| !gate_ctx.set_aside.is_closed(change)),
+        );
+    }
+    judged
+}
+
+/// The changes a plain `canon gate check` did not judge and `--change` would fail: not closed, not governing a shipped
+/// subject, with a workflow event of their own and an unsettled step (#380). Empty when the workflows cannot be read: the
+/// check has already failed on that.
+pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<ChangeId> {
+    let records = gate_ctx.records();
+    let (Ok(events), Ok(defs)) = (
+        super::record::read_events(repo, records),
+        Definitions::load(repo),
+    ) else {
+        return Vec::new();
+    };
+    if !defs.configured {
+        return Vec::new();
+    }
+    let with_events: BTreeSet<ChangeId> = events.iter().map(|e| e.change_id.clone()).collect();
+    if with_events.is_empty() {
+        return Vec::new();
+    }
+    let flows = FlowChangesIndex::lazy();
+    let judged = shipped_judged(repo, gate_ctx, &flows);
+    let wf_ctx = Context::new(repo, defs, events, records, &flows);
+    with_events
+        .into_iter()
+        .filter(|change| !judged.contains(change) && !gate_ctx.set_aside.is_closed(change))
+        .filter(|change| {
+            !change_completion_violations(repo, &wf_ctx, change, "", true, &BTreeSet::new())
+                .is_empty()
+        })
+        .collect()
+}
+
+/// The check of a tag given to a tagged command (module doc of [`super::record`]). `tolerance` is the command's: what
+/// advisory mode may let its record past.
 pub fn check_tag(
     repo: &Path,
     workflow: Option<&str>,
     step: Option<&str>,
     changes: &[ChangeId],
+    tolerance: &mut Tolerance<'_>,
 ) -> Result<Option<(String, String)>, CliError> {
     super::record::check_tag(
         repo,
@@ -1563,18 +2015,21 @@ pub fn check_tag(
             step: step.map(str::to_string),
         },
         changes,
+        tolerance,
     )
 }
 
 /// The `workflow:` and `step:` frontmatter keys of `change`'s brief (F3), for `canon briefs check` and every reader
 /// that judges a brief through it. A brief still awaiting its answer is checked like a tag (required mode, version,
 /// step, judgement, order); an approved one only for a workflow and step that still resolve, since the change's
-/// progress after the approval (a revise loop) says nothing about where the brief was written.
+/// progress after the approval (a revise loop) says nothing about where the brief was written. `tolerance` is that of the
+/// write the brief is read for (`canon reviews brief`); checking or approving a brief lets nothing through.
 pub fn check_brief_tag(
     repo: &Path,
     change: &ChangeId,
     text: &str,
     approved: bool,
+    tolerance: &mut Tolerance<'_>,
 ) -> Result<(), CliError> {
     let tag = canon_ingest::brief::parse(text)
         .frontmatter
@@ -1585,15 +2040,16 @@ pub fn check_brief_tag(
         });
     // The refusal names the frontmatter keys, not the flags of a tagged command; `briefs check` has no such argument,
     // so the refusal carries no field.
-    let in_brief = |error: CliError| {
-        let message = format!(
+    let spell = |message: &str| {
+        format!(
             "the brief's frontmatter: {}",
-            error
-                .message()
+            message
                 .replace("--workflow", "`workflow:`")
                 .replace("--step", "`step:`")
-        );
-        let mut renewed = crate::cli_error::refused(error.code(), message)
+        )
+    };
+    let in_brief = |error: CliError| {
+        let mut renewed = crate::cli_error::refused(error.code(), spell(error.message()))
             .expected(error.expected_values().iter().cloned());
         if let Some(reason) = error.reason_name() {
             renewed = renewed.reason(reason);
@@ -1604,7 +2060,10 @@ pub fn check_brief_tag(
         )))
     };
     if !approved {
-        return super::record::check_tag(repo, &tag, std::slice::from_ref(change))
+        return tolerance
+            .spelled(spell, |tolerance| {
+                super::record::check_tag(repo, &tag, std::slice::from_ref(change), tolerance)
+            })
             .map(drop)
             .map_err(in_brief);
     }

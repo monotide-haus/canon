@@ -6,6 +6,8 @@
 //!
 //! Tests are named by scenario id (`review_round_cap_04_…` proves `review.round-cap.04`).
 
+#[path = "support/advisory.rs"]
+mod advisory;
 #[path = "support/hermetic.rs"]
 mod hermetic;
 
@@ -13,6 +15,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use canon_model::{
+    Actor, ChangeId, Envelope, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity,
+    RecordKind, Review, ReviewId, RoleId,
+};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::Tier;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -73,6 +81,12 @@ fn refusal(out: &Output) -> (Option<i32>, String, String, String) {
         field("reason"),
         field("field"),
     )
+}
+
+/// The refusal names no input field: the key is absent, not empty or null (ATIP-0002 1.1).
+fn assert_no_field(out: &Output) {
+    let body = json_of(out);
+    assert!(body["error"].get("field").is_none(), "{body}");
 }
 
 fn brief() -> String {
@@ -472,6 +486,7 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
                 "{section}: {}",
                 text(&out)
             );
+            assert_no_field(&out);
         }
     }
     set_policy(r, &format!("{base}\nreviews: [unclosed\n"));
@@ -486,6 +501,7 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
             "{}",
             text(&out)
         );
+        assert_no_field(&out);
     }
     assert_eq!(store(r), before, "nothing was written");
     assert_eq!(cap_subjects(r), ["reviews"], "an unparsable policy");
@@ -710,6 +726,41 @@ fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malform
         "/escalation",
     );
     assert_eq!(store(r), before, "nothing was written");
+}
+
+/// brief.contract.45 (F4): a round canon 0.61 recorded under the whole-file digest is the same round for the same contract, so
+/// another reviewer may record it too.
+#[test]
+fn brief_contract_45_a_round_canon_0_61_recorded_may_be_repeated_for_the_same_contract() {
+    let dir = repo();
+    let r = dir.path();
+    let review_0_61 = Review::for_plan(
+        Envelope::current(
+            RecordKind::Review,
+            Utc::now(),
+            Actor::new("r0", RoleId::parse("reviewer").unwrap()),
+        )
+        .with_activity(RecordActivity::PlanReview),
+        ProjectId::parse("demo").unwrap(),
+        ChangeId::parse(CHANGE).unwrap(),
+        "r0",
+        "a".repeat(40),
+        ProvenanceRef::OriginalSpecRef(format!(".canon/changes/{CHANGE}/brief.md")),
+        PlanReview {
+            round: 1,
+            verdict: PlanVerdict::Revise,
+            digest: format!(
+                "sha256:{:x}",
+                Sha256::digest(format!("{}\n\n", brief().trim_end()))
+            ),
+            escalation: None,
+        },
+    )
+    .with_review_id(ReviewId::new());
+    GitTier::new(r.join(".canon/ledger"))
+        .write(&review_0_61)
+        .unwrap();
+    reviewed(&review(r, CHANGE, "r1", 1, &[]));
 }
 
 // ── F3 ──
@@ -1722,4 +1773,172 @@ fn review_ticket_ref_10_records_with_older_spellings_read_without_being_rewritte
     ok(r, &["status", "--json"]);
     ok(r, &["briefs", "get", CHANGE, "--body", "--json"]);
     assert_eq!(store(r), before, "no record is rewritten");
+}
+
+/// tier.storage.18 (0.61.6 F5, failure path): a review directory that cannot be listed is refused by its cause, and the
+/// message names it: `REPO_DENIED` for a review write, a finding that names a review, `gate check` and `query`, and
+/// `RETENTION_STORE_DENIED` for `export`. Skipped where the mode does not stop the read (root).
+#[cfg(unix)]
+#[test]
+fn tier_storage_18_a_review_directory_that_cannot_be_listed_is_refused_by_its_cause() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo();
+    let r = dir.path();
+    let bound = digest(r, CHANGE);
+    let first = review_of(r, CHANGE, &bound, "r1", 1, &[]);
+    assert!(first.status.success(), "{}", text(&first));
+    let reviews = r.join(".canon/ledger/kind=review");
+    std::fs::set_permissions(&reviews, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(&reviews).is_ok() {
+        std::fs::set_permissions(&reviews, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipping: the directory lists despite mode 0000 (running as root)");
+        return;
+    }
+    let refused = [
+        (review_of(r, CHANGE, &bound, "r2", 2, &[]), "REPO_DENIED"),
+        (finding(r, CHANGE, 1, 1, &[]), "REPO_DENIED"),
+        (run(r, &["gate", "check", "--json"]), "REPO_DENIED"),
+        (
+            run(r, &["query", "--kind", "review", "--json"]),
+            "REPO_DENIED",
+        ),
+        (
+            run(r, &["export", "--kind", "review", "--json"]),
+            "RETENTION_STORE_DENIED",
+        ),
+    ];
+    std::fs::set_permissions(&reviews, std::fs::Permissions::from_mode(0o755)).unwrap();
+    for (out, want) in &refused {
+        let error = &json_of(out)["error"];
+        assert_eq!(error["code"], *want, "{}", text(out));
+        assert!(
+            error["message"].as_str().unwrap().contains("kind=review"),
+            "{}",
+            text(out)
+        );
+    }
+}
+
+/// tier.storage.18 (0.61.6 F5, failure path): `purge` over a ledger directory that cannot be listed is
+/// `RETENTION_STORE_DENIED`, naming it. Skipped where the mode does not stop the read (root).
+#[cfg(unix)]
+#[test]
+fn tier_storage_18_purge_over_a_directory_that_cannot_be_listed_is_refused_by_its_cause() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo();
+    let r = dir.path();
+    std::fs::create_dir_all(r.join(".canon/learn")).unwrap();
+    let trajectories = r.join(".canon/ledger/kind=trajectory");
+    std::fs::create_dir_all(&trajectories).unwrap();
+    std::fs::set_permissions(&trajectories, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(&trajectories).is_ok() {
+        std::fs::set_permissions(&trajectories, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipping: the directory lists despite mode 0000 (running as root)");
+        return;
+    }
+    let out = run(
+        r,
+        &[
+            "purge",
+            "--kind",
+            "trajectory",
+            "--before",
+            "2020-01-01T00:00:00Z",
+            "--json",
+        ],
+    );
+    std::fs::set_permissions(&trajectories, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let error = &json_of(&out)["error"];
+    assert_eq!(error["code"], "RETENTION_STORE_DENIED", "{}", text(&out));
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("kind=trajectory"),
+        "{}",
+        text(&out)
+    );
+}
+
+/// tier.storage.18 (0.61.6 F5, failure path): a directory the system fails to list in a way a repeat can pass is
+/// `REPO_UNAVAILABLE`, naming it. The failure is the debug build's `CANON_TEST_EIO` seam.
+#[cfg(debug_assertions)]
+#[test]
+fn tier_storage_18_a_directory_the_system_fails_to_list_is_repo_unavailable() {
+    let dir = repo();
+    let r = dir.path();
+    std::fs::create_dir_all(r.join(".canon/archive/kind=review")).unwrap();
+    let bound = format!("{CHANGE}={}", digest(r, CHANGE));
+    let out = hermetic::canon()
+        .args([
+            "reviews",
+            "brief",
+            CHANGE,
+            "--as",
+            "reviewer",
+            "--actor",
+            "r1",
+            "--session",
+            "s-r1",
+            "--round",
+            "1",
+            "--verdict",
+            "revise",
+            "--digest",
+            &bound,
+            "--json",
+        ])
+        .env("CANON_TEST_EIO", "*/.canon/archive/kind=review")
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    let error = &json_of(&out)["error"];
+    assert_eq!(error["code"], "REPO_UNAVAILABLE", "{}", text(&out));
+    assert!(
+        error["message"].as_str().unwrap().contains("kind=review"),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.advisory.14 (F3): under advisory mode (0.62) a round past the cap is written by both commands, warns and carries the note; a backward
+/// round is refused as ever; after the mode the gate check asks for the escalation.
+#[test]
+fn gate_advisory_14_a_round_past_the_cap_is_written_and_a_backward_one_is_not() {
+    let dir = repo();
+    let repo = dir.path();
+    advisory::set_mode(repo, 10, 0);
+    let passed = json!([{"code": "REVIEW_ROUND_CONFLICT", "reason": "OVER_CAP", "subject": "add-login#code.4"}]);
+    let out = finding(repo, CHANGE, 4, 1, &[]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        json_of(&out)["meta"]["warnings"][0]["code"],
+        "REVIEW_ROUND_CONFLICT",
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        committed_finding(repo, CHANGE, 4, 1)["advisory"]["passed"],
+        passed
+    );
+    reviewed(&review(repo, CHANGE, "rev-a", 4, &[]));
+    assert_eq!(
+        reviews(repo)[0]["advisory"]["passed"][0]["subject"],
+        "add-login#plan.4"
+    );
+
+    let before = store(repo);
+    let out = finding(repo, CHANGE, 3, 1, &[]);
+    assert_eq!(refusal(&out).2, "BACKWARD", "{}", text(&out));
+    assert_eq!(store(repo), before);
+
+    let capped = |repo: &Path| {
+        violations(repo)
+            .iter()
+            .filter(|v| v["class"] == "review-round-cap")
+            .count()
+    };
+    assert_eq!(capped(repo), 0);
+    advisory::set_mode(repo, -1, -10);
+    assert_eq!(capped(repo), 2);
 }

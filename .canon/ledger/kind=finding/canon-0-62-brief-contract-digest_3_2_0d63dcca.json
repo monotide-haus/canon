@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DigestPlanR2",
+    "role": "reviewer",
+    "session_id": "01a29da4-90ab-7333-8a41-e6d86a34995a"
+  },
+  "at": "2026-12-22T12:18:35.587855984Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-brief-contract-digest",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:c73528586afe98fb925e91f8c8dd318984aa3126b3b5f095fb5a4851d0331687",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-62-brief-contract-digest/brief.md",
+  "introduced_by": "f2f4dd7e210300478542a79b3f3ac72c3b691050",
+  "kind": "finding",
+  "review_id": "01MAEV020BFC7DP2PF6TY9507T",
+  "reviewed_sha": "f2f4dd7e210300478542a79b3f3ac72c3b691050",
+  "reviewer": "DigestPlanR2",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Desired outcome: a section 'the repository requires' is contract wherever it sits, but what a repository requires follows canon.yaml and the brief's touches paths, and the text does not say whether membership is fixed at sign-off. A build reading it live voids an approval on a touches or canon.yaml edit with the brief body unchanged, or drops a section from the contract; say the sections bound are the ones the review or approval read.",
+  "worktree_dirty": false
+}

@@ -1,4 +1,4 @@
-canon 0.61.5
+canon 0.62.0
 policy: absent
 warning: no policy: .canon/policy.yaml not found, so `canon gate check` requires no evidence, failure cases or review here
 

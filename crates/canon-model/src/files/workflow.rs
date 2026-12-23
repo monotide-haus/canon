@@ -73,6 +73,12 @@ pub struct WorkflowFile {
     /// gives them no meaning.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub labels: BTreeMap<String, String>,
+    /// Who may write each workflow role, by role name: a `done` or `verify` that names the role must fit its rule. With `extends`, the rules of every version of the chain hold together.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub roles: BTreeMap<String, WriterRule>,
+    /// Groups of workflow roles: no actor or session may hold two roles of a group in one change. With `extends`, the groups of every version of the chain add up.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub separate: Vec<RoleGroup>,
     /// The steps in canonical order, never sorted. In a workflow with `extends`, the entries that add, override or
     /// remove steps of the parent.
     pub steps: Vec<StepEntry>,
@@ -153,6 +159,11 @@ pub struct EvidenceSpec {
     /// Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_keys: Vec<String>,
+    /// The path, relative to the repository root, of a JSON Schema (draft 2020-12, in JSON, referring only to itself)
+    /// the artifact must match (`kind: artifact` only). `canon workflows lock` locks its bytes with the version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub schema: Option<String>,
 }
 
 /// One workflow role name, or a non-empty list of them.
@@ -177,6 +188,36 @@ impl RoleNames {
         }
     }
 }
+
+/// Who may write a workflow role: a writer fits every key given, and any one value of a key. At least one key is given.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct WriterRule {
+    /// The canon roles (`--as`, `CANON_ROLE`) a writer may declare: `planner`, `implementer`, `reviewer`, `orchestrator`.
+    #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
+    pub canon_role: Option<WriterValues>,
+    /// Regular expressions, each matched against the whole actor id (`--actor`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor: Option<WriterValues>,
+}
+
+/// One value of a writer rule, or a non-empty list of them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum WriterValues {
+    One(#[schemars(length(min = 1))] String),
+    Many(#[schemars(length(min = 1))] Vec<WriterValue>),
+}
+
+/// One value of a writer rule in a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(transparent)]
+pub struct WriterValue(#[schemars(length(min = 1))] pub String);
+
+/// Two or more workflow roles kept apart in a change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(transparent)]
+pub struct RoleGroup(#[schemars(length(min = 2))] pub Vec<RoleName>);
 
 /// How multiple roles in `verify.role` settle a step (0.59).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]

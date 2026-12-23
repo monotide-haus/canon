@@ -217,6 +217,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::advisory::Tolerance;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
@@ -364,6 +365,22 @@ fn brief_refusals(
 struct BriefRefusal {
     violation: Violation,
     changed: bool,
+}
+
+impl BriefRefusal {
+    /// The code a reader branches on.
+    fn code(&self) -> &'static str {
+        if self.changed {
+            crate::brief::CHANGED_CODE
+        } else {
+            crate::brief::REQUIRED_CODE
+        }
+    }
+
+    fn error(&self) -> CliError {
+        crate::cli_error::failed(self.code(), self.violation.line())
+            .hint(atip::Hint::text(BRIEF_STOP))
+    }
 }
 
 /// `--verdict`'s clap `value_parser`. Kebab-cased on the CLI, matching
@@ -1403,7 +1420,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Ok(refusals) => refusals,
         Err(error) => return error.emit(&args.full(), args.json),
     };
-    if let Err(error) = report_brief_refusals(args, &refusals) {
+    let mut tolerance = Tolerance::of(&repo);
+    if let Err(error) = report_brief_refusals(args, &refusals, &mut tolerance) {
         return error.emit(&args.full(), args.json);
     }
     let brief_override = brief_override_of(args, &refusals);
@@ -1474,6 +1492,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             args.workflow.as_deref(),
             args.step.as_deref(),
             &changes,
+            &mut tolerance,
         ) {
             Ok(tag) => tag,
             Err(error) => return error.emit(&args.full(), args.json),
@@ -1561,6 +1580,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     if let Some(project_id) = &args.project_id {
         record = record.with_project_id(project_id.clone());
     }
+    record.envelope.advisory = tolerance.mark();
     let mut pending_sig_event: Option<(String, PreservationEvent)> = None;
     if approval_requested {
         let approver = args
@@ -2020,6 +2040,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     };
     {
+        tolerance.say("canon evidence add");
         crate::say!(
             args.json,
             "canon evidence add: {} for {} ({outcome}) — {}, {}",
@@ -2163,13 +2184,20 @@ fn record_body(record: &EvidenceRecord, args: &EvidenceArgs) -> serde_json::Valu
 }
 
 /// Prints `refusals` (0.16 M7, module doc). `Err(1)` when they refuse
-/// the attestation; with `--override-reason` they are printed as waived.
-fn report_brief_refusals(args: &EvidenceArgs, refusals: &[BriefRefusal]) -> Result<(), CliError> {
+/// the attestation; with `--override-reason` they are printed as waived, and under advisory mode `tolerance` takes each.
+fn report_brief_refusals(
+    args: &EvidenceArgs,
+    refusals: &[BriefRefusal],
+    tolerance: &mut Tolerance<'_>,
+) -> Result<(), CliError> {
     if refusals.is_empty() {
         say_override(args, refusals);
         return Ok(());
     }
     if args.override_reason.is_none() {
+        if tolerance.on().is_some() {
+            return allow_briefs(refusals, tolerance);
+        }
         let lines = refusals
             .iter()
             .map(|r| r.violation.line())
@@ -2183,6 +2211,14 @@ fn report_brief_refusals(args: &EvidenceArgs, refusals: &[BriefRefusal]) -> Resu
         return Err(crate::cli_error::failed(code, lines).hint(atip::Hint::text(BRIEF_STOP)));
     }
     say_override(args, refusals);
+    Ok(())
+}
+
+/// Lets each brief refusal through under advisory mode.
+fn allow_briefs(refusals: &[BriefRefusal], tolerance: &mut Tolerance<'_>) -> Result<(), CliError> {
+    for refusal in refusals {
+        tolerance.allow(refusal.error(), &refusal.violation.subject)?;
+    }
     Ok(())
 }
 
@@ -2219,11 +2255,7 @@ fn overrides_of(args: &EvidenceArgs, refusals: &[BriefRefusal]) -> Vec<crate::re
     };
     let mut out: Vec<crate::reports::Override> = Vec::new();
     for refusal in refusals {
-        let code = if refusal.changed {
-            crate::brief::CHANGED_CODE
-        } else {
-            crate::brief::REQUIRED_CODE
-        };
+        let code = refusal.code();
         if !out.iter().any(|o| o.code == code) {
             out.push(crate::reports::Override {
                 code: code.to_string(),
@@ -2331,7 +2363,7 @@ fn say_held_back(
                 .iter()
                 .map(|hold| match hold.code {
                     code if code == crate::old_briefs::CODE => format!("brief `{}` of `{}` is in the format canon 0.30 and earlier wrote ({code}): `canon migrate --json` previews the rewrite", hold.change, hold.subject),
-                    code if code == crate::brief::CHANGED_CODE => format!("brief `{}` of `{}` changed after its approval ({code}): the human approves it again with `canon briefs approve {}`", hold.change, hold.subject, hold.change),
+                    code if code == crate::brief::CHANGED_CODE => format!("brief `{}` of `{}` changed after its approval ({code}){}: restore the text, or the human approves it again with `canon briefs approve {}`", hold.change, hold.subject, hold.brief.what_changed(), hold.change),
                     code => format!("brief `{}` of `{}` is not approved ({code}): the human approves it with `canon briefs approve {}`", hold.change, hold.subject, hold.change),
                 })
                 .collect::<Vec<_>>()
@@ -2721,10 +2753,15 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             ))
         })
         .collect();
+    // Advisory mode (0.62) records a scenario an unanswered brief would skip, and its record says so.
+    let mut tolerance = Tolerance::of(repo);
+    let skips_held = args.override_reason.is_none()
+        && held.iter().any(|holds| !holds.is_empty())
+        && tolerance.on().is_none();
     let (kept, held_back): (Vec<usize>, Vec<usize>) = (0..scenario_ids.len()).partition(|&i| {
         !held[i]
             .iter()
-            .any(|hold| args.override_reason.is_none() || hold.code == crate::old_briefs::CODE)
+            .any(|hold| skips_held || hold.code == crate::old_briefs::CODE)
     });
     if kept.is_empty() {
         let all: Vec<(&ScenarioId, &[BriefHold])> = scenario_ids
@@ -2747,6 +2784,12 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         })
         .collect();
     say_override(args, &refusals.concat());
+    if args.override_reason.is_none() {
+        // Without the mode a kept scenario has no refusal.
+        if let Err(error) = allow_briefs(&refusals.concat(), &mut tolerance) {
+            return error.emit(operation, args.json);
+        }
+    }
     // A file only a skipped scenario binds is not stored.
     let mut batch = batch;
     if !held_back.is_empty() {
@@ -2785,6 +2828,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             args.workflow.as_deref(),
             args.step.as_deref(),
             &changes,
+            &mut tolerance,
         ) {
             Ok(tag) => tag,
             Err(error) => return error.emit(operation, args.json),
@@ -2834,6 +2878,13 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             if let Some((workflow, step)) = &tag {
                 record = record.with_workflow_tag(workflow, step);
             }
+            // The scenario's own briefs, and what the batch's one tag was let past.
+            record.envelope.advisory = tolerance.mark_where(|passed| {
+                passed.code.starts_with("WORKFLOW_")
+                    || refusals.iter().any(|refusal| {
+                        refusal.code() == passed.code && refusal.violation.subject == passed.subject
+                    })
+            });
             record
         })
         .collect();
@@ -2916,6 +2967,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         }
     };
     let json = args.json;
+    tolerance.say("canon evidence add");
     crate::say!(
         json,
         "{}",

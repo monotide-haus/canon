@@ -105,7 +105,13 @@ pub(crate) fn config_error(message: impl Into<String>) -> CliError {
 /// read in a way a repeat can pass, `REPO_INVALID` for anything else (a path that is no repository, a store that cannot be opened).
 pub(crate) fn repo_error(message: impl Into<String>) -> CliError {
     let message = message.into();
-    match of_text(&message) {
+    repo_error_of(of_text(&message), message)
+}
+
+/// [`repo_error`] for a failure whose cause the caller holds as an error rather than as text.
+pub(crate) fn repo_error_of(cause: Cause, message: impl Into<String>) -> CliError {
+    let message = message.into();
+    match cause {
         Cause::Denied => crate::cli_error::refused("REPO_DENIED", message).hint(atip::Hint::text("make the repository readable by this user, or pass --repo <path> for another root")),
         Cause::Unavailable => crate::cli_error::refused("REPO_UNAVAILABLE", message).hint(atip::Hint::text(REPO_UNAVAILABLE_HINT)),
         _ => crate::cli_error::refused("REPO_INVALID", message).hint(atip::Hint::text("check that --repo names a directory that holds canon.yaml and that `.canon/progress.db` is a file the user can open, then run the command again")),

@@ -731,8 +731,10 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
     // Digest is identical with or without `(approval)`.
     let without_approval_mark = brief_text.replace(" (approval)", "");
     assert_eq!(
-        canon_cli::brief::brief_digest(&brief_text),
-        canon_cli::brief::brief_digest(&without_approval_mark)
+        canon_cli::brief_bind::bind(r, &brief_text).unwrap().0,
+        canon_cli::brief_bind::bind(r, &without_approval_mark)
+            .unwrap()
+            .0
     );
 
     // Display-line repair: removing `Approved:` from brief.md leaves the `change_state` approved record intact,
@@ -1408,11 +1410,10 @@ fn format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds() {
         let bytes = std::fs::read(root.join(schema_path)).unwrap();
         let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
         assert_eq!(entry["schema_digest"].as_str(), Some(actual.as_str()));
-        let expected_decision = match entry["id"].as_str() {
-            Some("evidence" | "strategy_item" | "change_state") => "pr:301",
-            _ => "pr:262",
-        };
-        assert_eq!(entry["decision"].as_str(), Some(expected_decision));
+        assert_eq!(
+            entry["decision"].as_str(),
+            Some(canon_model::kind_registry::LAST_KIND_DECISION)
+        );
     }
     assert!(kinds.get("dublin_core").is_some());
 }

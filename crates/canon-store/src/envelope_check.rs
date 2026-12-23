@@ -76,7 +76,9 @@ pub const fn is_pre_058a_generation(kind: RecordKind, schema: u32) -> bool {
         | RecordKind::Subject
         | RecordKind::ChangeState
         | RecordKind::WorkflowEvent => schema <= 1,
-        RecordKind::PreservationEvent | RecordKind::ScenarioState => false,
+        RecordKind::PreservationEvent
+        | RecordKind::ScenarioState
+        | RecordKind::FindingSettlement => false,
     }
 }
 

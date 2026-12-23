@@ -17,6 +17,18 @@
       ],
       "default": null
     },
+    "advisory": {
+      "description": "Advisory mode (0.62): process checks warn until a date, while this policy is the approved one; parsed into\n[`AdvisorySection`]. Kept as YAML, `null` included, so `advisory: null` is a malformed section and never reads as\nabsent.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdvisorySection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "allowed_signers": {
       "description": "The earlier top-level spelling of `approval.allowed_signers`.",
       "type": [
@@ -172,6 +184,27 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "AdvisorySection": {
+      "description": "`advisory:` (0.62). Strict: a missing or unknown key, an `until` that is no date and a blank `reason` are each a\nmalformed section, which the gate reports and no approval takes.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "Why the process checks only warn, one line.",
+          "type": "string",
+          "minLength": 1
+        },
+        "until": {
+          "description": "The last day of the mode in UTC, a date `YYYY-MM-DD` at most 30 days after the day the policy is approved.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "until",
+        "reason"
+      ]
+    },
     "ApprovalSignersSection": {
       "description": "`approval:` (and its earlier spelling `risk_approvals:`).",
       "type": "object",

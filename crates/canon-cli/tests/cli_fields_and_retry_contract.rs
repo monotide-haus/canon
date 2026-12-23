@@ -433,7 +433,11 @@ fn usage_errors_name_the_argument_and_its_possible_values() {
         (e["code"].as_str(), e["field"].as_str(), e.get("received")),
         (Some("INPUT_INVALID"), Some("/bogus"), None)
     );
-    assert_eq!(strings(&e["expected"]), ["repo", "as", "fields"], "{e}");
+    assert_eq!(
+        strings(&e["expected"]),
+        ["repo", "branch", "as", "fields"],
+        "{e}"
+    );
 }
 
 #[test]

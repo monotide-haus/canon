@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "signer0620b",
+    "role": "reviewer",
+    "session_id": "01a2a186-3b03-72dc-b8c8-8834a79cd635"
+  },
+  "at": "2026-12-23T08:11:48.850619108Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-6-own-history",
+  "code_tree": "bfdb73a7d3247cfd543d01cc6fc52f77fb83b696",
+  "digest": "sha256:34680e9b4e37d4c3bc61e516635de5fb85ab4758785a697aafa278329705013d",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAGYT9C8VP15R5WW7K1H3BZE",
+  "reviewed_sha": "0359729f7da18d255efe4174cb686f708365d72a",
+  "reviewer": "signer0620b",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "code",
+  "summary": "The brief's Check that asks for time and counts before and after, written to #374, is still open: the measurement is taken with the published 0.62.0 binary. The code holds against the invariants and the other checks as read; the reviewer did not run the tests.",
+  "worktree_dirty": false
+}

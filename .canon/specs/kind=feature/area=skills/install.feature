@@ -98,11 +98,11 @@ Feature: skills install
   @subject:skills-install
   @case:happy
   @skills.install.20
-  Scenario: One human answer approves each brief it names and the policy, and an edited brief needs a new answer
+  Scenario: One human answer approves each brief it names and the policy, and an edit of the brief's contract needs a new answer
     Given a change whose brief has no blocker
     When the human's answer is recorded with one call, canon briefs approve <slug> --approver <the human> --note "<their words>"
     Then the "Approved: <who> <when> — "<words>" (brief sha256:<digest>)" line is written into .canon/changes/<slug>/brief.md and the policy approval is recorded in that same call
-    And a brief edited after its approval counts as not approved: status and evidence add name the change and the canon briefs approve command that records a new answer, and evidence add exits 1 until it is recorded
+    And a brief whose contract (its kind or a section that decides something) is edited after its approval counts as not approved, while an edit outside it changes nothing: status and evidence add name the change and the canon briefs approve command that records a new answer, and evidence add exits 2 until it is recorded
     And approving again replaces the one Approved line instead of adding a second
 
   # canon: {"schema":1,"at":"2026-10-11T14:44:50Z","actor":{"agent_id":"canon-scaffold"}}
@@ -179,7 +179,7 @@ Feature: skills install
     When canon evidence add runs for any of the subject's scenarios, with no override reason
     Then each call exits 2 with BRIEF_APPROVAL_REQUIRED naming the change's brief.md, so nothing is attested for that scope
     And once the human's answer is recorded with canon briefs approve, alone or with other ids in one call, the same call succeeds
-    And an approved brief edited afterwards refuses again with BRIEF_APPROVAL_STALE naming the brief
+    And an approved brief whose contract is edited afterwards refuses again with BRIEF_APPROVAL_STALE naming the brief
 
   # canon: {"schema":1,"at":"2026-10-12T10:31:30Z","actor":{"agent_id":"canon"}}
   @subject:skills-install

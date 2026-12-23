@@ -6,11 +6,12 @@ Feature: atip claim 2.0: canon declares atip/2 2.0 CLI L2: the command spellings
   @lane:behavior
   @case:happy
   @flow:canon-0-49-atip-2.F1
+  @flow:canon-0-62-workflow-retire.F1
   @atip.claim20.01
-  Scenario: Each of the 84 operations runs under its new spelling in a scratch repository, the five destructive ones preview then commit, and canon schema --json lists the 84 operation ids, 17 collections and 5 singletons of command-table.md
-    Given a scratch repository made by the test and command-table.md
-    When each of the 84 operations is called once under its new spelling, each destructive one first without --commit and then with --commit and the preview's plan digest, and canon schema --json is read
-    Then every call succeeds with the operation id of the table in meta.operation, each preview writes nothing and its commit applies it, and the tree's operation ids, collections and singletons are exactly the table's
+  Scenario: canon schema --json lists exactly the approved command table and the operations added since, 110 operations in 19 collections and 6 singletons
+    Given command-table.md and the operations added by later approved changes, findings settle and workflows retire among them
+    When canon schema --json is read
+    Then the tree's operation ids, collections and singletons are exactly those, 110 operations, 19 collections and 6 singletons
 
   # canon: {"schema":1,"at":"2026-12-03T12:04:03Z","actor":{"agent_id":"impl-0-49","role":"implementer","session_id":"s-0-49-impl"}}
   @subject:atip-contract

@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0620a",
+    "role": "reviewer",
+    "session_id": "01a2a186-3aa3-778d-808f-72bdde8306a4"
+  },
+  "at": "2026-12-23T07:21:31.786107537Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:d02aba526611b7229d93223d6dc1ffb3e6186500adb5ae3981eb60fafce589a1",
+  "kind": "review",
+  "pin": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:brief_contract_12_a_source_line_added_in_a_section_voids_the_approval"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e17dcaaf1164118e9e8fc2ea1d36a3b33e1ec389407001f144695d701bbb0422",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-brief-contract-digest/brief.md"
+  },
+  "review_id": "01MAGWDMWDXQJY0A7V5MTN0CY6",
+  "reviewer": "signer0620a",
+  "scenario_id": "brief.contract.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

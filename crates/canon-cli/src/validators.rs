@@ -20,6 +20,7 @@ use crate::cli::finding::FindingCommand;
 use crate::cli::policy::PolicyCommand;
 use crate::cli::review::ReviewCommand;
 use crate::cli::scenario::ScenarioCommand;
+use crate::cli::workflow::WorkflowCommand;
 use crate::cli::DivergenceCliCommand;
 use crate::cli::{Cli, Command};
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -119,6 +120,20 @@ fn check_change_slug(slug: &str) -> Result<(), CliError> {
         .field("/id"));
     }
     Ok(())
+}
+
+/// The relay validators of a previewed write a person decides (0.62).
+fn check_decision_relay(command: &str, args: &crate::cli::DecisionArgs) -> Result<(), CliError> {
+    crate::relay::check_companions(
+        command,
+        &crate::relay::Call {
+            via: args.relayed_via.as_deref(),
+            actor: args.actor.as_deref(),
+            approver: args.approver.as_deref(),
+            note: None,
+            relay_ref: args.relay_ref.as_deref(),
+        },
+    )
 }
 
 /// The refusal of the first validator the request breaks, with the label of its command, in the order of the command's
@@ -287,6 +302,18 @@ pub fn refusal(
         Command::Finding {
             action: FindingCommand::Add(args),
         } => ("canon findings create", crate::finding::check_add(args)),
+        Command::Finding {
+            action: FindingCommand::Settle(args),
+        } => (
+            "canon findings settle",
+            check_decision_relay("canon findings settle", &args.decision),
+        ),
+        Command::Workflow {
+            action: WorkflowCommand::Retire(args),
+        } => (
+            "canon workflows retire",
+            check_decision_relay("canon workflows retire", &args.decision),
+        ),
         Command::Review {
             action: ReviewCommand::Scenario(args),
         } => (

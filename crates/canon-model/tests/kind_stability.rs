@@ -307,6 +307,11 @@ fn kind_stability_guard_refuses_reused_decision_and_removal() {
 
     // Reusing `pr:262` when making `note` required must fail.
     let mut reg = build_registry();
+    for entry in &mut reg.kinds {
+        if entry.id == "review" {
+            entry.decision = Some("pr:262".to_string());
+        }
+    }
     let mut schemas = BTreeMap::new();
     schemas.insert(
         "review".to_string(),

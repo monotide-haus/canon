@@ -184,6 +184,8 @@ const CALL_SITES: &[(&str, &[&str], &[&str])] = &[
     ("read_cause::unavailable_before_work(", &["REPO_UNAVAILABLE"], &["query"]),
     // `query_failure`: a store that cannot be read is refused as the repository, the same way every read of the repository is.
     ("return crate::read_cause::repo_error(message);", &["REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["query"]),
+    // `query_error`: a directory of the store the system would not list is refused as the repository too.
+    ("StoreError::Scan { .. }) => { crate::read_cause::repo_error(store.to_string())", &["REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["query"]),
     // `query_error`: a query whose store could not be opened (a removed placement key, an unreadable canon.yaml) answers the store refusal.
     ("QueryError::Open(open) => crate::read_cause::store_cli_error(open)", &["CONFIG_DENIED", "CONFIG_INVALID", "CONFIG_UNAVAILABLE", "REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["query"]),
     // `gate::checked_ctx`: every command that builds the gate context first checks canon.yaml's `storage:` setting.
@@ -220,6 +222,21 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
     ("brief.rs", &["evidence add", "evidence audit"]),
     ("brief_approve.rs", &["briefs approve"]),
+    // `required_now`: the refusal of a `canon.yaml` that cannot be read or parsed, made through `bind` and `Judge::new`. A
+    // caller that only words it (`status`, `migrate`, the gate) gives no code.
+    (
+        "brief_bind.rs",
+        &[
+            "briefs approve",
+            "briefs attribute",
+            "briefs check",
+            "briefs get",
+            "changes create",
+            "dashboard",
+            "reviews brief",
+            "reviews change",
+        ],
+    ),
     // `check` is shared by `brief check` and `brief approve`.
     (
         "brief_check.rs",
@@ -250,11 +267,16 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("dashboard_briefs.rs", &["dashboard"]),
     ("demo.rs", &["demo-init", "demo-review"]),
     // `Unmet::error`, emitted by `brief approve --delegated`.
-    ("delegation.rs", &["briefs approve"]),
+    ("decision.rs", &["findings settle", "workflows retire"]),
+    (
+        "delegation.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
     ("dispatch.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
     ("evidence.rs", &["evidence add", "evidence audit"]),
     ("finding.rs", &["findings create", "findings close"]),
+    ("finding_settle.rs", &["findings settle"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
     (
         "git_rev.rs",
@@ -592,6 +614,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "workflow/commands.rs",
         &["workflows check", "workflows show", "workflows status"],
     ),
+    ("workflow/retire.rs", &["workflows retire"]),
+    ("workflow/roles.rs", &["workflows done", "workflows verify"]),
     (
         "workflow/write.rs",
         &[
@@ -621,7 +645,9 @@ const SPLICED: &[(&str, &str)] = &[
     ("SCENARIO_INDEX_REQUIRED", "evidence approval-payload"),
     ("POLICY_APPROVAL_CORRUPT", "subjects move"),
     ("POLICY_APPROVAL_DENIED", "subjects move"),
+    ("POLICY_APPROVAL_UNAVAILABLE", "subjects move"),
     ("QUERY_FAILED", "query"),
+    ("TASK_EVIDENCE_REQUIRED", "tasks done"),
 ];
 
 /// Codes every command can emit, whatever its sources say: a `--json` usage

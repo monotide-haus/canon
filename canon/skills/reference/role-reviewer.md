@@ -31,7 +31,7 @@ canon briefs check add-login --json
 ```
 ```text
 # Show where the change stands and the next one to three steps; never edits
-usage: canon briefs get <ID> [--body]
+usage: canon briefs get <ID> [--body] [--branch <REF>]
 ```
 ```bash
 canon briefs get add-login --json
@@ -52,14 +52,14 @@ canon context --json
 ```
 ```text
 # Add a divergence candidate, staged with no run_seq yet
-usage: canon divergences add <SCENARIO_ID> --actor <ACTOR_ID> [--project <PROJECT_ID>] [--rev <REV>] [--state <open|still-divergent|resolved|deferred> (with --reason)] [--reason <TEXT>] [--expiry <TIMESTAMP>] [--round <N>] [--session <SESSION_ID>] [--detail <TEXT>] [--role <ROLE>] [--promote | --no-promote]
+usage: canon divergences add <SCENARIO_ID> --actor <ACTOR_ID> [--project <PROJECT_ID>] [--rev <REV>] [--state <open|still-divergent|resolved|deferred> (with --reason)] [--reason <TEXT>] [--expiry <TIMESTAMP>] [--round <N>] [--session <SESSION_ID>] [--detail <TEXT>] [--role <ROLE>] [--promote | --no-promote] [--branch <REF>]
 ```
 ```bash
 canon divergences add auth.login.01 --actor alice --role reviewer --json
 ```
 ```text
 # Directly record a deferred divergence (requires --reason/--expiry)
-usage: canon divergences defer <SCENARIO_ID> --actor <ACTOR_ID> --reason <TEXT> --expiry <TIMESTAMP> [--project <PROJECT_ID>] [--rev <REV>] [--round <N>] [--session <SESSION_ID>] [--role <ROLE>]
+usage: canon divergences defer <SCENARIO_ID> --actor <ACTOR_ID> --reason <TEXT> --expiry <TIMESTAMP> [--project <PROJECT_ID>] [--rev <REV>] [--round <N>] [--session <SESSION_ID>] [--role <ROLE>] [--branch <REF>]
 ```
 ```bash
 canon divergences defer auth.login.01 --actor alice --reason "waiting on the vendor" --expiry 2030-01-01T00:00:00Z --role reviewer --json
@@ -73,21 +73,21 @@ canon divergences list --as-of 2030-01-01 --json
 ```
 ```text
 # Directly record a resolved divergence
-usage: canon divergences resolve <SCENARIO_ID> --actor <ACTOR_ID> [--project <PROJECT_ID>] [--rev <REV>] [--round <N>] [--session <SESSION_ID>] [--detail <TEXT>] [--role <ROLE>]
+usage: canon divergences resolve <SCENARIO_ID> --actor <ACTOR_ID> [--project <PROJECT_ID>] [--rev <REV>] [--round <N>] [--session <SESSION_ID>] [--detail <TEXT>] [--role <ROLE>] [--branch <REF>]
 ```
 ```bash
 canon divergences resolve auth.login.01 --actor alice --role reviewer --json
 ```
 ```text
 # Move an already-committed finding's disposition
-usage: canon findings close <ID> --disposition <fixed|rejected|deferred> [--resolution-rev <REV>] [--reason <TEXT>] [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
+usage: canon findings close <ID> --disposition <fixed|rejected|deferred> [--resolution-rev <REV>] [--reason <TEXT>] [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote] [--branch <REF>]
 ```
 ```bash
 canon findings close add-login_1_1 --disposition rejected --reason "works as designed" --json
 ```
 ```text
 # Record one code-review finding
-usage: canon findings create --change <CHANGE_ID> --round <N> --seq <N> --severity <blocker|should-fix|note> --actor <ACTOR_ID> --summary <TEXT> [--disposition <open|fixed|rejected|deferred> | --resolution-rev <REV>] [--rev <REV>] [--introduced-rev <REV> | --introduced-unknown] [--review <REVIEW_ID>] [--escalation <REF>] [--file-ref <TEXT>] [--pointer <POINTER>] [--scenario <SCENARIO_ID>]* [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
+usage: canon findings create --change <CHANGE_ID> --round <N> --seq <N> --severity <blocker|should-fix|note> --actor <ACTOR_ID> --summary <TEXT> [--disposition <open|fixed|rejected|deferred> | --resolution-rev <REV>] [--rev <REV>] [--introduced-rev <REV> | --introduced-unknown] [--review <REVIEW_ID>] [--escalation <REF>] [--file-ref <TEXT>] [--pointer <POINTER>] [--scenario <SCENARIO_ID>]* [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote] [--branch <REF>]
 ```
 ```bash
 canon findings create --change add-login --round 1 --seq 2 --severity should-fix --actor alice --summary "Token is logged" --introduced-unknown --json
@@ -98,6 +98,13 @@ usage: canon findings list --change <CHANGE_ID> [--open] [--limit <LIMIT> | --al
 ```
 ```bash
 canon findings list --change add-login --json
+```
+```text
+# Settle committed findings whose change or review is gone
+usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
+```
+```bash
+canon findings settle --json
 ```
 ```text
 # Validate a spec/artifact corpus against canon's format
@@ -115,7 +122,7 @@ canon gate check --json
 ```
 ```text
 # Read stored records
-usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon query --kind evidence --json
@@ -185,21 +192,21 @@ canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
 # Record an independent reviewer's verdict on a change's brief (a plan review), bound to the brief's digest as the reviewer read it (`canon briefs get --body`)
-usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> --digest <DIGEST> [--project <PROJECT_ID>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> --digest <DIGEST> [--project <PROJECT_ID>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--branch <REF>]
 ```
 ```bash
 canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --session alice-session --json
 ```
 ```text
 # Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required)
-usage: canon reviews change <CHANGE_ID> --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+usage: canon reviews change <CHANGE_ID> --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--branch <REF>]
 ```
 ```bash
 canon reviews change add-login --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
 ```
 ```text
 # Write one attributed Review record per scenario directly to the ledger, nothing to promote (exactly one provenance ref required)
-usage: canon reviews scenario <SCENARIO_ID>+ --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+usage: canon reviews scenario <SCENARIO_ID>+ --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--branch <REF>]
 ```
 ```bash
 canon reviews scenario auth.login.01 --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
@@ -220,7 +227,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json
@@ -241,7 +248,7 @@ canon skills list --json
 ```
 ```text
 # Show where this repo stands: subjects by status, their gaps, and the next commands
-usage: canon status
+usage: canon status [--branch <REF>]
 ```
 ```bash
 canon status --json
@@ -262,10 +269,17 @@ canon workflows check --json
 ```
 ```text
 # Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind
-usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence "cargo test" --actor impl-1 --session 0f3a9c --json
+```
+```text
+# Retire a workflow version the changes moved off, for a newer version of the same id
+usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
+```
+```bash
+canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
 ```
 ```text
 # Show one workflow version as written, or with --effective its steps after composition (extends)
@@ -276,7 +290,7 @@ canon workflows show delivery@1.0.0 --effective --json
 ```
 ```text
 # Record a skippable step of a change skipped, with the rationale (a workflow_event)
-usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon workflows skip add-login --workflow delivery@1.0.0 --step design --rationale "no UI in this change" --actor impl-1 --session 0f3a9c --json
@@ -290,14 +304,14 @@ canon workflows status add-login --json
 ```
 ```text
 # Record the independent verification of a done step (a workflow_event)
-usage: canon workflows verify <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --result <pass|fail> --actor <ACTOR_ID> [--workflow-role <NAME>] [--evidence <TEXT>] [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows verify <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --result <pass|fail> --actor <ACTOR_ID> [--workflow-role <NAME>] [--evidence <TEXT>] [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon workflows verify add-login --workflow delivery@1.0.0 --step build --result pass --actor reviewer-1 --session 7b2e10 --json
 ```
 ```text
 # Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted
-usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json
@@ -452,6 +466,11 @@ for a paid service or payment. A value the brief needs and `touches` lacks, or a
 `blocker`: canon cannot verify the declaration, so a wrong `touches` lets a brief past the delegation's `untouched` scope. A
 `delegation:` entry with `untouched` refuses a brief with no `touches` at all.
 
+The brief is a PRD only, and `briefs check` cannot judge every name. Read each name on its `User names:` line and each
+camel-case word written in plain text: it must be one the user types or reads (an exported file, a product), never an
+internal column, function or module. Such a name, or a column name, function signature, migration number or file list
+outside `## Materials`, is a defect you record.
+
 Record every defect with `canon findings create --change add-login --review <review id> --round 1 --seq <k> --severity <s>`
 (`--introduced-unknown` for a new blocker or should-fix). The `review id` is in the output. Severity follows your priority:
 
@@ -467,9 +486,10 @@ text names the review and never a scenario. A defect of the code you find while 
 review shows that code was fixed: record it without `--review`, or name each affected scenario with `--scenario`, and new evidence
 is asked for.
 
-`--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts only while the brief's
-digest is the one you read: when the planner edits the brief, record the next round (`--round 2`) on the new digest. A digest that is
-not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without `reviews:` in `.canon/policy.yaml` canon counts no rounds:
+`--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts while the brief's
+contract is the one you read: when the planner edits a decision section, record the next round (`--round 2`) on the new digest.
+A fix outside the contract (Materials, a waive, other frontmatter) leaves the digest as it was: close the findings and record
+the next round on it. A digest that is not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without `reviews:` in `.canon/policy.yaml` canon counts no rounds:
 after round 3 with P0 or P1 findings still open, the orchestrator stops and reports to the owner. With `reviews: { max_rounds: <n> }`
 (the starter policy of `canon init` sets 3) canon counts the rounds of each stage, plan reviews and plan-stage findings together:
 a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until the human decides and the round is recorded with

@@ -19,7 +19,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::access::{Access, Branching, Need};
+use super::access::{stay, Access, Need};
+use super::choose::Ask;
 use super::copy::Copy;
 use super::sync::{commit_tree, merge_trees};
 use super::write::{push, push_error, Pushed, ATTEMPTS};
@@ -230,17 +231,13 @@ pub fn land(
         .reason("INVALID_VALUE")
         .field("/productRev")
     })?;
-    let default = super::access::product_default(root);
-    let access = Access::open(
-        root,
-        settings,
-        Need::Gate,
-        &Branching {
-            explicit: default.as_deref(),
-            from_ci,
-            tracked_canon: false,
-        },
-    )?;
+    let ask = Ask {
+        named: super::access::product_default(root),
+        from_ci,
+        ..Ask::default()
+    };
+    let access = Access::open(root, settings, Need::Decide, &ask, false)?;
+    stay();
     let copy = &access.copy;
     let default = access.default.clone();
     if let Some((commit, trailers)) = land_commit_of(copy, &default, &rev) {

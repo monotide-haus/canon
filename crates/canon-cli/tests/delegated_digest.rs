@@ -255,6 +255,22 @@ fn refused(out: &Output, want_code: &str) {
     assert_eq!(error_of(out, "code"), want_code, "{}", text(out));
 }
 
+/// brief.contract.46 (F1): a `--digest` read before a Materials edit still names the brief.
+#[test]
+fn brief_contract_46_a_digest_read_before_a_materials_edit_still_approves() {
+    let dir = repo();
+    let r = dir.path();
+    review(r, "a", "r3");
+    let read = format!("a={}", digest(r, "a"));
+    std::fs::write(
+        brief_path(r, "a"),
+        format!("{}\n## Materials\n\n- The kickoff notes.\n", brief()),
+    )
+    .unwrap();
+    let out = approve(r, &["a"], &[read]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
 /// gate.delegated-digest.01 (F1): `--delegated --digest <change>=<the digest now>` approves the brief as a plain `--delegated` call does.
 #[test]
 fn gate_delegated_digest_01_the_digest_now_approves_as_a_plain_call_does() {

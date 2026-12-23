@@ -170,9 +170,9 @@ fn has_shape(schema: &Value) -> bool {
 }
 
 /// Walks one schema document; `defs` names the definition being walked.
-fn untyped(schema: &Value, at: &str, def: Option<&str>, destructive: bool, out: &mut Vec<String>) {
+fn untyped(schema: &Value, at: &str, def: Option<&str>, planned: bool, out: &mut Vec<String>) {
     // ATIP-0041 lets a plan effect carry arbitrary tool-specific detail.
-    if destructive && at.ends_with("/effects/items/detail") {
+    if planned && at.ends_with("/effects/items/detail") {
         return;
     }
     match schema {
@@ -210,17 +210,17 @@ fn untyped(schema: &Value, at: &str, def: Option<&str>, destructive: bool, out: 
                             } else {
                                 def
                             };
-                            untyped(member, &format!("{at}/{name}"), def, destructive, out);
+                            untyped(member, &format!("{at}/{name}"), def, planned, out);
                         }
                     }
                     "items" | "additionalProperties"
                         if !child.is_boolean() || *child == Value::Bool(true) =>
                     {
-                        untyped(child, &format!("{at}/{key}"), def, destructive, out);
+                        untyped(child, &format!("{at}/{key}"), def, planned, out);
                     }
                     "anyOf" | "oneOf" | "allOf" | "prefixItems" => {
                         for (i, member) in child.as_array().into_iter().flatten().enumerate() {
-                            untyped(member, &format!("{at}/{key}[{i}]"), def, destructive, out);
+                            untyped(member, &format!("{at}/{key}[{i}]"), def, planned, out);
                         }
                     }
                     _ => {}
@@ -231,20 +231,24 @@ fn untyped(schema: &Value, at: &str, def: Option<&str>, destructive: bool, out: 
     }
 }
 
+/// The writes that are not destructive and still answer a plan first, like `artifacts prune`.
+const PREVIEWED: [&str; 2] = ["findings.settle", "workflows.retire"];
+
 #[test]
 fn no_report_schema_holds_an_untyped_value() {
     let mut problems = Vec::new();
     let groups = canon_cli::spec::schemas(spec());
     for (operation, group) in &groups {
-        let destructive = canon_cli::spec::operation(spec(), operation)
-            .is_some_and(|op| op["effect"] == "destructive");
+        let planned = canon_cli::spec::operation(spec(), operation)
+            .is_some_and(|op| op["effect"] == "destructive")
+            || PREVIEWED.contains(operation);
         for (name, schema) in group["schemas"].as_object().expect("schemas") {
             if name != "Input" {
                 untyped(
                     schema,
                     &format!("{operation} {name}"),
                     Some(name),
-                    destructive,
+                    planned,
                     &mut problems,
                 );
             }

@@ -73,12 +73,9 @@ pub struct KindRegistry {
     pub kinds: Vec<KindRegistryEntry>,
 }
 
-/// Recorded decision reference for every incompatible 0.58a schema change (F4).
-pub const DECISION_058A: &str = "pr:262";
-/// Recorded decision reference for every incompatible 0.58b schema change (0.58b F7).
-pub const DECISION_058B: &str = "pr:301";
-/// Recorded decision reference for 0.58 scenario lifecycle (`scenario_state` candidate kind).
-pub const DECISION_058_SCENARIO_LIFECYCLE: &str = "pr:307";
+/// Decision reference behind the last incompatible change of every closed kind: 0.62 added the kind `finding_settlement`,
+/// and with it a value to the closed `kind` enum in every record schema. The next incompatible change needs a new one.
+pub const LAST_KIND_DECISION: &str = "issue:330";
 
 const REPO_NAME: &str = "monotide-haus/canon";
 
@@ -100,28 +97,20 @@ fn display_name(kind: RecordKind) -> &'static str {
         RecordKind::WorkflowEvent => "WorkflowEvent",
         RecordKind::PreservationEvent => "PreservationEvent",
         RecordKind::ScenarioState => "ScenarioState",
+        RecordKind::FindingSettlement => "FindingSettlement",
     }
 }
 
 /// Lifecycle stability state for each closed kind (0.58b F6/F7: `preservation_event` enters as `candidate`).
 pub const fn kind_state(kind: RecordKind) -> KindStabilityState {
     match kind {
-        RecordKind::PreservationEvent | RecordKind::ScenarioState => KindStabilityState::Candidate,
+        RecordKind::PreservationEvent
+        | RecordKind::ScenarioState
+        | RecordKind::FindingSettlement => KindStabilityState::Candidate,
         _ => KindStabilityState::Stable,
     }
 }
 
-/// Decision reference behind each closed kind's last incompatible change.
-pub const fn kind_decision(kind: RecordKind) -> &'static str {
-    match kind {
-        RecordKind::ChangeState
-        | RecordKind::Evidence
-        | RecordKind::StrategyItem
-        | RecordKind::PreservationEvent => DECISION_058B,
-        RecordKind::ScenarioState => DECISION_058_SCENARIO_LIFECYCLE,
-        _ => DECISION_058A,
-    }
-}
 /// Build the current [`KindRegistry`] directly from [`RecordKind::ALL`] and
 /// the generated pretty-printed schemas.
 pub fn build_registry() -> KindRegistry {
@@ -147,7 +136,7 @@ pub fn build_registry() -> KindRegistry {
                 }),
                 generation: Some(kind.schema_version()),
                 schema_digest: Some(digest),
-                decision: Some(kind_decision(kind).to_string()),
+                decision: Some(LAST_KIND_DECISION.to_string()),
             }
         })
         .collect();

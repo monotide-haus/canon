@@ -103,6 +103,12 @@ fn write_file(repo: &Path, rel: &str, content: &str) {
     std::fs::write(p, content).unwrap();
 }
 
+/// The digest canon 0.61 and earlier wrote on an `Approved:` line: of the whole file without it.
+fn whole_file_digest(text: &str) -> String {
+    let body = canon_ingest::markdown::without_field(text, "Approved:");
+    format!("sha256:{:x}", Sha256::digest(body.as_bytes()))
+}
+
 fn complete_brief() -> &'static str {
     "# Add Login\n\n\
 ## Intent\n\nAdd Login\n\nUsers need to authenticate.\n\n\
@@ -244,7 +250,7 @@ fn seed_legacy_057_repo() -> TempDir {
 
     // Brief with legacy Approved: line + format-1 approval-relay.json
     let brief_base = complete_brief();
-    let digest = canon_cli::brief::brief_digest(brief_base);
+    let digest = whole_file_digest(brief_base);
     let brief_text = format!(
         "{brief_base}Approved: alice 2026-10-09T01:00:00Z — \"ship it\" (relayed by planner bob via ask) (brief {digest})\n"
     );
@@ -1667,13 +1673,13 @@ fn format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and
 }
 
 // ============================================================================
-// F7: Kind registry, distinct 0.58b decisions, and consumer/skills audits
+// F7: Kind registry, its decisions, and consumer/skills audits
 // ============================================================================
 
 #[test]
 fn format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_skills_audit() {
     let reg = build_registry();
-    assert_eq!(RecordKind::ALL.len(), 16);
+    assert_eq!(RecordKind::ALL.len(), 17);
     let pe = reg
         .kinds
         .iter()
@@ -1686,14 +1692,14 @@ fn format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_sk
     assert_eq!(reg.premis.migration, "mig");
     assert_eq!(reg.premis.fixity_check, "fix");
 
-    // Every 0.58b-bumped stable kind carries a 0.58b decision distinct from 0.58a (`pr:262`)
+    // The stable kinds 0.58b changed name a later decision than the one of 0.58a (`pr:262`)
     for id in ["change_state", "evidence", "strategy_item"] {
         let entry = reg.kinds.iter().find(|k| k.id == id).unwrap();
         assert_eq!(entry.state, KindStabilityState::Stable);
         assert_ne!(
             entry.decision.as_deref(),
-            Some(canon_model::kind_registry::DECISION_058A),
-            "{id} must carry a fresh 0.58b decision reference"
+            Some("pr:262"),
+            "{id} still names the decision of 0.58a"
         );
     }
 
@@ -2070,7 +2076,7 @@ Approved: Journey Hwang 2026-09-01T00:00:00Z — \"approved via chat discussion\
 
 - Works.
 ";
-    let digest_a = canon_cli::brief::brief_digest(brief_a);
+    let digest_a = whole_file_digest(brief_a);
     write_file(
         r,
         ".canon/changes/direct-via/brief.md",
@@ -2101,7 +2107,7 @@ Approved: Journey Hwang 2026-09-02T00:00:00Z — \"delegated go\" (delegated to 
 - Works.
 "
     );
-    let digest_b = canon_cli::brief::brief_digest(&brief_b);
+    let digest_b = whole_file_digest(&brief_b);
     write_file(
         r,
         ".canon/changes/delegated-rev/brief.md",

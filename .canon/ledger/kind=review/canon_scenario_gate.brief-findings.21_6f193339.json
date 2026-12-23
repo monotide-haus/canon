@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0620b",
+    "role": "reviewer",
+    "session_id": "01a2a186-3b03-72dc-b8c8-8834a79cd635"
+  },
+  "at": "2026-12-23T07:20:05.473393081Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:fe77c1c863d77d397786605336fae7378d78ceb4de7ace296fe5827d17f05878",
+  "kind": "review",
+  "pin": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_brief_findings_21_a_proven_ship_settles_by_an_approval_of_an_older_text"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "603d69d665dd68689457ab1974ccbbec7462e06fc08ee8a52aac188d0e719148",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-6-small-fixes/brief.md"
+  },
+  "review_id": "01MAGWB0K371S8ZTJY4SPXA0MR",
+  "reviewer": "signer0620b",
+  "scenario_id": "gate.brief-findings.21",
+  "schema": 3,
+  "worktree_dirty": false
+}

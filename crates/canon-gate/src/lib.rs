@@ -104,10 +104,11 @@ pub use markers::{
     evidence_note_of, scan_fake_markers, scan_note_text, EvidenceNote, FABRICATION_BLOCKLIST,
 };
 pub use policy::{
-    allowed_signers_path, AllowedSignersError, AuditRate, BindingMode, BindingStrength,
-    EvidenceBinding, FromPolicyValue, PolicyDiagnostic, PolicyField, PolicyResolution,
-    PolicyResolveError, ProofMode, RequireAudit, RequireCiRun, RequireProof, RequireReview,
-    ReviewCap, ReviewsPolicy, RiskTierRule, SpecCoverage, StalenessMode, StalenessPolicy,
+    advisory_in, allowed_signers_path, Advisory, AllowedSignersError, AuditRate, BindingMode,
+    BindingStrength, EvidenceBinding, FromPolicyValue, PolicyDiagnostic, PolicyField,
+    PolicyResolution, PolicyResolveError, ProofMode, RequireAudit, RequireCiRun, RequireProof,
+    RequireReview, ReviewCap, ReviewsPolicy, RiskTierRule, SpecCoverage, StalenessMode,
+    StalenessPolicy,
 };
 pub use policy_keys::PolicyKeysCheck;
 pub use promote::{

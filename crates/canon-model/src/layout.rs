@@ -190,6 +190,11 @@ pub fn split_stem(stem: &str) -> Option<(&str, &str)> {
     .then_some((key, digest))
 }
 
+/// Split a name key after its first component: no escaped component holds a `_` (R6), so the first `_` ends it.
+pub fn split_key(key: &str) -> Option<(&str, &str)> {
+    key.split_once('_')
+}
+
 fn malformed(subject: &str, detail: impl Into<String>) -> EvidenceViolation {
     EvidenceViolation::new(FailureClass::Malformed, subject, detail)
 }
@@ -311,6 +316,11 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
         RecordKind::ScenarioState => {
             vec![id(json, "project_id")?, id(json, "scenario_id")?]
         }
+        RecordKind::FindingSettlement => vec![
+            id(json, "change_id")?,
+            Component::Int(int(json, "round")?),
+            Component::Int(int(json, "seq")?),
+        ],
     })
 }
 
@@ -334,6 +344,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::WorkflowEvent => "{change_id}_{seq}",
         RecordKind::PreservationEvent => "{operation_id}",
         RecordKind::ScenarioState => "{project_id}_{scenario_id}",
+        RecordKind::FindingSettlement => "{change_id}_{round}_{seq}",
     };
     format!("kind={}/{parts}_{{digest8}}.json", kind.as_str())
 }

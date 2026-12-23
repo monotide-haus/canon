@@ -55,9 +55,10 @@ Feature: gate self-approval
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-56-self-approval.F2
+  @flow:canon-0-62-brief-contract-digest.F3
   @gate.self-approval.06
-  Scenario: a brief edited after its last author record is refused with UNATTRIBUTED, and canon briefs get shows UNATTRIBUTED with canon briefs attribute as the next step
-    Given an approving plan review of the current digest and a brief edited afterwards without canon briefs attribute
+  Scenario: a brief with a contract section edited after its last author record is refused with UNATTRIBUTED, and canon briefs get shows UNATTRIBUTED with canon briefs attribute as the next step
+    Given an approving plan review of the current digest and a contract section edited afterwards without canon briefs attribute
     When canon briefs approve --delegated runs, and canon briefs get runs
     Then the approval is refused with UNATTRIBUTED before NO_REVIEW is read, and canon briefs get shows UNATTRIBUTED with the next step canon briefs attribute
 
@@ -157,3 +158,24 @@ Feature: gate self-approval
   @gate.self-approval.17
   Scenario: corrupt or non-UTF-8 authors.jsonl refuses reviews brief with repair hint while stale digest still fails RELAY_DIGEST_STALE first
     Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:14Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-61-6-small-fixes.F3
+  @gate.self-approval.18
+  Scenario: A delegated approval records the approving session
+    Given a brief with an approving plan review
+    When another actor in another session runs canon briefs approve --delegated
+    Then the approval record stores that actor and that session
+
+  # canon: {"schema":1,"at":"2026-12-23T04:45:14Z","actor":{"agent_id":"canon-owner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-61-6-small-fixes.F3
+  @gate.self-approval.19
+  Scenario: The writer's session is refused under another actor name or label
+    Given a brief with an approving plan review, written in a known session
+    When that session approves --delegated under another actor name, and again under another session label while the harness names the writer's session
+    Then the first is refused with DELEGATION_REQUIRED reason SELF_APPROVAL and the second with INPUT_INVALID
+    And nothing is written

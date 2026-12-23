@@ -1721,9 +1721,17 @@ fn ledger_migrate_16_one_run_renames_the_ledger_and_rewrites_the_briefs() {
     assert!(repo
         .read(".canon/changes/tidy/brief.md")
         .starts_with("---\nkind: chore\n---\n\n# "));
-    let new_digest =
-        canon_cli::brief::brief_spec_digest(&repo.read(".canon/changes/tidy/brief.md"));
-    let old_digest = canon_cli::brief::brief_spec_digest(&old_tidy);
+    // 0.62: the new pin is of the rewrite's contract; the old one was of the whole file.
+    let new_digest = canon_model::SpecDigest::of(
+        canon_ingest::contract::canonical(&canon_ingest::contract::contract(
+            &repo.read(".canon/changes/tidy/brief.md"),
+            &[],
+        ))
+        .as_bytes(),
+    );
+    let old_digest = canon_model::SpecDigest::of(
+        canon_ingest::markdown::without_field(&old_tidy, "Approved:").as_bytes(),
+    );
     let reviews = repo
         .snapshot(true)
         .into_iter()

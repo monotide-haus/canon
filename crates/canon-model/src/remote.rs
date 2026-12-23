@@ -23,6 +23,10 @@ pub const PROGRESS_NAMESPACE: &str = "progress";
 /// The protection rule pattern of [`PROGRESS_NAMESPACE`].
 pub const PROGRESS_RULE: &str = "progress/**";
 
+/// The protection rule pattern of every records branch: appends only, for administrators too. The default branch's own
+/// rule has its exact name, which Forgejo matches before a pattern.
+pub const RECORDS_RULE: &str = "**";
+
 /// The product branch `canon remote enable` makes.
 pub const ENABLE_BRANCH: &str = "canon/enable-remote";
 

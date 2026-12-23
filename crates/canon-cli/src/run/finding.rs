@@ -1,6 +1,8 @@
 //! `canon findings` — the handlers of the group.
 
-use crate::cli::finding::{FindingAddArgs, FindingCloseArgs, FindingCommand, FindingListArgs};
+use crate::cli::finding::{
+    FindingAddArgs, FindingCloseArgs, FindingCommand, FindingListArgs, FindingSettleArgs,
+};
 use std::process::ExitCode;
 
 pub fn run(cmd: FindingCommand) -> ExitCode {
@@ -121,5 +123,24 @@ pub fn run(cmd: FindingCommand) -> ExitCode {
                 },
             ))
         }
+        FindingCommand::Settle(FindingSettleArgs {
+            change_ids,
+            review_ids,
+            reason,
+            decision,
+            safety,
+            repo,
+            json,
+        }) => ExitCode::from(crate::finding_settle::run(
+            &repo,
+            &crate::finding_settle::SettleCall {
+                changes: &change_ids,
+                reviews: &review_ids,
+                reason: reason.as_deref(),
+                decider: decision.request(),
+                mode: safety.mode(),
+            },
+            json,
+        )),
     }
 }

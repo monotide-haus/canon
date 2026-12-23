@@ -6,15 +6,16 @@
 //! approved: no `Approved:` line, one the brief changed after, or one older
 //! than the change's reopening (`canon changes reopen`). A deferred or dropped
 //! change is not listed: it needs no approval (0.42). Each
-//! entry carries the brief's raw text, the sha256 of the file's bytes the
-//! text came from, the sections and the findings read from that same text
+//! entry carries the brief's raw text, the hex of the contract digest of that
+//! text (`sha256`), the sections and the findings read from that same text
 //! by `canon briefs check`'s own parser ([`crate::brief_check`]), and
 //! whether the brief can be approved.
 //!
 //! `POST /api/briefs/approve` ([`approve`]) calls
 //! [`crate::brief_approve::approve`], the function `canon briefs approve`
-//! calls, with the sha256 the page rendered, so the page records exactly
-//! what the CLI records and only for the bytes the human read. The HTTP
+//! calls, with the digest the page rendered, so the page records exactly
+//! what the CLI records and only for the contract the human read: an edit
+//! outside it between the load and the answer refuses nothing. The HTTP
 //! guards (method, content type, `Host`, `Origin`, body size) sit in
 //! [`crate::dashboard`] and run before any of this reads the brief.
 //! Approvals are serialized by the caller.
@@ -28,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::brief::approval_in;
-use crate::brief_approve::{approval_blockers, sha256_hex};
+use crate::brief_approve::approval_blockers;
 use crate::brief_check::{check_text, parse_sections};
 use crate::cli_error::{CliError, CliErrorExt as _};
 
@@ -36,7 +37,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 pub const CHANGED_SINCE_PAGE_LOAD: &str = "BRIEF_PAGE_STALE";
 
 /// The refusal [`crate::brief_approve::approve`] raises when the brief's
-/// bytes are not the ones the caller showed the human.
+/// contract is not the one the caller showed the human.
 pub fn changed_since_page_load(brief: &str) -> CliError {
     crate::cli_error::refused(CHANGED_SINCE_PAGE_LOAD, format!("{brief} changed after this page loaded it, so the answer given here is not about the brief as it is now; nothing was recorded")).hint(atip::Hint::text("reload the page, read the brief as it is now, then approve it again"))
         .field("sha256")
@@ -84,16 +85,11 @@ fn status_of(code: &str) -> u16 {
 }
 
 /// The subjects that adopt each change, by change id.
-fn adopting_subjects(repo: &Path) -> BTreeMap<String, Vec<String>> {
+fn adopting_subjects(ctx: &canon_gate::GateContext) -> BTreeMap<String, Vec<String>> {
     use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
-    use canon_gate::{GateContext, GateCtx};
-    let registry = canon_policy::SchemaRegistry::load();
-    let Ok(ctx) = GateContext::load(GateCtx::from_repo(repo), &registry, chrono::Utc::now()) else {
-        return BTreeMap::new();
-    };
     let mut by_change: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for subject in latest_subjects(&ctx) {
-        for change in subject_change_ids(&ctx, subject) {
+    for subject in latest_subjects(ctx) {
+        for change in subject_change_ids(ctx, subject) {
             by_change
                 .entry(change.as_str().to_string())
                 .or_default()
@@ -105,7 +101,16 @@ fn adopting_subjects(repo: &Path) -> BTreeMap<String, Vec<String>> {
 
 /// `GET /api/briefs`.
 pub fn list(repo: &Path) -> Reply {
-    let subjects = adopting_subjects(repo);
+    // The server outlives a fetch or a commit, which may bring the text a record of 0.61 read.
+    crate::brief_bind::forget_histories();
+    let registry = canon_policy::SchemaRegistry::load();
+    let ledger = canon_gate::GateContext::load(
+        canon_gate::GateCtx::from_repo(repo),
+        &registry,
+        chrono::Utc::now(),
+    )
+    .ok();
+    let subjects = ledger.as_ref().map_or_default(adopting_subjects);
     let mut live: Vec<(ChangeId, std::path::PathBuf)> =
         std::fs::read_dir(repo.join(paths::CHANGES_DIR))
             .map_or_default(|entries| entries.filter_map(Result::ok).collect::<Vec<_>>())
@@ -140,14 +145,14 @@ pub fn list(repo: &Path) -> Reply {
                 continue;
             }
         };
-        let Ok(text) = String::from_utf8(bytes.clone()) else {
+        let Ok(text) = String::from_utf8(bytes) else {
             unreadable.push(UnreadableBrief {
                 change_id: change.as_str().to_string(),
                 message: "the brief is not UTF-8 text".to_string(),
             });
             continue;
         };
-        let approval = approval_in(&states, &change, &text);
+        let approval = approval_in(repo, &states, &change, &text);
         let line = match &approval {
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
@@ -187,7 +192,7 @@ pub fn list(repo: &Path) -> Reply {
             }
             continue;
         }
-        let checked = match check_text(repo, change.clone(), &path, &text) {
+        let checked = match check_text(repo, change.clone(), &path, &text, ledger.as_ref()) {
             Ok(checked) => checked,
             Err(e) => return Reply::error(500, &e),
         };
@@ -208,11 +213,18 @@ pub fn list(repo: &Path) -> Reply {
             })
             .collect();
         let sections = parse_sections(&text);
+        let digest = match crate::brief_bind::bind(repo, &text) {
+            Ok((digest, _)) => digest,
+            Err(e) => return Reply::error(500, &e),
+        };
         briefs.push(PendingBrief {
             change_id: change.as_str().to_string(),
             subjects: subjects.get(change.as_str()).cloned().unwrap_or_default(),
             brief: checked.brief,
-            sha256: sha256_hex(&bytes),
+            sha256: digest
+                .strip_prefix("sha256:")
+                .unwrap_or(&digest)
+                .to_string(),
             language: checked.language.tag,
             language_source: checked.language_source.as_str(),
             language_note: checked.language_note,
@@ -295,6 +307,7 @@ pub struct PendingBrief {
     /// The brief file, relative to the repo root.
     pub brief: String,
     pub text: String,
+    /// The hex of the contract digest of `text`, which the approval sends back.
     pub sha256: String,
     pub language: String,
     pub language_source: &'static str,
@@ -326,7 +339,7 @@ impl crate::json_out::Report for DashboardBriefsReport {}
 
 /// The `POST /api/briefs/approve` body: one name and answer, and either the
 /// one brief of the single form (`changeId` + `sha256`) or the `briefs` of
-/// the multi form (0.31), each with the sha256 of the file the page read.
+/// the multi form (0.31), each with the `sha256` the list gave for it.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ApproveRequest {
@@ -389,25 +402,37 @@ pub fn approve(repo: &Path, body: &[u8]) -> Reply {
         Ok(hold) => hold,
         Err(error) => return refused_reply(error),
     };
-    // In remote mode the approval is a records write: one commit on the records branch, pushed before the page is answered.
-    let remote = match crate::remote::write::open_at(repo, "briefs approve") {
-        Ok(remote) => remote,
-        Err(error) => return refused_reply(error),
-    };
-    let reply = match (&request.change_id, &request.sha256, &request.briefs) {
-        (Some(id), Some(sha256), None) => approve_one(repo, id, sha256, &request),
-        (None, None, Some(briefs)) if !briefs.is_empty() => approve_many(repo, briefs, &request),
-        _ => bad_request("the body names either one brief (`changeId` and `sha256`) or `briefs`, a non-empty list of `{changeId, sha256}`"),
-    };
-    if !remote {
-        return reply;
-    }
-    if reply.status != 200 {
-        crate::remote::write::abandon();
-        return reply;
-    }
-    match crate::remote::write::seal_at() {
-        Ok(_) => reply,
+    // In remote mode the approval is a records write: one commit on the changes' records branch, pushed before the page is
+    // answered, and made again when a record of the same change landed first.
+    let changes: Vec<ChangeId> = request
+        .change_id
+        .iter()
+        .chain(
+            request
+                .briefs
+                .iter()
+                .flatten()
+                .map(|brief| &brief.change_id),
+        )
+        .filter_map(|id| ChangeId::parse(id).ok())
+        .collect();
+    let approved = crate::remote::write::judged_at(repo, "briefs approve", &changes, || {
+        crate::brief_bind::forget_histories();
+        let reply = match (&request.change_id, &request.sha256, &request.briefs) {
+            (Some(id), Some(sha256), None) => approve_one(repo, id, sha256, &request),
+            (None, None, Some(briefs)) if !briefs.is_empty() => approve_many(repo, briefs, &request),
+            _ => bad_request("the body names either one brief (`changeId` and `sha256`) or `briefs`, a non-empty list of `{changeId, sha256}`"),
+        };
+        let sends = reply.status == 200;
+        (reply, sends)
+    });
+    match approved {
+        Ok((mut reply, landed)) => {
+            if let Some(landed) = landed {
+                reply.body["meta"]["x-canon"]["remote"] = landed;
+            }
+            reply
+        }
         Err(error) => refused_reply(error),
     }
 }

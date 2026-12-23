@@ -67,7 +67,7 @@ pub struct MadeToken {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
     pub name: String,
-    /// `Some(accounts)`: only these push (the default branch); `None`: every writer appends (the progress namespace).
+    /// `Some(accounts)`: only these push (the default branch); `None`: every writer appends (every other records branch).
     pub push_allowlist: Option<Vec<String>>,
 }
 

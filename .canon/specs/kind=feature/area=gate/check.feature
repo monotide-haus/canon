@@ -13,10 +13,11 @@ Feature: gate check
 
   @subject:gate-trust-spine
   @case:failure
+  @flow:canon-0-62-advisory-mode.F2
   @gate.check.02
   Scenario: A policy-required cell with no evidence is gate-red and names its subject
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
-    Given a policy that routes every task to a reviewer
+    Given a policy that routes every task to a reviewer and declares no advisory mode
     And a ledger holding only an implementer record for that task
     When the gate checks the repository
     Then it exits one, gate-red rather than a usage failure

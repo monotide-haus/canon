@@ -233,6 +233,7 @@ const fn kind_index(kind: RecordKind) -> usize {
         RecordKind::WorkflowEvent => 13,
         RecordKind::PreservationEvent => 14,
         RecordKind::ScenarioState => 15,
+        RecordKind::FindingSettlement => 16,
     }
 }
 

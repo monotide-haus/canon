@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "PinPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:08:41.433125995Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-design-ref-pin",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:6af8ba3d2e4c37f4d9432307ed488eb15949a0cedf8b73d414ff8c8d95b17b28",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Each refusal is a blocker naming the citation and the branch judged against, under `brief.design-ref` or, for a conditional block, `brief.conditional-ref`. A matching `waive` entry clears it, as today; the approver sees that entry.",
+    "prefix": "### F3 What the author is told\n\n",
+    "suffix": "\n\n| Case | The author is told to"
+  },
+  "file_ref": ".canon/changes/canon-0-62-design-ref-pin/brief.md:55",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF18YGDDSJAN3ZYVW365A6B",
+  "reviewed_sha": "c6f4ec36e090fa237d6da088cd18f9038831cdaf",
+  "reviewer": "PinPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F3: `the approver sees that entry` is not guaranteed. canon briefs approve and the delegation check print or test no waivers, and under 0.62 the waive list is frontmatter outside the contract: an entry for brief.design-ref added after the plan review, or after the human was shown the digest, keeps both standing and approval passes. The outcome `unless visibly waived` then lets design the default branch lacks be approved without anyone having seen the waiver. Smallest fix: canon briefs approve lists the waivers that cleared a reference blocker in its answer and in the approval record.",
+  "worktree_dirty": false
+}

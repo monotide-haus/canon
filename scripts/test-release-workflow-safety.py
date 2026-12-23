@@ -521,7 +521,7 @@ class BinaryCheckStepTests(unittest.TestCase):
         self.assertTrue(self.check("build-native.yml", checker=checker))
 
     def test_rejects_a_container_build(self) -> None:
-        text = mutate(workflow("build-native.yml"), "    timeout-minutes: 45\n    strategy:", "    timeout-minutes: 45\n    container: alpine:3.24\n    strategy:")
+        text = mutate(workflow("build-native.yml"), "    timeout-minutes: 45\n", "    timeout-minutes: 45\n    container: alpine:3.24\n")
         self.assertTrue(self.check("build-native.yml", text))
 
 
@@ -675,10 +675,10 @@ class SmokeTests(unittest.TestCase):
 
     def test_rejects_a_publish_job_that_does_not_wait_for_a_smoke(self) -> None:
         for job in CHECKER.SMOKE_JOBS:
-            text = mutate(workflow("publish.yml"), "needs: [read-version, package, smoke-binary, smoke-install, image, chart]", "needs: [read-version, package, " + ", ".join(j for j in CHECKER.SMOKE_JOBS if j != job) + ", image, chart]")
+            text = mutate(workflow("publish.yml"), "needs: [read-version, package, smoke-binary, smoke-install]", "needs: [read-version, package, " + ", ".join(j for j in CHECKER.SMOKE_JOBS if j != job) + "]")
             errors = self.check(publish=text)
             self.assertTrue(any(job in error for error in errors), (job, errors))
-        text = mutate(workflow("publish.yml"), "needs: [read-version, package, smoke-binary, smoke-install, image, chart]", "needs: [read-version, smoke-binary, smoke-install, image, chart]")
+        text = mutate(workflow("publish.yml"), "needs: [read-version, package, smoke-binary, smoke-install]", "needs: [read-version, smoke-binary, smoke-install]")
         self.assertTrue(self.check(publish=text))
 
     def test_rejects_a_smoke_without_an_image_family_on_a_runner(self) -> None:
@@ -990,8 +990,9 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  scope:\n", "  scoped:\n")))
 
     def test_rejects_a_scope_job_that_is_slow_or_has_no_output(self) -> None:
-        self.assertTrue(self.check(mutate(workflow("build-native.yml"), "    name: Decide whether to build\n    runs-on: ubuntu-26.04\n    timeout-minutes: 5\n", "    name: Decide whether to build\n    runs-on: ubuntu-26.04\n    timeout-minutes: 10\n")))
+        self.assertTrue(self.check(with_job_field(workflow("build-native.yml"), "scope", "timeout-minutes", "10")))
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), "      skip: ${{ steps.scope.outputs.skip }}\n", "      other: ${{ steps.scope.outputs.skip }}\n")))
+        self.assertTrue(self.check(mutate(workflow("build-native.yml"), "      key: ${{ steps.scope.outputs.key }}\n", "")))
 
     def test_rejects_a_build_job_that_does_not_wait_for_scope(self) -> None:
         for old, new in (
@@ -1007,7 +1008,7 @@ class ScopeTests(unittest.TestCase):
     def test_rejects_an_if_on_the_scope_job_or_its_steps(self) -> None:
         job = "    name: Decide whether to build\n"
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), job, job + "    if: github.event_name == 'pull_request'\n", 1)))
-        step = "      - name: Decide from the changed files\n"
+        step = "      - name: Decide from the event and the earlier builds\n"
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), step, step + "        if: github.event_name == 'pull_request'\n", 1)))
 
     def test_rejects_a_condition_that_does_not_build_unless_told_to(self) -> None:
@@ -1285,7 +1286,7 @@ class FetchBuildTests(unittest.TestCase):
 
     def test_rejects_a_limit_or_runner_that_is_not_the_rule(self) -> None:
         publish = workflow("publish.yml")
-        self.assertTrue(self.check(mutate(publish, "    timeout-minutes: 10\n", "    timeout-minutes: 15\n", 1)))
+        self.assertTrue(self.check(with_job_field(publish, "fetch-build", "timeout-minutes", "10")))
         self.assertTrue(self.check(mutate(publish, "    name: Fetch the binaries of the build-native run\n    needs: read-version\n    runs-on: ubuntu-26.04\n", "    name: Fetch the binaries of the build-native run\n    needs: read-version\n    runs-on: ubuntu-26.04-arm\n")))
 
     def test_rejects_an_upload_before_the_verification(self) -> None:
@@ -1305,12 +1306,12 @@ class ArtifactContractTests(unittest.TestCase):
 
     def test_rejects_an_upload_that_is_not_the_contract(self) -> None:
         self.assertTrue(self.check(build=mutate(workflow("build-native.yml"), "          name: man-pages\n", "          name: man-page\n")))
-        self.assertTrue(self.check(build=mutate(workflow("build-native.yml"), "          name: build-manifest-${{ steps.tree.outputs.tree }}\n", "          name: manifest-${{ steps.tree.outputs.tree }}\n")))
+        self.assertTrue(self.check(build=mutate(workflow("build-native.yml"), "          name: build-manifest-${{ steps.key.outputs.key }}\n", "          name: manifest-${{ steps.key.outputs.key }}\n")))
 
     def test_rejects_a_download_the_build_does_not_upload(self) -> None:
         publish = workflow("publish.yml")
         self.assertTrue(self.check(publish=mutate(publish, "          name: man-pages\n          path: build/man-pages\n          run-id", "          name: manpages\n          path: build/man-pages\n          run-id")))
-        self.assertTrue(self.check(publish=mutate(publish, "          name: build-manifest-${{ steps.find.outputs.tree }}\n", "          name: manifest-${{ steps.find.outputs.tree }}\n")))
+        self.assertTrue(self.check(publish=mutate(publish, "          name: build-manifest-${{ steps.find.outputs.key }}\n", "          name: manifest-${{ steps.find.outputs.key }}\n")))
 
     def test_rejects_a_later_job_that_downloads_what_fetch_build_does_not_upload(self) -> None:
         publish = workflow("publish.yml")
@@ -1371,10 +1372,10 @@ class ManifestJobTests(unittest.TestCase):
         self.assertTrue(self.check(mutate(build, "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8", "actions/attest-build-provenance@v4")))
         self.assertTrue(self.check(mutate(build, "      - name: Attest the manifest\n", "      - name: Do not attest the manifest\n").replace("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8", "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9")))
 
-    def test_rejects_a_manifest_that_is_not_recorded_or_not_named_by_the_tree(self) -> None:
+    def test_rejects_a_manifest_that_is_not_recorded_or_not_named_by_the_key(self) -> None:
         build = workflow("build-native.yml")
         self.assertTrue(self.check(mutate(build, "release-build.py record", "release-build.py noted")))
-        self.assertTrue(self.check(mutate(build, "          name: build-manifest-${{ steps.tree.outputs.tree }}\n", "          name: manifest\n")))
+        self.assertTrue(self.check(mutate(build, "          name: build-manifest-${{ steps.key.outputs.key }}\n", "          name: manifest\n")))
 
     def test_the_job_follows_the_scope_rule(self) -> None:
         build = workflow("build-native.yml")
@@ -1470,10 +1471,10 @@ class MatrixModeTests(unittest.TestCase):
 
 
 class CacheSaveTests(unittest.TestCase):
-    """`build` and `man` restore in every run and save in a `release/` pull request run or a manual run, after cleaning."""
+    """`build` and `man` restore in every run and save in a `release/` pull request run, a push to main or a manual run, after cleaning."""
 
     NAME = "build-native.yml"
-    RELEASE_OR_MANUAL = "(startsWith(github.head_ref, 'release/') || github.event_name == 'workflow_dispatch')"
+    RELEASE_MAIN_OR_MANUAL = "(startsWith(github.head_ref, 'release/') || github.event_name != 'pull_request')"
 
     def check(self, text: str | None = None) -> list[str]:
         return CHECKER.cache_save_errors(text if text is not None else workflow(self.NAME), self.NAME)
@@ -1482,14 +1483,17 @@ class CacheSaveTests(unittest.TestCase):
         self.assertEqual(self.check(), [])
 
     def test_rejects_a_save_that_runs_in_every_pull_request(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_OR_MANUAL, "true")))
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' && " + self.RELEASE_OR_MANUAL + " }}\n", "")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "true")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' && " + self.RELEASE_MAIN_OR_MANUAL + " }}\n", "")))
+
+    def test_rejects_a_save_that_leaves_out_main_whose_cache_is_the_one_every_run_may_restore(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "(startsWith(github.head_ref, 'release/') || github.event_name == 'workflow_dispatch')")))
 
     def test_rejects_a_save_that_leaves_out_the_manual_run(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_OR_MANUAL, "startsWith(github.head_ref, 'release/')")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "startsWith(github.head_ref, 'release/')")))
 
     def test_rejects_a_save_that_leaves_out_the_release_pull_request(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_OR_MANUAL, "github.event_name == 'workflow_dispatch'")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "github.event_name != 'pull_request'")))
 
     def test_rejects_a_save_that_does_not_need_the_clean_step_to_succeed(self) -> None:
         self.assertTrue(self.check(mutate(workflow(self.NAME), "steps.strip.outcome == 'success' && ", "")))
@@ -1525,8 +1529,61 @@ class TestSplitTests(unittest.TestCase):
         self.assertEqual(self.check(), [])
 
     def test_rejects_heavy_job_running_on_pull_request(self) -> None:
-        for job in ("offline", "bench-shape", "atip", "rust"):
+        for job in ("offline", "bench-shape", "atip", "rust", "witness", "corpus"):
             self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "true")), job)
+            self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "if", "needs.plan.outputs.suite != 'reuse'")), job)
+            self.assertTrue(self.check(with_job_field(workflow(self.NAME), job, "needs", "scope")), job)
+
+    def test_rejects_a_plan_that_runs_for_a_fork_or_an_ordinary_branch_or_not_for_a_release_or_main(self) -> None:
+        for condition in (
+            "github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')",
+            "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository",
+            "github.event_name != 'pull_request'",
+            "github.event_name == 'pull_request'",
+            "true",
+        ):
+            self.assertTrue(self.check(with_job_field(workflow(self.NAME), "plan", "if", condition)), condition)
+
+    def test_rejects_a_plan_that_can_write(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "      actions: read\n      contents: read\n    outputs:\n      suite:", "      actions: write\n      contents: read\n    outputs:\n      suite:")))
+
+    def test_rejects_a_suite_that_leaves_out_a_job(self) -> None:
+        needs = CHECKER._needs(CHECKER._job_block(workflow(self.NAME), "suite"))
+        self.assertGreaterEqual(needs, {"plan", *CHECKER.FULL_ONLY_JOBS, *CHECKER.SHARED_JOBS})
+        for job in sorted(needs):
+            self.assertTrue(self.check(with_job_field(workflow(self.NAME), "suite", "needs", "[" + ", ".join(sorted(needs - {job})) + "]")), job)
+
+    def test_rejects_fast_jobs_beside_the_full_suite_and_a_pull_request_with_neither(self) -> None:
+        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "scope", "if", "github.event_name == 'pull_request'")))
+        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "scope", "if", "github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')")))
+        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "rust-pr-unit", "needs", "plan")))
+
+    def test_rejects_a_suite_that_hangs_on_the_gate_or_a_witness_without_the_record_of_corpus(self) -> None:
+        text = workflow(self.NAME)
+        self.assertTrue(self.check(with_job_field(text, "suite", "needs", "[" + ", ".join(sorted(CHECKER._needs(CHECKER._job_block(text, "suite")) | {"corpus"})) + "]")))
+        self.assertTrue(self.check(swap_steps(text, "corpus", "./target/debug/canon gate check", "name: canon-witness-corpus")))
+        self.assertTrue(self.check(mutate(text, "for leg in 1 2 corpus; do", "for leg in 1 2; do")))
+
+    def test_rejects_a_suite_that_records_a_pass_over_a_job_that_did_not_succeed(self) -> None:
+        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "suite", "if", "always()")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), 'all(.[]; .result == "success")', 'all(.[]; .result != "failure")')))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "      - name: Upload the pass of this code\n", "      - name: Upload the pass of this code\n        if: always()\n")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "      - name: canon gate check (canon's own corpus)\n", "      - name: canon gate check (canon's own corpus)\n        continue-on-error: true\n")))
+
+    def test_rejects_a_pass_under_another_name_than_the_gate_looks_for(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "suite-pass-", "other-marker-")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "corpus-pass-", "other-marker-")))
+        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "suite", "name", "All green")))
+        self.assertTrue(self.check(with_job_field(workflow(self.NAME), "corpus", "name", "Records")))
+
+    def test_rejects_a_shared_job_the_full_suite_does_not_run(self) -> None:
+        for job in CHECKER.SHARED_JOBS:
+            text = workflow(self.NAME)
+            block = CHECKER._job_block(text, job)
+            self.assertTrue(self.check(text.replace(block, block.replace("needs.plan.outputs.suite == 'run' || ", ""), 1)), job)
+
+    def test_rejects_a_deep_check_that_is_no_longer_deep(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), "--jobs 4 --deep --fixture", "--jobs 4 --fixture")))
 
     def test_rejects_pr_fast_job_running_on_main_push(self) -> None:
         for job in ("scope", "atip-pr", "rust-pr-unit", "rust-pr-tests"):
@@ -1538,13 +1595,57 @@ class TestSplitTests(unittest.TestCase):
         self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L2 --static --spec docs/cli/canon.cli.json", "--level L2 --spec docs/cli/canon.cli.json")))
         self.assertTrue(self.check(mutate(workflow(self.NAME), "--level L2 --static --spec docs/cli/canon.cli.json", "--level L2 --static")))
 
-    def test_rejects_missing_atip_l2_pass_upload_or_issue_job(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "atip-l2-pass-", "other-marker-")))
+    def test_rejects_a_missing_issue_job(self) -> None:
         self.assertTrue(self.check(workflow(self.NAME).replace(CHECKER._job_block(workflow(self.NAME), "atip-l2-issue"), "", 1)))
 
     def test_rejects_issues_write_outside_atip_l2_issue(self) -> None:
         text = mutate(workflow(self.NAME), "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n", "  clippy:\n    name: clippy without unwrap, visibility rule and git boundary\n    permissions:\n      issues: write\n")
         self.assertTrue(self.check(text))
+
+
+class ReuseTests(unittest.TestCase):
+    """A result counts for every commit with the same key: the runs prove that what the key leaves out was not read."""
+
+    def check(self, name: str = "test.yml", text: str | None = None) -> list[str]:
+        texts = {each: workflow(each) for each in ("test.yml", "build-native.yml")}
+        return CHECKER.reuse_errors({**texts, **({name: text} if text is not None else {})})
+
+    def test_accepts_the_shipped_workflows(self) -> None:
+        self.assertEqual(self.check(), [])
+
+    def test_rejects_a_job_that_does_not_watch_or_does_not_look(self) -> None:
+        for name, job, kind, _ in CHECKER.READ_WATCHES:
+            for command in ("watch", "unread"):
+                block = CHECKER._job_block(workflow(name), job)
+                self.assertTrue(self.check(name, workflow(name).replace(block, block.replace(f"ci_reuse.py {command} {kind}", "ci_reuse.py key build"), 1)), (job, command))
+
+    def test_rejects_a_look_before_the_work(self) -> None:
+        for name, job, kind, work in CHECKER.READ_WATCHES:
+            self.assertTrue(self.check(name, swap_steps(workflow(name), job, f"ci_reuse.py unread {kind}", work)), job)
+
+    def test_rejects_a_test_after_the_look_or_before_the_watch(self) -> None:
+        for later in ("- name: the tests that run DuckDB with a fresh HOME", "- name: unit tests under three callers", "- name: remote mode against a local Forgejo"):
+            errors = self.check("test.yml", swap_steps(workflow("test.yml"), "offline", later, "ci_reuse.py unread suite"))
+            self.assertTrue(any("where no read is seen" in error for error in errors), later)
+        self.assertTrue(self.check("test.yml", swap_steps(workflow("test.yml"), "offline", "- name: the start cost holds", "- name: cargo nextest run --workspace (no network)")))
+
+    def test_rejects_a_look_that_may_be_skipped_or_fail_quietly(self) -> None:
+        for extra in ("if: matrix.partition == 1", "continue-on-error: true"):
+            step = "      - name: Check nothing left out of the key was read\n"
+            self.assertTrue(self.check("test.yml", mutate(workflow("test.yml"), step, step + f"        {extra}\n")), extra)
+            step = f"      - name: {CHECKER.DEPINFO_STEP}\n"
+            self.assertTrue(self.check("build-native.yml", mutate(workflow("build-native.yml"), step, step + f"        {extra}\n")), extra)
+
+    def test_rejects_a_build_row_that_does_not_read_what_was_compiled_in(self) -> None:
+        build = workflow("build-native.yml")
+        self.assertTrue(self.check("build-native.yml", mutate(build, "ci_reuse.py check-depinfo", "ci_reuse.py key build")))
+        self.assertTrue(self.check("build-native.yml", mutate(build, "release/canon-server.d", "release/canon.d")))
+        self.assertTrue(self.check("build-native.yml", swap_steps(build, "build", CHECKER.DEPINFO_STEP, "- name: Build canon-server binary")))
+
+    def test_rejects_an_offline_run_that_leaves_out_other_tests_than_corpus_runs(self) -> None:
+        self.assertTrue(self.check("test.yml", mutate(workflow("test.yml"), "corpus=$(python3 scripts/ci_reuse.py corpus-tests filter)", "corpus='binary(=guide)'")))
+        self.assertTrue(self.check("test.yml", mutate(workflow("test.yml"), '--no-fail-fast "${tests[@]}"', "--no-fail-fast --test docs_generated")))
+
 
 class CiCallTests(unittest.TestCase):
     """test.yml's call of monotide-haus/ci's rust.yml: a full SHA, an allowed runner, `cache: github`, the two read permissions, and `record` waits for it."""
@@ -1615,9 +1716,15 @@ class DeployableTests(unittest.TestCase):
         text = mutate(workflow("publish.yml"), 'echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)', 'helm push "$PACKAGE" "$REPOSITORY"\n            echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)')
         self.assertTrue(any("`chart` must say `(dry-run)` and push nothing" in error for error in self.errors(publish=text)))
 
-    def test_rejects_an_npm_publish_that_does_not_wait_for_the_deployables(self) -> None:
-        text = mutate(workflow("publish.yml"), "needs: [read-version, package, smoke-binary, smoke-install, image, chart]", "needs: [read-version, package, smoke-binary, smoke-install]")
-        self.assertTrue(any("must wait for ['image', 'chart']" in error for error in self.errors(publish=text)))
+    def test_rejects_an_npm_publish_that_waits_for_the_deployables(self) -> None:
+        for job in ("image", "chart"):
+            text = mutate(workflow("publish.yml"), "needs: [read-version, package, smoke-binary, smoke-install]", f"needs: [read-version, package, smoke-binary, smoke-install, {job}]")
+            self.assertTrue(any("`publish` must not wait for" in error for error in self.errors(publish=text)), job)
+
+    def test_rejects_a_registry_call_that_is_not_retried(self) -> None:
+        for call in ('helm push "$PACKAGE"', 'helm dependency build "$CHART"', '"${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" --push'):
+            text = mutate(workflow("publish.yml"), "scripts/retry-transient.sh " + call, call)
+            self.assertTrue(any("retry-transient.sh" in error for error in self.errors(publish=text)), call)
 
 
 if __name__ == "__main__":

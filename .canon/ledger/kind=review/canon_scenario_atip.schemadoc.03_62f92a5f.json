@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0620b",
+    "role": "reviewer",
+    "session_id": "01a2a186-3b03-72dc-b8c8-8834a79cd635"
+  },
+  "at": "2026-12-23T07:46:35.699721111Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:c72779580818afa8dbf0ba9bc2e80b1f66f604bed91b23ff0a082bad5bdfdaf4",
+  "kind": "review",
+  "pin": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_schemadoc_03_a_collection_lists_its_operations_and_an_operation_is_named_by_its_id"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "ee134f1c915e93f58bf8cea4bf6dda04c262499469d1ce382dfa62c942103a75",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-dangling-findings/brief.md"
+  },
+  "review_id": "01MAGXVHJ55NN1HVCBHSH5DFZB",
+  "reviewer": "signer0620b",
+  "scenario_id": "atip.schemadoc.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

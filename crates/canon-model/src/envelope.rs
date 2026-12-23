@@ -61,6 +61,9 @@ pub enum RecordKind {
     // One human decision retiring or superseding a scenario (0.58): committed lifecycle state
     // keeping append-only history out of dangling references. Plain line comment, NOT a doc comment.
     ScenarioState,
+    // One decision settling a finding's references to a source that is gone (0.62): the finding stays as
+    // recorded. Plain line comment, NOT a doc comment — see `Subject`.
+    FindingSettlement,
 }
 
 impl RecordKind {
@@ -69,7 +72,7 @@ impl RecordKind {
     /// the fixture round-trip test (task 6.2) both walk, so "twelve
     /// kinds" is asserted structurally (`RecordKind::ALL.len() == 12`)
     /// rather than by a comment that can drift from the enum.
-    pub const ALL: [RecordKind; 16] = [
+    pub const ALL: [RecordKind; 17] = [
         RecordKind::Change,
         RecordKind::Task,
         RecordKind::Scenario,
@@ -86,6 +89,7 @@ impl RecordKind {
         RecordKind::WorkflowEvent,
         RecordKind::PreservationEvent,
         RecordKind::ScenarioState,
+        RecordKind::FindingSettlement,
     ];
 
     /// The wire string this kind serializes to (the `kind` field's
@@ -110,6 +114,7 @@ impl RecordKind {
             RecordKind::WorkflowEvent => "workflow_event",
             RecordKind::PreservationEvent => "preservation_event",
             RecordKind::ScenarioState => "scenario_state",
+            RecordKind::FindingSettlement => "finding_settlement",
         }
     }
 
@@ -178,7 +183,9 @@ impl RecordKind {
             | RecordKind::Trajectory
             | RecordKind::Subject
             | RecordKind::WorkflowEvent => 2,
-            RecordKind::PreservationEvent | RecordKind::ScenarioState => 1,
+            RecordKind::PreservationEvent
+            | RecordKind::ScenarioState
+            | RecordKind::FindingSettlement => 1,
         }
     }
 
@@ -200,7 +207,9 @@ impl RecordKind {
             | RecordKind::Trajectory
             | RecordKind::Subject
             | RecordKind::WorkflowEvent => &[1, 2],
-            RecordKind::PreservationEvent | RecordKind::ScenarioState => &[1],
+            RecordKind::PreservationEvent
+            | RecordKind::ScenarioState
+            | RecordKind::FindingSettlement => &[1],
         }
     }
 
@@ -362,6 +371,30 @@ impl Actor {
     }
 }
 
+/// The note a record carries when advisory mode let its write through (0.62): what a missing process step would have
+/// refused. Additive on the wire, so an older canon reads the record as a normal one and keeps the note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AdvisoryMark {
+    /// The last day of the mode the record was written under (`YYYY-MM-DD`, UTC).
+    pub until: String,
+    /// The digest of the approved policy that declared the mode (`sha256:<hex>`).
+    pub policy: String,
+    /// Each refusal the mode let the write past.
+    pub passed: Vec<PassedRefusal>,
+}
+
+/// One refusal advisory mode turned into a warning.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PassedRefusal {
+    /// The code of the refusal, which is also the warning's.
+    pub code: String,
+    /// The reason the refusal named, for a code that has several.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// What the refusal was about: a scenario, a step, a round, a finding.
+    pub subject: String,
+}
+
 /// The envelope every canon-model record carries (design D2):
 /// `{schema, kind, at, actor}`. Composed via `#[serde(flatten)]` into
 /// every record struct, never duplicated per type.
@@ -394,6 +427,9 @@ pub struct Envelope {
     /// at the newest generation (0.58a F1). Absent on non-work kinds and older generations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity: Option<RecordActivity>,
+    /// What advisory mode let this write past (0.62). Absent unless something was let through.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisory: Option<AdvisoryMark>,
 }
 
 impl Envelope {
@@ -411,6 +447,7 @@ impl Envelope {
             digest: None,
             authority: None,
             activity: None,
+            advisory: None,
         }
     }
 
@@ -428,6 +465,7 @@ impl Envelope {
             digest: None,
             authority: Some(UNAPPROVED_POLICY_AUTHORITY.to_string()),
             activity: None,
+            advisory: None,
         }
     }
 
@@ -443,6 +481,12 @@ impl Envelope {
 
     pub fn with_activity(mut self, activity: RecordActivity) -> Self {
         self.activity = Some(activity);
+        self
+    }
+
+    /// The envelope with the note of what advisory mode let through; unchanged for `None`.
+    pub fn with_advisory(mut self, advisory: Option<AdvisoryMark>) -> Self {
+        self.advisory = advisory;
         self
     }
 }
@@ -464,8 +508,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_sixteen_kinds_present_exactly_once() {
-        assert_eq!(RecordKind::ALL.len(), 16);
+    fn all_seventeen_kinds_present_exactly_once() {
+        assert_eq!(RecordKind::ALL.len(), 17);
         let mut seen = std::collections::HashSet::new();
         for kind in RecordKind::ALL {
             assert!(
@@ -533,7 +577,9 @@ mod tests {
             }
             if matches!(
                 kind,
-                RecordKind::PreservationEvent | RecordKind::ScenarioState
+                RecordKind::PreservationEvent
+                    | RecordKind::ScenarioState
+                    | RecordKind::FindingSettlement
             ) {
                 assert_eq!(
                     kind.schema_version(),

@@ -208,11 +208,96 @@ fn validate_file(
     Ok(raw)
 }
 
+/// A walk of `dir` that failed: the entry it failed on (`dir` itself when the walk names none) and the system's error.
+fn unscannable(dir: &Path, err: walkdir::Error) -> StoreError {
+    let path = err.path().unwrap_or(dir).to_path_buf();
+    let text = err.to_string();
+    StoreError::Scan {
+        path,
+        // `None` only for a symlink loop, which a walk that follows no link cannot meet.
+        source: err
+            .into_io_error()
+            .unwrap_or_else(|| std::io::Error::other(text)),
+    }
+}
+
 /// A record file found by a scan, before it is read.
 struct Candidate {
     absolute: PathBuf,
     relative: PathBuf,
     stamp: Option<FileStamp>,
+}
+
+/// The record files of one kind on one tier: their names, listed once, none of them opened. A write reads the versions of its own
+/// record through [`RecordNames::read`] and leaves every other file closed (#374). A record's file name starts with its name key
+/// ([`canon_model::layout`]), and a scan accepts a record at no other path (`validate_file`), so the names alone say which files
+/// can hold a given record.
+#[derive(Debug)]
+pub struct RecordNames {
+    kind: RecordKind,
+    root: PathBuf,
+    /// `(file name, is a symlink)` of every entry of the kind directory named `<key>_<digest8>.json`.
+    files: Vec<(String, bool)>,
+}
+
+impl RecordNames {
+    /// The listing of a tier that does not exist: a ledger with no archive beside it.
+    pub(crate) fn none(kind: RecordKind) -> Self {
+        Self {
+            kind,
+            root: PathBuf::new(),
+            files: Vec::new(),
+        }
+    }
+
+    /// The records of the files whose name key `wanted` accepts, validated and cached as [`Tier::read`]'s scan does it, in path
+    /// order. A symlink among them is refused, as the scan refuses one. No other file is opened or `stat`ed.
+    pub fn read(&self, wanted: impl Fn(&str) -> bool) -> Result<SharedRead, StoreError> {
+        let mut names: Vec<&(String, bool)> = self
+            .files
+            .iter()
+            .filter(|(name, _)| name_key(name).is_some_and(&wanted))
+            .collect();
+        names.sort_unstable();
+        let kind_dir = PathBuf::from(format!("kind={}", self.kind.as_str()));
+        let mut candidates = Vec::with_capacity(names.len());
+        for (name, symlink) in names {
+            let relative = kind_dir.join(name);
+            if *symlink {
+                return Err(refused_symlink(&relative));
+            }
+            let absolute = self.root.join(&relative);
+            let stamp = std::fs::symlink_metadata(&absolute)
+                .ok()
+                .and_then(|metadata| FileStamp::of(&metadata));
+            candidates.push(Candidate {
+                absolute,
+                relative,
+                stamp,
+            });
+        }
+        let mut read = SharedRead::default();
+        for (_, loaded) in load_candidates(self.kind, candidates)? {
+            match loaded {
+                Ok(raw) => read.records.push(raw),
+                Err(violation) => read.violations.push(violation),
+            }
+        }
+        Ok(read)
+    }
+}
+
+/// The name key of a record file `<key>_<digest8>.json`: the components of its typed name, never the digest (R10: a record's own
+/// digest comes from its body). `None` for any other name.
+pub(crate) fn name_key(name: &str) -> Option<&str> {
+    canon_model::layout::split_stem(name.strip_suffix(".json")?).map(|(key, _)| key)
+}
+
+fn refused_symlink(relative: &Path) -> StoreError {
+    StoreError::Policy(format!(
+        "refusing to traverse symlink `{}`",
+        relative.display()
+    ))
 }
 
 /// Size and modification time of a file: what must be unchanged for a
@@ -423,45 +508,78 @@ impl GitTier {
         ))
     }
 
-    /// The record files under `kind={kind}/` in path order, none when the directory is missing or is not
-    /// one. A symlink (the directory or any entry) is refused.
-    fn candidates(&self, kind: RecordKind) -> Result<Vec<Candidate>, StoreError> {
+    /// The `kind={kind}/` directory to walk, `None` when it is missing or is not a directory. A symlink there is refused. Counts
+    /// the walk ([`scans_on_this_thread`]).
+    fn kind_directory(&self, kind: RecordKind) -> Result<Option<PathBuf>, StoreError> {
         let kind_dir = self.absolute(Path::new(&format!("kind={}", kind.as_str())));
         SCANS.with(|scans| {
             *scans.borrow_mut().entry(kind_dir.clone()).or_default() += 1;
         });
         let kind_metadata = match std::fs::symlink_metadata(&kind_dir) {
             Ok(metadata) => metadata,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(err) => return Err(err.into()),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: kind_dir,
+                    source,
+                })
+            }
         };
         if kind_metadata.file_type().is_symlink() {
             let relative = kind_dir
                 .strip_prefix(&self.root)
                 .expect("kind directory is under root");
-            return Err(StoreError::Policy(format!(
-                "refusing to traverse symlink `{}`",
-                relative.display()
-            )));
+            return Err(refused_symlink(relative));
         }
-        if !kind_metadata.is_dir() {
+        Ok(kind_metadata.is_dir().then_some(kind_dir))
+    }
+
+    /// The record file names of `kind` in this tier, without opening any of them ([`RecordNames`]). The directory is not
+    /// descended: a record sits directly in it.
+    pub fn record_names(&self, kind: RecordKind) -> Result<RecordNames, StoreError> {
+        let mut listed = RecordNames {
+            kind,
+            root: self.root.clone(),
+            files: Vec::new(),
+        };
+        let Some(kind_dir) = self.kind_directory(kind)? else {
+            return Ok(listed);
+        };
+        let unlisted = |source| StoreError::Scan {
+            path: kind_dir.clone(),
+            source,
+        };
+        for entry in crate::eio::read_dir(&kind_dir).map_err(unlisted)? {
+            let entry = entry.map_err(unlisted)?;
+            let file_type = entry.file_type().map_err(unlisted)?;
+            if file_type.is_dir() {
+                continue;
+            }
+            if let Ok(name) = entry.file_name().into_string() {
+                if name_key(&name).is_some() {
+                    listed.files.push((name, file_type.is_symlink()));
+                }
+            }
+        }
+        Ok(listed)
+    }
+
+    /// The record files under `kind={kind}/` in path order, none when the directory is missing or is not
+    /// one. A symlink (the directory or any entry) is refused.
+    fn candidates(&self, kind: RecordKind) -> Result<Vec<Candidate>, StoreError> {
+        let Some(kind_dir) = self.kind_directory(kind)? else {
             return Ok(Vec::new());
-        }
+        };
         let mut candidates: Vec<Candidate> = Vec::new();
         for entry in walkdir::WalkDir::new(&kind_dir).sort_by_file_name() {
-            let entry = entry.map_err(|err| {
-                StoreError::Policy(format!("failed to scan `{}`: {err}", kind_dir.display()))
-            })?;
+            let entry = entry.map_err(|err| unscannable(&kind_dir, err))?;
             let file_type = entry.file_type();
             if file_type.is_symlink() {
                 let relative = entry
                     .path()
                     .strip_prefix(&self.root)
                     .expect("walked entries are under root");
-                return Err(StoreError::Policy(format!(
-                    "refusing to traverse symlink `{}`",
-                    relative.display()
-                )));
+                return Err(refused_symlink(relative));
             }
             if !file_type.is_file() {
                 continue;
@@ -637,9 +755,7 @@ impl GitTier {
         }
         let mut found = Vec::new();
         for entry in walkdir::WalkDir::new(&dir).sort_by_file_name() {
-            let entry = entry.map_err(|err| {
-                StoreError::Policy(format!("failed to scan `{}`: {err}", dir.display()))
-            })?;
+            let entry = entry.map_err(|err| unscannable(&dir, err))?;
             if entry.file_type().is_file() {
                 let relative = entry
                     .path()
@@ -670,7 +786,12 @@ impl GitTier {
         let entries = match crate::eio::read_dir(&self.root) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(result),
-            Err(e) => return Err(e.into()),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: self.root.clone(),
+                    source,
+                })
+            }
         };
         for entry in entries {
             let entry = entry?;
@@ -955,7 +1076,12 @@ impl GitTier {
         let entries = match std::fs::read_dir(&self.root) {
             Ok(entries) => entries,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(violations),
-            Err(err) => return Err(err.into()),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: self.root.clone(),
+                    source,
+                })
+            }
         };
         for entry in entries.flatten() {
             if !entry.file_type().is_ok_and(|t| t.is_dir()) {
@@ -1069,7 +1195,12 @@ impl GitTier {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 return Ok((records, violations))
             }
-            Err(err) => return Err(err.into()),
+            Err(source) => {
+                return Err(StoreError::Scan {
+                    path: self.absolute(dir),
+                    source,
+                })
+            }
         };
         let mut names: Vec<String> = Vec::new();
         for entry in entries {

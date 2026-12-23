@@ -35,6 +35,22 @@ pub(crate) static TABLES: Tables = Tables {
         ("changes defer", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("changes drop", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("changes reopen", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
+        (
+            "findings settle",
+            &[
+                Rule::requires("relayed-via", &["commit"]),
+                Rule::requires("relay-ref", &["relayed-via"]),
+                Rule::forbids("delegated", &["approver", "relayed-via", "relay-ref"]),
+            ],
+        ),
+        (
+            "workflows retire",
+            &[
+                Rule::requires("relayed-via", &["commit"]),
+                Rule::requires("relay-ref", &["relayed-via"]),
+                Rule::forbids("delegated", &["approver", "relayed-via", "relay-ref"]),
+            ],
+        ),
         ("policy approve", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"]), Rule::requires("relayed-via", &["note"])]),
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
         ("scenarios retire", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
@@ -42,6 +58,52 @@ pub(crate) static TABLES: Tables = Tables {
         ("strategies promote", &[Rule::requires("evaluation", &["approval"]), Rule::requires("approval", &["evaluation"]), Rule::requires("signature-file", &["approval"])]),
     ],
     validators: &[
+        (
+            "findings settle",
+            &[
+                Validator {
+                    arguments: &["relayed-via", "as"],
+                    code: "INPUT_INVALID",
+                    description: ROLE_DESCRIPTION,
+                    rejects: &["canon findings settle --reason ok --commit --plan-digest abc --relayed-via ask --relay-ref issue:1 --actor impl --approver alice"],
+                },
+                Validator {
+                    arguments: &["relayed-via"],
+                    code: "INPUT_INVALID",
+                    description: VIA_DESCRIPTION,
+                    rejects: &["canon findings settle --reason ok --commit --plan-digest abc --relayed-via \"a b\" --relay-ref issue:1 --as implementer --actor impl --approver alice"],
+                },
+                Validator {
+                    arguments: &["relayed-via", "actor"],
+                    code: "INPUT_INVALID",
+                    description: ACTOR_DESCRIPTION,
+                    rejects: &["canon findings settle --reason ok --commit --plan-digest abc --relayed-via ask --relay-ref issue:1 --as implementer --approver alice"],
+                },
+            ],
+        ),
+        (
+            "workflows retire",
+            &[
+                Validator {
+                    arguments: &["relayed-via", "as"],
+                    code: "INPUT_INVALID",
+                    description: ROLE_DESCRIPTION,
+                    rejects: &["canon workflows retire add-login --workflow release@1 --successor release@2 --rationale ok --commit --plan-digest abc --relayed-via ask --relay-ref issue:1 --actor impl --approver alice"],
+                },
+                Validator {
+                    arguments: &["relayed-via"],
+                    code: "INPUT_INVALID",
+                    description: VIA_DESCRIPTION,
+                    rejects: &["canon workflows retire add-login --workflow release@1 --successor release@2 --rationale ok --commit --plan-digest abc --relayed-via \"a b\" --relay-ref issue:1 --as implementer --actor impl --approver alice"],
+                },
+                Validator {
+                    arguments: &["relayed-via", "actor"],
+                    code: "INPUT_INVALID",
+                    description: ACTOR_DESCRIPTION,
+                    rejects: &["canon workflows retire add-login --workflow release@1 --successor release@2 --rationale ok --commit --plan-digest abc --relayed-via ask --relay-ref issue:1 --as implementer --approver alice"],
+                },
+            ],
+        ),
         (
             "briefs approve",
             &[

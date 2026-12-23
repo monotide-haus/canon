@@ -6,6 +6,7 @@
 //! section set, which is markdown and not JSON, rides along as the annotation `x-canon-sections`
 //! ([`sections_annotation`]).
 
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use schemars::JsonSchema;
@@ -253,6 +254,35 @@ pub struct Waiver {
     pub reason: String,
     #[serde(rename = "match", default, skip_serializing_if = "Option::is_none")]
     pub match_text: Option<String>,
+}
+
+/// The contract of a brief (0.62), as a record holds it: what an approval or a review binds. `canon_ingest::contract`
+/// reads it from a brief.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BriefContract {
+    pub kind: Kind,
+    /// Section name → `sha256:<hex>` of its normalised text.
+    pub sections: BTreeMap<String, String>,
+}
+
+/// What an approval or a review records of the brief it read (0.62), beside the contract's digest: enough to name the
+/// sections that changed since without the text, and to hold a later brief to what was read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BriefRead {
+    pub contract: BriefContract,
+    /// The section titles the repository required then; the contract is judged by these from then on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required: Vec<String>,
+    /// The frontmatter's `touches`; `None` when the brief had no such key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub touches: Option<Vec<TouchEntry>>,
+    /// The pinned design citations read, `path@commit#anchor` sorted: present on an approval and an approving plan
+    /// review of a brief a `pin` was on for (`briefs.require_refs.design.pin`). Outside the contract.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pins: Option<Vec<String>>,
+    /// The frontmatter's `workflow`; `None` when the brief named none. A retirement is judged by the approved one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
 }
 
 /// The `imports` frontmatter key.

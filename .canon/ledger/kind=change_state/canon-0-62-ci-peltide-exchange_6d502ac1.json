@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-23T01:11:25.235049Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:d0e3eabe3d7f88c6458287f26317fd15a98a6f955bbe664eebab92c556326b31",
+  "change_id": "canon-0-62-ci-peltide-exchange",
+  "code_tree": "3b81b2600c6bc8ff9553eedb205af69936d935bc",
+  "digest": "sha256:e91cec4d7662b6432dbf5a32724e35d1d90a8190fff5e82343fc1b0f1629d357",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 2 approve, no open blocker (review 01MAG6WF2WZBX6D45BJX804Z9V)",
+  "review_id": "01MAG6WF2WZBX6D45BJX804Z9V",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 2 approve, no open blocker (review 01MAG6WF2WZBX6D45BJX804Z9V)"
+}

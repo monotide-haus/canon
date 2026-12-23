@@ -49,3 +49,17 @@ pub fn of(operation: &str) -> Option<&'static Call> {
 pub fn gave(name: &str) -> bool {
     get().is_none_or(|call| call.given.contains_key(name))
 }
+
+/// The command line that runs this request again with the arguments `more` set, an actor or a session the environment gave
+/// written out: a step runs as it stands. None without a recorded request (a batch, a handler run directly).
+pub fn again(more: &[(&str, &str)]) -> Option<String> {
+    let call = get()?;
+    let mut arguments = call.carried.clone();
+    for (name, value) in more {
+        arguments.insert((*name).to_string(), Value::from(*value));
+    }
+    Some(crate::next::command_line(&atip::Step::new(
+        call.operation.clone(),
+        arguments,
+    )))
+}

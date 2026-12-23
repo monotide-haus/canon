@@ -154,7 +154,8 @@ pub fn gate_task(
             FailureClass::UnevidencedFlip,
             task_id.to_string(),
             "no matching, non-divergent EvidenceRecord found — missing or malformed evidence is no evidence".to_string(),
-        );
+        )
+        .process();
         return TaskFlipDecision::Blocked {
             violations: vec![violation],
         };

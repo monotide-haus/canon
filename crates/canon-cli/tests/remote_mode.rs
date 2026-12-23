@@ -10,6 +10,9 @@ mod hermetic;
 #[path = "../../canon-server/tests/support/remote_env.rs"]
 mod remote_env;
 
+#[path = "remote_mode/any_worktree.rs"]
+mod any_worktree;
+
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -569,6 +572,28 @@ impl Product {
     fn copy_status(&self, dir: &Path) -> String {
         self.git(&dir.join(".canon"), &["status", "--porcelain"])
     }
+}
+
+/// Forgejo's path of the rule for every records branch (`**`).
+const RECORDS_RULE: &str = "/branch_protections/%2A%2A";
+
+/// Take the rule for every records branch away, as an administrator does to delete one: the rule as it was.
+fn lift_records_rule(remote: &Remote) -> Value {
+    let path = format!("/repos/{OWNER}/widget{RECORDS_RULE}");
+    let (status, rule) = remote.admin("GET", &path, None);
+    assert_eq!(status, 200, "{rule}");
+    let (status, answer) = remote.admin("DELETE", &path, None);
+    assert_eq!(status, 204, "{answer}");
+    rule
+}
+
+fn restore_records_rule(remote: &Remote, rule: &Value) {
+    let (status, answer) = remote.admin(
+        "POST",
+        &format!("/repos/{OWNER}/widget/branch_protections"),
+        Some(rule),
+    );
+    assert_eq!(status, 201, "{answer}");
 }
 
 fn violations(out: &Output) -> Vec<Value> {
@@ -1235,6 +1260,7 @@ fn remote_release051_12_writes_are_refused_on_the_default_branch_offline_detache
         &["ledger", "compact", "--json"][..],
         &["artifacts", "prune", "--json"][..],
         &["migrate-revert", "--json"][..],
+        &["ingest-records", "--watch", "--json"][..],
     ] {
         let out = product.canon(&product.work, args);
         assert_eq!(
@@ -2278,12 +2304,15 @@ fn remote_release051_21_disable_and_archive_refuse_a_stale_copy_open_records_an_
         text(&conflict)
     );
     assert!(text(&conflict).contains("open-work"), "{}", text(&conflict));
+    // a records branch is deleted by an administrator who lifts the rule and restores it (F5 of `canon-0-62-remote-any-worktree`)
+    let rule = lift_records_rule(&product.remote);
     let (status, _) = product.remote.admin(
         "DELETE",
         &format!("/repos/{OWNER}/widget/branches/open-work"),
         None,
     );
     assert_eq!(status, 204);
+    restore_records_rule(&product.remote, &rule);
 
     let synced = product.canon(&product.work, &["remote", "sync", "--json"]);
     assert!(synced.status.success(), "{}", text(&synced));
@@ -2368,5 +2397,95 @@ fn remote_release051_21_disable_and_archive_refuse_a_stale_copy_open_records_an_
         "REPOSITORY_NOT_FOUND",
         "{}",
         text(&missing)
+    );
+}
+
+/// `remote.ci-jwt.07`: a token exchanged for a caller's own JWT, stored with `remote login`, runs a records write, and
+/// with the land value a land.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_07_a_stored_token_runs_a_records_write_and_with_the_land_value_a_land() {
+    let (mut product, _) = Product::in_remote_mode();
+    let key = remote_env::SigningKey::es256("es-1");
+    let issuer = remote_env::Issuer::start(&[&key]);
+    product.remote.set_ci(&[
+        "{kind: github-actions}".to_string(),
+        remote_env::jwt_entry(remote_env::ISSUER, &issuer.jwks_url(), "ES256"),
+    ]);
+    // a caller's own settings directory holding nothing but the token `remote login` stores
+    let caller = |name: &str, purpose: &str, account: &str| -> Vec<(String, String)> {
+        let mut claims = remote_env::claims(OWNER);
+        claims["purpose"] = json!(purpose);
+        let bearer = format!("Bearer {}", key.sign(&claims));
+        let (status, answer) = product.remote.call(
+            "POST",
+            "/tokens",
+            &[("Authorization", &bearer)],
+            Some(&json!({"repository": "acme:widget"})),
+        );
+        assert_eq!(status, 201, "{answer}");
+        assert_eq!(answer["data"]["account"], account, "{answer}");
+        let env = vec![(
+            "XDG_CONFIG_HOME".to_string(),
+            product.home.path().join(name).display().to_string(),
+        )];
+        let stored = product.canon_in(
+            &product.work,
+            &[
+                "remote",
+                "login",
+                "--url",
+                &product.remote.server_url,
+                "--token-stdin",
+                "--json",
+            ],
+            &env,
+            answer["data"]["token"].as_str(),
+        );
+        assert!(stored.status.success(), "{}", text(&stored));
+        env
+    };
+
+    let work = caller("unit-config", "work", CI_ACCOUNT);
+    product.git(&product.work, &["checkout", "-q", "-b", "unit", "main"]);
+    product.product_change("unit.txt", "work of the unit");
+    let written = product.canon_in(
+        &product.work,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "cart.add.02",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test unit",
+            "--role",
+            "implementer",
+            "--json",
+        ],
+        &work,
+        None,
+    );
+    assert!(written.status.success(), "{}", text(&written));
+    product.git(&product.work, &["checkout", "-q", "main"]);
+    let merged = product.merge("unit");
+
+    let lander = caller("merge-config", "merge", LAND_ACCOUNT);
+    let ci = product.ci_clone("merge-unit", &merged);
+    let landed = product.canon_in(
+        &ci,
+        &["remote", "land", "--branch", "unit", "--json"],
+        &lander,
+        None,
+    );
+    assert!(landed.status.success(), "{}", text(&landed));
+    assert_eq!(
+        envelope(&landed)["data"]["shape"],
+        "merge",
+        "{}",
+        text(&landed)
     );
 }

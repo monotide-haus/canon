@@ -224,6 +224,11 @@ pub struct Violation {
     /// A reader groups on it and never reads it back out of `detail`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Whether the violation says that a process step is missing from a true record: the only kind advisory mode (0.62)
+    /// turns into a warning. `false` unless the site that found it says so with [`Violation::process`], so a new check
+    /// blocks until someone decides otherwise.
+    #[serde(skip)]
+    process: bool,
 }
 
 impl Violation {
@@ -233,6 +238,7 @@ impl Violation {
             subject: subject.into(),
             detail: detail.into(),
             reason: None,
+            process: false,
         }
     }
 
@@ -240,6 +246,18 @@ impl Violation {
     pub fn with_reason(mut self, reason: impl Into<String>) -> Self {
         self.reason = Some(reason.into());
         self
+    }
+
+    /// The violation marked as a missing process step. Never for a record that is false or unreadable (integrity), nor
+    /// for one whose writer had no right to it (authority).
+    pub fn process(mut self) -> Self {
+        self.process = true;
+        self
+    }
+
+    /// Whether advisory mode may turn the violation into a warning.
+    pub fn is_process(&self) -> bool {
+        self.process
     }
 
     /// The grep-stable wire line: `"{class} {subject} — {detail}"`
@@ -262,6 +280,16 @@ impl Violation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// gate.advisory.08: a check that does not say otherwise blocks, whatever its class.
+    #[test]
+    fn gate_advisory_08_a_new_violation_of_every_class_is_not_process() {
+        for class in FailureClass::ALL {
+            let violation = Violation::new(class, "s", "d").with_reason("r");
+            assert!(!violation.is_process(), "{}", class.as_str());
+            assert!(violation.process().is_process());
+        }
+    }
 
     /// `FAILURE_CLASSES` stability test (acceptance criterion): the
     /// eleven wire strings are exactly [`FailureClass::ALL`]'s

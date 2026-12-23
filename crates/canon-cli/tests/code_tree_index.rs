@@ -94,10 +94,17 @@ fn repo() -> TempDir {
     dir
 }
 
-/// What canon computed before it read the repository's index: `HEAD` in an empty index, `git add -A`, less what is not code
-/// (`*.md`, `docs/`, `.canon/`). Its objects go to a directory of its own. Split indexes are off: with them these steps put
-/// a shared index into `.git` and may expire the repository's.
+/// [`plain_without`] what is not code by default: `*.md`, `docs/`, `.canon/`.
 fn plain_git(repo: &Path) -> Result<String, String> {
+    plain_without(repo, |path| {
+        path.ends_with(".md") || path.starts_with("docs/") || path.starts_with(".canon/")
+    })
+}
+
+/// What canon computed before it read the repository's index: `HEAD` in an empty index, `git add -A`, less the paths
+/// `not_code` names. Its objects go to a directory of its own. Split indexes are off: with them these steps put
+/// a shared index into `.git` and may expire the repository's.
+fn plain_without(repo: &Path, not_code: impl Fn(&str) -> bool) -> Result<String, String> {
     let tmp = TempDir::new().unwrap();
     let index = tmp.path().join("index");
     let objects = tmp.path().join("objects");
@@ -127,7 +134,7 @@ fn plain_git(repo: &Path) -> Result<String, String> {
     let listing = call(&["ls-files", "-z"])?;
     for path in listing.split(|&b| b == 0).filter(|p| !p.is_empty()) {
         let path = std::str::from_utf8(path).unwrap();
-        if path.ends_with(".md") || path.starts_with("docs/") || path.starts_with(".canon/") {
+        if not_code(path) {
             call(&["update-index", "--force-remove", "--", path])?;
         }
     }
@@ -906,4 +913,146 @@ fn names_with_spaces_quotes_and_line_breaks() {
     as_committed(r);
     write(r, "in/tab\tname.rs", "changed\n");
     differs(r);
+}
+
+/// `canon.yaml`'s `code.exclude`, as a whole file.
+fn excluding(globs: &str) -> String {
+    format!("code:\n  exclude: [{globs}]\n")
+}
+
+/// Records are not looked at, whatever happened to them, and the answer is still the one that reads every file.
+#[test]
+fn records_that_changed_went_or_came() {
+    let dir = repo();
+    let r = dir.path();
+    for name in [".canon/a.json", ".canon/b.json", "docs/g.txt", "notes.md"] {
+        write(r, name, format!("{name}\n"));
+    }
+    commit_all(r, "records");
+    settle(r);
+    git(r, &["update-index", "--assume-unchanged", ".canon/a.json"]);
+    write(r, ".canon/a.json", "changed\n");
+    std::fs::remove_file(r.join(".canon/b.json")).unwrap();
+    write(r, ".canon/c.json", "new\n");
+    write(r, "docs/g.txt", "changed\n");
+    write(r, "notes.md", "changed\n");
+    as_committed(r);
+    write(r, "in/a.rs", "changed\n");
+    differs(r);
+}
+
+/// A directory that was not code and is now a code file or a link: its entries are still in the index when git adds it.
+#[test]
+fn an_excluded_directory_that_became_code() {
+    let dir = repo();
+    let r = dir.path();
+    write(r, "docs/g.txt", "g\n");
+    commit_all(r, "docs");
+    settle(r);
+    std::fs::remove_dir_all(r.join("docs")).unwrap();
+    write(r, "docs", "a code file now\n");
+    differs(r);
+    #[cfg(unix)]
+    {
+        std::fs::remove_file(r.join("docs")).unwrap();
+        std::os::unix::fs::symlink("in", r.join("docs")).unwrap();
+        differs(r);
+    }
+}
+
+/// Excluded paths and record folders set in `canon.yaml`, for a repository at the top of the git work tree and for one in a
+/// folder of it.
+#[test]
+fn configured_excludes_and_spec_roots() {
+    let config = format!(
+        "specs:\n  roots:\n    - id: a\n      root: specs\n{}",
+        excluding("\"gen/**\", \"*.log\"")
+    );
+    let not_code = |path: &str| {
+        path.starts_with(".canon/")
+            || path.starts_with("specs/")
+            || path.starts_with("gen/")
+            || path.ends_with(".log")
+    };
+    for below in ["", "in"] {
+        let dir = repo();
+        let r = dir.path();
+        let at = r.join(below);
+        write(&at, "canon.yaml", &config);
+        let others = [".canon/r.json", "specs/s.feature", "gen/g.rs", "x.log"];
+        for name in others {
+            write(&at, name, format!("{name}\n"));
+        }
+        commit_all(r, "configured");
+        settle(r);
+        for name in others {
+            write(&at, name, "changed\n");
+        }
+        write(&at, "gen/new.rs", "new\n");
+        let committed = code_tree(&at, Some("HEAD")).unwrap().tree;
+        let now = code_tree(&at, None).unwrap().tree;
+        assert_eq!(now, plain_without(&at, not_code).unwrap(), "{below:?}");
+        assert_eq!(now, committed, "{below:?}: no code changed");
+        write(&at, "src/new.rs", "new\n");
+        let now = code_tree(&at, None).unwrap().tree;
+        assert_eq!(now, plain_without(&at, not_code).unwrap(), "{below:?}");
+        assert_ne!(now, committed, "{below:?}");
+    }
+}
+
+/// An ignore file that rules code, excluded from the id and not on disk: git reads one marked skip-worktree from the
+/// index, so it may not be marked for being excluded.
+#[test]
+fn an_excluded_ignore_file_that_is_not_on_disk() {
+    for skipped in [true, false] {
+        let dir = repo();
+        let r = dir.path();
+        write(r, "canon.yaml", excluding("\".gitignore\""));
+        write(r, "in/.gitignore", "*.tmp\n");
+        commit_all(r, "ignore");
+        settle(r);
+        if skipped {
+            git(r, &["update-index", "--skip-worktree", "in/.gitignore"]);
+        }
+        std::fs::remove_file(r.join("in/.gitignore")).unwrap();
+        write(r, "in/x.tmp", "untracked\n");
+        let now = code_tree(r, None).unwrap().tree;
+        let not_code = |path: &str| path.ends_with(".gitignore");
+        assert_eq!(now, plain_without(r, not_code).unwrap(), "{skipped}");
+    }
+}
+
+/// An attributes file that is not on disk is read from the index until `git add` drops its entry, so a changed record that
+/// git reads before that one decides what the rules convert. Excluded from the id or not, the answer is plain git's.
+#[test]
+fn a_gone_attributes_file_and_a_changed_record() {
+    for (globs, excluded) in [("\"*.md\"", false), ("\"*.md\", \".gitattributes\"", true)] {
+        for skipped in [true, false] {
+            let dir = repo();
+            let r = dir.path();
+            git(r, &["config", "filter.up.clean", "tr a-z A-Z"]);
+            write(r, "canon.yaml", excluding(globs));
+            write(r, ".canon/r.json", "one\n");
+            write(r, ".gitattributes", "in/*.rs filter=up\n");
+            commit_all(r, "attributes");
+            settle(r);
+            if skipped {
+                git(r, &["update-index", "--skip-worktree", ".gitattributes"]);
+            }
+            std::fs::remove_file(r.join(".gitattributes")).unwrap();
+            write(r, ".canon/r.json", "two\n");
+            write(r, "in/a.rs", "changed\n");
+            let not_code = |path: &str| {
+                path.ends_with(".md")
+                    || path.starts_with(".canon/")
+                    || (excluded && path.ends_with(".gitattributes"))
+            };
+            let now = code_tree(r, None).unwrap().tree;
+            assert_eq!(
+                now,
+                plain_without(r, not_code).unwrap(),
+                "excluded {excluded}, skipped {skipped}"
+            );
+        }
+    }
 }

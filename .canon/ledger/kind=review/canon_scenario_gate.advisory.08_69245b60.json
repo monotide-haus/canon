@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0620c",
+    "role": "reviewer",
+    "session_id": "01a2a186-3aca-7333-a1a5-4d5c257fe689"
+  },
+  "at": "2026-12-23T07:18:17.956105454Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:c23a76cc6c060001422568fed72a115dd6b0581f071a9b82cea80851631dd069",
+  "kind": "review",
+  "pin": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:failure_class::tests::gate_advisory_08_a_new_violation_of_every_class_is_not_process"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e71bacbbec6cc4b87b7a3cbbbf71f991116e231bdec33ef31ec0580712b63ee9",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-62-advisory-mode/brief.md"
+  },
+  "review_id": "01MAGW7QK7P4NXJEBNA08GHFT9",
+  "reviewer": "signer0620c",
+  "scenario_id": "gate.advisory.08",
+  "schema": 3,
+  "worktree_dirty": false
+}

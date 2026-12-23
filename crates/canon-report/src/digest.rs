@@ -133,13 +133,15 @@ const fn digest_side(kind: RecordKind) -> DigestSide {
         // narrative's issue counts are derived from — a snapshot whose
         // digest ignored it would claim to describe a corpus it could
         // not distinguish. `WorkflowEvent` (0.58) records a step done, skipped, judged or verified: progress over
-        // the corpus, committed beside the evidence it names.
+        // the corpus, committed beside the evidence it names. `FindingSettlement` (0.62) settles a finding's lost
+        // reference and is committed beside it.
         RecordKind::Evidence
         | RecordKind::Review
         | RecordKind::Divergence
         | RecordKind::Finding
         | RecordKind::WorkflowEvent
-        | RecordKind::PreservationEvent => DigestSide::Ledger,
+        | RecordKind::PreservationEvent
+        | RecordKind::FindingSettlement => DigestSide::Ledger,
         // tier this module reads. Not something a `git diff` shows a
         // reviewer, which is the module doc's own membership test.
         RecordKind::Run => DigestSide::Neither,
@@ -486,6 +488,7 @@ mod tests {
                 RecordKind::Finding,
                 RecordKind::WorkflowEvent,
                 RecordKind::PreservationEvent,
+                RecordKind::FindingSettlement,
             ]
         );
         assert_eq!(

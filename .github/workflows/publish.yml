@@ -31,7 +31,7 @@ run-name: "release ${{ github.ref_name }}${{ github.event_name == 'workflow_disp
 # (OIDC), the provenance signature, a version already on npm.
 #
 # This workflow compiles nothing: build-native.yml is the one place the release binaries are built, and `fetch-build`
-# takes them from its run of the tree this run checked out (a pull request's run, or one started by hand). With no such
+# takes them from its run of the code this run checked out (a release pull request's run, or one started by hand). With no such
 # run, `fetch-build` fails with a verdict and the command to run, nothing is published, and the jobs after it are
 # skipped: `gh workflow run build-native.yml --ref <branch or tag>`, and when it has finished
 # `gh run rerun <this run> --failed`. Do not retag. The rerun fetches again and the jobs after it
@@ -50,9 +50,11 @@ run-name: "release ${{ github.ref_name }}${{ github.event_name == 'workflow_disp
 # and lands on `latest`. scripts/check-release-workflow-safety.py
 # fails the workflow if any publish step lacks that split.
 #
-# The canon server image and the canon-remote chart (`image`, `chart`) go out before the npm packages, from the same
+# The canon server image and the canon-remote chart (`image`, `chart`) go out beside the npm packages, from the same
 # run: the image holds the two canon-server binaries of the build-native run `fetch-build` verified, and a dry run
 # builds and packages both and pushes nothing. Each job's summary names what it pushed, the image by its digest.
+# Nothing on npm depends on them, so `publish` does not wait for them; their registry calls run again on a passing fault of
+# the registry (scripts/retry-transient.sh), and `gh run rerun <this run> --failed` repeats a job that still failed.
 #
 # What is published is exactly what was smoked: `package` runs `npm pack` once
 # for every package, `smoke-install` installs those tarballs, and `publish`
@@ -138,17 +140,18 @@ jobs:
           fi
 
   # Nothing here compiles. The binaries, the man pages and the manifest come from ONE run of build-native.yml: the run
-  # that built the tree this run checked out (`scripts/release-build.py find`, by the artifact `build-manifest-<tree>`).
-  # A pull request's run builds its merge ref and the merge commit cannot be read after the merge, so the tree is the
-  # key and the manifest, attested by build-native.yml, is the proof (`verify`). A tree with no such run is refused
-  # (`no_run`, `in_progress`, `tree_mismatch`, `expired`, ...), the job fails and nothing is published; its log says
+  # that built the code this run checked out (`scripts/release-build.py find`, by the artifact `build-manifest-<build key>`).
+  # The key is the content of every file a binary can be made from (scripts/ci_reuse.py), computed here, again from the commit the
+  # run names, and compared with the manifest, attested by build-native.yml (`verify`). Code with no such run is refused
+  # (`no_run`, `in_progress`, `key_mismatch`, `expired`, ...), the job fails and nothing is published; its log says
   # which command to run. The files are checked against their checksums, each target's floor is read
   # from its binary, and only then are they uploaded again, under the names the jobs below download.
   fetch-build:
     name: Fetch the binaries of the build-native run
     needs: read-version
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # Up to 25 minutes of it waiting for a suite, and up to 25 for a build, of this code that is still going: they started together.
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
@@ -159,12 +162,14 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Verify ATIP L2 passed on main for this tree
+      # The whole suite for this code, and the gate and records for exactly this tree: test.yml's two results. A tag pushed right after
+      # the merge waits here for the suite of the release branch.
+      - name: Verify the full suite passed for this code and this tree
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/check-atip-l2-gate.py --repo "$GITHUB_REPOSITORY"
+        run: python3 scripts/check-test-gate.py publish --repo "$GITHUB_REPOSITORY"
 
-      - name: Find the build-native run that built this tree
+      - name: Find the build-native run that built this code
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
@@ -236,7 +241,7 @@ jobs:
       - name: Download the build manifest
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: build-manifest-${{ steps.find.outputs.tree }}
+          name: build-manifest-${{ steps.find.outputs.key }}
           path: build/manifest
           run-id: ${{ steps.find.outputs.run_id }}
           github-token: ${{ github.token }}
@@ -246,8 +251,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.find.outputs.run_id }}
-          TREE: ${{ steps.find.outputs.tree }}
-        run: python3 scripts/release-build.py verify --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" --tree "$TREE" --dir build
+          KEY: ${{ steps.find.outputs.key }}
+        run: python3 scripts/release-build.py verify --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" --key "$KEY" --dir build
 
       # The floor each binary promises, read from the file just downloaded: Linux static with jemalloc, macOS minos
       # 15.0, Windows with no VC runtime DLL. The aarch64 musl row's page size is read by running the binary, which
@@ -599,7 +604,7 @@ jobs:
           for arch in amd64 arm64; do (cd "image/bin/$arch" && sha256sum -c canon-server.sha256); done
           chmod +x image/bin/*/canon-server
           build=(docker buildx build --file deploy/image/Dockerfile --target release --build-arg "VERSION=$VERSION" --build-arg "REVISION=$REVISION")
-          "${build[@]}" --platform linux/amd64 --load --tag canon-server:smoke image
+          scripts/retry-transient.sh "${build[@]}" --platform linux/amd64 --load --tag canon-server:smoke image
           docker run --rm canon-server:smoke --version
           docker run --rm --entrypoint git canon-server:smoke --version
           test "$(docker run --rm --entrypoint id canon-server:smoke -u)" = 1000
@@ -607,12 +612,13 @@ jobs:
           names="$VERSION"
           if [[ "$VERSION" != *-* ]]; then tags+=(--tag "$IMAGE:latest"); names="$names, latest"; fi
           if [ "$DRY_RUN" = "true" ]; then
-            "${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" image
+            scripts/retry-transient.sh "${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" image
             echo "+ $IMAGE:$VERSION (dry-run): built for linux/amd64 and linux/arm64, nothing pushed"
             echo "canon-server image: \`$IMAGE:$VERSION\` (dry-run): built for linux/amd64 and linux/arm64, nothing pushed." >> "$GITHUB_STEP_SUMMARY"
           else
-            printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
-            "${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" --push --metadata-file image-metadata.json image
+            # shellcheck disable=SC2016 # the inner shell reads the token from its environment
+            scripts/retry-transient.sh bash -o pipefail -c 'printf "%s\n" "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin'
+            scripts/retry-transient.sh "${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" --push --metadata-file image-metadata.json image
             DIGEST=$(jq -r '."containerimage.digest"' image-metadata.json)
             [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the push named no digest: $DIGEST" >&2; exit 1; }
             echo "+ $IMAGE:$VERSION@$DIGEST"
@@ -660,7 +666,7 @@ jobs:
             grep -qxF "$line" "$CHART/Chart.yaml" || { echo "::error::$CHART/Chart.yaml does not say $line" >&2; exit 1; }
           done
           grep -qxF "    tag: \"$VERSION\"" "$CHART/values.yaml" || { echo "::error::$CHART/values.yaml does not run the image tag $VERSION" >&2; exit 1; }
-          helm dependency build "$CHART"
+          scripts/retry-transient.sh helm dependency build "$CHART"
           helm lint "$CHART"
           helm package "$CHART" --destination chart-package
           PACKAGE="chart-package/canon-remote-$VERSION.tgz"
@@ -669,15 +675,16 @@ jobs:
             echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run): packaged $PACKAGE, nothing pushed"
             echo "canon-remote chart: \`$REPOSITORY/canon-remote:$VERSION\` (dry-run): packaged, nothing pushed." >> "$GITHUB_STEP_SUMMARY"
           else
-            printf '%s\n' "$GH_TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
-            helm push "$PACKAGE" "$REPOSITORY" 2>&1 | tee helm-push.log
-            DIGEST=$(sed -n 's/^Digest: //p' helm-push.log)
+            # shellcheck disable=SC2016 # the inner shell reads the token from its environment
+            scripts/retry-transient.sh bash -o pipefail -c 'printf "%s\n" "$GH_TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin'
+            scripts/retry-transient.sh helm push "$PACKAGE" "$REPOSITORY" | tee helm-push.log
+            DIGEST=$(sed -n 's/^Digest: //p' helm-push.log | tail -n 1)
             echo "canon-remote chart: \`$REPOSITORY/canon-remote:$VERSION\` (digest \`$DIGEST\`)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   publish:
     name: Publish npm packages
-    needs: [read-version, package, smoke-binary, smoke-install, image, chart]
+    needs: [read-version, package, smoke-binary, smoke-install]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

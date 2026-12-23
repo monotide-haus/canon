@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "PinPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:08:23.325677016Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-design-ref-pin",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:ff07559b29980a1e99b82f91a914d26a10dda8af2461764832bbc9e7ccfde817",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- The remote is `origin`. Its default branch is the one the clone records, as last fetched; canon contacts no server.",
+    "prefix": "mit holding what it cites.**==\n\n",
+    "suffix": "\n- The file matches `paths` and "
+  },
+  "file_ref": ".canon/changes/canon-0-62-design-ref-pin/brief.md:48",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF18YGDDSJAN3ZYVW365A6B",
+  "reviewed_sha": "c6f4ec36e090fa237d6da088cd18f9038831cdaf",
+  "reviewer": "PinPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F2/F4: partial (blobless) clones are not covered. The cited version of a changed design file is not in the clone: with lazy fetch off, `git cat-file -e <commit>:<path>` exits 1 although ls-tree lists the path; with lazy fetch on (canon's git calls allow it unless no_lazy_fetch is set) canon contacts the server, against `canon contacts no server`. An implementer either breaks that sentence or tells the author the file is absent at a commit that holds it, when anchor is on. Smallest fix: one F4 row: the version is not in this partial clone, run `git cat-file -p <commit>:<path>` to fetch it (or state that canon may fetch a missing object).",
+  "worktree_dirty": false
+}

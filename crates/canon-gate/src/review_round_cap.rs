@@ -380,7 +380,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                     limit.round,
                     stage.as_str(),
                 ),
-            ));
+            ).process());
         }
     }
     out

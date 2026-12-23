@@ -337,9 +337,10 @@ pub fn drive_domain(doc: &Value, argument: &Value) -> Vec<String> {
     };
     let row = canon_cli::arg_rules::domain_for(path, name, argument["valueName"].as_str());
     let code = "INPUT_INVALID";
-    let provision = provisioned(path);
+    // The story's example as it is written, with no repo provisioned for it: every call below runs in an empty directory.
+    let example = harness::story_argv_of(harness::leaf(path));
     let rules = constraints(doc);
-    let Ok(parsed) = rule_support::search::parse_call(doc, &provision.example) else {
+    let Ok(parsed) = rule_support::search::parse_call(doc, &example) else {
         return vec![format!("`{path}`: the example does not parse")];
     };
     let base = rule_support::assignment_of(&parsed);
@@ -352,13 +353,11 @@ pub fn drive_domain(doc: &Value, argument: &Value) -> Vec<String> {
         );
         let mut assignment = base.clone();
         assignment.insert(name.to_string(), vec![value]);
-        if let Err(problem) =
-            rule_support::repair(doc, &provision.example, &rules, &mut assignment, name)
-        {
+        if let Err(problem) = rule_support::repair(doc, &example, &rules, &mut assignment, name) {
             problems.push(format!("{tag}: {problem}"));
             continue;
         }
-        let words = words_of(doc, &provision.example, &assignment);
+        let words = words_of(doc, &example, &assignment);
         if code == "INPUT_INVALID" {
             // clap's value parser first, in process; a value it accepts is then asked of the binary (a handler's own USAGE).
             match (inside, rule_support::clap_refusal(&words)) {
@@ -416,11 +415,14 @@ pub fn drive_domain(doc: &Value, argument: &Value) -> Vec<String> {
     problems
 }
 
-/// Every domain of every command (or of the commands `only` names).
-pub fn drive_all_domains(only: &[&str]) -> Vec<String> {
-    let jobs: Vec<(&'static Value, &'static Value)> = docs()
+/// An argument with a domain, in the document of its command.
+type DomainJob = (&'static Value, &'static Value);
+
+/// Every domain of every command (or of the commands `ARG_RULES_COMMANDS` names), in document order.
+fn domain_jobs() -> Vec<DomainJob> {
+    docs()
         .into_iter()
-        .filter(|doc| selected(doc, only))
+        .filter(|doc| selected(doc, &[]))
         .flat_map(|doc| {
             doc["options"]
                 .as_array()
@@ -430,20 +432,89 @@ pub fn drive_all_domains(only: &[&str]) -> Vec<String> {
                 .filter(|argument| argument.get("domain").is_some())
                 .map(move |argument| (doc, argument))
         })
-        .collect();
-    in_parallel(&jobs, |(doc, argument)| drive_domain(doc, argument))
+        .collect()
 }
 
-/// atip.constraints.05: every domain a command document lists is true of the parser at its boundaries.
-#[test]
-fn atip_constraints_05_every_declared_domain_agrees_with_the_parser_just_inside_and_outside() {
-    let problems = drive_all_domains(&[]);
+/// How many tests share the sweep of the domains, so that none of them is long.
+const DOMAIN_PARTS: usize = 8;
+
+/// The jobs of one part: every [`DOMAIN_PARTS`]th from `part`, so that the arguments of one command spread over the parts.
+fn domain_part(part: usize) -> Vec<DomainJob> {
+    domain_jobs()
+        .into_iter()
+        .skip(part)
+        .step_by(DOMAIN_PARTS)
+        .collect()
+}
+
+/// atip.constraints.05: every domain a command document lists is true of the parser at its boundaries, for one part of them.
+fn domain_part_agrees(part: usize) {
+    let problems = in_parallel(&domain_part(part), |(doc, argument)| {
+        drive_domain(doc, argument)
+    });
     assert!(
         problems.is_empty(),
         "{} problems:\n{}",
         problems.len(),
         problems.join("\n")
     );
+}
+
+macro_rules! domain_parts {
+    ($($name:ident = $part:literal),* $(,)?) => {
+        $(
+            #[test]
+            fn $name() {
+                domain_part_agrees($part);
+            }
+        )*
+        /// The parts that have a test.
+        const DOMAIN_PARTS_TESTED: &[usize] = &[$($part),*];
+    };
+}
+
+domain_parts!(
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_1_of_8 = 0,
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_2_of_8 = 1,
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_3_of_8 = 2,
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_4_of_8 = 3,
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_5_of_8 = 4,
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_6_of_8 = 5,
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_7_of_8 = 6,
+    atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_8_of_8 = 7,
+);
+
+/// atip.constraints.05: the tests of the parts take every declared domain, each once: every part has its test, and the parts
+/// together are the whole list, which holds each command that declares a domain.
+#[test]
+fn atip_constraints_05_the_parts_cover_every_declared_domain() {
+    assert_eq!(DOMAIN_PARTS_TESTED, (0..DOMAIN_PARTS).collect::<Vec<_>>());
+    let named = |jobs: Vec<DomainJob>| -> Vec<(String, String)> {
+        jobs.into_iter()
+            .map(|(doc, argument)| (doc["command"].to_string(), argument["name"].to_string()))
+            .collect()
+    };
+    let mut all = named(domain_jobs());
+    let mut taken: Vec<(String, String)> = DOMAIN_PARTS_TESTED
+        .iter()
+        .flat_map(|part| named(domain_part(*part)))
+        .collect();
+    all.sort();
+    taken.sort();
+    assert!(!all.is_empty(), "no command declares a domain");
+    assert_eq!(taken, all);
+    let cases: usize = domain_jobs()
+        .into_iter()
+        .map(|(doc, argument)| {
+            let row = canon_cli::arg_rules::domain_for(
+                doc["command"].as_str().unwrap_or_default(),
+                argument["name"].as_str().unwrap_or_default(),
+                argument["valueName"].as_str(),
+            );
+            boundaries(&argument["domain"], row).len()
+        })
+        .sum();
+    println!("{} domains, {cases} cases, {DOMAIN_PARTS} parts", all.len());
 }
 
 // ---------------------------------------------------------------------------------------------- validators

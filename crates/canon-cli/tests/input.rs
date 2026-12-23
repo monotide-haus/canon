@@ -447,7 +447,10 @@ fn every_writing_leaf_takes_input_and_batch_where_a_batch_is_accepted() {
         let destructive = detail["effect"] == "destructive";
         // `dashboard` serves until stopped; a `remote` leaf (0.51) is one exchange with the canon server and git, which no
         // batch of records shares.
-        let single = leaf == "dashboard" || leaf.starts_with("remote.");
+        // `findings settle` and `workflows retire` (0.62) commit the one plan their preview showed.
+        let single = leaf == "dashboard"
+            || leaf.starts_with("remote.")
+            || ["findings.settle", "workflows.retire"].contains(&leaf);
         assert_eq!(input["batch"] == true, !(destructive || single), "{leaf}");
         assert_eq!(
             batch.len(),

@@ -22,6 +22,7 @@ Options:
       --promote                    Promote the record this run staged, in the same run; records others staged stay staged (the default under canon.yaml `write: { promote: auto }`)
       --no-promote                 Keep this write staged even under canon.yaml `write: { promote: auto }`
       --repo <DIR>                 The repo to act on (default: the nearest ancestor directory holding a canon.yaml)
+      --branch <REF>               In remote mode, the product branch whose records branch takes the record (default: the checked-out branch when it fits, else the only branch that has the change's unmerged records and, for a verdict on code, the judged commit)
   -h, --help                       Print help
   -V, --version                    Print version
 

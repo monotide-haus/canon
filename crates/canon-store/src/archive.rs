@@ -51,7 +51,7 @@ use canon_model::envelope::RecordKind;
 use canon_model::{EvidenceRecord, RawRecord, ScenarioId, TrustLifecycle};
 use serde_json::Value;
 
-use crate::git_tier::GitTier;
+use crate::git_tier::{name_key, GitTier, RecordNames, SharedRead};
 use crate::partition::{content_digest, resolve_partition};
 use crate::tier::{raw_record_at, raw_record_schema, StoreError};
 
@@ -94,7 +94,7 @@ pub fn archive_root_of(ledger_root: &Path) -> Option<PathBuf> {
 
 /// The order a group's winner is picked by: the first rung compared
 /// first. `(at, schema, 0, digest)` for the `fold_latest_by_key` order,
-/// `(run_seq, round, 0, "")` for the divergence fold.
+/// `(run_seq, round, at, "")` for the divergence fold.
 type Rank = (i128, i128, i128, String);
 
 /// What [`classify`] decides about one record.
@@ -215,10 +215,10 @@ fn classify_divergence(raw: &RawRecord) -> Judged {
         return unjudged();
     };
     let (run_seq, round) = (i128::from(run_seq), i128::from(round));
-    // The fold winner per `(project, scenario)`: `(run_seq, round)`.
+    // The fold winner per `(project, scenario)`: `(run_seq, round)`, the newer record of a tie (#312).
     let mut groups = vec![(
         format!("div|{project}|{scenario}"),
-        (run_seq, round, 0, String::new()),
+        (run_seq, round, nanos(raw), String::new()),
     )];
     // `canon_gate::acceptance::held` reads the latest ACCEPTED divergence
     // by `(at, run_seq, round)`, which a later non-accepted one does not
@@ -242,7 +242,7 @@ fn classify_divergence(raw: &RawRecord) -> Judged {
     ) {
         groups.push((
             format!("div-seq|{project}|{role}|{}", scenario_id.surface_key()),
-            (run_seq, 0, 0, String::new()),
+            (run_seq, nanos(raw), 0, String::new()),
         ));
     }
     Judged {
@@ -443,31 +443,45 @@ impl GitTier {
     }
 
     /// Every version of `kind`: the ledger's records, then the archive's.
-    /// The one history read (`canon query --history`, the rules that
-    /// name history). Violations from both sides are returned.
+    /// The one read of a kind's whole history (`canon query --history`,
+    /// the rules that name history). Violations from both sides are
+    /// returned. A write of one record reads [`Self::read_versions`]
+    /// instead.
     pub fn read_history(
         &self,
         kind: RecordKind,
     ) -> Result<crate::tier::TierReadResult, StoreError> {
-        self.read_history_shared(kind)
-            .map(crate::git_tier::SharedRead::into_owned)
-    }
-
-    /// [`Self::read_history`] with the records shared with the per-process
-    /// file cache rather than copied: for a reader that only borrows each
-    /// body (`T::deserialize(&raw.0)`), as promotion's committed-history
-    /// index does.
-    pub fn read_history_shared(
-        &self,
-        kind: RecordKind,
-    ) -> Result<crate::git_tier::SharedRead, StoreError> {
-        use crate::tier::TierQuery;
-        let mut read = self.read_shared(&TierQuery::kind(kind))?;
+        let query = crate::tier::TierQuery::kind(kind);
+        let mut read = self.read_shared(&query)?;
         if let Some(archive) = self.archive_tier() {
-            let archived = archive.read_shared(&TierQuery::kind(kind))?;
+            let archived = archive.read_shared(&query)?;
             read.records.extend(archived.records);
             read.violations.extend(archived.violations);
         }
+        Ok(read.into_owned())
+    }
+
+    /// The record file names of `kind` in the archive beside this ledger
+    /// ([`GitTier::record_names`]); empty without one.
+    pub fn archive_names(&self, kind: RecordKind) -> Result<RecordNames, StoreError> {
+        match self.archive_tier() {
+            Some(archive) => archive.record_names(kind),
+            None => Ok(RecordNames::none(kind)),
+        }
+    }
+
+    /// The versions of the records whose name key `wanted` accepts, the
+    /// ledger's and then the archive's: [`Self::read_history`] of those
+    /// records alone, opening no other record's file (#374).
+    pub fn read_versions(
+        &self,
+        kind: RecordKind,
+        wanted: impl Fn(&str) -> bool,
+    ) -> Result<SharedRead, StoreError> {
+        let mut read = self.record_names(kind)?.read(&wanted)?;
+        let archived = self.archive_names(kind)?.read(&wanted)?;
+        read.records.extend(archived.records);
+        read.violations.extend(archived.violations);
         Ok(read)
     }
 
@@ -587,7 +601,7 @@ fn scope_of(kind: RecordKind, raw: &RawRecord) -> Option<Scope> {
             let key = name.key;
             Some((
                 dir,
-                Box::new(move |file| stem_key(file) == Some(key.as_str())),
+                Box::new(move |file| name_key(file) == Some(key.as_str())),
             ))
         }
         RecordKind::Divergence => {
@@ -611,13 +625,6 @@ fn scope_of(kind: RecordKind, raw: &RawRecord) -> Option<Scope> {
         // calls `archive_after_write` once, after the last record.
         _ => None,
     }
-}
-
-/// The key part of a record file name `<key>_<digest8>.json`: the
-/// components of its typed name, never the digest (R10: a record's own
-/// digest comes from its body).
-fn stem_key(name: &str) -> Option<&str> {
-    canon_model::layout::split_stem(name.strip_suffix(".json")?).map(|(key, _)| key)
 }
 
 /// Move `<from>/<relative>` to `<to>/<relative>`. `Ok(false)` when

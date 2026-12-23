@@ -32,6 +32,7 @@ pub const SITES: &[Site] = &[
     site("search/mod.rs:run_trace:INPUT_INVALID#1", Kind::Domain { command: "trace", argument: "trace" }),
     site("validators.rs:as_validator:INPUT_INVALID#1", Kind::Other("normalizes the reason of a validator refusal; this branch does not make a new refusal")),
     site("validators.rs:as_validator:INPUT_INVALID#2", Kind::Other("finds the corresponding validator declaration to normalize a refusal")),
+    site("remote/choose.rs:of:INPUT_INVALID#1", Kind::Precondition("reads the remote settings: only a remote-mode run compares the branches the elements of a batch name")),
     site("remote/credentials.rs:server_url:INPUT_INVALID#1", Kind::Domain { command: "remote login", argument: "url" }),
     site("remote/land.rs:land:INPUT_INVALID#1", Kind::Precondition("reads the product repository: `--product-rev` names no commit of it")),
     site("remote/ops.rs:login:INPUT_INVALID#1", Kind::Precondition("reads stdin: it is a terminal")),

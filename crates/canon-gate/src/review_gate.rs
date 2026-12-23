@@ -103,7 +103,7 @@ use chrono::{DateTime, Utc};
 
 use canon_model::{
     ChangeId, CheckPin, Finding, FindingDisposition, FindingSeverity, PinnedSpec, RecordKind,
-    Review, Scenario, SpecDigest, StatusOverride, Subject, SubjectId, SubjectStatus,
+    Review, Scenario, StatusOverride, Subject, SubjectId, SubjectStatus,
 };
 
 use crate::context::{GateCheck, GateContext};
@@ -534,7 +534,7 @@ pub fn review_gap(
     let gap = |kind, detail: String| {
         Some(ReviewGap {
             kind,
-            violation: Violation::new(FailureClass::UnreviewedPromotion, subject, detail),
+            violation: Violation::new(FailureClass::UnreviewedPromotion, subject, detail).process(),
         })
     };
     let reviews = latest_reviews(ctx, scenario);
@@ -788,6 +788,7 @@ fn open_blocker_violation(finding: &Finding, subjects: &[&str]) -> Violation {
             finding.summary
         ),
     )
+    .process()
 }
 
 /// A blocker whose latest disposition is `fixed` (module doc).
@@ -830,6 +831,8 @@ pub struct BriefStep {
     pub text: String,
     /// Whether the planner takes it, before any reviewer can.
     pub planner: bool,
+    /// The violation's `reason`, for a wait a reader counts apart from the others.
+    pub reason: Option<&'static str>,
 }
 
 /// Judges a blocker closed `fixed` by the brief reviews of its change; `None`
@@ -1126,7 +1129,7 @@ fn fixed_blocker_violation(
             if fixed.is_scoped() { scoped_reverify_remedy(unmet) } else { reverify_remedy(ctx, unmet, distinct_projects(ctx) > 1) }
         ),
     };
-    Violation::new(
+    let violation = Violation::new(
         FailureClass::OpenBlocker,
         fixed.id(),
         format!(
@@ -1135,6 +1138,14 @@ fn fixed_blocker_violation(
             finding.change_id.as_str(),
         ),
     )
+    .process();
+    match waits {
+        Waits::BriefReview(BriefStep {
+            reason: Some(reason),
+            ..
+        }) => violation.with_reason(*reason),
+        _ => violation,
+    }
 }
 
 /// The change-level reviews of `change` that are a chore's sign-off: a plan review (0.46, `plan`) is the brief's, never a chore's.
@@ -1147,12 +1158,12 @@ fn chore_reviews<'a>(ctx: &'a GateContext, change: &ChangeId) -> Vec<&'a Review>
 
 /// Why a chore change has no qualifying change-level review (0.23 D5), or
 /// `None` when it has one. The reviews of `change` are folded to the latest
-/// per reviewer; one must be `signed`, pinned to the brief as it reads now
-/// (`brief`, [`PinnedSpec::Brief`]: an edit to the brief after the review
-/// stales it), and, with `distinct_actor`, by a reviewer and an actor that
-/// attested none of the evidence of `subject`'s scenarios, nor from one of
-/// its sessions. [`crate::freshness`] has no scenario to compare here, so
-/// the pin check is this one comparison.
+/// per reviewer; one must be `signed`, pin the brief ([`PinnedSpec::Brief`])
+/// in a way `current` accepts, and, with `distinct_actor`, be by a reviewer
+/// and an actor that attested none of the evidence of `subject`'s scenarios,
+/// nor from one of its sessions. Whether a brief pin still stands is the
+/// caller's judgement, since a pin of canon 0.61 may need the brief's history
+/// (0.62): `current` says why one no longer does.
 ///
 /// With `on_tree` (0.37), the code tree a chore's approval recorded and that is
 /// still the current one, the review must also have seen that code
@@ -1165,7 +1176,7 @@ pub fn change_review_gap(
     ctx: &GateContext,
     subject: &Subject,
     change: &ChangeId,
-    brief: &SpecDigest,
+    current: &dyn Fn(&Review) -> Result<(), String>,
     distinct_actor: bool,
     on_tree: Option<&str>,
 ) -> Option<String> {
@@ -1182,19 +1193,25 @@ pub fn change_review_gap(
     }
     let (signed, unsigned): (Vec<&Review>, Vec<&Review>) =
         reviews.into_iter().partition(|r| r.outcome.is_signed());
-    let (current, stale): (Vec<&Review>, Vec<&Review>) = signed.into_iter().partition(|r| {
-        r.pins.as_ref().is_some_and(|p| {
-            p.scenario_digest_scope == PinnedSpec::Brief && p.scenario_digest == *brief
-        })
-    });
-    if current.is_empty() {
+    let mut standing: Vec<&Review> = Vec::new();
+    let mut stale: Vec<String> = Vec::new();
+    for review in signed {
+        let judged = match &review.pins {
+            Some(pins) if pins.scenario_digest_scope == PinnedSpec::Brief => current(review),
+            _ => Err("it pins no brief".to_string()),
+        };
+        match judged {
+            Ok(()) => standing.push(review),
+            Err(why) => stale.push(format!("`{}` ({why})", review.reviewer)),
+        }
+    }
+    if standing.is_empty() {
         if !stale.is_empty() {
-            let who = stale
-                .iter()
-                .map(|r| format!("`{}`", r.reviewer))
-                .collect::<Vec<_>>()
-                .join(", ");
-            return Some(format!("stale review of change `{}` by {who}: its brief was edited since the review; review the chore again", change.as_str()));
+            return Some(format!(
+                "stale review of change `{}` by {}; review the chore again",
+                change.as_str(),
+                stale.join(", ")
+            ));
         }
         let outcomes = unsigned
             .iter()
@@ -1206,10 +1223,10 @@ pub fn change_review_gap(
             change.as_str()
         ));
     }
-    let current: Vec<&Review> = match on_tree {
-        None => current,
+    let standing: Vec<&Review> = match on_tree {
+        None => standing,
         Some(tree) => {
-            let (on_code, other): (Vec<&Review>, Vec<&Review>) = current
+            let (on_code, other): (Vec<&Review>, Vec<&Review>) = standing
                 .into_iter()
                 .partition(|r| r.code_tree.as_deref() == Some(tree));
             if on_code.is_empty() {
@@ -1252,7 +1269,7 @@ pub fn change_review_gap(
                 .as_ref()
                 .is_none_or(|s| !sessions.contains(s.as_str()))
     };
-    if current.iter().any(|r| independent(r)) {
+    if standing.iter().any(|r| independent(r)) {
         return None;
     }
     Some(format!(

@@ -1,6 +1,6 @@
 Agents: "canon schema --json" describes every operation; "canon skills list" lists the guides and "canon skills get <ID>" shows one.
 
-Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy
+Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy
 
 Usage: canon briefs approve [OPTIONS] [CHANGE_ID]...
 
@@ -21,6 +21,7 @@ Options:
       --session <SESSION_ID>   With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief [env: CANON_SESSION=]
       --idempotency-key <KEY>  Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy has no approval or one of another digest (an approval of the current digest is kept, and no event is written)
       --repo <DIR>             The repo to act on (default: the nearest ancestor directory holding a canon.yaml)
+      --branch <REF>           In remote mode, the product branch whose records branch takes the record (default: the checked-out branch when it fits, else the only branch that has the change's unmerged records and, for a verdict on code, the judged commit)
   -h, --help                   Print help
   -V, --version                Print version
 

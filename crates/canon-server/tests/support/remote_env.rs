@@ -1,8 +1,8 @@
 //! A hermetic remote-mode setup for the tests of `canon-server` and of `canon remote`: Forgejo 17 with `REQUIRE_SIGNIN_VIEW = true` as canon's chart sets it (the `forgejo` binary on
 //! `PATH`, or `CANON_TEST_FORGEJO`) on a free loopback port with SQLite under a temporary directory, the canon server prepared
 //! and serving, and a stand-in for GitHub on another loopback port: the OIDC issuer of Actions identity tokens (a test RSA
-//! key, `fixtures/oidc-test-key.pk8`), the Actions token request endpoint and the pull-request lookup of `remote land`. No
-//! test reaches a host outside the machine.
+//! key, `fixtures/oidc-test-key.pk8`), the Actions token request endpoint and the pull-request lookup of `remote land`; and
+//! on demand a `jwt` issuer of the test's own ([`Issuer`]). No test reaches a host outside the machine.
 
 #![expect(
     dead_code,
@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,11 +34,20 @@ pub const LAND_ACCOUNT: &str = "canon-land";
 const JWKS: &str = include_str!("../fixtures/oidc-test-jwks.json");
 const SIGNING_KEY: &[u8] = include_bytes!("../fixtures/oidc-test-key.pk8");
 
-/// A free loopback port.
+/// The ports [`free_port`] gives out: below the range Linux takes the local port of an outgoing connection from.
+const PORTS: std::ops::Range<u32> = 20_000..32_000;
+
+/// A loopback port nothing listens on and no other call in this process gets. Its server starts seconds later, and a port the
+/// system picks (`:0`) would by then have gone to another test's server, which then answered in its place (#257).
 pub fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .map(|address| address.port())
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let span = PORTS.end - PORTS.start;
+    // each process starts elsewhere, so two test binaries at once do not walk the same ports
+    let first = std::process::id().wrapping_mul(131) % span;
+    (0..span)
+        .map(|_| PORTS.start + (first + NEXT.fetch_add(1, Ordering::Relaxed)) % span)
+        .filter_map(|port| u16::try_from(port).ok())
+        .find(|&port| TcpListener::bind(("127.0.0.1", port)).is_ok())
         .expect("a free loopback port")
 }
 
@@ -298,6 +308,172 @@ impl Github {
     }
 }
 
+// ── a `jwt` issuer of the test's own ──
+
+/// The issuer and audience of the `jwt` entries the tests write.
+pub const ISSUER: &str = "runner.example";
+pub const AUDIENCE: &str = "canon-server";
+
+fn base64url(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+enum Pair {
+    Es256(ring::signature::EcdsaKeyPair),
+    Rs256(ring::signature::RsaKeyPair),
+}
+
+/// A signing key of an issuer: an ES256 pair made anew, or the fixture's RSA pair, under a key id.
+pub struct SigningKey {
+    kid: String,
+    pair: Pair,
+}
+
+impl SigningKey {
+    pub fn es256(kid: &str) -> SigningKey {
+        let rng = ring::rand::SystemRandom::new();
+        let algorithm = &ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING;
+        let pkcs8 =
+            ring::signature::EcdsaKeyPair::generate_pkcs8(algorithm, &rng).expect("an ES256 key");
+        let pair = ring::signature::EcdsaKeyPair::from_pkcs8(algorithm, pkcs8.as_ref(), &rng)
+            .expect("the ES256 key reads back");
+        SigningKey {
+            kid: kid.to_string(),
+            pair: Pair::Es256(pair),
+        }
+    }
+
+    pub fn rs256(kid: &str) -> SigningKey {
+        let pair = ring::signature::RsaKeyPair::from_pkcs8(SIGNING_KEY)
+            .expect("the test key is PKCS#8 RSA");
+        SigningKey {
+            kid: kid.to_string(),
+            pair: Pair::Rs256(pair),
+        }
+    }
+
+    fn algorithm(&self) -> &'static str {
+        match self.pair {
+            Pair::Es256(_) => "ES256",
+            Pair::Rs256(_) => "RS256",
+        }
+    }
+
+    /// The public key as a JWKS holds it.
+    pub fn jwk(&self) -> Value {
+        match &self.pair {
+            Pair::Es256(pair) => {
+                use ring::signature::KeyPair as _;
+                let point = pair.public_key().as_ref();
+                json!({"kty": "EC", "crv": "P-256", "use": "sig", "alg": "ES256", "kid": self.kid, "x": base64url(&point[1..33]), "y": base64url(&point[33..65])})
+            }
+            Pair::Rs256(_) => {
+                let fixture: Value = serde_json::from_str(JWKS).expect("the JWKS fixture is JSON");
+                json!({"kty": "RSA", "use": "sig", "alg": "RS256", "kid": self.kid, "n": fixture["keys"][0]["n"], "e": fixture["keys"][0]["e"]})
+            }
+        }
+    }
+
+    /// `claims` signed with this key, under its own header.
+    pub fn sign(&self, claims: &Value) -> String {
+        self.sign_as(
+            &json!({"alg": self.algorithm(), "typ": "JWT", "kid": self.kid}),
+            claims,
+        )
+    }
+
+    /// `claims` signed with this key, under `header`, whatever it says.
+    pub fn sign_as(&self, header: &Value, claims: &Value) -> String {
+        let signed = format!(
+            "{}.{}",
+            base64url(header.to_string().as_bytes()),
+            base64url(claims.to_string().as_bytes())
+        );
+        let rng = ring::rand::SystemRandom::new();
+        let signature = match &self.pair {
+            Pair::Es256(pair) => pair
+                .sign(&rng, signed.as_bytes())
+                .expect("sign")
+                .as_ref()
+                .to_vec(),
+            Pair::Rs256(pair) => {
+                let mut signature = vec![0_u8; pair.public().modulus_len()];
+                pair.sign(
+                    &ring::signature::RSA_PKCS1_SHA256,
+                    &rng,
+                    signed.as_bytes(),
+                    &mut signature,
+                )
+                .expect("sign");
+                signature
+            }
+        };
+        format!("{signed}.{}", base64url(&signature))
+    }
+}
+
+/// The claims of a token of [`ISSUER`] for `organization`, good for five minutes; its purpose is not the land value.
+pub fn claims(organization: &str) -> Value {
+    let now = chrono::Utc::now().timestamp();
+    json!({"iss": ISSUER, "aud": AUDIENCE, "sub": "unit-1", "exp": now + 300, "nbf": now - 5, "org": organization, "purpose": "work"})
+}
+
+/// A `jwt` entry of `ci`, in YAML's flow form, whose land claim is `purpose: merge`.
+pub fn jwt_entry(issuer: &str, jwks_url: &str, algorithms: &str) -> String {
+    format!("{{kind: jwt, issuer: {issuer}, audience: {AUDIENCE}, jwksUrl: \"{jwks_url}\", algorithms: [{algorithms}], organizationClaim: org, land: {{claim: purpose, value: merge}}}}")
+}
+
+/// The key endpoint of an issuer on a loopback port: `/jwks.json` answers the keys set, every other path 404.
+pub struct Issuer {
+    pub url: String,
+    keys: Arc<Mutex<Value>>,
+    server: Arc<tiny_http::Server>,
+}
+
+impl Drop for Issuer {
+    fn drop(&mut self) {
+        self.server.unblock();
+    }
+}
+
+impl Issuer {
+    pub fn start(keys: &[&SigningKey]) -> Issuer {
+        let port = free_port();
+        let server =
+            Arc::new(tiny_http::Server::http(("127.0.0.1", port)).expect("bind the key endpoint"));
+        let held = Arc::new(Mutex::new(json!({"keys": []})));
+        let (answering, serving) = (Arc::clone(&held), Arc::clone(&server));
+        std::thread::spawn(move || {
+            for request in serving.incoming_requests() {
+                let (status, body) = if request.url() == "/jwks.json" {
+                    (200, answering.lock().expect("keys").to_string())
+                } else {
+                    (404, String::new())
+                };
+                let _ = request
+                    .respond(tiny_http::Response::from_string(body).with_status_code(status));
+            }
+        });
+        let issuer = Issuer {
+            url: format!("http://127.0.0.1:{port}"),
+            keys: held,
+            server,
+        };
+        issuer.publish(keys);
+        issuer
+    }
+
+    /// Serve `keys` from now on.
+    pub fn publish(&self, keys: &[&SigningKey]) {
+        let keys: Vec<Value> = keys.iter().map(|key| key.jwk()).collect();
+        *self.keys.lock().expect("keys") = json!({"keys": keys});
+    }
+
+    pub fn jwks_url(&self) -> String {
+        format!("{}/jwks.json", self.url)
+    }
+}
+
 // ── Forgejo and the canon server ──
 
 /// Forgejo, the canon server and the GitHub stand-in, under one temporary directory; all stop when it drops.
@@ -498,6 +674,24 @@ impl Remote {
             &self.server_log,
             || agent().get(&url).call().is_ok(),
         );
+    }
+
+    /// Replace the `ci` list of the settings file with `entries` and start the server again.
+    pub fn set_ci(&mut self, entries: &[String]) {
+        let text = std::fs::read_to_string(&self.config).expect("the server settings");
+        let replaced: String = text
+            .lines()
+            .map(|line| {
+                if line.starts_with("ci:") {
+                    format!("ci: [{}]\n", entries.join(", "))
+                } else {
+                    format!("{line}\n")
+                }
+            })
+            .collect();
+        std::fs::write(&self.config, replaced).expect("write the server settings");
+        self.stop_server();
+        self.start_server();
     }
 
     /// Stop the canon server: a client then finds nobody answering (`REMOTE_UNAVAILABLE`).

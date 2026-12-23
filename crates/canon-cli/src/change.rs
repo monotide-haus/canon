@@ -39,7 +39,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use canon_ingest::{native_plan_adapter, PlanSourceHandle};
+use canon_ingest::{contract, native_plan_adapter, PlanSourceHandle};
 use canon_model::{paths, Change, ChangeId, SubjectId, SubjectStatus};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -107,6 +107,7 @@ fn stage_change(
     kind: ChangeKind,
     title: &str,
     (actor, session): (&str, &str),
+    required: &[String],
 ) -> Result<Change, String> {
     let dir = staging.join(slug.as_str());
     fs::create_dir_all(&dir)
@@ -118,7 +119,7 @@ fn stage_change(
     let author = crate::authors::record(
         actor,
         session,
-        &crate::brief_approve::approval_digest(&brief),
+        &contract::digest(&contract::contract(&brief, required)),
     );
     fs::write(
         dir.join(crate::authors::FILE),
@@ -178,6 +179,10 @@ pub fn run_new(
     if let Err(e) = crate::language::configured(&repo) {
         return crate::read_cause::config_error(e.to_string()).emit("canon changes create", json);
     }
+    let required = match crate::brief_bind::required_now(&repo) {
+        Ok(required) => required,
+        Err(e) => return e.emit("canon changes create", json),
+    };
 
     let subject = match crate::subject::lookup_adoption(&repo, subject_id, slug) {
         Ok((None, _)) => {
@@ -234,7 +239,7 @@ pub fn run_new(
         return code;
     }
     let staging = Created(Some(first_missing_ancestor(&staging_path)));
-    let change = match stage_change(&staging_path, slug, kind, title, author) {
+    let change = match stage_change(&staging_path, slug, kind, title, author, &required) {
         Ok(change) => change,
         Err(e) => {
             return crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", e)

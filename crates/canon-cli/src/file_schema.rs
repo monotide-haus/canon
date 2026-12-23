@@ -317,6 +317,7 @@ briefs:
     design:
       paths: [docs/design/**]
       anchor: true
+      pin: default-branch
     modules:
       map: docs/modules.md#modules
     imports:

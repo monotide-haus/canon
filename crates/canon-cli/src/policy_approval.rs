@@ -66,12 +66,16 @@ pub fn policy_digest(bytes: &[u8]) -> String {
 /// approves the policy (`canon policy approve`, and `canon briefs approve` when it approves the policy with the brief)
 /// asks this before it writes anything, so a human never approves a policy the gate cannot read. A policy that is absent,
 /// unreadable or not YAML is left to the refusals those paths already give.
+///
+/// `Err(CONFIG_INVALID)`, reason `POLICY`, when a `delegation:` entry for `finding-settle` or `workflow-retire` asks for
+/// keys or a condition its act does not take (0.62, [`crate::delegation::refused_in`]), and when `advisory:` is malformed or
+/// asks for a date the mode could not last to ([`crate::advisory::unapprovable`]).
 pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliError> {
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return Ok(());
     };
     match file_schema::yaml_violations(File::PolicyYaml, &text) {
-        Some(violations) if !violations.is_empty() => Err(crate::cli_error::refused(
+        Some(violations) if !violations.is_empty() => return Err(crate::cli_error::refused(
             "POLICY_INVALID",
             format!(
                 "{} breaks {}, so it cannot be approved: {}",
@@ -85,8 +89,45 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
             paths::POLICY_FILE,
             File::PolicyYaml.schema()
         )))),
-        _ => Ok(()),
+        _ => {}
     }
+    if let Some(problem) = crate::advisory::unapprovable(&text, Utc::now().date_naive()) {
+        return Err(crate::cli_error::refused(
+            "CONFIG_INVALID",
+            format!(
+                "`{}` in {} cannot be approved: {problem}",
+                crate::advisory::KEY,
+                paths::POLICY_FILE
+            ),
+        )
+        .reason("POLICY")
+        .hint(atip::Hint::text(format!(
+            "write `{}: {{ until: <YYYY-MM-DD, at most {} days ahead>, reason: <one line> }}` or remove the key, then approve the policy again",
+            crate::advisory::KEY,
+            crate::advisory::MAX_DAYS
+        ))));
+    }
+    let refused = crate::delegation::refused_in(&text);
+    if refused.is_empty() {
+        return Ok(());
+    }
+    let problems = refused
+        .iter()
+        .map(|problem| problem.message.as_str())
+        .collect::<Vec<_>>()
+        .join("; ");
+    Err(crate::cli_error::refused(
+        "CONFIG_INVALID",
+        format!(
+            "`{}` in {} cannot be approved: {problems}",
+            crate::delegation::KEY,
+            paths::POLICY_FILE
+        ),
+    )
+    .reason("POLICY")
+    .hint(atip::Hint::text(
+        "drop what the message names from the entry (or set `requires: approver-reading`), then approve the policy again",
+    )))
 }
 
 /// Read the policy and its approval under an already-resolved repo root.
@@ -181,7 +222,7 @@ pub fn advisory(repo: &Path) -> Option<crate::json_out::Warning> {
                 approval.approved_at
             ),
         ),
-        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {FIX}", paths::POLICY_APPROVAL_FILE)),
+        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {}", paths::POLICY_APPROVAL_FILE, unreadable_hint(&detail, "canon status"))),
     }
 }
 
@@ -232,13 +273,52 @@ pub fn closed_failure(repo: &Path) -> Option<(Closed, String)> {
 /// bytes come back.
 pub const REAPPROVE_HINT: &str = "the human re-approves the policy in force with `canon policy approve --approver <human> --note \"<words>\"`, or restore the approved .canon/policy.yaml (and .canon/policy.approval.json) from git";
 
+/// What resolves an approval file that does not read, by why it does not, naming the command to run again. A file the
+/// system refuses or fails to read may still hold a human's approval, so only a corrupt one is worth approving again.
+pub(crate) fn unreadable_hint(detail: &str, command: &str) -> String {
+    let file = paths::POLICY_APPROVAL_FILE;
+    match crate::read_cause::policy_approval_code_of_text(detail) {
+        "POLICY_APPROVAL_DENIED" => format!("give this user read permission on {file} again, then run `{command}` again"),
+        "POLICY_APPROVAL_UNAVAILABLE" => format!("the system failed the read of {file} in a way a repeat can pass: wait a moment, then run `{command}` again"),
+        _ => format!("restore {file} from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `{command}` again"),
+    }
+}
+
+/// The refusal of `command` on an approval file that does not read, the same for every command that writes on the strength of
+/// the approval: the code by cause, a message naming the file, and no `field`, because the file is no part of the call's
+/// input (ATIP-0002 1.1).
+pub(crate) fn unreadable_refusal(detail: &str, command: &str) -> crate::cli_error::CliError {
+    crate::cli_error::failed(
+        crate::read_cause::policy_approval_code_of_text(detail),
+        format!(
+            "{} does not read, so `{command}` cannot tell whether it covers the policy in force and writes nothing: {detail}",
+            paths::POLICY_APPROVAL_FILE
+        ),
+    )
+    .hint(atip::Hint::text(unreadable_hint(detail, command)))
+}
+
+/// What resolves a failed-closed approval, for `command`.
+fn closed_hint(repo: &Path, closed: Closed, command: &str) -> String {
+    match (closed, approval_state(repo)) {
+        (Closed::Unreadable, ApprovalState::Unreadable { detail }) => {
+            unreadable_hint(&detail, command)
+        }
+        _ => REAPPROVE_HINT.to_string(),
+    }
+}
+
 /// [`closed_failure`] as the violation `canon gate check` reports.
 pub fn violation(repo: &Path) -> Option<canon_gate::Violation> {
     let (closed, detail) = closed_failure(repo)?;
     Some(canon_gate::Violation::new(
         canon_gate::FailureClass::UnreviewedPromotion,
         "policy",
-        format!("{}: {detail}; {REAPPROVE_HINT}", closed.label()),
+        format!(
+            "{}: {detail}; {}",
+            closed.label(),
+            closed_hint(repo, closed, "canon gate check")
+        ),
     ))
 }
 
@@ -330,7 +410,11 @@ pub fn run_show(repo: &Path, json: bool) -> u8 {
         }
     }
     if let Some((closed, _)) = closed_failure(&repo) {
-        println!("gate: fails closed ({}); {REAPPROVE_HINT}", closed.label());
+        println!(
+            "gate: fails closed ({}); {}",
+            closed.label(),
+            closed_hint(&repo, closed, "canon policy get")
+        );
     }
     0
 }

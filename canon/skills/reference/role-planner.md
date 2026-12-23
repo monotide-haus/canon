@@ -25,15 +25,15 @@ Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `co
 A `usage:` line shows the syntax and is not itself a command to run (the runnable example under it is): `<X>` is a value, `[x]` optional, `a | b` a choice, `(a | b)` exactly one is required, `[--x <V>]*` may repeat, `<X>+` is one or more, `[--a --b <V>]` go together. An argument that is not on the line does not exist: it is refused (`INPUT_INVALID`, reason `UNKNOWN_ARGUMENT`).
 
 ```text
-# Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers
-usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST>]* [--session <SESSION_ID>] [--idempotency-key <KEY>]
+# Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers
+usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST>]* [--session <SESSION_ID>] [--idempotency-key <KEY>] [--branch <REF>]
 ```
 ```bash
 canon briefs approve add-search --approver alice --note "approved as written" --json
 ```
 ```text
 # Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors
-usage: canon briefs attribute <ID> --actor <ACTOR_ID> [--session <SESSION_ID>]
+usage: canon briefs attribute <ID> --actor <ACTOR_ID> [--session <SESSION_ID>] [--branch <REF>]
 ```
 ```bash
 canon briefs attribute add-login --actor planner-1 --session 0f3a9c --json
@@ -47,14 +47,14 @@ canon briefs check add-login --json
 ```
 ```text
 # Show where the change stands and the next one to three steps; never edits
-usage: canon briefs get <ID> [--body]
+usage: canon briefs get <ID> [--body] [--branch <REF>]
 ```
 ```bash
 canon briefs get add-login --json
 ```
 ```text
 # Write .canon/changes/<slug>/brief.md, import it, and adopt it into a subject
-usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> [--change-kind <feature|chore>] [--session <SESSION_ID>]
+usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> [--change-kind <feature|chore>] [--session <SESSION_ID>] [--branch <REF>]
 ```
 ```bash
 canon changes create --id add-search --subject demo --title "Add search" --actor planner-1 --session 0f3a9c --json
@@ -82,7 +82,7 @@ canon divergences list --as-of 2030-01-01 --json
 ```
 ```text
 # Create a fresh .feature file for a new area.surface
-usage: canon features create --id <ID> --title <TEXT> [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--project <PROJECT_ID>]
+usage: canon features create --id <ID> --title <TEXT> [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--project <PROJECT_ID>] [--branch <REF>]
 ```
 ```bash
 canon features create --id billing.invoice --title Invoices --json
@@ -93,6 +93,13 @@ usage: canon findings list --change <CHANGE_ID> [--open] [--limit <LIMIT> | --al
 ```
 ```bash
 canon findings list --change add-login --json
+```
+```text
+# Settle committed findings whose change or review is gone
+usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
+```
+```bash
+canon findings settle --json
 ```
 ```text
 # Validate a spec/artifact corpus against canon's format
@@ -110,7 +117,7 @@ canon gate check --json
 ```
 ```text
 # Read stored records
-usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon query --kind evidence --json
@@ -187,7 +194,7 @@ canon roadmap check --json
 ```
 ```text
 # Append a tagged scenario stub to its .feature file (created if missing); many at once with `--input`
-usage: canon scenarios create --id <ID> --title <TEXT> [--subject <SUBJECT_ID>] [--lane <NAME>] [--case <NAME>] [--proof <package|stack|live>] [--flow <FLOW_ID>] [--change <CHANGE_ID> (with --flow)] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--feature <FILE>] [--project <PROJECT_ID>]
+usage: canon scenarios create --id <ID> --title <TEXT> [--subject <SUBJECT_ID>] [--lane <NAME>] [--case <NAME>] [--proof <package|stack|live>] [--flow <FLOW_ID>] [--change <CHANGE_ID> (with --flow)] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--feature <FILE>] [--project <PROJECT_ID>] [--branch <REF>]
 ```
 ```bash
 canon scenarios create --id auth.login.02 --title "Sign out" --feature .canon/specs/kind=feature/area=auth/login.feature --json
@@ -201,7 +208,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|handoff|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json
@@ -222,28 +229,28 @@ canon skills list --json
 ```
 ```text
 # Show where this repo stands: subjects by status, their gaps, and the next commands
-usage: canon status
+usage: canon status [--branch <REF>]
 ```
 ```bash
 canon status --json
 ```
 ```text
 # Link an imported plan change to a subject (adopting it under another subject adds that subject; a change may belong to several)
-usage: canon subjects adopt <ID> --change <CHANGE_ID> [--dry-run]
+usage: canon subjects adopt <ID> --change <CHANGE_ID> [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon subjects adopt demo --change add-login --json
 ```
 ```text
 # Author a new subject at status `proposed`
-usage: canon subjects create --id <ID> --domain <NAME> --title <TEXT> [--summary <TEXT>] [--owner-role <ROLE>] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+usage: canon subjects create --id <ID> --domain <NAME> --title <TEXT> [--summary <TEXT>] [--owner-role <ROLE>] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
 ```
 ```bash
 canon subjects create --id payments --domain dev --title Payments --json
 ```
 ```text
 # Take a change back out of a subject (the mirror of adopt; refused for a change whose brief is approved)
-usage: canon subjects unadopt <ID> --change <CHANGE_ID> [--dry-run]
+usage: canon subjects unadopt <ID> --change <CHANGE_ID> [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon subjects unadopt demo --change add-login --json
@@ -264,14 +271,14 @@ canon workflows check --json
 ```
 ```text
 # Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind
-usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence "cargo test" --actor impl-1 --session 0f3a9c --json
 ```
 ```text
 # Record the change's scale level with an answer to every criterion (a workflow_event); a level below the one the answers force is refused
-usage: canon workflows judge <CHANGE_ID> --level <LEVEL_ID> --actor <ACTOR_ID> [--answer <TEXT>]* [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows judge <CHANGE_ID> --level <LEVEL_ID> --actor <ACTOR_ID> [--answer <TEXT>]* [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon workflows judge add-login --level standard --answer touches-users=yes --answer files=4 --actor planner-1 --session 0f3a9c --json
@@ -284,6 +291,13 @@ usage: canon workflows lock
 canon workflows lock --json
 ```
 ```text
+# Retire a workflow version the changes moved off, for a newer version of the same id
+usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
+```
+```bash
+canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
+```
+```text
 # Show one workflow version as written, or with --effective its steps after composition (extends)
 usage: canon workflows show <ID> [--effective]
 ```
@@ -292,7 +306,7 @@ canon workflows show delivery@1.0.0 --effective --json
 ```
 ```text
 # Record a skippable step of a change skipped, with the rationale (a workflow_event)
-usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
 ```
 ```bash
 canon workflows skip add-login --workflow delivery@1.0.0 --step design --rationale "no UI in this change" --actor impl-1 --session 0f3a9c --json
@@ -322,9 +336,9 @@ ids); the human step comes after it. A policy that no longer matches its approva
    (or CANON_ACTOR and CANON_SESSION; the session also defaults to the variable your harness sets, `PI_SESSION_ID`,
    `CLAUDE_SESSION_ID` or `ANTIGRAVITY_CONVERSATION_ID`, and a `--session` that differs from it is refused). It records you as the first author of the brief in
    `.canon/changes/<slug>/authors.jsonl`. After every edit of the brief run `briefs attribute <slug>` (same flags): it appends
-   an author record when the brief's digest changed and writes nothing otherwise; `briefs check` never writes it. A delegated
+   an author record when the brief's contract changed and writes nothing otherwise; `briefs check` never writes it. A delegated
    approval is refused to the actor and the session of every author record (`SELF_APPROVAL`) and when the plan review it rests on is by
-   one of them (`SELF_REVIEW`), and while the brief's current text has no record, or a line of `authors.jsonl` does not parse
+   one of them (`SELF_REVIEW`), and while the brief's contract has no record, or a line of `authors.jsonl` does not parse
    (`UNATTRIBUTED`; `briefs get` names `canon briefs attribute` as your next step, or the line to fix). The change
    writes the brief skeleton `.canon/changes/<slug>/brief.md` and no
    `tasks.md` (`tasks.md` is an optional work note nothing gates on). A
@@ -345,14 +359,23 @@ ids); the human step comes after it. A policy that no longer matches its approva
    An approved change is not parked that way (`subjects unadopt` is refused
    with `APPROVED_BRIEF`): taking an approved change out of the work is the
    human's `changes defer` or `changes drop` (below).
-2. **Write the brief.** Briefs outlive the code that exists today and are
-   read by sessions that did not write them. Intent says what the product
-   does today, in behavior words, and why that is not enough; Desired outcome
-   says what is true afterwards. Describe an interface by its behavior
-   (inputs, outputs, errors), and keep file paths, line numbers and function
-   names out of the sections that decide the work; a `Source: <path>`
-   provenance line is the one exception. A PRD: intent, desired outcome, the user flow as
-   numbered steps `F1`, `F2`, … (sees → does → becomes), step detail per
+2. **Write the brief.** A PRD, and only a PRD: what the user sees and does, and
+   what must hold for them. No internal column or table names, function
+   signatures, migration numbers or lists of touched files: the implementer
+   chooses those, and a brief that fixes them goes stale with the code. Briefs
+   outlive the code that exists today and are read by sessions that did not
+   write them. Intent says what the product does today, in behavior words, and
+   why that is not enough; Desired outcome says what is true afterwards.
+   Describe an interface by its behavior (inputs, outputs, errors). Provenance
+   goes on one `Source: <path>` line above the first section, and links to what
+   the change reads under `## Materials`. In every other section, and above the
+   first one, `briefs check` blocks a draft that cites code: a file name, a
+   path, a dotted, snake-case or camel-case name or a name with parentheses
+   (`prose.code-citation`; no waive clears it; a camel-case word in plain text
+   passes). A name the user types or reads, such as an exported file or Node.js,
+   goes on one `User names:` line in a contract section, which the human signs
+   and the plan reviewer judges. The sections: intent, desired outcome, the user
+   flow as numbered steps `F1`, `F2`, … (sees → does → becomes), step detail per
    step, acceptance per step with its failure path, questions and
    assumptions, out of scope. Write it in the language of the request, or
    the `language:` of `canon.yaml` when it is set (`briefs check` detects the
@@ -362,10 +385,10 @@ ids); the human step comes after it. A policy that no longer matches its approva
    policy goes to the questions: never decide it yourself. A change that
    comes from an external plan the human
    prepared (a superpowers plan document read through `plans.sources`) gets a
-   `brief.md` whose `Source: <path>` line points at the plan; canon never
-   edits the plan.
+   `brief.md` whose `Source: <path>` line, in a paragraph of its own above the
+   first section, points at the plan; canon never edits the plan.
 3. **Check it.** `briefs check` (read-only) lists findings: fix every blocker
-   (structure) before you stop. Four optional refinement passes, each
+   (structure, code citations) before you stop. Four optional refinement passes, each
    standing alone and none needing another first; the text of each is
    `canon skills get <name>`:
    - `brief-shape`: structure (sections, order, leftover template text).
@@ -384,7 +407,7 @@ ids); the human step comes after it. A policy that no longer matches its approva
    `meta.next` name the step), the polish pass is required before the human
    stop: follow `canon skills get brief-polish` and rerun `briefs check` until
    the advisories are gone or each remaining one is waived with a reason.
-   It never blocks approval, but you do not hand the human a brief with
+   It never blocks approval (`prose.code-citation` does: it is a blocker), but you do not hand the human a brief with
    unexamined advisories.
 4. **Show, ask, count only an explicit approval.** Build nothing for that
    scope (no scenarios, code or evidence) until the human has answered. The
@@ -431,7 +454,7 @@ ids); the human step comes after it. A policy that no longer matches its approva
    show` and the dashboard name it. Never approve in their name without their
    answer, never write the answer for them, and never edit the policy to make
    the gate pass. A digest that differs from the brief now
-   (`RELAY_DIGEST_STALE`) means the brief changed after they saw it: show
+   (`RELAY_DIGEST_STALE`) means the brief's contract changed after they saw it: show
    it again and ask again; nothing was written. Without `--relayed-via` the call is
    `ACTOR_DENIED`; with it and no role declared, `INPUT_INVALID` (`MISSING_ARGUMENT`). When `canon.yaml`
    turns relaying off (`approval: { relay: deny }`), the refusal names that key:
@@ -444,17 +467,23 @@ ids); the human step comes after it. A policy that no longer matches its approva
    `--actor <your actor id>`, which `divergences accept` already requires): show what is approved (the policy file, the divergent
    evidence with its reason and tracking reference, the migrate plan), ask,
    count only an explicit approval, then record with the relay option.
-   `canon briefs get <slug>` then reports `state: approved`. A brief edited
-   after its approval is not approved (`BRIEF_APPROVAL_STALE`): it
-   needs a new answer, shown and asked again, and a new `briefs approve`. A follow-up that
-   adds or changes a step of the brief is a scope change and needs a new
-   answer.
+   `canon briefs get <slug>` then reports `state: approved`. **What an approval
+   binds:** the brief's contract, which is its kind and the sections Intent,
+   Desired outcome, User flow, Step detail, Acceptance, Questions and
+   assumptions and Out of scope (a chore also Category, Invariants and Checks),
+   and every section the repository requires, `## Materials` apart. Materials,
+   the title, the frontmatter, the one `Source:` line above the first section,
+   blank lines, wrapping and repeated spaces are outside it: editing them keeps
+   the approval and its plan review. Any other edit voids it
+   (`BRIEF_APPROVAL_STALE`, naming the sections): it needs a new answer, shown
+   and asked again, and a new `briefs approve`. A follow-up that adds or changes
+   a step of the brief is a scope change and needs a new answer.
 
 When the owner delegated the approval (`delegation:` in the approved policy; `canon status` and `canon briefs get` say so), a clean
 brief does not wait for a human: an independent reviewer records a plan review (`canon reviews brief`), and on `revise` or an open
 `blocker` you fix the brief, run `canon briefs check`, close the findings (`canon findings close <slug>_<n>_<k>
 --disposition fixed`, or `rejected --reason "<why>"` for a finding you do not accept), and a new independent reviewer records the
-next round. The earlier round no longer counts once the brief changes. After round 3 with P0 or P1 findings still open, stop and
+next round. The earlier round no longer counts once the brief's contract changes; after a fix outside it (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records the next round. After round 3 with P0 or P1 findings still open, stop and
 report to the owner. The orchestrator then approves with `canon briefs approve <slug> --as orchestrator --actor <id> --delegated`.
 When the entry says `requires: approver-reading` (0.61.3), no plan review is needed: another session with the delegated role reads the
 brief and approves it with the same call and its own `--note`.
@@ -463,8 +492,10 @@ Write the brief's frontmatter `touches` (0.53) from what the brief says: a list 
 feature, command, option or record kind users used; a chore that removes an internal source file is not that), `contact` (it
 sends a message, mail, public issue or post to a person), `hands` (a step only the owner can do: run on a device, log in, click an
 approval) and `money` (a paid service, a purchased limit, a payment setting). `touches: []` says none of the four; no key says
-nothing was declared, and a `delegation:` entry with `untouched` refuses such a brief (`SCOPE_UNDECLARED`) until you add the key, which
-changes the brief and needs a new plan review. `canon changes create` never writes `touches` for you: read the brief, then write it.
+nothing was declared, and a `delegation:` entry with `untouched` refuses such a brief (`SCOPE_UNDECLARED`) until you add the key. The
+key is outside the contract, so a plan review stands, but one that read no `touches` does not accept the declaration: a new plan
+review does, or, once the brief has been approved, only a new approval by the human. No later edit drops a value an approval or
+approving plan review read. `canon changes create` never writes `touches` for you: read the brief, then write it.
 A brief outside the entry's scope (`SCOPE_KINDS`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`) waits for the human.
 
 When no human can answer one of the brief's questions, write the question

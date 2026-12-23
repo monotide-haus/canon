@@ -73,7 +73,7 @@ fn store_code(error: &RetentionError) -> &'static str {
         Cause::NotFound | Cause::WrongPath | Cause::Other => "RETENTION_STORE_INVALID",
     };
     let by_store = |store: &StoreError| match store {
-        StoreError::Io(io) => by_cause(io),
+        StoreError::Io(io) | StoreError::Scan { source: io, .. } => by_cause(io),
         StoreError::StoreUnavailable { .. } | StoreError::Sql(_) => "RETENTION_STORE_UNAVAILABLE",
         _ => "RETENTION_STORE_INVALID",
     };

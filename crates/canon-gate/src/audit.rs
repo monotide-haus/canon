@@ -235,11 +235,14 @@ pub fn obligation_violation(
         }
         AuditState::Confirmed(_) | AuditState::Refuted(_) => return None,
     };
-    Some(Violation::new(
-        FailureClass::UncoveredCell,
-        obligation.scenario.scenario_id.as_str(),
-        detail,
-    ))
+    Some(
+        Violation::new(
+            FailureClass::UncoveredCell,
+            obligation.scenario.scenario_id.as_str(),
+            detail,
+        )
+        .process(),
+    )
 }
 
 /// The corpus-wide `require_audit` rule `canon gate check` applies.
