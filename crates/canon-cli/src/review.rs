@@ -1104,6 +1104,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         },
     )
     .with_review_id(ReviewId::new());
+    review.commit_defaulted = crate::served::filled_commit(&args.rev);
     // An approving review records the pinned citations it read, beside the touches.
     let pins = checked
         .evaluation

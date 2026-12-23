@@ -17,7 +17,7 @@ use std::time::{Duration, SystemTime};
 use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::http::Front;
-use canon_server::import::{import, Request};
+use canon_server::import::{export, import, Request};
 use canon_server::run::{
     Caller, Identify, Kind, Operations, Repositories, Repository, RECORDS_REF,
 };
@@ -1206,8 +1206,12 @@ fn server_front_25_a_review_of_a_brief_that_names_no_commit_takes_the_default_br
     );
 
     let reviewed = moved.fixture.reviewed.as_str();
-    let named = with(review(2, "approve"), "rev", json!(reviewed));
-    let named = server.write("reviews/brief", &named, REVIEWER).json();
+    // by another reviewer: a later review by the same one would supersede the first
+    let named = with(review(1, "approve"), "rev", json!(reviewed));
+    let named = with(named, "actor", json!("rev-two"));
+    let named = with(named, "session", json!("rev-two-1"));
+    let second = As::agent("reviewer", "rev-two");
+    let named = server.write("reviews/brief", &named, second).json();
     assert_eq!(named["ok"], true, "{named}");
     assert!(named["meta"]["x-canon"]["note"].is_null(), "{named}");
     let held = server.read(&change, &json!({}), REVIEWER).json();
@@ -1216,6 +1220,39 @@ fn server_front_25_a_review_of_a_brief_that_names_no_commit_takes_the_default_br
         items.is_some_and(|items| items.iter().any(|item| item["commit"] == reviewed)),
         "{held}"
     );
+
+    // a close keeps what the record says of its commit
+    let closed = json!({"disposition": "fixed", "resolutionRev": reviewed, "actor": "impl"});
+    let route = format!("findings/{SECOND}_1_1/close");
+    let closed = server.write(&route, &closed, IMPLEMENTER).json();
+    assert_eq!(closed["ok"], true, "{closed}");
+
+    // the export still tells a filled commit from a named one, in JSON and to a person
+    let out = moved.fixture.scratch("out");
+    export(&moved.store, &widget(), &out).expect("export");
+    let asked = json!({"id": SECOND});
+    let (_, answered) = canon_in(&out, "changes.get", &[], main, REVIEWER, &asked, true);
+    let answered: Value = serde_json::from_str(&answered).expect("canon answers JSON");
+    let listed = answered["data"]["reviews"]["items"]
+        .as_array()
+        .expect("reviews");
+    let marks: BTreeSet<(&str, bool)> = listed
+        .iter()
+        .map(|item| {
+            let commit = item["commit"].as_str().unwrap_or_default();
+            (commit, item["record"]["commit_defaulted"] == true)
+        })
+        .collect();
+    assert_eq!(marks, BTreeSet::from([(main, true), (reviewed, false)]));
+    let record = &answered["data"]["findings"]["items"][0]["record"];
+    assert_eq!(record["disposition"], "fixed", "{answered}");
+    assert_eq!(record["commit_defaulted"], true, "{answered}");
+    let (_, text) = canon_in(&out, "changes.get", &[], main, REVIEWER, &asked, false);
+    for kind in ["review", "finding"] {
+        let line = format!("{kind} by rev on {} (defaulted)", &main[..8]);
+        assert!(text.contains(&line), "{text}");
+    }
+    assert!(!text.contains(&reviewed[..8]), "{text}");
 
     // what judges code is never guessed: a scenario review, and a finding of one
     let kept = moved.state();

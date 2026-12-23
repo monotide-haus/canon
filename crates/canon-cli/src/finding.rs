@@ -824,6 +824,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     finding = finding
         .reviewing_sha(commits.reviewed.sha)
         .with_code(&commits.reviewed.code_tree, commits.reviewed.worktree_dirty);
+    finding.commit_defaulted = crate::served::filled_commit(&args.rev);
     if let Some(sha) = commits.introduced {
         finding = finding.with_introduced_by(sha);
     }
@@ -1430,6 +1431,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     if let Some(sha) = existing.reviewed_sha.clone() {
         transitioned = transitioned.reviewing_sha(sha);
     }
+    transitioned.commit_defaulted = existing.commit_defaulted;
     if let (Some(tree), Some(dirty)) = (&existing.code_tree, existing.worktree_dirty) {
         transitioned = transitioned.with_code(tree, dirty);
     }

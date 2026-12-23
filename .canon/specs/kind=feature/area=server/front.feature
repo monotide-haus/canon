@@ -262,5 +262,6 @@ Feature: server front
     Given a repository the server holds
     When a brief is reviewed, and a finding of that review recorded, without naming a commit
     Then both are recorded on the tip of the default branch as the server has it, and each answer names that commit as the default branch's
+    And the record says the server filled the commit in, to a person and in JSON, after a close and in an export too
     And a named commit wins
     And a scenario review, and a finding of one, that names no commit is refused as missing its commit, with no offer of the default branch's tip

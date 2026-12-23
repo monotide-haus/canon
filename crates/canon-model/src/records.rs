@@ -920,6 +920,10 @@ pub struct Review {
     pub change_id: Option<ChangeId>,
     pub reviewer: String,
     pub pin: String,
+    /// `true` when the call named no commit and a canon server filled [`Self::pin`] in from the tip of its default
+    /// branch. Absent when the caller named the commit, which is every record written in a folder.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub commit_defaulted: bool,
     pub provenance_ref: ProvenanceRef,
     /// What the review saw (D1). `None` on a review written before 0.15;
     /// `canon migrate` pins it (0.23), and until then it does not count.
@@ -1139,6 +1143,7 @@ impl Review {
             change_id: None,
             reviewer: reviewer.into(),
             pin: pin.into(),
+            commit_defaulted: false,
             provenance_ref,
             pins: None,
             outcome: ReviewOutcome::Signed,
@@ -1184,6 +1189,7 @@ impl Review {
             change_id: Some(change_id),
             reviewer: reviewer.into(),
             pin: pin.into(),
+            commit_defaulted: false,
             provenance_ref,
             pins: None,
             outcome: ReviewOutcome::Signed,
@@ -2612,6 +2618,11 @@ pub struct Finding {
         deserialize_with = "present_value"
     )]
     pub reviewed_sha: Option<Sha>,
+    /// `true` when the call named no commit and a canon server filled [`Self::reviewed_sha`] in, as
+    /// [`Review::commit_defaulted`]; a close carries it. No part of [`Finding::identity_key`]: a canon older than 0.63
+    /// closes the finding without it, and that close is still a version of this finding.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub commit_defaulted: bool,
     /// Which review round on this change raised it (1-based). This, not
     /// `reviewed_sha`, is what orders rounds — a round that reviewed a
     /// worktree has no sha to order by.
@@ -2807,6 +2818,8 @@ struct FindingWire {
     change_id: ChangeId,
     #[serde(default, deserialize_with = "present_value")]
     reviewed_sha: Option<Sha>,
+    #[serde(default)]
+    commit_defaulted: bool,
     round: u32,
     seq: u32,
     severity: FindingSeverity,
@@ -2859,6 +2872,7 @@ impl FindingWire {
             envelope: self.envelope,
             change_id: self.change_id,
             reviewed_sha: self.reviewed_sha,
+            commit_defaulted: self.commit_defaulted,
             round: self.round,
             seq: self.seq,
             severity: self.severity,
@@ -2938,6 +2952,7 @@ impl Finding {
             envelope,
             change_id,
             reviewed_sha: None,
+            commit_defaulted: false,
             round,
             seq,
             severity,

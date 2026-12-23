@@ -28,6 +28,12 @@ pub(crate) fn served() -> bool {
     std::env::var_os("CANON_SERVED").is_some()
 }
 
+/// Whether the server filled in the commit of this call: it names none (`rev` is as canon defaults it), and a server
+/// takes from its caller a full commit id alone.
+pub(crate) fn filled_commit(rev: &str) -> bool {
+    served() && rev == crate::git_rev::DEFAULT_REV
+}
+
 /// `local` in a folder, `remote` on a server.
 pub(crate) fn or<'a>(local: &'a str, remote: &'a str) -> &'a str {
     if served() {
