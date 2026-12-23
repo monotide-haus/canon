@@ -271,10 +271,12 @@ pub fn run_new(
             .into_iter()
             .collect();
     if let Err(e) = crate::subject::persist_adoption(&repo, change, subject) {
-        let repair = format!(
-            "canon ingest-plans && {}",
-            crate::subject::adopt_command(slug, subject_id)
-        );
+        let adopt = crate::subject::adopt_command(slug, subject_id);
+        let repair = if crate::served::served() {
+            adopt
+        } else {
+            format!("canon ingest-plans && {adopt}")
+        };
         if e.subject_written {
             // The subject record exists and cannot be taken back; the
             // change dir stays so the repair can import it.

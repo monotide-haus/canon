@@ -171,7 +171,7 @@ fn load_spec_roots_with_former(
     // hollow exit-0 success (only an ABSENT `specs:` key -> default).
     if specs.roots.is_empty() {
         return Err(InventoryError::Config(
-            "canon.yaml has a `specs:` section but no `specs.roots[]` entries — fail-loud: only an ABSENT `specs:` key resolves the single default root; a present `specs:` must declare at least one root".to_string(),
+            format!("canon.yaml has a `specs:` section but no `specs.roots[]` entries — fail-loud: only an ABSENT `specs:` key resolves the single default root; a present `specs:` must declare at least one root{}", crate::served::within("canon.yaml")),
         ));
     }
 
@@ -255,7 +255,12 @@ pub fn resolve_project_id(
     let roots = match load_spec_roots(&repo.join("canon.yaml")) {
         Ok(roots) => roots,
         Err(e) => {
-            return Err(crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text("fix canon.yaml so it parses (`canon init-check` reports what is wrong), then run the command again"))
+            return Err(crate::read_cause::config_error(e.to_string())
+                .hint(atip::Hint::text(format!(
+                    "fix {} so it parses{}, then run the command again",
+                    crate::served::place("canon.yaml", "canon.yaml"),
+                    crate::served::or(" (`canon init-check` reports what is wrong)", "")
+                )))
                 .emit(command, json));
         }
     };
@@ -1030,9 +1035,10 @@ fn root_refusal(
         .iter()
         .map(|id| {
             format!(
-                "scenario_id `{}` is scanned more than once under root `{}` — deduplicate the `.feature` corpus (D5: exactly one index record per (project_id, scenario_id))",
+                "scenario_id `{}` is scanned more than once under root `{}` — deduplicate the `.feature` corpus{} (D5: exactly one index record per (project_id, scenario_id))",
                 id.as_str(),
-                spec_root.id.as_str()
+                spec_root.id.as_str(),
+                crate::served::within(".canon/specs")
             )
         })
         .collect();

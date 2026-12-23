@@ -230,7 +230,7 @@ fn brief_now(repo: &Path, change: &ChangeId) -> Result<(String, Judge), String> 
                 .map_err(|e| format!("`{named}` cannot be read: {e}"))
         })
         .map_err(|why| {
-            format!("restore the brief ({why}): while it cannot be read no brief review settles the finding")
+            format!("restore the brief{} ({why}): while it cannot be read no brief review settles the finding", crate::served::in_brief(change.as_str()))
         })?;
     let judge = Judge::new(repo, change).map_err(|e| {
         format!(

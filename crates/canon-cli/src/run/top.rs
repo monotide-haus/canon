@@ -241,7 +241,7 @@ pub(crate) fn run_fmt(
         let roots = match crate::inventory::load_spec_roots(&repo.join("canon.yaml")) {
             Ok(roots) => roots,
             Err(err) => {
-                let error = crate::read_cause::config_error(err.to_string()).hint(atip::Hint::text("fix `specs.roots` in canon.yaml (`canon init-check` reports what is wrong), or pass the corpus directory: `canon format <DIR>`"));
+                let error = crate::read_cause::config_error(err.to_string()).hint(atip::Hint::text(format!("fix `specs.roots` in {}{}", crate::served::place("canon.yaml", "canon.yaml"), crate::served::or(" (`canon init-check` reports what is wrong), or pass the corpus directory: `canon format <DIR>`", ""))));
                 return ExitCode::from(error.emit("canon format", json));
             }
         };

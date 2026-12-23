@@ -71,7 +71,7 @@ pub fn read_cap(repo: &Path) -> Result<Option<ReviewCap>, CliError> {
         crate::cli_error::refused("CONFIG_INVALID", detail)
             .reason("POLICY")
             .hint(atip::Hint::text(
-                "fix .canon/policy.yaml so it parses and `reviews` is `{ max_rounds: <n> }` with n of 1 or more, and an optional `since` that is a date or an RFC 3339 time not later than now (or remove the section), then run the command again",
+                format!("fix {} so it parses and `reviews` is `{{ max_rounds: <n> }}` with n of 1 or more, and an optional `since` that is a date or an RFC 3339 time not later than now (or remove the section), then run the command again", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
             ))
     };
     canon_gate::review_round_cap::cap(&policy).map_err(|unreadable| match unreadable {

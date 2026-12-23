@@ -182,7 +182,7 @@ impl AskedFor {
 fn retired(change: &ChangeId, workflow: &str, newer: &str, trigger: Option<&str>) -> CliError {
     let change_id = change.as_str();
     let ways = trigger.map_or_else(String::new, |trigger| {
-        format!("; where `gate check --diff` asks for it because of a changed file, add the file to the brief's `touches` and record again, or waive the trigger (`canon workflows waive {change_id} --trigger {trigger} --workflow-role <role> --rationale <why>`)")
+        format!("; where `gate check --diff` asks for it because of a changed file, add the file to the brief's `touches`{} and record again, or waive the trigger (`canon workflows waive {change_id} --trigger {trigger} --workflow-role <role> --rationale <why>`)", crate::served::in_brief(change_id))
     });
     super::define::refusal(
         "WORKFLOW_RETIRE_CONFLICT",

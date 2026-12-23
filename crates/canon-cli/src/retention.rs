@@ -812,7 +812,7 @@ pub fn run_export(args: crate::cli::top::ExportArgs) -> u8 {
         let chosen = crate::fields::choose_output("export", Some(answer), fields, None)
             .map_err(ExportFailure::Refused)?;
         ensure_sensitive(repo, include_sensitive).map_err(|error| match error {
-            RetentionError::Message(message) => ExportFailure::Refused(crate::cli_error::refused("RETENTION_EXPORT_DENIED", message).hint(atip::Hint::text("ask the human to set `query.allow_sensitive: true` in .canon/policy.yaml, or export without --include-sensitive"))),
+            RetentionError::Message(message) => ExportFailure::Refused(crate::cli_error::refused("RETENTION_EXPORT_DENIED", message).hint(atip::Hint::text(format!("ask the human to set `query.allow_sensitive: true` in {}, or export without --include-sensitive", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE))))),
             other => ExportFailure::from(other),
         })?;
         let (_, registry) = open_registry(repo, true)?;

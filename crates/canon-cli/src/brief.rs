@@ -518,7 +518,16 @@ impl BriefStatus {
 
     /// Why the brief reads as unanswered, for an enforced brief.
     pub fn unanswered(&self) -> String {
-        let brief = self.brief.as_deref().unwrap_or_default();
+        // A server's caller has no such file: the brief is named by its change.
+        let brief: std::borrow::Cow<'_, str> = if crate::served::served() {
+            format!(
+                "the brief of `{}`",
+                self.change.as_deref().unwrap_or_default()
+            )
+            .into()
+        } else {
+            self.brief.as_deref().unwrap_or_default().into()
+        };
         match () {
             () if self.reopened.is_some() => format!(
                 "{brief} carries an `Approved:` line older than the reopening of change `{}` ({}): the approval is stale because the change was reopened",
@@ -544,10 +553,10 @@ impl BriefStatus {
 
     /// The re-approval advice for a digest-less or changed approval: the human's call, never the agent's.
     pub fn record_digest_hint(&self) -> String {
-        format!(
+        crate::served::approval_page(format!(
             "show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it",
             self.change.as_deref().unwrap_or("<change>")
-        )
+        ))
     }
 
     /// How the human's answer is recorded, for an enforced brief: the human runs the call.
@@ -556,7 +565,7 @@ impl BriefStatus {
             return self.record_digest_hint();
         }
         let call = format!("show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it", self.change.as_deref().unwrap_or("<change>"));
-        format!("when they answer, {call}")
+        crate::served::approval_page(format!("when they answer, {call}"))
     }
 }
 
@@ -895,9 +904,10 @@ pub fn record_all(blockers: &[&BriefStatus]) -> String {
                 .iter()
                 .filter(|brief| !brief.brief_exists)
                 .map(|brief| {
+                    let path = brief.brief.as_deref().unwrap_or_default();
                     format!(
                         "create {} holding a `Source: {}` line",
-                        brief.brief.as_deref().unwrap_or_default(),
+                        crate::served::place(path, path),
                         brief.source.as_deref().unwrap_or_default()
                     )
                 })
@@ -920,7 +930,7 @@ pub fn approve_all_call(blockers: &[&BriefStatus]) -> String {
         .filter_map(|b| b.change.as_deref())
         .collect::<Vec<_>>()
         .join(" ");
-    format!("show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it")
+    crate::served::approval_page(format!("show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it"))
 }
 
 /// When `subject` first adopted a change: the earliest of its own record

@@ -46,7 +46,8 @@ pub fn message(found: &[(&str, &str)]) -> String {
         .collect::<Vec<_>>()
         .join("; ");
     format!(
-        "{each} is in the format canon 0.30 and earlier wrote; canon 0.31 finds sections by their English `##` heading and keeps waivers in the frontmatter. Hint: run `canon migrate --json` to preview the rewrite (a bare run only previews, and `--commit --plan-digest <digest>` applies it; re-binding an `Approved:` line takes the human's explicit answer, recorded with `--relayed-via <tool>` or by the human running it)"
+        "{each} is in the format canon 0.30 and earlier wrote; canon 0.31 finds sections by their English `##` heading and keeps waivers in the frontmatter{}",
+        crate::served::or(". Hint: run `canon migrate --json` to preview the rewrite (a bare run only previews, and `--commit --plan-digest <digest>` applies it; re-binding an `Approved:` line takes the human's explicit answer, recorded with `--relayed-via <tool>` or by the human running it)", "")
     )
 }
 
@@ -114,7 +115,7 @@ pub fn refusal(found: &[OldBrief]) -> Option<CliError> {
         .map(|b| (b.change.as_str(), b.what.as_str()))
         .collect();
     Some(
-        crate::cli_error::refused(CODE, message(&pairs)).hint(atip::Hint::text("run `canon migrate --json` to preview the rewrite, then the human runs `canon migrate --commit --plan-digest <digest>` when it re-binds an approval; nothing was written")),
+        crate::cli_error::refused(CODE, message(&pairs)).hint(atip::Hint::text(if crate::served::served() { format!("rewrite each brief named with `## ` headings{}; nothing was written", crate::served::within(canon_model::paths::CHANGES_DIR)) } else { "run `canon migrate --json` to preview the rewrite, then the human runs `canon migrate --commit --plan-digest <digest>` when it re-binds an approval; nothing was written".to_string() })),
     )
 }
 
@@ -152,8 +153,9 @@ pub fn announce(repo: &Path) {
         String::new()
     };
     crate::json_out::warn("OLD_BRIEF_FORMAT_FOUND", format!(
-        "{} brief(s) are in the format canon 0.30 and earlier wrote ({names}{more}); commands that write and judge them are refused until `canon migrate` rewrites them. Hint: run `canon migrate --json` to preview the rewrite",
-        found.len()
+        "{} brief(s) are in the format canon 0.30 and earlier wrote ({names}{more}); commands that write and judge them are refused until {}",
+        found.len(),
+        crate::served::or("`canon migrate` rewrites them. Hint: run `canon migrate --json` to preview the rewrite", "they are rewritten with `## ` headings and saved with `canon texts put`")
     ));
     crate::json_out::prepend_next(migrate_step(&found));
 }

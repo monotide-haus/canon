@@ -841,9 +841,11 @@ fn load_context(root: &Path) -> Result<GateContext, CliError> {
         Utc::now(),
     )
     .map_err(|e| {
-        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(
-            "fix canon.yaml (`canon init-check` names the problem), then run the command again",
-        ))
+        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(format!(
+            "fix {}{}, then run the command again",
+            crate::served::place("canon.yaml", "canon.yaml"),
+            crate::served::or(" (`canon init-check` names the problem)", "")
+        )))
     })
 }
 
@@ -877,7 +879,7 @@ fn execute(
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
     let states = read_states(&registry)?;
     let Some(record) = read_change(&registry, change)? else {
-        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{id}` does not exist (it has no change record, so there is nothing to {})", leaf.word())).hint(atip::Hint::text(format!("import the change first: `canon ingest-plans` reads `.canon/changes/{id}/brief.md` into a change record and `canon subjects adopt <subject> --change {id}` links it to its subject; check the id against the changes `canon status` lists"))));
+        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{id}` does not exist (it has no change record, so there is nothing to {})", leaf.word())).hint(atip::Hint::text(if crate::served::served() { format!("check the id against the changes `canon status` lists; `canon changes create` writes a change and `canon subjects adopt <subject> --change {id}` links one to its subject") } else { format!("import the change first: `canon ingest-plans` reads `.canon/changes/{id}/brief.md` into a change record and `canon subjects adopt <subject> --change {id}` links it to its subject; check the id against the changes `canon status` lists") })));
     };
     let group: Vec<&ChangeState> = states.iter().filter(|s| &s.change_id == change).collect();
     let current = resolve_chain_head(change, &group).map_err(|violation| {
@@ -886,7 +888,7 @@ fn execute(
             violation.detail
         ))
         .hint(atip::Hint::text(
-            "inspect `.canon/ledger/kind=change_state/` and resolve the fork before recording another decision",
+            crate::served::or("inspect `.canon/ledger/kind=change_state/` and resolve the fork before recording another decision", "the server keeps those records: whoever runs the server resolves the fork"),
         ))
     })?;
     let verdict = judge(leaf, current, call);

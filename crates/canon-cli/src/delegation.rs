@@ -617,7 +617,8 @@ pub fn act_grant(standing: &Standing, role: Role, act: Act) -> Result<&Grant, Cl
                 paths::POLICY_FILE
             ),
             format!(
-                "the owner writes an entry for your role with `acts: [{}]` and `requires: approver-reading` and approves the policy (`canon policy approve`); until then a person decides (--approver <name>), or you relay their answer; `canon status` names invalid entries (DELEGATION_INVALID)",
+                "the owner writes an entry{} for your role with `acts: [{}]` and `requires: approver-reading` and approves the policy (`canon policy approve`); until then a person decides (--approver <name>), or you relay their answer; `canon status` names invalid entries (DELEGATION_INVALID)",
+                crate::served::within(paths::POLICY_FILE),
                 act.as_str()
             ),
         )
@@ -807,19 +808,19 @@ impl Unmet {
     pub fn error(&self, change: &ChangeId) -> CliError {
         let id = change.as_str();
         let hint = match self.reason {
-            "NO_GRANT" => "the owner delegates the approval in `.canon/policy.yaml` (`delegation:`) and approves the policy with `canon policy approve`; until then a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or you relay their answer".to_string(),
-            "SCOPE_KINDS" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry and approves the policy again (`canon policy approve`)".to_string(),
-            "SCOPE_UNDECLARED" => "write `touches` in the brief's frontmatter (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); `touches` is outside the contract, so a plan review of the brief stands, but one that read no `touches` does not accept the declaration: an independent reviewer records a new plan review. Once the brief has been approved, only a new approval accepts it: a human approves it (`canon briefs approve --approver <name> --note <words>`)".to_string(),
+            "NO_GRANT" => format!("the owner delegates the approval in {} (`delegation:`) and approves the policy with `canon policy approve`; until then a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or you relay their answer", crate::served::place("`.canon/policy.yaml`", canon_model::paths::POLICY_FILE)),
+            "SCOPE_KINDS" => format!("a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry{} and approves the policy again (`canon policy approve`)", crate::served::within(canon_model::paths::POLICY_FILE)),
+            "SCOPE_UNDECLARED" => format!("write `touches` in the brief's frontmatter{} (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); `touches` is outside the contract, so a plan review of the brief stands, but one that read no `touches` does not accept the declaration: an independent reviewer records a new plan review. Once the brief has been approved, only a new approval accepts it: a human approves it (`canon briefs approve --approver <name> --note <words>`)", crate::served::in_brief(id)),
             "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human".to_string(),
-            "SCOPE_WHEN" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or the owner edits `when` of the entry and approves the policy again (`canon policy approve`)".to_string(),
+            "SCOPE_WHEN" => format!("a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or the owner edits `when` of the entry{} and approves the policy again (`canon policy approve`)", crate::served::within(canon_model::paths::POLICY_FILE)),
             "POLICY_UNAPPROVED" => "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
             "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`"),
-            "REVIEW_REVISE" => format!("fix the brief for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`; after a fix outside the contract (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records that round"),
+            "REVIEW_REVISE" => format!("fix the brief{} for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`; after a fix outside the contract (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records that round", crate::served::in_brief(id)),
             "UNATTRIBUTED" => format!("the planner who wrote the brief records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>`; a brief edited without it, and a change created before 0.56, has no author record of its text, and recording one does not change the brief or a plan review bound to it"),
             "SAME_ACTOR" => "the plan review must be by another actor than the one approving: have an independent reviewer record it".to_string(),
             "SELF_APPROVAL" => "another session holding the delegated role approves the brief: the actor and the session that wrote any version of it (`authors.jsonl` of the change) are third parties to the approval, whatever actor id is used".to_string(),
             "SELF_REVIEW" => format!("an independent reviewer, whose actor and session wrote no version of the brief, reads `canon briefs get {id} --body` and records a new plan review: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`; a reviewer started as a child process of the author's harness inherits the author's session variables, so its spawner clears them (`env -u {} -u {}`) and the reviewer passes its own --session", crate::authors::HARNESS_SESSION_ENV.join(" -u "), crate::authors::SESSION_ENV),
-            _ => format!("fix the brief for each open blocker finding (`canon findings list {id}`) and close it (`canon findings close {id}_<n>_<k> --disposition fixed`, or rejected with a reason), then run the call again; with the brief changed, an independent reviewer records a new plan review first"),
+            _ => format!("fix the brief{} for each open blocker finding (`canon findings list {id}`) and close it (`canon findings close {id}_<n>_<k> --disposition fixed`, or rejected with a reason), then run the call again; with the brief changed, an independent reviewer records a new plan review first", crate::served::in_brief(id)),
         };
         let hint = match self.corrupt_authors {
             Some(CorruptAuthors::Unreadable) => crate::authors::file_repair_hint(change),
@@ -1717,7 +1718,7 @@ pub fn steps(
             } else {
                 ""
             };
-            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`{outside}; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message)
+            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief{} for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`{outside}; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message, crate::served::in_brief(id))
         },
         actor: StepActor::Agent,
         role: Some(Role::Planner),

@@ -820,7 +820,7 @@ pub fn evaluate_with_approval(
             None,
             old.markers.first().map_or(1, |m| m.line),
             old.describe(),
-            "this brief is in the format canon 0.30 and earlier wrote; run `canon migrate` (it previews first and writes nothing), and until then no section rule is applied and its waiver comments are not read".to_string(),
+            format!("this brief is in the format canon 0.30 and earlier wrote; {}, and until then no section rule is applied and its waiver comments are not read", crate::served::or("run `canon migrate` (it previews first and writes nothing)", "rewrite it with `## ` headings and save it with `canon texts put`")),
         );
         return Evaluation {
             findings: out.findings,
@@ -3246,7 +3246,7 @@ pub(crate) fn resolve_change(
                 let at = format!("{}/{}/brief.md", paths::CHANGES_DIR, change.as_str());
                 // Something stands where the brief belongs but it is no file (a directory), or the system refuses the path (a change directory this user may not enter): the person's to fix, not a missing brief.
                 match std::fs::metadata(repo.join(&at)) {
-                    Ok(_) => crate::cli_error::failed("BRIEF_INVALID", format!("`{at}` is not a file")).reason("UNREADABLE").hint(atip::Hint::text("replace it with the change's brief.md, a UTF-8 text file, then run the command again")),
+                    Ok(_) => crate::cli_error::failed("BRIEF_INVALID", format!("`{at}` is not a file")).reason("UNREADABLE").hint(atip::Hint::text(format!("replace it with {}, a UTF-8 text file, then run the command again", crate::served::place("the change's brief.md", &at)))),
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => crate::read_cause::brief_read_error(&e, format!("cannot read `{at}`: {e}")).hint(atip::Hint::text("make the change directory and its brief.md readable by this user, then run the command again")),
                     Err(_) => crate::cli_error::failed("BRIEF_NOT_FOUND", format!("no brief at {at}")).hint(atip::Hint::text("check the slug against the changes directory, or create the change with `canon changes create --id <slug> --subject <id> --title <title>`")),
                 }
@@ -3283,12 +3283,16 @@ fn flow_refusal(error: &FlowError) -> CliError {
     use crate::inventory::InventoryError;
     let (message, hint) = (
         format!("cannot read the scenarios the flow steps point at: {error}"),
-        "fix canon.yaml (`canon init-check` reports what is wrong), then run the command again",
+        format!(
+            "fix {}{}, then run the command again",
+            crate::served::place("canon.yaml", "canon.yaml"),
+            crate::served::or(" (`canon init-check` reports what is wrong)", "")
+        ),
     );
     match error {
-        FlowError::SpecRoots(InventoryError::Config(_)) => crate::cli_error::refused("CONFIG_INVALID", message).reason("SPECS").hint(atip::Hint::text("fix the `specs:` section of canon.yaml (`canon init-check` reports what is wrong), then run the command again")),
+        FlowError::SpecRoots(InventoryError::Config(_)) => crate::cli_error::refused("CONFIG_INVALID", message).reason("SPECS").hint(atip::Hint::text(format!("fix the `specs:` section of {}{}, then run the command again", crate::served::place("canon.yaml", "canon.yaml"), crate::served::or(" (`canon init-check` reports what is wrong)", "")))),
         FlowError::SpecRoots(InventoryError::Storage(open)) => crate::read_cause::store_cli_error(open),
-        FlowError::SpecRootDir { source, .. } => crate::cli_error::refused(crate::read_cause::spec_root_dir_code(source), message).hint(atip::Hint::text("make the spec root directory a readable directory (`specs.roots` in canon.yaml names it), then run the command again")),
+        FlowError::SpecRootDir { source, .. } => crate::cli_error::refused(crate::read_cause::spec_root_dir_code(source), message).hint(atip::Hint::text(format!("make the spec root directory a readable directory (`specs.roots` in {} names it), then run the command again", crate::served::place("canon.yaml", "canon.yaml")))),
         FlowError::SpecRoots(_) | FlowError::Ledger(_) => crate::read_cause::repo_error(message),
         _ => crate::cli_error::refused("REPO_INVALID", message).hint(atip::Hint::text(hint)),
     }
@@ -3692,9 +3696,10 @@ pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                 format!("{} blocker(s) in {}", counts.blockers, checked.brief),
             )
             .reason("BLOCKERS")
-            .hint(atip::Hint::text(
-                "fix each blocker in `findings`, then run `canon briefs check` again",
-            ));
+            .hint(atip::Hint::text(format!(
+                "fix each blocker in `findings`{}, then run `canon briefs check` again",
+                crate::served::within(&checked.brief)
+            )));
             return error.emit_with_data("canon briefs check", true, &body);
         }
         crate::json_out::data("briefs check", &body);
@@ -3756,9 +3761,9 @@ fn approve_step(ev: &Evaluation, fresh: &str) -> Step {
         let named = changes
             .as_ref()
             .map_or_default(|changes| format!(": {changes}"));
-        format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve on `canon dashboard`)", crate::brief::CHANGED_CODE)
+        crate::served::approval_page(format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve on `canon dashboard`)", crate::brief::CHANGED_CODE))
     } else {
-        format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve on `canon dashboard`); never unset your role to run it")
+        crate::served::approval_page(format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve on `canon dashboard`); never unset your role to run it"))
     };
     Step {
         step: "approve",
@@ -3773,8 +3778,11 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
     if ev.old_format {
         steps.push(Step {
             step: "migrate",
-            why: "the brief is in the format canon 0.30 and earlier wrote; `canon migrate` previews the rewrite and writes nothing, and re-binding an approval takes the human's explicit answer (`--commit --relayed-via <the question tool> --relay-ref <source>` records it, or the human runs `--commit`)"
-                .to_string(),
+            why: crate::served::or(
+                "the brief is in the format canon 0.30 and earlier wrote; `canon migrate` previews the rewrite and writes nothing, and re-binding an approval takes the human's explicit answer (`--commit --relayed-via <the question tool> --relay-ref <source>` records it, or the human runs `--commit`)",
+                "the brief is in the format canon 0.30 and earlier wrote; rewrite it with `## ` headings and save it with `canon texts put`, and the human answers it again",
+            )
+            .to_string(),
         });
         return steps;
     }
@@ -4091,7 +4099,15 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         _ => (None, None),
     };
     let (delegated_steps, delegation) = delegation_view(&repo, &checked);
-    let next = next_steps(ev, delegated_steps);
+    let mut next = next_steps(ev, delegated_steps);
+    for step in &mut next {
+        if matches!(
+            step.step,
+            "shape" | "clarify" | "harden" | "align" | "polish"
+        ) {
+            step.why.push_str(&crate::served::within(&checked.brief));
+        }
+    }
     let empty_sections: Vec<EmptySection> = ev
         .empty_sections
         .iter()

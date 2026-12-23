@@ -378,8 +378,9 @@ impl BriefRefusal {
     }
 
     fn error(&self) -> CliError {
-        crate::cli_error::failed(self.code(), self.violation.line())
-            .hint(atip::Hint::text(BRIEF_STOP))
+        crate::cli_error::failed(self.code(), self.violation.line()).hint(atip::Hint::text(
+            crate::served::approval_page(BRIEF_STOP.to_string()),
+        ))
     }
 }
 
@@ -1613,7 +1614,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                 )
                 .reason("VERIFIER_REQUIRED")
                 .hint(atip::Hint::text(
-                    "set `approval: { allowed_signers: <path> }` in .canon/policy.yaml pointing to a JSON signer list (`allowed-signers.schema.json`) and approve the policy",
+                    format!("set `approval: {{ allowed_signers: <path> }}` in {} pointing to a JSON signer list (`allowed-signers.schema.json`) and approve the policy", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
                 ))
                 .emit(&args.full(), args.json);
             }
@@ -1629,9 +1630,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             Err(error) => {
                 return crate::cli_error::refused("CONFIG_INVALID", error.to_string())
                     .reason("POLICY")
-                    .hint(atip::Hint::text(
-                        "fix the `approval.allowed_signers` entry in .canon/policy.yaml",
-                    ))
+                    .hint(atip::Hint::text(format!(
+                        "fix the `approval.allowed_signers` entry in {}",
+                        crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+                    )))
                     .emit(&args.full(), args.json);
             }
         };
@@ -2208,7 +2210,9 @@ fn report_brief_refusals(
         } else {
             crate::brief::REQUIRED_CODE
         };
-        return Err(crate::cli_error::failed(code, lines).hint(atip::Hint::text(BRIEF_STOP)));
+        return Err(crate::cli_error::failed(code, lines).hint(atip::Hint::text(
+            crate::served::approval_page(BRIEF_STOP.to_string()),
+        )));
     }
     say_override(args, refusals);
     Ok(())
@@ -2339,7 +2343,9 @@ fn all_held(scenarios: &[(&ScenarioId, &[BriefHold])]) -> CliError {
             .map(|(id, hold)| unapproved(id.as_str(), &hold.subject, &hold.brief).line())
             .collect::<Vec<_>>()
             .join("\n");
-        crate::cli_error::failed(code, lines).hint(atip::Hint::text(BRIEF_STOP))
+        crate::cli_error::failed(code, lines).hint(atip::Hint::text(crate::served::approval_page(
+            BRIEF_STOP.to_string(),
+        )))
     };
     let hint = format!(
         "no record of the batch is written; {}",
@@ -2362,7 +2368,7 @@ fn say_held_back(
             let why = held[i]
                 .iter()
                 .map(|hold| match hold.code {
-                    code if code == crate::old_briefs::CODE => format!("brief `{}` of `{}` is in the format canon 0.30 and earlier wrote ({code}): `canon migrate --json` previews the rewrite", hold.change, hold.subject),
+                    code if code == crate::old_briefs::CODE => format!("brief `{}` of `{}` is in the format canon 0.30 and earlier wrote ({code}): {}", hold.change, hold.subject, crate::served::or("`canon migrate --json` previews the rewrite", "its brief is rewritten in the current format with `canon texts put`")),
                     code if code == crate::brief::CHANGED_CODE => format!("brief `{}` of `{}` changed after its approval ({code}){}: restore the text, or the human approves it again with `canon briefs approve {}`", hold.change, hold.subject, hold.brief.what_changed(), hold.change),
                     code => format!("brief `{}` of `{}` is not approved ({code}): the human approves it with `canon briefs approve {}`", hold.change, hold.subject, hold.change),
                 })
@@ -2652,7 +2658,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             Err(error) => return error.emit(operation, args.json),
         };
         if args.commit.worktree_dirty {
-            return crate::cli_error::refused("CI_WORKTREE_CONFLICT", "--from-ci records the work tree the tests ran in, and its code differs from HEAD's: a CI record of code no commit holds can never be told current; no record is written").hint(atip::Hint::text("the usual cause is a report file git does not ignore (an untracked junit.xml changes the code tree): write the report to a gitignored directory or under .canon/, or list it in `code.exclude` of canon.yaml, and record again on a clean checkout"))
+            return crate::cli_error::refused("CI_WORKTREE_CONFLICT", "--from-ci records the work tree the tests ran in, and its code differs from HEAD's: a CI record of code no commit holds can never be told current; no record is written").hint(atip::Hint::text(format!("the usual cause is a report file git does not ignore (an untracked junit.xml changes the code tree): {}list it in `code.exclude` of {}, and record again on a clean checkout", crate::served::or("write the report to a gitignored directory or under .canon/, or ", ""), crate::served::place("canon.yaml", "canon.yaml"))))
                 .emit(operation, args.json);
         }
         Some(env)

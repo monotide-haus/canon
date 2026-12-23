@@ -145,7 +145,7 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     }
     if let Some(changed) = report.versions.iter().find(|v| v.lock == "changed") {
         return super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{} (`{}`) has digest {}, but {LOCK_FILE} locked it at {}: a published version never changes", changed.file, changed.workflow, changed.digest, changed.locked_digest.as_deref().unwrap_or_default()))
-            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file (a new rule in a new schema file it names), then run `canon workflows lock`", changed.file, changed.file)))
+            .hint(atip::Hint::text(format!("restore {} and put the change in a new version file (a new rule in a new schema file it names), then run `canon workflows lock`", super::define::restore(&changed.file))))
             .emit(CMD, json);
     }
     let unlocked: Vec<&str> = report
@@ -2420,8 +2420,9 @@ pub fn check_brief_tag(
             renewed = renewed.reason(reason);
         }
         renewed.hint(atip::Hint::text(format!(
-            "set `workflow: <id>@<version>` and `step: <step-id>` in the frontmatter of the brief of `{}` to a defined workflow and step (`canon workflows show <id>@<version>` lists its steps), then run the command again",
-            change.as_str()
+            "set `workflow: <id>@<version>` and `step: <step-id>` in the frontmatter of the brief of `{}`{} to a defined workflow and step (`canon workflows show <id>@<version>` lists its steps), then run the command again",
+            change.as_str(),
+            crate::served::in_brief(change.as_str())
         )))
     };
     if !approved {

@@ -313,10 +313,16 @@ pub fn authorize(
         Ok(true) => {}
         Ok(false) => {
             return Err(crate::cli_error::refused("ACTOR_DENIED", format!("`{command}` was asked to record a relayed approval, and canon.yaml turns relaying off ({CONFIG_KEY}: deny)"))
-                .field("/relayedVia").hint(atip::Hint::text(format!("the human runs `{human_call}` in their own shell, or sets `{CONFIG_KEY}: allow` in canon.yaml; never remove your role to run it yourself"))));
+                .field("/relayedVia").hint(atip::Hint::text(format!("{}, or sets `{CONFIG_KEY}: allow` in {}; never remove your role to run it yourself", if crate::served::served() { "the human approves on the server's web page".to_string() } else { format!("the human runs `{human_call}` in their own shell") }, crate::served::place("canon.yaml", "canon.yaml")))));
         }
         Err(e) => {
-            return Err(crate::read_cause::config_error(e).hint(atip::Hint::text("fix the `approval:` section of canon.yaml (`canon init-check` names the problem), then run the call again")));
+            return Err(
+                crate::read_cause::config_error(e).hint(atip::Hint::text(format!(
+                    "fix the `approval:` section of {}{}, then run the call again",
+                    crate::served::place("canon.yaml", "canon.yaml"),
+                    crate::served::or(" (`canon init-check` names the problem)", "")
+                ))),
+            );
         }
     }
     check_actor_of(&call)?;
