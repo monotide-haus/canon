@@ -437,7 +437,7 @@ pub fn run_prune(
         Ok(ctx) => ctx,
         Err(e) => return e.emit("canon artifacts prune", json),
     };
-    let context = match GateContext::load(ctx, &SchemaRegistry::load(), Utc::now()) {
+    let context = match GateContext::load_to_judge(ctx, &SchemaRegistry::load(), Utc::now()) {
         Ok(context) => context,
         Err(e) => {
             return crate::read_cause::repo_error(e.to_string()).emit("canon artifacts prune", json)

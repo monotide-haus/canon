@@ -102,7 +102,7 @@ fn adopting_subjects(ctx: &canon_gate::GateContext) -> BTreeMap<String, Vec<Stri
 /// `GET /api/briefs`.
 pub fn list(repo: &Path) -> Reply {
     // The server outlives a fetch or a commit, which may bring the text a record of 0.61 read.
-    crate::brief_bind::forget_histories();
+    crate::brief_history::forget_histories();
     let registry = canon_policy::SchemaRegistry::load();
     let ledger = canon_gate::GateContext::load(
         canon_gate::GateCtx::from_repo(repo),
@@ -417,7 +417,7 @@ pub fn approve(repo: &Path, body: &[u8]) -> Reply {
         .filter_map(|id| ChangeId::parse(id).ok())
         .collect();
     let approved = crate::remote::write::judged_at(repo, "briefs approve", &changes, || {
-        crate::brief_bind::forget_histories();
+        crate::brief_history::forget_histories();
         let reply = match (&request.change_id, &request.sha256, &request.briefs) {
             (Some(id), Some(sha256), None) => approve_one(repo, id, sha256, &request),
             (None, None, Some(briefs)) if !briefs.is_empty() => approve_many(repo, briefs, &request),

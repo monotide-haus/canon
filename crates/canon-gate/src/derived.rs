@@ -485,6 +485,15 @@ impl GateContext {
             .as_ref()
     }
 
+    /// The namespaced overlays whose digest does not hold: the ledger's part of [`Self::deferred_violations`], which
+    /// `canon status` counts without opening the archive.
+    pub fn overlay_violations(&self) -> Vec<EvidenceViolation> {
+        self.records()
+            .ledger_tier()
+            .verify_overlay_digests()
+            .unwrap_or_default()
+    }
+
     /// The read problems [`GateContext::load`] leaves unread: the archive's records and the namespaced overlays. The archive
     /// keeps every superseded version, so it is most of a repository's record files, and a command that asks about one change
     /// needs none of them. Read the first time something asks, then held.

@@ -705,7 +705,7 @@ fn run_check_fixture(build: fn(&Path), now: DateTime<Utc>) -> BTreeSet<(FailureC
     let ctx = GateCtx::from_fixture(scratch.path());
     let registry = SchemaRegistry::load();
     let gate_context =
-        GateContext::load(ctx, &registry, now).expect("selftest fixture ledger must load");
+        GateContext::load_to_judge(ctx, &registry, now).expect("selftest fixture ledger must load");
     check_set(true)
         .iter()
         .flat_map(|check| check.run(&gate_context))

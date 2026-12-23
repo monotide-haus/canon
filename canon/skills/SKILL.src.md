@@ -171,7 +171,10 @@ verdict: any failed case `divergent`, a skipped one and none failed
 
 The ledger is latest-only. It holds the current record of each key; writing a
 newer version moves what it supersedes to `.canon/archive`, and `status`,
-`gate check`, the guards and `query` read the ledger only. Earlier versions
+`gate check`, the guards and `query` read the ledger only. A rule that judges
+history opens the archived records it judges. A damaged archived record, or a
+damaged migration record (`preservation_event`), is `gate check`'s to report:
+`status` says nothing of it. Earlier versions
 are one flag away: `canon query --kind evidence --history`. A ledger written
 before 0.23, or one whose move was interrupted, is brought to one file per
 key by `canon ledger compact` (`canon migrate` runs it). A record binds only
