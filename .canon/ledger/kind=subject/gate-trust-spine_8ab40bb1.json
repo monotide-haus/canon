@@ -1,0 +1,64 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-23T14:47:19.238675715Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-clippy-ci",
+    "canon-0-30-spec-backfill",
+    "canon-0-30-ledger-naming",
+    "canon-0-31-ci",
+    "canon-0-31-fixes",
+    "canon-0-31-cli-ids",
+    "canon-0-32-changelog-just",
+    "canon-0-33-atip-l0",
+    "canon-0-36-evidence-audit",
+    "canon-0-37-approval-evidence",
+    "canon-0-38-code-scopes",
+    "canon-0-39-staleness-scope",
+    "canon-0-39-git-boundary",
+    "canon-0-40-git-env-allowlist",
+    "canon-0-43-test-cleanup",
+    "canon-0-45-test-cleanup-2",
+    "canon-0-46-approval-delegation",
+    "canon-0-56-self-approval",
+    "canon-0-57-fixes",
+    "canon-273-unattributed-early",
+    "canon-0-58-fixes",
+    "canon-0-58-scenario-lifecycle",
+    "canon-0-61-3-approver-reading",
+    "canon-0-61-6-small-fixes",
+    "canon-0-62-advisory-mode",
+    "canon-0-62-2-borrowed-objects",
+    "canon-0-62-2-review-leftovers"
+  ],
+  "digest": "sha256:cf2e4d3a905c52922ea84200d8dfe91aa110bc4161a54c014aeac4face2bdeb9",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "change": "canon-0-46-approval-delegation",
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "subject_id": "gate-trust-spine",
+  "summary": "",
+  "title": "Gate: the trust-spine evidence gate and its failure classes"
+}

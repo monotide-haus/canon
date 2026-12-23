@@ -1,5 +1,5 @@
 //! canon carries a brief's digest from one command to the next (0.62.3 `canon-0-62-2-machine-digests`, scenarios
-//! `subject.machine-digest.01-03` and `05`, one per flow step) against the built `canon` binary: `briefs get --body` notes
+//! `subject.machine-digest.01-08`, a happy and a failure case per flow step) against the built `canon` binary: `briefs get --body` notes
 //! what it showed, and `briefs approve --relayed-via` and `reviews brief` take it when they name no digest. The tests read
 //! machine fields only, never the wording of a message or a hint.
 //!
@@ -218,8 +218,24 @@ fn approved(repo: &Path, change: &str) -> bool {
         .contains("Approved:")
 }
 
-/// subject.machine-digest.01 (F1): showing a brief notes it in the git directory and changes nothing in the work tree;
-/// failure path: where the note cannot be written the brief is shown all the same, and the approval asks for the digest.
+/// The reviews recorded in `repo`, of any brief.
+fn reviews(repo: &Path) -> usize {
+    std::fs::read_dir(repo.join(".canon/ledger/kind=review")).map_or(0, |records| records.count())
+}
+
+/// The digest `approve` or `review` recorded.
+fn recorded(o: &Output) -> String {
+    done(o)["digest"]
+        .as_str()
+        .expect("a recorded digest")
+        .to_string()
+}
+
+fn prefix(digest: &str, hex: usize) -> String {
+    digest[.."sha256:".len() + hex].to_string()
+}
+
+/// subject.machine-digest.01 (F1): showing a brief notes it in the git directory and changes nothing in the work tree.
 #[test]
 fn subject_machine_digest_01_a_shown_brief_is_noted_outside_the_work_tree() {
     let dir = repo();
@@ -229,7 +245,12 @@ fn subject_machine_digest_01_a_shown_brief_is_noted_outside_the_work_tree() {
     show(r, Some("s1"), "a");
     assert!(r.join(".git/canon/shown").is_dir(), "the note");
     assert_eq!(status(), before, "nothing in the work tree changed");
+}
 
+/// subject.machine-digest.02 (F1, failure): where the note cannot be written the brief is shown all the same, and an
+/// approval that names no digest asks for one.
+#[test]
+fn subject_machine_digest_02_a_note_that_cannot_be_written_leaves_the_read() {
     let dir = repo();
     let r = dir.path();
     std::fs::write(r.join(".git/canon"), "a file where the notes would go").unwrap();
@@ -243,30 +264,17 @@ fn subject_machine_digest_01_a_shown_brief_is_noted_outside_the_work_tree() {
     assert!(!approved(r, "a"));
 }
 
-/// subject.machine-digest.02 (F2): an approval and a review that name no digest record the one shown; a relayed approval
-/// from a session that was shown none takes the work tree's. Failure path: a brief never shown is refused, and so is a
-/// review by a session that never opened it.
+/// subject.machine-digest.03 (F2): a review and a relayed approval that name no digest record the one shown, and a
+/// relayed approval from a session that was shown none takes the work tree's.
 #[test]
-fn subject_machine_digest_02_approval_and_review_take_the_shown_text() {
+fn subject_machine_digest_03_approval_and_review_take_the_shown_text() {
     let dir = repo();
     let r = dir.path();
-    refused(
-        &approve(r, Some("s1"), "a", None),
-        "INPUT_INVALID",
-        Some("/relayedVia"),
-    );
-    assert!(!approved(r, "a"));
-
-    let shown = show(r, Some("s1"), "a");
-    refused(
-        &review(r, "rev", "a", None),
-        "INPUT_INVALID",
-        Some("/digest"),
-    );
-    assert_eq!(show(r, Some("rev"), "a"), shown);
+    let shown = show(r, Some("rev"), "a");
     let reviewed = done(&review(r, "rev", "a", None));
     assert_eq!(reviewed["digest"], shown.as_str());
     assert_eq!(reviewed["title"], "Change");
+    assert_eq!(reviews(r), 1);
 
     // The session that relays the answer was shown nothing: the work tree was shown one text of the brief.
     let recorded = done(&approve(r, Some("s2"), "a", None));
@@ -275,10 +283,46 @@ fn subject_machine_digest_02_approval_and_review_take_the_shown_text() {
     assert!(approved(r, "a"));
 }
 
-/// subject.machine-digest.03 (F3): a brief changed after it was shown is refused and nothing is recorded; shown again it
-/// is approved. Failure path: a session shown nothing gets no text where the work tree was shown two.
+/// subject.machine-digest.04 (F2, failure): a brief never shown is refused, and so is a review by a session that never
+/// opened it; neither records anything.
 #[test]
-fn subject_machine_digest_03_a_brief_changed_after_it_was_shown_is_refused() {
+fn subject_machine_digest_04_a_text_nobody_was_shown_is_not_taken() {
+    let dir = repo();
+    let r = dir.path();
+    refused(
+        &approve(r, Some("s1"), "a", None),
+        "INPUT_INVALID",
+        Some("/relayedVia"),
+    );
+    show(r, Some("s1"), "a");
+    refused(
+        &review(r, "rev", "a", None),
+        "INPUT_INVALID",
+        Some("/digest"),
+    );
+    assert!(!approved(r, "a"));
+    assert_eq!(reviews(r), 0);
+}
+
+/// subject.machine-digest.05 (F3): shown again after an edit, the brief is reviewed and approved as it is now.
+#[test]
+fn subject_machine_digest_05_a_brief_shown_again_after_an_edit_is_taken() {
+    let dir = repo();
+    let r = dir.path();
+    let first = show(r, Some("s1"), "a");
+    edit(r, "a");
+    let second = show(r, Some("s1"), "a");
+    assert_ne!(first, second);
+    assert_eq!(show(r, Some("rev"), "a"), second);
+    assert_eq!(recorded(&review(r, "rev", "a", None)), second);
+    assert_eq!(recorded(&approve(r, Some("s1"), "a", None)), second);
+    assert!(approved(r, "a"));
+}
+
+/// subject.machine-digest.06 (F3, failure): a brief changed after it was shown is refused and nothing is recorded,
+/// whatever another session has been shown since.
+#[test]
+fn subject_machine_digest_06_a_brief_changed_after_it_was_shown_is_refused() {
     let dir = repo();
     let r = dir.path();
     show(r, Some("s1"), "a");
@@ -290,10 +334,9 @@ fn subject_machine_digest_03_a_brief_changed_after_it_was_shown_is_refused() {
         None,
     );
     refused(&review(r, "rev", "a", None), "RELAY_DIGEST_STALE", None);
-    assert!(!approved(r, "a"));
 
     // Another session reads the new text: which one the person was shown cannot be told.
-    let second = show(r, Some("s2"), "a");
+    show(r, Some("s2"), "a");
     // s1 and the reviewer were shown the first text: what s2 was shown since is not theirs.
     refused(
         &approve(r, Some("s1"), "a", None),
@@ -330,23 +373,40 @@ fn subject_machine_digest_03_a_brief_changed_after_it_was_shown_is_refused() {
         Some("/relayedVia"),
     );
     assert!(!approved(r, "a"));
+    assert_eq!(reviews(r), 0);
+}
 
-    assert_eq!(show(r, Some("s1"), "a"), second);
-    let recorded = done(&approve(r, Some("s1"), "a", None));
-    assert_eq!(recorded["digest"], second.as_str());
+/// subject.machine-digest.07 (F5): a given digest is taken by its first eight or more hex digits, the whole digest is
+/// recorded, and it wins over the note.
+#[test]
+fn subject_machine_digest_07_a_digest_is_taken_by_its_prefix() {
+    let dir = repo();
+    let r = dir.path();
+    let old = show(r, Some("s1"), "a");
+    show(r, Some("rev"), "a");
+    edit(r, "a");
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "briefs"]);
+    // Only `other` is shown the new text: what s1 and the reviewer have noted is the old one.
+    let now = show(r, Some("other"), "a");
+    assert_ne!(old, now);
+
+    let given = prefix(&now, 8);
+    assert_eq!(recorded(&review(r, "rev", "a", Some(&given))), now);
+    let given = prefix(&now, 12);
+    assert_eq!(recorded(&approve(r, Some("s1"), "a", Some(&given))), now);
     assert!(approved(r, "a"));
 }
 
-/// subject.machine-digest.05 (F5): a given digest is taken by its first eight or more hex digits and wins over the note.
-/// Failure path: a shorter prefix, and the prefix of another text, are refused.
+/// subject.machine-digest.08 (F5, failure): a prefix of another text, one under eight hex digits, and the prefix of a
+/// text that is only on disk are refused.
 #[test]
-fn subject_machine_digest_05_a_digest_is_taken_by_its_prefix() {
+fn subject_machine_digest_08_a_prefix_that_is_not_the_read_brief_is_refused() {
     let dir = repo();
     let r = dir.path();
     let old = show(r, Some("s1"), "a");
     edit(r, "a");
     let now = show(r, Some("s1"), "a");
-    let prefix = |digest: &str, hex: usize| digest[.."sha256:".len() + hex].to_string();
 
     for wrong in [prefix(&now, 7), prefix(&old, 8), prefix(&old, 64)] {
         refused(
@@ -360,7 +420,6 @@ fn subject_machine_digest_05_a_digest_is_taken_by_its_prefix() {
             None,
         );
     }
-    assert!(!approved(r, "a"));
 
     // A prefix finds only a text shown here or committed, never one that is merely on disk.
     std::fs::remove_dir_all(r.join(".git/canon")).unwrap();
@@ -370,17 +429,7 @@ fn subject_machine_digest_05_a_digest_is_taken_by_its_prefix() {
         Some("/digest"),
     );
     assert!(!approved(r, "a"));
-    git(r, &["add", "-A"]);
-    git(r, &["commit", "-q", "-m", "briefs"]);
-
-    let reviewed = done(&review(r, "rev", "a", Some(&prefix(&now, 8))));
-    assert_eq!(
-        reviewed["digest"],
-        now.as_str(),
-        "the whole digest is recorded"
-    );
-    let recorded = done(&approve(r, Some("s9"), "a", Some(&prefix(&now, 12))));
-    assert_eq!(recorded["digest"], now.as_str());
+    assert_eq!(reviews(r), 0);
 }
 
 /// The text answer of `canon <args>` in `session`, which succeeds.
