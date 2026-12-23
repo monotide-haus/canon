@@ -69,6 +69,9 @@ thiserror = { workspace = true }
 # The embedded dashboard app is stored gzip-compressed and decompressed for a browser that does not accept gzip.
 flate2 = { workspace = true }
 
+# The file of the command lines a batch hands the process of its items (`input.rs`).
+tempfile.workspace = true
+
 # No-follow directory handles (`openat(O_NOFOLLOW)`/`unlinkat`) for the legacy
 # `.codex/skills` cleanup in `skills.rs`. Already in the lockfile via tempfile.
 # Man pages (`examples/canon-man.rs`), generated at packaging only: the `man` feature is never on for the shipped binary.
@@ -95,7 +98,6 @@ regex = "1.13"
 # the stand-in for GitHub of the remote-mode tests (tests/remote_mode.rs): its OIDC issuer signs with a test key
 ring.workspace = true
 tiny_http.workspace = true
-tempfile.workspace = true
 zstd = { version = "0.13", default-features = false }
 uuid.workspace = true
 

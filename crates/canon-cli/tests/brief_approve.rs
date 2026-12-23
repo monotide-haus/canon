@@ -1089,6 +1089,39 @@ fn repo_approved_on_a_branch() -> (TempDir, String) {
     (dir, stdout(&head).trim().to_string())
 }
 
+/// A batch runs its items in one process (#374), and each asks the history as it is then: a branch that goes between two
+/// items takes the text only it holds with it.
+#[cfg(unix)]
+#[test]
+fn an_item_of_a_batch_asks_the_history_as_it_is_then() {
+    let (dir, _) = repo_approved_on_a_branch();
+    let repo = dir.path();
+    let notes = TempDir::new().unwrap();
+    let item = |reference: &str| json!({"task": "add-login#1", "class": "test-run", "ref": reference, "role": "implementer", "actor": "impl"});
+    let out = hermetic::canon()
+        .args(["evidence", "add", "--json", "--input"])
+        .arg(json!([item("first"), item("second")]).to_string())
+        .current_dir(repo)
+        .env(
+            "CANON_TEST_BATCH_ITEM",
+            r#"if [ -e "$MARK" ]; then git branch -q -D draft; else : > "$MARK"; fi"#,
+        )
+        .env("MARK", notes.path().join("mark"))
+        .output()
+        .expect("spawn canon binary");
+    let body = json_of(&out);
+    assert_eq!(out.status.code(), Some(1), "{body}");
+    let items = &body["data"]["items"];
+    assert_eq!(items[0]["status"], "written", "{body}");
+    assert_eq!(items[1]["status"], "failed", "{body}");
+    assert!(
+        items[1]["error"]["message"]
+            .as_str()
+            .is_some_and(|why| why.contains("cannot be recovered")),
+        "{body}"
+    );
+}
+
 /// #401: `canon status` searched the whole history once for each brief edited after its approval of 0.61.
 #[cfg(unix)]
 #[test]
