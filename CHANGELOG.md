@@ -32,6 +32,19 @@ canon uses less memory and fewer processes, and a pull request is asked for a wo
 - Approving a `.canon/policy.yaml` that is no YAML document warns `POLICY_UNREADABLE` (#398).
 - A refused citation of a design file not yet on the default branch says to run `git fetch origin` first, and a refused retired workflow version names both ways on (#398).
 
+## 0.62.2 (2026-12-24)
+
+An approval, once given, holds until its change ends (`canon-0-62-2-approval-carries`).
+
+### Changed
+
+- Correcting an approved brief no longer takes its approval away. `canon evidence add`, `canon evidence add-all`, `canon gate check` and `canon subjects move` go on, and warn with `BRIEF_APPROVAL_STALE` and the sections that changed. `canon status` shows the brief as approved, with what changed, and asks nobody. An evidence or subject record written meanwhile names the change and the sections in `approval_carried`; canon 0.62.0 and 0.62.1 ignore that field.
+- A person is asked again only about what they agreed to themselves: when they approved the brief with their own answer, one an agent recorded for them included, and its User flow, its Out of scope or its kind changed. A delegated approval does not replace that answer: `canon briefs approve --delegated` of a brief whose scope changed since is now refused with `SCOPE_UNTOUCHED`, naming what changed. A delegated approval that canon 0.62.1 or earlier already recorded over such a change still stands. A brief with fewer than two known sections is one scope, so any edit of it is asked.
+- A delegated approval holds through every edit but one: a risk marked in `touches` afterwards that the delegation keeps for a person (`untouched`). It stays a person's to answer when the policy changes later, and another delegated approval is refused with `SCOPE_UNTOUCHED`.
+- When the approved text is in no commit, the approval holds and the warning says so; in a shallow clone it names the command that fetches the history. When git or `canon.yaml` cannot be read, the command refuses as before.
+
+`canon briefs approve` can run again at any time and covers the text as it is then. A plan review, an author record and a chore review still count only for the text they read. Restoring the approved text clears the warning.
+
 ## 0.62.1 (2026-12-24)
 
 A command searches the git history of briefs at most once, and later commands only what is new (`canon-0-62-1-history-walk`, #401). If 0.62.0 is slow in a repository with many branches, this release is for you.

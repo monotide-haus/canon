@@ -281,8 +281,8 @@ pub struct Evaluation {
     pub open_questions: usize,
     /// What the brief's `Approved:` line says about its text (0.19 D3).
     pub approval: crate::brief::Approval,
-    /// Whether the brief reads as approved (a digest that matches, or a
-    /// pre-0.19 line with none).
+    /// Whether the check took the brief as approved: an approval of this text (or a pre-0.19 line with no digest), and
+    /// for the readers that go on past an edit, one that holds ([`crate::brief::Approval::Carried`]).
     pub approved: bool,
     /// The pinned design citations read, sorted: `Some` when a design `pin` is on for the brief (0.62).
     pub pins: Option<Vec<String>>,
@@ -787,22 +787,24 @@ pub fn evaluate(
     flows: Option<&FlowIndex>,
     refs: Option<&Refs>,
 ) -> Evaluation {
-    evaluate_with_approval(text, resolved, flows, refs, None, &|| false)
+    evaluate_with_approval(text, resolved, flows, refs, None, false, &|| false)
 }
 
 /// Like [`evaluate`], using an authoritative `approval_override` (e.g. from `change_state`
-/// `approved` records in 0.58b F4) when supplied instead of reading `Approved:` lines directly.
+/// `approved` records in 0.58b F4) when supplied instead of reading `Approved:` lines directly. `carries` says whether an
+/// approval that holds past an edit counts: not for `canon briefs check` and a new approval, which judge the text itself.
 pub fn evaluate_with_approval(
     text: &str,
     resolved: &Resolved,
     flows: Option<&FlowIndex>,
     refs: Option<&Refs>,
     approval_override: Option<crate::brief::Approval>,
+    carries: bool,
     shipped: &dyn Fn() -> bool,
 ) -> Evaluation {
     let language = &resolved.language;
     let approval = approval_override.unwrap_or_else(|| crate::brief::approval_of(text));
-    let approved = approval.approved();
+    let approved = approval.covers_text() || (carries && approval.approved());
     // The contract is laid out over `\n` line endings, so every rule reads the same lines.
     let unix: Cow<'_, str> = if text.contains('\r') {
         Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
@@ -3378,7 +3380,7 @@ fn judge_text(
     };
     let approval = crate::brief::approval_in(repo, states, &change, text);
     let approved_head = crate::change_state::approved_head(states, &change);
-    let refs = Refs::load(repo, path, approval.approved())?.map(|refs| {
+    let refs = Refs::load(repo, path, approval.covers_text())?.map(|refs| {
         let refs = refs.with_approval(approved_head.as_ref());
         if check_paths {
             refs.with_path_check()
@@ -3392,6 +3394,7 @@ fn judge_text(
         flows.as_ref(),
         refs.as_ref(),
         Some(approval),
+        false,
         &|| {
             loaded
                 .or_else(|| ledger_in(repo, &ledger, walked.take()))
@@ -3537,6 +3540,7 @@ pub fn guard_blockers(
         flows,
         refs.as_ref(),
         Some(approval),
+        true,
         &|| change_shipped(repo, ctx, change),
     )
     .findings;
@@ -3580,6 +3584,7 @@ pub fn status_report(
         flows,
         refs.as_ref(),
         Some(approval),
+        true,
         &|| change_shipped(repo, ctx, change),
     );
     if evaluation.legacy || evaluation.old_format {
@@ -3681,7 +3686,7 @@ pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
             phase: checked.phase,
             legacy: ev.legacy,
             old_format: ev.old_format,
-            approved: ev.approved,
+            approved: ev.approval.approved(),
             counts,
             findings: &ev.findings,
             waivers: &ev.waivers,
@@ -3780,7 +3785,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
         return steps;
     }
     if ev.legacy {
-        if !ev.approved {
+        if !ev.approval.approved() {
             steps.push(approve_step(
                 ev,
                 "the brief has no `Approved:` line; the human answers it",
@@ -3858,7 +3863,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
             why: "prose advisories remain in the brief".to_string(),
         });
     }
-    if crate::brief_approve::approval_blockers(&ev.findings).is_empty() && !ev.approved {
+    if crate::brief_approve::approval_blockers(&ev.findings).is_empty() && !ev.approval.approved() {
         steps.extend(delegated);
         steps.push(approve_step(ev, "no blockers; the human answers the brief"));
     }
@@ -3875,7 +3880,8 @@ pub struct BriefShowReport<'a> {
     change: &'a str,
     brief: &'a str,
     state: &'static str,
-    /// Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62).
+    /// Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62). With
+    /// `state` `approved` the approval holds past them (0.62.2).
     #[serde(skip_serializing_if = "Option::is_none")]
     changed_contract: Option<&'a ContractChanges>,
     /// Set instead when the approval is a record of canon 0.61 whose text cannot be recovered.
@@ -3928,7 +3934,7 @@ fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::del
         return (Vec::new(), Vec::new());
     };
     let entries = crate::delegation::entries(ctx, &standing, &checked.change, &facts);
-    let waiting = !ev.approved
+    let waiting = !ev.approval.approved()
         && !ev.old_format
         && !ev.legacy
         && crate::brief_approve::approval_blockers(&ev.findings).is_empty();
@@ -4066,7 +4072,7 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let ev = &checked.evaluation;
     let counts = ev.counts();
     let changed = matches!(ev.approval, crate::brief::Approval::Changed { .. });
-    let state = match (ev.legacy, ev.approved, counts.blockers) {
+    let state = match (ev.legacy, ev.approval.approved(), counts.blockers) {
         _ if ev.old_format => "old-format",
         _ if changed => "changed-since-approval",
         (true, true, _) => "legacy-approved",
@@ -4079,8 +4085,13 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         crate::brief::Approval::Changed {
             changes: Some(changes),
             ..
+        }
+        | crate::brief::Approval::Carried {
+            changes: Some(changes),
+            ..
         } => (Some(changes), None),
-        crate::brief::Approval::Changed { changes: None, .. } => {
+        crate::brief::Approval::Changed { changes: None, .. }
+        | crate::brief::Approval::Carried { changes: None, .. } => {
             let shallow = crate::brief_bind::Judge::new(&repo, &checked.change)
                 .is_ok_and(|judge| judge.shallow());
             (None, Some(crate::brief_bind::unrecoverable(shallow)))
@@ -4103,6 +4114,7 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         (
             crate::brief::Approval::Bound { line }
             | crate::brief::Approval::Unbound { line }
+            | crate::brief::Approval::Carried { line, .. }
             | crate::brief::Approval::Changed { line, .. },
             Some(head),
         ) => (
@@ -4138,6 +4150,11 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         }
         if let Some(why) = unrecoverable {
             println!("  changed: {why}");
+        }
+        if matches!(ev.approval, crate::brief::Approval::Carried { .. }) {
+            println!(
+                "  the approval holds; `canon briefs approve` binds it to the text as it is now"
+            );
         }
         if let Some(relay) = &relay {
             println!("  approval: {}", crate::relay::describe(relay));

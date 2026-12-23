@@ -1,5 +1,7 @@
 ---
 import { getCollection } from "astro:content";
+import theme from "@rhodeve/rhei-ui/themes/tide.css?raw";
+import "@rhodeve/rhei-ui/themes/tide.css";
 import "../../styles/tokens.css";
 import "../../styles/landing.css";
 import PrPanel from "./PrPanel.astro";
@@ -12,6 +14,10 @@ interface Props {
 }
 const { lang } = Astro.props;
 const t = strings[lang];
+
+// The browser's chrome takes the page's own ground: the theme's dark `--background`.
+const ground = theme.match(/^\.dark\s*\{[^}]*?--background:\s*([^;]+);/m)?.[1];
+if (!ground) throw new Error("rhei-ui's tide.css has no `.dark` --background");
 
 // Docs entry points, in sidebar order, with each page's own title and description.
 const order = [
@@ -41,7 +47,7 @@ const shell = (line: string) => {
 ---
 
 <!doctype html>
-<html lang={t.htmlLang}>
+<html lang={t.htmlLang} class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -52,7 +58,7 @@ const shell = (line: string) => {
     <link rel="alternate" hreflang="ko" href="/ko/" />
     <meta property="og:title" content={t.title} />
     <meta property="og:description" content={t.description} />
-    <meta name="theme-color" content="#0d1117" />
+    <meta name="theme-color" content={ground} />
     <meta name="color-scheme" content="dark" />
   </head>
   <body class="lp">

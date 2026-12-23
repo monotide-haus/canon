@@ -1,0 +1,42 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-ui-396",
+    "role": "reviewer",
+    "session_id": "01a2a395-79d1-75a0-838d-e5f3840a6323"
+  },
+  "at": "2026-12-23T15:51:22.202964790Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:2c25357c5d9e2268bb167aa5ab4ea36fd352756a59b2efbddc704cd0ba9cf9ee",
+  "kind": "review",
+  "pin": "62060384c5d1ea85d24ccbe4360ebdfd5c857b2f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight",
+          "junit:report.dashboard.17 a panel with no row keeps its column heads and says so",
+          "junit:report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put",
+          "junit:report.dashboard.17 on a phone each row's values fold under its name, with no sideways scroll",
+          "junit:report.dashboard.17 six panels show rows and notes from the snapshot, light and dark",
+          "junit:report.dashboard.17 the stylesheet's list of rhei-ui files is current"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "58ade5fef010915655d624177c41133e10a6b79c646bf647c6412826293182fc",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/ui-on-rhei-ui/brief.md"
+  },
+  "review_id": "01MAHSK6AVQK9XP682KH8KJXZ4",
+  "reviewer": "reviewer-ui-396",
+  "reviewer_harness": "omp",
+  "scenario_id": "report.dashboard.17",
+  "schema": 3,
+  "worktree_dirty": false
+}

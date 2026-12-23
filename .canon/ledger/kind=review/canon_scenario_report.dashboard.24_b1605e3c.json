@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-ui-396",
+    "role": "reviewer",
+    "session_id": "01a2a395-79d1-75a0-838d-e5f3840a6323"
+  },
+  "at": "2026-12-23T15:51:22.202964790Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "389bb34af43a121694555517989709c27b4484fd",
+  "digest": "sha256:b331bd79ca004fe8898c1b7389e7f974ca27f9f0906d37352128a9dde14f11d7",
+  "kind": "review",
+  "pin": "62060384c5d1ea85d24ccbe4360ebdfd5c857b2f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:report.dashboard.24 a dash only warns",
+          "junit:report.dashboard.24 a new colour literal fails the check with its file, line and rule",
+          "junit:report.dashboard.24 the dashboard's sources have no colour of their own"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "c24e983d4ce73fcca917f67608f53975a9e34b1a3e59ce86d3c5ebd6fa81ed12",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/ui-on-rhei-ui/brief.md"
+  },
+  "review_id": "01MAHSK6AVQK9XP682KH8KJXZ4",
+  "reviewer": "reviewer-ui-396",
+  "reviewer_harness": "omp",
+  "scenario_id": "report.dashboard.24",
+  "schema": 3,
+  "worktree_dirty": false
+}

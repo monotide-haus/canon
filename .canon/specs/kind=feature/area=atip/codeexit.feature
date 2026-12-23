@@ -17,8 +17,8 @@ Feature: atip: refusals are exit 2 and checks are exit 1
   @flow:canon-0-36-codes-exit.F1
   @flow:canon-0-62-brief-contract-digest.F2
   @atip.codeexit.02
-  Scenario: An approved brief takes the call, and one with a contract section edited after its approval is BRIEF_APPROVAL_STALE
-    Given a repository with an approved brief, and the same brief with a contract section edited after its approval
+  Scenario: An approved brief takes the call, and one whose scope a person approved was edited afterwards is BRIEF_APPROVAL_STALE
+    Given a repository with a brief a person approved, and the same brief with its Out of scope edited after the approval
     When evidence add runs on each
     Then the approved brief takes the call and the edited one exits 2 with BRIEF_APPROVAL_STALE, with nothing written
 

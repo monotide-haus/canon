@@ -35,7 +35,7 @@
 //! clean, and a citation that is there and no longer holds (a file or anchor gone, a pin that fails, a module gone from
 //! the map, a malformed `imports:`) is an advisory. A citation that names no commit is checked against the checked-out
 //! files, as without the pin. An approval records the pinned citations it read; a brief that now lists others draws
-//! `brief.pins-changed`. An edit of the brief's contract voids the approval and every configured blocker is on again.
+//! `brief.pins-changed`. `canon briefs check` of an edited contract, and an approval of it, read every configured blocker again.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

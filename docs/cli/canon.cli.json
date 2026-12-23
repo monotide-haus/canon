@@ -4837,7 +4837,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62)."
+                "description": "Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62). With\n`state` `approved` the approval holds past them (0.62.3)."
               },
               "counts": {
                 "$ref": "#/schemas/Counts"
@@ -4911,6 +4911,13 @@
                 "description": "The sections edited, added or removed, in a brief's order.",
                 "items": {
                   "type": "string"
+                },
+                "type": "array"
+              },
+              "touches": {
+                "description": "The risks marked in `touches` after a delegated approval that its delegation keeps for a person (0.62.3).",
+                "items": {
+                  "$ref": "#/schemas/Touch"
                 },
                 "type": "array"
               }
@@ -5067,6 +5074,16 @@
               "why"
             ],
             "type": "object"
+          },
+          "Touch": {
+            "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
+            "enum": [
+              "deletion",
+              "contact",
+              "hands",
+              "money"
+            ],
+            "type": "string"
           }
         }
       }
@@ -21440,7 +21457,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.",
                 "type": "string"
               },
               "message": {
@@ -28457,6 +28474,7 @@
                 "advisory",
                 "answers",
                 "approval",
+                "approval_carried",
                 "approver",
                 "artifacts",
                 "at",
@@ -28592,6 +28610,7 @@
                 "task_id",
                 "title",
                 "to_role",
+                "untouched",
                 "validation",
                 "verdict",
                 "verification",
@@ -28885,6 +28904,9 @@
               },
               "approval": {
                 "description": "a member of the records of: evidence"
+              },
+              "approval_carried": {
+                "description": "a member of the records of: evidence, subject"
               },
               "approver": {
                 "description": "a member of the records of: change_state, workflow_event, scenario_state, finding_settlement"
@@ -29290,6 +29312,9 @@
               },
               "to_role": {
                 "description": "a member of the records of: handoff"
+              },
+              "untouched": {
+                "description": "a member of the records of: change_state"
               },
               "validation": {
                 "description": "a member of the records of: evidence"
@@ -39809,7 +39834,7 @@
             "oneOf": [
               {
                 "const": "approved",
-                "description": "An `Approved:` line binds the brief's contract (or predates digests).",
+                "description": "An `Approved:` line binds the brief's contract (or predates digests), or holds past an edit of it.",
                 "type": "string"
               },
               {
@@ -39819,7 +39844,7 @@
               },
               {
                 "const": "changed",
-                "description": "The brief changed after its approval.",
+                "description": "The brief changed after its approval in what is asked again.",
                 "type": "string"
               }
             ]
@@ -39861,7 +39886,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "What of the brief's contract differs from what its approval read (0.62). Set for a `changed` brief; absent when\na record of 0.61 cannot say ([`Self::unrecoverable`])."
+                "description": "What of the brief's contract differs from what its approval read (0.62), whether the approval still holds\n(`status` is `approved`, 0.62.3) or not; absent when it cannot be told ([`Self::unrecoverable`])."
               },
               "delegation": {
                 "anyOf": [
@@ -39958,7 +39983,7 @@
                 "type": "boolean"
               },
               "unrecoverable": {
-                "description": "Why a `changed` brief names no section: the text its record of 0.61 read is not in the history, and what brings\nit back.",
+                "description": "Why a brief edited after its approval names no section: the text its record of 0.61 read is not in the history,\nand what brings it back.",
                 "type": [
                   "string",
                   "null"
@@ -39998,6 +40023,13 @@
                 "description": "The sections edited, added or removed, in a brief's order.",
                 "items": {
                   "type": "string"
+                },
+                "type": "array"
+              },
+              "touches": {
+                "description": "The risks marked in `touches` after a delegated approval that its delegation keeps for a person (0.62.3).",
+                "items": {
+                  "$ref": "#/schemas/Touch"
                 },
                 "type": "array"
               }
@@ -41179,6 +41211,16 @@
               "choreReviews"
             ],
             "type": "object"
+          },
+          "Touch": {
+            "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
+            "enum": [
+              "deletion",
+              "contact",
+              "hands",
+              "money"
+            ],
+            "type": "string"
           },
           "UnmergedBranch": {
             "description": "A records branch with unmerged records (0.62).",
@@ -43172,6 +43214,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -43323,6 +43372,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
@@ -44195,6 +44251,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -44342,6 +44405,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
@@ -44992,6 +45062,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -45543,6 +45620,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -45946,6 +46030,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
@@ -46684,6 +46775,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -46842,6 +46940,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
@@ -57084,7 +57189,7 @@
           {
             "code": "BRIEF_APPROVAL_STALE",
             "fix": "Read the changed sections in the refusal or `canon briefs get <change>`, then restore their text, or have the human review the brief and run `canon briefs approve` again.",
-            "meaning": "a contract section of the brief, or its kind, changed after the human approved it, so it reads as not approved until approved again; an edit outside the contract (Materials, the title) keeps the approval; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
+            "meaning": "an approved brief was edited after its approval; a refusal when the scope a person approved changed (User flow, Out of scope or the kind of the brief), or when the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; after any other edit the approval holds, and this is a warning: the command goes on and the record it writes names the changed sections; an edit of Materials or the title is neither; under advisory mode the refusal is a warning too",
             "refused": true,
             "retryable": false
           },
@@ -57539,8 +57644,8 @@
                 "reason": "SCOPE_UNDECLARED"
               },
               {
-                "fix": "A human approves the brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human.",
-                "meaning": "the brief's `touches` holds at least one value that the `untouched` of the role's entry keeps out of the delegation",
+                "fix": "A human approves the brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human, or changes the scope a human approved (restoring that text clears it too).",
+                "meaning": "the brief's `touches` holds at least one value that the `untouched` of the role's entry keeps out of the delegation, or the scope a person approved (User flow, Out of scope or the kind) changed since",
                 "reason": "SCOPE_UNTOUCHED"
               },
               {
@@ -59991,8 +60096,8 @@
           },
           {
             "code": "BRIEF_APPROVAL_STALE",
-            "fix": "Have the human review the changed brief and run `canon briefs approve` again; the evidence stands and names it.",
-            "meaning": "a contract section of the brief, or its kind, changed after the human approved it, so it reads as not approved until approved again; an edit outside the contract (Materials, the title) keeps the approval; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+            "fix": "Nothing has to be done. Run `canon briefs approve` again to bind the approval to the text as it is now, or restore the text.",
+            "meaning": "an approved brief was edited after its approval; a refusal when the scope a person approved changed (User flow, Out of scope or the kind of the brief), or when the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; after any other edit the approval holds, and this is a warning: the command goes on and the record it writes names the changed sections; an edit of Materials or the title is neither; under advisory mode the refusal is a warning too"
           },
           {
             "code": "BRIEF_APPROVED_OVER_REVIEW",

@@ -1,5 +1,4 @@
-import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { renderTable, type ColumnDef } from "../render-table";
+import type { ColumnDef, Panel } from "../render-table";
 
 // Panel 8 (s43 `findings-are-records`): findings per review round —
 // thin SELECT over the `mart_review_rounds` view
@@ -133,11 +132,12 @@ export const COLUMNS: ColumnDef[] = [
   },
 ];
 
-export async function renderReviewRounds(
-  conn: AsyncDuckDBConnection,
-  container: HTMLElement,
-): Promise<void> {
-  const result = await conn.query(QUERY);
-  const rows = result.toArray().map((row) => row.toJSON() as Record<string, unknown>);
-  renderTable(container, COLUMNS, rows, NOTE);
-}
+export const REVIEW_ROUNDS: Panel = {
+  id: "review-rounds",
+  title: "Review Rounds",
+  source: "mart_review_rounds",
+  query: QUERY,
+  columns: COLUMNS,
+  name: "change_id",
+  note: NOTE,
+};

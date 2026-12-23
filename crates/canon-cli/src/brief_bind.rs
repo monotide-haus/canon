@@ -136,4 +136,9 @@ impl Judge {
     pub fn shallow(&self) -> bool {
         brief_history::shallow(&self.repo)
     }
+
+    /// Whether a text said to be [`Standing::Unrecoverable`] may be there all the same: git could not read the history.
+    pub(crate) fn unread(&self) -> bool {
+        brief_history::unread(&self.repo, &self.change)
+    }
 }

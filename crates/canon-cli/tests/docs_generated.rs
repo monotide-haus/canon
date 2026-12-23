@@ -11,7 +11,7 @@ mod doc_gen;
 use std::fs;
 
 #[test]
-fn every_generated_block_is_what_the_spec_renders() {
+fn website_generated_01_every_generated_block_is_what_the_spec_renders() {
     let spec = canon_cli::spec::generate();
     let bless = std::env::var_os("CANON_BLESS_DOCS").is_some();
     let mut stale = Vec::new();
