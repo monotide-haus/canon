@@ -65,11 +65,8 @@ impl Args {
         })
     }
 
-    fn get(&self, name: &str) -> Option<&str> {
-        self.options
-            .iter()
-            .find(|(held, _)| held == name)
-            .map(|(_, value)| value.as_str())
+    fn get<'a>(&'a self, name: &'a str) -> Option<&'a str> {
+        self.all(name).next()
     }
 
     fn all<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> {
@@ -79,7 +76,7 @@ impl Args {
             .map(|(_, value)| value.as_str())
     }
 
-    fn need(&self, name: &str) -> Result<&str, String> {
+    fn need<'a>(&'a self, name: &'a str) -> Result<&'a str, String> {
         self.get(name)
             .ok_or_else(|| format!("{} needs --{name}; {USAGE}", self.command))
     }
@@ -113,11 +110,12 @@ struct Parts {
 
 fn parts(config: &Config) -> Result<Parts, String> {
     let store = Arc::new(Store::open(&config.data).map_err(|problem| problem.to_string())?);
-    let app = App::new(config, github::system_clock).map(Arc::new);
-    let credentials = app.clone().map(|app| app as Arc<dyn Credentials>);
-    let code = Arc::new(Code::new(
-        Arc::clone(&store),
-        code::sources(config, credentials),
+    let code = Arc::new(Code::new(Arc::clone(&store), code::sources(config, None)));
+    let operations = Arc::new(Operations::new(
+        Arc::<Store>::clone(&store),
+        Arc::<Code>::clone(&code),
+        config.canon.clone(),
+        VERSION,
     ));
     let mut operations =
         Operations::new(store.clone(), code.clone(), config.canon.clone(), VERSION);

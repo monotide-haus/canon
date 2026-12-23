@@ -195,3 +195,25 @@ Feature: server front
     When calls are made with that token
     Then they are answered
     And each writes one log line that holds no token and no query text
+
+  # canon: {"schema":1,"at":"2026-12-23T16:44:56Z","actor":{"agent_id":"builder"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F1
+  @server.front.20
+  Scenario: A record about code names a commit the code host has
+    Given a repository the server holds
+    When a review, a finding or evidence is written without a commit, or with a commit the code host does not have
+    Then each is refused, the first as missing its commit and the second as not found
+    And nothing is recorded
+
+  # canon: {"schema":1,"at":"2026-12-23T16:44:56Z","actor":{"agent_id":"builder"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F4
+  @server.front.21
+  Scenario: A gate check is asked about the repository of its route only
+    Given a repository the server holds
+    When a gate check names a pull request by its number, its repository and number or its address
+    Then canon is asked about that pull request of the route's repository
+    And one that names another repository is refused without running
