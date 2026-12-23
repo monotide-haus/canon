@@ -1,0 +1,169 @@
+//! What one `canon status` works out once (`canon-0-62-2-status-cpu`, #374), counted by [`canon_cli::work_count`] on the
+//! test's own thread; no test here looks at a clock.
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+
+use std::path::Path;
+
+use canon_cli::work_count::{self, Work};
+use serde_json::Value;
+use tempfile::TempDir;
+
+fn brief(title: &str) -> String {
+    format!(
+        "# {title}\n\n\
+## Intent\n\nVisitors lose their cart when they switch devices.\n\n\
+## Desired outcome\n\nA visitor who signs in sees the saved cart. ==**The cart follows the account.**==\n\n\
+## User flow\n\n1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==\n\n\
+## Step detail\n\n### F1 Submit\n\nThe server issues the session. ==**The password is never logged.**==\n\n\
+## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
+## Questions and assumptions\n\nNone.\n\n\
+## Out of scope\n\nSocial sign-in.\n"
+    )
+}
+
+fn canon(repo: &Path, args: &[&str]) {
+    let out = hermetic::canon()
+        .args(args)
+        .arg("--json")
+        .env("CANON_ACTOR", "impl-1")
+        .env("CANON_SESSION", "s-impl")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary");
+    assert!(
+        out.status.success(),
+        "{args:?}: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+fn git(repo: &Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "git {args:?}");
+}
+
+fn scenario(repo: &Path, id: &str, tag: Option<&str>) {
+    let mut args = vec![
+        "scenarios",
+        "create",
+        "--id",
+        id,
+        "--title",
+        id,
+        "--subject",
+        "shop",
+    ];
+    if let Some(change) = tag {
+        args.extend(["--flow", "F1", "--change", change]);
+    }
+    canon(repo, &args);
+}
+
+/// Subject `shop` with the changes `cart-save` and `cart-share`, neither approved. A scenario is tagged with
+/// `cart-share`, and one has no tag.
+fn repo() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    git(r, &["init", "-q", "-b", "main"]);
+    git(r, &["config", "user.name", "t"]);
+    git(r, &["config", "user.email", "t@example.com"]);
+    git(r, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    canon(r, &["init", "--no-harness", "--no-agents-md"]);
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "Shop",
+        ],
+    );
+    for id in ["cart-save", "cart-share"] {
+        canon(
+            r,
+            &[
+                "changes",
+                "create",
+                "--id",
+                id,
+                "--subject",
+                "shop",
+                "--title",
+                id,
+            ],
+        );
+        std::fs::write(brief_path(r, id), brief(id)).unwrap();
+        canon(r, &["briefs", "attribute", id]);
+    }
+    scenario(r, "cart.share.01", Some("cart-share"));
+    scenario(r, "cart.view.01", None);
+    canon(r, &["inventory", "sync"]);
+    dir
+}
+
+fn brief_path(repo: &Path, change: &str) -> std::path::PathBuf {
+    repo.join(format!(".canon/changes/{change}/brief.md"))
+}
+
+fn approve(repo: &Path, change: &str) {
+    canon(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            change,
+            "--approver",
+            "Ana",
+            "--note",
+            "ok",
+        ],
+    );
+}
+
+/// The report of one status, and the work it took.
+fn status(repo: &Path) -> (Value, Work) {
+    let before = work_count::on_this_thread();
+    let report = canon_cli::status::resolve_with_pending_index(repo);
+    let done = work_count::on_this_thread().since(&before);
+    (serde_json::to_value(report).unwrap(), done)
+}
+
+/// The brief of `change` in the report's one subject.
+fn brief_of<'a>(report: &'a Value, change: &str) -> &'a Value {
+    let briefs = report["subjects"][0]["briefs"].as_array().unwrap();
+    briefs
+        .iter()
+        .find(|brief| brief["change"] == change)
+        .unwrap_or_else(|| panic!("no {change} in {briefs:?}"))
+}
+
+/// Which briefs hold a scenario back is worked out for the subject, not for each of its scenarios, approved change or not.
+#[test]
+fn the_briefs_of_a_subject_are_read_once_however_many_scenarios_it_has() {
+    let dir = repo();
+    let r = dir.path();
+    for approved in [false, true] {
+        if approved {
+            approve(r, "cart-save");
+        }
+        let (report, few) = status(r);
+        let held = |report: &Value| brief_of(report, "cart-share")["heldScenarios"].as_u64();
+        // An untagged scenario waits for the newest tagged change until some change is approved.
+        let untagged = held(&report).unwrap() - 1;
+        assert_eq!(untagged > 0, !approved, "{report}");
+        for n in 0..4 {
+            scenario(r, &format!("cart.more.{}{n}", u8::from(approved)), None);
+        }
+        let (report, many) = status(r);
+        assert_eq!(
+            held(&report).unwrap(),
+            1 + if approved { 0 } else { untagged + 4 },
+            "{report}"
+        );
+        assert_eq!(few, many, "approved: {approved}");
+    }
+}

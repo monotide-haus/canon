@@ -120,6 +120,7 @@ pub mod stores;
 pub mod subject;
 pub mod suggest;
 pub mod validators;
+pub mod work_count;
 pub mod workflow;
 pub mod write_lock;
 pub mod write_mode;
