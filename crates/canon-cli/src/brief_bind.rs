@@ -82,6 +82,30 @@ impl Judge {
         })
     }
 
+    /// The sections required of the brief when the record holding `recorded` read it, which say what of `text` it read;
+    /// `None` when it no longer stands for `text`.
+    pub(crate) fn reviewed_sections(
+        &self,
+        recorded: &str,
+        read: Option<&BriefRead>,
+        text: &str,
+    ) -> Option<Vec<String>> {
+        if !matches!(self.standing(recorded, read, text), Standing::Stands { .. }) {
+            return None;
+        }
+        if let Some(read) = read {
+            return Some(read.required.clone());
+        }
+        // a file that is unchanged as a whole was read whole, whatever was required then
+        if contract::matches_whole_file(text, recorded) {
+            return Some(self.required.clone());
+        }
+        Some(
+            brief_history::version(&self.repo, &self.change, recorded)
+                .map_or_else(|| self.required.clone(), |version| version.required.clone()),
+        )
+    }
+
     /// The `touches` the record holding `recorded` read, whether or not it still stands: what a delegation and a
     /// workflow trigger hold a later brief to. The outer `None` is a record of 0.61 whose text is gone, so what it
     /// read is unknown; `Some(None)` is a text read that had no `touches` key.

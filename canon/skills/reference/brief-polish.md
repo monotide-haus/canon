@@ -162,6 +162,13 @@ Fix anything else by saying what the code does as behavior.
 An approved or shipped brief skips the rule, and its old waivers still apply.
 After an edit voids an approval, the whole brief must pass.
 
+A standing approving plan review lets the rule by at `canon briefs approve`
+(0.62.3): when the newest plan review by someone who wrote no version of the
+brief approves its contract as it is now, the finding and a waiver of the rule
+are the warning `BRIEF_CITATION_REVIEWED`. No new approving review is recorded
+over either (`canon reviews brief` refuses with `BRIEF_INVALID`), so record
+`revise` instead.
+
 ### `brief.stray-heading`
 
 A blocker on the same drafts, with no waiver: a `##` heading that is neither a

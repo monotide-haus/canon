@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::brief::approval_in;
-use crate::brief_approve::approval_blockers;
+use crate::brief_approve::split_blockers;
 use crate::brief_check::{check_text, parse_sections};
 use crate::cli_error::{CliError, CliErrorExt as _};
 
@@ -197,7 +197,13 @@ pub fn list(repo: &Path) -> Reply {
             Err(e) => return Reply::error(500, &e),
         };
         let counts = checked.evaluation.counts();
-        let blocking = approval_blockers(&checked.evaluation.findings);
+        let (blocking, _) = split_blockers(
+            repo,
+            &change,
+            &checked.evaluation.findings,
+            &text,
+            ledger.as_ref(),
+        );
         let findings: Vec<BriefFinding> = checked
             .evaluation
             .findings

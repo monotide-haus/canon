@@ -465,3 +465,73 @@ Feature: brief contract
     Given a clone that keeps the list of old brief texts and whose replace refs and grafts did not change
     When canon status runs again
     Then no search of the history runs and the refs are read once
+
+  # canon: {"schema":1,"at":"2026-12-23T17:12:42Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F2
+  @brief.contract.58
+  Scenario: No approving review is recorded over a code name
+    Given an unapproved draft that names code, and one that waives the code-citation rule
+    When a reviewer records an approving plan review of each
+    Then both are refused and nothing is written, and a review that asks for changes is recorded
+
+  # canon: {"schema":1,"at":"2026-12-23T17:12:49Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.59
+  Scenario: A reviewed brief that names code is approved with a warning
+    Given a brief that names code and has a standing approving review by a reviewer who wrote no version of it
+    When a person, a relayed answer and a delegation each approve it
+    Then each approval is recorded with a warning that names the lines, and the brief's text is not changed
+
+  # canon: {"schema":1,"at":"2026-12-23T17:12:55Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.60
+  Scenario: Without a standing approving review the names block
+    Given briefs that name code with no plan review, with a newer review that asks for changes, with a contract edit since the review, and with another blocker
+    When a person approves each
+    Then each is refused and nothing is written, and the other blocker alone is named where the review stands
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:00Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.61
+  Scenario: A reviewed text that cannot be recovered blocks
+    Given a brief that names code, reviewed by canon 0.61 and never committed, then edited outside its contract
+    When a person approves it
+    Then it is refused over the code name
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:05Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.62
+  Scenario: A review by an author of the brief lets nothing by
+    Given a brief that names code whose approving review is by a reviewer recorded as one of its authors
+    When a person approves it
+    Then it is refused over the code name
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:10Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F3
+  @brief.contract.63
+  Scenario: A name in a section required only since the review blocks
+    Given a reviewed brief with a code name under a heading canon.yaml did not require at the review
+    When canon.yaml requires that section and a person approves the brief
+    Then it is refused over the code name
+
+  # canon: {"schema":1,"at":"2026-12-23T17:13:15Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-62-3-reviewed-briefs.F1
+  @brief.contract.64
+  Scenario: A draft that names code or waives the rule blocks as before
+    Given an unapproved draft that names code and waives the code-citation rule
+    When canon briefs check runs
+    Then it exits 1 with the code citation and the invalid waiver as blockers

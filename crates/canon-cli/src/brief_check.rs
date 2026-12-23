@@ -212,6 +212,14 @@ fn is_draft_rule(rule: &str) -> bool {
     [CODE_CITATION_RULE, STRAY_HEADING_RULE].contains(&rule.trim())
 }
 
+/// Whether `finding` is one of the two a code name raises on a draft: the citation, and a waiver of its rule, which a draft
+/// does not take. A standing approving review lets both by at approval (0.62.3).
+pub(crate) fn names_code(finding: &Finding) -> bool {
+    finding.rule == CODE_CITATION_RULE
+        || (finding.rule == "brief.waiver-invalid"
+            && finding.excerpt.starts_with("rule prose.code-citation "))
+}
+
 fn severity_of(rule: &str) -> Option<Severity> {
     RULES
         .iter()

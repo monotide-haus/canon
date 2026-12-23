@@ -895,6 +895,33 @@ pub(crate) fn review_standing(judge: &Judge, review: &Review, text: &str) -> Bri
         })
 }
 
+/// What the standing approving review of the brief `text` read (0.62.3): `None` without one. It is the newest plan review of
+/// `change` by a reviewer who wrote no version of the brief, an approve of the contract the brief has now. The answer says
+/// where that contract lies in `text`: a section `canon.yaml` requires only since is not in it.
+pub(crate) fn reviewed(
+    ctx: &GateContext,
+    change: &ChangeId,
+    text: &str,
+) -> Option<contract::Layout> {
+    let authors = crate::authors::read(&ctx.ctx.repo, change);
+    if authors.read_error.is_some() || authors.bad_line.is_some() {
+        return None;
+    }
+    let newest = plan_reviews(&ctx.reviews, change)
+        .into_iter()
+        .rfind(|review| crate::authors::of_reviewer(&authors.list, review).is_none())?;
+    let plan = newest
+        .plan
+        .as_ref()
+        .filter(|plan| plan.verdict == PlanVerdict::Approve)?;
+    let sections = Judge::new(&ctx.ctx.repo, change).ok()?.reviewed_sections(
+        &plan.digest,
+        newest.brief_read.as_ref(),
+        text,
+    )?;
+    Some(contract::layout(text, &sections))
+}
+
 /// The order of plan reviews: by round, then by the time they were recorded.
 fn plan_order(review: &Review) -> (u32, DateTime<Utc>) {
     (

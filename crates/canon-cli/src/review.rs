@@ -1100,6 +1100,23 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         verdict: args.verdict.as_str(),
         digest: digest.clone(),
     };
+    // An approving review lets the approval of its text by the names in it (0.62.3), so a new one is recorded over none.
+    // One already recorded stands: a repeat of it writes nothing and is not refused.
+    if repeat.is_none() && args.verdict == canon_model::PlanVerdict::Approve {
+        let named = checked
+            .evaluation
+            .findings
+            .iter()
+            .filter(|finding| crate::brief_check::names_code(finding))
+            .map(|finding| format!("{} line {}", finding.rule, finding.line))
+            .collect::<Vec<_>>();
+        if !named.is_empty() {
+            return crate::cli_error::refused("BRIEF_INVALID", format!("{} names code, so no approving review of it is recorded: {}; take each name out of the text or list it on the `User names:` line of a contract section, and remove a `waive` of `prose.code-citation`; a review with `--verdict revise` is recorded as the brief stands", checked.brief, named.join(", ")))
+                .reason("BLOCKERS")
+                .hint(atip::Hint::text("run `canon briefs check` to read the findings; the author edits the brief and runs `canon briefs attribute`, or the reviewer records `--verdict revise`"))
+                .emit(COMMAND, args.json);
+        }
+    }
     if let Some(existing) = repeat {
         let stored_id = stored_review_id(ledger_root, &existing);
         crate::say!(
