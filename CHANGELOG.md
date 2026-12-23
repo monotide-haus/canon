@@ -7,6 +7,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 ### Fixed
 
 - canon reads the git objects a CI runner lends to a checkout in `GIT_ALTERNATE_OBJECT_DIRECTORIES` (`canon-0-62-2-borrowed-objects`, #313). It removed the variable before it ran git, so `canon gate check --diff` stopped with `GATE_DIFF_INVALID` and "unable to read tree" in a checkout that borrows its history. The variable only adds places to read objects from: the repository, commit and index a command works on stay those of the repository named, and canon writes where it wrote before. A workflow step that copies the value into `objects/info/alternates` is no longer needed. The context pack's reading of uncommitted changes ignores the variable as before, so lending changes no pack id.
+- A command no longer leaves `.canon/progress.db-wal` and `-shm` behind now and then (#257). It opened more than one connection to `progress.db`, and two that closed at the same moment each left the files to the other. It now opens one.
 
 ## 0.62.0 (2026-12-23)
 

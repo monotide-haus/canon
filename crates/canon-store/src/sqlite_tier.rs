@@ -367,32 +367,28 @@ impl SqliteTier {
             reason: format!("{}: {e}", path.display()),
         };
         let pool = rt.block_on(async {
-            let pool = if on_disk {
+            let opts = if on_disk {
                 if let Some(parent) = path.parent() {
                     if !parent.as_os_str().is_empty() {
                         std::fs::create_dir_all(parent).map_err(|e| unavailable(e.to_string()))?;
                     }
                 }
                 create_owner_only(path).map_err(|e| unavailable(e.to_string()))?;
-                let opts = sqlx::sqlite::SqliteConnectOptions::new()
+                sqlx::sqlite::SqliteConnectOptions::new()
                     .filename(path)
                     .create_if_missing(true)
                     .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
-                    .busy_timeout(BUSY_TIMEOUT);
-                sqlx::sqlite::SqlitePoolOptions::new()
-                    .max_connections(5)
-                    .connect_with(opts)
-                    .await
-                    .map_err(|e| unavailable(e.to_string()))?
+                    .busy_timeout(BUSY_TIMEOUT)
             } else {
-                // One connection: every `:memory:` connection is its own database.
-                let opts = sqlx::sqlite::SqliteConnectOptions::new().in_memory(true);
-                sqlx::sqlite::SqlitePoolOptions::new()
-                    .max_connections(1)
-                    .connect_with(opts)
-                    .await
-                    .map_err(|e| unavailable(e.to_string()))?
+                sqlx::sqlite::SqliteConnectOptions::new().in_memory(true)
             };
+            // One connection. Two connections to a file that close at the same moment each see the other, and then neither
+            // removes `-wal` and `-shm`; and every `:memory:` connection is its own database.
+            let pool = sqlx::sqlite::SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect_with(opts)
+                .await
+                .map_err(|e| unavailable(e.to_string()))?;
             sqlx::query(create_table_sql())
                 .execute(&pool)
                 .await
