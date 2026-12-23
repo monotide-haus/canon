@@ -43180,6 +43180,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -43331,6 +43338,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
@@ -44203,6 +44217,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -44350,6 +44371,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
@@ -45000,6 +45028,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -45551,6 +45586,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -45954,6 +45996,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
@@ -46692,6 +46741,13 @@
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
+              },
               "at": {
                 "format": "date-time",
                 "type": "string"
@@ -46850,6 +46906,13 @@
                   }
                 ],
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
+              },
+              "approval_carried": {
+                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "items": {
+                  "$ref": "#/schemas/PassedRefusal"
+                },
+                "type": "array"
               },
               "at": {
                 "format": "date-time",
