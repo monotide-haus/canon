@@ -221,7 +221,7 @@ test("server.web.03 the click sends the digest the page showed, and the page the
   expect(await approvalButtons(page)).toEqual(["Approve brief"]);
   await says(
     page,
-    `Approving as Ana (${DIGEST.slice(7, 15)}), with 1 open finding. Work on it can start.`,
+    `Approving as Ana (${DIGEST.slice(7, 15)}), with 1 open finding. Once approved, work on it can start.`,
   );
   await page.locator("[data-approval] button").click();
   await says(page, "Approved by Ana");

@@ -236,7 +236,7 @@ export function ApprovalBox({
             <p className="text-sm">
               Approving as <strong>{name}</strong>
               <span className="text-muted-foreground"> ({short(digest)})</span>
-              {open ? `, with ${open}` : ""}. Work on it can start.
+              {open ? `, with ${open}` : ""}. Once approved, work on it can start.
             </p>
             <Button isDisabled={isBusy} onPress={() => void press(digest)}>
               {/* both words share one cell, so the button keeps its size while it waits */}
