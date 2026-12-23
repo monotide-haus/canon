@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "CapPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:09:31.464021745Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-review-cap-since",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:3447058ace69abc149b44da4e2bd9d0b504e320dcea7caa73542461ba4d71f1b",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAF19FYMCZ13XA17PFXKKCYK",
+  "reviewed_sha": "9889d7ebd8d3458760152a422aa211867abb222e",
+  "reviewer": "CapPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "'The limit replaces the cap everywhere' names two refusals and the next-round hint only. The delegation hint also says to stop if P0 or P1 findings remain after round max_rounds (delegation.rs, last_round), which would contradict a limit of 8; canon context prints max_rounds alone; the policy schema and canon-policy.md are absent from Acceptance. Smallest fix: name these in F2 and Acceptance.",
+  "worktree_dirty": false
+}

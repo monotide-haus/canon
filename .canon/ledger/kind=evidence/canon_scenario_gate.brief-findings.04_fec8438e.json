@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a2a01e-55c0-705b-8bec-d301b9af2f6d"
+  },
+  "at": "2026-12-23T01:14:16.857527351Z",
+  "attachments": [
+    {
+      "case": "gate_brief_findings_04_an_independent_approve_settles_every_blocker_of_the_change",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0615-evidence.xml",
+      "sha256": "9fe45452528825b8da8aee0f1e73c6138622427ad1ccb61dc0ede10cd1318405"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "f53fd8f367d3bede66214a1b198426f9d87dc354",
+  "digest": "sha256:cbcf746e83ab6b26cc791ba44da511df05bb02c53cf0b205ba6475a678754b65",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast -E <the tests of these scenarios> on dc84f9250: 63 tests run: 63 passed, 4259 skipped"
+  },
+  "evidence_sha": "dc84f9250a879b3a3f645aa124f7fca10a2574cb",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 4,
+  "scenario_id": "gate.brief-findings.04",
+  "schema": 3,
+  "staging_id": "25974b42",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

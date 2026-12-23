@@ -1,6 +1,7 @@
-//! The two `<TIMESTAMP>` grammars of the options (0.37 `canon-0-37-option-forms`): RFC 3339 only, written as the RFC writes it.
+//! The two `<TIMESTAMP>` grammars of the options (0.37 `canon-0-37-option-forms`) and of the policy's `reviews.since`: RFC 3339 only, written as
+//! the RFC writes it.
 //!
-//! - a time option (`--expiry`, `--as-of`, `--before`, `--after`, `--since`) takes a full-date, `YYYY-MM-DD`, read as that day's start in
+//! - a time option (`--expiry`, `--as-of`, `--before`, `--after`, `--since`) and `reviews.since` take a full-date, `YYYY-MM-DD`, read as that day's start in
 //!   UTC ([`parse`]), or a date-time;
 //! - `--approval-at` takes a date-time only ([`parse_date_time`]): it is signed into the approval payload, and the caller fixes it once,
 //!   for the signature and for the record.
@@ -197,7 +198,7 @@ pub fn parse(text: &str) -> Result<DateTime<Utc>, TimestampError> {
 }
 
 /// The clap value parser of a time option that is read as a `DateTime<Utc>`: it takes the text and leaves every judgement to the stateless
-/// stage (the declared domain says the spelling, `arg_rules::semantic` the calendar, in that order, ATIP 11.7 step 6). A text [`parse`]
+/// stage of canon-cli (the declared domain says the spelling, `arg_rules::semantic` the calendar, in that order, ATIP 11.7 step 6). A text [`parse`]
 /// refuses reads as the earliest instant here, and is never seen: the stage refuses the call first.
 pub fn shape_only(text: &str) -> Result<DateTime<Utc>, std::convert::Infallible> {
     Ok(parse(text).unwrap_or(DateTime::<Utc>::MIN_UTC))

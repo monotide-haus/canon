@@ -359,6 +359,19 @@ fn load_each<T: Send>(
     })
 }
 
+thread_local! {
+    /// The kind directories this thread has walked, each with how many times ([`scans_on_this_thread`]).
+    static SCANS: std::cell::RefCell<std::collections::BTreeMap<PathBuf, usize>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+
+/// How many times this thread has walked each `<root>/kind=<kind>` directory, one that does not exist included. A scan costs
+/// a stat per file whatever the file cache holds, so a command is held to one per kind and state of the disk; this is what the
+/// tests that hold it there read.
+pub fn scans_on_this_thread() -> std::collections::BTreeMap<PathBuf, usize> {
+    SCANS.with(|scans| scans.borrow().clone())
+}
+
 /// Read and validate every candidate, in order. The first read error in path order is the one returned.
 fn load_candidates(
     kind: RecordKind,
@@ -414,6 +427,9 @@ impl GitTier {
     /// one. A symlink (the directory or any entry) is refused.
     fn candidates(&self, kind: RecordKind) -> Result<Vec<Candidate>, StoreError> {
         let kind_dir = self.absolute(Path::new(&format!("kind={}", kind.as_str())));
+        SCANS.with(|scans| {
+            *scans.borrow_mut().entry(kind_dir.clone()).or_default() += 1;
+        });
         let kind_metadata = match std::fs::symlink_metadata(&kind_dir) {
             Ok(metadata) => metadata,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -541,20 +557,21 @@ impl GitTier {
         Ok(violations)
     }
 
-    /// Every record file under the root that does not read as [`Tier::read`] reads it, over the kinds canon knows, in
-    /// [`RecordKind::ALL`] order. No body is kept: a file this process already holds is not read again, and one it reads here
-    /// is dropped once it is judged. A directory that cannot be listed, a symlink or an unreadable file is the `Err`.
-    pub fn unreadable_records(&self) -> Result<Vec<EvidenceViolation>, StoreError> {
+    /// The files of `kind` that do not read as [`Tier::read`] reads them, in path order. No body is kept: a file this process
+    /// already holds is not read again, and one it reads here is dropped once it is judged. A directory that cannot be listed,
+    /// a symlink or an unreadable file is the `Err`.
+    pub(crate) fn unreadable_of(
+        &self,
+        kind: RecordKind,
+    ) -> Result<Vec<EvidenceViolation>, StoreError> {
         let mut found = Vec::new();
-        for kind in RecordKind::ALL {
-            for problem in load_each(&self.candidates(kind)?, |candidate| {
-                Ok(match remembered(kind, candidate) {
-                    Some(loaded) => loaded.err(),
-                    None => read_validated(kind, candidate)?.err(),
-                })
-            }) {
-                found.extend(problem?);
-            }
+        for problem in load_each(&self.candidates(kind)?, |candidate| {
+            Ok(match remembered(kind, candidate) {
+                Some(loaded) => loaded.err(),
+                None => read_validated(kind, candidate)?.err(),
+            })
+        }) {
+            found.extend(problem?);
         }
         Ok(found)
     }

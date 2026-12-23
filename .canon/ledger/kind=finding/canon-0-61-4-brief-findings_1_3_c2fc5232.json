@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "FindingsPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:02:41.490554539Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-brief-findings",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:9e787174828228688b72f6a3bea64f69f040ed809a839b7ff3ec05c6e4f8c5ee",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 2: Until settled, `canon gate check` reports the finding as `open-blocker`, waiting for a brief review. The message names `canon reviews brief` for that change, by an independent reviewer, with the next round. `canon status` names the same step. A move that `canon subjects move` refuses today stays refused, with the gate's message. None of these names a scenario or evidence command for it.",
+    "prefix": "-disposition fixed`, as today.\n\n",
+    "suffix": "\n\nStep 3 (failure): If the next "
+  },
+  "file_ref": ".canon/changes/canon-0-61-4-brief-findings/brief.md:31",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAF0MGZYB6SH82FSPBFWQ51S",
+  "reviewed_sha": "eb09ddc625b987e809704684a6f3d4bbc8c32bcf",
+  "reviewer": "FindingsPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F1: after the planner edits the brief, the named next step 'canon reviews brief' is refused (BRIEF_INVALID, UNATTRIBUTED) until an author record carries the new text, so the gate message and status send the user into a refusal. Smallest fix: F1 says that in this case the message and status name 'canon briefs attribute' first.",
+  "worktree_dirty": false
+}

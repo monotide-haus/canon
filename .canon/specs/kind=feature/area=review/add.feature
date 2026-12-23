@@ -254,11 +254,12 @@ Feature: review scenario
   # canon: {"schema":1,"at":"2026-10-12T00:00:00Z","actor":{"agent_id":"canon"}}
   @subject:review-attestation
   @case:failure
+  @flow:canon-0-61-4-migrate-truth.F4
   @review.add.61
   Scenario: The subject move guard and status judge a review that predates 0.23 as the gate does
     Given a building subject whose scenario's review predates 0.23 pinning
     When the subject is moved to verifying
-    Then the guard refuses with the gate's detail naming `canon migrate`
+    Then the guard refuses with unreviewed-promotion, saying the review does not count and what clears it
     And `canon status` counts the scenario as a stale review
     And once the scenario is reviewed again the move goes through
 
@@ -451,3 +452,14 @@ Feature: review scenario
     When canon reviews brief runs with a digest that is not the brief's now, an ill-formed or missing digest, and for each of the other two changes
     Then they are refused with RELAY_DIGEST_STALE, USAGE, BRIEF_NOT_FOUND and CHANGE_CONFLICT (reason CLOSED), all exit 2
     And the ledger is byte for byte what it was
+
+  # canon: {"schema":1,"at":"2026-12-23T00:40:48Z","actor":{"agent_id":"canon-owner"}}
+  @subject:review-attestation
+  @case:failure
+  @flow:canon-0-61-5-true-messages.F2
+  @review.add.106
+  Scenario: The gate names only the review that clears a scenario
+    Given `require_review`, a scenario with no review and one whose review is no longer current
+    When `canon gate check` runs
+    Then the line of each names `canon reviews scenario` and not `canon reviews change`
+    And a new review of the scenario clears its line

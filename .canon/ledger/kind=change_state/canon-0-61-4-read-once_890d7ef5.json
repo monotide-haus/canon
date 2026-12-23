@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-22T19:31:36.565988076Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:df64927d4171d2b97ebfd60cb4f91b7bbc8773c99f43e6f023e195af976fa048",
+  "change_id": "canon-0-61-4-read-once",
+  "code_tree": "15fbe1e7ff535ebc8f70b3217dd0a35e81165c02",
+  "digest": "sha256:dd02c925a7714be9233265d5597cb7e002ded3cac4975539048e0e27c52a61aa",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 1 approve, no open blocker (review 01MAFKP161JZ10T64W6P7GYBK6)",
+  "review_id": "01MAFKP161JZ10T64W6P7GYBK6",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 1 approve, no open blocker (review 01MAFKP161JZ10T64W6P7GYBK6)"
+}

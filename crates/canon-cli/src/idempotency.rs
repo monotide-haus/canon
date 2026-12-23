@@ -168,13 +168,11 @@ pub fn begin(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> Outcome
             if receipt.fingerprint != fingerprint {
                 let code = crate::cli_error::refused(
                     "IDEMPOTENCY_KEY_CONFLICT",
-                    format!(
-                        "the `--idempotency-key` `{key_str}` was already recorded for a different payload; nothing was written"
-                    ),
+                    "this `--idempotency-key` was already used for a different request; nothing was written",
                 )
                 .field("/idempotencyKey")
                 .hint(atip::Hint::text(
-                    "reuse the key only for the identical request, or choose a fresh `--idempotency-key` for a different payload",
+                    "reuse a key only for the identical request, or choose a fresh `--idempotency-key` for this one",
                 ))
                 .emit(&label, json);
                 return Outcome::Refused(ExitCode::from(code));
@@ -193,7 +191,7 @@ pub fn begin(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> Outcome
                     fingerprint,
                 });
             }
-            println!("{label}: unchanged (replayed `--idempotency-key` `{key_str}`)");
+            println!("{label}: unchanged (this request was already answered under its `--idempotency-key`)");
             Outcome::Replay(ExitCode::SUCCESS)
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Outcome::Proceed(Pending {

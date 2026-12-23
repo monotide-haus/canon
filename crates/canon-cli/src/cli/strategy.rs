@@ -57,7 +57,7 @@ pub struct StrategyApprovalPayloadArgs {
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub approver: String,
     /// The approval time that is signed into the payload: an RFC 3339 date-time (`2030-01-01T10:00:00Z`; a date alone is refused). Fix it once and give the same value to the signature and to `strategies promote`/`strategies rollback`
-    #[arg(long, value_name = "TIMESTAMP", value_parser = crate::timestamp::shape_only_date_time)]
+    #[arg(long, value_name = "TIMESTAMP", value_parser = canon_model::timestamp::shape_only_date_time)]
     pub approval_at: chrono::DateTime<chrono::Utc>,
     /// Signing meaning recorded in the DSSE statement (default: `approval`)
     #[arg(long, default_value = "approval", value_name = "MEANING", value_parser = crate::cli::trimmed)]

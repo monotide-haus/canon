@@ -44,12 +44,12 @@ use canon_model::{
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git::GitCall;
-use canon_store::git_tier::GitTier;
+use canon_store::git_tier::{GitTier, SharedRead};
 use canon_store::store::Store;
-use canon_store::tier::TierQuery;
+use canon_store::tier::{StoreError, TierQuery};
 use chrono::{DateTime, SecondsFormat, Utc};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize as _, Serialize};
 
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
@@ -161,54 +161,56 @@ impl crate::reports::Report for ChangeStateReport {}
 
 // ------------------------------------------------------------------------------------------------ reading states
 
-/// Every `change_state` record the local ledger holds, unfolded. Empty when the ledger cannot be read: the readers
-/// that call this treat "no decision" as the answer, as the gate does for a kind it cannot read.
+/// Every `change_state` record the local ledger holds, unfolded, for a caller with no loaded [`GateContext`] (one with a
+/// context passes its `change_states`, the same records). Empty when the ledger cannot be read: the readers that call
+/// this treat "no decision" as the answer, as the gate does for a kind it cannot read.
+///
+/// The questions below take the records instead of the repository: each call here is a scan, and a command asks them per
+/// change, so it reads once and passes the records down.
 pub(crate) fn local_states(repo: &Path) -> Vec<ChangeState> {
     let ctx = GateCtx::from_repo(repo);
-    let Ok(read) = canon_store::tier::Tier::read(
-        &GitTier::new(&ctx.ledger_root),
-        &TierQuery::kind(RecordKind::ChangeState),
-    ) else {
+    let Ok(read) =
+        GitTier::new(&ctx.ledger_root).read_shared(&TierQuery::kind(RecordKind::ChangeState))
+    else {
         return Vec::new();
     };
     read.records
-        .into_iter()
-        .filter_map(|raw| serde_json::from_value::<ChangeState>(raw.0).ok())
+        .iter()
+        .filter_map(|raw| ChangeState::deserialize(&raw.0).ok())
         .collect()
 }
 
-/// The current state of `change` in the local ledger: the unique head of its `supersedes` chain (0.58b F4).
+/// The current state of `change` among `states`: the unique head of its `supersedes` chain (0.58b F4).
 /// Fails closed with a `Violation` when the change's `supersedes` chain is forked or broken.
 pub(crate) fn current_state_checked(
-    repo: &Path,
+    states: &[ChangeState],
     change: &ChangeId,
 ) -> Result<Option<ChangeState>, canon_gate::Violation> {
-    let states = local_states(repo);
     let group: Vec<&ChangeState> = states.iter().filter(|s| &s.change_id == change).collect();
     Ok(resolve_chain_head(change, &group)?.cloned())
 }
 
-/// The current state of `change` in the local ledger: the unique head of its `supersedes` chain (0.58b F4).
-pub(crate) fn current_state(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
-    current_state_checked(repo, change).ok().flatten()
+/// The current state of `change` among `states`: the unique head of its `supersedes` chain (0.58b F4).
+pub(crate) fn current_state(states: &[ChangeState], change: &ChangeId) -> Option<ChangeState> {
+    current_state_checked(states, change).ok().flatten()
 }
 
 /// The unique head of `change`'s `supersedes` chain when that head is `approved` (0.58b F4).
-pub(crate) fn approved_head(repo: &Path, change: &ChangeId) -> Option<ChangeState> {
-    let head = current_state(repo, change)?;
+pub(crate) fn approved_head(states: &[ChangeState], change: &ChangeId) -> Option<ChangeState> {
+    let head = current_state(states, change)?;
     (head.state == ChangeDecision::Approved).then_some(head)
 }
 
 /// Whether `change` has ever carried an `approved` `change_state` record in the ledger (0.58b F4).
-pub(crate) fn has_any_approved(repo: &Path, change: &ChangeId) -> bool {
-    local_states(repo)
+pub(crate) fn has_any_approved(states: &[ChangeState], change: &ChangeId) -> bool {
+    states
         .iter()
         .any(|s| &s.change_id == change && s.state == ChangeDecision::Approved)
 }
 
 /// When `change` was reopened, when its current state is `reopened`.
-pub fn reopened_at(repo: &Path, change: &ChangeId) -> Option<DateTime<Utc>> {
-    current_state(repo, change)
+pub fn reopened_at(states: &[ChangeState], change: &ChangeId) -> Option<DateTime<Utc>> {
+    current_state(states, change)
         .filter(|state| state.state == ChangeDecision::Reopened)
         .map(|state| state.envelope.at)
 }
@@ -222,15 +224,24 @@ pub fn approval_predates(line_at: Option<DateTime<Utc>>, reopened: DateTime<Utc>
 
 /// The reopening that makes the `Approved:` line `line` of `change`'s brief void, with its time; `None` when the
 /// line stands (the change was never reopened, or the line was written after it).
-pub fn reopened_since(repo: &Path, change: &ChangeId, line: &str) -> Option<DateTime<Utc>> {
-    let reopened = reopened_at(repo, change)?;
+pub fn reopened_since(
+    states: &[ChangeState],
+    change: &ChangeId,
+    line: &str,
+) -> Option<DateTime<Utc>> {
+    let reopened = reopened_at(states, change)?;
     approval_predates(crate::brief::approved_at(line), reopened).then_some(reopened)
 }
 
 /// The time an approval of `change` written at `now` carries: `now`, or the first second after the reopening the
 /// change came back from when that is later, so the new line never reads as older than the reopening it answers.
-pub fn approval_time(repo: &Path, change: &ChangeId, now: DateTime<Utc>) -> DateTime<Utc> {
-    match reopened_at(repo, change).and_then(|at| DateTime::from_timestamp(at.timestamp() + 1, 0)) {
+pub fn approval_time(
+    states: &[ChangeState],
+    change: &ChangeId,
+    now: DateTime<Utc>,
+) -> DateTime<Utc> {
+    match reopened_at(states, change).and_then(|at| DateTime::from_timestamp(at.timestamp() + 1, 0))
+    {
         Some(earliest) => now.max(earliest),
         None => now,
     }
@@ -238,8 +249,8 @@ pub fn approval_time(repo: &Path, change: &ChangeId, now: DateTime<Utc>) -> Date
 
 /// The refusal of a write that would add to a closed change (`briefs approve`, `scenarios create --flow --change`, the
 /// dashboard's approval): `CHANGE_CONFLICT`, reason `CLOSED`. `None` for a change that is open.
-pub(crate) fn closed_refusal(repo: &Path, change: &ChangeId) -> Option<CliError> {
-    let state = current_state(repo, change).filter(|state| state.state.is_closed())?;
+pub(crate) fn closed_refusal(states: &[ChangeState], change: &ChangeId) -> Option<CliError> {
+    let state = current_state(states, change).filter(|state| state.state.is_closed())?;
     let id = change.as_str();
     let hint = if state.state == ChangeDecision::Deferred {
         format!("a closed change takes no approval and no new flow-tagged scenario: a human brings a deferred change back with `canon changes reopen {id} --reason <their words> --approver <their name>`, then approves its brief again")
@@ -522,17 +533,17 @@ fn committed_first_approval(repo: &Path, path: &str) -> Result<Option<DateTime<U
         .ok_or_else(|| format!("the commit time of `{sha}` is not a time"))
 }
 
-/// When `change`'s brief was first approved, read from the authoritative `change_state` ledger
-/// records and git history of `brief.md`, falling back to the working brief only when neither has one.
-fn first_approval(repo: &Path, change: &ChangeId) -> FirstApproval {
+/// When `change`'s brief was first approved, read from the authoritative `change_state` records of the ledger (`states`)
+/// and git history of `brief.md`, falling back to the working brief only when neither has one.
+fn first_approval(repo: &Path, states: &[ChangeState], change: &ChangeId) -> FirstApproval {
     let slug = change.as_str();
     let live = format!("{}/{slug}/brief.md", canon_model::paths::CHANGES_DIR);
     let archived = format!(
         "{}/archive/{slug}/brief.md",
         canon_model::paths::CHANGES_DIR
     );
-    let mut committed: Option<DateTime<Utc>> = local_states(repo)
-        .into_iter()
+    let mut committed: Option<DateTime<Utc>> = states
+        .iter()
         .filter(|s| &s.change_id == change && s.state == ChangeDecision::Approved)
         .map(|s| s.envelope.at)
         .min();
@@ -572,33 +583,37 @@ fn first_approval(repo: &Path, change: &ChangeId) -> FirstApproval {
 /// Every stored version of every subject (ledger and archive), reduced to what [`shipped`] reads, or why they cannot be
 /// read.
 fn subject_versions(ctx: &GateContext) -> Result<Vec<Version>, String> {
-    let read = GitTier::new(&ctx.ctx.ledger_root)
-        .read_history(RecordKind::Subject)
+    let sides = history(ctx, RecordKind::Subject)
         .map_err(|e| format!("the subjects' move history cannot be read: {e}"))?;
-    if !read.violations.is_empty() {
+    if sides.iter().any(|side| !side.violations.is_empty()) {
         return Err("a stored subject version does not read".to_string());
     }
-    read.records
+    sides
         .into_iter()
+        .flat_map(|side| &side.records)
         .map(|raw| {
-            serde_json::from_value::<Subject>(raw.0)
+            Subject::deserialize(&raw.0)
                 .map(|subject| Version::of(&subject))
                 .map_err(|e| format!("a stored subject version does not read: {e}"))
         })
         .collect()
 }
 
+/// Every version of `kind` the context's records hold: the ledger's side, then the archive's.
+fn history(ctx: &GateContext, kind: RecordKind) -> Result<Vec<&SharedRead>, StoreError> {
+    ctx.records().history(kind).map(Iterator::collect)
+}
+
 /// The `change_state` history of `change`, oldest first, or why it cannot be read.
 fn change_decisions(ctx: &GateContext, change: &ChangeId) -> Result<Decisions, String> {
-    let read = GitTier::new(&ctx.ctx.ledger_root)
-        .read_history(RecordKind::ChangeState)
+    let sides = history(ctx, RecordKind::ChangeState)
         .map_err(|e| format!("the change's decision history cannot be read: {e}"))?;
-    if !read.violations.is_empty() {
+    if sides.iter().any(|side| !side.violations.is_empty()) {
         return Err("a stored change_state record does not read".to_string());
     }
     let mut decisions = Decisions::new();
-    for raw in read.records {
-        let state = serde_json::from_value::<ChangeState>(raw.0)
+    for raw in sides.into_iter().flat_map(|side| &side.records) {
+        let state = ChangeState::deserialize(&raw.0)
             .map_err(|e| format!("a stored change_state record does not read: {e}"))?;
         if &state.change_id == change {
             decisions.push((state.envelope.at, state.state));
@@ -620,7 +635,7 @@ fn ship_state(
             versions,
             change,
             || change_decisions(ctx, change),
-            || first_approval(repo, change),
+            || first_approval(repo, &ctx.change_states, change),
         ),
         Err(why) => Shipped::Unknown(why.clone()),
     }
@@ -645,6 +660,12 @@ pub fn shipped_among(
         })
         .cloned()
         .collect()
+}
+
+/// Whether `canon changes drop` refuses `change` as shipped (`SHIPPED`): it shipped, or the history cannot rule that out
+/// ([`refuse_shipped`] is that refusal, over the same [`ship_state`]).
+pub(crate) fn refused_as_shipped(ctx: &GateContext, change: &ChangeId) -> bool {
+    ship_state(&ctx.ctx.repo, ctx, &subject_versions(ctx), change) != Shipped::No
 }
 
 /// `Err` (`CHANGE_CONFLICT`, reason `SHIPPED`) when `change` shipped or canon cannot tell that it did not.

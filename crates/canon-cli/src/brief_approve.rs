@@ -361,7 +361,8 @@ fn check_one(
 ) -> Result<Checked, CliError> {
     let checked = check(repo, item.change)?;
     // A deferred or dropped change takes no approval (0.42 `canon changes defer|drop`): refused with nothing written.
-    if let Some(error) = crate::change_state::closed_refusal(repo, &checked.change) {
+    let states = crate::change_state::local_states(repo);
+    if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return Err(error);
     }
     let path = repo.join(&checked.brief);
@@ -441,8 +442,8 @@ fn check_one(
     });
 
     // 0.58b F4: authority for brief approval is the unique head `change_state` record (never `Approved:` line alone).
-    let current_head =
-        crate::change_state::current_state_checked(repo, &checked.change).map_err(|violation| {
+    let current_head = crate::change_state::current_state_checked(&states, &checked.change)
+        .map_err(|violation| {
             crate::read_cause::repo_error(format!(
                 "change `{}` has a forked change_state chain: {}",
                 checked.change.as_str(),
@@ -668,14 +669,16 @@ fn write_one(
         None
     };
     let op_id = crate::op_journal::new_operation_id();
-    let prev_head =
-        crate::change_state::current_state_checked(repo, &checked.change).map_err(|violation| {
+    let states = crate::change_state::local_states(repo);
+    let prev_head = crate::change_state::current_state_checked(&states, &checked.change).map_err(
+        |violation| {
             crate::read_cause::repo_error(format!(
                 "change `{}` has a forked change_state chain: {}",
                 checked.change.as_str(),
                 violation.detail
             ))
-        })?;
+        },
+    )?;
     let mut at_dt = if checked.reuse_approved_at.is_some() {
         chrono::DateTime::parse_from_rfc3339(effective_when)
             .map_or(when_dt, |dt| dt.with_timezone(&Utc))
@@ -899,7 +902,8 @@ fn approve_checked(
             true,
         ));
     }
-    let when_dt = crate::change_state::approval_time(repo, &checked.change, Utc::now());
+    let states = crate::change_state::local_states(repo);
+    let when_dt = crate::change_state::approval_time(&states, &checked.change, Utc::now());
     write_one(repo, checked, when_dt, &policy, true, None, None).map(|(approved, _)| {
         (
             Approved {
@@ -1012,10 +1016,11 @@ pub fn approve_all_with(
     } else if !refused.is_empty() {
         return Err(refused_many(refused));
     }
+    let states = crate::change_state::local_states(repo);
     let now = Utc::now();
     let when_dt = checked
         .iter()
-        .map(|one| crate::change_state::approval_time(repo, &one.change, now))
+        .map(|one| crate::change_state::approval_time(&states, &one.change, now))
         .max()
         .unwrap_or(now);
     let approved_by = checked

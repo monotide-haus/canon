@@ -53,8 +53,8 @@ pub struct MigrateArgs {
     /// With --commit, record the human's answer to a plan that re-binds `Approved:` lines on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
-    /// With --relayed-via, where the human answered (`session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines
-    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines
+    #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
     pub relay_ref: Option<String>,
     /// With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
@@ -153,7 +153,7 @@ pub struct QueryArgs {
     #[arg(long, value_parser = crate::query::kind_parser(), value_name = "KIND")]
     pub kind: RecordKind,
     /// Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub since: Option<DateTime<Utc>>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
@@ -222,10 +222,10 @@ pub struct ExportArgs {
     #[arg(long, value_parser = crate::query::kind_parser(), value_name = "KIND")]
     pub kind: RecordKind,
     /// Only records strictly before this time: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub before: Option<DateTime<Utc>>,
     /// Only records at or after this time: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub after: Option<DateTime<Utc>>,
     /// Write the manifest to this file (mode 0600) instead of stdout
     #[arg(short = 'o', long = "output", value_name = "FILE")]
@@ -252,7 +252,7 @@ pub struct PurgeArgs {
     #[arg(long, value_parser = crate::query::purge_kind_parser(), value_name = "KIND")]
     pub kind: canon_model::envelope::RecordKind,
     /// Remove records strictly before this time: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = crate::timestamp::shape_only, value_name = "TIMESTAMP")]
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub before: DateTime<Utc>,
     #[command(flatten)]
     pub safety: crate::cli::SafetyArgs,

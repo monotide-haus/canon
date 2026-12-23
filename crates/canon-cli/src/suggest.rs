@@ -103,19 +103,41 @@ pub fn commands(root: &clap::Command, parent: &[String], word: &str) -> Vec<Stri
     )
 }
 
-/// The long options of the command at `path` that `word` (`--flag`) is a typo of.
+/// The long options of the command at `path` that `word` (`--flag`) is a typo of, the option `word` is the schema name
+/// of ([`schema_named`]) first.
 pub fn options(root: &clap::Command, path: &[String], word: &str) -> Vec<String> {
     let Some(node) = node_at(root, path) else {
         return Vec::new();
     };
     let names = long_options(node);
-    nearest(
+    let mut found: Vec<String> = nearest(
         word.trim_start_matches('-'),
         names.iter().map(|n| n.trim_start_matches('-')),
     )
     .into_iter()
     .map(|n| format!("--{n}"))
-    .collect()
+    .collect();
+    if let Some(option) = schema_named(node, word) {
+        found.retain(|n| *n != option);
+        found.insert(0, option);
+        found.truncate(LIMIT);
+    }
+    found
+}
+
+/// The option of `node` that the unknown option `word` names as `canon schema` and an `--input` document do
+/// (`--workflowRole` for `--workflow-role`), as it is typed; `None` for any other word, one spelled as the option itself
+/// (refused for where it stands, past `--`) included.
+pub fn schema_named(node: &clap::Command, word: &str) -> Option<String> {
+    let name = word.strip_prefix("--")?;
+    let flag = atip::id::flag_name(name);
+    (flag != name
+        && node
+            .get_arguments()
+            .filter(|a| !a.is_hide_set())
+            .filter_map(|a| a.get_long())
+            .any(|long| long == flag))
+    .then(|| format!("--{flag}"))
 }
 
 /// Every `--long` option of `node`, in declaration order, without clap's own help and version.

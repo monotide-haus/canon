@@ -933,7 +933,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(checked) => checked,
         Err(error) => return error.emit(COMMAND, args.json),
     };
-    if let Some(error) = crate::change_state::closed_refusal(&repo, &checked.change) {
+    let states = crate::change_state::local_states(&repo);
+    if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return error.emit(COMMAND, args.json);
     }
     let path = repo.join(&checked.brief);
@@ -996,6 +997,23 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
     let actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), Some(&session));
     let plan_authority = crate::authority::for_policy(&repo);
+    let ask = crate::round_cap::Ask {
+        change: &checked.change,
+        stage: canon_model::FindingStage::Plan,
+        round: args.round,
+        cap,
+        escalation: args.escalation.as_deref(),
+        digest: Some(&digest),
+    };
+    let escalation = match crate::round_cap::escalation_to_store(
+        &ask,
+        &args.actor_id,
+        "REVIEW_ARGUMENT_INVALID",
+        |cap| crate::round_cap::RoundState::read(&gate_ctx.ledger_root, cap, false),
+    ) {
+        Ok(escalation) => escalation,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     let mut review = Review::for_plan(
         Envelope::current(RecordKind::Review, Utc::now(), actor)
             .with_authority(plan_authority)
@@ -1009,12 +1027,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             round: args.round,
             verdict: args.verdict,
             digest: digest.clone(),
-            escalation: crate::round_cap::stored_escalation(
-                cap,
-                args.round,
-                args.escalation.as_deref(),
-                &args.actor_id,
-            ),
+            escalation,
         },
     )
     .with_review_id(ReviewId::new());
@@ -1082,23 +1095,13 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     // stage is the plan reviews and the plan-stage findings together.
     let state = match cap {
         // No finding promote follows a plan review, so a staged finding that does not read refuses it.
-        Some(_) => match crate::round_cap::RoundState::read(ledger_root, false) {
+        Some(cap) => match crate::round_cap::RoundState::read(ledger_root, cap, false) {
             Ok(state) => Some(state),
             Err(error) => return error.emit(COMMAND, args.json),
         },
         None => None,
     };
-    if let Err(error) = crate::round_cap::check(
-        &crate::round_cap::Ask {
-            change: &checked.change,
-            stage: canon_model::FindingStage::Plan,
-            round: args.round,
-            cap,
-            escalation: args.escalation.as_deref(),
-            digest: Some(&digest),
-        },
-        state.as_ref(),
-    ) {
+    if let Err(error) = crate::round_cap::check(&ask, state.as_ref()) {
         return error.emit(COMMAND, args.json);
     }
     if let Err(error) = ensure_review_dir(ledger_root) {

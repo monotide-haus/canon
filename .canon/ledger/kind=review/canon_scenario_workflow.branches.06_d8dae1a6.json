@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0615",
+    "role": "reviewer",
+    "session_id": "01a2a075-86bc-74ec-87c4-2389af8a52ae"
+  },
+  "at": "2026-12-23T02:51:37.334986009Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "242159a5e66351d7ae68c014c7b8081923d3e6e5",
+  "digest": "sha256:307a817f8a368769f04814b4acb095bb3f40b5331b40633d40c7bcde0bb35cab",
+  "kind": "review",
+  "pin": "dc84f9250a879b3a3f645aa124f7fca10a2574cb",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_branches_06_an_extending_workflow_that_creates_the_shape_is_refused"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e20de73c977c0e840c34960e065febe1306a30c384cda942fd376e89a05a1f64",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-2-cli-guards/brief.md"
+  },
+  "review_id": "01MAGCZDZYRMBJPH4R8C0MVR8S",
+  "reviewer": "signer0615",
+  "scenario_id": "workflow.branches.06",
+  "schema": 3,
+  "worktree_dirty": false
+}
