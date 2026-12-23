@@ -288,6 +288,7 @@ impl GateContext {
             RecordKind::Handoff,
             RecordKind::Trajectory,
             RecordKind::WorkflowEvent,
+            RecordKind::FindingSettlement,
         ] {
             if let Ok(extra_read) = records.ledger(extra_kind) {
                 for v in &extra_read.violations {

@@ -167,6 +167,8 @@ Record one code-review finding as a durable record.
 | `canon findings list` | none | `--change <CHANGE_ID>` | read: List a change's committed findings at their latest version | `canon findings list --change add-login --json` |
 {/* canon:generated cli-findings end */}
 
+`canon findings settle` records that the change or review a finding names is gone. The bare call lists each such finding with its missing sources and a digest; `--commit --plan-digest <digest> --reason "<why>" --approver <name>` records one settlement per finding. No finding and no disposition changes, so an open blocker still blocks. `canon status` counts settled references apart from dangling ones, `canon findings list` and `canon query` show the reason and the approver, and `spec_coverage.disallow_dangling_references` no longer counts them. A settlement covers only the references it names and has no effect once the source returns. A person decides, unless a `delegation:` entry with `acts: [finding-settle]` and `requires: approver-reading` gives the act to a role (`--delegated`).
+
 ### `canon gate`
 
 {/* canon:generated cli-gate begin */}
@@ -362,6 +364,20 @@ separate:
 ```
 
 `roles` binds a workflow role to the canon role (`--as`) and the actor id a writer declares. `separate` lists roles that no actor and no session may both hold in one change. A version that `extends` another keeps the rules of its parent and can only narrow them. `canon workflows done` and `canon workflows verify` refuse a record that breaks a rule with `WORKFLOW_ROLE_DENIED` (reason `WORKFLOW_WRITER_MISMATCH` or `WORKFLOW_ROLE_SEPARATION`) and print the command a permitted writer runs. `canon gate check` and the move to `shipped` report a stored record that breaks one until a permitted writer records the step again. The rules compare what writers declare; they do not prove who wrote.
+
+An `artifact` evidence of a step, or of its verification, can name a JSON Schema:
+
+```yaml
+evidence: { required: true, kind: artifact, schema: schemas/review-receipt-1.schema.json }
+```
+
+The schema is a draft 2020-12 file in JSON inside the repository that refers only to itself; `canon workflows check` reports anything else, and canon fetches nothing. `canon workflows lock` locks its bytes with the version, so an edited or removed schema is a changed version (`WORKFLOW_CHANGED`), and a new rule needs a new version with a new schema file. `canon workflows done` and `canon workflows verify` refuse an artifact that does not parse or match with `WORKFLOW_EVIDENCE_SCHEMA`, naming the JSON Pointer in the artifact and the broken rule, and write nothing. `canon gate check` and the move to `shipped` report a recorded mismatch as `malformed-evidence`.
+
+#### Retiring a version a change moved off
+
+A change that moved to a newer version of a workflow is otherwise asked for both. `canon workflows retire <change>... --workflow <id>@<old> --successor <id>@<new>` lists each change with the open steps of the old version and a digest; the same call with `--commit --plan-digest <digest> --rationale "<why>" --approver <name>` records it. No record is deleted, one change that cannot retire stops the whole call, and a retirement is final. A person decides; an agent role records the person's relayed answer, or acts with `--delegated` under a `delegation:` entry with `acts: [workflow-retire]` and `requires: approver-reading`.
+
+Only what the change's events and tagged records ask for is released. A scale level, an unwaived trigger or the brief's own `workflow:` still asks for the version (`WORKFLOW_RETIRE_STILL_REQUIRED`), and the brief's tag changes only with a new brief approval. Afterwards the gate asks for every selected step of the newer version and none of the old one, and `done`, `skip`, `verify` and tagged records for the old one are refused (`WORKFLOW_RETIRED`). Upgrade every checkout and CI to 0.62 before the first retirement: an older canon cannot read the event.
 
 ### `canon roadmap`
 

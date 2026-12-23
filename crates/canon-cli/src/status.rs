@@ -241,8 +241,8 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.1 (0.51): the optional `storage`.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1 (0.51): the optional `storage`. 1.2 (0.62): the optional `danglingReferences.settled`.
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// Where the records are kept (0.51).
@@ -2673,6 +2673,18 @@ pub fn render(report: &StatusReport) -> String {
         let _ = writeln!(
             out,
             "dangling references: {count} point at a source nothing committed holds ({kinds})"
+        );
+    }
+    if let Some(settled) = report
+        .dangling_references
+        .as_ref()
+        .and_then(|summary| summary.settled.as_ref())
+    {
+        let _ = writeln!(
+            out,
+            "settled references: {} to a lost source, settled with a reason ({})",
+            settled.count,
+            settled.describe()
         );
     }
     if let Some(retired) = report

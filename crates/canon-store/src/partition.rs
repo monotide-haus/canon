@@ -273,8 +273,8 @@ pub(crate) fn validate_body_after_envelope(
     raw: &RawRecord,
 ) -> Result<(), EvidenceViolation> {
     use canon_model::records::{
-        Change, ChangeState, Divergence, Finding, PreservationEvent, Review, Run, Scenario,
-        ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
+        Change, ChangeState, Divergence, Finding, FindingSettlement, PreservationEvent, Review,
+        Run, Scenario, ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
     };
     use canon_model::Handoff;
 
@@ -318,6 +318,7 @@ pub(crate) fn validate_body_after_envelope(
         RecordKind::WorkflowEvent => try_deserialize!(WorkflowEvent),
         RecordKind::PreservationEvent => try_deserialize!(PreservationEvent),
         RecordKind::ScenarioState => try_deserialize!(ScenarioState),
+        RecordKind::FindingSettlement => try_deserialize!(FindingSettlement),
     }
 }
 

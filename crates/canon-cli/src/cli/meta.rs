@@ -91,6 +91,7 @@ pub fn path(cmd: &Command) -> &'static str {
             FindingCommand::Add(_) => "findings create",
             FindingCommand::Close(_) => "findings close",
             FindingCommand::List(_) => "findings list",
+            FindingCommand::Settle(_) => "findings settle",
         },
         Command::Workflow { action } => match action {
             WorkflowCommand::Check(_) => "workflows check",
@@ -102,6 +103,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkflowCommand::Judge(_) => "workflows judge",
             WorkflowCommand::Verify(_) => "workflows verify",
             WorkflowCommand::Waive(_) => "workflows waive",
+            WorkflowCommand::Retire(_) => "workflows retire",
         },
         Command::Roadmap { action } => match action {
             RoadmapCommand::Check(_) => "roadmap check",

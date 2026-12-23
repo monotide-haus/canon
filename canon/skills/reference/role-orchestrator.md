@@ -657,6 +657,23 @@ Under `requires: approver-reading` (0.61.3) skip steps 1 and 2: read `canon brie
 
 The reviewer must be another actor than the one approving, and must not be an author of the brief either: canon compares the reviewer's actor and session with every author record (`SELF_REVIEW`), so the author cannot review its own brief and let a third session approve it. The author of the brief is a third party to the approval as well: canon compares your actor and your session with every author record, so an owner that wrote the brief does not approve it by switching to this role. The `Approved:` line says `(delegated to <role> <actor> under policy <digest> after review <id>)`, and `status`, `briefs get` and the dashboard show it apart from a human's answer and a relayed one. To take a delegation back the owner deletes the entry and runs `canon policy approve`.
 
+## Settle and retire under a delegation (0.62)
+
+Two more acts can be delegated, one `delegation:` entry each with `requires: approver-reading`: `finding-settle` and
+`workflow-retire`. Holding `brief-approve` gives neither. Without the entry both are the human's decision: run the preview,
+show it to them, and record only an explicit answer with `--approver`, `--relayed-via` and `--relay-ref`.
+
+- **Findings whose change or review is gone** (`canon status` counts them under `danglingReferences`): run
+  `canon findings settle`, read every finding and missing source (a source on another branch is listed too: leave it), then
+  `canon findings settle --commit --plan-digest <digest> --reason "<why the source is gone>" --delegated --as orchestrator
+  --actor <your actor id> --session <your session id>`. An open blocker still blocks. You cannot settle a finding you or
+  your session wrote.
+- **A workflow version a change moved off**: run `canon workflows retire <change>... --workflow <id>@<old> --successor
+  <id>@<new>`, read the open steps each change stops being asked for, then the same call with `--commit --plan-digest
+  <digest> --rationale "<why>" --delegated --as orchestrator --actor <your actor id> --session <your session id>`. You cannot
+  retire a version you recorded steps or tagged records of. `WORKFLOW_RETIRE_STILL_REQUIRED` is not yours to work around:
+  do the steps, or take the changed brief to the human.
+
 ## Relay the human's answer
 
 When `status` or `meta.next` shows a step with `x-canon.actor: human` (the brief's

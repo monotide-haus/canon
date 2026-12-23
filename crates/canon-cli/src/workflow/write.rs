@@ -71,7 +71,7 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
     let report = check_report(&defs);
     if let Some(changed) = report.versions.iter().find(|v| v.lock == "changed") {
         return super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{} (`{}`) has digest {}, but {LOCK_FILE} locked it at {}: a lock line is never rewritten", changed.file, changed.workflow, changed.digest, changed.locked_digest.as_deref().unwrap_or_default()))
-            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file", changed.file, changed.file)))
+            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file (a new rule in a new schema file it names)", changed.file, changed.file)))
             .emit(CMD, json);
     }
     let locked = match defs.lock_appended() {
@@ -317,7 +317,7 @@ fn say_event(json: bool, report: &WorkflowEventReport) {
     }
 }
 
-fn change_exists(repo: &Path, change: &ChangeId) -> Result<(), CliError> {
+pub(super) fn change_exists(repo: &Path, change: &ChangeId) -> Result<(), CliError> {
     let canon_yaml = repo.join("canon.yaml");
     let store = crate::stores::open_store_for_read(&canon_yaml)
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
@@ -650,6 +650,7 @@ fn resolve_step<'a>(
 ) -> Result<(&'a Effective, &'a Step), CliError> {
     let effective = ctx.defs.resolve(workflow)?;
     let step = Definitions::step(effective, step)?;
+    ctx.check_not_retired(change, workflow)?;
     ctx.check_judged(change)?;
     Ok((effective, step))
 }
@@ -728,7 +729,13 @@ fn check_evidence(
         return Ok(None);
     };
     if kind == "artifact" {
-        let verified = super::artifact::verify_at_write(repo, step_id, value, &spec.required_keys)?;
+        let verified = super::artifact::verify_at_write(
+            repo,
+            step_id,
+            value,
+            &spec.required_keys,
+            ctx.defs.evidence_schema(spec),
+        )?;
         return Ok(Some(verified.digest));
     }
     let fits = match kind {

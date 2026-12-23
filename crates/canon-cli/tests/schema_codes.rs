@@ -265,11 +265,16 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("dashboard_briefs.rs", &["dashboard"]),
     ("demo.rs", &["demo-init", "demo-review"]),
     // `Unmet::error`, emitted by `brief approve --delegated`.
-    ("delegation.rs", &["briefs approve"]),
+    ("decision.rs", &["findings settle", "workflows retire"]),
+    (
+        "delegation.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
     ("dispatch.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
     ("evidence.rs", &["evidence add", "evidence audit"]),
     ("finding.rs", &["findings create", "findings close"]),
+    ("finding_settle.rs", &["findings settle"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
     (
         "git_rev.rs",
@@ -607,6 +612,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "workflow/commands.rs",
         &["workflows check", "workflows show", "workflows status"],
     ),
+    ("workflow/retire.rs", &["workflows retire"]),
     ("workflow/roles.rs", &["workflows done", "workflows verify"]),
     (
         "workflow/write.rs",

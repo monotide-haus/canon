@@ -4,5 +4,5 @@
   "kind": "cli-vocabulary",
   "desc": "The options of the canon CLI, each with its value name and the one concept it names.",
   "rowSchema": "schemas/cli-vocabulary.row.schema.json",
-  "rows": 138
+  "rows": 139
 }

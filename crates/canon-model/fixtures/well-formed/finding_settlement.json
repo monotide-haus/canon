@@ -1,0 +1,35 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer"
+  },
+  "approver": "Ana",
+  "at": "2026-12-23T00:00:00Z",
+  "authority": "decision:https://github.com/monotide-haus/canon/issues/330",
+  "change_id": "add-login",
+  "digest": "sha256:2dc197ff304691542a59435d3f39f2feac44bc228212b07cad06b5554fc601d1",
+  "finding_identity": "sha256:b1cb6f232361005d8a416dd356ba69befdae0f6a71487d88a4bbdebff54f779e",
+  "kind": "finding_settlement",
+  "missing": [
+    {
+      "id": "add-login",
+      "target": "change"
+    }
+  ],
+  "quoted_from": {
+    "exact": "the change was never committed",
+    "source": "https://github.com/monotide-haus/canon/issues/330",
+    "via": "ask"
+  },
+  "reason": "the change was never committed",
+  "relay": {
+    "actor": "canon-owner",
+    "answer": "the change was never committed",
+    "approver": "Ana",
+    "role": "implementer",
+    "tool": "ask"
+  },
+  "round": 1,
+  "schema": 1,
+  "seq": 1
+}

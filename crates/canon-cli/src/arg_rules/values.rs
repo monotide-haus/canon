@@ -125,7 +125,10 @@ pub(crate) static TABLES: Tables = Tables {
             "actor",
         ),
         name(&["features create", "scenarios create"], "actor"),
-        name(&["findings create", "findings close"], "actor"),
+        name(
+            &["findings create", "findings close", "findings settle"],
+            "actor",
+        ),
         name(
             &["reviews brief", "reviews change", "reviews scenario"],
             "actor",
@@ -139,6 +142,7 @@ pub(crate) static TABLES: Tables = Tables {
                 "workflows judge",
                 "workflows verify",
                 "workflows waive",
+                "workflows retire",
             ],
             "actor",
         ),
@@ -152,6 +156,8 @@ pub(crate) static TABLES: Tables = Tables {
                 "changes reopen",
                 "scenarios retire",
                 "scenarios supersede",
+                "findings settle",
+                "workflows retire",
             ],
             "approver",
         ),
@@ -174,6 +180,8 @@ pub(crate) static TABLES: Tables = Tables {
                     "changes reopen",
                     "scenarios retire",
                     "scenarios supersede",
+                    "findings settle",
+                    "workflows retire",
                 ],
                 "relayed-via",
             ),
@@ -194,6 +202,8 @@ pub(crate) static TABLES: Tables = Tables {
                     "changes reopen",
                     "scenarios retire",
                     "scenarios supersede",
+                    "findings settle",
+                    "workflows retire",
                 ],
                 "relay-ref",
             ),
@@ -238,6 +248,14 @@ pub(crate) static TABLES: Tables = Tables {
             "reason",
         ),
         sentence(&["subjects move"], "reason"),
+        // `findings settle` refuses a blank reason as `FINDING_REASON_REQUIRED`, not as a value outside the domain, so no
+        // blank stands among its outside values.
+        DomainRow::new(
+            Scope::Arguments(&["findings settle"], "reason"),
+            Domain::matching(LINE_TEXT),
+        )
+        .inside(SENTENCE_INSIDE)
+        .outside(&["a\nb", "a\rb", "a\tb", "a\u{1b}b"]),
         // ---------------------------------------------------------------------------------------- a sentence: --summary
         sentence(
             &["evidence add", "evidence add-all", "evidence audit"],

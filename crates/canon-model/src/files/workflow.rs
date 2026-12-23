@@ -159,6 +159,11 @@ pub struct EvidenceSpec {
     /// Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_keys: Vec<String>,
+    /// The path, relative to the repository root, of a JSON Schema (draft 2020-12, in JSON, referring only to itself)
+    /// the artifact must match (`kind: artifact` only). `canon workflows lock` locks its bytes with the version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub schema: Option<String>,
 }
 
 /// One workflow role name, or a non-empty list of them.

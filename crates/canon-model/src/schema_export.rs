@@ -15,8 +15,8 @@ use crate::family::policy::PolicyFile;
 use crate::family::FamilyKind;
 use crate::handoff::Handoff;
 use crate::records::{
-    Change, ChangeState, Divergence, EvidenceRecord, Finding, PreservationEvent, Review, Run,
-    Scenario, ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
+    Change, ChangeState, Divergence, EvidenceRecord, Finding, FindingSettlement, PreservationEvent,
+    Review, Run, Scenario, ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
 };
 
 /// Build one record kind's JSON Schema without generating the other fourteen (startup cost).
@@ -38,6 +38,7 @@ pub fn record_schema(kind: RecordKind) -> schemars::Schema {
         RecordKind::WorkflowEvent => schema_for!(WorkflowEvent),
         RecordKind::PreservationEvent => schema_for!(PreservationEvent),
         RecordKind::ScenarioState => schema_for!(ScenarioState),
+        RecordKind::FindingSettlement => schema_for!(FindingSettlement),
     }
 }
 
@@ -224,7 +225,7 @@ mod tests {
     #[test]
     fn tier_retired_12_emits_exactly_one_schema_per_record_kind() {
         let schemas = record_schemas();
-        assert_eq!(schemas.len(), 16);
+        assert_eq!(schemas.len(), 17);
         let mut seen = std::collections::HashSet::new();
         for (kind, _) in &schemas {
             assert!(seen.insert(*kind), "{kind:?} emitted twice");

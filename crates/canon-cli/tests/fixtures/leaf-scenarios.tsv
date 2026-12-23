@@ -37,6 +37,7 @@ features.create	authoring.scaffold.04,authoring.scaffold.05	authoring.scaffold.0
 findings.close	finding.close.01	finding.close.07,finding.close.82
 findings.create	finding.add.03,finding.add.09	finding.add.01,finding.add.02
 findings.list	finding.list.01,finding.list.02	finding.list.04
+findings.settle	finding.settle.01	finding.settle.02
 format	format.corpus.02,format.corpus.08	format.corpus.01,format.corpus.10
 gate.check	gate.check.61,gate.check.97	gate.check.02,gate.check.100
 gate.install-hooks	gate.check.105,gate.check.106	gate.check.107
@@ -104,6 +105,7 @@ workflows.check	workflow.define.01	workflow.define.02,workflow.define.04
 workflows.done	workflow.event.01	workflow.order.01,workflow.event.03
 workflows.judge	workflow.scale.01	workflow.scale.02,workflow.scale.03,workflow.scale.07
 workflows.lock	workflow.lock.01	workflow.lock.02
+workflows.retire	workflow.retire.01	workflow.retire.02
 workflows.show	workflow.compose.01	workflow.lock.03
 workflows.skip	workflow.skip.01	workflow.skip.02
 workflows.status	workflow.event.06	workflow.event.03

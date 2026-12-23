@@ -32,6 +32,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 
+use super::evidence_schema::EvidenceSchema;
 use crate::cli_error::CliError;
 
 /// The lock file, relative to the repository.
@@ -401,7 +402,38 @@ pub struct Version {
     pub digest: String,
     /// The parsed file; `None` when it breaks the schema.
     pub def: Option<WorkflowFile>,
+    /// The schema files its entries name (`evidence.schema`, 0.62), each locked with the version.
+    pub schemas: Vec<SchemaRef>,
 }
+
+/// Where a version file names a schema, and which.
+#[derive(Debug, Clone)]
+pub struct SchemaRef {
+    /// The JSON Pointer of the `schema` value in the version file.
+    pub pointer: String,
+    pub path: String,
+}
+
+/// How a version stands against the lock: its state, and the file and digest the state is about, its own file or the
+/// first schema file whose bytes differ.
+#[derive(Debug, Clone)]
+pub struct Standing<'a> {
+    pub state: LockState,
+    pub file: &'a str,
+    pub digest: &'a str,
+    /// Whether `file` is a schema the version names, not the version file.
+    pub schema: bool,
+}
+
+/// One line the lock holds or should hold for a version.
+struct LockLine<'a> {
+    key: String,
+    file: &'a str,
+    digest: &'a str,
+}
+
+/// The digest of a schema file that cannot be read: it matches no lock line.
+const MISSING: &str = "missing";
 
 /// The scale file.
 #[derive(Debug, Clone)]
@@ -459,6 +491,8 @@ pub struct Definitions {
     pub broken: BTreeSet<String>,
     pub lock: Lock,
     pub scale: Option<Scale>,
+    /// Every schema file the version files name, by the path as written.
+    pub schemas: BTreeMap<String, EvidenceSchema>,
 }
 
 impl Definitions {
@@ -508,17 +542,67 @@ impl Definitions {
         }
     }
 
-    /// Every version and the scale file with its file, digest and lock state, in key order.
+    /// The lines the lock holds for `version`: its own file's, then one per schema it names, keyed by the version and
+    /// the pointer of the name in its file.
+    fn lock_lines<'a>(&'a self, version: &'a Version) -> Vec<LockLine<'a>> {
+        let mut lines = vec![LockLine {
+            key: version.key.clone(),
+            file: &version.file,
+            digest: &version.digest,
+        }];
+        lines.extend(version.schemas.iter().map(|schema| {
+            LockLine {
+                key: format!("{}#{}", version.key, schema.pointer),
+                file: &schema.path,
+                digest: self
+                    .schemas
+                    .get(&schema.path)
+                    .and_then(|read| read.digest.as_deref())
+                    .unwrap_or(MISSING),
+            }
+        }));
+        lines
+    }
+
+    /// How `version` stands against the lock, its schemas included: the first changed file, else unlocked when a line
+    /// is missing, else locked.
+    pub fn standing<'a>(&'a self, version: &'a Version) -> Standing<'a> {
+        let mut state = LockState::Locked;
+        for line in self.lock_lines(version) {
+            match self.lock_state(&line.key, line.digest) {
+                LockState::Locked => {}
+                LockState::Unlocked => state = LockState::Unlocked,
+                changed @ LockState::Changed { .. } => {
+                    return Standing {
+                        state: changed,
+                        schema: line.key != version.key,
+                        file: line.file,
+                        digest: line.digest,
+                    }
+                }
+            }
+        }
+        Standing {
+            state,
+            file: &version.file,
+            digest: &version.digest,
+            schema: false,
+        }
+    }
+
+    /// Every version and the scale file with its file, digest and lock state, in key order. A version whose schema
+    /// changed is listed with that schema file and its digest.
     pub fn lock_states(&self) -> Vec<(String, String, String, LockState)> {
         let mut out: Vec<(String, String, String, LockState)> = self
             .versions
             .values()
             .map(|v| {
+                let standing = self.standing(v);
                 (
                     v.key.clone(),
-                    v.file.clone(),
-                    v.digest.clone(),
-                    self.lock_state(&v.key, &v.digest),
+                    standing.file.to_string(),
+                    standing.digest.to_string(),
+                    standing.state,
                 )
             })
             .collect();
@@ -540,11 +624,24 @@ impl Definitions {
     }
 
     /// The refusal of a version that is not locked or whose bytes changed, `None` when it is locked as it stands.
-    fn lock_refusal(&self, key: &str, file: &str, digest: &str) -> Option<CliError> {
-        match self.lock_state(key, digest) {
+    fn lock_refusal(&self, key: &str, standing: Standing<'_>) -> Option<CliError> {
+        let Standing {
+            state,
+            file,
+            digest,
+            schema,
+        } = standing;
+        match state {
             LockState::Locked => None,
             LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("/workflow").hint(atip::Hint::text("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again"))),
-            LockState::Changed { locked } => Some(super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{file} (`{key}`) has digest {digest}, but {LOCK_FILE} locked it at {locked}: a published version never changes")).field("/workflow").hint(atip::Hint::text(format!("restore {file} (`git checkout -- {file}`) and put the change in a new version file, then run `canon workflows lock`")))),
+            LockState::Changed { locked } => {
+                let (subject, remedy) = if schema {
+                    (format!("{file} (a schema of `{key}`)"), "put the new rule in a new schema file a new version names")
+                } else {
+                    (format!("{file} (`{key}`)"), "put the change in a new version file")
+                };
+                Some(super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{subject} has digest {digest}, but {LOCK_FILE} locked it at {locked}: a published version never changes")).field("/workflow").hint(atip::Hint::text(format!("restore {file} (`git checkout -- {file}`) and {remedy}, then run `canon workflows lock`"))))
+            }
         }
     }
 
@@ -558,15 +655,24 @@ impl Definitions {
         let Some(version) = self.versions.get(workflow) else {
             return Err(self.unknown(workflow));
         };
-        let chain: Vec<String> = match self.effective.get(workflow) {
-            Some(effective) => effective.chain.clone(),
-            None => vec![version.key.clone()],
-        };
-        for key in chain.iter().rev() {
-            if let Some(v) = self.versions.get(key) {
-                if let Some(refusal) = self.lock_refusal(&v.key, &v.file, &v.digest) {
-                    return Err(refusal);
-                }
+        // The version and those it extends, itself first, read from the files: a version that no longer passes check
+        // (a schema of its parent was removed) still says which file changed.
+        let mut chain: Vec<&Version> = Vec::new();
+        let mut next = Some(version);
+        while let Some(v) = next {
+            if chain.iter().any(|seen| seen.key == v.key) {
+                break;
+            }
+            chain.push(v);
+            next = v
+                .def
+                .as_ref()
+                .and_then(|def| def.extends.as_ref())
+                .and_then(|parent| self.versions.get(parent));
+        }
+        for v in chain {
+            if let Some(refusal) = self.lock_refusal(&v.key, self.standing(v)) {
+                return Err(refusal);
             }
         }
         match self.effective.get(workflow) {
@@ -667,7 +773,13 @@ impl Definitions {
                 "run `canon workflows check`, fix the scale file in a new version, and lock it",
             )));
         };
-        if let Some(refusal) = self.lock_refusal(key, &scale.file, &scale.digest) {
+        let standing = Standing {
+            state: self.lock_state(key, &scale.digest),
+            file: &scale.file,
+            digest: &scale.digest,
+            schema: false,
+        };
+        if let Some(refusal) = self.lock_refusal(key, standing) {
             return Err(refusal);
         }
         if self.problems.iter().any(|p| p.file == scale.file) {
@@ -735,7 +847,7 @@ impl Definitions {
                 for (file_name, file_path) in files {
                     if let Some(stem) = file_name.strip_suffix(".yaml") {
                         let file = format!("{root}/{name}/{file_name}");
-                        self.read_version(&file_path, &file, &name, stem);
+                        self.read_version(repo, &file_path, &file, &name, stem);
                     }
                 }
             } else if name.ends_with(".yaml") {
@@ -744,7 +856,7 @@ impl Definitions {
         }
     }
 
-    fn read_version(&mut self, path: &Path, file: &str, dir: &str, stem: &str) {
+    fn read_version(&mut self, repo: &Path, path: &Path, file: &str, dir: &str, stem: &str) {
         let key = format!("{dir}@{stem}");
         let bytes = match canon_store::eio::read(path) {
             Ok(bytes) => bytes,
@@ -784,6 +896,9 @@ impl Definitions {
         if def.is_none() || self.problems.iter().any(|p| p.file == file) {
             self.broken.insert(key.clone());
         }
+        let schemas = def
+            .as_ref()
+            .map_or_default(|def| self.read_schemas(repo, def));
         self.versions.insert(
             key.clone(),
             Version {
@@ -791,8 +906,39 @@ impl Definitions {
                 file: file.to_string(),
                 digest,
                 def,
+                schemas,
             },
         );
+    }
+
+    /// The schemas `def`'s entries name, each file read once per load.
+    fn read_schemas(&mut self, repo: &Path, def: &WorkflowFile) -> Vec<SchemaRef> {
+        let mut named = Vec::new();
+        for (i, entry) in def.steps.iter().enumerate() {
+            if entry.remove == Some(true) {
+                continue;
+            }
+            let specs = [
+                ("evidence", entry.evidence.as_ref()),
+                (
+                    "verify/evidence",
+                    entry.verify.as_ref().and_then(|v| v.evidence.as_ref()),
+                ),
+            ];
+            for (field, spec) in specs {
+                let Some(path) = spec.and_then(|spec| spec.schema.as_ref()) else {
+                    continue;
+                };
+                self.schemas
+                    .entry(path.clone())
+                    .or_insert_with(|| EvidenceSchema::load(repo, path));
+                named.push(SchemaRef {
+                    pointer: format!("/steps/{i}/{field}/schema"),
+                    path: path.clone(),
+                });
+            }
+        }
+        named
     }
 
     fn read_scale(&mut self, repo: &Path, root: &str, file: &str) {
@@ -1370,9 +1516,9 @@ impl Definitions {
     fn check_branches(&mut self, file: &str, effective: &Effective) {
         for (split, branches) in separate_required_branches(effective) {
             let locked = effective.chain.iter().all(|key| {
-                self.versions.get(key).is_some_and(|version| {
-                    self.lock_state(key, &version.digest) == LockState::Locked
-                })
+                self.versions
+                    .get(key)
+                    .is_some_and(|version| self.standing(version).state == LockState::Locked)
             });
             let named = branches
                 .iter()
@@ -1501,6 +1647,23 @@ impl Definitions {
                 ));
             }
         }
+        if let Some(path) = &spec.schema {
+            let pointer = format!("{pointer}/schema");
+            if kind != "artifact" {
+                self.problems.push(Problem::new(
+                    file,
+                    pointer,
+                    format!("`schema` is only allowed when `kind` is `artifact` (got `{kind}`)"),
+                ));
+            } else if let Some(why) = self
+                .schemas
+                .get(path)
+                .and_then(|read| read.compiled.as_ref().err())
+                .cloned()
+            {
+                self.problems.push(Problem::new(file, pointer, why));
+            }
+        }
     }
 
     /// Check that every `workflows.triggers[].require_workflows` entry resolves to a valid workflow version.
@@ -1534,15 +1697,44 @@ impl Definitions {
         }
     }
 
-    /// The lock text with a line for every version (and the scale file) not yet locked, and the keys it adds; `None`
-    /// when nothing is to add.
+    /// The compiled schema `spec` names, with the path naming it; `None` when it names none. A step of an effective
+    /// version always has its schema compiled.
+    pub fn evidence_schema<'a>(
+        &'a self,
+        spec: &'a EvidenceSpec,
+    ) -> Option<(&'a str, &'a jsonschema::Validator)> {
+        let path = spec.schema.as_deref()?;
+        let validator = self.schemas.get(path)?.compiled.as_ref().ok()?;
+        Some((path, validator))
+    }
+
+    /// The lock text with a line for every version (and its schemas, and the scale file) not yet locked, and the
+    /// versions it adds a line for; `None` when nothing is to add.
     pub fn lock_appended(&self) -> Option<(String, Vec<String>)> {
-        let missing: Vec<(String, String)> = self
-            .lock_states()
-            .into_iter()
-            .filter(|(_, _, _, state)| *state == LockState::Unlocked)
-            .map(|(key, _, digest, _)| (key, digest))
-            .collect();
+        let mut missing: Vec<(String, String)> = Vec::new();
+        let mut keys: Vec<String> = Vec::new();
+        for version in self.versions.values() {
+            let before = missing.len();
+            for LockLine { key, digest, .. } in self.lock_lines(version) {
+                if digest != MISSING && self.lock_state(&key, digest) == LockState::Unlocked {
+                    missing.push((key, digest.to_string()));
+                }
+            }
+            if missing.len() > before {
+                keys.push(version.key.clone());
+            }
+        }
+        if let Some(Scale {
+            key: Some(key),
+            digest,
+            ..
+        }) = &self.scale
+        {
+            if self.lock_state(key, digest) == LockState::Unlocked {
+                missing.push((key.clone(), digest.clone()));
+                keys.push(key.clone());
+            }
+        }
         if missing.is_empty() {
             return None;
         }
@@ -1555,7 +1747,7 @@ impl Definitions {
         for (key, digest) in &missing {
             text.push_str(&format!("{key} {digest}\n"));
         }
-        Some((text, missing.into_iter().map(|(key, _)| key).collect()))
+        Some((text, keys))
     }
 }
 

@@ -148,6 +148,48 @@ pub fn latest_judge(events: &[WorkflowEvent]) -> Option<&WorkflowEvent> {
         .max_by_key(|e| e.seq)
 }
 
+/// Whether `to` is a higher version of the workflow of `from` (both `<id>@<version>`), by semver precedence.
+pub fn is_newer(from: &str, to: &str) -> bool {
+    let (Some((id, old)), Some((to_id, new))) = (from.split_once('@'), to.split_once('@')) else {
+        return false;
+    };
+    id == to_id
+        && matches!(
+            (semver::Version::parse(old), semver::Version::parse(new)),
+            (Ok(old), Ok(new)) if new.cmp_precedence(&old) == std::cmp::Ordering::Greater
+        )
+}
+
+/// The change's retirements (`canon workflows retire`): each retired version with the latest `retire` event naming it.
+/// An event without a newer version of the same workflow or without a rationale retires nothing.
+pub fn retirements(events: &[WorkflowEvent]) -> BTreeMap<&str, &WorkflowEvent> {
+    let mut found: BTreeMap<&str, &WorkflowEvent> = BTreeMap::new();
+    for event in events {
+        if event.event != WorkflowEventKind::Retire {
+            continue;
+        }
+        let Some(old) = event.workflow.as_deref() else {
+            continue;
+        };
+        if well_formed_retirement(event) && found.get(old).is_none_or(|held| held.seq < event.seq) {
+            found.insert(old, event);
+        }
+    }
+    found
+}
+
+/// Whether a `retire` event names a newer version of the same workflow and says why.
+pub fn well_formed_retirement(event: &WorkflowEvent) -> bool {
+    let (Some(old), Some(new)) = (event.workflow.as_deref(), event.successor.as_deref()) else {
+        return false;
+    };
+    is_newer(old, new)
+        && event
+            .rationale
+            .as_deref()
+            .is_some_and(|why| !why.trim().is_empty())
+}
+
 /// Replay `events` over `effective` and return the final per-step tracks.
 fn replay_tracks(effective: &Effective, events: &[WorkflowEvent]) -> BTreeMap<String, Track> {
     let mut ordered: Vec<&WorkflowEvent> = events
@@ -214,7 +256,7 @@ fn replay_tracks(effective: &Effective, events: &[WorkflowEvent]) -> BTreeMap<St
                     }
                 }
             }
-            WorkflowEventKind::Judge => {}
+            WorkflowEventKind::Judge | WorkflowEventKind::Retire => {}
         }
     }
     tracks
@@ -384,9 +426,14 @@ pub fn covered(
     if !own.steps.iter().any(open) {
         return own;
     }
+    // Steps done under a retired version do not count for another version of its workflow.
+    let retired = retirements(events);
     let keys: BTreeSet<&str> = events
         .iter()
         .filter_map(|e| e.workflow.as_deref())
+        .filter(|key| {
+            !(retired.contains_key(key) && key.split('@').next() == Some(effective.id.as_str()))
+        })
         .collect();
     let tracks: Vec<(&Effective, WorkflowProgress)> = descendants(defs, effective, keys)
         .into_iter()

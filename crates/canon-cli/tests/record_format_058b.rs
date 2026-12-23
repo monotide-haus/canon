@@ -1679,7 +1679,7 @@ fn format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and
 #[test]
 fn format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_skills_audit() {
     let reg = build_registry();
-    assert_eq!(RecordKind::ALL.len(), 16);
+    assert_eq!(RecordKind::ALL.len(), 17);
     let pe = reg
         .kinds
         .iter()

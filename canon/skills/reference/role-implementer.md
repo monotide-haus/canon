@@ -479,6 +479,9 @@ in `canon gate check --json`; a remaining `unreviewed-promotion` is the
 reviewer's step), and the `meta.next` of your last write names the review,
 not another evidence step.
 
+A record for a workflow version the change retired is refused (`WORKFLOW_RETIRED`): take the version the change follows
+now from `canon workflows status <change>` and record it there. Steps done under the old version do not count for it.
+
 ## Excuses that fail
 
 | The thought | The reality |

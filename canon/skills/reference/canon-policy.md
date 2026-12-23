@@ -76,7 +76,7 @@ never by an agent, and stands only while the policy is the one a human approved:
 delegation:
   - approver: Alex Rivera       # who delegates: the <who> of the delegated Approved: line
     to: orchestrator            # one canon role (planner, implementer, reviewer, orchestrator)
-    acts: [brief-approve]       # the one act of this release
+    acts: [brief-approve]       # one act per entry: brief-approve, finding-settle or workflow-retire (0.62)
     requires: clean-plan-review # or approver-reading (0.61.3); the key is required
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
@@ -88,12 +88,43 @@ key is refused. With the entry and an approved policy the role may run
 `canon briefs approve <slug> --as <role> --actor <id> --session <id> --delegated`, which canon grants when the brief is inside the entry's scope
 (below), an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
 `approve` by another actor, the approving actor and session wrote no version of the brief (below), and no `blocker` finding of the review is open. An entry that is invalid
-(a key missing or unknown, an act this release does not know, a `to` that is no canon role, a blank `approver`, two entries
-for one role, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
+(a key missing or unknown, an act this release does not know, more than one act, a `to` that is no canon role, a blank `approver`, two entries
+for one role and act, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
 `DELEGATION_INVALID`, with the entry's position in the list (from 0) as the `field`. Editing the policy undoes its approval,
 so the delegation stops until a human runs `canon policy approve`; `canon briefs approve` never approves a changed `delegation:`
 along with a brief (`policyHeld` names it). `canon init` writes no entry, only a commented example. To withdraw a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
+
+### The acts `finding-settle` and `workflow-retire` (0.62)
+
+An entry holds one act, so a role holds one entry per act; a `brief-approve` entry gives neither of the two below.
+
+```yaml
+delegation:
+  - approver: Alex Rivera
+    to: orchestrator
+    acts: [finding-settle]      # `canon findings settle --delegated`
+    requires: approver-reading  # the one value this act takes
+  - approver: Alex Rivera
+    to: orchestrator
+    acts: [workflow-retire]     # `canon workflows retire --delegated`
+    requires: approver-reading
+```
+
+The role reads the preview and commits it with `--delegated` and `--actor <id>` in place of `--approver`; each record names
+the owner, the role, the actor and the policy digest. Neither act deletes a record. A refusal is `DELEGATION_REQUIRED` with:
+
+- `NO_GRANT`: no entry for the act, an entry for another act only, or the wrong role;
+- `POLICY_UNAPPROVED`: the policy is not approved as it stands;
+- `SELF_APPROVAL`: for `finding-settle`, the actor or the session wrote a version of a listed finding; for
+  `workflow-retire`, it recorded a step or a tagged record of the old version in a listed change;
+- a scope reason (`SCOPE_KINDS`, ...), for `workflow-retire` alone: `kinds`, `untouched` and `when` apply to every listed
+  change as they do for `brief-approve`, and a change with no brief is outside an entry that has `kinds` or `untouched`.
+
+`finding-settle` takes none of `kinds`, `untouched` and `when` (they limit briefs, and a lost change has none), and neither
+act takes `requires: clean-plan-review` (no review of a settlement or a retirement exists). Such an entry gives no
+authority, `canon status` warns `DELEGATION_INVALID`, and `canon policy approve` refuses the policy (`CONFIG_INVALID`,
+reason `POLICY`). A canon before 0.62 reads the two acts as an invalid entry; a separate `brief-approve` entry keeps working.
 
 ### `requires: approver-reading` (0.61.3)
 

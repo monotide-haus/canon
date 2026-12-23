@@ -85,11 +85,12 @@ impl<R: Serialize + JsonSchema> Report for BatchReport<R> {
 }
 
 /// Whether a leaf takes a batch: every writing leaf with an enveloped report.
-/// The destructive leaves bind one plan (O16), `dashboard` serves until it is stopped, and a `remote` leaf is one exchange
-/// with the canon server or the records repository about the repository as a whole (`login` reads its token on stdin).
+/// The destructive leaves, `workflows retire` and `findings settle` bind one plan (O16), `dashboard` serves until it is
+/// stopped, and a `remote` leaf is one exchange with the canon server or the records repository about the repository as a
+/// whole (`login` reads its token on stdin).
 pub fn batch_supported(path: &str) -> bool {
     crate::schema::meta_for(path).is_some_and(|m| m.effect == crate::schema::Effect::Write)
-        && path != "dashboard"
+        && !matches!(path, "dashboard" | "workflows retire" | "findings settle")
         && !path.starts_with("remote ")
 }
 
@@ -226,6 +227,16 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
                     .is_some_and(|s| s.trim().is_empty())
             {
                 error = error.reason("QUOTE_REQUIRED");
+            }
+            if operation == "findings.settle"
+                && error.reason_name() == Some("INVALID_VALUE")
+                && error.field_pointer() == Some("/reason")
+                && leaf
+                    .matches
+                    .get_one::<String>("reason")
+                    .is_some_and(|s| s.trim().is_empty())
+            {
+                error = crate::finding_settle::reason_required();
             }
             fail(error, &label)
         }

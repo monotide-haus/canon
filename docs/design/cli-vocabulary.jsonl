@@ -123,6 +123,7 @@
 {"id": "state", "valueName": "STATE", "concept": "state of a divergence"}
 {"id": "status", "valueName": "STATUS", "concept": "status field of a record"}
 {"id": "subject", "valueName": "SUBJECT_ID", "concept": "subject"}
+{"id": "successor", "valueName": "NAME@VERSION", "concept": "version of a workflow a change follows instead"}
 {"id": "suite", "valueName": "NAME", "concept": "selftest suite"}
 {"id": "summary", "valueName": "TEXT", "concept": "one-line summary of a record"}
 {"id": "surface-ref", "valueName": "PATH_OR_EFFECT", "concept": "risk surface a scenario binds"}

@@ -66,12 +66,15 @@ pub fn policy_digest(bytes: &[u8]) -> String {
 /// approves the policy (`canon policy approve`, and `canon briefs approve` when it approves the policy with the brief)
 /// asks this before it writes anything, so a human never approves a policy the gate cannot read. A policy that is absent,
 /// unreadable or not YAML is left to the refusals those paths already give.
+///
+/// `Err(CONFIG_INVALID)`, reason `POLICY`, when a `delegation:` entry for `finding-settle` or `workflow-retire` asks for
+/// keys or a condition its act does not take (0.62, [`crate::delegation::refused_in`]).
 pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliError> {
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return Ok(());
     };
     match file_schema::yaml_violations(File::PolicyYaml, &text) {
-        Some(violations) if !violations.is_empty() => Err(crate::cli_error::refused(
+        Some(violations) if !violations.is_empty() => return Err(crate::cli_error::refused(
             "POLICY_INVALID",
             format!(
                 "{} breaks {}, so it cannot be approved: {}",
@@ -85,8 +88,29 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
             paths::POLICY_FILE,
             File::PolicyYaml.schema()
         )))),
-        _ => Ok(()),
+        _ => {}
     }
+    let refused = crate::delegation::refused_in(&text);
+    if refused.is_empty() {
+        return Ok(());
+    }
+    let problems = refused
+        .iter()
+        .map(|problem| problem.message.as_str())
+        .collect::<Vec<_>>()
+        .join("; ");
+    Err(crate::cli_error::refused(
+        "CONFIG_INVALID",
+        format!(
+            "`{}` in {} cannot be approved: {problems}",
+            crate::delegation::KEY,
+            paths::POLICY_FILE
+        ),
+    )
+    .reason("POLICY")
+    .hint(atip::Hint::text(
+        "drop what the message names from the entry (or set `requires: approver-reading`), then approve the policy again",
+    )))
 }
 
 /// Read the policy and its approval under an already-resolved repo root.

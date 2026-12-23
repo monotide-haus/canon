@@ -136,6 +136,36 @@ findings.create --json` shows `input` (its limits and a complete `example`) and 
 repeat is `unchanged` (`data.unchanged`) and writes nothing; a different
 finding under an occupied key is `FINDING_EXISTS`.
 
+### A finding whose change or review is gone (`findings settle`, 0.62)
+
+A finding names its change, and often the review it was raised in. When that source was never committed (an abandoned
+branch, a deleted folder) the reference dangles forever: nothing in the finding can be edited, and closing it changes its
+disposition, not its references. `canon findings settle` records that the source is lost.
+
+```bash
+canon findings settle                                   # preview: each finding, each missing source, a digest
+canon findings settle --change add-login                # narrow to one missing change (--review narrows to a review)
+canon findings settle --commit --plan-digest sha256:... \
+  --reason "the branch was dropped before its change was committed" --approver "Alex Rivera"
+```
+
+- A settlement is its own record (`finding_settlement`). No finding changes, and no disposition: a lost source says nothing
+  about whether the defect was fixed. An open `blocker` still blocks until it is closed, and review rounds count as before.
+- A person decides. An agent role records the person's relayed answer (`--approver <name> --relayed-via <tool>
+  --relay-ref <source> --actor <id>`), or settles under a delegation (`--delegated`, see `canon-policy.md`).
+- The reason is one line (`FINDING_REASON_REQUIRED` without it) and applies to every finding of the call; settle different
+  causes in separate calls. All or nothing: `PLAN_STALE` when the list changed since the preview, `SOURCE_PRESENT` when a
+  named source exists, `SOURCES_UNREADABLE` when canon cannot read where a reference may resolve (reasons of
+  `FINDING_CONFLICT`), and `FINDING_NOT_FOUND` when nothing refers to a named source. A repeated call reports the findings
+  as already settled and writes nothing.
+- canon cannot tell why a source is missing: one that exists only on another branch is listed too. Read the preview.
+- `canon status` counts settled references apart (`danglingReferences.settled`), `canon findings list` and `canon query`
+  show the reason and the approver, and `spec_coverage.disallow_dangling_references` no longer counts them.
+- A settlement covers only the references it names. Once the source returns, the reference resolves again and the
+  settlement has no effect; another reference of the finding, or a new finding on the same source, is dangling.
+- In a repository whose `.gitignore` ignores `.canon/ledger/*`, add `!.canon/ledger/kind=finding_settlement/`: an ignored
+  settlement stays on one machine.
+
 ### A defect the author found in its own work
 
 Record it like any other finding, at the moment you find it and before
