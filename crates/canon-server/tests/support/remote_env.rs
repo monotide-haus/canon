@@ -184,11 +184,11 @@ fn sign(claims: &Value) -> String {
 
 impl Github {
     fn start() -> Github {
-        let port = free_port();
+        // it listens at once, so the system picks the port: a port picked before the bind could be taken in between
+        let server =
+            Arc::new(tiny_http::Server::http("127.0.0.1:0").expect("bind the GitHub stand-in"));
+        let port = server.server_addr().to_ip().expect("an IP listener").port();
         let url = format!("http://127.0.0.1:{port}");
-        let server = Arc::new(
-            tiny_http::Server::http(("127.0.0.1", port)).expect("bind the GitHub stand-in"),
-        );
         let state = Arc::new(Mutex::new(GithubState::default()));
         let (issuer, held, serving) = (url.clone(), Arc::clone(&state), Arc::clone(&server));
         std::thread::spawn(move || {
