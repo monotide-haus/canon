@@ -6,8 +6,7 @@ pub const SITES: &[Site] = &[
     // brief approve: the human's answer is checked before anything is read
     site("brief_approve.rs:answer_line:APPROVAL_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["approver", "note"] }),
     site("brief_approve.rs:hint_for:APPROVAL_INVALID#1", Kind::Other("the next step the hint names for the code; not a check")),
-    site("brief_approve.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "relayed-via", "delegated"] }),
-    site("brief_approve.rs:check_approve:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
+    site("brief_approve.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
     site("brief_approve.rs:check_digests_cover:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
     site("brief_approve.rs:check_one:INPUT_INVALID#1", Kind::Precondition("reads approval-relay.json and brief.md to detect conflicting provenance on an already-paired approval")),
     site("delegation.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "as"] }),

@@ -639,8 +639,8 @@ impl ParsedReport {
         let (test_file, test_symbol) = match resolved_target {
             Some((rel, abs)) => {
                 let text = file_cache
-                    .entry(abs.clone())
-                    .or_insert_with(|| std::fs::read_to_string(&abs).ok());
+                    .entry(abs)
+                    .or_insert_with(|| crate::git_rev::read_text(repo, &rel).ok());
                 let sym = text
                     .as_deref()
                     .and_then(|body| extract_verified_test_symbol(body, &case.name, scenario_id));
@@ -924,9 +924,16 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
     let repo = canonical_repo(request.repo)?;
     let explicit_test_file = match request.test_file {
         Some(path) => {
-            let (relative, resolved, _) =
-                open_in_repo(&repo, path, u64::MAX).map_err(|e| e.on("--test-file"))?;
-            Some((relative, resolved))
+            if let Some(held) = path
+                .to_str()
+                .and_then(|written| committed_test_file(&repo, written))
+            {
+                Some(held)
+            } else {
+                let (relative, resolved, _) =
+                    open_in_repo(&repo, path, u64::MAX).map_err(|e| e.on("--test-file"))?;
+                Some((relative, resolved))
+            }
         }
         None => None,
     };
@@ -2058,6 +2065,24 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
     Ok(cases)
 }
 
+/// The test file `written` names from the repository root when the commit a server judges holds it
+/// ([`crate::git_rev::committed_file`]): its repository-relative path, and where it would lie in a checkout.
+fn committed_test_file(repo: &Path, written: &str) -> Option<(String, PathBuf)> {
+    let mut names = Vec::new();
+    for component in Path::new(written).components() {
+        match component {
+            std::path::Component::Normal(name) => names.push(name.to_str()?),
+            std::path::Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    let relative = names.join("/");
+    crate::git_rev::committed_file(repo, &relative)
+        .ok()
+        .flatten()
+        .map(|_| (relative.clone(), repo.join(&relative)))
+}
+
 /// Resolve a runner-reported candidate file path (`file`, `classname`, `uri`, `filePath`) into a
 /// normalized `/`-separated repository-relative path and canonical absolute path ONLY when it
 /// points to an existing regular file inside `canonical_repo`. Unresolvable runner metadata
@@ -2070,6 +2095,9 @@ fn resolve_candidate_test_file(
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.contains('\0') {
         return None;
+    }
+    if let Some(held) = committed_test_file(canonical_repo, trimmed) {
+        return Some(held);
     }
     let given = Path::new(trimmed);
     let candidates: Vec<PathBuf> = if given.is_absolute() {

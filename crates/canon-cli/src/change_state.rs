@@ -43,6 +43,7 @@ use canon_model::{
     RecordKind, RoleId, ScenarioId, Subject, SubjectId, SubjectStatus,
 };
 use canon_policy::SchemaRegistry;
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 use canon_store::git_tier::SharedRead;
 use canon_store::snapshot::Snapshot;
@@ -485,14 +486,9 @@ pub fn shipped(
 /// to the brief at `path`; `Ok(None)` when no commit did. Every git call goes through [`canon_store::git`].
 fn committed_first_approval(repo: &Path, path: &str) -> Result<Option<DateTime<Utc>>, String> {
     let out = match GitCall::new(repo)
-        .args([
-            "log",
-            "--reverse",
-            "--format=%H",
-            "-G^Approved:",
-            "--",
-            path,
-        ])
+        .args(["log"])
+        .args(code_commit::records_ref())
+        .args(["--reverse", "--format=%H", "-G^Approved:", "--", path])
         .run()
     {
         Ok(out) => out,

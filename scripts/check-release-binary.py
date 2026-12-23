@@ -14,10 +14,6 @@ not what the platform's row promises:
   Windows (x86_64, msvc)            PE: no Visual C++ runtime DLL among the
         imports (VCRUNTIME*, MSVCP*, CONCRT*). The UCRT is part of Windows and
         is not refused.
-  Every row                         no in-process canon server: the
-        `remote-fake` build (crates/canon-cli/src/remote/fake.rs, for
-        `atip check` only) answers `CANON_REMOTE=fake`, and a release
-        binary is built with no features, so it has none of its bytes.
 
 The release workflows run it on every build row, right after the build:
 
@@ -95,18 +91,6 @@ class Report:
 
     def info(self, text: str) -> None:
         self.lines.append(f"        {text}")
-
-
-# The version the in-process canon server of the `remote-fake` build answers (crates/canon-cli/src/remote/fake.rs `VERSION`):
-# in every binary built with the feature, in no other.
-TEST_SERVER = b"canon-remote-fake"
-
-
-def check_no_test_server(data: bytes, report: Report) -> None:
-    if TEST_SERVER in data:
-        report.fail("the binary has the in-process canon server of the remote-fake build (it answers CANON_REMOTE=fake); build it with no features")
-    else:
-        report.ok("no in-process canon server (remote-fake)")
 
 
 # ---------------------------------------------------------------- readers
@@ -474,7 +458,6 @@ def main(argv: list[str] | None = None) -> int:
             check_macho(data, want, report)
         else:
             check_pe(data, want, report)
-        check_no_test_server(data, report)
     except NotThisFormat as error:
         print(f"check-release-binary: {args.binary}: unreadable as {fmt.upper()}: {error}", file=sys.stderr)
         return EXIT_USAGE

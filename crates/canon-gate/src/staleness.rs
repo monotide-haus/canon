@@ -63,6 +63,14 @@
 //! `<base>..HEAD`, as before. [`Unresolvable`] counts the cells of each reason so `canon gate check` and
 //! `canon status` can say so: the verdicts, and the exit status, do not change.
 //!
+//! # The commit a server judges (0.63)
+//! With `CANON_CODE_COMMIT` ([`canon_store::code_commit`]) every `HEAD` above is that commit, and an unread base is
+//! never green: a server fetches the commits it is asked about, so evidence whose base commit is still not there is
+//! `stale-evidence` (reason [`BASE_MISSING`]), and evidence git gives no answer for is `stale-evidence` with the reason
+//! [`GIT_UNAVAILABLE`], which `canon gate check` reports as unverifiable. Neither is a missing process step, so advisory
+//! mode does not let them pass. Evidence recorded on the code tree of the commit stays current whatever became of its
+//! base, and a base that was squashed away but is there is judged as above.
+//!
 //! # A scenario no feature file declares (0.39)
 //! A scenario cell whose scenario the corpus does not hold (the `.feature` file was deleted and `canon inventory sync`
 //! tombstoned it, so it is no longer among the declared scenarios every other check starts from) is absent for the
@@ -77,6 +85,7 @@ use std::path::Path;
 
 use canon_model::path_glob::{Anchor, Glob};
 use canon_model::{EvidenceRecord, EvidenceVerdict, Sha};
+use canon_store::code_commit;
 use canon_store::fold_latest_by_key;
 use canon_store::git::{GitCall, GitError, NAMES_SHAPE};
 use chrono::{DateTime, Utc};
@@ -266,6 +275,11 @@ impl Unresolved {
     }
 }
 
+/// The reason of the violation of evidence whose base commit the server does not have (module doc).
+pub const BASE_MISSING: &str = Unresolved::BaseMissing.as_str();
+/// The reason of the violation of evidence git gave the server no answer for (module doc).
+pub const GIT_UNAVAILABLE: &str = Unresolved::GitUnavailable.as_str();
+
 /// How many subjects a report names before it counts the rest.
 const SHOWN: usize = 3;
 
@@ -358,8 +372,13 @@ impl Unresolvable {
         } else {
             ""
         };
+        let verdicts = if code_commit::named().is_none() {
+            "Their verdicts are unchanged."
+        } else {
+            "Evidence whose base commit is missing or unread counts as stale."
+        };
         format!(
-            "{} (subject, role) cell(s) of passing evidence could not be checked against their base commit ({reasons}); first: {named}{more}.{hint} Their verdicts are unchanged.",
+            "{} (subject, role) cell(s) of passing evidence could not be checked against their base commit ({reasons}); first: {named}{more}.{hint} {verdicts}",
             self.total()
         )
     }
@@ -432,7 +451,10 @@ impl GitMemo {
         }
         let commit = format!("{sha}^{{commit}}");
         let found = match self.probe(repo, &["rev-parse", "--verify", "--quiet", &commit]) {
-            Probe::Yes => match self.probe(repo, &["merge-base", "--is-ancestor", sha, "HEAD"]) {
+            Probe::Yes => match self.probe(
+                repo,
+                &["merge-base", "--is-ancestor", sha, code_commit::head()],
+            ) {
                 Probe::Yes => Base::Ancestor,
                 Probe::No => Base::NotAncestor,
                 Probe::Unanswered => Base::Unavailable,
@@ -488,7 +510,7 @@ impl GitMemo {
     /// (staleness.md §3.1/§6, `_changed_files_since` +
     /// `_git_diff_touches`). `-z` names a file as it is, whatever its characters.
     fn git_diff_names(&mut self, repo: &Path, sha: &str) -> Option<Vec<String>> {
-        let range = format!("{sha}..HEAD");
+        let range = format!("{sha}..{}", code_commit::head());
         let mut args = vec!["diff", "--name-only", "-z", "--no-renames"];
         args.extend(NAMES_SHAPE);
         args.push(&range);
@@ -506,7 +528,7 @@ impl GitMemo {
     /// The coarse tier: `git rev-list --count <sha>..HEAD` (staleness.md
     /// §3.1, the `max_commits_behind` ceiling's own git query).
     fn git_rev_list_count(&mut self, repo: &Path, sha: &str) -> Option<u32> {
-        let range = format!("{sha}..HEAD");
+        let range = format!("{sha}..{}", code_commit::head());
         let out = self.run_git(repo, &["rev-list", "--count", &range])?;
         out.trim().parse().ok()
     }
@@ -624,6 +646,18 @@ pub fn unresolvable_cells(
     evaluate(ctx, code_tree().as_deref()).unresolvable
 }
 
+/// What a server says of a cell whose base commit it could not read, and why; nothing in local mode, where such a cell
+/// keeps its verdict (module doc).
+fn unread_violation(subject: &str, base: &Sha, reason: &'static str) -> Option<Violation> {
+    let judged = code_commit::named()?;
+    let detail = if reason == BASE_MISSING {
+        format!("the evidence names commit {base}, which this server does not have, so it proves nothing about {judged}; record the evidence again on a commit that is pushed")
+    } else {
+        format!("git gave no answer about commit {base} of the evidence, so it is not known whether it still holds at {judged}; run the check again")
+    };
+    Some(Violation::new(FailureClass::StaleEvidence, subject, detail).with_reason(reason))
+}
+
 /// The staleness of every green cell as of `code_tree` (the code now, `None` when unknown), and the cells whose
 /// base commit could not be read, or whose changed paths or commits behind git could not answer.
 fn evaluate(ctx: &GateContext, code_tree: Option<&str>) -> Staleness {
@@ -652,10 +686,12 @@ fn evaluate(ctx: &GateContext, code_tree: Option<&str>) -> Staleness {
             // Nothing to compare: as it always was, the cell adds nothing.
             Base::Missing => {
                 unread.push((cell.subject.clone(), Unresolved::BaseMissing));
+                violations.extend(unread_violation(&cell.subject, sha, BASE_MISSING));
                 continue;
             }
             Base::Unavailable => {
                 unread.push((cell.subject.clone(), Unresolved::GitUnavailable));
+                violations.extend(unread_violation(&cell.subject, sha, GIT_UNAVAILABLE));
                 continue;
             }
             // Computed as `<base>..HEAD`, as it always was.
@@ -709,6 +745,7 @@ fn evaluate(ctx: &GateContext, code_tree: Option<&str>) -> Staleness {
         }
 
         if unanswered {
+            violations.extend(unread_violation(&cell.subject, sha, GIT_UNAVAILABLE));
             match not_ancestor_at {
                 Some(at) => unread[at].1 = Unresolved::GitUnavailable,
                 None => unread.push((cell.subject.clone(), Unresolved::GitUnavailable)),

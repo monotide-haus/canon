@@ -171,11 +171,6 @@ class ElfTests(CheckerCase):
         code, out, err = self.run_checker(build_elf(dynamic=True, extra=self.JEMALLOC), *self.MUSL)
         self.assertEqual(code, 0, out + err)
 
-    def test_the_in_process_canon_server_of_the_remote_fake_build_fails(self) -> None:
-        code, out, _ = self.run_checker(build_elf(extra=self.JEMALLOC + b"..canon-remote-fake.."), *self.MUSL)
-        self.assertEqual(code, 1)
-        self.assertIn("remote-fake", out)
-
     def test_an_interpreter_fails_and_is_named(self) -> None:
         code, out, _ = self.run_checker(build_elf(interpreter="/lib64/ld-linux-x86-64.so.2", extra=self.JEMALLOC), *self.MUSL)
         self.assertEqual(code, 1)

@@ -1,12 +1,24 @@
-//! The repository's texts, read and saved whole: briefs, feature files, workflow definitions and settings files.
+//! The repository's texts, read and saved whole: briefs, feature files, workflow definitions and settings files. A save names
+//! the sha256 of the text that was read, so the second of two saves from one text is refused and nothing of it is written; a
+//! text that does not pass canon's check of its kind is taken back.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use canon_model::{paths, ChangeId};
+use canon_store::git::GitCall;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::change_read::PartState;
+use crate::brief_approve::sha256_hex;
+use crate::change_read::{read_failed, write_failed, PartState};
 use crate::cli::text::{TextGetArgs, TextListArgs, TextUpdateArgs};
-use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::context::resolve_repo_root;
 use crate::json_out::Report;
+
+const CANON_YAML: &str = "canon.yaml";
+const POLICY_YAML: &str = ".canon/policy.yaml";
 
 /// Which kind of text a path holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -22,7 +34,9 @@ pub enum TextKind {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TextEntry {
-    pub id: String,
+    /// What `texts get` and `texts update` take; absent for a path that has no id ([`id_of`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub path: String,
     pub kind: TextKind,
     pub state: PartState,
@@ -71,14 +85,609 @@ pub struct TextUpdateReport {
 
 impl Report for TextUpdateReport {}
 
+/// The id of a repository path: `/` written `~` and `=` written `:`, so that it has the shape of an `id`. A path that itself
+/// holds `~` or `:`, or a character an id cannot hold, has none: it is refused, never written as another path's id.
+///
+/// # Errors
+/// The sentence that says why `path` has no id.
+pub fn id_of(path: &str) -> Result<String, String> {
+    if let Some(taken) = path.chars().find(|c| matches!(c, '~' | ':')) {
+        return Err(format!(
+            "`{path}` has no id: it holds `{taken}`, which an id uses for another character; rename the file"
+        ));
+    }
+    if let Some(odd) = path
+        .chars()
+        .find(|c| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '@' | '-' | '/' | '=')))
+    {
+        return Err(format!(
+            "`{path}` has no id: an id holds letters, digits and `._@-`, not `{odd}`; rename the file"
+        ));
+    }
+    Ok(path.replace('/', "~").replace('=', ":"))
+}
+
+/// The path an id stands for: the inverse of [`id_of`].
+pub fn path_of(id: &str) -> String {
+    id.replace('~', "/").replace(':', "=")
+}
+
+/// Whether `path` is a plain relative path that stays in `repo`: no `.`, `..` or empty segment, and no symlink on the way.
+pub(crate) fn contained(repo: &Path, path: &str) -> bool {
+    if path
+        .split('/')
+        .any(|segment| matches!(segment, "" | "." | "..") || segment.contains('\\'))
+    {
+        return false;
+    }
+    let mut at = repo.to_path_buf();
+    path.split('/').all(|segment| {
+        at.push(segment);
+        !at.symlink_metadata().is_ok_and(|meta| meta.is_symlink())
+    })
+}
+
+/// Where the repository keeps the texts whose place `canon.yaml` says, as paths from its root.
+struct Layout {
+    specs: Vec<String>,
+    workflows: Option<String>,
+    scale: Option<String>,
+}
+
+impl Layout {
+    /// A `canon.yaml` that does not read leaves only the fixed places, so that it can still be read and repaired here.
+    fn read(repo: &Path) -> Layout {
+        let specs = crate::inventory::load_spec_roots(&repo.join(CANON_YAML))
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|root| relative(repo, &root.root))
+            .collect();
+        let config = crate::workflow::define::config(repo).unwrap_or_default();
+        Layout {
+            specs,
+            workflows: config.root,
+            scale: config.scale,
+        }
+    }
+
+    fn kind(&self, path: &str) -> Option<TextKind> {
+        if path == CANON_YAML || path == POLICY_YAML || self.scale.as_deref() == Some(path) {
+            return Some(TextKind::Settings);
+        }
+        if brief_change(path).is_some() {
+            return Some(TextKind::Brief);
+        }
+        let under = |root: &str| {
+            path.strip_prefix(root)
+                .is_some_and(|rest| rest.starts_with('/'))
+        };
+        if path.ends_with(".feature") && self.specs.iter().any(|root| under(root)) {
+            return Some(TextKind::Feature);
+        }
+        let definition = [".yaml", ".yml", ".json"]
+            .iter()
+            .any(|extension| path.ends_with(extension));
+        if definition && self.workflows.as_deref().is_some_and(under) {
+            return Some(TextKind::Workflow);
+        }
+        None
+    }
+
+    /// Every text there is, by its path.
+    fn texts(&self, repo: &Path) -> BTreeMap<String, TextKind> {
+        let mut found = BTreeSet::new();
+        found.extend([CANON_YAML.to_string(), POLICY_YAML.to_string()]);
+        found.extend(self.scale.clone());
+        if let Ok(entries) = std::fs::read_dir(repo.join(paths::CHANGES_DIR)) {
+            found.extend(
+                entries
+                    .filter_map(Result::ok)
+                    .filter_map(|entry| entry.file_name().into_string().ok())
+                    .map(|change| format!("{}/{change}/brief.md", paths::CHANGES_DIR)),
+            );
+        }
+        for root in &self.specs {
+            found.extend(
+                canon_fmt::util::feature_files(&repo.join(root))
+                    .filter_map(|path| relative(repo, &path)),
+            );
+        }
+        if let Some(root) = &self.workflows {
+            found.extend(
+                canon_fmt::util::walk_files(repo, root).filter_map(|path| relative(repo, &path)),
+            );
+        }
+        found
+            .into_iter()
+            .filter(|path| repo.join(path).is_file())
+            .filter_map(|path| self.kind(&path).map(|kind| (path, kind)))
+            .collect()
+    }
+}
+
+/// `path` as a path from `repo` with `/` separators; `None` outside it.
+fn relative(repo: &Path, path: &Path) -> Option<String> {
+    let inside = path.strip_prefix(repo).ok().or_else(|| {
+        // A spec root may be written from the current directory.
+        path.is_relative().then_some(path)
+    })?;
+    Some(
+        inside
+            .to_str()?
+            .replace(std::path::MAIN_SEPARATOR, "/")
+            .trim_start_matches("./")
+            .to_string(),
+    )
+}
+
+/// The change whose brief `path` is.
+fn brief_change(path: &str) -> Option<ChangeId> {
+    let slug = path
+        .strip_prefix(paths::CHANGES_DIR)?
+        .strip_prefix('/')?
+        .strip_suffix("/brief.md")?;
+    ChangeId::parse(slug).ok()
+}
+
+/// One text an id names: its path and kind.
+struct Named {
+    path: String,
+    kind: TextKind,
+}
+
+fn named(repo: &Path, id: &str) -> Result<Named, CliError> {
+    let path = path_of(id);
+    let kind = contained(repo, &path)
+        .then(|| Layout::read(repo).kind(&path))
+        .flatten();
+    let Some(kind) = kind else {
+        return Err(crate::cli_error::refused(
+            "TEXT_NOT_FOUND",
+            format!("`{path}` is no brief, feature file, workflow definition or settings file of this repository"),
+        )
+        .field("/id")
+        .hint(atip::Hint::text("run `canon texts list` for the ids")));
+    };
+    Ok(Named { path, kind })
+}
+
+fn read_bytes(repo: &Path, path: &str) -> Result<Option<Vec<u8>>, CliError> {
+    match canon_store::eio::read(repo.join(path)) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(read_failed(path, &e)),
+    }
+}
+
+fn get(repo: &Path, id: &str) -> Result<TextReport, CliError> {
+    let Named { path, kind } = named(repo, id)?;
+    let missing = || {
+        crate::cli_error::refused("TEXT_NOT_FOUND", format!("`{path}` does not exist"))
+            .field("/id")
+            .hint(atip::Hint::text(
+                "save a new text with `canon texts update <id> --expected none`",
+            ))
+    };
+    let bytes = read_bytes(repo, &path)?.ok_or_else(missing)?;
+    let sha256 = sha256_hex(&bytes);
+    let size = bytes.len() as u64;
+    let body = String::from_utf8(bytes).map_err(|_not_utf8| {
+        crate::cli_error::failed(
+            "TEXT_INVALID",
+            format!("`{path}` is there and is not UTF-8 text"),
+        )
+    })?;
+    Ok(TextReport {
+        id: id.to_string(),
+        path,
+        kind,
+        bytes: size,
+        sha256,
+        body,
+    })
+}
+
+fn list(repo: &Path) -> Vec<TextEntry> {
+    Layout::read(repo)
+        .texts(repo)
+        .into_iter()
+        .map(|(path, kind)| {
+            let bytes = std::fs::read(repo.join(&path));
+            TextEntry {
+                id: id_of(&path).ok(),
+                state: if bytes.is_ok() {
+                    PartState::Present
+                } else {
+                    PartState::Unreadable
+                },
+                bytes: bytes.as_ref().ok().map(|bytes| bytes.len() as u64),
+                sha256: bytes.ok().map(|bytes| sha256_hex(&bytes)),
+                kind,
+                path,
+            }
+        })
+        .collect()
+}
+
+/// Who wrote `path` last and when: canon's own write record, else the history of the records, else the file's time.
+fn last_writer(repo: &Path, path: &str) -> (Option<String>, Option<String>) {
+    if let Some(write) = crate::write_log::last_of(repo, path) {
+        return (Some(write.actor), Some(write.at.to_rfc3339()));
+    }
+    let reference = canon_store::code_commit::records_ref().unwrap_or("HEAD");
+    let logged = GitCall::new(repo)
+        .args(["log", "-1", "--format=%an%x09%aI", reference, "--"])
+        .args([path])
+        .run()
+        .ok()
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .and_then(|line| {
+            let (author, at) = line.trim().split_once('\t')?;
+            Some((Some(author.to_string()), Some(at.to_string())))
+        });
+    logged.unwrap_or_else(|| {
+        let changed = std::fs::metadata(repo.join(path))
+            .and_then(|meta| meta.modified())
+            .ok();
+        (
+            None,
+            changed.map(|at| chrono::DateTime::<chrono::Utc>::from(at).to_rfc3339()),
+        )
+    })
+}
+
+/// The refusal of a save whose `expected` is not the text's sha256 now.
+fn moved(repo: &Path, path: &str, current: Option<&str>) -> CliError {
+    let (actor, at) = if current.is_some() {
+        last_writer(repo, path)
+    } else {
+        (None, None)
+    };
+    let now = current.map_or_else(
+        || "does not exist".to_string(),
+        |sha| format!("is sha256 {sha} now"),
+    );
+    let by = actor
+        .as_deref()
+        .map_or_default(|actor| format!(", written by {actor}"));
+    let when = at.as_deref().map_or_default(|at| format!(" at {at}"));
+    crate::cli_error::refused(
+        "TEXT_CONFLICT",
+        format!("`{path}` {now}{by}{when}: it moved since it was read, and nothing was saved"),
+    )
+    .field("/expected")
+    .expected([current.unwrap_or("none").to_string()])
+    .hint(atip::Hint::text(
+        "read the text again with `canon texts get <id>`, redo the change on it, then save with the sha256 it answers",
+    ))
+    .extension(
+        "x-canon",
+        serde_json::json!({ "current": { "path": path, "sha256": current, "actor": actor, "at": at } }),
+    )
+}
+
+/// Whether `expected` names the text `current`.
+pub(crate) fn expects(expected: &str, current: Option<&str>) -> bool {
+    match current {
+        Some(sha) => expected
+            .strip_prefix("sha256:")
+            .unwrap_or(expected)
+            .eq_ignore_ascii_case(sha),
+        None => expected == "none",
+    }
+}
+
+/// The problems canon's check of `kind` finds in the repository as it is, so that a save is judged by what it adds.
+fn problems(repo: &Path, layout: &Layout, path: &str, kind: TextKind) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    match kind {
+        TextKind::Feature => {
+            for root in &layout.specs {
+                found.extend(canon_fmt::check(&repo.join(root)).violations.iter().map(
+                    |violation| {
+                        // The message names the file as the repository knows it, not where the folder is.
+                        let file = violation.path.strip_prefix(repo).unwrap_or(&violation.path);
+                        format!("{}: {}", file.display(), violation.detail)
+                    },
+                ));
+            }
+        }
+        TextKind::Settings if path == POLICY_YAML => {
+            let registry = canon_policy::SchemaRegistry::load();
+            found.extend(
+                canon_gate::PolicyResolution::resolve(repo, &registry)
+                    .diagnostics
+                    .iter()
+                    .filter(|diagnostic| {
+                        use canon_gate::PolicyDiagnostic as D;
+                        matches!(
+                            diagnostic,
+                            D::Malformed { .. }
+                                | D::InvalidPredicate { .. }
+                                | D::InvalidSection { .. }
+                        )
+                    })
+                    .map(|diagnostic| format!("{diagnostic:?}")),
+            );
+        }
+        TextKind::Settings if path == CANON_YAML => {
+            let file = repo.join(CANON_YAML);
+            if let Ok(text) = std::fs::read_to_string(&file) {
+                found.extend(crate::context::canon_yaml_problems(&text).map(|(_, said)| said));
+                if let Err(e) = serde_yaml::from_str::<serde_yaml::Value>(&text) {
+                    found.insert(format!("canon.yaml is not YAML: {e}"));
+                }
+            }
+            if let Err(e) = crate::stores::read_storage(&file) {
+                found.insert(e.to_string());
+            }
+            if let Err(e) = crate::inventory::load_spec_roots(&file) {
+                found.insert(e.to_string());
+            }
+            if let Err(e) = crate::write_mode::configured_promote_mode(&file) {
+                found.insert(e.to_string());
+            }
+            if let Err(e) = crate::workflow::define::config(repo) {
+                found.insert(e.message().to_string());
+            }
+        }
+        TextKind::Workflow | TextKind::Settings => {
+            match crate::workflow::define::Definitions::load(repo) {
+                Ok(definitions) => {
+                    let report = crate::workflow::commands::check_report(&definitions);
+                    found.extend(
+                        report
+                            .problems
+                            .iter()
+                            .map(crate::workflow::define::Problem::line),
+                    );
+                    found.extend(
+                        report
+                            .versions
+                            .iter()
+                            .filter(|version| version.lock == "changed")
+                            .map(|version| {
+                                format!(
+                                    "{}: `{}` is published, and a published version never changes",
+                                    version.file, version.workflow
+                                )
+                            }),
+                    );
+                }
+                Err(e) => {
+                    found.insert(e.message().to_string());
+                }
+            }
+        }
+        TextKind::Brief => {
+            if let (Some(change), Ok(text)) =
+                (brief_change(path), std::fs::read_to_string(repo.join(path)))
+            {
+                let file = repo.join(path);
+                if let Err(e) = crate::brief_check::check_text(repo, change, &file, &text, None)
+                    .and_then(|_| crate::brief_bind::bind(repo, &text))
+                {
+                    found.insert(e.message().to_string());
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Puts `path` back to `previous`, removing a file that was not there.
+fn put_back(file: &Path, previous: Option<&[u8]>) -> std::io::Result<()> {
+    match previous {
+        Some(bytes) => canon_store::atomic::write_atomic(file, bytes),
+        None => canon_store::atomic::remove_file_durable(file),
+    }
+}
+
+struct Saved {
+    report: TextUpdateReport,
+    changed: bool,
+}
+
+fn update(repo: &Path, args: &TextUpdateArgs) -> Result<Saved, CliError> {
+    let Named { path, kind } = named(repo, &args.id)?;
+    let previous = read_bytes(repo, &path)?;
+    let current = previous.as_deref().map(sha256_hex);
+    let report = |previous: Option<String>| TextUpdateReport {
+        id: args.id.clone(),
+        path: path.clone(),
+        kind,
+        bytes: args.body.len() as u64,
+        sha256: sha256_hex(args.body.as_bytes()),
+        previous,
+    };
+    // A save repeated after its answer was lost finds its own text there.
+    if previous.as_deref() == Some(args.body.as_bytes()) {
+        return Ok(Saved {
+            report: report(current),
+            changed: false,
+        });
+    }
+    if !expects(&args.expected, current.as_deref()) {
+        return Err(moved(repo, &path, current.as_deref()));
+    }
+    let brief = brief_change(&path);
+    let file: PathBuf = repo.join(&path);
+    if let (Some(change), None) = (&brief, &previous) {
+        if !file.parent().is_some_and(Path::is_dir) {
+            return Err(crate::cli_error::refused(
+                "TEXT_NOT_FOUND",
+                format!("there is no change `{change}` to write a brief for"),
+            )
+            .field("/id")
+            .hint(atip::Hint::text(
+                "create the change first with `canon changes create`",
+            )));
+        }
+    }
+    let layout = Layout::read(repo);
+    let before = problems(repo, &layout, &path, kind);
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| write_failed(&path, &e))?;
+    }
+    canon_store::atomic::write_atomic(&file, args.body.as_bytes())
+        .map_err(|e| write_failed(&path, &e))?;
+    // `canon.yaml` says where the others are, so it is read again after its own save.
+    let layout = Layout::read(repo);
+    let new: Vec<String> = problems(repo, &layout, &path, kind)
+        .difference(&before)
+        .cloned()
+        .collect();
+    if !new.is_empty() {
+        put_back(&file, previous.as_deref()).map_err(|e| write_failed(&path, &e))?;
+        return Err(crate::cli_error::refused(
+            "TEXT_INVALID",
+            format!(
+                "`{path}` does not pass canon's check and was taken back: {}",
+                new.join("; ")
+            ),
+        )
+        .field("/body")
+        .hint(atip::Hint::text(
+            "fix what the message names, then save again",
+        )));
+    }
+    let actor = args.author.actor.as_deref().unwrap_or_default().trim();
+    if let Some(change) = &brief {
+        attribute(repo, change, &args.body, actor, args)?;
+    }
+    crate::write_log::record(
+        repo,
+        match kind {
+            TextKind::Settings => crate::write_log::Kind::Settings,
+            _ => crate::write_log::Kind::Text,
+        },
+        &path,
+        brief.as_ref(),
+        actor,
+    )?;
+    Ok(Saved {
+        report: report(current),
+        changed: true,
+    })
+}
+
+/// Records the saving actor and session as an author of the brief, as `briefs attribute` does.
+fn attribute(
+    repo: &Path,
+    change: &ChangeId,
+    text: &str,
+    actor: &str,
+    args: &TextUpdateArgs,
+) -> Result<(), CliError> {
+    let (digest, _) = crate::brief_bind::bind(repo, text)?;
+    let judge = crate::brief_bind::Judge::new(repo, change)?;
+    if crate::authors::stands(&crate::authors::read(repo, change).list, &judge, text) {
+        return Ok(());
+    }
+    let session = crate::authors::session_of(args.author.session_id.as_ref());
+    crate::authors::append(
+        repo,
+        change,
+        &crate::authors::record(actor, &session, &digest),
+    )
+    .map_err(|e| write_failed(&crate::authors::relative(change), &e))
+}
+
 pub(crate) fn run_get(args: &TextGetArgs) -> u8 {
-    crate::change_read::not_built().emit("canon texts get", args.json)
+    let repo = resolve_repo_root(&args.repo);
+    match get(&repo, &args.id) {
+        Ok(report) => {
+            if args.json {
+                crate::json_out::data("texts get", &report);
+            } else {
+                print!("{}", report.body);
+            }
+            0
+        }
+        Err(e) => e.emit("canon texts get", args.json),
+    }
 }
 
 pub(crate) fn run_list(args: &TextListArgs) -> u8 {
-    crate::change_read::not_built().emit("canon texts list", args.json)
+    let repo = resolve_repo_root(&args.repo);
+    let paged = crate::paging::paginate(
+        "texts list",
+        list(&repo),
+        |text| text.path.clone(),
+        &args.page.page(),
+    );
+    match paged {
+        Ok((texts, meta)) => {
+            if args.json {
+                crate::json_out::data_with_meta(
+                    "texts list",
+                    &TextListReport { texts },
+                    meta.to_json(),
+                );
+            } else {
+                for text in &texts {
+                    println!(
+                        "{}  {}  {}",
+                        text.sha256
+                            .as_deref()
+                            .and_then(|sha| sha.get(..8))
+                            .unwrap_or("unreadable"),
+                        text.id.as_deref().unwrap_or("(no id)"),
+                        text.path
+                    );
+                }
+                if let Some(line) = meta.human_line() {
+                    println!("{line}");
+                }
+            }
+            0
+        }
+        Err(e) => e.emit("canon texts list", args.json),
+    }
 }
 
 pub(crate) fn run_update(args: &TextUpdateArgs) -> u8 {
-    crate::change_read::not_built().emit("canon texts update", args.json)
+    let repo = resolve_repo_root(&args.repo);
+    match update(&repo, args) {
+        Ok(saved) => {
+            if !saved.changed {
+                crate::json_out::mark_unchanged();
+            }
+            if args.json {
+                crate::json_out::data("texts update", &saved.report);
+            } else {
+                println!(
+                    "canon texts update: {} {} (sha256 {})",
+                    saved.report.path,
+                    if saved.changed { "saved" } else { "unchanged" },
+                    saved.report.sha256.get(..8).unwrap_or_default()
+                );
+            }
+            0
+        }
+        Err(e) => e.emit("canon texts update", args.json),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{id_of, path_of};
+
+    #[test]
+    fn an_id_and_its_path_round_trip_and_a_path_that_would_read_as_another_is_refused() {
+        for path in [
+            "canon.yaml",
+            ".canon/policy.yaml",
+            ".canon/changes/add-login/brief.md",
+            ".canon/specs/kind=feature/area=remote/sync.feature",
+            "spec/flows/review@2.yaml",
+        ] {
+            let id = id_of(path).expect("the path has an id");
+            assert!(!id.contains('/') && !id.contains('='), "{id}");
+            assert_eq!(path_of(&id), path);
+        }
+        for path in ["a~b.feature", "a:b.feature", "a b.feature"] {
+            assert!(id_of(path).is_err(), "{path} has no id");
+        }
+    }
 }

@@ -162,12 +162,6 @@ pub(crate) static TABLES: Tables = Tables {
                     rejects: &["canon briefs approve add-login --approver alice --note ok --relayed-via ask --relay-ref issue:1 --as implementer --actor impl --digest add-login=sha256:aa --digest add-login=sha256:bb"],
                 },
                 Validator {
-                    arguments: &["digest", "relayed-via", "delegated"],
-                    code: "INPUT_INVALID",
-                    description: "`--digest` comes with `--relayed-via` (the digest the human was shown) or `--delegated` (the digest the approver read): the human's own approval takes none.",
-                    rejects: &["canon briefs approve add-login --approver alice --note ok --digest add-login=sha256:0123456789abcdef"],
-                },
-                Validator {
                     arguments: &["delegated", "digest", "changes"],
                     code: "INPUT_INVALID",
                     description: "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then.",

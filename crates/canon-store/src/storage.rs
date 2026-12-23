@@ -3,17 +3,15 @@
 //! Placement is fixed and cannot be configured: `task`, `handoff` and `run` live in the
 //! work tree's own sqlite file ([`PROGRESS_DB`], never committed), every other record kind in the
 //! git ledger ([`LEDGER_ROOT`], with the superseded versions in `.canon/archive`).
-//! [`placement`] is the one place that says which. The settings are `storage:` and, in remote mode, `remote:`:
+//! [`placement`] is the one place that says which. The setting is `storage:`:
 //!
 //! ```yaml
 //! storage:
-//!   mode: local        # local (the value when the key is absent) or remote (0.51)
+//!   mode: local        # local, the value when the key is absent, and the only one
 //!   attachments: git   # git (default) or lfs: how evidence bytes under .canon/artifacts go into git
-//! remote:              # only with mode: remote
-//!   url: https://canon.example.com   # required: the canon server
-//!   git: https://git.example.com     # optional: the git host of the records repository
-//!   product: github.com/acme/widget  # optional: the product repository; `origin` when absent
 //! ```
+//!
+//! A `remote:` block points at a repository of a canon server; the client reads it, and nothing here does.
 //!
 //! The keys of the settings this key replaced (`tiers`, `routing`, `aging`, `artifact_store`)
 //! are refused ([`StorageError::OldKey`]); `canon migrate` rewrites the file.
@@ -148,19 +146,6 @@ impl Attachments {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct StorageConfig {
     pub attachments: Attachments,
-    /// `Some` in remote mode (`storage.mode: remote` and its `remote:` block).
-    pub remote: Option<RemoteConfig>,
-}
-
-/// `canon.yaml`'s `remote:` block (0.51): where the records live when `storage.mode` is `remote`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoteConfig {
-    /// The canon server, the base of its `atip/2` HTTP surface.
-    pub url: String,
-    /// The git host of the records repository; absent, the server's `repositories.get` names it.
-    pub git: Option<String>,
-    /// The product repository as `github.com/<owner>/<name>`; absent, it is read from `origin`.
-    pub product: Option<String>,
 }
 
 /// Why `canon.yaml` cannot be read as a storage setting. `field()` is the key that is wrong.
@@ -189,11 +174,6 @@ impl StorageError {
 }
 
 impl StorageConfig {
-    /// Whether the records live in a records repository on a canon server.
-    pub fn is_remote(&self) -> bool {
-        self.remote.is_some()
-    }
-
     /// Read the storage setting of a `canon.yaml` text. Every other top-level key is not this module's and is ignored.
     pub fn from_yaml(canon_yaml: &str) -> Result<Self, StorageError> {
         let root: serde_yaml::Value = serde_yaml::from_str(canon_yaml)?;
@@ -208,7 +188,6 @@ impl StorageConfig {
             expected,
         };
         let mut config = Self::default();
-        let mut remote_mode = false;
         if let Some(block) = root.get("storage") {
             let Some(block) = block.as_mapping() else {
                 return Err(invalid("storage", "a mapping of `mode` and `attachments`"));
@@ -216,11 +195,12 @@ impl StorageConfig {
             for (key, value) in block {
                 match key.as_str() {
                     Some("mode") => {
-                        remote_mode = match value.as_str() {
-                            Some("local") => false,
-                            Some("remote") => true,
-                            _ => return Err(invalid("storage.mode", "`local` or `remote`")),
-                        };
+                        if value.as_str() != Some("local") {
+                            return Err(invalid(
+                                "storage.mode",
+                                "`local`; a repository of a canon server is named by a `remote:` block with `url` and `repository`, without this key",
+                            ));
+                        }
                     }
                     Some("attachments") => {
                         config.attachments = match value.as_str() {
@@ -239,92 +219,8 @@ impl StorageConfig {
                 }
             }
         }
-        match (remote_mode, root.get("remote")) {
-            (false, None) => {}
-            (false, Some(_)) => {
-                return Err(invalid(
-                    "remote",
-                    "`remote:` only with `storage.mode: remote`",
-                ))
-            }
-            (true, None) => {
-                return Err(invalid(
-                    "remote.url",
-                    "`storage.mode: remote` needs `remote.url`, the canon server",
-                ))
-            }
-            (true, Some(block)) => {
-                let Some(block) = block.as_mapping() else {
-                    return Err(invalid("remote", "a mapping of `url`, `git` and `product`"));
-                };
-                let (mut url, mut git, mut product) = (None, None, None);
-                for (key, value) in block {
-                    let Some(key) = key.as_str() else {
-                        return Err(invalid("remote", "keys are strings"));
-                    };
-                    let field = format!("remote.{key}");
-                    let text = || {
-                        value
-                            .as_str()
-                            .map(str::trim)
-                            .filter(|text| !text.is_empty())
-                            .map(str::to_string)
-                    };
-                    match key {
-                        "url" => {
-                            url = Some(
-                                text()
-                                    .filter(|url| is_http_url(url))
-                                    .ok_or_else(|| invalid(&field, "an http(s) URL"))?,
-                            );
-                        }
-                        "git" => {
-                            git = Some(
-                                text()
-                                    .filter(|url| is_http_url(url))
-                                    .ok_or_else(|| invalid(&field, "an http(s) URL"))?,
-                            );
-                        }
-                        "product" => {
-                            product = Some(
-                                text()
-                                    .filter(|product| {
-                                        product.split('/').count() == 3
-                                            && !product.split('/').any(str::is_empty)
-                                    })
-                                    .ok_or_else(|| invalid(&field, "`<host>/<owner>/<name>`"))?,
-                            );
-                        }
-                        _ => {
-                            return Err(invalid(
-                                &field,
-                                "only `url`, `git` and `product` are known",
-                            ))
-                        }
-                    }
-                }
-                let url: String = url.ok_or_else(|| {
-                    invalid(
-                        "remote.url",
-                        "`storage.mode: remote` needs `remote.url`, the canon server",
-                    )
-                })?;
-                config.remote = Some(RemoteConfig {
-                    url: url.trim_end_matches('/').to_string(),
-                    git: git.map(|g: String| g.trim_end_matches('/').to_string()),
-                    product,
-                });
-            }
-        }
         Ok(config)
     }
-}
-
-/// `http://` or `https://` followed by a host.
-fn is_http_url(text: &str) -> bool {
-    text.strip_prefix("https://")
-        .or_else(|| text.strip_prefix("http://"))
-        .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
 }
 
 #[cfg(test)]
@@ -349,8 +245,7 @@ mod tests {
         assert_eq!(
             StorageConfig::from_yaml("language: en\n").unwrap(),
             StorageConfig {
-                attachments: Attachments::Git,
-                remote: None
+                attachments: Attachments::Git
             }
         );
         assert_eq!(
@@ -373,27 +268,16 @@ mod tests {
                 .attachments,
             Attachments::Git
         );
-        let remote = StorageConfig::from_yaml(
-            "storage: { mode: remote }\nremote: { url: https://canon.example.com/ }\n",
-        )
-        .unwrap();
         assert_eq!(
-            remote.remote,
-            Some(RemoteConfig {
-                url: "https://canon.example.com".into(),
-                git: None,
-                product: None
-            })
+            StorageConfig::from_yaml(
+                "remote: { url: https://c.example, repository: acme/widget }\n"
+            )
+            .unwrap(),
+            StorageConfig::default()
         );
         for (yaml, field) in [
             ("storage: { mode: cloud }\n", "storage.mode"),
-            ("storage: { mode: remote }\n", "remote.url"),
-            ("storage: { mode: remote }\nremote: { git: https://git.example.com }\n", "remote.url"),
-            ("remote: { url: https://canon.example.com }\n", "remote"),
-            ("storage: { mode: local }\nremote: { url: https://canon.example.com }\n", "remote"),
-            ("storage: { mode: remote }\nremote: { url: canon.example.com }\n", "remote.url"),
-            ("storage: { mode: remote }\nremote: { url: https://c.example, product: acme/widget }\n", "remote.product"),
-            ("storage: { mode: remote }\nremote: { url: https://c.example, branch: x }\n", "remote.branch"),
+            ("storage: { mode: remote }\n", "storage.mode"),
             ("storage: { attachments: s3 }\n", "storage.attachments"),
             ("storage: { colour: red }\n", "storage.colour"),
             ("storage: local\n", "storage"),
