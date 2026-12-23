@@ -1,6 +1,7 @@
 import "./style.css";
 import { I18nProvider, SegmentedNav, SegmentedNavLink } from "@rhodeve/rhei-ui";
 import { StrictMode, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 export type PageName = "panels" | "briefs";
@@ -17,7 +18,7 @@ export function PageFrame({ current, children }: { current: PageName; children: 
   return (
     <I18nProvider locale="en-US">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-margin py-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 [view-transition-name:header]">
           <h1 className="text-sm font-semibold">canon dashboard</h1>
           <SegmentedNav aria-label="Pages">
             <SegmentedNavLink
@@ -37,9 +38,10 @@ export function PageFrame({ current, children }: { current: PageName; children: 
   );
 }
 
-/** Draws a page into the document's `#root`. */
+/** Draws a page into the document's `#root`, at once: the page before it stays on the screen until this one has its
+ * header (`blocking="render"`, vite.config.ts), and the two then cross. */
 export function mountPage(page: ReactNode): void {
   const root = document.querySelector("#root");
   if (!root) throw new Error("missing #root element");
-  createRoot(root).render(<StrictMode>{page}</StrictMode>);
+  flushSync(() => createRoot(root).render(<StrictMode>{page}</StrictMode>));
 }

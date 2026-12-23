@@ -312,3 +312,108 @@ Feature: report dashboard
     When the reader opens what the columns count, by a tap or by the keyboard
     Then every explained column of the table is listed with its explanation word for word
     And the page does not scroll sideways, at 200% text either
+
+  # canon: {"schema":1,"at":"2026-12-23T08:08:15Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-motion.F1
+  @report.dashboard.30
+  Scenario: The panels fade in where the loading picture stood, under a banner that is never absent
+    Given a panels page whose snapshot is still loading
+    When the snapshot is there
+    Then frames between the loading picture and the panels show both at part strength, in one place
+    And a banner is on the page in every frame
+    And while they cross, assistive technology is offered one of the two
+
+  # canon: {"schema":1,"at":"2026-12-23T08:08:23Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-motion.F1
+  @report.dashboard.31
+  Scenario: With a snapshot that cannot be read the loading picture leaves and no panel is drawn
+    Given a panels page whose snapshot files are missing
+    When the loading ends
+    Then the error is one alert, and frames show it at part strength
+    And no panel is drawn in any frame
+
+  # canon: {"schema":1,"at":"2026-12-23T08:08:30Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-motion.F2
+  @report.dashboard.32
+  Scenario: A page turn and a search cross the rows of a long table in one place
+    Given a long table that is scrolled sideways
+    When the reader turns to its last page, and then types a text that some rows contain
+    Then frames show the old and the new rows at part strength in the same place
+    And the page controls pass through places between the two
+    And the table keeps its sideways place, and the field keeps the focus and every letter
+
+  # canon: {"schema":1,"at":"2026-12-23T08:08:37Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-motion.F2
+  @report.dashboard.33
+  Scenario: A search without a match crosses to the table's sentence, and clearing it crosses back
+    Given a long table
+    When the reader types a text no row contains, and then clears the field
+    Then frames show the rows and the sentence at part strength both times
+    And page 1 is back after the clearing
+
+  # canon: {"schema":1,"at":"2026-12-23T08:08:45Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-motion.F3
+  @report.dashboard.34
+  Scenario: Approved briefs leave where they stood, the rest glides, and the focus stays on the notice
+    Given three waiting briefs
+    When the approver approves one, and then the other two
+    Then each approved card passes through part strength and takes no press or focus while it leaves
+    And the cards below pass through places between the old and the new one
+    And with the last brief the form, the list and the cards cross to the sentence that no brief waits
+    And the focus is on the newest notice after the motion
+
+  # canon: {"schema":1,"at":"2026-12-23T08:08:55Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-motion.F3
+  @report.dashboard.35
+  Scenario: A refusal opens its message, and on the next try it leaves with its own words
+    Given an approval the server refuses, and refuses again with other words
+    When the approver sends it twice
+    Then each message passes through part strength and opens its own room
+    And no frame shows a leaving message with the words of the other
+    And the Refused mark fades in and the tick of the list fades out
+
+  # canon: {"schema":1,"at":"2026-12-23T08:09:03Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-motion.F4
+  @report.dashboard.36
+  Scenario: Between Panels and Briefs no frame is empty and the header stands still
+    Given the panels page of a live snapshot
+    When the user goes to Briefs and back
+    Then the page that arrives is shown only once its header is drawn
+    And the browser crosses the two pages with the header as a part of its own
+    And Panels reads the same snapshot again
+
+  # canon: {"schema":1,"at":"2026-12-23T08:09:11Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-motion.F4
+  @report.dashboard.37
+  Scenario: In a browser without transitions between pages both links work as before
+    Given a browser that does not support transitions between documents
+    When the user goes from Panels to Briefs and back
+    Then each page opens and settles
+    And the address of Panels keeps its snapshot
+
+  # canon: {"schema":1,"at":"2026-12-23T08:09:20Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:edge
+  @flow:ui-motion.F3
+  @report.dashboard.38
+  Scenario: With reduced motion nothing on the dashboard glides and everything still fades
+    Given a reader who asks for reduced motion
+    When the snapshot loads, a long table turns its page and a brief is approved
+    Then what arrives and what leaves passes through part strength
+    And what stays is in its old or its new place in every frame, never between them

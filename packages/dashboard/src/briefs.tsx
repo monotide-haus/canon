@@ -1,4 +1,4 @@
-import { InlineAlert } from "@rhodeve/rhei-ui";
+import { InlineAlert, Swap } from "@rhodeve/rhei-ui";
 import { useEffect, useState } from "react";
 import { BriefsPage, type ApiError, type BriefsData } from "./briefs-page";
 import { mountPage, PageFrame } from "./page";
@@ -40,19 +40,24 @@ function Briefs() {
   return (
     <PageFrame current="briefs">
       <main aria-busy={!loaded || undefined}>
-        {!loaded ? (
-          <p role="status" className="text-xs text-muted-foreground">
-            Loading briefs…
-          </p>
-        ) : "data" in loaded ? (
-          <BriefsPage data={loaded.data} />
-        ) : (
-          <InlineAlert
-            tone="error"
-            message={`Failed to load the briefs: ${loaded.failure}`}
-            className="wrap-anywhere"
-          />
-        )}
+        <Swap
+          className="-m-2 p-2"
+          view={!loaded ? "loading" : "data" in loaded ? "ready" : "error"}
+        >
+          {!loaded ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              Loading briefs…
+            </p>
+          ) : "data" in loaded ? (
+            <BriefsPage data={loaded.data} />
+          ) : (
+            <InlineAlert
+              tone="error"
+              message={`Failed to load the briefs: ${loaded.failure}`}
+              className="wrap-anywhere"
+            />
+          )}
+        </Swap>
       </main>
     </PageFrame>
   );

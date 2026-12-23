@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, Button, TextField } from "@rhodeve/rhei-ui";
+import { Alert, AlertDescription, Button, Presence, TextField } from "@rhodeve/rhei-ui";
 import { CircleAlert } from "lucide-react";
 import { useId, type ReactNode, type Ref } from "react";
 import {
@@ -17,6 +17,27 @@ function ErrorBox({ children }: { children: ReactNode }) {
       </AlertDescription>
     </Alert>
   );
+}
+
+/**
+ * What arrives one after another while the page is open: each opens its own room, and one that goes leaves with its
+ * own words. The place of the next one is there before it, which is what makes it an arrival.
+ */
+export function Arrivals({
+  count,
+  children,
+}: {
+  count: number;
+  children: (index: number) => { isVisible: boolean; content: ReactNode };
+}) {
+  return Array.from({ length: count + 1 }, (_, index) => {
+    const one = index < count ? children(index) : null;
+    return (
+      <Presence key={index} isVisible={one?.isVisible ?? false}>
+        {one?.content}
+      </Presence>
+    );
+  });
 }
 
 /** What a refused approval shows: what happened, each refused brief by name in the server's words, its hint, and
@@ -62,8 +83,10 @@ export interface ApproveFormProps {
   onByChange: (by: string) => void;
   onNoteChange: (note: string) => void;
   onSubmit: () => void;
-  /** What the last request answered, if it did not approve. */
-  message: ReactNode;
+  /** What each request that did not approve answered, in order. */
+  messages: ReactNode[];
+  /** The last of them still stands. */
+  isMessageShown: boolean;
   messageRef?: Ref<HTMLDivElement>;
 }
 
@@ -76,7 +99,8 @@ export function ApproveForm({
   onByChange,
   onNoteChange,
   onSubmit,
-  message,
+  messages,
+  isMessageShown,
   messageRef,
 }: ApproveFormProps) {
   const neededId = useId();
@@ -84,7 +108,7 @@ export function ApproveForm({
   return (
     <form
       autoComplete="off"
-      className="@container"
+      className="@container p-2"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -130,16 +154,34 @@ export function ApproveForm({
             <span aria-hidden="true" className="invisible col-start-1 row-start-1">
               {stillNeededText(1, "", "")}
             </span>
-            <span id={neededId} className="col-start-1 row-start-1">
-              {needed}
-            </span>
+            <Presence
+              as="span"
+              kind="fade"
+              collapse={false}
+              isVisible={needed !== ""}
+              className="col-start-1 row-start-1"
+            >
+              <span id={neededId}>{needed}</span>
+            </Presence>
           </p>
         </div>
       </div>
       {/* What comes here is an alert and announces itself. */}
-      <div ref={messageRef} tabIndex={-1} className="not-empty:mt-3">
-        {message}
-      </div>
+      <Arrivals count={messages.length}>
+        {(index) => {
+          const isLast = index === messages.length - 1;
+          return {
+            isVisible: isLast && isMessageShown,
+            content: (
+              <div className="pt-3">
+                <div ref={isLast ? messageRef : undefined} tabIndex={-1} className="rounded-lg">
+                  {messages[index]}
+                </div>
+              </div>
+            ),
+          };
+        }}
+      </Arrivals>
     </form>
   );
 }

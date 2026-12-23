@@ -1,0 +1,443 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import type { Server } from "bun";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Browser, Page } from "puppeteer-core";
+import type { Brief } from "../src/briefs-render";
+import { launchBrowser } from "./browser";
+import { duckdbAvailable, queryJson, sqlLiteral } from "./duckdb-cli";
+import {
+  atPartStrength,
+  framesUntilStill,
+  placesOfLast,
+  watchFromHere,
+  watchFromStart,
+} from "./frames";
+
+// What appears, leaves or moves on the built pages (`bun run build` first), read frame by frame in a real browser:
+// something at part strength, or in a place between the old and the new one, shows that it did not change in one frame.
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const LONG = "mart_trust_matrix.parquet";
+const scratch = mkdtempSync(join(tmpdir(), "canon-dashboard-motion-"));
+const TIMEOUT_MS = 60_000;
+
+let server: Server<undefined>;
+/** The same pages as a browser without transitions between documents reads them: it skips what it does not know. */
+let plain: Server<undefined>;
+let browser: Browser;
+let approve: (changeIds: string[]) => Response;
+
+const brief = (changeId: string): Brief => ({
+  changeId,
+  subjects: ["demo"],
+  brief: `.canon/changes/${changeId}/brief.md`,
+  text: `# ${changeId}\n`,
+  sha256: Bun.SHA256.hash(changeId, "hex"),
+  language: "en",
+  changedSinceApproval: false,
+  legacy: false,
+  sections: [
+    {
+      key: "intent",
+      role: "context",
+      heading: "Intent",
+      line: 3,
+      body: [`What ${changeId} changes.`],
+      steps: [],
+    },
+  ],
+  findings: [],
+  counts: { blockers: 0, advisories: 0 },
+  approvable: true,
+});
+
+const approved = (changeIds: string[]) =>
+  Response.json({
+    ok: true,
+    data: {
+      approvedBy: "Ana",
+      policyApproved: false,
+      approvals: changeIds.map((change) => ({ change, outcome: "written" })),
+    },
+  });
+
+beforeAll(async () => {
+  if (duckdbAvailable())
+    queryJson(
+      `COPY (SELECT matrix.* REPLACE (matrix.task_id || '.' || lpad(copy::VARCHAR, 2, '0') AS task_id)
+         FROM read_parquet(${sqlLiteral(`${ROOT}fixtures/snapshot/${LONG}`)}) AS matrix, range(60) AS copies(copy))
+       TO ${sqlLiteral(join(scratch, LONG))} (FORMAT parquet)`,
+    );
+  server = serve((file) => new Response(file));
+  plain = serve(async (file) => {
+    if (!/\.(?:css|html)$/.test(file.name ?? "")) return new Response(file);
+    const known = (await file.text())
+      .replace(/@view-transition\s*\{[^}]*\}/, "")
+      .replace(' blocking="render"', "");
+    return new Response(known, { headers: { "content-type": file.type } });
+  });
+  browser = await launchBrowser();
+}, TIMEOUT_MS);
+
+function serve(answer: (file: Bun.BunFile) => Response | Promise<Response>): Server<undefined> {
+  return Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/api/status")
+        return Response.json({ data: { snapshot: { available: true, reason: null, fix: null } } });
+      if (pathname === "/api/briefs") {
+        const briefs = ["add-cart", "add-login", "add-search"].map(brief);
+        return Response.json({
+          ok: true,
+          data: { briefs, relayed: [], delegated: [], unreadable: [] },
+        });
+      }
+      if (pathname === "/api/briefs/approve") {
+        const { briefs } = (await request.json()) as { briefs: { changeId: string }[] };
+        return approve(briefs.map((one) => one.changeId));
+      }
+      const table = /^\/(live-snapshot|long)\/([\w.-]+)$/.exec(pathname);
+      const file = Bun.file(
+        !table
+          ? `${ROOT}dist${pathname === "/" ? "/index.html" : pathname}`
+          : table[1] === "long" && table[2] === LONG
+            ? join(scratch, LONG)
+            : `${ROOT}fixtures/snapshot/${table[2]}`,
+      );
+      return (await file.exists()) ? answer(file) : new Response(null, { status: 404 });
+    },
+  });
+}
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.stop(true);
+  await plain?.stop(true);
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+async function newPage(isReduced = false, width = 1440): Promise<Page> {
+  const page = await browser.newPage();
+  await page.setViewport({ width, height: 900 });
+  await page.emulateMediaFeatures([
+    { name: "prefers-reduced-motion", value: isReduced ? "reduce" : "no-preference" },
+  ]);
+  return page;
+}
+
+async function open(page: Page, path: string, status = "ready", from = server): Promise<void> {
+  await page.goto(`${from.url.href}${path}`);
+  await page.waitForSelector(`body[data-status='${status}']`, { timeout: 20_000 });
+}
+
+/** Opens a page and waits until its arrival is over. */
+async function openStill(page: Page, path: string): Promise<void> {
+  await open(page, path);
+  await watchFromHere(page, { all: "[data-slot='swap-view'], [data-slot='presence']" });
+  await framesUntilStill(page);
+}
+
+const PANELS = {
+  loading: "main [role='status'][aria-busy='true']",
+  first: "#panel-trust-matrix",
+  panels: "[id^='panel-']",
+  banner: "[data-slot='alert-banner']",
+  alert: "[role='alert']",
+};
+
+test(
+  "report.dashboard.30 the panels fade in where the loading picture stood, under a banner that is never absent",
+  async () => {
+    const page = await newPage();
+    await watchFromStart(page, PANELS);
+    await open(page, "?snapshot=/live-snapshot/");
+    const frames = await framesUntilStill(page);
+    expect(atPartStrength(frames, "loading")).not.toEqual([]);
+    expect(atPartStrength(frames, "first")).not.toEqual([]);
+    const drawn = frames.slice(frames.findIndex((frame) => frame.banner!.length > 0));
+    expect(drawn.filter((frame) => frame.banner!.every((box) => box.opacity < 0.1))).toEqual([]);
+    const crossing = drawn.filter((frame) => frame.loading!.length > 0 && frame.first!.length > 0);
+    expect(crossing).not.toEqual([]);
+    for (const frame of crossing) {
+      expect(frame.first![0]!.top).toBe(frame.loading![0]!.top);
+      expect([...frame.loading!, ...frame.first!].filter((box) => box.offered)).toHaveLength(1);
+    }
+    expect(frames.at(-1)!.loading).toEqual([]);
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.31 with a snapshot that cannot be read the loading picture leaves and no panel is drawn",
+  async () => {
+    const page = await newPage();
+    await watchFromStart(page, PANELS);
+    await open(page, "?snapshot=/absent/", "error");
+    const frames = await framesUntilStill(page);
+    expect(atPartStrength(frames, "loading")).not.toEqual([]);
+    expect(atPartStrength(frames, "alert")).not.toEqual([]);
+    expect(new Set(frames.flatMap((frame) => frame.alert!.map((box) => box.id))).size).toBe(1);
+    expect(frames.filter((frame) => frame.panels!.length > 0)).toEqual([]);
+    expect(frames.at(-1)!.loading).toEqual([]);
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+const MATRIX = "#panel-trust-matrix";
+const TABLE = {
+  table: `${MATRIX} [data-slot='scroll-area']`,
+  controls: `${MATRIX} nav`,
+};
+const FIELD = `${MATRIX} input`;
+
+test.skipIf(!duckdbAvailable())(
+  "report.dashboard.32 a page turn and a search cross the rows of a long table in one place",
+  async () => {
+    const page = await newPage(false, 800);
+    await openStill(page, "?snapshot=/long/");
+    const scrolled = await page.$eval(TABLE.table, (box) => {
+      box.scrollLeft = 60;
+      return box.scrollLeft;
+    });
+    expect(scrolled).toBeGreaterThan(0);
+    const left = () => page.$eval(TABLE.table, (box) => box.scrollLeft);
+
+    await watchFromHere(page, TABLE);
+    await page.click(`${MATRIX} nav button[aria-label='Last page']`);
+    const turned = await framesUntilStill(page);
+    expect(new Set(atPartStrength(turned, "table").map((box) => box.id)).size).toBe(2);
+    expect(new Set(turned.flatMap((frame) => frame.table!.map((box) => box.top))).size).toBe(1);
+    expect(placesOfLast(turned, "controls").length).toBeGreaterThan(2);
+    expect(await left()).toBe(scrolled);
+
+    await watchFromHere(page, TABLE);
+    await page.type(FIELD, ".07");
+    const found = await framesUntilStill(page);
+    expect(new Set(atPartStrength(found, "table").map((box) => box.id)).size).toBeGreaterThan(1);
+    expect(await left()).toBe(scrolled);
+    expect(await page.$eval(FIELD, (field) => (field as HTMLInputElement).value)).toBe(".07");
+    expect(await page.$eval(FIELD, (field) => field === document.activeElement)).toBe(true);
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+test.skipIf(!duckdbAvailable())(
+  "report.dashboard.33 a search without a match crosses to the table's sentence, and clearing it crosses back",
+  async () => {
+    const page = await newPage();
+    await openStill(page, "?snapshot=/long/");
+    const before = await page.$eval(TABLE.table, (box) => box.textContent);
+
+    await watchFromHere(page, TABLE);
+    await page.type(FIELD, "~");
+    const gone = await framesUntilStill(page);
+    expect(new Set(atPartStrength(gone, "table").map((box) => box.id)).size).toBe(2);
+    expect(await page.$$eval(TABLE.table, (all) => all.length)).toBe(1);
+    expect(await page.$eval(TABLE.table, (box) => box.textContent)).not.toBe(before);
+
+    await watchFromHere(page, TABLE);
+    await page.keyboard.press("Backspace");
+    const back = await framesUntilStill(page);
+    expect(new Set(atPartStrength(back, "table").map((box) => box.id)).size).toBe(2);
+    expect(await page.$eval(TABLE.table, (box) => box.textContent)).toBe(before);
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+const BRIEFS = {
+  cart: "article[data-change='add-cart']",
+  search: "article[data-change='add-search']",
+  overview: "[data-overview]",
+  form: "form",
+  notices: "[data-slot='inline-alert'][role='status']",
+  alert: "[role='alert']",
+  badge: "[data-change='add-cart'] [data-slot='badge']",
+  tick: "[data-overview] [data-change='add-cart'] .lucide-check",
+};
+const box = (changeId: string) => `article[data-change="${changeId}"] h2 label`;
+const SEND = "form button[type='submit']";
+
+async function answer(page: Page, ...changeIds: string[]): Promise<void> {
+  for (const changeId of changeIds) await page.click(box(changeId));
+  await page.type("input[name='by']", "Ana");
+  await page.type("input[name='note']", "Go.");
+}
+
+test(
+  "report.dashboard.34 approved briefs leave where they stood, the rest glides, and the focus stays on the notice",
+  async () => {
+    approve = approved;
+    const page = await newPage();
+    await openStill(page, "briefs.html");
+    const focus = () => page.evaluate(() => document.activeElement?.textContent);
+
+    await answer(page, "add-cart");
+    await watchFromHere(page, BRIEFS);
+    await page.click(SEND);
+    const first = await framesUntilStill(page);
+    const leaving = atPartStrength(first, "cart");
+    expect(leaving).not.toEqual([]);
+    expect(leaving.filter((one) => one.offered)).toEqual([]);
+    expect(first.at(-1)!.cart).toEqual([]);
+    expect(placesOfLast(first, "search").length).toBeGreaterThan(2);
+    expect(atPartStrength(first, "notices")).not.toEqual([]);
+    expect(await focus()).toBe("Approved add-cart by Ana.");
+
+    for (const changeId of ["add-login", "add-search"]) await page.click(box(changeId));
+    await watchFromHere(page, BRIEFS);
+    await page.focus("input[name='note']");
+    await page.keyboard.press("Enter");
+    const last = await framesUntilStill(page);
+    for (const name of ["search", "overview", "form"]) {
+      const gone = atPartStrength(last, name);
+      expect(gone).not.toEqual([]);
+      expect(gone.filter((one) => one.offered)).toEqual([]);
+      expect(last.at(-1)![name]).toEqual([]);
+    }
+    expect(await page.$eval("main", (main) => main.textContent)).toContain(
+      "No brief awaits approval",
+    );
+    expect(await focus()).toBe("Approved add-login, add-search by Ana.");
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.35 a refusal opens its message, and on the next try it leaves with its own words",
+  async () => {
+    let tries = 0;
+    approve = () => {
+      tries += 1;
+      return Response.json(
+        {
+          ok: false,
+          error: {
+            code: "BRIEF_PAGE_STALE",
+            message: "refused",
+            details: [
+              { code: "BRIEF_PAGE_STALE", message: `\`add-cart\`: refusal ${tries}` },
+            ],
+          },
+        },
+        { status: 409 },
+      );
+    };
+    const page = await newPage();
+    await openStill(page, "briefs.html");
+    await answer(page, "add-cart");
+    await watchFromHere(page, BRIEFS);
+    await page.click(SEND);
+    const once = await framesUntilStill(page);
+    for (const name of ["alert", "badge", "tick"])
+      expect(atPartStrength(once, name)).not.toEqual([]);
+    expect(placesOfLast(once, "search").length).toBeGreaterThan(2);
+    expect(once.at(-1)!.tick).toEqual([]);
+
+    await watchFromHere(page, BRIEFS);
+    await page.click(SEND);
+    const twice = await framesUntilStill(page);
+    const words = new Map<number, Set<string>>();
+    const said = (text: string) => /refusal \d/.exec(text)?.[0] ?? "";
+    for (const { id, text } of twice.flatMap((frame) => frame.alert!))
+      words.set(id, (words.get(id) ?? new Set()).add(said(text)));
+    expect([...words.values()].map((all) => [...all])).toEqual([["refusal 1"], ["refusal 2"]]);
+    expect(new Set(atPartStrength(twice, "alert").map((one) => one.id)).size).toBe(2);
+    expect(twice.at(-1)!.alert!.map((one) => said(one.text))).toEqual(["refusal 2"]);
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+/** Notes in each document whether the browser crosses into it, and whether its header stands in the first frame. */
+async function noteArrivals(page: Page): Promise<void> {
+  await page.evaluateOnNewDocument(() => {
+    addEventListener("pagereveal", (event) => {
+      const header = document.querySelector("header");
+      const isCrossed = (event as Event & { viewTransition?: unknown }).viewTransition != null;
+      const part = header && getComputedStyle(header).getPropertyValue("view-transition-name");
+      Object.assign(window, { arrival: { isCrossed, part } });
+    });
+  });
+}
+const arrival = (page: Page) =>
+  page.evaluate(() => (window as unknown as { arrival: unknown }).arrival);
+
+async function follow(page: Page, name: "Panels" | "Briefs"): Promise<void> {
+  const link = `nav[aria-label='Pages'] a[href${name === "Briefs" ? '="briefs.html"' : '^="./"'}]`;
+  await Promise.all([page.waitForNavigation(), page.click(link)]);
+  await page.waitForSelector("body[data-status='ready']", { timeout: 20_000 });
+}
+
+test(
+  "report.dashboard.36 between Panels and Briefs no frame is empty and the header stands still",
+  async () => {
+    const page = await newPage();
+    await noteArrivals(page);
+    await open(page, "?snapshot=/live-snapshot/");
+    const { href } = await page.evaluate(() => ({ href: location.href }));
+    await follow(page, "Briefs");
+    expect(await arrival(page)).toEqual({ isCrossed: true, part: "header" });
+    await follow(page, "Panels");
+    expect(await arrival(page)).toEqual({ isCrossed: true, part: "header" });
+    expect(await page.evaluate(() => location.href)).toBe(href);
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.37 in a browser without transitions between pages both links work as before",
+  async () => {
+    const page = await newPage();
+    await noteArrivals(page);
+    await open(page, "?snapshot=/live-snapshot/", "ready", plain);
+    const { href } = await page.evaluate(() => ({ href: location.href }));
+    await follow(page, "Briefs");
+    expect(await arrival(page)).toMatchObject({ isCrossed: false });
+    await follow(page, "Panels");
+    expect(await arrival(page)).toMatchObject({ isCrossed: false });
+    expect(await page.evaluate(() => location.href)).toBe(href);
+    await page.close();
+  },
+  TIMEOUT_MS,
+);
+
+test.skipIf(!duckdbAvailable())(
+  "report.dashboard.38 with reduced motion nothing on the dashboard glides and everything still fades",
+  async () => {
+    approve = approved;
+    const page = await newPage(true);
+    await watchFromStart(page, PANELS);
+    await open(page, "?snapshot=/long/");
+    expect(atPartStrength(await framesUntilStill(page), "first")).not.toEqual([]);
+
+    await watchFromHere(page, TABLE);
+    await page.click(`${MATRIX} nav button[aria-label='Last page']`);
+    const turned = await framesUntilStill(page);
+    expect(new Set(atPartStrength(turned, "table").map((one) => one.id)).size).toBe(2);
+    expect(placesOfLast(turned, "controls").length).toBeLessThanOrEqual(2);
+
+    const briefs = await newPage(true);
+    await openStill(briefs, "briefs.html");
+    await answer(briefs, "add-cart");
+    await watchFromHere(briefs, BRIEFS);
+    await briefs.click(SEND);
+    const left = await framesUntilStill(briefs);
+    expect(atPartStrength(left, "cart")).not.toEqual([]);
+    expect(atPartStrength(left, "notices")).not.toEqual([]);
+    // The notice takes its room at once and the card gives its own up when it is gone: two steps, none between.
+    expect(placesOfLast(left, "search").length).toBeLessThanOrEqual(3);
+    await page.close();
+    await briefs.close();
+  },
+  TIMEOUT_MS,
+);

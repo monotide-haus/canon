@@ -25,10 +25,11 @@ import {
   InlineCode,
   Pagination,
   SearchField,
+  Swap,
   type DataTableColumn,
 } from "@rhodeve/rhei-ui";
 import { Check, X } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export interface ColumnDef {
   key: string;
@@ -206,6 +207,9 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
   const [page, setPage] = useState(1);
   const wanted = query.trim().toLowerCase();
   const found = wanted ? rows.filter((row) => texts[rowId(row)]?.includes(wanted)) : rows;
+  const drawn = paged ? found.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS) : found;
+  // Other rows are another view of the table: the two cross in place, with the columns' new widths inside the fade.
+  const view = drawn.map(rowId).join() || "none";
   const table = (
     <DataTable
       aria-label={panel.title}
@@ -213,7 +217,7 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
       // the focus is there it is drawn.
       className="tabular-nums [&_thead.sr-only:focus-within]:not-sr-only"
       columns={columns}
-      rows={paged ? found.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS) : found}
+      rows={drawn}
       getRowId={rowId}
       virtualize={false}
       empty={rows.length === 0 ? "no rows in this snapshot" : "No row contains this text"}
@@ -235,7 +239,7 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
           {found.length.toLocaleString("en-US")} of {rows.length.toLocaleString("en-US")} rows
         </p>
       </div>
-      {table}
+      <TableSwap view={view}>{table}</TableSwap>
       <Pagination
         aria-label={`Pages of ${panel.title}`}
         page={page}
@@ -244,6 +248,40 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
         onPageChange={setPage}
       />
     </>
+  );
+}
+
+/** The box of a table that scrolls sideways. */
+const SCROLLER = '[data-slot="scroll-area"]';
+/** The rows that are leaving, which scroll no more. */
+const LEAVING = '[data-present="false"]';
+
+/** Crosses the tables of two sets of rows, and keeps how far the reader scrolled sideways. */
+function TableSwap({ view, children }: { view: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const left = useRef(0);
+  useLayoutEffect(() => {
+    const was = left.current;
+    if (was === 0) return;
+    const keep = () => {
+      for (const scroller of box.current?.querySelectorAll(SCROLLER) ?? [])
+        if (!scroller.closest(LEAVING)) scroller.scrollLeft = was;
+    };
+    keep();
+    // The part draws its rows in a second pass, and is only then as wide as it was.
+    const frame = requestAnimationFrame(keep);
+    return () => cancelAnimationFrame(frame);
+  }, [view]);
+  return (
+    <div
+      ref={box}
+      onScrollCapture={({ target }) => {
+        if (target instanceof Element && target.matches(SCROLLER) && !target.closest(LEAVING))
+          left.current = target.scrollLeft;
+      }}
+    >
+      <Swap view={view}>{children}</Swap>
+    </div>
   );
 }
 
