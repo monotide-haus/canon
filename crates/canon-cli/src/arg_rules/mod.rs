@@ -594,11 +594,9 @@ pub const ACTOR_DESCRIPTION: &str = "A relayed approval names the agent that rec
 pub const VIA_DESCRIPTION: &str = "`--relayed-via` names the tool the human was asked with as one word: no white space, parenthesis or quote (the `Approved:` line writes it as `via <tool>`).";
 pub const ANSWER_RELAYED: &str = "A relayed approval carries the human's own name and answer word for word: with `--relayed-via`, `--approver` and `--note` are not blank.";
 
-/// `--commit` and `--plan-digest` go together (0.28 D6): the bare run is the preview.
-const SAFETY: &[Rule] = &[
-    Rule::requires("commit", &["plan-digest"]),
-    Rule::requires("plan-digest", &["commit"]),
-];
+/// `--plan-digest` is for a commit (0.28 D6): the bare run is the preview, and a `--commit` alone is of the plan the session
+/// was shown (ATIP-0041 1.6).
+const SAFETY: &[Rule] = &[Rule::requires("plan-digest", &["commit"])];
 
 // ---------------------------------------------------------- naming the argument at fault
 

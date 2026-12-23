@@ -793,6 +793,7 @@ fn preview(
     report.blobs = listed;
     if doomed.is_empty() && report.stale_temps.files == 0 {
         // Nothing to delete: no commit command is offered.
+        plan.remember();
         crate::say!(json, "  nothing to delete");
         if json {
             crate::json_out::data_with_meta(LEAF, &report, meta.to_json());

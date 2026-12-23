@@ -636,7 +636,7 @@ fn workflow_retire_10_a_stale_digest_records_nothing() {
     done(r, "a", OLD, "build");
     assert_eq!(
         refused(r, &commit_args(&["a"], &plan, &BY_ANA)),
-        conflict("PLAN_STALE")
+        ("PLAN_STALE".into(), String::new())
     );
 }
 

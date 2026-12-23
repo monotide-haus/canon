@@ -4,9 +4,25 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.63.0 (unreleased)
 
-`@monotide/atip-check` 0.18.0 judges canon at L2 (`canon-0-63-atip-check-018`).
+`@monotide/atip-check` 0.18.0 judges canon at L2 (`canon-0-63-atip-check-018`). A session commits the plan it was shown
+with `--commit` alone (`canon-0-63-remembered-plan`).
 
 ### Changed
+
+- A preview notes its plan for the session (`CANON_SESSION`, else the harness's own), and `--commit` without `--plan-digest` carries it out, once. Applies to `purge`, `ledger compact`, `artifacts prune`, `migrate`, `migrate-revert`, `remote enable|disable|archive`, `workflows retire` and `findings settle`.
+
+  | | 0.62 | Now |
+  |---|---|---|
+  | `meta.contractVersion` | `2.0` | `2.1` |
+  | `--commit` without `--plan-digest` | always `INPUT_INVALID` `CONSTRAINT` at `/planDigest` | that only where this session was shown no plan of the request |
+  | the commit step printed after a preview | names `--plan-digest` | leaves it out where the plan is noted; keeps it without a session, outside git and on a canon server. `data.planDigest` stays |
+  | the plan changed after a `--commit` without digest was previewed | — | `PLAN_STALE` at `/commit` |
+  | effect of `workflows retire` and `findings settle`, which cannot be undone | `write` | `destructive`; a harness that confirms destructive operations may now ask |
+  | their stale `--plan-digest` | `WORKFLOW_RETIRE_CONFLICT` or `FINDING_CONFLICT`, reason `PLAN_STALE` | `PLAN_STALE` |
+  | `meta.next` of their preview | empty | the commit step, also when `findings settle` has nothing to settle |
+  | the schema of these commands | `commit` requires `planDigest` | `planMemory`; `commit` does not require it |
+
+- Where only the words of a decision (`--reason`, `--rationale`, `--approver`, the relay options) are added at the commit, the refusal gives the finished call, with the digest the preview showed.
 
 - A malformed command line has one refusal: `INPUT_INVALID`, reason `SYNTAX`, `field` `""`, a hint at the operation's schema, and no value the caller sent. All exit 2 as before. Write a value that starts with `-`, a negative number included, joined to its option: `--option=value`.
 

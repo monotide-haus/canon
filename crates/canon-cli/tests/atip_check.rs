@@ -24,9 +24,10 @@ fn fixture_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/atip/canon.fixture.json")
 }
 
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 9] = [
     "prepare",
     "env",
+    "sessionEnv",
     "setup",
     "timeoutSeconds",
     "probe",
@@ -206,6 +207,7 @@ fn atip_check_39_the_canon_fixture_is_a_fixture_for_the_catalog() {
             "prepare",
             "probe",
             "registry",
+            "sessionEnv",
             "setup",
             "timeoutSeconds"
         ]
@@ -222,7 +224,14 @@ fn atip_check_39_the_canon_fixture_is_a_fixture_for_the_catalog() {
     assert!(fixture["operations"]["findings.close"]["missingValue"]
         .as_array()
         .is_some_and(|calls| !calls.is_empty()));
-    for operation in ["artifacts.prune", "ledger.compact", "migrate", "purge"] {
+    for operation in [
+        "artifacts.prune",
+        "findings.settle",
+        "ledger.compact",
+        "migrate",
+        "purge",
+        "workflows.retire",
+    ] {
         assert!(
             fixture["operations"][operation]["preview"]
                 .as_array()

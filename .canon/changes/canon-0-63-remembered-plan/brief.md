@@ -71,6 +71,7 @@ User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 - Decision: the note's key is the contract's, every argument of the request but its controls, and no change to the contract is asked for. So ==**words added only at the commit make another request**==, which F4 answers.
 - Assumption: agents that share one session id are one caller, and one can commit what another previewed. omp gives each subagent its own id; other harnesses are not checked. Agents that must stay apart set `CANON_SESSION` each.
 - Assumption: the checker's known fault with a note kept in the git directory, outside a repository, is fixed or avoided in its fixture.
+- Decision: `workflows retire` and `findings settle` are declared `destructive`, not `write`: only a destructive command may remember a plan, and neither can be undone.
 
 ## Out of scope
 

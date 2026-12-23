@@ -103,11 +103,18 @@
       "-eu",
       "-c",
       "mkdir -p workflow-seed/workflows/fixture workflow-seed/workflows-scale && cd workflow-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n  scale: workflows-scale/1.0.0.yaml\\n  triggers:\\n    - id: ui-surface\\n      paths: [\"ui/**\"]\\n      require_workflows: [\"fixture@1.0.0\"]\\n      waive_roles: [\"reviewer\"]\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: fixture' 'version: 1.0.0' 'title: Fixture' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [design]}' '  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [check]}' '  - {id: check, title: Check, requires: [], verify: {role: reviewer}, evidence: {required: false, kind: path}, next: []}' > workflows/fixture/1.0.0.yaml && printf '%s\\n' 'schema: scale/1' 'version: 1.0.0' 'levels:' '  - id: standard' '    title: Standard' '    criteria:' '      - {id: touches-users, text: Does the change touch what users see?, yes: true}' '    steps: all' > workflows-scale/1.0.0.yaml && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
+    ],
+    [
+      "sh",
+      "-eu",
+      "-c",
+      "mkdir -p retire-seed/workflows/retired && cd retire-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && for v in 1.0.0 2.0.0; do printf '%s\\n' 'schema: workflow/1' 'id: retired' \"version: $v\" 'title: Retired' 'steps:' '  - {id: check, title: Check, requires: [], next: []}' > workflows/retired/$v.yaml; done"
     ]
   ],
   "env": {
     "CANON_REMOTE": "fake"
   },
+  "sessionEnv": "CANON_SESSION",
   "setup": [
     {
       "operation": "init",
@@ -217,7 +224,11 @@
     {"operation": "workflows.lock", "arguments": {"repo": "workflow-seed"}},
     {"operation": "subjects.create", "arguments": {"repo": "workflow-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
     {"operation": "changes.create", "arguments": {"repo": "workflow-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
-    {"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}
+    {"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
+    {"operation": "workflows.lock", "arguments": {"repo": "retire-seed"}},
+    {"operation": "subjects.create", "arguments": {"repo": "retire-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
+    {"operation": "changes.create", "arguments": {"repo": "retire-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
+    {"operation": "workflows.done", "arguments": {"repo": "retire-seed", "change": "add-login", "workflow": "retired@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}
   ],
   "timeoutSeconds": 120,
   "probe": {
@@ -392,6 +403,12 @@
     "workflows.judge": {
       "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","level":"standard","answer":["touches-users=yes"],"actor":"fixture-planner","session":"fixture-planner-session"},{"repo":"fixture-doc.md","change":"add-login","level":"standard","answer":["touches-users=yes"],"actor":"fixture-planner","session":"fixture-planner-session"}],"index":1}],
       "ok": [{"operation": "workflows.judge", "arguments": {"repo": "workflow-seed", "change": "add-login", "level": "standard", "answer": ["touches-users=yes"], "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "findings.settle": {
+      "preview": [{"operation": "findings.settle", "arguments": {"reason": "Fixture settlement", "approver": "Fixture owner"}}]
+    },
+    "workflows.retire": {
+      "preview": [{"operation": "workflows.retire", "arguments": {"repo": "retire-seed", "changes": ["add-login"], "workflow": "retired@1.0.0", "successor": "retired@2.0.0", "rationale": "Fixture retirement", "approver": "Fixture owner"}}]
     },
     "workflows.lock": {
       "batchFailsAt": [{"input":[{"repo":"workflow-seed"},{"repo":"fixture-doc.md"}],"index":1}],

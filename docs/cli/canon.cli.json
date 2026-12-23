@@ -718,7 +718,7 @@
             "summary": "List a change's committed findings at their latest version: round, seq, severity, disposition, reviewer and summary"
           },
           {
-            "effect": "write",
+            "effect": "destructive",
             "on": "collection",
             "operation": "findings.settle",
             "summary": "Settle committed findings whose change or review is gone: the bare run lists each one with its missing source and a digest; --commit records one finding_settlement per finding, all or none. No finding record changes"
@@ -1103,7 +1103,7 @@
             "summary": "Lock every well-formed workflow and scale version not yet locked: append its digest to .canon/workflows.lock, never rewriting a line"
           },
           {
-            "effect": "write",
+            "effect": "destructive",
             "on": "collection",
             "operation": "workflows.retire",
             "summary": "Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted"
@@ -1693,15 +1693,6 @@
           },
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -1753,6 +1744,9 @@
             "schemaVersion": "1.3"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Delete the artifact blobs no record binds any more (the bare run previews; --commit --plan-digest deletes)",
         "x-canon": {
           "roles": [
@@ -20334,15 +20328,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -20380,7 +20365,7 @@
             "rule": "forbids"
           }
         ],
-        "effect": "write",
+        "effect": "destructive",
         "effectNote": "without --commit it previews and writes nothing; a refused call writes nothing; in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers",
         "errors": [
           "ACTOR_DENIED",
@@ -20442,6 +20427,9 @@
             "schemaVersion": "1.1"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Settle committed findings whose change or review is gone: the bare run lists each one with its missing source and a digest; --commit records one finding_settlement per finding, all or none. No finding record changes",
         "validators": [
           {
@@ -24819,15 +24807,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -24873,6 +24852,9 @@
             "schemaVersion": "1.2"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Move superseded versions of every record out of the ledger into the archive",
         "x-canon": {
           "roles": [
@@ -25181,15 +25163,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -25287,6 +25260,9 @@
             "schemaVersion": "1.3"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Bring a repo from an earlier canon up to date: the 0.17 layout (specs, skills, .gitignore), the 0.28 hooks, scripts and skill stub (backed up under .canon/migrate-backup/), the 0.23 latest-only ledger (superseded versions to .canon/archive) and 0.23 review pins",
         "validators": [
           {
@@ -25773,6 +25749,9 @@
             "schemaVersion": "1.3"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Undo the last committed migrate (restores what it backed up, undoes its moves): the bare run previews and prints its planDigest, `--commit --plan-digest <PLAN_DIGEST>` acts",
         "x-canon": {
           "roles": [
@@ -27939,15 +27918,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -28000,6 +27970,9 @@
             "schemaVersion": "2.1"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Remove allowlisted records older than a cutoff: the bare run previews the removal set and its planDigest, `--commit --plan-digest <PLAN_DIGEST>` deletes it",
         "validators": [
           {
@@ -29778,15 +29751,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -29838,6 +29802,9 @@
             "schemaVersion": "1.1"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Make the records repository read-only once the product's default branch is in local mode again",
         "x-canon": {
           "roles": []
@@ -30116,15 +30083,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -30176,6 +30134,9 @@
             "schemaVersion": "1.1"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Move the records back into the product repository: a branch that tracks .canon/ again",
         "x-canon": {
           "roles": []
@@ -30348,15 +30309,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -30416,6 +30368,9 @@
             "schemaVersion": "1.1"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Move the records to a canon server: the records repository and a branch that leaves .canon/ out of the product",
         "x-canon": {
           "roles": []
@@ -50576,15 +50531,6 @@
         "constraints": [
           {
             "if": {
-              "name": "commit"
-            },
-            "require": [
-              "planDigest"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "planDigest"
             },
             "require": [
@@ -50622,7 +50568,7 @@
             "rule": "forbids"
           }
         ],
-        "effect": "write",
+        "effect": "destructive",
         "effectNote": "without --commit it previews and writes nothing; a refused call writes nothing; in remote mode (`storage.mode: remote`) the write is one records commit, pushed to the canon server's records repository before the command answers",
         "errors": [
           "ACTOR_DENIED",
@@ -50703,6 +50649,9 @@
             "schemaVersion": "1.1"
           }
         ],
+        "planMemory": {
+          "directory": ".git/canon/plans"
+        },
         "summary": "Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted",
         "validators": [
           {
@@ -56471,7 +56420,7 @@
             "summary": "List a change's committed findings at their latest version: round, seq, severity, disposition, reviewer and summary"
           },
           {
-            "effect": "write",
+            "effect": "destructive",
             "on": "collection",
             "operation": "findings.settle",
             "summary": "Settle committed findings whose change or review is gone: the bare run lists each one with its missing source and a digest; --commit records one finding_settlement per finding, all or none. No finding record changes"
@@ -56972,7 +56921,7 @@
             "summary": "Lock every well-formed workflow and scale version not yet locked: append its digest to .canon/workflows.lock, never rewriting a line"
           },
           {
-            "effect": "write",
+            "effect": "destructive",
             "on": "collection",
             "operation": "workflows.retire",
             "summary": "Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted"
@@ -58044,17 +57993,12 @@
           {
             "code": "FINDING_CONFLICT",
             "fix": "Read the reason: commit the staged finding and close it; for an ambiguous id record one of the findings again under the next free seq and remove its old record; for `findings settle`, fix what the reason names and preview again.",
-            "meaning": "`findings close` cannot move the finding its id names: the finding is still staged and cannot be closed until committed (reason `STAGED`), or the id names two or more different findings (reason `AMBIGUOUS`); or `findings settle` wrote nothing: a named source still exists (`SOURCE_PRESENT`), the sources cannot be read (`SOURCES_UNREADABLE`), or the list changed since the preview (`PLAN_STALE`)",
+            "meaning": "`findings close` cannot move the finding its id names: the finding is still staged and cannot be closed until committed (reason `STAGED`), or the id names two or more different findings (reason `AMBIGUOUS`); or `findings settle` wrote nothing: a named source still exists (`SOURCE_PRESENT`) or the sources cannot be read (`SOURCES_UNREADABLE`)",
             "reasons": [
               {
                 "fix": "Record one of the findings again under the next free seq (`canon findings create`, the message names the seq) and remove its old record file, then close the other.",
                 "meaning": "the id `<change>_<round>_<seq>` names two or more different findings (two reviewers recorded one id in separate checkouts), so a close of it would move one of them, not necessarily the one meant",
                 "reason": "AMBIGUOUS"
-              },
-              {
-                "fix": "Run `canon findings settle` again without --commit, read the list, then commit the digest it prints.",
-                "meaning": "`findings settle --commit` computed another list of findings and missing sources than the one its `--plan-digest` was printed for; nothing was written",
-                "reason": "PLAN_STALE"
               },
               {
                 "fix": "Fix or remove what the message names, then run the command again.",
@@ -59962,13 +59906,8 @@
           {
             "code": "WORKFLOW_RETIRE_CONFLICT",
             "fix": "Read the reason and the message, which names the change.",
-            "meaning": "`workflows retire` wrote nothing for any change: the successor is not a higher version of the same workflow, a change does not follow the version or has retired it, a scale level, a trigger or the brief still asks for it, or the list changed since the preview; or a record names a version its change retired; `reason` says which",
+            "meaning": "`workflows retire` wrote nothing for any change: the successor is not a higher version of the same workflow, a change does not follow the version or has retired it, a scale level, a trigger or the brief still asks for it; or a record names a version its change retired; `reason` says which",
             "reasons": [
-              {
-                "fix": "Run `canon workflows retire` again without --commit, read the list, then commit the digest it prints.",
-                "meaning": "`workflows retire --commit` computed another list of changes and open steps than the one its `--plan-digest` was printed for; nothing was written",
-                "reason": "PLAN_STALE"
-              },
               {
                 "fix": "Record it under the version the change follows now (`canon workflows status <change>` shows it).",
                 "meaning": "`workflows done`, `skip` or `verify`, or a tag of evidence, a review or a finding, names a version the change retired; nothing was written",
@@ -60533,7 +60472,7 @@
     "version": "0.62.3"
   },
   "contract": "atip/2",
-  "contractVersion": "2.0",
+  "contractVersion": "2.1",
   "envVars": [
     {
       "about": "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`",

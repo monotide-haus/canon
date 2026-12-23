@@ -475,7 +475,7 @@ fn check_declaration(contract: &str, fixture: &str, ci: &str) -> Result<(), &'st
 #[test]
 fn atip_claim20_19_the_declaration_fixture_and_ci_agree() {
     use canon_cli::json_out::{CONTRACT, DECLARED_MINOR};
-    assert_eq!(DECLARED_MINOR, "2.0");
+    assert_eq!(DECLARED_MINOR, "2.1");
     assert_eq!(canon_cli::spec::LEVEL, atip::doc::Level::L2);
     assert_eq!(check_declaration(CONTRACT, FIXTURE, CI), Ok(()));
     let checker: Value =

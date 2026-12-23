@@ -124,7 +124,7 @@ pub const META: &[CommandMeta] = &[
     row("findings create", Write, &[R]),
     row("findings close", Write, &[R]),
     row("findings list", Read, EVERYONE),
-    row("findings settle", Write, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
+    row("findings settle", Destructive, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
     row("workflows check", Read, EVERYONE),
     row("workflows lock", Write, &[P, O]),
     row("workflows show", Read, EVERYONE),
@@ -134,7 +134,7 @@ pub const META: &[CommandMeta] = &[
     row("workflows judge", Write, &[P, O]),
     row("workflows verify", Write, &[R, O]),
     row("workflows waive", Write, &[R, O]),
-    row("workflows retire", Write, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
+    row("workflows retire", Destructive, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
     row("roadmap check", Read, EVERYONE),
     row("format", Read, EVERYONE),
     row("gate check", Read, EVERYONE),
@@ -270,7 +270,7 @@ impl schemars::JsonSchema for SchemaReport {
 
 impl crate::json_out::Report for SchemaReport {
     /// A schema answer's `meta.schemaVersion` is the contract's version: the catalog is the contract's document, not a report of canon's.
-    const SCHEMA_VERSION: &'static str = atip::CONTRACT_VERSION;
+    const SCHEMA_VERSION: &'static str = crate::json_out::DECLARED_MINOR;
 }
 
 /// The stable error codes `path` can emit, sorted: its row of the table (derived from the sources and kept in step by

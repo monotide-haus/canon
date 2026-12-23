@@ -23,6 +23,8 @@
 //!   CHANGELOG of 0.35.
 //!
 //! A preview leads `meta.next` with the step that commits its plan (ATIP-0041 1.1); a listing's next page follows it.
+//! It also notes the plan for the session ([`crate::plan_memory`]), and where the note holds it that step names no digest:
+//! `--commit` alone carries out the plan the session was last shown (ATIP-0041 1.6).
 //!
 //! A handler builds its `Vec<Effect>` and its [`Reads`], wraps them in [`Plan::new`], asks [`Plan::gate`] whether to act, does the
 //! work, and finishes with [`Plan::committed`] in the report.
@@ -41,6 +43,7 @@ use crate::cli::SafetyArgs;
 use crate::cli_error::CliError;
 use crate::json_out::Report;
 use crate::next::After;
+use crate::plan_memory::Note;
 use crate::role::Role;
 use crate::status::{NextStep, StepActor};
 
@@ -99,12 +102,24 @@ const DECISION_ARGUMENTS: [&str; 8] = [
 ];
 
 impl SafetyArgs {
-    /// The mode the flags select (`atip::input::read` refused one of the two without the other).
+    /// The mode the flags select (`atip::input::read` refused a digest without `commit`). A commit that names no digest has
+    /// an empty one: [`Plan::recall`] looks up the plan this session was shown.
     pub fn mode(&self) -> Mode {
-        match (self.commit, &self.plan_digest) {
-            (true, Some(digest)) => Mode::Commit(digest.clone()),
-            _ => Mode::Preview,
+        if self.commit {
+            Mode::Commit(self.plan_digest.clone().unwrap_or_default())
+        } else {
+            Mode::Preview
         }
+    }
+}
+
+/// The arguments of `operation` that say who decides a previewed write and why: the preview is read before they are given,
+/// so they act on a commit and are not part of the plan.
+pub(crate) fn words_of(operation: &str) -> &'static [&'static str] {
+    match operation {
+        "migrate" => &RELAY_ARGUMENTS,
+        "workflows.retire" | "findings.settle" => &DECISION_ARGUMENTS,
+        _ => &[],
     }
 }
 
@@ -290,18 +305,125 @@ pub fn preview_command(leaf: &str) -> String {
     crate::next::command_line(&contract::preview_step(&operation, &arguments))
 }
 
+/// Notes `digest` as the plan this session was shown for this request, and says whether the note holds it. A further page
+/// of a plan changes nothing.
+pub(crate) fn remember(digest: &str) -> bool {
+    let Some(note) = Note::of_call() else {
+        return false;
+    };
+    if !crate::call::get().is_some_and(|call| call.arguments.contains_key("cursor")) {
+        note.write(digest);
+    }
+    note.read().as_deref() == Some(digest)
+}
+
+/// [`Plan::recall`] for the leaf `leaf`, whose plan has the digest `current`.
+pub(crate) fn recall_for(leaf: &str, mode: &Mode, current: &str) -> Result<Mode, CliError> {
+    let (operation, arguments) = call_of(leaf);
+    let arguments = step_arguments(&operation, arguments);
+    recall(mode, current, &operation, &arguments)
+}
+
+fn recall(
+    mode: &Mode,
+    current: &str,
+    operation: &str,
+    arguments: &Map<String, Value>,
+) -> Result<Mode, CliError> {
+    if !matches!(mode, Mode::Commit(given) if given.is_empty()) {
+        return Ok(mode.clone());
+    }
+    let note = Note::of_call();
+    let shown = note
+        .as_ref()
+        .and_then(|note| note.read().map(|noted| (note, noted)));
+    if let Some((note, noted)) = shown {
+        let noted = Mode::Commit(noted);
+        contract::gate(&noted, current, operation, arguments)
+            .map_err(|stale| refuse_stale(stale).field("/commit"))?;
+        if note.take() {
+            return Ok(noted);
+        }
+    }
+    Err(nothing_shown(note.as_ref(), operation, arguments))
+}
+
+/// Refuses a commit that names no digest where this session was shown no plan of the request at all, before a command that
+/// reads the words of a decision asks for them. Where only words added at the commit differ from a preview, the command
+/// goes on to [`Plan::gate`], which gives the finished call.
+pub(crate) fn refuse_unshown(leaf: &str, mode: &Mode) -> Result<(), CliError> {
+    if !matches!(mode, Mode::Commit(given) if given.is_empty()) {
+        return Ok(());
+    }
+    let note = Note::of_call();
+    if note
+        .as_ref()
+        .is_some_and(|note| note.read().is_some() || note.shown_with_fewer_words().is_some())
+    {
+        return Ok(());
+    }
+    let (operation, arguments) = call_of(leaf);
+    Err(nothing_shown(note.as_ref(), &operation, &arguments))
+}
+
+/// The digest a decision's refusals name in the calls they print: `given`, or, for a commit that names none, the one this
+/// session was shown.
+pub(crate) fn digest_named(given: &str) -> String {
+    if !given.is_empty() {
+        return given.to_string();
+    }
+    Note::of_call()
+        .and_then(|note| note.read().or_else(|| note.shown_with_fewer_words()))
+        .unwrap_or_else(|| "<PLAN_DIGEST>".to_string())
+}
+
+/// `PLAN_STALE`, its preview step leading `meta.next`.
+fn refuse_stale(stale: contract::Failure) -> CliError {
+    for step in &stale.next {
+        crate::json_out::prepend_next(Plan::next_of(step, "the plan changed or the digest is not this command's; plan it again, review it, then commit it"));
+    }
+    stale.error
+}
+
+/// The refusal of a commit that names no digest where this session was shown no plan of the request.
+fn nothing_shown(note: Option<&Note>, operation: &str, arguments: &Map<String, Value>) -> CliError {
+    let error = crate::cli_error::refused(
+        "INPUT_INVALID",
+        "commit needs planDigest: this session was shown no plan of this request",
+    )
+    .reason("CONSTRAINT")
+    .field("/planDigest");
+    if let Some(digest) = note.and_then(Note::shown_with_fewer_words) {
+        let finished = Step::new(operation, arguments.clone())
+            .with("commit", true)
+            .with("planDigest", digest);
+        crate::json_out::prepend_next(Plan::next_of(&finished, "the preview did not hold the words this commit adds: this is the finished call, with the digest the preview showed"));
+        return error.hint(
+            atip::Hint::from(finished).with_text("a preview given the same words needs no digest"),
+        );
+    }
+    let preview = contract::preview_step(operation, arguments);
+    crate::json_out::prepend_next(Plan::next_of(
+        &preview,
+        "preview the plan; the commit then needs no digest",
+    ));
+    let text = if crate::plan_memory::party().is_some() {
+        "preview first, then commit"
+    } else {
+        "no session is named (CANON_SESSION), so nothing is remembered: preview, then commit with the --plan-digest it prints"
+    };
+    error.hint(atip::Hint::from(preview).with_text(text))
+}
+
 /// The arguments of the request as the object `inputs.arguments` is: the arguments that make the plan.
 fn arguments_of(operation: &str, arguments: &Map<String, Value>) -> Map<String, Value> {
+    let words = words_of(operation);
     arguments
         .iter()
         .filter(|(name, _)| {
             !atip::step::is_control(name) && !matches!(name.as_str(), "repo" | "as")
         })
-        .filter(|(name, _)| !(operation == "migrate" && RELAY_ARGUMENTS.contains(&name.as_str())))
-        .filter(|(name, _)| {
-            !(matches!(operation, "workflows.retire" | "findings.settle")
-                && DECISION_ARGUMENTS.contains(&name.as_str()))
-        })
+        .filter(|(name, _)| !words.contains(&name.as_str()))
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect()
 }
@@ -385,6 +507,30 @@ impl Plan {
         }
     }
 
+    /// The mode that commits: `mode` itself, or, for a commit that names no digest, the commit of the plan this session was
+    /// last shown for this request (ATIP-0041 1.6), whose note it uses up.
+    ///
+    /// # Errors
+    /// `INPUT_INVALID` at `/planDigest` where no note holds a plan of this request; `PLAN_STALE` at `/commit` where the
+    /// noted plan is not this one.
+    pub fn recall(&self, mode: &Mode) -> Result<Mode, CliError> {
+        recall(mode, self.digest(), &self.operation, &self.arguments)
+    }
+
+    /// Notes this plan as shown to this session ([`remember`]).
+    pub fn remember(&self) -> bool {
+        remember(self.digest())
+    }
+
+    /// The commit step printed after a preview, which notes the plan: without the digest where the note holds it.
+    fn printed_commit_step(&self) -> Step {
+        let mut step = self.commit_step();
+        if self.remember() {
+            step.arguments.remove("planDigest");
+        }
+        step
+    }
+
     /// Whether the run acts: `Ok(false)` for a preview, `Ok(true)` when `mode` commits this very plan, `PLAN_STALE` (exit 2,
     /// nothing written) when it commits another, with the preview step leading `meta.next` and as the hint.
     ///
@@ -392,12 +538,15 @@ impl Plan {
     /// nothing changes the plan between this check and the effects. A debug build pauses here for the milliseconds of
     /// `CANON_TEST_PAUSE_AFTER_GATE_MS`: the tests' way to keep a commit inside that window while another writer tries to enter it.
     pub fn gate(&self, mode: &Mode) -> Result<bool, CliError> {
-        let commit = contract::gate(mode, self.digest(), &self.operation, &self.arguments).map_err(|stale| {
-            for step in &stale.next {
-                crate::json_out::prepend_next(Self::next_of(step, "the plan changed or the digest is not this command's; plan it again, review it, then commit the digest it prints"));
+        let mode = self.recall(mode)?;
+        let commit = contract::gate(&mode, self.digest(), &self.operation, &self.arguments)
+            .map_err(refuse_stale)?;
+        if commit {
+            // the note of this plan is used up as its work begins
+            if let Some(note) = Note::of_call() {
+                note.take();
             }
-            stale.error
-        })?;
+        }
         #[cfg(debug_assertions)]
         if commit {
             if let Some(millis) = std::env::var("CANON_TEST_PAUSE_AFTER_GATE_MS")
@@ -412,7 +561,7 @@ impl Plan {
 
     /// The step after a preview: the step that commits this plan.
     pub fn next_step(&self, why: &str) -> After {
-        After::fixed(vec![Self::next_of(&self.commit_step(), why)])
+        After::fixed(vec![Self::next_of(&self.printed_commit_step(), why)])
     }
 
     /// The commit as a person types it.
@@ -443,7 +592,7 @@ impl Plan {
         format!(
             "planDigest {}; nothing written. To act: {}",
             self.digest(),
-            self.commit_command()
+            crate::next::command_line(&self.printed_commit_step())
         )
     }
 
@@ -458,8 +607,8 @@ impl Plan {
             }
         }
     }
-    /// [`Plan::finish_preview`] for a previewed write a person decides (0.62): the step after it is the person's, the commit
-    /// with `words` (`--rationale`, `--reason`) and `--approver`.
+    /// [`Plan::finish_preview`] for a previewed write a person decides (0.62): the step after it commits the plan, with
+    /// `words` (`--rationale`, `--reason`) and `--approver`, which the person gives.
     pub fn finish_decision_preview<R: Report>(
         &self,
         command: &str,
@@ -467,17 +616,25 @@ impl Plan {
         json: bool,
         report: &R,
     ) {
-        let step = format!(
-            "{} {words} \"<why>\" --approver \"<their name>\"",
-            self.commit_command()
-        );
+        let commit = self.printed_commit_step();
+        let held = |name: &str| self.arguments.contains_key(name);
+        // a commit that adds words is another request than this preview, so the call a person types then names the digest
+        let step = if held(words.trim_start_matches('-')) && (held("approver") || held("delegated"))
+        {
+            crate::next::command_line(&commit)
+        } else {
+            format!(
+                "{} {words} \"<why>\" --approver \"<their name>\"",
+                self.commit_command()
+            )
+        };
         if json {
             crate::json_out::data_with_next(
                 command,
                 report,
                 &After::fixed(vec![NextStep {
-                    command: step,
-                    why: "a person reads the list and decides; a role the policy delegates to passes --delegated and --actor <its id> instead of --approver".to_string(),
+                    command: crate::next::command_line(&commit),
+                    why: format!("a person reads the list and decides, then commits it with {words} and --approver (a preview given the same words needs no digest); a role the policy delegates to passes --delegated and --actor <its id> instead of --approver"),
                     actor: StepActor::Human,
                     role: None,
                 }]),
@@ -510,6 +667,7 @@ impl Plan {
         json: bool,
         report: &R,
     ) {
+        self.remember();
         if json {
             crate::json_out::data_with_next(
                 command,

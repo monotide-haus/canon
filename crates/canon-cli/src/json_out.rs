@@ -68,9 +68,9 @@ pub const TOOL: &str = "canon";
 /// `meta.contract`: the contract the output follows.
 pub const CONTRACT: &str = atip::CONTRACT;
 
-/// `meta.contractVersion`: the version of the contract canon declares on every envelope (ATIP-0004 2.4): the one the
-/// `atip` crate speaks.
-pub const DECLARED_MINOR: &str = atip::CONTRACT_VERSION;
+/// `meta.contractVersion`: the version of the contract canon declares on every envelope (ATIP-0004 2.4): the minor that
+/// holds `planMemory`, which its plan commands declare (ATIP-0041 1.6).
+pub const DECLARED_MINOR: &str = "2.1";
 
 /// One entry of `meta.warnings`: a condition that makes the result weaker than
 /// it looks. The code is registered in the warning registry ([`crate::cli_error::all_warnings`]),
@@ -543,6 +543,7 @@ fn build_meta(
         next.insert(usize::from(behind_commit), step);
     }
     let mut meta = Meta::new(TOOL, env!("CARGO_PKG_VERSION"), schema_version);
+    meta.contract_version = DECLARED_MINOR;
     meta.operation = operation_of(command);
     meta.output = output;
     let context = context_map();

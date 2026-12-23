@@ -688,7 +688,10 @@ fn op_of(root: &mut Command, relaxed: &mut Command, path: &str, stage: Stage) ->
     let mut op = match meta.effect {
         Effect::Read => Op::read(),
         Effect::Write => Op::write(idempotency()?),
-        Effect::Destructive => Op::destructive(idempotency()?),
+        // every plan command remembers the plan it showed (ATIP-0041 1.6)
+        Effect::Destructive => {
+            Op::destructive(idempotency()?).remembers(crate::plan_memory::DIRECTORY)
+        }
     };
     // a records write is one commit pushed to the server in remote mode (0.51): its note says so
     let pushes = (crate::remote::class_of(path) == Some(crate::remote::Class::Record))
