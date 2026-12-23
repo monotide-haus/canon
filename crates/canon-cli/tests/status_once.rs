@@ -229,7 +229,12 @@ fn the_next_status_judges_the_brief_as_it_is_then() {
     assert_eq!(says("cart-share"), "approved");
     let path = brief_path(r, "cart-share");
     let text = std::fs::read_to_string(&path).unwrap();
-    std::fs::write(&path, text.replace("sees the saved cart", "sees no cart")).unwrap();
+    // Out of scope is what a person's approval is asked again for (0.62.2).
+    std::fs::write(
+        &path,
+        text.replace("Social sign-in.", "Social sign-in and SSO."),
+    )
+    .unwrap();
     assert_eq!(says("cart-share"), "changed");
     std::fs::write(&path, text).unwrap();
     assert_eq!(says("cart-share"), "approved");

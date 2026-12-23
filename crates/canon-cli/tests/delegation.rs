@@ -2648,9 +2648,8 @@ fn brief_contract_59_a_reviewed_brief_that_names_code_is_approved_with_a_warning
         ("b", approve_as_person(r, "b")),
         (
             "c",
-            run(
-                r,
-                &[
+            hermetic::canon()
+                .args([
                     "briefs",
                     "approve",
                     "c",
@@ -2667,8 +2666,12 @@ fn brief_contract_59_a_reviewed_brief_that_names_code_is_approved_with_a_warning
                     "--digest",
                     &shown,
                     "--json",
-                ],
-            ),
+                ])
+                .current_dir(r)
+                .env("CANON_ROLE", "orchestrator")
+                .env_remove("CANON_ACTOR")
+                .output()
+                .expect("spawn canon binary"),
         ),
     ];
     for (change, out) in outs {
@@ -2737,8 +2740,12 @@ fn brief_contract_61_a_reviewed_text_that_cannot_be_recovered_blocks() {
 fn brief_contract_62_a_review_by_an_author_lets_nothing_by() {
     let dir = repo_with(Some(ENTRY));
     let r = dir.path();
-    put(r, "a", &citing());
-    seed_0_61_review(r, "a", &citing());
+    // `briefs attribute` appends nothing while another author's record stands: the reviewer writes an earlier version.
+    std::fs::write(
+        brief_path(r, "a"),
+        brief().replace("Social sign-in.", "Social sign-in and SSO."),
+    )
+    .unwrap();
     ok(
         r,
         &[
@@ -2751,6 +2758,8 @@ fn brief_contract_62_a_review_by_an_author_lets_nothing_by() {
             "s-rev-1",
         ],
     );
+    put(r, "a", &citing());
+    seed_0_61_review(r, "a", &citing());
     assert!(blocked(r, "a").contains("prose.code-citation"));
 }
 

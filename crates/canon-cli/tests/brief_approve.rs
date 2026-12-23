@@ -544,8 +544,8 @@ fn assert_status_carried(repo: &Path, sections: &[&str]) {
     );
 }
 
-/// What the evidence records of `repo` say they went past.
-fn carried_notes(repo: &Path) -> Vec<Value> {
+/// The evidence records of `repo`.
+fn evidence_records(repo: &Path) -> Vec<Value> {
     fn walk(dir: &Path, out: &mut Vec<Value>) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -556,20 +556,21 @@ fn carried_notes(repo: &Path) -> Vec<Value> {
             let record = std::fs::read(&path)
                 .ok()
                 .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
-            if let Some(record) = record.filter(|record| record["kind"] == "evidence") {
-                out.extend(
-                    record["approval_carried"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .cloned(),
-                );
-            }
+            out.extend(record.filter(|record| record["kind"] == "evidence"));
         }
     }
     let mut out = Vec::new();
     walk(&repo.join(".canon"), &mut out);
     out
+}
+
+/// What the evidence records of `repo` say they went past.
+fn carried_notes(repo: &Path) -> Vec<Value> {
+    evidence_records(repo)
+        .iter()
+        .flat_map(|record| record["approval_carried"].as_array().into_iter().flatten())
+        .cloned()
+        .collect()
 }
 
 /// The digest `canon briefs get --body` prints: its last line.
@@ -1229,14 +1230,15 @@ fn repo_approved_on_a_branch() -> (TempDir, String) {
 }
 
 /// A batch runs its items in one process (#374), and each asks the history as it is then: a branch that goes between two
-/// items takes the text only it holds with it.
+/// items takes the text only it holds with it, and the second item's record says so (the approval holds, 0.62.2).
 #[cfg(unix)]
 #[test]
 fn an_item_of_a_batch_asks_the_history_as_it_is_then() {
     let (dir, _) = repo_approved_on_a_branch();
     let repo = dir.path();
     let notes = TempDir::new().unwrap();
-    let item = |reference: &str| json!({"task": "add-login#1", "class": "test-run", "ref": reference, "role": "implementer", "actor": "impl"});
+    // The actor tells the records of the two items apart.
+    let item = |actor: &str| json!({"task": "add-login#1", "class": "test-run", "ref": actor, "role": "implementer", "actor": actor});
     let out = hermetic::canon()
         .args(["evidence", "add", "--json", "--input"])
         .arg(json!([item("first"), item("second")]).to_string())
@@ -1249,16 +1251,24 @@ fn an_item_of_a_batch_asks_the_history_as_it_is_then() {
         .output()
         .expect("spawn canon binary");
     let body = json_of(&out);
-    assert_eq!(out.status.code(), Some(1), "{body}");
+    assert_eq!(out.status.code(), Some(0), "{body}");
     let items = &body["data"]["items"];
     assert_eq!(items[0]["status"], "written", "{body}");
-    assert_eq!(items[1]["status"], "failed", "{body}");
-    assert!(
-        items[1]["error"]["message"]
-            .as_str()
-            .is_some_and(|why| why.contains("cannot be recovered")),
-        "{body}"
-    );
+    assert_eq!(items[1]["status"], "written", "{body}");
+    let carried: Vec<Value> = evidence_records(repo)
+        .into_iter()
+        .filter(|record| record["approval_carried"].is_array())
+        .collect();
+    assert!(!carried.is_empty(), "{body}");
+    for record in carried {
+        assert_eq!(record["actor"]["agent_id"], "second", "{record}");
+        assert!(
+            record["approval_carried"][0]["reason"]
+                .as_str()
+                .is_some_and(|why| why.contains("cannot be recovered")),
+            "{record}"
+        );
+    }
 }
 
 /// #401: `canon status` searched the whole history once for each brief edited after its approval of 0.61.
@@ -1361,28 +1371,30 @@ fn a_replace_ref_or_a_graft_added_or_removed_searches_the_history_again() {
     let base = rev("HEAD");
     assert_ne!(tip, approved);
     let watch = Watch::new();
-    let status = |searches: usize| {
+    // Whether the command could not find the approved text; the approval holds either way (0.62.2).
+    let lost = |searches: usize| {
         let (brief, searched) = watch.brief(repo);
         assert_eq!(searched, searches, "{brief}");
-        brief["status"].clone()
+        assert_eq!(brief["status"], "approved", "{brief}");
+        brief["unrecoverable"].is_string()
     };
 
     // The tip of `draft` is given `main` as its parent: no ref reaches the approved text.
     git(repo, &["replace", "--graft", &tip, &base]);
-    assert_ne!(status(1), "approved");
+    assert!(lost(1));
     git(repo, &["replace", "-d", &tip]);
-    assert_eq!(status(1), "approved");
+    assert!(!lost(1));
 
     // Nothing changed: no search, and of the refs only the listing of the tips.
-    assert_eq!(status(0), "approved");
+    assert!(!lost(0));
     assert_eq!((watch.noted("walks"), watch.noted("refs")), (0, 1));
 
     let grafts = repo.join(".git/info/grafts");
     std::fs::create_dir_all(grafts.parent().unwrap()).unwrap();
     std::fs::write(&grafts, format!("{tip} {base}\n")).unwrap();
-    assert_ne!(status(1), "approved");
+    assert!(lost(1));
     std::fs::remove_file(&grafts).unwrap();
-    assert_eq!(status(1), "approved");
+    assert!(!lost(1));
 }
 
 #[cfg(unix)]
