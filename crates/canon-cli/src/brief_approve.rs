@@ -724,7 +724,7 @@ fn verify_shown(
         ))
     })?;
     let now = crate::brief_bind::bind(repo, &text)?.0;
-    if crate::shown::named(repo, change.as_str(), path, digest, &now)? == now {
+    if crate::shown::named(repo, change.as_str(), path, digest, &now)?.eq_ignore_ascii_case(&now) {
         return Ok(());
     }
     let message = if delegated {
