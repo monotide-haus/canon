@@ -14,6 +14,8 @@
 //!   privateKeyFile: /etc/canon/github/private-key.pem
 //!   webhookSecretFile: /etc/canon/github/webhook-secret
 //!   webhookPath: /webhooks/github   # the default
+//!   apiUrl: https://api.github.com  # the default; GitHub Enterprise has its own
+//!   gitUrl: https://github.com      # the default
 //! mirror:                          # with an owner on `mirror`
 //!   url: https://git.example.com
 //!   usernameFile: /etc/canon/mirror/username
@@ -26,13 +28,14 @@
 //!   jwksUrl: https://id.example.com/jwks.json   # default: found from the issuer's discovery document
 //! approversFile: /etc/canon/approvers           # who may approve: `name=sub`, comma or newline separated
 //! githubActions: true              # accept GitHub Actions' identity token for the job's own repository
+//! githubActionsIssuer: https://token.actions.githubusercontent.com   # the default; GitHub Enterprise has its own
 //! ```
 
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::{identity, oidc};
+use crate::identity;
 
 /// Why the settings file cannot be used.
 #[derive(Debug, thiserror::Error)]
@@ -80,10 +83,24 @@ pub struct GithubApp {
     pub webhook_secret_file: PathBuf,
     #[serde(default = "webhook_path")]
     pub webhook_path: String,
+    /// The REST API of the GitHub the app is installed on, without a trailing `/`.
+    #[serde(default = "api_url")]
+    pub api_url: String,
+    /// Where its repositories are fetched from, without a trailing `/`.
+    #[serde(default = "git_url")]
+    pub git_url: String,
 }
 
 fn webhook_path() -> String {
     "/webhooks/github".to_string()
+}
+
+fn api_url() -> String {
+    "https://api.github.com".to_string()
+}
+
+fn git_url() -> String {
+    "https://github.com".to_string()
 }
 
 /// The git mirror code is fetched from.
@@ -145,6 +162,8 @@ struct Written {
     approvers_file: Option<PathBuf>,
     #[serde(default)]
     github_actions: bool,
+    #[serde(default)]
+    github_actions_issuer: Option<String>,
 }
 
 /// The server's settings, resolved.
@@ -164,11 +183,15 @@ pub struct Config {
     pub sign_on: Option<SignOn>,
     /// Who may approve on the web; empty without a sign-on.
     pub approvers: Vec<Approver>,
-    pub github_actions: bool,
+    /// The issuer whose CI identity tokens are taken; `None`: none are.
+    pub github_actions: Option<String>,
 }
 
 /// Where the image puts the web pages.
 const WEB: &str = "/usr/share/canon/web";
+
+/// GitHub Actions' issuer.
+const GITHUB_ACTIONS: &str = "https://token.actions.githubusercontent.com";
 
 /// Whether `name` is an owner or repository name as GitHub allows it.
 pub(crate) fn is_name(name: &str) -> bool {
@@ -233,7 +256,10 @@ fn approvers(text: &str) -> Result<Vec<Approver>, String> {
 }
 
 /// The first key of the sign-on settings that is wrong, and what is wrong with it.
-fn check_sign_on(sign_on: &SignOn) -> Result<(), (&'static str, &'static str)> {
+fn check_sign_on(
+    sign_on: &SignOn,
+    actions_issuer: &str,
+) -> Result<(), (&'static str, &'static str)> {
     if !is_header_name(&sign_on.header) {
         return Err(("signOn.header", "is not a header name"));
     }
@@ -248,7 +274,7 @@ fn check_sign_on(sign_on: &SignOn) -> Result<(), (&'static str, &'static str)> {
         return Err(("signOn.issuer", "is empty"));
     }
     // a token of GitHub Actions must never pass for a person's, nor a person's for a job's
-    if sign_on.issuer.trim_end_matches('/') == oidc::issuer() {
+    if sign_on.issuer.trim_end_matches('/') == actions_issuer {
         return Err(("signOn.issuer", "is GitHub Actions' issuer"));
     }
     if sign_on.audience.trim().is_empty() {
@@ -332,7 +358,25 @@ impl Config {
                 CodeSource::GithubApp | CodeSource::Mirror => {}
             }
         }
-        if let Some(app) = &file.github_app {
+        let mut actions_issuer = file
+            .github_actions_issuer
+            .unwrap_or_else(|| GITHUB_ACTIONS.to_string());
+        let mut github_app = file.github_app;
+        let mut addresses = vec![("githubActionsIssuer", &mut actions_issuer)];
+        if let Some(app) = &mut github_app {
+            addresses.push(("githubApp.apiUrl", &mut app.api_url));
+            addresses.push(("githubApp.gitUrl", &mut app.git_url));
+        }
+        for (field, address) in addresses {
+            if !is_http_url(address) || address.contains(['?', '#']) {
+                return Err(invalid(
+                    field,
+                    "is not an http(s) URL without user information or query",
+                ));
+            }
+            address.truncate(address.trim_end_matches('/').len());
+        }
+        if let Some(app) = &github_app {
             let path = app.webhook_path.as_str();
             // the front would hand the pages, the operations or the health answer to the webhook
             if !path.starts_with('/')
@@ -360,7 +404,8 @@ impl Config {
             (None, Some(_)) => return Err(invalid("approversFile", "needs `signOn`")),
             (Some(_), None) => return Err(invalid("approversFile", "is missing")),
             (Some(sign_on), Some(file)) => {
-                check_sign_on(sign_on).map_err(|(field, problem)| invalid(field, problem))?;
+                check_sign_on(sign_on, &actions_issuer)
+                    .map_err(|(field, problem)| invalid(field, problem))?;
                 let text = std::fs::read_to_string(file).map_err(|source| ConfigError::Read {
                     path: file.display().to_string(),
                     source,
@@ -377,11 +422,11 @@ impl Config {
             web: file.web.unwrap_or_else(|| PathBuf::from(WEB)),
             backup: file.backup.map(|backup| backup.dir),
             owners,
-            github_app: file.github_app,
+            github_app,
             mirror: file.mirror,
             sign_on: file.sign_on,
             approvers,
-            github_actions: file.github_actions,
+            github_actions: file.github_actions.then_some(actions_issuer),
         })
     }
 
