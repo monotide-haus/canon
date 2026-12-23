@@ -101,7 +101,7 @@
       ]
     },
     "remote": {
-      "description": "The canon server of `storage.mode: remote` (0.51); only with that mode.",
+      "description": "The repository of a canon server that commands run in this folder work on (0.63).",
       "anyOf": [
         {
           "$ref": "#/$defs/RemoteSection"
@@ -549,24 +549,13 @@
       ]
     },
     "RemoteSection": {
-      "description": "`remote:`. Parsed by hand with `storage:`; this is its shape.",
+      "description": "`remote:` (0.63): a pointer and nothing else; the settings live on the server. Parsed by the client by hand; this is its shape.",
       "type": "object",
       "properties": {
-        "git": {
-          "description": "The git host of the records repository, an http(s) URL.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*https?://[^/\\s]"
-        },
-        "product": {
-          "description": "The product repository, `<host>/<owner>/<name>`.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*[^/\\s]+/[^/\\s]+/[^/\\s]+\\s*$"
+        "repository": {
+          "description": "The repository on that server, `<owner>/<name>`.",
+          "type": "string",
+          "pattern": "^\\s*[A-Za-z0-9_-][A-Za-z0-9._-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*\\s*$"
         },
         "url": {
           "description": "The canon server, an http(s) URL.",
@@ -576,7 +565,8 @@
       },
       "additionalProperties": false,
       "required": [
-        "url"
+        "url",
+        "repository"
       ]
     },
     "RequireRefsSection": {
@@ -746,8 +736,7 @@
       "description": "`storage.mode`.",
       "type": "string",
       "enum": [
-        "local",
-        "remote"
+        "local"
       ]
     },
     "StorageSection": {

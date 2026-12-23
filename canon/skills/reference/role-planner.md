@@ -21,19 +21,19 @@ in your ids. Use only the arguments on a line; never guess one. Ask `canon schem
 <operation> --json` only for an operation this block does not list, or after an `INPUT_INVALID` refusal.
 
 <!-- canon:generated commands-planner begin -->
-Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `remote login`, `remote logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
+Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `login`, `logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
 A `usage:` line shows the syntax and is not itself a command to run (the runnable example under it is): `<X>` is a value, `[x]` optional, `a | b` a choice, `(a | b)` exactly one is required, `[--x <V>]*` may repeat, `<X>+` is one or more, `[--a --b <V>]` go together. An argument that is not on the line does not exist: it is refused (`INPUT_INVALID`, reason `UNKNOWN_ARGUMENT`).
 
 ```text
 # Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers
-usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST>]* [--session <SESSION_ID>] [--idempotency-key <KEY>] [--branch <REF>]
+usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST>]* [--session <SESSION_ID>] [--idempotency-key <KEY>]
 ```
 ```bash
 canon briefs approve add-search --approver alice --note "approved as written" --json
 ```
 ```text
 # Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors
-usage: canon briefs attribute <ID> --actor <ACTOR_ID> [--session <SESSION_ID>] [--branch <REF>]
+usage: canon briefs attribute <ID> --actor <ACTOR_ID> [--session <SESSION_ID>]
 ```
 ```bash
 canon briefs attribute add-login --actor planner-1 --session 0f3a9c --json
@@ -47,17 +47,52 @@ canon briefs check add-login --json
 ```
 ```text
 # Show where the change stands and the next one to three steps; never edits
-usage: canon briefs get <ID> [--body] [--branch <REF>]
+usage: canon briefs get <ID> [--body]
 ```
 ```bash
 canon briefs get add-login --json
 ```
 ```text
+# List every change's brief: waiting, approved or edited since its approval, and its open findings
+usage: canon briefs list [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon briefs list --json
+```
+```text
 # Write .canon/changes/<slug>/brief.md, import it, and adopt it into a subject
-usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> [--change-kind <feature|chore>] [--session <SESSION_ID>] [--branch <REF>]
+usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> [--change-kind <feature|chore>] [--session <SESSION_ID>]
 ```
 ```bash
 canon changes create --id add-search --subject demo --title "Add search" --actor planner-1 --session 0f3a9c --json
+```
+```text
+# Read a whole change
+usage: canon changes get <ID> [--rev <REV>]
+```
+```bash
+canon changes get add-login --json
+```
+```text
+# Put a pull request, branch or commit URL on a change; adding it again updates it
+usage: canon changes link <ID> --url <URL> --actor <ACTOR_ID> [--session <SESSION_ID>]
+```
+```bash
+canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json
+```
+```text
+# Read changes whole: every one, or those linked to a pull request
+usage: canon changes list [--pull-request <PULL_REQUEST>] [--rev <REV>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon changes list --json
+```
+```text
+# Take a link off a change
+usage: canon changes unlink <ID> --url <URL> --actor <ACTOR_ID> [--session <SESSION_ID>]
+```
+```bash
+canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json
 ```
 ```text
 # Write the shell completion script for canon (bash, zsh or fish)
@@ -82,10 +117,31 @@ canon divergences list --as-of 2030-01-01 --json
 ```
 ```text
 # Create a fresh .feature file for a new area.surface
-usage: canon features create --id <ID> --title <TEXT> [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--project <PROJECT_ID>] [--branch <REF>]
+usage: canon features create --id <ID> --title <TEXT> [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--project <PROJECT_ID>]
 ```
 ```bash
 canon features create --id billing.invoice --title Invoices --json
+```
+```text
+# Read one file a change holds, with its bytes
+usage: canon files get <ID> --parent <ID>
+```
+```bash
+canon files get receipt.json --parent add-login --json
+```
+```text
+# List the files a change holds beside its brief
+usage: canon files list --parent <ID> [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon files list --parent add-login --json
+```
+```text
+# Put a file beside a change's brief
+usage: canon files put <ID> --parent <ID> --file <PATH> [--expected <SHA256>]
+```
+```bash
+canon files put receipt.json --parent add-login --file out/receipt.json --json
 ```
 ```text
 # List a change's committed findings at their latest version
@@ -96,7 +152,7 @@ canon findings list --change add-login --json
 ```
 ```text
 # Settle committed findings whose change or review is gone
-usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
+usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
 ```
 ```bash
 canon findings settle --json
@@ -110,10 +166,24 @@ canon format .canon/specs --json
 ```
 ```text
 # Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)
-usage: canon gate check [--release] [--from-ci] [--branch <REF>] [--diff <REF>] [--change <CHANGE_ID>]
+usage: canon gate check [--release] [--pull-request <PULL_REQUEST> | --change <CHANGE_ID>] [--rev <REV>] [--diff <REF>]
 ```
 ```bash
 canon gate check --json
+```
+```text
+# Keep a token for a canon server, read from stdin
+usage: canon login [--server <URL>] [--token-stdin]
+```
+```bash
+canon login --server https://canon.example.com --token-stdin --json
+```
+```text
+# Forget the token kept for a canon server
+usage: canon logout [--server <URL>]
+```
+```bash
+canon logout --server https://canon.example.com --json
 ```
 ```text
 # Read stored records
@@ -121,62 +191,6 @@ usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|tr
 ```
 ```bash
 canon query --kind evidence --json
-```
-```text
-# Check the server, the layout and surface versions, the records repository, the push and the protection rules
-usage: canon remote check
-```
-```bash
-canon remote check --json
-```
-```text
-# Exchange this CI job's identity token for a token narrowed to the records repository
-usage: canon remote exchange [--from-ci] [--url <URL>]
-```
-```bash
-canon remote exchange --from-ci --json
-```
-```text
-# Show the storage mode, the server, the copy of the records and the credential; sends nothing
-usage: canon remote get
-```
-```bash
-canon remote get --json
-```
-```text
-# Write the land commit of a product commit of the default branch to the records default branch
-usage: canon remote land [--from-ci] [--branch <REF>] [--product-rev <REV>]
-```
-```bash
-canon remote land --from-ci --json
-```
-```text
-# Keep a Forgejo token for a canon server, read from stdin
-usage: canon remote login --url <URL> [--token-stdin]
-```
-```bash
-canon remote login --url https://canon.example.com --token-stdin --json
-```
-```text
-# Forget the credential kept for a canon server
-usage: canon remote logout --url <URL>
-```
-```bash
-canon remote logout --url https://canon.example.com --json
-```
-```text
-# Send the drafts of the copy (files changed by hand) as one records commit
-usage: canon remote publish
-```
-```bash
-canon remote publish --json
-```
-```text
-# Make or update the records branch of the product branch, and put the copy on it
-usage: canon remote sync [--branch <REF>] [--adopt <REV>]
-```
-```bash
-canon remote sync --json
 ```
 ```text
 # Fetch role-scoped strategy guidance
@@ -194,7 +208,7 @@ canon roadmap check --json
 ```
 ```text
 # Append a tagged scenario stub to its .feature file (created if missing); many at once with `--input`
-usage: canon scenarios create --id <ID> --title <TEXT> [--subject <SUBJECT_ID>] [--lane <NAME>] [--case <NAME>] [--proof <package|stack|live>] [--flow <FLOW_ID>] [--change <CHANGE_ID> (with --flow)] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--feature <FILE>] [--project <PROJECT_ID>] [--branch <REF>]
+usage: canon scenarios create --id <ID> --title <TEXT> [--subject <SUBJECT_ID>] [--lane <NAME>] [--case <NAME>] [--proof <package|stack|live>] [--flow <FLOW_ID>] [--change <CHANGE_ID> (with --flow)] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--feature <FILE>] [--project <PROJECT_ID>]
 ```
 ```bash
 canon scenarios create --id auth.login.02 --title "Sign out" --feature .canon/specs/kind=feature/area=auth/login.feature --json
@@ -229,31 +243,52 @@ canon skills list --json
 ```
 ```text
 # Show where this repo stands: subjects by status, their gaps, and the next commands
-usage: canon status [--branch <REF>]
+usage: canon status
 ```
 ```bash
 canon status --json
 ```
 ```text
 # Link an imported plan change to a subject (adopting it under another subject adds that subject; a change may belong to several)
-usage: canon subjects adopt <ID> --change <CHANGE_ID> [--dry-run] [--branch <REF>]
+usage: canon subjects adopt <ID> --change <CHANGE_ID> [--dry-run]
 ```
 ```bash
 canon subjects adopt demo --change add-login --json
 ```
 ```text
 # Author a new subject at status `proposed`
-usage: canon subjects create --id <ID> --domain <NAME> --title <TEXT> [--summary <TEXT>] [--owner-role <ROLE>] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
+usage: canon subjects create --id <ID> --domain <NAME> --title <TEXT> [--summary <TEXT>] [--owner-role <ROLE>] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
 ```
 ```bash
 canon subjects create --id payments --domain dev --title Payments --json
 ```
 ```text
 # Take a change back out of a subject (the mirror of adopt; refused for a change whose brief is approved)
-usage: canon subjects unadopt <ID> --change <CHANGE_ID> [--dry-run] [--branch <REF>]
+usage: canon subjects unadopt <ID> --change <CHANGE_ID> [--dry-run]
 ```
 ```bash
 canon subjects unadopt demo --change add-login --json
+```
+```text
+# Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256
+usage: canon texts get <ID>
+```
+```bash
+canon texts get canon.yaml --json
+```
+```text
+# List the texts that can be read and saved, each with its sha256
+usage: canon texts list [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon texts list --json
+```
+```text
+# Save one text whole, if it is still the text you read; a text that does not pass its check is taken back
+usage: canon texts put <ID> --content <TEXT> --expected <SHA256> --actor <ACTOR_ID> [--session <SESSION_ID>]
+```
+```bash
+canon texts put canon.yaml --content "storage: { mode: local }" --expected none --actor planner-1 --session 0f3a9c --json
 ```
 ```text
 # Follow a finding's review loop in time order: review, finding, fix, re-review, evidence
@@ -271,14 +306,14 @@ canon workflows check --json
 ```
 ```text
 # Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind
-usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
+usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run]
 ```
 ```bash
 canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence "cargo test" --actor impl-1 --session 0f3a9c --json
 ```
 ```text
 # Record the change's scale level with an answer to every criterion (a workflow_event); a level below the one the answers force is refused
-usage: canon workflows judge <CHANGE_ID> --level <LEVEL_ID> --actor <ACTOR_ID> [--answer <TEXT>]* [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
+usage: canon workflows judge <CHANGE_ID> --level <LEVEL_ID> --actor <ACTOR_ID> [--answer <TEXT>]* [--session <SESSION_ID>] [--dry-run]
 ```
 ```bash
 canon workflows judge add-login --level standard --answer touches-users=yes --answer files=4 --actor planner-1 --session 0f3a9c --json
@@ -292,7 +327,7 @@ canon workflows lock --json
 ```
 ```text
 # Retire a workflow version the changes moved off, for a newer version of the same id
-usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>] [--branch <REF>]
+usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
 ```
 ```bash
 canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
@@ -306,7 +341,7 @@ canon workflows show delivery@1.0.0 --effective --json
 ```
 ```text
 # Record a skippable step of a change skipped, with the rationale (a workflow_event)
-usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run] [--branch <REF>]
+usage: canon workflows skip <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
 ```
 ```bash
 canon workflows skip add-login --workflow delivery@1.0.0 --step design --rationale "no UI in this change" --actor impl-1 --session 0f3a9c --json
