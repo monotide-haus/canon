@@ -45,6 +45,7 @@ jobs:
           python3 scripts/test-release-build.py
           python3 scripts/test-retry-transient.py
           python3 scripts/test-pr-aggregate.py
+          python3 scripts/test-release-workflow-safety.py
           python3 -m unittest evals/dogfood/test_trace_check.py
 
   man-check:
