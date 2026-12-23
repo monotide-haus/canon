@@ -21462,7 +21462,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `roadmap_missing`.",
                 "type": "string"
               },
               "message": {

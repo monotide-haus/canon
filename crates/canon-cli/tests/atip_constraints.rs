@@ -1367,23 +1367,29 @@ fn atip_constraints_20_a_requires_clap_skips_because_of_a_conflict_is_enforced()
     );
 }
 
-/// atip.constraints.21: a negative number after an integer option is that option's value, so the refusal names the option; `-0` is 0.
+/// atip.constraints.21: a negative number joined to an integer option is that option's value, so the refusal names the
+/// option; as a word of its own it is no value; `-0` is 0.
 #[test]
 fn atip_constraints_21_a_negative_integer_names_its_option_and_minus_zero_is_zero() {
     for (line, field) in [
-        ("canon query --kind change --limit -1", "/limit"),
-        ("canon query --kind change --limit -9007199254740992", "/limit"),
-        ("canon artifacts store --max-artifact-mib -1", "/maxArtifactMib"),
-        ("canon artifacts store --max-artifact-mib -9007199254740992", "/maxArtifactMib"),
-        ("canon ingest-records --interval-secs -1", "/intervalSecs"),
-        ("canon retrieve --for-role reviewer --domain dev --top -1", "/top"),
-        ("canon findings create --change add-login --round -1 --seq 1 --severity note --actor a --summary s", "/round"),
+        ("canon query --kind change --limit=-1", "/limit"),
+        ("canon query --kind change --limit=-9007199254740992", "/limit"),
+        ("canon artifacts store --max-artifact-mib=-1", "/maxArtifactMib"),
+        ("canon artifacts store --max-artifact-mib=-9007199254740992", "/maxArtifactMib"),
+        ("canon ingest-records --interval-secs=-1", "/intervalSecs"),
+        ("canon retrieve --for-role reviewer --domain dev --top=-1", "/top"),
+        ("canon findings create --change add-login --round=-1 --seq 1 --severity note --actor a --summary s", "/round"),
     ] {
         assert_refused(&empty(line, Some("implementer")), "INPUT_INVALID", field);
     }
+    assert_refused(
+        &empty("canon query --kind change --limit -1", None),
+        "INPUT_INVALID",
+        "",
+    );
     // `-0` is the integer 0: accepted where 0 is, refused for the minimum where it is not.
     let zero = empty(
-        "canon ingest-records --interval-secs -0 --dry-run",
+        "canon ingest-records --interval-secs=-0 --dry-run",
         Some("implementer"),
     );
     assert_ne!(zero.code.as_deref(), Some("INPUT_INVALID"), "{zero:?}");
@@ -1397,13 +1403,13 @@ fn atip_constraints_21_a_negative_integer_names_its_option_and_minus_zero_is_zer
         "/intervalSecs",
     );
     assert_refused(
-        &empty("canon query --kind change --limit -0", None),
+        &empty("canon query --kind change --limit=-0", None),
         "INPUT_INVALID",
         "/limit",
     );
     assert_refused(
         &empty(
-            "canon retrieve --for-role reviewer --domain dev --top -0",
+            "canon retrieve --for-role reviewer --domain dev --top=-0",
             Some("implementer"),
         ),
         "INPUT_INVALID",
@@ -1610,7 +1616,7 @@ fn atip_constraints_25_an_integer_refusal_names_the_declared_bound() {
     let zero = empty("canon findings create --change add-login --round 0 --seq 1 --severity note --actor a --summary s", Some("implementer"));
     assert_refused(&zero, "INPUT_INVALID", "/round");
     assert!(zero.message.unwrap_or_default().contains("\"minimum\":1"));
-    let negative = empty("canon findings create --change add-login --round -1 --seq 1 --severity note --actor a --summary s", Some("implementer"));
+    let negative = empty("canon findings create --change add-login --round=-1 --seq 1 --severity note --actor a --summary s", Some("implementer"));
     assert_refused(&negative, "INPUT_INVALID", "/round");
     let message = negative.message.unwrap_or_default();
     assert!(message.contains("4294967295"), "{message}");

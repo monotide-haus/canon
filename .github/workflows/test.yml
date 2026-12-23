@@ -861,8 +861,8 @@ jobs:
       - name: every git call goes through canon_store::git
         run: python3 scripts/check_git_boundary.py
 
-  # Canon declares ATIP 2.0 CLI L2. This job runs the pre-built @monotide/atip-check 0.10.1
-  # (pinned in tools/atip-check/bun.lock) against the binary linked with atip 0.8.0 from crates.io.
+  # Canon declares ATIP 2.0 CLI L2. This job runs the pre-built @monotide/atip-check 0.18.0
+  # (pinned in tools/atip-check/bun.lock) against the binary linked with atip 0.13.0 from crates.io.
   # --deep checks the declared interface and observed behavior through L2 in the full suite.
   atip:
     name: atip check --deep L2 (canon)

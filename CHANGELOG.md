@@ -2,6 +2,25 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.63.0 (unreleased)
+
+`@monotide/atip-check` 0.18.0 judges canon at L2 (`canon-0-63-atip-check-018`).
+
+### Changed
+
+- A malformed command line has one refusal: `INPUT_INVALID`, reason `SYNTAX`, `field` `""`, a hint at the operation's schema, and no value the caller sent. All exit 2 as before. Write a value that starts with `-`, a negative number included, joined to its option: `--option=value`.
+
+  | Command line | 0.62 | Now |
+  |---|---|---|
+  | an option that takes a value is given none | `INVALID_VALUE` at the option | `SYNTAX` at `""` |
+  | an option that takes one value is given twice | `CONSTRAINT` at the option | `SYNTAX` at `""` |
+  | a value is joined to a switch | `SYNTAX` at the switch | `SYNTAX` at `""` |
+  | a value given apart starts with `-` | refused at `""` or at the option | `SYNTAX` at `""` |
+
+- An option and no command (`canon changes --bogus`, `canon findings --repo`) is `OPERATION_REQUIRED`, not `INPUT_INVALID` `UNKNOWN_ARGUMENT`.
+- A switch given twice is accepted and means what it means once.
+- `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
+
 ## 0.62.3 (unreleased)
 
 ### Changed
