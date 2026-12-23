@@ -172,14 +172,16 @@ fn find_inconsistent(ctx: &GateContext) -> Vec<InconsistentEvidence> {
         if recs.len() < 2 {
             continue;
         }
+        // The digest settles a tie only: it writes the whole record out.
+        let digest = |record: &EvidenceRecord| {
+            canon_store::partition::content_digest(
+                &serde_json::to_value(record).unwrap_or_default(),
+            )
+        };
         recs.sort_by(|a, b| {
-            let da = canon_store::partition::content_digest(
-                &serde_json::to_value(a).unwrap_or_default(),
-            );
-            let db = canon_store::partition::content_digest(
-                &serde_json::to_value(b).unwrap_or_default(),
-            );
-            (a.envelope.at, a.envelope.schema, da).cmp(&(b.envelope.at, b.envelope.schema, db))
+            (a.envelope.at, a.envelope.schema)
+                .cmp(&(b.envelope.at, b.envelope.schema))
+                .then_with(|| digest(a).cmp(&digest(b)))
         });
         let latest = recs[recs.len() - 1];
         let prev = recs[recs.len() - 2];
