@@ -43,14 +43,14 @@ use std::path::Path;
 use canon_gate::GateContext;
 use canon_ingest::contract::{self, Standing};
 use canon_model::files::brief::BriefRead;
-use canon_model::{ApprovalRelay, ChangeId};
+use canon_model::{ApprovalRelay, ChangeId, ReferenceWaiver};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::brief::approval_value;
-use crate::brief_check::{check, Severity};
+use crate::brief_check::{check, Severity, Waiver};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::delegation::ApprovalDelegation;
@@ -140,6 +140,9 @@ pub struct Approved {
     /// Set when the approval was given under the policy's delegation (0.46, `--delegated`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delegation: Option<ApprovalDelegation>,
+    /// The design reference waivers in force, listed when a design `pin` is on for the brief (0.62).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reference_waivers: Vec<ReferenceWaiver>,
 }
 
 /// The relay of an answer: what [`ApprovalRelay`] holds, and, since 0.50, the `ref` the call gave (`--relay-ref`), which the
@@ -195,6 +198,9 @@ pub struct ApprovalEntry {
     /// Set when this id was approved under the policy's delegation (0.46): the plan review it rests on is `reviewId`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delegation: Option<ApprovalDelegation>,
+    /// The design reference waivers in force (see [`Approved::reference_waivers`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reference_waivers: Vec<ReferenceWaiver>,
 }
 
 /// `briefs approve --json` data for several ids: one answer, one entry per id.
@@ -335,6 +341,8 @@ struct Checked {
     digest: String,
     /// What the approval reads of the brief now (0.62).
     read: BriefRead,
+    /// The design reference waivers in force; empty when no pin is on for the brief.
+    waivers: Vec<ReferenceWaiver>,
     /// The ref the call gave (`--relay-ref`).
     want_ref: Option<String>,
     /// Constructed format-2 `QuotedFrom` when relayed (0.58a F2).
@@ -470,6 +478,13 @@ fn check_one(
             _ => None,
         }
     });
+    let read_pins = checked.evaluation.pins;
+    let waivers = if read_pins.is_some() {
+        reference_waivers(&checked.evaluation.waivers)
+    } else {
+        Vec::new()
+    };
+    // With a pin on, the head approval also has to have read these pins and recorded these waivers.
     let head_same = head_approved.as_ref().is_some_and(|head| {
         standing_digest.is_some()
             && head.approver == by
@@ -480,7 +495,32 @@ fn check_one(
                 crate::brief::delegation_from_record(head, None).as_ref(),
                 delegation,
             )
+            && read_pins.as_ref().is_none_or(|now| {
+                head.brief_read
+                    .as_ref()
+                    .and_then(|read| read.pins.as_ref())
+                    .map_or(now.is_empty(), |then| then == now)
+                    && head.reference_waivers == waivers
+            })
     });
+    // A new approval of an approved brief, where a failing citation is no blocker, is refused over one as a first
+    // approval is.
+    if !head_same && checked.evaluation.approved && read_pins.is_some() {
+        let failing = crate::brief_check::failing_pins(repo, &path, &text)?;
+        if !failing.is_empty() {
+            let listed = failing
+                .iter()
+                .map(|f| format!("{} line {}: {}", f.rule, f.line, f.hint))
+                .collect::<Vec<_>>()
+                .join("; ");
+            return Err(refuse(
+                "BRIEF_INVALID",
+                &format!("{} has {} pinned citation(s) that fail, and no new approval is recorded over one: {listed}", checked.brief, failing.len()),
+            )
+            .reason("BLOCKERS")
+            .hint(atip::Hint::text("fix or waive the citations the message names, then ask the human to approve")));
+        }
+    }
     if head_same {
         if let (Some(head), Some(q)) = (head_approved.as_ref(), want_quote.as_ref()) {
             if let Some(existing_q) = head.quoted_from.as_ref() {
@@ -565,13 +605,33 @@ fn check_one(
         delegation,
         concerns,
         digest,
-        read,
+        waivers,
+        read: BriefRead {
+            pins: read_pins,
+            ..read
+        },
         want_ref,
         quoted_from: want_quote,
         reuse_approved_at: None,
         repair_line_only,
         write_line,
     })
+}
+
+/// The waive entries that can clear a design reference finding: the ones an approval with a pin on lists.
+fn reference_waivers(waivers: &[Waiver]) -> Vec<ReferenceWaiver> {
+    waivers
+        .iter()
+        .filter(|w| {
+            ["brief.design-ref", "brief.conditional-ref"].contains(&w.rule.as_str())
+                && w.section == "brief"
+        })
+        .map(|w| ReferenceWaiver {
+            rule: w.rule.clone(),
+            reason: w.reason.clone(),
+            match_text: w.match_text.clone(),
+        })
+        .collect()
 }
 
 /// Whether the approval on record and the one now asked for rest on the same thing: neither on a delegation, both on the same plan
@@ -763,6 +823,7 @@ fn write_one(
         .as_ref()
         .and_then(|d| d.review_id.as_deref())
         .and_then(|id| canon_model::ReviewId::parse(id).ok());
+    cs.reference_waivers.clone_from(&checked.waivers);
     cs.relay = relay.cloned();
     if relay.is_some() {
         cs.on_behalf_of = Some(checked.by.clone());
@@ -856,6 +917,7 @@ fn write_one(
             policy_held: None,
             relay: answer,
             delegation: checked.delegation,
+            reference_waivers: checked.waivers,
         },
         co_approve_policy,
     ))
@@ -872,6 +934,7 @@ fn already(checked: Checked, policy_approved: bool, relay: Option<&ApprovalRelay
         policy_held: None,
         relay: answer,
         delegation: checked.delegation,
+        reference_waivers: checked.waivers,
     }
 }
 
@@ -1067,6 +1130,7 @@ pub fn approve_all_with(
                     digest: None,
                     error: None,
                     delegation: None,
+                    reference_waivers: Vec::new(),
                 },
                 None,
             ));
@@ -1091,6 +1155,7 @@ pub fn approve_all_with(
                     digest: Some(done.digest.clone()),
                     error: None,
                     delegation: done.delegation.clone(),
+                    reference_waivers: done.reference_waivers.clone(),
                 },
                 Some(done),
             ));
@@ -1125,6 +1190,7 @@ pub fn approve_all_with(
                         digest: Some(done.digest.clone()),
                         error: None,
                         delegation: done.delegation.clone(),
+                        reference_waivers: done.reference_waivers.clone(),
                     },
                     Some(done),
                 ));
@@ -1138,6 +1204,7 @@ pub fn approve_all_with(
                         digest: None,
                         error: Some(e.message().to_string()),
                         delegation: None,
+                        reference_waivers: Vec::new(),
                     },
                     None,
                 ));
@@ -1415,6 +1482,7 @@ pub fn run_approve(
                 "canon briefs approve: {} {verb} by `{}`{via} ({}){policy}",
                 approved.brief, approved.approved_by, approved.digest
             );
+            print_waivers(&approved.brief, &approved.reference_waivers);
         }
         crate::next::finish(
             &repo,
@@ -1475,6 +1543,7 @@ pub fn run_approve(
                 report.approved_by,
                 entry.error.as_ref().map_or_default(|e| format!(" — {e}"))
             );
+            print_waivers(&entry.change, &entry.reference_waivers);
         }
         let via = report
             .relay
@@ -1523,6 +1592,20 @@ pub fn run_approve(
         &report,
     );
     0
+}
+
+/// One line for each reference waiver in force, after the approval's own.
+fn print_waivers(of: &str, waivers: &[ReferenceWaiver]) {
+    for waiver in waivers {
+        let matched = waiver
+            .match_text
+            .as_ref()
+            .map_or_default(|m| format!(" (match `{m}`)"));
+        println!(
+            "canon briefs approve: {of} reference waiver in force: {}{matched}: {}",
+            waiver.rule, waiver.reason
+        );
+    }
 }
 
 /// Whether `text` already carries an `Approved:` line by `by` with `note`

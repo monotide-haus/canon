@@ -640,13 +640,14 @@ briefs:
     design:                                   # optional
       paths: ["docs/design/**/*.md"]          # required, not empty; globs from the repository root
       anchor: true                            # default false
+      pin: default-branch                     # optional (0.62): a citation carries a commit, see below
     modules:                                  # optional
       map: docs/design/x.md#module-structure  # required: <file>#<anchor>
     imports:                                  # optional
       required: true                          # default true
 ```
 
-Absent, nothing changes. Present, `canon briefs check` and `canon briefs approve` hold every `kind: feature` brief (a chore is exempt) to the parts set. The section is checked when it is read: an unknown key, an empty `paths`, a flag that is not `true` or `false`, or a `map` whose file, anchor or fenced `yaml` block does not exist refuses the command with `CONFIG_INVALID`, reason `BRIEFS`, naming the key, so a typo fails closed.
+Absent, nothing changes. Present, `canon briefs check` and `canon briefs approve` hold every `kind: feature` brief (a chore is exempt) to the parts set. The section is checked when it is read: an unknown key, an empty `paths`, a flag that is not `true` or `false`, a `pin` other than `default-branch`, or a `map` whose file, anchor or fenced `yaml` block does not exist refuses the command with `CONFIG_INVALID`, reason `BRIEFS`, naming the key, so a typo fails closed. A conditional rule's `design` takes the same keys.
 
 | Rule | The brief must | Where |
 | --- | --- | --- |
@@ -657,6 +658,31 @@ Absent, nothing changes. Present, `canon briefs check` and `canon briefs approve
 An anchor is an explicit `{#id}` on a heading, an `<a id>`, or the GitHub slug of a heading (Korean letters kept). A link `../…` is read from the brief's directory, any other from the repository root. The findings are whole-brief findings (`section: brief` in `waive:`), and `modules` and `imports` are frontmatter keys beside `kind`, `waive` and `touches`. canon does not read another repository and does not check that the code is where `modules:` says; that is the repository's own architecture lint.
 
 On an approved, unedited brief the check never blocks: a missing citation is skipped and a cited anchor, file or module that has disappeared is an advisory. An edit of the contract voids the approval and turns every configured blocker back on. `canon briefs get` names the `shape` step for them.
+
+##### A pinned design: `design.pin: default-branch` (0.62)
+
+Without it, design that exists only on the brief's branch or another unmerged one passes. With it, a citation of a design file is `path@commit#anchor`, as a link or bare, in `## Materials` or in the one `Source:` line above the first section (in a paragraph of its own). The commit is at least seven lowercase hex characters; a branch or tag name is refused, because it moves. A file covered by any active design block with the pin needs a commit, and the other blocks covering it accept the same citation. Every citation of such a file is judged, not just one:
+
+- the commit is the tip of the default branch of `origin`, or an ancestor of it (a commit inside a merged branch counts). The default branch is the one the clone records, as last fetched; canon contacts no server, and a filtered clone is not made to fetch.
+- the file matches `paths` and is there at that commit, and with `anchor: true` so is the anchor, in that version. The checked-out copy is not read, and a later edit or removal on the default branch changes nothing. After a rename or rewrite of the default branch the pin is judged against what the clone now records.
+
+Each refusal is a `brief.design-ref` (or `brief.conditional-ref`) blocker that names the citation and the branch judged against, and a `waive` entry clears it. "Refresh" below is `git remote set-branches origin '*'`, `git fetch origin` (with `--unshallow` in a shallow clone), then `git remote set-head origin --auto`; the finding prints these.
+
+| Refusal | Do |
+| --- | --- |
+| no commit | add one |
+| the commit is not on the default branch, as after a squash merge | refresh; if it is still not there, merge the design and cite the merged commit |
+| the commit is not found | refresh; merge the design first if it is unmerged |
+| the file or anchor is absent at the commit | cite a commit that holds it |
+| a short commit matches several | write more characters |
+| a shallow clone cannot show the commit is on the default branch | refresh |
+| the clone records no default branch | refresh |
+| there is no `origin` remote | `git remote add origin <url>`, then refresh; or remove the pin |
+| a filtered clone lacks that version of the file | `git cat-file -p <commit>:<path>`, which fetches it |
+
+When the default branch tip holds the cited file and anchor, the first four refusals also print the citation pinned to that tip.
+
+An approving plan review and an approval record the pinned citations they read; they are outside the contract, so editing one keeps both standing. On an approved brief nothing blocks: a citation that names no commit is checked against the checked-out files as before (a brief approved before the pin stays clean), a failing pin is an advisory, and pins that differ from the approved ones, removal included, draw the advisory `brief.pins-changed`, which no waiver hides. `canon briefs approve` checks again and records no new approval over a failing pin. With the pin on, it also lists the `brief.design-ref` and `brief.conditional-ref` waivers in force, in its answer (`referenceWaivers`) and in the approval record. CI that checks unapproved briefs needs full history and a recorded default branch. An older canon refuses the `pin` key, so upgrade every install together.
 
 **Done when:** `canon briefs get <slug>` reports the brief approved and
 unchanged since its approval; the human's `canon briefs approve` is the only

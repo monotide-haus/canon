@@ -3318,6 +3318,16 @@ impl ChangeDecision {
     }
 }
 
+/// A `waive` entry that can clear a design reference finding, as it stood when an approval was recorded (0.62, with
+/// `briefs.require_refs.design.pin` on).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReferenceWaiver {
+    pub rule: String,
+    pub reason: String,
+    #[serde(rename = "match", default, skip_serializing_if = "Option::is_none")]
+    pub match_text: Option<String>,
+}
+
 /// One human decision about a change (0.42 `change-drop`): `canon changes
 /// defer|drop|reopen` appends it. It is its own kind, not a field of
 /// [`Change`]: a `Change` record is rewritten by every import of its brief
@@ -3380,6 +3390,9 @@ pub struct ChangeState {
     /// of 0.61, so those reserialize byte-identically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_read: Option<BriefRead>,
+    /// The design reference waivers in force at the approval of a brief a `pin` was on for (0.62).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reference_waivers: Vec<ReferenceWaiver>,
 }
 
 impl ChangeState {
@@ -3422,6 +3435,7 @@ impl ChangeState {
             legacy_relay_ref: None,
             operation_id: None,
             brief_read: None,
+            reference_waivers: Vec::new(),
         }
     }
 }
