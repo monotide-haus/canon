@@ -1,0 +1,566 @@
+//! The product's commits: fetched when a request names one the folder does not have, and pinned.
+//!
+//! - **Pins.** A commit a request named is held by `refs/canon/code/<sha>`, so neither a force-push nor git's clean-up can
+//!   take it away. Branches are at `refs/remotes/origin/*`, with a symbolic `origin/HEAD`; heads of pull requests are at
+//!   `refs/canon/pull/*`.
+//! - **Sources.** Each owner has its own [`Source`]. GitHub's "no such commit" is an answer ([`Found::NotThere`]); a
+//!   mirror's is not, because it may lag, so it counts as [`Found::Unreachable`].
+//! - **Secrets.** git gets a [`Credential`] from a credential helper that prints a file only this process's user can read. It
+//!   is made for one call and names one host. The secret is in no argument, URL, setting, log or error.
+//!
+//! Fetching writes objects and refs only, never a file of the folder, so it takes no lock of the store: reads and writes go
+//! on. Fetches of one repository follow each other, those of two repositories do not.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+use std::fs::OpenOptions;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde_json::json;
+
+use crate::config::{CodeSource, Config};
+use crate::git::{Git, GitError};
+use crate::run::{Found, Repository, StoreError};
+use crate::store::{at, unavailable, Store};
+
+/// Where GitHub's repositories are.
+const GITHUB: &str = "https://github.com";
+/// How long a fetch for one request may take; with canon's own 60 s a client waits less than two minutes.
+const FETCH: Duration = Duration::from_secs(45);
+/// How long the first fetch of a repository may take.
+pub(crate) const FIRST_FETCH: Duration = Duration::from_secs(1800);
+/// How often [`Code::keep_fresh`] asks for new branch tips.
+const FRESH: Duration = Duration::from_secs(60);
+
+/// A user name and a secret for the code host.
+#[derive(Clone)]
+pub struct Credential {
+    pub username: String,
+    pub secret: String,
+}
+
+impl fmt::Debug for Credential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Credential")
+            .field("username", &self.username)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Who knows the credential of an owner's code: files, or a GitHub App that gets a new one every hour.
+pub trait Credentials: fmt::Debug + Send + Sync {
+    /// The credential for `owner`'s repositories now.
+    ///
+    /// # Errors
+    /// Why there is none, without any secret in it.
+    fn credential(&self, owner: &str) -> Result<Credential, String>;
+}
+
+/// A credential in two files, read at each use, so that a rotated secret needs no restart.
+#[derive(Debug, Clone)]
+pub struct CredentialFiles {
+    pub username: PathBuf,
+    pub secret: PathBuf,
+}
+
+impl Credentials for CredentialFiles {
+    fn credential(&self, _owner: &str) -> Result<Credential, String> {
+        let read = |path: &Path| {
+            let text = std::fs::read_to_string(path)
+                .map_err(|cause| format!("cannot read {}: {cause}", path.display()))?;
+            match text.trim() {
+                "" => Err(format!("{} is empty", path.display())),
+                text => Ok(text.to_string()),
+            }
+        };
+        Ok(Credential {
+            username: read(&self.username)?,
+            secret: read(&self.secret)?,
+        })
+    }
+}
+
+/// Where an owner's code comes from: `<base>/<owner>/<name>.git`.
+#[derive(Debug, Clone)]
+pub struct Source {
+    pub base: String,
+    /// `None`: the code is read without signing in.
+    pub credentials: Option<Arc<dyn Credentials>>,
+    /// Whether "no such commit" from this host is true for good.
+    pub proves_absence: bool,
+}
+
+/// The source of each owner the server serves, by lowercase owner.
+pub type Sources = BTreeMap<String, Source>;
+
+/// A GitHub App that is not set up: every use of it says so.
+#[derive(Debug)]
+struct NoApp;
+
+impl Credentials for NoApp {
+    fn credential(&self, owner: &str) -> Result<Credential, String> {
+        Err(format!(
+            "{owner}'s code comes from a GitHub App, and this server has none set up"
+        ))
+    }
+}
+
+/// Where the repositories read by a GitHub App are; a debug build takes a loopback host from the environment, for the tests.
+fn github() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(base) = std::env::var("CANON_SERVER_TEST_GITHUB_GIT") {
+        return base;
+    }
+    GITHUB.to_string()
+}
+
+/// The sources the settings name; `app` knows the credentials of the owners whose code a GitHub App reads.
+pub fn sources(config: &Config, app: Option<Arc<dyn Credentials>>) -> Sources {
+    let app = app.unwrap_or_else(|| Arc::new(NoApp));
+    config
+        .owners
+        .iter()
+        .filter_map(|owner| {
+            let source = match owner.code {
+                CodeSource::GithubApp => Source {
+                    base: github(),
+                    credentials: Some(Arc::clone(&app)),
+                    proves_absence: true,
+                },
+                CodeSource::Mirror => {
+                    let mirror = config.mirror.as_ref()?;
+                    Source {
+                        base: mirror.url.clone(),
+                        credentials: Some(Arc::new(CredentialFiles {
+                            username: mirror.username_file.clone(),
+                            secret: mirror.token_file.clone(),
+                        })),
+                        proves_absence: false,
+                    }
+                }
+            };
+            Some((owner.name.to_ascii_lowercase(), source))
+        })
+        .collect()
+}
+
+/// One git repository on another host.
+#[derive(Debug)]
+pub(crate) struct Remote {
+    pub url: String,
+    pub credential: Option<Credential>,
+}
+
+/// How a call to another host failed.
+#[derive(Debug)]
+pub(crate) enum Failed {
+    /// The host answered that it has no such commit or branch.
+    Absent,
+    /// No useful answer; the text holds no secret.
+    Unreachable(String),
+}
+
+impl From<Failed> for StoreError {
+    fn from(failed: Failed) -> StoreError {
+        match failed {
+            Failed::Absent => unavailable("the code host does not have what was asked for"),
+            Failed::Unreachable(why) => unavailable(format!("the code host gave no answer: {why}")),
+        }
+    }
+}
+
+/// The file a credential helper prints, removed when the call is over.
+struct Helper(PathBuf);
+
+impl Helper {
+    fn new(credential: &Credential) -> Result<Helper, StoreError> {
+        static MADE: AtomicU64 = AtomicU64::new(0);
+        let lines = [&credential.username, &credential.secret];
+        if lines.iter().any(|text| text.contains(['\n', '\0'])) {
+            return Err(unavailable(
+                "the credential of the code host has a line break",
+            ));
+        }
+        let path = std::env::temp_dir().join(format!(
+            "canon-git-{}-{}",
+            std::process::id(),
+            MADE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = at("make", &path, options.open(&path))?;
+        let helper = Helper(path);
+        at(
+            "write",
+            &helper.0,
+            write!(
+                file,
+                "username={}\npassword={}\n",
+                credential.username, credential.secret
+            ),
+        )?;
+        Ok(helper)
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        // a file that stays is readable by the server's user only, who can read the credential anyway
+        drop(std::fs::remove_file(&self.0));
+    }
+}
+
+/// `scheme://host[:port]` of `url`: what a credential is for.
+fn host(url: &str) -> &str {
+    let from = url.find("://").map_or(0, |at| at + 3);
+    let to = url[from..].find('/').map_or(url.len(), |at| from + at);
+    &url[..to]
+}
+
+/// `git <args>` in `folder` against `remote`.
+pub(crate) fn ask(
+    folder: &Path,
+    remote: &Remote,
+    args: &[&str],
+    limit: Duration,
+) -> Result<String, Failed> {
+    let unreachable = |why: String| Failed::Unreachable(why);
+    let mut git = Git::new(folder, args)
+        .limit(limit)
+        // a host that stops sending is given up before the limit
+        .config("http.lowSpeedLimit", "1")
+        .config("http.lowSpeedTime", "20");
+    let mut held = None;
+    if let Some(credential) = &remote.credential {
+        let helper = Helper::new(credential).map_err(|cause| unreachable(cause.to_string()))?;
+        git = git
+            .env("CANON_GIT_CREDENTIAL", &helper.0)
+            // for this host alone, so that a redirect to another one takes nothing along
+            .config(
+                format!("credential.{}.helper", host(&remote.url)),
+                "!f() { test \"$1\" = get && cat \"$CANON_GIT_CREDENTIAL\"; }; f",
+            );
+        held = Some(helper);
+    }
+    let answer = git.text();
+    drop(held);
+    answer.map_err(|failure| {
+        let GitError::Refused { said, .. } = &failure else {
+            return unreachable(failure.to_string());
+        };
+        if ["not our ref", "couldn't find remote ref"]
+            .iter()
+            .any(|absent| said.contains(absent))
+        {
+            return Failed::Absent;
+        }
+        let said = match &remote.credential {
+            // git does not print it; nothing below git can make it
+            Some(credential) => said.replace(&credential.secret, "[secret]"),
+            None => said.clone(),
+        };
+        unreachable(said)
+    })
+}
+
+/// Fetch every branch of `remote`, and the heads of its pull requests when `pulls`.
+pub(crate) fn fetch_refs(
+    folder: &Path,
+    remote: &Remote,
+    pulls: bool,
+    limit: Duration,
+) -> Result<(), Failed> {
+    let mut args = vec![
+        "fetch",
+        "-q",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--prune",
+        &remote.url,
+        "+refs/heads/*:refs/remotes/origin/*",
+    ];
+    if pulls {
+        args.push("+refs/pull/*/head:refs/canon/pull/*");
+    }
+    ask(folder, remote, &args, limit).map(|_quiet| ())
+}
+
+/// Ask `remote` for the name of its default branch.
+pub(crate) fn default_branch(
+    folder: &Path,
+    remote: &Remote,
+    limit: Duration,
+) -> Result<Option<String>, Failed> {
+    let answer = ask(
+        folder,
+        remote,
+        &["ls-remote", "--symref", &remote.url, "HEAD"],
+        limit,
+    )?;
+    Ok(answer
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("ref: refs/heads/")?
+                .strip_suffix("\tHEAD")
+        })
+        .map(str::to_string))
+}
+
+/// Say which branch of `origin` is the default one.
+pub(crate) fn set_default_branch(folder: &Path, branch: &str) -> Result<(), StoreError> {
+    let target = format!("refs/remotes/origin/{branch}");
+    Git::new(
+        folder,
+        ["symbolic-ref", "refs/remotes/origin/HEAD", &target],
+    )
+    .run()?;
+    Ok(())
+}
+
+/// The commit the default branch of `origin` is at, as last fetched.
+pub(crate) fn tip(folder: &Path) -> Result<Option<String>, StoreError> {
+    Ok(Git::new(
+        folder,
+        [
+            "rev-parse",
+            "--verify",
+            "-q",
+            "refs/remotes/origin/HEAD^{commit}",
+        ],
+    )
+    .answer()?)
+}
+
+/// Whether `text` is a whole commit id.
+pub(crate) fn is_full_sha(text: &str) -> bool {
+    text.len() == 40
+        && text
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
+}
+
+/// Whether the folder has the commit `sha`; it is pinned when it has.
+pub(crate) fn pin(folder: &Path, sha: &str) -> Result<bool, StoreError> {
+    let name = format!("refs/canon/code/{sha}");
+    let pinned = Git::new(folder, ["rev-parse", "--verify", "-q", &name]).answer()?;
+    if pinned.is_some() {
+        return Ok(true);
+    }
+    let kind = Git::new(folder, ["cat-file", "-t", sha]).answer()?;
+    if kind.as_deref() != Some("commit") {
+        return Ok(false);
+    }
+    Git::new(folder, ["update-ref", &name, sha]).run()?;
+    Ok(true)
+}
+
+/// Ask `remote` for the commit `sha` by its name, which also finds one that no branch holds any more.
+pub(crate) fn by_name(
+    folder: &Path,
+    remote: &Remote,
+    sha: &str,
+    limit: Duration,
+) -> Result<(), Failed> {
+    let args = [
+        "fetch",
+        "-q",
+        "--no-tags",
+        "--no-write-fetch-head",
+        &remote.url,
+        sha,
+    ];
+    ask(folder, remote, &args, limit).map(|_quiet| ())
+}
+
+/// Bring the commit `sha` from `remote` into the folder: by its name, else with every branch and pull request.
+fn bring(
+    folder: &Path,
+    remote: &Remote,
+    sha: &str,
+    proves_absence: bool,
+    limit: Duration,
+) -> Result<Found, StoreError> {
+    let mut answer = by_name(folder, remote, sha, limit);
+    if matches!(answer, Err(Failed::Absent)) {
+        answer = fetch_refs(folder, remote, true, limit);
+    }
+    if pin(folder, sha)? {
+        return Ok(Found::Found);
+    }
+    Ok(match answer {
+        Err(Failed::Unreachable(why)) => Found::Unreachable(why),
+        _ if proves_absence => Found::NotThere,
+        _ => Found::Unreachable(format!(
+            "the mirror does not have commit {sha} yet; it may lag behind"
+        )),
+    })
+}
+
+/// The last failure of a repository's host, and when it was.
+type LastFailure = Option<(Instant, String)>;
+
+/// The code of every repository of a store.
+#[derive(Debug)]
+pub struct Code {
+    store: Arc<Store>,
+    sources: Sources,
+    lines: Mutex<HashMap<Repository, Arc<Mutex<LastFailure>>>>,
+}
+
+impl Code {
+    pub fn new(store: Arc<Store>, sources: Sources) -> Code {
+        Code {
+            store,
+            sources,
+            lines: Mutex::default(),
+        }
+    }
+
+    /// The source of `repository`'s owner; `None` when the server does not serve the owner.
+    pub(crate) fn source(&self, repository: &Repository) -> Option<&Source> {
+        self.sources.get(repository.owner())
+    }
+
+    /// The address of `repository` on its owner's code host, and the credential for it.
+    pub(crate) fn remote(&self, repository: &Repository) -> Result<Remote, Failed> {
+        let source = self.source(repository).ok_or_else(|| {
+            Failed::Unreachable(format!(
+                "{} is not an owner this server serves",
+                repository.owner()
+            ))
+        })?;
+        let credential = source
+            .credentials
+            .as_ref()
+            .map(|known| known.credential(repository.owner()))
+            .transpose()
+            .map_err(Failed::Unreachable)?;
+        Ok(Remote {
+            url: address(source, repository),
+            credential,
+        })
+    }
+
+    fn line(&self, repository: &Repository) -> Arc<Mutex<LastFailure>> {
+        let mut lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(lines.entry(repository.clone()).or_default())
+    }
+
+    /// Fetch the branches of `repository` and the name of the default one.
+    ///
+    /// # Errors
+    /// [`StoreError::Unavailable`] when the host gives no answer; what was fetched before stays.
+    pub fn refresh(&self, repository: &Repository) -> Result<(), StoreError> {
+        let folder = self.store.folder(repository)?;
+        let line = self.line(repository);
+        let _turn = line.lock().unwrap_or_else(PoisonError::into_inner);
+        let remote = self.remote(repository)?;
+        fetch_refs(&folder, &remote, false, FETCH)?;
+        if let Some(branch) = default_branch(&folder, &remote, FETCH)? {
+            set_default_branch(&folder, &branch)?;
+        }
+        Ok(())
+    }
+
+    /// [`Code::refresh`] every repository each minute, for a thread of the serving process. It does not return. Each owner
+    /// has a thread of its own, so that a code host that does not answer holds up its own owners only.
+    pub fn keep_fresh(&self) {
+        std::thread::scope(|scope| {
+            for owner in self.sources.keys() {
+                scope.spawn(|| self.keep_owner_fresh(owner));
+            }
+        });
+    }
+
+    fn keep_owner_fresh(&self, owner: &str) {
+        loop {
+            std::thread::sleep(FRESH);
+            let repositories = self.store.repositories().unwrap_or_default();
+            for repository in repositories.iter().filter(|held| held.owner() == owner) {
+                if let Err(failure) = self.refresh(repository) {
+                    eprintln!(
+                        "{}",
+                        json!({"event": "refresh", "repository": repository.to_string(), "error": failure.to_string()})
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// `<base>/<owner>/<name>.git`.
+pub(crate) fn address(source: &Source, repository: &Repository) -> String {
+    format!(
+        "{}/{}/{}.git",
+        source.base.trim_end_matches('/'),
+        repository.owner(),
+        repository.name()
+    )
+}
+
+impl crate::run::Code for Code {
+    fn ensure(&self, repository: &Repository, sha: &str) -> Result<Found, StoreError> {
+        let folder = self.store.folder(repository)?;
+        let sha = sha.to_ascii_lowercase();
+        if !is_full_sha(&sha) {
+            return Ok(Found::NotThere);
+        }
+        if pin(&folder, &sha)? {
+            return Ok(Found::Found);
+        }
+        let asked = Instant::now();
+        let line = self.line(repository);
+        let mut last = line.lock().unwrap_or_else(PoisonError::into_inner);
+        // requests that waited while the host was down share the answer instead of each waiting for it in turn
+        if let Some((_, why)) = last.as_ref().filter(|(failed, _)| *failed > asked) {
+            return Ok(Found::Unreachable(why.clone()));
+        }
+        if pin(&folder, &sha)? {
+            return Ok(Found::Found);
+        }
+        let found = match (self.remote(repository), self.source(repository)) {
+            (Ok(remote), Some(source)) => {
+                bring(&folder, &remote, &sha, source.proves_absence, FETCH)?
+            }
+            (Err(Failed::Unreachable(why)), _) => Found::Unreachable(why),
+            _ => Found::Unreachable("the owner has no code source".to_string()),
+        };
+        if let Found::Unreachable(why) = &found {
+            *last = Some((Instant::now(), why.clone()));
+        }
+        Ok(found)
+    }
+
+    fn tip(&self, repository: &Repository) -> Result<Option<String>, StoreError> {
+        tip(&self.store.folder(repository)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_credential_is_for_the_host_of_the_address_only() {
+        assert_eq!(
+            host("https://git.example.com:8443/acme/widget.git"),
+            "https://git.example.com:8443"
+        );
+        assert_eq!(host("https://git.example.com"), "https://git.example.com");
+    }
+
+    #[test]
+    fn a_credential_does_not_show_its_secret() {
+        let held = Credential {
+            username: "reader".into(),
+            secret: "s3cret".into(),
+        };
+        assert!(!format!("{held:?}").contains("s3cret"));
+    }
+}

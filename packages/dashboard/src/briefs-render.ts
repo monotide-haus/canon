@@ -95,6 +95,16 @@ export function inline(text: string): Inline[] {
 
 const LIST_ITEM = /^\s*(?:([-*])|(\d+)[.)])\s+(.*)$/;
 
+/** A step id at the head of a line, after the markers it may carry, as `canon briefs check` reads it. */
+const STEP_HEAD = /^\s*#*\s*[-*]*\s*(?:\d+[.)]\s*)?[*[]*(F\d+)(?![\p{L}\p{N}])/u;
+
+/** The flow section's lines before its first step, which no step holds. */
+export function leadIn(section: Section): string[] {
+  const first = section.steps[0]?.id;
+  const at = section.body.findIndex((line) => STEP_HEAD.exec(line)?.[1] === first);
+  return section.body.slice(0, Math.max(at, 0));
+}
+
 /** One block of a brief section's body. */
 export type Block =
   | { kind: "paragraph"; text: Inline[] }
