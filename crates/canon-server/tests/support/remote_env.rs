@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,11 +34,20 @@ pub const LAND_ACCOUNT: &str = "canon-land";
 const JWKS: &str = include_str!("../fixtures/oidc-test-jwks.json");
 const SIGNING_KEY: &[u8] = include_bytes!("../fixtures/oidc-test-key.pk8");
 
-/// A free loopback port.
+/// The ports [`free_port`] gives out: below the range Linux takes the local port of an outgoing connection from.
+const PORTS: std::ops::Range<u32> = 20_000..32_000;
+
+/// A loopback port nothing listens on and no other call in this process gets. Its server starts seconds later, and a port the
+/// system picks (`:0`) would by then have gone to another test's server, which then answered in its place (#257).
 pub fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .map(|address| address.port())
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let span = PORTS.end - PORTS.start;
+    // each process starts elsewhere, so two test binaries at once do not walk the same ports
+    let first = std::process::id().wrapping_mul(131) % span;
+    (0..span)
+        .map(|_| PORTS.start + (first + NEXT.fetch_add(1, Ordering::Relaxed)) % span)
+        .filter_map(|port| u16::try_from(port).ok())
+        .find(|&port| TcpListener::bind(("127.0.0.1", port)).is_ok())
         .expect("a free loopback port")
 }
 

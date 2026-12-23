@@ -69,9 +69,14 @@ fn push(
     let base = git(dir, &["rev-parse", "FETCH_HEAD"]);
     if base.status.success() {
         let fetched = String::from_utf8_lossy(&base.stdout).trim().to_string();
-        assert!(git(dir, &["reset", "-q", "--soft", &fetched])
-            .status
-            .success());
+        // the index of the branch and the note, not the note alone: the layout file stays
+        for args in [
+            &["reset", "-q", "--soft", &fetched][..],
+            &["read-tree", &fetched],
+            &["add", "note.txt"],
+        ] {
+            assert!(git(dir, args).status.success());
+        }
         assert!(git(
             dir,
             &[
