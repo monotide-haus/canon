@@ -24,7 +24,6 @@ pub const SITES: &[Site] = &[
     site("links.rs:named:INPUT_INVALID#1", Kind::Validator { command: "changes link", arguments: &["url"] }),
     site("links.rs:numbered:INPUT_INVALID#1", Kind::Precondition("reads the links of every change: a bare pull request number is refused when links of several repositories carry it")),
     site("change_read.rs:name_commit:INPUT_INVALID#1", Kind::Undeclared("--rev is compared with the commit a server names in the environment: a check of the environment, not of arguments")),
-    site("gate.rs:run_check:INPUT_INVALID#1", Kind::Other("tells the refusal of links.rs:numbered from an unreadable links file; it refuses nothing itself")),
     site("remote/http.rs:unsupported:INPUT_INVALID#1", Kind::Other("the list of the codes a canon server answers itself")),
     site("authors.rs:resolve_session:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "session"] }),
     // `changes create` and `briefs attribute` share the check of the author's actor; each declares the validator on its own `--actor`.

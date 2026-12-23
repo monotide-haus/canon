@@ -76,9 +76,7 @@ const ENV_VARS: &[EnvVar] = &[
 /// command a debug build runs in that process before each element, so a test writes or stops between two; `CANON_TEST_PANIC_ARG`:
 /// a debug build panics on a call that has this argument, for the test of an element that hits a bug; `CANON_TEST_READS_UNDER`,
 /// `CANON_TEST_READS_TO`: a debug build appends to the second how many record files under the first each process read, for the
-/// test of what a batch reads;
-/// `CANON_SERVER_TEST_OIDC_ISSUER`: the OIDC issuer a debug build of `canon-server` trusts in place of GitHub Actions, for its
-/// hermetic tests).
+/// test of what a batch reads).
 pub const INTERNAL_ENV: &[&str] = &[
     "CANON_ARCHIVE_ROOT",
     "CANON_BATCH_CHILD",
@@ -89,7 +87,6 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_PROGRESS_ROOT",
     "CANON_LEARN_ROOT",
     "CANON_RECORDS_REF",
-    "CANON_SERVER_TEST_OIDC_ISSUER",
     "CANON_TEST_BATCH_ITEM",
     "CANON_TEST_EIO",
     "CANON_TEST_FAIL_MIGRATE_AT",
