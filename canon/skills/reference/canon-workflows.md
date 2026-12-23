@@ -154,8 +154,10 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
   `WORKFLOW_STEP_OUT_OF_ORDER`. The message says so; nothing more is needed and the verdict is not recorded.
 - An artifact that does not parse, lacks a `requiredKeys` value or does not match the step's `schema`:
   `WORKFLOW_EVIDENCE_SCHEMA`.
-- A receiving step's first `done` without `--from`, from another step, or from a handing event that was reopened,
-  superseded or failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`.
+- A receiving step's first `done` without `--from` in a change that follows a handing workflow (its scale level or brief
+  asks for it, or it has a record of it), from another step, or from a handing event that was reopened, superseded or
+  failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`. A step that a waived
+  workflow hands to asks for no `--from`.
 - A `done`, `skip` or `verify`, or a tag of evidence, a review or a finding, for a version the change retired:
   `WORKFLOW_RETIRED`, a reason of `WORKFLOW_RETIRE_CONFLICT`.
 
@@ -174,11 +176,34 @@ The changes whose steps `canon gate check` judges are:
 
 - the change given with `--change`;
 - the governing changes of shipped subjects;
-- the changes in the `--diff` range (their brief or workflow events), when a workflow trigger matches that range.
+- the changes of the `--diff` range (their brief or workflow events), when a workflow trigger matches that range and
+  they still owe something (below).
 
 A closed change (deferred or dropped) is not judged. A plain `canon gate check` (no `--change`, no `--diff`) says in one
 advisory line (`unjudged_workflows`) how many changes it did not judge have a workflow event and an unsettled step, and
 names up to five of them. The line changes neither the exit status nor the violations.
+
+## Triggers and pull requests
+
+`canon gate check --diff <range>` asks each requirement a trigger raises once of the pull request, not once of each
+change.
+
+- A change answers it with a permitted waiver, or with every step of the required workflows done, or skipped where the
+  definition allows. Two changes cannot share one answer. One change's answer serves all when the pull request records
+  the waiver or a step of it. An older answer serves only its own change, unless no change still owing lacks one.
+- After an answer, another change is still asked for what it started (a recorded step or scale judgement, a workflow its
+  brief or records name) and for the files its own brief's `touches` lists. A waiver is not a start.
+- A check names each waiver among the answers it accepted, with its rationale (`data.waivedRequirements`).
+- A pull request begins where its branch left `refs/remotes/origin/HEAD`, so a later merge of the default branch adds
+  nothing. In a clone with an `origin` that records no default branch, every change answers for itself:
+  `git remote set-head origin --auto` records it. A pull request into another branch starts its range at the merge base.
+- A change finished before the pull request, which records nothing on it, is not asked again.
+- A change of a shipped subject counts only in the pull request that adds it. Record on a new change under the subject,
+  or reopen it (`canon subjects move <id> --to verifying --reason <why>`). `waive` and `judge` warn there
+  (`WORKFLOW_SUBJECT_SHIPPED`).
+- A waiver releases no recorded step: a workflow the change has records of stays asked in full
+  (`WORKFLOW_WAIVER_KEEPS_STEPS`).
+- `--change <slug>` judges that change alone, and the move to `shipped` asks for everything.
 
 ## Retiring a version (0.62)
 
@@ -246,7 +271,8 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
 - Under required mode `WORKFLOW_REQUIRED` is answered before `WORKFLOW_SCALE_REQUIRED`. The scale version is locked as
   `scale:<version>`; a new scale version is a new file and a new `workflows.scale` value, and each `judge` event records
   the version it was judged against. A `judge` event names no workflow and no step.
-- `--from` names the `done` of any step whose `handsTo` names the receiving step (several senders may hand to one step).
+- `--from` names the `done` of any step whose `handsTo` names the receiving step (several senders may hand to one step),
+  of this change or another.
 
 ## workflow/1
 

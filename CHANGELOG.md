@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.2 (unreleased)
+
+`canon gate check --diff` asks for a required workflow once per pull request, and only of a change that can take it (`canon-0-62-2-workflow-demands`, #381, #347, #334, #326).
+
+### Changed
+
+- A waiver, or every required step, recorded by a pull request on one of its changes answers a trigger for the whole pull request. A change whose brief `touches` lists a file of the trigger answers for itself, and a change keeps being asked for what it started. A waiver now speaks for the other changes too; the check names it and its rationale (`data.waivedRequirements`, and in the text).
+- A pull request begins where its branch left `origin`'s default branch, so a later merge of that branch adds nothing to it. In a clone with an `origin` that records no default branch each change answers for itself: run `git remote set-head origin --auto` in such a checkout, CI included. A change finished before the pull request is not asked again.
+- A pull request with no change of its own that passed only on changes a merge brought in now fails.
+
+### Fixed
+
+- A trigger left unanswered because a change's subject is shipped names that change and says what to do, and `canon workflows waive` and `judge` warn when they write there (#347).
+- A step that receives a handoff asks for `--from` only in a change that follows a handing workflow (#334), and never after a waiver of one (#326).
+
 ## 0.62.0 (2026-12-23)
 
 Remote mode works from any worktree (`canon-0-62-remote-any-worktree`, #366), a write opens only what it needs (`canon-0-61-6-own-history`, `canon-0-61-6-code-tree-paths`, #374, #362), a policy can let process checks warn for a limited time (`canon-0-62-advisory-mode`), an approval stands while the brief's contract is unchanged (`canon-0-62-brief-contract-digest`), workflows say who may write a role, check artifacts against a schema and retire an old version (`canon-0-62-role-binding`, `canon-0-62-artifact-schema`, `canon-0-62-workflow-retire`, #349, #332, #335), a design citation can be pinned to a merged commit (`canon-0-62-design-ref-pin`, #331), findings whose source is gone can be settled (`canon-0-62-dangling-findings`, #330), CI outside GitHub Actions gets a token of the canon server (`canon-0-62-ci-peltide-exchange`), and eight small fixes (`canon-0-61-6-small-fixes`).
