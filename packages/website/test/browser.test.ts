@@ -130,12 +130,18 @@ test(
   PLAYED,
 );
 
-/** Presses a summary and lists what its `details` moves from then on. */
-const movedBy = (page: Page, selector: string) =>
-  page.$eval(`${selector} > summary`, (summary) => {
+/** Presses a summary and reads how strong its list is before that and in every frame of the next half second. */
+const strengthsOf = (page: Page, selector: string) =>
+  page.$eval(`${selector} > summary`, async (summary) => {
+    const read = () =>
+      Number(getComputedStyle(summary.parentElement!, "::details-content").opacity);
+    const strengths = [read()];
     (summary as HTMLElement).click();
-    const moves = summary.parentElement!.getAnimations({ subtree: true }) as CSSTransition[];
-    return [...new Set(moves.map((move) => move.transitionProperty))].sort();
+    for (const end = performance.now() + 500; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      strengths.push(read());
+    }
+    return strengths;
   });
 
 test(
@@ -147,12 +153,13 @@ test(
       const frames = await framesOf(page, pane, () => page.click(".sl-menu-button"));
       expect([at, atPartStrength(frames, "menu").length > 0]).toEqual([at, true]);
     }
-    for (const at of ["opens", "closes"]) {
-      expect([at, await movedBy(page, "#starlight__mobile-toc")]).toEqual([
-        at,
-        expect.arrayContaining(["opacity", "transform"]),
-      ]);
-      await framesOf(page, { list: "#starlight__mobile-toc" }, async () => {});
+    for (const [from, to] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const strengths = await strengthsOf(page, "#starlight__mobile-toc");
+      expect([strengths[0], strengths.at(-1)]).toEqual([from, to]);
+      expect(strengths.filter((one) => one > 0.02 && one < 0.98)).not.toEqual([]);
     }
     await page.close();
   },
