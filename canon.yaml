@@ -22,6 +22,16 @@ storage:
 plans:
   sources: []
 
+# A feature brief links the section of the design it builds (`path#anchor`) in its `Source:` line or `## Materials`;
+# `canon briefs check` and the approval stop without it. A brief approved before this setting is not stopped. Work the
+# design does not have carries a `waive:` entry (`rule: brief.design-ref`, `section: brief`) whose reason says where
+# the author looked.
+briefs:
+  require_refs:
+    design:
+      paths: ["ARCHITECTURE.md", "docs/design/**/*.md"]
+      anchor: true
+
 # s15 (`spec-ledger-unification`) spec corpus (design D3): the first
 # live `.feature` corpus in this repo — `examples/platformer`'s
 # behavior scenarios. `canon inventory sync` validates (S11) then
