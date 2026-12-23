@@ -249,7 +249,7 @@ use serde::Serialize;
 
 /// What `canon evidence add` tells the agent when a brief refuses the
 /// attestation (0.16 M7): the stop belongs at the brief.
-const BRIEF_STOP: &str = "stop and get the human's answer to the brief: nothing is built or attested for a subject before its brief is approved. Show it (`canon briefs get --body`), ask with the harness question tool, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest <change>=<the digest shown>` (or they approve on `canon dashboard`); never unset your role to run it; to attest anyway, pass --override-reason <text>, which is recorded on the evidence record";
+const BRIEF_STOP: &str = "stop and get the human's answer to the brief: nothing is built or attested for a subject before its brief is approved. Show it (`canon briefs get --body`), ask with the harness question tool, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve on `canon dashboard`); never unset your role to run it; to attest anyway, pass --override-reason <text>, which is recorded on the evidence record";
 
 /// The refusal for a note a fabrication-marker scan rejected: one line per
 /// violation, exit 1 like every other gate-red refusal of this command
@@ -1201,6 +1201,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     // ancestor walk of its own — so the walk happens HERE, once, exactly
     // as `crate::gate`'s every subcommand does it.
     let repo = resolve_repo_root(repo);
+    // It writes evidence: no `canon.yaml`, no brief and no approval.
+    let _one_answer = crate::one_answer::hold();
     let promote = match crate::write_mode::should_promote(&repo, args.promote) {
         Ok(promote) => promote,
         Err(error) => {
@@ -2135,8 +2137,8 @@ fn repeats_of_latest(
     let corpus = crate::retry::RepeatCorpus::read(
         ledger_root,
         Some(&evidence_staging_dir(ledger_root)),
-        RecordKind::Evidence.as_str(),
-        Some(RecordKind::Review.as_str()),
+        RecordKind::Evidence,
+        Some(RecordKind::Review),
     );
     bodies
         .iter()

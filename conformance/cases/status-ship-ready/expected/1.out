@@ -1,4 +1,4 @@
-canon 0.62.2
+canon 0.62.3
 policy: .canon/policy.yaml
   spec_coverage: require_evidence=false scope=<every scenario>
   require_cases: failure
@@ -10,7 +10,7 @@ subjects (1):
   verifying (1):
     checkout: 2 scenarios, 2 evidenced, 0 reviewed, 0 open blockers
       brief: approved in .canon/changes/c-checkout/brief.md — Journey 2026-10-11 — "승인. 네 가정대로 진행"
-      advisory: that approval has no digest, so it does not follow the brief's text; to bind it, show the human the brief (`canon briefs get c-checkout --body`), ask them, and on their explicit approval record it with `canon briefs approve c-checkout --approver <their name> --note "<their words>" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest c-checkout=<the digest shown>` (or the human approves on `canon dashboard`); never unset your role to run it
+      advisory: that approval has no digest, so it does not follow the brief's text; to bind it, show the human the brief (`canon briefs get c-checkout --body`), ask them, and on their explicit approval record it with `canon briefs approve c-checkout --approver <their name> --note "<their words>" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves on `canon dashboard`); never unset your role to run it
 
 unowned: none
 

@@ -19,7 +19,7 @@ const NAME_AT_VERSION: &str = "the id is `NAME@VERSION`: both parts non-empty, a
 const PACK_ID: &str = "the id is a context pack id: `sha256:` and 64 lower-case hex digits.";
 const TASK_NUMBER: &str = "the id is the task's number in its change's plan: digits, with `.` between levels (`3`, `3.1`).";
 /// One `--digest` entry: `<change>=sha256:<digest>`, the change not empty.
-const DIGEST: &str = "^[^=]+=sha256:[^\u{0}]*$";
+const DIGEST: &str = "^[^=]+=(sha256:[^\u{0}]*|[0-9a-fA-F]{8,63})$";
 
 pub(crate) static TABLES: Tables = Tables {
     rules: &[
@@ -149,7 +149,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["relayed-via", "digest", "changes"],
                     code: "INPUT_INVALID",
-                    description: "A relayed approval names, for every change it approves, the digest the human was shown (`--digest <change>=sha256:<digest>`, once per change) and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then.",
+                    description: "A relayed approval has, for every change it approves, the digest the human was shown, and names no digest of a change it does not approve. It is `--digest <change>=sha256:<digest>`, once per change; where none is given, the text `briefs get --body` showed this session stands (0.62.3), else the only text of the brief this work tree was shown, and where neither is noted the call is refused. With no change operand the repo's only live change is read, and its digest is checked then.",
                     rejects: &[
                         "canon briefs approve add-login --approver alice --note ok --relayed-via ask --relay-ref issue:1 --as implementer --actor impl",
                         "canon briefs approve add-login --approver alice --note ok --relayed-via ask --relay-ref issue:1 --as implementer --actor impl --digest add-login=sha256:0123456789abcdef --digest other=sha256:0123456789abcdef",
@@ -208,7 +208,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["digest", "change"],
                     code: "INPUT_INVALID",
-                    description: "`--digest` names the operand as its change: `<change>=sha256:<digest>` with the change `<change>` the one the review is of; a digest that is not the brief's now is `RELAY_DIGEST_STALE`.",
+                    description: "A given `--digest` names the operand as its change: `<change>=sha256:<digest>` with the change `<change>` the one the review is of; a digest that is not the brief's now is `RELAY_DIGEST_STALE`.",
                     rejects: &["canon reviews brief add-login --actor alice --session s1 --round 1 --verdict approve --digest other=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],
                 },
                 Validator {

@@ -151,7 +151,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 39] = [
+pub const RULES: [(&str, Severity); 40] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -175,6 +175,7 @@ pub const RULES: [(&str, Severity); 39] = [
     ("brief.unattributed", Severity::Blocker),
     ("brief.legacy", Severity::Advisory),
     (crate::brief_refs::PINS_CHANGED_RULE, Severity::Advisory),
+    (crate::brief_refs::DESIGN_PATH_RULE, Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
     ("prose.connective", Severity::Advisory),
     ("prose.contrast", Severity::Advisory),
@@ -209,6 +210,14 @@ const STRAY_HEADING_RULE: &str = "brief.stray-heading";
 /// The blockers of a draft only: an approved or shipped brief skips them, and a draft takes no waiver of them.
 fn is_draft_rule(rule: &str) -> bool {
     [CODE_CITATION_RULE, STRAY_HEADING_RULE].contains(&rule.trim())
+}
+
+/// Whether `finding` is one of the two a code name raises on a draft: the citation, and a waiver of its rule, which a draft
+/// does not take. A standing approving review lets both by at approval (0.62.3).
+pub(crate) fn names_code(finding: &Finding) -> bool {
+    finding.rule == CODE_CITATION_RULE
+        || (finding.rule == "brief.waiver-invalid"
+            && finding.excerpt.starts_with("rule prose.code-citation "))
 }
 
 fn severity_of(rule: &str) -> Option<Severity> {
@@ -3315,7 +3324,7 @@ pub fn check_for(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             ))
     })?;
-    judge_text(repo, change, &path, &text, None, tolerance)
+    judge_text(repo, change, &path, &text, None, tolerance, true)
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
@@ -3329,7 +3338,15 @@ pub fn check_text(
     text: &str,
     held: Option<&GateContext>,
 ) -> Result<Checked, CliError> {
-    judge_text(repo, change, path, text, held, &mut Tolerance::none())
+    judge_text(
+        repo,
+        change,
+        path,
+        text,
+        held,
+        &mut Tolerance::none(),
+        false,
+    )
 }
 
 fn judge_text(
@@ -3339,6 +3356,7 @@ fn judge_text(
     text: &str,
     held: Option<&GateContext>,
     tolerance: &mut Tolerance<'_>,
+    check_paths: bool,
 ) -> Result<Checked, CliError> {
     let resolved = crate::language::for_brief(repo, text)
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
@@ -3370,8 +3388,14 @@ fn judge_text(
     };
     let approval = crate::brief::approval_in(repo, states, &change, text);
     let approved_head = crate::change_state::approved_head(states, &change);
-    let refs = Refs::load(repo, path, approval.covers_text())?
-        .map(|refs| refs.with_approval(approved_head.as_ref()));
+    let refs = Refs::load(repo, path, approval.covers_text())?.map(|refs| {
+        let refs = refs.with_approval(approved_head.as_ref());
+        if check_paths {
+            refs.with_path_check()
+        } else {
+            refs
+        }
+    });
     let mut evaluation = evaluate_with_approval(
         text,
         &resolved,
@@ -3748,7 +3772,7 @@ fn approve_step(ev: &Evaluation, fresh: &str) -> Step {
             .map_or_default(|changes| format!(": {changes}"));
         format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve on `canon dashboard`)", crate::brief::CHANGED_CODE)
     } else {
-        format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id> --digest <change>=<the digest shown>` (or they approve on `canon dashboard`); never unset your role to run it")
+        format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve on `canon dashboard`); never unset your role to run it")
     };
     Step {
         step: "approve",
@@ -3979,7 +4003,9 @@ impl Report for BriefShowReport<'_> {
 /// `canon briefs get --body [<change>] [--json]` (0.32): the brief file's
 /// bytes as they are, then a last line `digest: sha256:<hex>` (a newline is
 /// added first when the file does not end in one): what a human reads before
-/// answering, and the digest `canon briefs approve` records for it. Read-only.
+/// answering, and the digest `canon briefs approve` records for it. No file of
+/// the work tree changes: the digest shown is noted in the git directory
+/// (`shown.rs`).
 pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     use std::io::Write;
     let repo = resolve_repo_root(repo);
@@ -4021,6 +4047,8 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         Ok((digest, _)) => digest,
         Err(e) => return fail("canon briefs get", json, &e),
     };
+    // What `briefs approve` and `reviews brief` take when they name no digest (0.62.3).
+    let noted = crate::shown::record_brief(&repo, change.as_str(), &digest);
     if json {
         let brief = rel(&repo, &path);
         crate::json_out::data(
@@ -4041,7 +4069,13 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     } else {
         "\n"
     };
-    let _ = writeln!(out, "{text}{tail}digest: {digest}");
+    // A short number finds a text noted or committed: where no note was kept, the line holds the whole digest.
+    let line = if noted {
+        crate::short::of_hash(&digest)
+    } else {
+        &digest
+    };
+    let _ = writeln!(out, "{text}{tail}digest: {line}");
     0
 }
 

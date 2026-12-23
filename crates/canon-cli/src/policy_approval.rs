@@ -64,8 +64,9 @@ pub fn policy_digest(bytes: &[u8]) -> String {
 
 /// `Err(POLICY_INVALID)` when `.canon/policy.yaml` under `repo` breaks `policy-yaml.schema.json` (0.57): every path that
 /// approves the policy (`canon policy approve`, and `canon briefs approve` when it approves the policy with the brief)
-/// asks this before it writes anything, so a human never approves a policy the gate cannot read. A policy that is absent,
-/// unreadable or not YAML is left to the refusals those paths already give.
+/// asks this before it writes anything, so a human never approves a policy that breaks the schema. A policy that is
+/// absent or unreadable is left to the refusals those paths already give; one that is no YAML is approved with the
+/// warning `POLICY_UNREADABLE`.
 ///
 /// `Err(CONFIG_INVALID)`, reason `POLICY`, when a `delegation:` entry for `finding-settle` or `workflow-retire` asks for
 /// keys or a condition its act does not take (0.62, [`crate::delegation::refused_in`]), and when `advisory:` is malformed or
@@ -74,7 +75,15 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return Ok(());
     };
-    match file_schema::yaml_violations(File::PolicyYaml, &text) {
+    let violations = file_schema::yaml_violations(File::PolicyYaml, &text);
+    // No document at all has nothing to hold against the schema: it is approved as before (#398), and said.
+    if violations.is_none() {
+        crate::json_out::warn(
+            "POLICY_UNREADABLE",
+            format!("warning: {} is no valid YAML document: it is approved as it is, advisory mode stays off and `canon gate check` reports the file — fix it, then approve it again", paths::POLICY_FILE),
+        );
+    }
+    match violations {
         Some(violations) if !violations.is_empty() => return Err(crate::cli_error::refused(
             "POLICY_INVALID",
             format!(

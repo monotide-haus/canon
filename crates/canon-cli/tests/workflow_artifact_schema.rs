@@ -613,5 +613,7 @@ fn workflow_artifact_schema_11_no_schema_behaves_as_before() {
     write(r, "note.txt", "plain text\n");
     let out = done(r, "note.txt", &[]);
     assert!(out.status.success(), "{}", text(&out));
-    assert_eq!(gate(r), Vec::<(String, String)>::new());
+    // The whole gate, not the workflow violations alone.
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(body(&out)["data"]["violations"], serde_json::json!([]));
 }

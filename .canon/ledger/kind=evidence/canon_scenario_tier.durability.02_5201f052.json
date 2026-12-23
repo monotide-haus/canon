@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a311-9548-7015-8e8a-89cf52a9cac4"
+  },
+  "at": "2026-12-23T18:35:33.444396940Z",
+  "attachments": [
+    {
+      "case": "atomic::tests::tier_durability_02_a_path_with_no_parent_is_invalid_input",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "08456c283a8779ed1fe9f62359580f974c1ab4cfc6826668c2be100ee5d827bd"
+    },
+    {
+      "case": "atomic::tests::tier_durability_02_a_refused_path_records_no_sync",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "08456c283a8779ed1fe9f62359580f974c1ab4cfc6826668c2be100ee5d827bd"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:cc7e86d649f2aed6d321b479399b4a998a76e53d1f6a0fdf574598672bc0fb8c",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios>, and bun test -t report.dashboard.12, on 4cce28de3: 70 tests run: 70 passed, 4665 skipped"
+  },
+  "evidence_sha": "4cce28de3939201a9ebcdebd1a36d7d381c94a43",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 450,
+  "scenario_id": "tier.durability.02",
+  "schema": 3,
+  "staging_id": "bde23590",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

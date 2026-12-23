@@ -214,7 +214,7 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
             "help": "RunId (ULID) of the run that produced this evidence",
             "name": "run",
@@ -2689,9 +2689,9 @@
           "actor",
           {
             "domain": {
-              "pattern": "^[^=]+=sha256:[^\u0000]*$"
+              "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$"
             },
-            "help": "The digest `canon briefs get --body` showed: the human with --relayed-via (required), the approver with --delegated (optional), as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused",
+            "help": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
             "name": "digest",
             "repeatable": true,
             "x-canon": {
@@ -2872,12 +2872,12 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/BriefApproveReport",
-            "schemaVersion": "1.1",
+            "schemaVersion": "1.2",
             "when": "one change is approved"
           },
           {
             "schemaRef": "#/schemas/BriefApproveManyReport",
-            "schemaVersion": "1.1",
+            "schemaVersion": "1.2",
             "when": "several changes are approved in one answer"
           },
           {
@@ -2943,7 +2943,7 @@
               "changes"
             ],
             "code": "INPUT_INVALID",
-            "description": "A relayed approval names, for every change it approves, the digest the human was shown (`--digest <change>=sha256:<digest>`, once per change) and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then."
+            "description": "A relayed approval has, for every change it approves, the digest the human was shown, and names no digest of a change it does not approve. It is `--digest <change>=sha256:<digest>`, once per change; where none is given, the text `briefs get --body` showed this session stands (0.62.3), else the only text of the brief this work tree was shown, and where neither is noted the call is refused. With no change operand the repo's only live change is read, and its digest is checked then."
           },
           {
             "arguments": [
@@ -3364,6 +3364,13 @@
                   "$ref": "#/schemas/ReferenceWaiver"
                 },
                 "type": "array"
+              },
+              "title": {
+                "description": "The brief's title (see [`Approved::title`]); omitted where no digest was recorded.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -3428,6 +3435,13 @@
                   }
                 ],
                 "description": "Set when an agent recorded the approval for the human (0.32)."
+              },
+              "title": {
+                "description": "The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.3).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -3613,6 +3627,13 @@
                 ],
                 "description": "Set when an agent recorded the approval for the human (0.32)."
               },
+              "title": {
+                "description": "The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.3).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
@@ -3676,9 +3697,9 @@
                 "type": "boolean"
               },
               "digest": {
-                "description": "The digest `canon briefs get --body` showed: the human with --relayed-via (required), the approver with --delegated (optional), as `<change>=<sha256:digest>`, once per change; a brief whose digest differs is refused",
+                "description": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it",
                 "items": {
-                  "pattern": "^[^=]+=sha256:[^\u0000]*$",
+                  "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$",
                   "type": "string"
                 },
                 "type": "array"
@@ -4638,6 +4659,7 @@
           "as"
         ],
         "effect": "read",
+        "effectNote": "`--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing in the work tree changes, and a refused call writes nothing",
         "errors": [
           "BRIEF_DENIED",
           "BRIEF_INVALID",
@@ -4837,7 +4859,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62). With\n`state` `approved` the approval holds past them (0.62.2)."
+                "description": "Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62). With\n`state` `approved` the approval holds past them (0.62.3)."
               },
               "counts": {
                 "$ref": "#/schemas/Counts"
@@ -4915,7 +4937,7 @@
                 "type": "array"
               },
               "touches": {
-                "description": "The risks marked in `touches` after a delegated approval that its delegation keeps for a person (0.62.2).",
+                "description": "The risks marked in `touches` after a delegated approval that its delegation keeps for a person (0.62.3).",
                 "items": {
                   "$ref": "#/schemas/Touch"
                 },
@@ -9526,7 +9548,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "Context pack id (sha256:<64 hex digits>)",
+            "help": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -9792,7 +9814,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "Context pack id (sha256:<64 hex digits>)",
+                "description": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -9965,7 +9987,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "Context pack id (sha256:<64 hex digits>)",
+            "help": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -10090,7 +10112,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "Context pack id (sha256:<64 hex digits>)",
+                "description": "Context pack id (sha256:<64 hex digits>), or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -14275,7 +14297,7 @@
               },
               "run": {
                 "description": "RunId (ULID) of the run that produced this evidence",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "scenario": {
@@ -15426,7 +15448,7 @@
               },
               "run": {
                 "description": "RunId (ULID) of the run that produced this evidence",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "session": {
@@ -15692,9 +15714,9 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "The dispatch run the approved work belongs to",
+            "help": "The dispatch run the approved work belongs to, or 8 or more digits of its short number",
             "name": "run",
             "x-canon": {
               "option": "--run"
@@ -16028,8 +16050,8 @@
                 "type": "string"
               },
               "run": {
-                "description": "The dispatch run the approved work belongs to",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "description": "The dispatch run the approved work belongs to, or 8 or more digits of its short number",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "scenario": {
@@ -17035,7 +17057,7 @@
               },
               "run": {
                 "description": "RunId (ULID) of the run that produced this evidence",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "scenario": {
@@ -19018,9 +19040,9 @@
               "valueName": "REVIEW_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it",
+            "help": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed, or 8 or more digits of its short number. Refused when no review in the ledger or the archive carries it; a close copies it",
             "name": "review",
             "x-canon": {
               "option": "--review"
@@ -19633,8 +19655,8 @@
                 "type": "string"
               },
               "review": {
-                "description": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed. Refused when no review in the ledger or the archive carries it; a close copies it",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "description": "The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed, or 8 or more digits of its short number. Refused when no review in the ledger or the archive carries it; a close copies it",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "role": {
@@ -20197,9 +20219,9 @@
               "valueName": "REVIEW_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "Narrow the list to references to this missing review (repeatable)",
+            "help": "Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number",
             "name": "review",
             "repeatable": true,
             "x-canon": {
@@ -20927,9 +20949,9 @@
                 "type": "string"
               },
               "review": {
-                "description": "Narrow the list to references to this missing review (repeatable)",
+                "description": "Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number",
                 "items": {
-                  "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                  "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                   "type": "string"
                 },
                 "type": "array"
@@ -21402,7 +21424,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/GateCheckReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           }
         ],
         "summary": "Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)",
@@ -21626,6 +21648,13 @@
                 },
                 "type": "array"
               },
+              "waivedRequirements": {
+                "description": "The waivers among the answers to the requirements a `--diff` check met (0.62.3): a waiver speaks for the other\nchanges of the pull request.",
+                "items": {
+                  "$ref": "#/schemas/GateWaivedRequirement"
+                },
+                "type": "array"
+              },
               "warnings": {
                 "description": "The process problems advisory mode lets pass (0.62), shaped like violations; absent while the mode is off.",
                 "items": {
@@ -21675,6 +21704,33 @@
               "subject",
               "message",
               "line"
+            ],
+            "type": "object"
+          },
+          "GateWaivedRequirement": {
+            "description": "A requirement a waiver is among the answers to: whose waiver, and why.",
+            "properties": {
+              "change": {
+                "description": "The change the waiver is recorded on.",
+                "type": "string"
+              },
+              "rationale": {
+                "type": "string"
+              },
+              "role": {
+                "description": "The workflow role that waived.",
+                "type": "string"
+              },
+              "trigger": {
+                "description": "The trigger id.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "trigger",
+              "change",
+              "role",
+              "rationale"
             ],
             "type": "object"
           },
@@ -23348,9 +23404,9 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`)",
+            "help": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`), or 8 or more digits of its short number",
             "name": "run",
             "x-canon": {
               "option": "--run"
@@ -23803,8 +23859,8 @@
                 "type": "string"
               },
               "run": {
-                "description": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`)",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "description": "Attribute this pass's trajectories to a dispatched run (a RunId minted by `canon runs create`), or 8 or more digits of its short number",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "watch": {
@@ -32560,11 +32616,10 @@
           },
           {
             "domain": {
-              "pattern": "^[^=]+=sha256:[^\u0000]*$"
+              "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$"
             },
-            "help": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>` (`canon briefs get <change> --body` prints it). A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
+            "help": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
             "name": "digest",
-            "required": true,
             "x-canon": {
               "option": "--digest"
             }
@@ -32719,7 +32774,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/ReviewBriefReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -32736,7 +32791,7 @@
               "change"
             ],
             "code": "INPUT_INVALID",
-            "description": "`--digest` names the operand as its change: `<change>=sha256:<digest>` with the change `<change>` the one the review is of; a digest that is not the brief's now is `RELAY_DIGEST_STALE`."
+            "description": "A given `--digest` names the operand as its change: `<change>=sha256:<digest>` with the change `<change>` the one the review is of; a digest that is not the brief's now is `RELAY_DIGEST_STALE`."
           },
           {
             "arguments": [
@@ -32886,6 +32941,13 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "title": {
+                "description": "The brief's title (its `# ` heading), named beside that digest (0.62.3).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "verdict": {
                 "description": "`approve` or `revise`.",
                 "type": "string"
@@ -32929,8 +32991,8 @@
                 "type": "string"
               },
               "digest": {
-                "description": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>` (`canon briefs get <change> --body` prints it). A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
-                "pattern": "^[^=]+=sha256:[^\u0000]*$",
+                "description": "The digest of the brief the reviewer read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed; needed only for a text shown elsewhere. Without it the review binds to the text `canon briefs get <change> --body` showed the reviewing session. A review binds to this digest: it counts only while it is the brief's digest. One that is not the brief's now is refused",
+                "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$",
                 "type": "string"
               },
               "escalation": {
@@ -32993,8 +33055,7 @@
               "change",
               "actor",
               "round",
-              "verdict",
-              "digest"
+              "verdict"
             ],
             "type": "object"
           },
@@ -33061,6 +33122,13 @@
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "title": {
+                "description": "The brief's title (its `# ` heading), named beside that digest (0.62.3).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
@@ -34567,9 +34635,9 @@
               "valueName": "RUN_ID"
             },
             "domain": {
-              "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
+              "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
-            "help": "RunId (ULID) of the run that dispatched this one",
+            "help": "RunId (ULID) of the run that dispatched this one, or 8 or more digits of its short number",
             "name": "parentRun",
             "x-canon": {
               "option": "--parent-run"
@@ -34922,8 +34990,8 @@
                 "type": "string"
               },
               "parentRun": {
-                "description": "RunId (ULID) of the run that dispatched this one",
-                "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+                "description": "RunId (ULID) of the run that dispatched this one, or 8 or more digits of its short number",
+                "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
                 "type": "string"
               },
               "promptBundle": {
@@ -35287,7 +35355,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The RunId (ULID) minted by `canon runs create`",
+            "help": "The RunId (ULID) minted by `canon runs create`, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -35536,7 +35604,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The RunId (ULID) minted by `canon runs create`",
+                "description": "The RunId (ULID) minted by `canon runs create`, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -39852,7 +39920,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "What of the brief's contract differs from what its approval read (0.62), whether the approval still holds\n(`status` is `approved`, 0.62.2) or not; absent when it cannot be told ([`Self::unrecoverable`])."
+                "description": "What of the brief's contract differs from what its approval read (0.62), whether the approval still holds\n(`status` is `approved`, 0.62.3) or not; absent when it cannot be told ([`Self::unrecoverable`])."
               },
               "delegation": {
                 "anyOf": [
@@ -39993,7 +40061,7 @@
                 "type": "array"
               },
               "touches": {
-                "description": "The risks marked in `touches` after a delegated approval that its delegation keeps for a person (0.62.2).",
+                "description": "The risks marked in `touches` after a delegated approval that its delegation keeps for a person (0.62.3).",
                 "items": {
                   "$ref": "#/schemas/Touch"
                 },
@@ -41280,7 +41348,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The StrategyId (ULID) whose approval payload to print",
+            "help": "The StrategyId (ULID) whose approval payload to print, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -41512,7 +41580,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The StrategyId (ULID) whose approval payload to print",
+                "description": "The StrategyId (ULID) whose approval payload to print, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -41688,7 +41756,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The StrategyId (ULID) to promote",
+            "help": "The StrategyId (ULID) to promote, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -41992,7 +42060,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The StrategyId (ULID) to promote",
+                "description": "The StrategyId (ULID) to promote, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -42103,7 +42171,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The StrategyId (ULID) to roll back",
+            "help": "The StrategyId (ULID) to roll back, or 8 or more digits of its short number",
             "name": "id",
             "required": true
           },
@@ -42470,7 +42538,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The StrategyId (ULID) to roll back",
+                "description": "The StrategyId (ULID) to roll back, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -43181,7 +43249,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -43340,7 +43408,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -44218,7 +44286,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -44373,7 +44441,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -45029,7 +45097,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -45587,7 +45655,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -45998,7 +46066,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -46742,7 +46810,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -46908,7 +46976,7 @@
                 "description": "What advisory mode let this write past (0.62). Absent unless something was let through."
               },
               "approval_carried": {
-                "description": "The briefs edited after their approval that this move went past (0.62.2): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
+                "description": "The briefs edited after their approval that this move went past (0.62.3): the code, the change and what changed.\nEvery `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.",
                 "items": {
                   "$ref": "#/schemas/PassedRefusal"
                 },
@@ -47463,7 +47531,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+|[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,})\\p{White_Space}*$"
             },
-            "help": "A review id (26 characters), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
+            "help": "A review id (26 characters, or 8 or more digits of its short number), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
             "name": "trace",
             "required": true
           },
@@ -47586,7 +47654,7 @@
                 "type": "string"
               },
               "trace": {
-                "description": "A review id (26 characters), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
+                "description": "A review id (26 characters, or 8 or more digits of its short number), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)",
                 "pattern": "^\\p{White_Space}*([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9A-Fa-f]{7,40}|[^\u0000]+_[0-9]+_[0-9]+|[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,})\\p{White_Space}*$",
                 "type": "string"
               }
@@ -47999,7 +48067,7 @@
             "cli": {
               "valueName": "TEXT"
             },
-            "help": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
+            "help": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), a review or event id also as 8 or more digits of its short number, or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
             "name": "evidence",
             "x-canon": {
               "option": "--evidence"
@@ -48019,7 +48087,7 @@
             "cli": {
               "valueName": "EVENT_ID"
             },
-            "help": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`)",
+            "help": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`); its id, or 8 or more digits of its short number",
             "name": "from",
             "x-canon": {
               "option": "--from"
@@ -48391,11 +48459,11 @@
                 "type": "boolean"
               },
               "evidence": {
-                "description": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
+                "description": "The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), a review or event id also as 8 or more digits of its short number, or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required",
                 "type": "string"
               },
               "from": {
-                "description": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`)",
+                "description": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`); its id, or 8 or more digits of its short number",
                 "type": "string"
               },
               "repo": {
@@ -53523,7 +53591,7 @@
                 ]
               },
               "askedAgain": {
-                "description": "A scale level, a trigger or the brief asks for the retired version, so its steps are asked again.",
+                "description": "A scale level, the brief or a trigger on a path of its `touches` asks for the retired version, so its steps are\nasked again. The status reads no `--diff` range.",
                 "type": "boolean"
               },
               "at": {
@@ -56951,7 +57019,7 @@
         "errors": [
           {
             "code": "ACTOR_DENIED",
-            "fix": "Show the human what they approve (`canon briefs get <change> --body` for a brief), ask with the harness question tool, and only on their explicit approval run the call again with --relayed-via <tool>, --actor, --approver and --note (a brief also takes --digest <change>=<shown digest>; `changes defer`, `changes drop` and `changes reopen` take --reason, the human's words, in place of --note). Where canon.yaml says `approval: { relay: deny }`, the human runs the call in their own shell (or on the dashboard for a brief). Never remove your role (`env -u CANON_ROLE`, dropping --as) to run it yourself.",
+            "fix": "Show the human what they approve (`canon briefs get <change> --body` for a brief), ask with the harness question tool, and only on their explicit approval run the call again with --relayed-via <tool>, --actor, --approver and --note (a brief approval then takes the text `briefs get --body` showed; `changes defer`, `changes drop` and `changes reopen` take --reason, the human's words, in place of --note). Where canon.yaml says `approval: { relay: deny }`, the human runs the call in their own shell (or on the dashboard for a brief). Never remove your role (`env -u CANON_ROLE`, dropping --as) to run it yourself.",
             "meaning": "this leaf records a human's decision (`briefs approve`, `policy approve`, `divergences accept`, `changes defer`, `changes drop`, `changes reopen`, a `migrate --commit` that re-binds `Approved:` lines), so an agent role (planner, implementer, reviewer, orchestrator declared with --as or CANON_ROLE) is refused unless it relays the human's explicit answer with --relayed-via, and a repo whose canon.yaml says `approval: { relay: deny }` refuses that too",
             "refused": true,
             "retryable": false
@@ -57575,7 +57643,7 @@
                 "reason": "NO_GRANT"
               },
               {
-                "fix": "An independent reviewer reads `canon briefs get <change> --body` and records `canon reviews brief <change> --actor <reviewer id> --round <n> --verdict approve|revise --digest <change>=<the digest shown>`.",
+                "fix": "An independent reviewer reads `canon briefs get <change> --body` and records `canon reviews brief <change> --actor <reviewer id> --round <n> --verdict approve|revise`.",
                 "meaning": "no plan review (`canon reviews brief`) is bound to the brief as it is now; after an edit, a review of the older text does not count",
                 "reason": "NO_REVIEW"
               },
@@ -57625,7 +57693,7 @@
                 "reason": "SELF_APPROVAL"
               },
               {
-                "fix": "An independent reviewer, whose actor and session wrote no version of the brief, records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve --digest <change>=<digest>`).",
+                "fix": "An independent reviewer, whose actor and session wrote no version of the brief, records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve`).",
                 "meaning": "the latest plan review the approval rests on is by an author of the brief: its reviewer actor or its session matches an author record of the change (`authors.jsonl`); the message names the review and the record. `canon briefs get` and `canon status` show it too, since it does not depend on the caller",
                 "reason": "SELF_REVIEW"
               },
@@ -58784,8 +58852,8 @@
           },
           {
             "code": "RELAY_DIGEST_STALE",
-            "fix": "Run `canon briefs get <change> --body` again and read the brief as it is; a relayed approval puts the brief and its digest in front of the human, asks again and relays the digest of what they saw; a delegated approval or a plan review passes the digest it printed.",
-            "meaning": "a brief approval or plan review names a digest that is not the brief's digest now, so the human (relayed approval) or the approver or reviewer (delegated approval, plan review) read a different brief than the one on disk; nothing was recorded",
+            "fix": "Run `canon briefs get <change> --body` again and read the brief as it is; a relayed approval puts it in front of the human and asks again. Run the call again: a relayed approval and a plan review without `--digest` take the text just shown, and one that names a digest names the one just printed.",
+            "meaning": "a brief approval or plan review names a digest, or takes the noted one of the text shown, that is not the brief's digest now, so the human (relayed approval) or the approver or reviewer (delegated approval, plan review) read a different brief than the one on disk; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -60071,6 +60139,16 @@
             "meaning": "a brief was approved under a delegation that takes the approver's own reading (`requires: approver-reading`) while the latest plan review of the brief says revise or a blocker finding of one is open; the approval stands and the finding stays open"
           },
           {
+            "code": "BRIEF_CITATION_REVIEWED",
+            "fix": "Nothing to do: the brief is approved as it was reviewed. At the next edit of its contract, take the names out or list them on the `User names:` line.",
+            "meaning": "a brief that names code was approved because its standing approving plan review read this text: the `prose.code-citation` findings and the waiver of that rule are said as warnings and block no approval"
+          },
+          {
+            "code": "BRIEF_DESIGN_PATH_UNMATCHED",
+            "fix": "Fix the path in canon.yaml (braces are not expanded: write each alternative as its own path), or add the file it names to git.",
+            "meaning": "a brief was approved, or checked for an approval, while a design path of `briefs.require_refs` matches no tracked file, so no link can name a design file through it"
+          },
+          {
             "code": "BRIEF_DRAFT_PENDING",
             "fix": "Tag a scenario for the draft change or have the human approve its brief if it belongs to this transition; otherwise ignore the note.",
             "meaning": "a subject transition ran while a change of the subject is a pending draft (never approved, not a chore, no scenario tagged for it), so the transition does not judge that change"
@@ -60429,6 +60507,21 @@
             "code": "WORKFLOW_STEP_CONFLICT",
             "fix": "Settle the step the message names; a step skipped against its definition fails `canon gate check` after the mode ends until it is done.",
             "meaning": "the change's progress does not allow the event or tag: a step it `requires` is still pending (reason `WORKFLOW_STEP_OUT_OF_ORDER`, also a `verify` of a step with no `done`), or `workflows skip` named a selected step that is not skippable (reason `WORKFLOW_STEP_NOT_SKIPPABLE`); the message names the step; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+          },
+          {
+            "code": "WORKFLOW_SUBJECT_SHIPPED",
+            "fix": "Open a new change under the subject (`canon changes create`) and record there, or reopen the subject (`canon subjects move <id> --to verifying --reason <why>`).",
+            "meaning": "`workflows waive` or `workflows judge` wrote its record on a change of a shipped subject: `gate check --diff` counts it only in the pull request that adds the change"
+          },
+          {
+            "code": "WORKFLOW_WAIVER_COVERS_PULL_REQUEST",
+            "fix": "Nothing to do when the waiver is meant for the whole pull request.",
+            "meaning": "a waiver answers its trigger for the whole pull request that records it, every change in it included, except one whose brief lists a file the trigger covers"
+          },
+          {
+            "code": "WORKFLOW_WAIVER_KEEPS_STEPS",
+            "fix": "Finish the steps of the workflow the change started.",
+            "meaning": "a waiver was recorded on a change that already has recorded steps of a workflow the trigger requires: a waiver discards no record, so that workflow stays asked in full"
           }
         ]
       }
@@ -60437,7 +60530,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.62.2"
+    "version": "0.62.3"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",

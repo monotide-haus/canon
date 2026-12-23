@@ -848,9 +848,11 @@ fn git_output(
     }
 }
 
-/// The bytes git wrote; nothing for a call git answered with an exit status (see [`git_output`] for the rest).
+/// The bytes git wrote; nothing for a call git answered with an exit status (see [`git_output`] for the rest). Its two
+/// callers hash what they read, so no lent object directory is named to git: the diff abbreviates object ids more the
+/// more objects git sees (0.62.3).
 fn git_bytes(repo: &Path, args: &[&str]) -> Result<Vec<u8>, ContextPackError> {
-    match GitCall::new(repo).args(args).run() {
+    match GitCall::new(repo).args(args).without_lent_objects().run() {
         Ok(output) => Ok(output.stdout),
         Err(e) if e.is_exit() => Ok(Vec::new()),
         Err(e) => Err(ContextPackError::Git(e.to_string())),

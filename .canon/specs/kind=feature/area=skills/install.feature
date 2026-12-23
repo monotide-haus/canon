@@ -98,11 +98,11 @@ Feature: skills install
   @subject:skills-install
   @case:happy
   @skills.install.20
-  Scenario: One human answer approves each brief it names and the policy, and an edit of the brief's contract needs a new answer
+  Scenario: One human answer approves a brief and the policy, and an edit of what the brief puts out of scope needs a new answer
     Given a change whose brief has no blocker
     When the human's answer is recorded with one call, canon briefs approve <slug> --approver <the human> --note "<their words>"
     Then the "Approved: <who> <when> — "<words>" (brief sha256:<digest>)" line is written into .canon/changes/<slug>/brief.md and the policy approval is recorded in that same call
-    And a brief whose contract (its kind or a section that decides something) is edited after its approval counts as not approved, while an edit outside it changes nothing: status and evidence add name the change and the canon briefs approve command that records a new answer, and evidence add exits 2 until it is recorded
+    And a brief whose Out of scope section is edited after its approval counts as not approved: status and evidence add name the change and the canon briefs approve command that records a new answer, and evidence add exits 2 until it is recorded
     And approving again replaces the one Approved line instead of adding a second
 
   # canon: {"schema":1,"at":"2026-10-11T14:44:50Z","actor":{"agent_id":"canon-scaffold"}}
@@ -358,7 +358,8 @@ Feature: skills install
   Scenario: skills show prints the guide built into the binary, with no repo and for any role
     Given a directory that holds no canon repo
     When canon skills get canon runs, and canon skills get role-implementer, and with --json
-    Then stdout is the embedded guide byte for byte and stderr is empty, whatever role is declared, even one that is no role
+    Then stdout is the embedded guide byte for byte, whatever role is declared, even one that is no role
+    And stderr is empty with no role declared
     And --json envelopes name, this canon's version and the markdown
     And --full appends every reference after the core guide, and changes nothing on another name
 

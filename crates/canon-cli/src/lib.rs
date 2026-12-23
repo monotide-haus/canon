@@ -2,6 +2,28 @@
 //! integration-test coverage (`tests/skills_install.rs`) without spawning a
 //! subprocess. `src/main.rs` is a thin `clap` wrapper around this module.
 
+// What canon prints carries short values (ATIP-0056): the crate's `println!`, `eprintln!` and `print!` pass their text
+// through `short::text`. What must stay as it is (a file's content, a script, a guide, a record) is written with
+// `std::print!`, `std::println!` or `writeln!`. Declared before the modules, so that all of them see these.
+macro_rules! println {
+    () => {
+        ::std::println!()
+    };
+    ($($arg:tt)*) => {
+        ::std::println!("{}", $crate::short::of_args(::std::format_args!($($arg)*)))
+    };
+}
+macro_rules! eprintln {
+    ($($arg:tt)*) => {
+        ::std::eprintln!("{}", $crate::short::of_args(::std::format_args!($($arg)*)))
+    };
+}
+macro_rules! print {
+    ($($arg:tt)*) => {
+        ::std::print!("{}", $crate::short::of_args(::std::format_args!($($arg)*)))
+    };
+}
+
 pub mod adapter;
 pub mod advisory;
 pub mod approval_relay;
@@ -74,6 +96,7 @@ pub mod migrate_storage;
 pub mod next;
 pub mod old_briefs;
 pub mod old_layout;
+pub mod one_answer;
 pub mod op_journal;
 pub mod paging;
 pub mod plans;
@@ -111,6 +134,8 @@ pub mod search;
 pub mod selftest;
 pub mod set_aside;
 pub mod shell;
+pub mod short;
+mod shown;
 pub mod skills;
 pub mod spec;
 pub mod spec_facts;
@@ -120,6 +145,7 @@ pub mod stores;
 pub mod subject;
 pub mod suggest;
 pub mod validators;
+pub mod work_count;
 pub mod workflow;
 pub mod write_lock;
 pub mod write_mode;

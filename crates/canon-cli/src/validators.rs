@@ -330,8 +330,12 @@ pub fn refusal(
             action: ReviewCommand::Brief(args),
         } => (
             "canon reviews brief",
-            crate::review::plan_digest_of(&args.change_id, &args.digest)
-                .and_then(|_| {
+            args.digest
+                .as_deref()
+                .map_or(Ok(()), |given| {
+                    crate::review::plan_digest_of(&args.change_id, given).map(drop)
+                })
+                .and_then(|()| {
                     crate::authors::resolve_session(
                         args.session_id.as_ref(),
                         crate::authors::SessionUse::PlanReview,

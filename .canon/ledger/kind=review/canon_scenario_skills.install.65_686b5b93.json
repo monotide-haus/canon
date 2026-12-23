@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-0623-1",
+    "role": "reviewer",
+    "session_id": "01a2a3b2-1e13-73f1-baa7-c70cf0575c9a"
+  },
+  "at": "2026-12-23T18:40:28.801864323Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:14ece1a921da404c22d3f05b744269808e6865b795c9305bf608933d7258547a",
+  "kind": "review",
+  "pin": "0a7e8f8d328d3d2872c72f5a081f2eea46622404",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:skills_show_full_appends_every_reference_and_is_a_no_op_elsewhere",
+          "junit:skills_show_ignores_the_declared_role",
+          "junit:skills_show_json_carries_name_text_guides_and_the_version_under_x_canon",
+          "junit:skills_show_prints_the_embedded_guide_bytes_without_a_repo"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "ab1919c4d36b74941c801439c7ee2ca3a199cc23e0e1070dc337565d42394ee0",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=skills/install.feature"
+  },
+  "review_id": "01MAJ38V42JYG4DBA9RSZRK2XW",
+  "reviewer": "reviewer-0623-1",
+  "reviewer_harness": "omp",
+  "scenario_id": "skills.install.65",
+  "schema": 3,
+  "worktree_dirty": false
+}

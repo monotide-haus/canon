@@ -144,7 +144,8 @@ is attributed, and is fresh — never on a self-report. See
    approval counts; a question or a condition is a revision request. When the
    human approves it, the agent records the answer with `canon briefs approve
    add-login --approver <the human> --note "<their words>" --relayed-via <the
-   question tool> --relay-ref <source> --digest add-login=<the digest shown>`, which writes the
+   question tool> --relay-ref <source>`, which takes the text just shown (no
+   digest to copy), writes the
    `Approved:` line, bound to the brief's contract sections (the ones that decide the
    work) and marked as relayed, and the
    policy approval together. `approval: { relay: deny }` in `canon.yaml`

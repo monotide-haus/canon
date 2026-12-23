@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use canon_model::envelope::RecordKind;
-use canon_model::evidence::EvidenceViolation;
+use canon_model::evidence::{EvidenceViolation, RawRecord};
 
 use crate::git_tier::{GitTier, SharedRead};
 use crate::tier::{StoreError, TierQuery};
@@ -30,6 +30,8 @@ const KINDS: usize = RecordKind::ALL.len();
 struct Side {
     tier: GitTier,
     kinds: [OnceLock<SharedRead>; KINDS],
+    /// Of a kind [`Snapshot::archive_each`] passed through without keeping it: the files that did not read.
+    passed: [OnceLock<Vec<EvidenceViolation>>; KINDS],
 }
 
 impl Side {
@@ -37,15 +39,20 @@ impl Side {
         Self {
             tier,
             kinds: std::array::from_fn(|_| OnceLock::new()),
+            passed: std::array::from_fn(|_| OnceLock::new()),
         }
     }
 
-    fn read(&self, kind: RecordKind) -> Result<&SharedRead, StoreError> {
-        let at = RecordKind::ALL
+    /// Where `kind` sits in the arrays.
+    fn at(kind: RecordKind) -> usize {
+        RecordKind::ALL
             .iter()
             .position(|known| *known == kind)
-            .expect("`RecordKind::ALL` lists every kind");
-        let slot = &self.kinds[at];
+            .expect("`RecordKind::ALL` lists every kind")
+    }
+
+    fn read(&self, kind: RecordKind) -> Result<&SharedRead, StoreError> {
+        let slot = &self.kinds[Self::at(kind)];
         if let Some(read) = slot.get() {
             return Ok(read);
         }
@@ -96,19 +103,50 @@ impl Snapshot {
             .transpose()
     }
 
+    /// Hands every record of `kind` the archive holds to `each` and keeps none, so what the caller makes of it is the only
+    /// form held. A kind this snapshot already holds is handed over from that read. The files that do not read are kept for
+    /// [`Self::archive_unreadable`], so the two open no file twice. Nothing is handed over without an archive.
+    pub fn archive_each(
+        &self,
+        kind: RecordKind,
+        mut each: impl FnMut(&RawRecord),
+    ) -> Result<(), StoreError> {
+        let Some(side) = &self.archive else {
+            return Ok(());
+        };
+        let at = Side::at(kind);
+        if let Some(read) = side.kinds[at].get() {
+            for record in &read.records {
+                each(record);
+            }
+        } else {
+            let unreadable = side
+                .tier
+                .visit(&TierQuery::kind(kind), |record| each(&record))?;
+            side.passed[at].get_or_init(|| unreadable);
+        }
+        Ok(())
+    }
+
     /// Every file of the archive that does not read, over the kinds canon knows, in [`RecordKind::ALL`] order. A kind this
-    /// snapshot holds is answered from that read; another is walked and judged, and none of its bodies is kept: the archive
-    /// is most of a repository's record files. A later read of such a kind walks it again, so a caller that reads history
-    /// asks this after. A directory that cannot be listed, a symlink or an unreadable file is the error.
+    /// snapshot holds, or passed through [`Self::archive_each`], is answered from that read; another is walked and judged,
+    /// and none of its bodies is kept: the archive is most of a repository's record files. A later read of such a kind
+    /// walks it again, so a caller that reads history asks this after. A directory that cannot be listed, a symlink or an
+    /// unreadable file is the error.
     pub fn archive_unreadable(&self) -> Result<Vec<EvidenceViolation>, StoreError> {
         let mut found = Vec::new();
         let Some(archive) = &self.archive else {
             return Ok(found);
         };
-        for (kind, slot) in RecordKind::ALL.into_iter().zip(&archive.kinds) {
-            match slot.get() {
-                Some(read) => found.extend_from_slice(&read.violations),
-                None => found.extend(archive.tier.unreadable_of(kind)?),
+        for ((kind, slot), passed) in RecordKind::ALL
+            .into_iter()
+            .zip(&archive.kinds)
+            .zip(&archive.passed)
+        {
+            match (slot.get(), passed.get()) {
+                (Some(read), _) => found.extend_from_slice(&read.violations),
+                (None, Some(unreadable)) => found.extend_from_slice(unreadable),
+                (None, None) => found.extend(archive.tier.unreadable_of(kind)?),
             }
         }
         Ok(found)

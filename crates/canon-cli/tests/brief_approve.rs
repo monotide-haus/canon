@@ -544,8 +544,8 @@ fn assert_status_carried(repo: &Path, sections: &[&str]) {
     );
 }
 
-/// What the evidence records of `repo` say they went past.
-fn carried_notes(repo: &Path) -> Vec<Value> {
+/// The evidence records of `repo`.
+fn evidence_records(repo: &Path) -> Vec<Value> {
     fn walk(dir: &Path, out: &mut Vec<Value>) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -556,20 +556,21 @@ fn carried_notes(repo: &Path) -> Vec<Value> {
             let record = std::fs::read(&path)
                 .ok()
                 .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
-            if let Some(record) = record.filter(|record| record["kind"] == "evidence") {
-                out.extend(
-                    record["approval_carried"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .cloned(),
-                );
-            }
+            out.extend(record.filter(|record| record["kind"] == "evidence"));
         }
     }
     let mut out = Vec::new();
     walk(&repo.join(".canon"), &mut out);
     out
+}
+
+/// What the evidence records of `repo` say they went past.
+fn carried_notes(repo: &Path) -> Vec<Value> {
+    evidence_records(repo)
+        .iter()
+        .flat_map(|record| record["approval_carried"].as_array().into_iter().flatten())
+        .cloned()
+        .collect()
 }
 
 /// The digest `canon briefs get --body` prints: its last line.
@@ -1128,7 +1129,7 @@ impl Watch {
             .unwrap();
         // A search is a `log` limited to briefs. Its range comes on stdin, which goes on to git unchanged.
         let script = format!(
-            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
+            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' for-each-ref '*|*' show-ref '*|*' --all '*) echo >> \"$notes/refs\" ;;\nesac\ncase \" $* \" in\n  *' ls-files -z ') [ -n \"$GIT_INDEX_FILE\" ] || echo >> \"$notes/lists\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
             dir.path().display(),
             real = real.display()
         );
@@ -1139,7 +1140,7 @@ impl Watch {
     }
 
     fn run(&self, repo: &Path, args: &[&str]) -> Output {
-        for notes in ["searches", "walks", "range"] {
+        for notes in ["searches", "walks", "refs", "range", "lists"] {
             let _ = std::fs::remove_file(self.0.path().join(notes));
         }
         let path = std::env::var_os("PATH").unwrap();
@@ -1228,6 +1229,48 @@ fn repo_approved_on_a_branch() -> (TempDir, String) {
     (dir, stdout(&head).trim().to_string())
 }
 
+/// A batch runs its items in one process (#374), and each asks the history as it is then: a branch that goes between two
+/// items takes the text only it holds with it, and the second item's record says so (the approval holds, 0.62.2).
+#[cfg(unix)]
+#[test]
+fn an_item_of_a_batch_asks_the_history_as_it_is_then() {
+    let (dir, _) = repo_approved_on_a_branch();
+    let repo = dir.path();
+    let notes = TempDir::new().unwrap();
+    // The actor tells the records of the two items apart.
+    let item = |actor: &str| json!({"task": "add-login#1", "class": "test-run", "ref": actor, "role": "implementer", "actor": actor});
+    let out = hermetic::canon()
+        .args(["evidence", "add", "--json", "--input"])
+        .arg(json!([item("first"), item("second")]).to_string())
+        .current_dir(repo)
+        .env(
+            "CANON_TEST_BATCH_ITEM",
+            r#"if [ -e "$MARK" ]; then git branch -q -D draft; else : > "$MARK"; fi"#,
+        )
+        .env("MARK", notes.path().join("mark"))
+        .output()
+        .expect("spawn canon binary");
+    let body = json_of(&out);
+    assert_eq!(out.status.code(), Some(0), "{body}");
+    let items = &body["data"]["items"];
+    assert_eq!(items[0]["status"], "written", "{body}");
+    assert_eq!(items[1]["status"], "written", "{body}");
+    let carried: Vec<Value> = evidence_records(repo)
+        .into_iter()
+        .filter(|record| record["approval_carried"].is_array())
+        .collect();
+    assert!(!carried.is_empty(), "{body}");
+    for record in carried {
+        assert_eq!(record["actor"]["agent_id"], "second", "{record}");
+        assert!(
+            record["approval_carried"][0]["reason"]
+                .as_str()
+                .is_some_and(|why| why.contains("cannot be recovered")),
+            "{record}"
+        );
+    }
+}
+
 /// #401: `canon status` searched the whole history once for each brief edited after its approval of 0.61.
 #[cfg(unix)]
 #[test]
@@ -1303,6 +1346,55 @@ fn many_edited_briefs_of_061_take_one_search_and_a_later_command_of_any_worktree
     assert_eq!(watch.commits_searched(&other), 1, "only the new commit");
     assert_eq!(watch.briefs(repo), first);
     assert_eq!(watch.noted("searches"), 0, "the copy is shared");
+}
+
+/// #398 point 7: a replace ref and `info/grafts` give a commit other parents, so the kept list is made again when
+/// either changes; and a command that finds them unchanged asks no more of the refs than the one listing of the tips.
+#[cfg(unix)]
+#[test]
+fn a_replace_ref_or_a_graft_added_or_removed_searches_the_history_again() {
+    let (dir, approved) = repo_approved_on_a_branch();
+    let repo = dir.path();
+    let rev = |name: &str| {
+        let out = Command::new("git")
+            .args(["rev-parse", name])
+            .current_dir(repo)
+            .output()
+            .expect("spawn git");
+        stdout(&out).trim().to_string()
+    };
+    git(repo, &["switch", "-q", "draft"]);
+    std::fs::write(brief_path(repo), en_brief("")).unwrap();
+    commit_all(repo);
+    let tip = rev("HEAD");
+    git(repo, &["switch", "-q", "main"]);
+    let base = rev("HEAD");
+    assert_ne!(tip, approved);
+    let watch = Watch::new();
+    // Whether the command could not find the approved text; the approval holds either way (0.62.2).
+    let lost = |searches: usize| {
+        let (brief, searched) = watch.brief(repo);
+        assert_eq!(searched, searches, "{brief}");
+        assert_eq!(brief["status"], "approved", "{brief}");
+        brief["unrecoverable"].is_string()
+    };
+
+    // The tip of `draft` is given `main` as its parent: no ref reaches the approved text.
+    git(repo, &["replace", "--graft", &tip, &base]);
+    assert!(lost(1));
+    git(repo, &["replace", "-d", &tip]);
+    assert!(!lost(1));
+
+    // Nothing changed: no search, and of the refs only the listing of the tips.
+    assert!(!lost(0));
+    assert_eq!((watch.noted("walks"), watch.noted("refs")), (0, 1));
+
+    let grafts = repo.join(".git/info/grafts");
+    std::fs::create_dir_all(grafts.parent().unwrap()).unwrap();
+    std::fs::write(&grafts, format!("{tip} {base}\n")).unwrap();
+    assert!(lost(1));
+    std::fs::remove_file(&grafts).unwrap();
+    assert!(!lost(1));
 }
 
 #[cfg(unix)]
@@ -1555,4 +1647,72 @@ fn the_newest_commit_of_a_061_approval_is_the_one_history_lists_first_whatever_i
         (&json!(["Rollback"]), 1),
         "{brief}"
     );
+}
+
+// ── a design path that matches no tracked file (#402) ──
+
+#[cfg(unix)]
+#[test]
+fn a_call_approving_several_briefs_lists_the_files_once_and_says_each_path_once() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    let config = repo.join("canon.yaml");
+    let mut yaml = std::fs::read_to_string(&config).unwrap();
+    yaml.push_str("\nbriefs:\n  require_refs:\n    design:\n      paths: [\"docs/design/*.md\", \"specs/**/*.md\"]\n");
+    std::fs::write(&config, yaml).unwrap();
+    std::fs::create_dir_all(repo.join("docs/design")).unwrap();
+    std::fs::write(repo.join("docs/design/x.md"), "# Design\n").unwrap();
+    for change in ["add-logout", "add-reset"] {
+        ok(
+            repo,
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
+                "--id",
+                change,
+                "--subject",
+                "demo",
+                "--title",
+                "Add it",
+            ],
+        );
+    }
+    let changes = ["add-login", "add-logout", "add-reset"];
+    for change in changes {
+        std::fs::write(
+            repo.join(format!(".canon/changes/{change}/brief.md")),
+            en_brief("## Materials\n\n- [design](docs/design/x.md)\n\n"),
+        )
+        .unwrap();
+    }
+    commit_all(repo);
+    let watch = Watch::new();
+    let out = watch.run(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            changes[0],
+            changes[1],
+            changes[2],
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(watch.noted("lists"), 1);
+    let said = stderr(&out);
+    assert_eq!(
+        said.matches("matches the design path `specs/**/*.md`")
+            .count(),
+        1,
+        "{said}"
+    );
+    assert!(!said.contains("`docs/design/*.md`"), "{said}");
 }

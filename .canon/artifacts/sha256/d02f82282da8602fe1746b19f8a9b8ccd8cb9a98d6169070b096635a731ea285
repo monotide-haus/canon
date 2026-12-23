@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="6" skipped="0" failures="0" errors="0" uuid="3aa98045-7464-446e-bcfd-f9e03996a2d0" timestamp="2026-12-23T18:06:53.887+00:00" time="79.108">
+    <testsuite name="canon-cli::policy" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="a_repo_without_a_policy_gets_no_approval_advisory" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.137+00:00" time="0.178" />
+        <testcase name="approve_refuses_a_repo_with_no_policy" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.290+00:00" time="0.086" />
+        <testcase name="approve_refuses_an_empty_approver" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.299+00:00" time="0.253" />
+        <testcase name="the_approval_file_is_never_ignored" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.376+00:00" time="0.204" />
+        <testcase name="approve_records_the_policy_digest_the_approver_the_time_and_the_note" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.282+00:00" time="0.385" />
+        <testcase name="gate_check_and_status_advise_until_the_current_policy_is_approved" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.316+00:00" time="1.261" />
+    </testsuite>
+    </testsuites>

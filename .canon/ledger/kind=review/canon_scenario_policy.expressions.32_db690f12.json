@@ -1,0 +1,42 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-0623-1",
+    "role": "reviewer",
+    "session_id": "01a2a3b2-1e13-73f1-baa7-c70cf0575c9a"
+  },
+  "at": "2026-12-23T18:40:26.511141876Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:617b3ff34547f8f48d9b9d299b37799ff5033a5b275672a88b6965b4506c48f5",
+  "kind": "review",
+  "pin": "0a7e8f8d328d3d2872c72f5a081f2eea46622404",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:a_repo_without_a_policy_gets_no_approval_advisory",
+          "junit:approve_records_the_policy_digest_the_approver_the_time_and_the_note",
+          "junit:approve_refuses_a_repo_with_no_policy",
+          "junit:approve_refuses_an_empty_approver",
+          "junit:gate_check_and_status_advise_until_the_current_policy_is_approved",
+          "junit:the_approval_file_is_never_ignored"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "476a9ebd3bda745de87e8b587acec9598d3a5232554dd6a4b3d14b1194097107",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=policy/expressions.feature"
+  },
+  "review_id": "01MAJ38RWFYS0EV1WKF4S74HQY",
+  "reviewer": "reviewer-0623-1",
+  "reviewer_harness": "omp",
+  "scenario_id": "policy.expressions.32",
+  "schema": 3,
+  "worktree_dirty": false
+}

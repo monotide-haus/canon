@@ -34,6 +34,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::rc::Rc;
 
 use canon_gate::set_aside::resolve_chain_head;
 use canon_gate::{GateContext, GateCtx};
@@ -586,7 +587,14 @@ fn first_approval(repo: &Path, states: &[ChangeState], change: &ChangeId) -> Fir
 
 /// Every stored version of every subject (ledger and archive), reduced to what [`shipped`] reads, or why they cannot be
 /// read.
-fn subject_versions(ctx: &GateContext) -> Result<Vec<Version>, String> {
+fn subject_versions(ctx: &GateContext) -> Rc<SubjectVersions> {
+    crate::one_answer::subject_versions(&ctx.ctx.repo, || read_subject_versions(ctx))
+}
+
+/// The versions [`subject_versions`] reads, or why they cannot be read.
+pub(crate) type SubjectVersions = Result<Vec<Version>, String>;
+
+fn read_subject_versions(ctx: &GateContext) -> SubjectVersions {
     let sides = history(ctx, RecordKind::Subject)
         .map_err(|e| format!("the subjects' move history cannot be read: {e}"))?;
     if sides.iter().any(|side| !side.violations.is_empty()) {
@@ -631,7 +639,7 @@ fn change_decisions(ctx: &GateContext, change: &ChangeId) -> Result<Decisions, S
 fn ship_state(
     repo: &Path,
     ctx: &GateContext,
-    versions: &Result<Vec<Version>, String>,
+    versions: &SubjectVersions,
     change: &ChangeId,
 ) -> Shipped {
     match versions {

@@ -1921,7 +1921,14 @@ fn gate_advisory_14_a_round_past_the_cap_is_written_and_a_backward_one_is_not() 
         committed_finding(repo, CHANGE, 4, 1)["advisory"]["passed"],
         passed
     );
-    reviewed(&review(repo, CHANGE, "rev-a", 4, &[]));
+    let out = review(repo, CHANGE, "rev-a", 4, &[]);
+    reviewed(&out);
+    assert_eq!(
+        json_of(&out)["meta"]["warnings"][0]["code"],
+        "REVIEW_ROUND_CONFLICT",
+        "{}",
+        text(&out)
+    );
     assert_eq!(
         reviews(repo)[0]["advisory"]["passed"][0]["subject"],
         "add-login#plan.4"

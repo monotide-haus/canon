@@ -16,7 +16,7 @@ pub enum StrategyCommand {
 
 #[derive(Debug, Args)]
 pub struct StrategyPromoteArgs {
-    /// The StrategyId (ULID) to promote
+    /// The StrategyId (ULID) to promote, or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID", value_parser = crate::learn::parse_strategy_id)]
     pub strategy_id: StrategyId,
     #[command(flatten)]
@@ -41,7 +41,7 @@ pub struct StrategyPromoteArgs {
 
 #[derive(Debug, Args)]
 pub struct StrategyApprovalPayloadArgs {
-    /// The StrategyId (ULID) whose approval payload to print
+    /// The StrategyId (ULID) whose approval payload to print, or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID", value_parser = crate::learn::parse_strategy_id)]
     pub strategy_id: StrategyId,
     /// The paired evaluation bundle the promotion approval is for (required unless --rollback)
@@ -73,7 +73,7 @@ pub struct StrategyApprovalPayloadArgs {
 
 #[derive(Debug, Args)]
 pub struct StrategyRollbackArgs {
-    /// The StrategyId (ULID) to roll back
+    /// The StrategyId (ULID) to roll back, or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID", value_parser = crate::learn::parse_strategy_id)]
     pub strategy_id: StrategyId,
     /// Why the strategy is rolled back (signed: `strategy:<id>:rollback:<sha256(reason)>`)

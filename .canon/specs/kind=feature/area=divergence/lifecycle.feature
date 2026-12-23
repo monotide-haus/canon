@@ -18,8 +18,8 @@ Feature: divergence lifecycle
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
     Given one staged candidate whose actor carries no role and one well-formed candidate beside it
     When they are promoted
-    Then the run reports a refusal without grading it a usage error
-    And only the well-formed candidate is committed
+    Then the run exits 2 and commits nothing
+    And once the candidate with no role is removed, promoting again commits the well-formed one
     And it holds the first run seq, so the refused one burned no position in the order
 
   @subject:divergence-lifecycle
@@ -35,12 +35,12 @@ Feature: divergence lifecycle
   @subject:divergence-lifecycle
   @case:happy
   @divergence.lifecycle.04
-  Scenario: A resolution is what the divergence list reports
+  Scenario: A resolved divergence folds to resolved and listing it exits zero
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
     Given a scenario resolved
     When canon divergences list is read
     Then the read exits zero, because it is a capability query and never a gate
-    And the current state of that scenario is resolved
+    And folding the divergence records gives resolved as the current state of that scenario
 
   @subject:divergence-lifecycle
   @case:edge

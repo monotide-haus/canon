@@ -128,6 +128,9 @@ fn tree_part(tree: Option<&str>) -> String {
 pub struct Approved {
     pub change: String,
     pub brief: String,
+    /// The brief's title (its `# ` heading), named beside the digest the approval recorded (0.62.3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     pub digest: String,
     pub approved_by: String,
     pub policy_approved: bool,
@@ -164,7 +167,31 @@ impl RelayAnswer {
     }
 }
 
-impl Report for Approved {}
+impl Report for Approved {
+    /// 1.1: `title` (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
+
+/// How a human line names the title beside a digest.
+pub(crate) fn titled(title: Option<&str>) -> String {
+    title.map_or_default(|title| format!(", titled \"{title}\""))
+}
+
+/// The title of the brief `text`: its first `# ` heading below the frontmatter.
+pub(crate) fn brief_title(text: &str) -> Option<String> {
+    let mut lines = text.lines();
+    let body = match lines.next() {
+        Some(first) if first.trim_end() == "---" => {
+            lines.by_ref().any(|line| line.trim_end() == "---")
+        }
+        _ => {
+            lines = text.lines();
+            true
+        }
+    };
+    let title = lines.find_map(|line| line.strip_prefix("# "))?.trim();
+    (body && !title.is_empty()).then(|| title.to_string())
+}
 
 /// What happened to one id of a call with several ([`ApprovedMany`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -189,6 +216,9 @@ pub struct ApprovalEntry {
     /// The brief file; omitted for a `skipped` id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief: Option<String>,
+    /// The brief's title (see [`Approved::title`]); omitted where no digest was recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// The digest the approval binds; omitted for a `failed` or `skipped` id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub digest: Option<String>,
@@ -218,7 +248,10 @@ pub struct ApprovedMany {
     pub approvals: Vec<ApprovalEntry>,
 }
 
-impl Report for ApprovedMany {}
+impl Report for ApprovedMany {
+    /// 1.1: `title` of each approval (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// The next step for each code [`approve`] refuses with.
 fn hint_for(code: &str) -> &'static str {
@@ -228,7 +261,7 @@ fn hint_for(code: &str) -> &'static str {
         "BRIEF_DENIED" => "make brief.md readable by this user, then run `canon briefs approve` again",
         "BRIEF_UNAVAILABLE" => "the system failed the read of brief.md in a way a repeat can pass: wait a moment, then run `canon briefs approve` again",
         "BRIEF_NOT_FOUND" => "check that the change has a brief.md, then run `canon briefs approve` again",
-        "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief and its digest in front of the human, ask again, and relay the digest of what they saw",
+        "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief in front of the human, ask again, and run the approval again: it takes the text just shown (a `--digest` given names the one just printed)",
         "POLICY_APPROVAL_FAILED" => "check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again",
         _ => "check that the change's brief.md is writable, then run `canon briefs approve` again",
     }
@@ -348,6 +381,8 @@ struct Checked {
     quoted_from: Option<canon_model::QuotedFrom>,
     /// Unpaired format-2 entry's `approved_at` reused during entry-first crash recovery (0.58a F2).
     reuse_approved_at: Option<String>,
+    /// The code names the approval passes over because a standing approving review read them (0.62.3), said as a warning.
+    passed: Option<String>,
     /// True when the `change_state` approved head already matches this brief and only the
     /// `Approved:` display line (and/or policy co-approval) needs repair without appending a
     /// duplicate `change_state` record (0.58b F4).
@@ -393,21 +428,11 @@ fn check_one(
         };
         verify_page(&checked.brief, now.as_deref(), expected)?;
     }
-    // Coverage rules (a flow step with no scenario or no failure case) gate
-    // shipping, not approval: the human approves the scope before its
-    // scenarios exist, and re-approves a changed scope mid-build (0.19 D3).
-    let blockers = approval_blockers(&checked.evaluation.findings);
-    if !blockers.is_empty() {
-        let listed = blockers
-            .iter()
-            .map(|f| format!("{} line {}", f.rule, f.line))
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(refuse(
-            "BRIEF_INVALID",
-            &format!("{} has {} blocker finding(s): {listed}; `canon briefs check` shows them, and the human approves a brief only once they are cleared", checked.brief, blockers.len()),
-        )
-        .reason("BLOCKERS").hint(atip::Hint::text("run `canon briefs check`, clear the blockers it lists, then ask the human to approve")));
+    // Said once per configured path, whatever the number of briefs of the call.
+    for found in &checked.evaluation.findings {
+        if found.rule == crate::brief_refs::DESIGN_PATH_RULE {
+            crate::json_out::warn("BRIEF_DESIGN_PATH_UNMATCHED", found.hint.clone());
+        }
     }
     let text = canon_store::eio::read_to_string(&path).map_err(|e| {
         crate::read_cause::brief_unreadable(refuse(
@@ -415,6 +440,24 @@ fn check_one(
             &format!("cannot read `{}`: {e}", checked.brief),
         ))
     })?;
+    // Coverage rules (a flow step with no scenario or no failure case) gate
+    // shipping, not approval: the human approves the scope before its
+    // scenarios exist, and re-approves a changed scope mid-build (0.19 D3).
+    let (blockers, passed) = split_blockers(
+        repo,
+        &checked.change,
+        &checked.evaluation.findings,
+        &text,
+        checked.ledger.as_ref(),
+    );
+    if !blockers.is_empty() {
+        return Err(refuse(
+            "BRIEF_INVALID",
+            &format!("{} has {} blocker finding(s): {}; `canon briefs check` shows them, and the human approves a brief only once they are cleared", checked.brief, blockers.len(), lines_of(&blockers)),
+        )
+        .reason("BLOCKERS").hint(atip::Hint::text("run `canon briefs check`, clear the blockers it lists, then ask the human to approve")));
+    }
+    let passed = (!passed.is_empty()).then(|| lines_of(&passed));
     let (bound, read) = crate::brief_bind::bind(repo, &text)?;
     if let Some(expected) = item.expected_sha256 {
         verify_page(&checked.brief, Some(&bound), expected)?;
@@ -628,6 +671,7 @@ fn check_one(
         quoted_from: want_quote,
         reuse_approved_at: None,
         repair_line_only,
+        passed,
         write_line,
     })
 }
@@ -674,11 +718,16 @@ fn verify_shown(
     shown: &BTreeMap<String, String>,
     delegated: bool,
 ) -> Result<(), CliError> {
-    let Some(digest) = shown.get(change.as_str()) else {
+    // A relayed approval that names no digest takes the text `briefs get --body` showed (0.62.3).
+    let noted = match shown.get(change.as_str()) {
+        None if !delegated => crate::shown::relayed_brief(repo, change.as_str()),
+        _ => None,
+    };
+    let Some(digest) = shown.get(change.as_str()).or(noted.as_ref()) else {
         let message = if delegated {
-            "a delegated approval that gives --digest needs, for each change it approves, the digest the approver read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none"
+            DELEGATED_NEEDS_DIGEST
         } else {
-            "a relayed approval needs, for each change it approves, the digest the human was shown: pass --digest <change>=<the digest `canon briefs get <change> --body` printed>"
+            RELAYED_NEEDS_DIGEST
         };
         return Err(crate::cli_error::refused("INPUT_INVALID", message)
             .reason("VALIDATOR")
@@ -692,7 +741,7 @@ fn verify_shown(
         ))
     })?;
     let now = crate::brief_bind::bind(repo, &text)?.0;
-    if digest.eq_ignore_ascii_case(&now) {
+    if crate::shown::named(repo, change.as_str(), path, digest, &now)?.eq_ignore_ascii_case(&now) {
         return Ok(());
     }
     let message = if delegated {
@@ -704,6 +753,9 @@ fn verify_shown(
         .field("/digest")
         .hint(atip::Hint::text(stale_hint(delegated))))
 }
+
+const RELAYED_NEEDS_DIGEST: &str = "a relayed approval needs, for each change it approves, the text the human was shown, and canon noted none for this session: show it with `canon briefs get <change> --body` in this session, or pass --digest <change>=<the digest it printed>";
+const DELEGATED_NEEDS_DIGEST: &str = "a delegated approval that gives --digest needs, for each change it approves, the digest the approver read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none";
 
 /// What recovers from a `--digest` that does not match: the human is asked again for a relayed approval; a delegated approver just reads the brief again.
 fn stale_hint(delegated: bool) -> &'static str {
@@ -766,6 +818,9 @@ fn write_one(
     } else {
         None
     };
+    if let Some(passed) = &checked.passed {
+        crate::json_out::warn("BRIEF_CITATION_REVIEWED", format!("{} names code and is approved over it, because its standing approving plan review read this text: {passed}", checked.brief));
+    }
     let op_id = crate::op_journal::new_operation_id();
     let states = crate::change_state::local_states(repo);
     let prev_head = crate::change_state::current_state_checked(&states, &checked.change).map_err(
@@ -933,6 +988,7 @@ fn write_one(
         Approved {
             change: checked.change.as_str().to_string(),
             brief: checked.brief,
+            title: brief_title(&checked.text),
             digest: checked.digest,
             approved_by: checked.by,
             policy_approved: policy.approved,
@@ -950,6 +1006,7 @@ fn already(checked: Checked, policy_approved: bool, relay: Option<&ApprovalRelay
     Approved {
         change: checked.change.as_str().to_string(),
         brief: checked.brief,
+        title: brief_title(&checked.text),
         digest: checked.digest,
         approved_by: checked.by,
         policy_approved,
@@ -1149,6 +1206,7 @@ pub fn approve_all_with(
                     change,
                     outcome: Outcome::Skipped,
                     brief: None,
+                    title: None,
                     digest: None,
                     error: None,
                     delegation: None,
@@ -1174,6 +1232,7 @@ pub fn approve_all_with(
                     change,
                     outcome: Outcome::Unchanged,
                     brief: Some(done.brief.clone()),
+                    title: done.title.clone(),
                     digest: Some(done.digest.clone()),
                     error: None,
                     delegation: done.delegation.clone(),
@@ -1209,6 +1268,7 @@ pub fn approve_all_with(
                         change,
                         outcome: Outcome::Written,
                         brief: Some(done.brief.clone()),
+                        title: done.title.clone(),
                         digest: Some(done.digest.clone()),
                         error: None,
                         delegation: done.delegation.clone(),
@@ -1223,6 +1283,7 @@ pub fn approve_all_with(
                         change,
                         outcome: Outcome::Failed,
                         brief: Some(brief),
+                        title: None,
                         digest: None,
                         error: Some(e.message().to_string()),
                         delegation: None,
@@ -1317,6 +1378,57 @@ pub fn approval_blockers(
         .collect()
 }
 
+/// [`approval_blockers`] of the brief `text` of `change`, without what a standing approving review lets by (0.62.3): a code
+/// name on a line that review read, and a waiver of its rule. Those come second. The ledger is read only when the brief
+/// names code, and `ledger` is used when the caller holds it.
+pub(crate) fn split_blockers<'a>(
+    repo: &Path,
+    change: &ChangeId,
+    findings: &'a [crate::brief_check::Finding],
+    text: &str,
+    ledger: Option<&GateContext>,
+) -> (
+    Vec<&'a crate::brief_check::Finding>,
+    Vec<&'a crate::brief_check::Finding>,
+) {
+    let blockers = approval_blockers(findings);
+    if !blockers.iter().any(|f| crate::brief_check::names_code(f)) {
+        return (blockers, Vec::new());
+    }
+    let loaded;
+    let ctx = if let Some(ctx) = ledger {
+        ctx
+    } else {
+        let Ok(ctx) = crate::delegation::load_context(repo) else {
+            return (blockers, Vec::new());
+        };
+        loaded = ctx;
+        &loaded
+    };
+    let Some(layout) = crate::delegation::reviewed(ctx, change, text) else {
+        return (blockers, Vec::new());
+    };
+    let read = |line: usize| {
+        layout
+            .parts
+            .iter()
+            .any(|part| part.bound && part.lines.contains(&(line - 1)))
+    };
+    blockers.into_iter().partition(|f| {
+        // a waiver is in the frontmatter, which no review binds, and it clears nothing
+        !crate::brief_check::names_code(f) || (f.rule != "brief.waiver-invalid" && !read(f.line))
+    })
+}
+
+/// The rule and line of each finding, as a refusal and a warning name them.
+fn lines_of(findings: &[&crate::brief_check::Finding]) -> String {
+    findings
+        .iter()
+        .map(|f| format!("{} line {}", f.rule, f.line))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// `Err` unless `digest`, the contract digest of the brief as read now, is the one whose hex the page holds
 /// (`expected`): an edit outside the contract is no change of what the page showed.
 fn verify_page(brief: &str, digest: Option<&str>, expected: &str) -> Result<(), CliError> {
@@ -1380,23 +1492,24 @@ pub(crate) fn check_approve(
     Ok(())
 }
 
-/// Every id of the call names the digest its brief showed, and nothing else: what a relayed approval (the human's) and a delegated one that gives
-/// `--digest` (the approver's) both owe. With no change operand the repo's only live change is read later, and its digest checked then.
+/// Every id of the call has a digest, and no other change is named: what a relayed approval (the human's) and a delegated one that gives
+/// `--digest` (the approver's) both owe. A relayed approval's digest may be the noted one (0.62.3). With no change operand the repo's only
+/// live change is read later, and its digest checked then.
 fn check_digests_cover(
     args: &crate::cli::brief::BriefApproveArgs,
     shown: &BTreeMap<String, String>,
 ) -> Result<(), CliError> {
-    let missing = args
-        .change_ids
-        .iter()
-        .find(|c| !shown.contains_key(c.as_str()));
-    let stray = shown.keys().find(|k| {
+    let missing = args.change_ids.iter().any(|c| {
+        !shown.contains_key(c.as_str())
+            && (args.delegated || crate::shown::relayed_brief(&args.repo, c.as_str()).is_none())
+    });
+    let stray = shown.keys().any(|k| {
         !args.change_ids.is_empty() && !args.change_ids.iter().any(|c| c.as_str() == k.as_str())
     });
     let refusal = match (missing, stray) {
-        (Some(_), _) if args.delegated => Some("a delegated approval that gives --digest needs, for each change it approves, the digest the approver read: pass --digest <change>=<the digest `canon briefs get <change> --body` printed> for every change, or none"),
-        (Some(_), _) => Some("a relayed approval needs, for each change it approves, the digest the human was shown: pass --digest <change>=<the digest `canon briefs get <change> --body` printed>"),
-        (_, Some(_)) => Some("--digest names a change that is not one of the changes approved"),
+        (true, _) if args.delegated => Some(DELEGATED_NEEDS_DIGEST),
+        (true, _) => Some(RELAYED_NEEDS_DIGEST),
+        (_, true) => Some("--digest names a change that is not one of the changes approved"),
         _ => None,
     };
     match refusal {
@@ -1415,7 +1528,7 @@ pub(crate) fn shown_digests(entries: &[String]) -> Result<BTreeMap<String, Strin
     for entry in entries {
         let Some((change, digest)) = entry
             .split_once('=')
-            .filter(|(c, d)| !c.is_empty() && d.starts_with("sha256:"))
+            .filter(|(c, d)| !c.is_empty() && crate::short::is_digest(d))
         else {
             return Err(crate::cli_error::refused("INPUT_INVALID", "--digest takes `<change>=<sha256:digest>`").reason("INVALID_VALUE").field("/digest").hint(atip::Hint::text("copy the change id and the `digest:` line `canon briefs get <change> --body` printed")));
         };
@@ -1491,8 +1604,11 @@ pub fn run_approve(
                 approved.delegation.as_ref(),
             );
             println!(
-                "canon briefs approve: {} {verb} by `{}`{via} ({}){policy}",
-                approved.brief, approved.approved_by, approved.digest
+                "canon briefs approve: {} {verb} by `{}`{via} ({}){}{policy}",
+                approved.brief,
+                approved.approved_by,
+                approved.digest,
+                titled(approved.title.as_deref())
             );
             print_waivers(&approved.brief, &approved.reference_waivers);
         }
@@ -1550,9 +1666,11 @@ pub fn run_approve(
                 Outcome::Skipped => "skipped",
             };
             println!(
-                "canon briefs approve: {} {what} by `{}`{}",
+                "canon briefs approve: {} {what} by `{}`{}{}{}",
                 entry.change,
                 report.approved_by,
+                entry.digest.as_ref().map_or_default(|d| format!(" ({d})")),
+                titled(entry.title.as_deref()),
                 entry.error.as_ref().map_or_default(|e| format!(" — {e}"))
             );
             print_waivers(&entry.change, &entry.reference_waivers);

@@ -251,12 +251,18 @@ fn atip_claiml2_18_no_command_of_canon_reads_a_terminal_for_input_and_init_asks_
         Vec::<String>::new(),
         "a source opens the controlling terminal or uses a prompt library"
     );
-    // Canon hands input framing to atip. Canon's own source must not read stdin a second time.
+    // Canon hands input framing to atip. Canon's own source must not read stdin a second time. The one other read is no input
+    // of a command: the process of a batch takes each element from the batch command that started it, over a pipe.
+    let from_the_batch_command = |path: &Path, line: &str| {
+        path.ends_with("canon-cli/src/input.rs")
+            && line.trim() == "let ordered = std::io::stdin().read_line(&mut order);"
+    };
     let mut readers: Vec<String> = found
         .iter()
-        .filter(|(_, text)| {
+        .filter(|(path, text)| {
             text.lines().any(|line| {
                 !line.trim_start().starts_with("//")
+                    && !from_the_batch_command(path, line)
                     && (line.contains("io::stdin()")
                         || line.contains("/dev/stdin")
                         || line.contains("Stdio::inherit"))

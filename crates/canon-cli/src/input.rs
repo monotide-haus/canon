@@ -13,12 +13,15 @@
 //!
 //! **A batch** (an array, or NDJSON from a file or stdin) is preflighted whole before anything runs (ATIP-0047 2): every item
 //! through steps 1 to 5 and the validators, a failure there the item's own code with `field` `/<index>/…`, exit 2, nothing
-//! run. Then the items run in order, each as one `canon … --json` child process; the first failure, a refusal made from
+//! run. Then the items run in order in one child process ([`serve_batch`]), which answers each as a `canon … --json` call
+//! of its own and keeps the records it has read for the next one; the first failure, a refusal made from
 //! state included, stops the run: `BATCH_INCOMPLETE`, exit 1, `field` `/<index>`, the item `failed` with its own `error`, the
 //! rest `skipped`. The answer's `data` is `items` alone; the `unchanged`, `waitingOn` and `nextOmitted` of a run travel in
 //! `meta.x-canon`.
 
 use std::ffi::OsString;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::path::Path;
 use std::process::{ExitCode, Stdio};
 use std::sync::OnceLock;
 
@@ -240,7 +243,11 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             }
             fail(error, &label)
         }
-        Ok(atip::Received::One(request)) => {
+        Ok(atip::Received::One(mut request)) => {
+            // A short number stands for the long id from here on (ATIP-0056).
+            if let Err(error) = crate::short::expand(&operation, &mut request) {
+                return fail(error, &label);
+            }
             crate::call::record(&operation, &request);
             Read::One(
                 std::iter::once(program)
@@ -382,28 +389,180 @@ struct Child {
     stderr: String,
 }
 
-/// One `canon … --json` child run with no stdin; `lost`: the child of a remote-mode batch, which pushes nothing, with what
-/// [`crate::remote::write::judged`] gives it.
-fn spawn(exe: &std::path::Path, argv: &[String], lost: Option<&str>) -> Child {
-    let mut command = std::process::Command::new(exe);
-    command
-        .args(argv)
-        .stdin(Stdio::null())
-        .env(crate::next::BATCH_CHILD_ENV, "1");
-    if let Some(lost) = lost {
-        crate::remote::write::child_env(&mut command, "", lost);
+/// The first word of the process a batch runs its elements in ([`serve_batch`]).
+pub const BATCH_WORKER: &str = "--batch-worker";
+
+/// The process of a batch: asks the batch command for one command line after another and answers each with `answer`, as a
+/// call of its own, until one fails (its exit status is then that element's) or none is left. On stdout a NUL byte asks
+/// for the next line, and one ends the answer of each element that succeeded ([`Worker`]); no JSON document holds one. The
+/// batch command sends a line only when asked, so with it gone no further element starts. The elements share one seeded
+/// index ([`crate::git_rev::keep_code_index`]), removed when this returns.
+pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
+    let _index = crate::git_rev::keep_code_index();
+    // A batch command that is gone must not end this process by SIGPIPE: it returns, and what it holds is removed.
+    let mark = || {
+        crate::run::entry::set_sigpipe(false);
+        let mut out = std::io::stdout().lock();
+        let marked = out.write_all(b"\0").and_then(|()| out.flush());
+        crate::run::entry::set_sigpipe(true);
+        marked
+    };
+    let mut order = String::new();
+    loop {
+        crate::remote::write::at_test("CANON_TEST_BATCH_ITEM");
+        if mark().is_err() {
+            return ExitCode::FAILURE;
+        }
+        order.clear();
+        // the pipe from the batch command, not a request: nothing to read once that command is gone or has no more
+        let ordered = std::io::stdin().read_line(&mut order);
+        if !ordered.is_ok_and(|read| read > 0) {
+            return ExitCode::SUCCESS;
+        }
+        let Ok(line) = serde_json::from_str::<Vec<String>>(&order) else {
+            eprintln!("canon cannot read the element of the batch");
+            return ExitCode::FAILURE;
+        };
+        let argv = std::iter::once(OsString::from("canon"))
+            .chain(line.into_iter().map(OsString::from))
+            .collect();
+        let code = answer(argv);
+        if code != ExitCode::SUCCESS {
+            return code;
+        }
+        // before the mark: the batch command goes on once it reads it, and finds nothing held
+        forget_element();
+        // what the element said on stderr ends here; a stderr nobody reads costs that, nothing else
+        let _ = std::io::stderr().write_all(b"\0");
+        if mark().is_err() {
+            return ExitCode::FAILURE;
+        }
     }
-    match command.output() {
-        Ok(out) => Child {
-            exit: out.status.code().unwrap_or(-1),
-            envelope: serde_json::from_slice(&out.stdout).ok(),
-            stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
-        },
-        Err(e) => Child {
-            exit: -1,
-            envelope: None,
-            stderr: format!("could not start canon: {e}"),
-        },
+}
+
+/// What the process of a batch forgets between two elements: everything a single call starts without. The records and
+/// files it has read stay, each checked against its file's size and time before it is used again.
+fn forget_element() {
+    crate::call::forget();
+    crate::role::forget();
+    crate::json_out::forget();
+    crate::brief_history::forget_histories();
+    crate::fields::forget();
+    crate::remote::journal::leave();
+    canon_store::storage::forget_refused_progress_db();
+}
+
+/// The one process that answers the elements of a batch, asked element by element.
+struct Worker {
+    process: std::process::Child,
+    orders: std::process::ChildStdin,
+    answers: BufReader<std::process::ChildStdout>,
+    errors: Option<std::thread::JoinHandle<Vec<u8>>>,
+}
+
+impl Worker {
+    /// Starts it. `lost`: the elements of a remote-mode batch push nothing, and get what
+    /// [`crate::remote::write::judged`] gives.
+    fn start(exe: &Path, lost: Option<&str>) -> std::io::Result<Self> {
+        let mut command = std::process::Command::new(exe);
+        command
+            .args([BATCH_WORKER, "--json"])
+            .env(crate::next::BATCH_CHILD_ENV, "1");
+        if let Some(lost) = lost {
+            crate::remote::write::child_env(&mut command, "", lost);
+        }
+        // after `child_env`, which closes stdin
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut process = command.spawn()?;
+        let orders = process.stdin.take().expect("stdin is piped");
+        let answers = BufReader::new(process.stdout.take().expect("stdout is piped"));
+        let mut said = process.stderr.take().expect("stderr is piped");
+        let errors = std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            // what could be read is what is reported
+            let _ = said.read_to_end(&mut bytes);
+            bytes
+        });
+        Ok(Self {
+            process,
+            orders,
+            answers,
+            errors: Some(errors),
+        })
+    }
+
+    /// Hands it the command line of the element it asked for. A process that is gone by now is one that ends without an
+    /// answer: the write fails instead of ending this command by SIGPIPE, and nothing else is made of it.
+    fn order(&mut self, line: &[String]) {
+        let mut bytes = serde_json::to_vec(line).expect("a command line serializes");
+        bytes.push(b'\n');
+        crate::run::entry::set_sigpipe(false);
+        let _ = self.orders.write_all(&bytes);
+        crate::run::entry::set_sigpipe(true);
+    }
+
+    /// What it says up to its next mark, without the mark, and whether there was one: none when it ended instead.
+    fn read_to_mark(&mut self) -> (Vec<u8>, bool) {
+        let mut said = Vec::new();
+        // a read that fails ends the answer as the end of the process does
+        let _ = self.answers.read_until(0, &mut said);
+        let marked = said.pop_if(|byte| *byte == 0).is_some();
+        (said, marked)
+    }
+
+    /// The answer to the next element, `line` its command line. The one the process ended with carries the process's exit
+    /// status and what it said on stderr.
+    fn answer(&mut self, line: &[String]) -> Child {
+        // nothing stands before the mark that asks for the element
+        let (said, succeeded) = if self.read_to_mark().1 {
+            self.order(line);
+            self.read_to_mark()
+        } else {
+            (Vec::new(), false)
+        };
+        let envelope = serde_json::from_slice(&said).ok();
+        if succeeded {
+            return Child {
+                exit: 0,
+                envelope,
+                stderr: String::new(),
+            };
+        }
+        let exit = self
+            .process
+            .wait()
+            .ok()
+            .and_then(|status| status.code())
+            .unwrap_or(-1);
+        let errors = self
+            .errors
+            .take()
+            .and_then(|errors| errors.join().ok())
+            .unwrap_or_default();
+        let last = errors.rsplit(|byte| *byte == 0).next().unwrap_or_default();
+        Child {
+            exit,
+            envelope,
+            stderr: String::from_utf8_lossy(last).trim().to_string(),
+        }
+    }
+
+    /// Waits for it to end. With no further element to give, its stdin is closed and what it still says is read: the mark
+    /// that asks for the next element must find a reader, or SIGPIPE ends the process before it is done.
+    fn finish(self) {
+        let Self {
+            mut process,
+            orders,
+            mut answers,
+            ..
+        } = self;
+        drop(orders);
+        // its answers are read; neither what follows them nor how it ended changes any of them
+        let _ = std::io::copy(&mut answers, &mut std::io::sink());
+        let _ = process.wait();
     }
 }
 
@@ -431,7 +590,7 @@ fn incomplete(element: &CliError, index: usize) -> CliError {
 }
 
 /// Preflights every item of the batch `requests` of the leaf `leaf` (its words `words`, under the real tree `root`), then runs
-/// them in order, each as a child process.
+/// them in order in one child process.
 fn run_batch(
     root: &Command,
     leaf: &Command,
@@ -557,14 +716,15 @@ fn run_batch(
     }
 }
 
-/// Runs the elements `lines` in order, each as a child process; the first failure stops the run.
+/// Runs the elements `lines` in order in one child process; the first failure stops the run.
 fn run_elements(
-    exe: &std::path::Path,
+    exe: &Path,
     lines: &[Vec<String>],
     lost: Option<&str>,
 ) -> (Vec<BatchItem<Value>>, Option<CliError>) {
     let mut report: Vec<BatchItem<Value>> = Vec::with_capacity(lines.len());
     let mut failure: Option<CliError> = None;
+    let mut worker = None;
     for (index, line) in lines.iter().enumerate() {
         if failure.is_some() {
             report.push(BatchItem {
@@ -575,7 +735,14 @@ fn run_elements(
             });
             continue;
         }
-        let child = spawn(exe, line, lost);
+        let child = match worker.get_or_insert_with(|| Worker::start(exe, lost)) {
+            Ok(worker) => worker.answer(line),
+            Err(e) => Child {
+                exit: -1,
+                envelope: None,
+                stderr: format!("could not start canon: {e}"),
+            },
+        };
         match &child.envelope {
             Some(envelope) if envelope["ok"] == true && child.exit == 0 => {
                 // `unchanged` is a member of the report, or of `meta.x-canon` for a report that cannot take one.
@@ -609,6 +776,9 @@ fn run_elements(
                 failure = Some(incomplete(&error, index));
             }
         }
+    }
+    if let Some(Ok(worker)) = worker {
+        worker.finish();
     }
     (report, failure)
 }

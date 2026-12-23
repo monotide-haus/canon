@@ -904,6 +904,47 @@ fn tier_storage_16_purge_previews_the_removal_set_then_deletes_exactly_that_set_
     );
 }
 
+/// Previews that run at once leave nothing beside `progress.db` (#257). A handful on the built binary; what makes a file
+/// stay, a second connection, is pinned in `canon-store`'s `sqlite_tier` tests.
+#[test]
+fn tier_storage_16_previews_run_in_parallel_leave_no_file_beside_the_database() {
+    const THREADS: usize = 4;
+    const PREVIEWS: usize = 4;
+    let preview_and_look = || {
+        let fixture = purge_fixture();
+        let sidecars = ["-wal", "-shm"].map(|suffix| {
+            fixture
+                .root
+                .path()
+                .join(format!(".canon/progress.db{suffix}"))
+        });
+        (0..PREVIEWS)
+            .filter(|_| {
+                let preview =
+                    fixture.run_canon(&["purge", "--kind", "run", "--before", "2026-06-01"]);
+                assert_eq!(preview.status.code(), Some(0), "{}", out_text(&preview));
+                // Removing what is there lets the next preview start from a clean directory.
+                sidecars
+                    .each_ref()
+                    .map(|file| std::fs::remove_file(file).is_ok())
+                    .contains(&true)
+            })
+            .count()
+    };
+    let left: usize = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..THREADS)
+            .map(|_| scope.spawn(preview_and_look))
+            .collect();
+        threads.into_iter().map(|t| t.join().unwrap()).sum()
+    });
+    assert_eq!(
+        left,
+        0,
+        "of {} previews, this many left a file",
+        THREADS * PREVIEWS
+    );
+}
+
 #[test]
 fn tier_storage_17_purge_refuses_a_stale_digest_a_kind_outside_its_two_and_a_missing_cutoff_and_deletes_nothing(
 ) {
@@ -1266,7 +1307,7 @@ fn policy_expressions_33_policy_show_reports_the_policy_digest_and_whether_its_a
     let human = canon_in(repo, &["policy", "get"]);
     assert_eq!(human.status.code(), Some(0));
     assert!(
-        text(&human).contains(&format!("digest: {digest}"))
+        text(&human).contains(&format!("digest: {}", &digest["sha256:".len()..][..8]))
             && text(&human).contains("approval: unapproved"),
         "{}",
         text(&human)

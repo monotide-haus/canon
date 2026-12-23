@@ -2,6 +2,43 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.62.3 (2026-12-24)
+
+canon uses less memory and fewer processes, its text shows short numbers, and a pull request is asked for a workflow once.
+
+- `canon gate check` holds each archived record once (`canon-0-62-2-fewer-reads`, #374), and a write of many items reads the records once (`canon-0-62-2-batch-one-process`, #374).
+- `canon gate check --diff` asks for a required workflow once per pull request, and only of a change that can take it (`canon-0-62-2-workflow-demands`, #381, #347, #334, #326).
+
+### Changed
+
+- `canon dashboard` draws its Panels and Briefs pages with the rhei-ui design system, and the website takes its colours from it (`ui-on-rhei-ui`, #396). What the pages show and ask is as before.
+- On the dashboard and the website, what appears fades in, what leaves fades out where it stood and what changes place glides there, without motion for a reader who asks for reduced motion (`ui-motion`, #399).
+- A waiver, or every required step, recorded by a pull request on one of its changes answers a trigger for the whole pull request. A change whose brief `touches` lists a file of the trigger answers for itself, and a change keeps being asked for what it started. A waiver now speaks for the other changes too; the check names it and its rationale (`data.waivedRequirements`, and in the text).
+- A pull request begins where its branch left `origin`'s default branch, so a later merge of that branch adds nothing to it. In a clone with an `origin` that records no default branch each change answers for itself: run `git remote set-head origin <default-branch>` in such a checkout, CI included. A change finished before the pull request is not asked again.
+- A pull request with no change of its own that passed only on changes a merge brought in now fails.
+- A command that writes a record (`findings create`, `evidence add`, `reviews`) asks git for less: whether the code differs from the last commit is read from the files that are code. A write of many items reads the last commit once and asks only what may have changed for each further item (`canon-0-62-2-batch-one-process`, #374). The code trees and `worktreeDirty` are the same as before. A batch of 21 findings takes 6.1 to 6.4 seconds in canon's own repository, down from 40 to 42 with the last commit read for each item, and 3.0 to 4.9 seconds in another large one, down from 13.9 to 15.
+- A brief that names code is stopped where it is reviewed: `canon reviews brief --verdict approve` refuses a draft with a `prose.code-citation` finding or a waiver of that rule, and `--verdict revise` records as before. `canon briefs approve`, by a person, relayed or delegated, passes over both with the warning `BRIEF_CITATION_REVIEWED` when the newest plan review by someone who wrote no version of the brief approves its contract as it is now, so a brief reviewed before this version needs no edit and no second review (`canon-0-62-3-reviewed-briefs`). Without such a review both block as before.
+- `canon briefs approve --relayed-via` and `canon reviews brief` no longer need `--digest` (`canon-0-62-2-machine-digests`). `canon briefs get <change> --body` notes which text it showed to which session, and the next call takes it: the same text is recorded as before, a changed one is refused. A review takes only the text its own session was shown. A relayed approval from a session that was shown none takes the text of the work tree when it was shown only one. `--digest` stays for a text shown on another host, and takes a digest by its first eight or more hex digits where the text it begins was shown here or is committed, and begins no other such text. Both answers name the brief's title beside the digest.
+- The notes are kept in the git directory of the work tree and are never tracked. Outside git, or where they cannot be written, canon asks for the digest as before.
+- Text answers show short values (`canon-0-62-3-short-numbers`): a commit or digest as its first 8 hex digits without `sha256:`, a review, run, event or strategy id as the first 8 hex of the SHA-256 of the id. Every command that names one of these takes 8 or more of those digits and records the long value; a number that names several is refused with the candidates. A short `--digest` counts only for a text shown here or committed, so outside git the `digest:` line of `canon briefs get --body` holds the whole digest. Records and `--json` keep the long values, and a plan digest, a command for git and a value pasted into a file stay whole.
+
+### Fixed
+
+- `canon gate check` opens each archived record once and no longer holds a second copy of an archived test result, or a whole record of a past migration or approval, so it uses less memory on a repository with a long history (`canon-0-62-2-fewer-reads`, #374). Its verdict, messages and exit code are as before.
+- `canon gate check` orders the evidence history for its `alcoa+` line without writing out and hashing records at every comparison, only those that share a time and a generation, so it takes less processor time on a repository with a long history (`canon-0-62-2-fewer-reads`, #374). The line and `data.alcoa` are as before.
+- A write that takes many items with `--input` runs them all in one process instead of starting canon once for each, so a record that was there before the batch is read once, not once for each item (`canon-0-62-2-batch-one-process`, #374). The report, the errors, the exit codes and the records written are as before, and each item still takes the write lock and gives it back.
+- `canon status` works out the briefs of a subject, `canon.yaml` for the briefs and each approval once instead of again for every scenario and every part of the report, and asks git once about each commit that evidence names (`canon-0-62-2-status-cpu`, #374). In two large repositories it took 22 % and 34 % less CPU time than 0.62.1. Its answers are as before.
+- canon reads the git objects a CI runner lends to a checkout in `GIT_ALTERNATE_OBJECT_DIRECTORIES` (`canon-0-62-2-borrowed-objects`, #313). It removed the variable before it ran git, so `canon gate check --diff` stopped with `GATE_DIFF_INVALID` and "unable to read tree" in a checkout that borrows its history. The variable only adds places to read objects from: the repository, commit and index a command works on stay those of the repository named, and canon writes where it wrote before. A workflow step that copies the value into `objects/info/alternates` is no longer needed. The context pack's reading of uncommitted changes ignores the variable as before, so lending changes no pack id.
+- A command no longer leaves `.canon/progress.db-wal` and `-shm` behind now and then (#257). It opened more than one connection to `progress.db`, and two that closed at the same moment each left the files to the other. It now opens one.
+- A trigger left unanswered because a change's subject is shipped names that change and says what to do, and `canon workflows waive` and `judge` warn when they write there (#347).
+- A step that receives a handoff asks for `--from` only in a change that follows a handing workflow (#334), and never after a waiver of one (#326).
+- `canon briefs check` and `approve` name a design path of `briefs.require_refs` that matches no tracked file, and the refusal of a brace pattern says that braces are not expanded (#402).
+- A command that needs the code tree of a checkout whose every tracked file is excluded answers with the empty tree instead of `COMMIT_REQUIRED` (#398).
+- The kept list of old brief texts is rebuilt when replace refs or grafts change, without a further git call when they did not (#398).
+- Approving a `.canon/policy.yaml` that is no YAML document warns `POLICY_UNREADABLE` (#398).
+- A refused citation of a design file not yet on the default branch says to run `git fetch origin` first, and a refused retired workflow version names both ways on (#398).
+- Under a delegated approval, a brief whose `touches` no longer parses is taken to mark every risk the delegation keeps for a person, so a person is asked; it was read as marking none (`canon-0-62-2-approval-carries`).
+
 ## 0.62.2 (2026-12-24)
 
 An approval, once given, holds until its change ends (`canon-0-62-2-approval-carries`).

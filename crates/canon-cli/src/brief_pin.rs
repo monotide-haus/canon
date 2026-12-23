@@ -222,7 +222,7 @@ impl<'a> PinJudge<'a> {
             [] if upstream.shallow => return Ok(Some(shallow(rev))),
             [] => {
                 return Ok(Some(format!(
-                    "`{written}`: commit `{rev}` is not found, judged against `{name}` as last fetched; {}; if it is unmerged design, merge it first and cite the merged commit{}",
+                    "`{written}`: commit `{rev}` is not found, judged against `{name}` as last fetched; first run `git fetch origin`; if it is still not found, {}; if it is unmerged design, merge it first and cite the merged commit{}",
                     refresh(false),
                     self.at_tip(name, tip, pin)?
                 )))
@@ -241,7 +241,7 @@ impl<'a> PinJudge<'a> {
                 return Ok(Some(shallow(rev)));
             }
             return Ok(Some(format!(
-                "`{written}`: commit `{rev}` is not on `{name}` as last fetched (a squash merge leaves the branch commit behind); first {}; if it is still not there, merge the design and cite the merged commit{}",
+                "`{written}`: commit `{rev}` is not on `{name}` as last fetched; first run `git fetch origin`, which is all a design merged since then needs; if it is still not there, {}, or merge the design and cite the merged commit (a squash merge leaves the branch commit behind){}",
                 refresh(false),
                 self.at_tip(name, tip, pin)?
             )));
@@ -277,7 +277,7 @@ impl<'a> PinJudge<'a> {
         if !matches!(self.held(tip, pin)?, Held::Yes) {
             return Ok(String::new());
         }
-        let Some(short) = self.git(&["rev-parse", "--short=7", tip])? else {
+        let Some(short) = self.git(&["rev-parse", "--short=8", tip])? else {
             return Ok(String::new());
         };
         let (target, fragment) = match pin.written.find('#') {

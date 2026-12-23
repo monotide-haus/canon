@@ -47,6 +47,9 @@ use serde_yaml::Value;
 use crate::brief_pin::{Pin, PinJudge};
 use crate::cli_error::CliError;
 
+/// The advisory of a configured design path that matches no tracked file.
+pub(crate) const DESIGN_PATH_RULE: &str = "brief.design-path";
+
 /// The advisory of an approved brief whose pinned citations differ from the approved ones. It is raised after the
 /// waivers are applied, so none hides it.
 pub(crate) const PINS_CHANGED_RULE: &str = "brief.pins-changed";
@@ -174,6 +177,9 @@ fn file_and_anchor(raw: &str) -> Option<(&str, &str)> {
 impl RequireRefs {
     /// The section of `canon.yaml` under `repo`: `None` when the file or the section is not there.
     pub fn load(repo: &Path) -> Result<Option<RequireRefs>, CliError> {
+        if let Some(doc) = crate::one_answer::config(repo) {
+            return Self::from_value(repo, &doc).map_err(|p| p.refusal());
+        }
         let path = repo.join("canon.yaml");
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,
@@ -185,7 +191,7 @@ impl RequireRefs {
                 )))
             }
         };
-        let doc: Value = serde_yaml::from_str(&text).map_err(|e| {
+        let doc = crate::one_answer::parse_config(&text).map_err(|e| {
             crate::read_cause::config_error(format!("canon.yaml does not parse: {e}"))
         })?;
         Self::from_value(repo, &doc).map_err(|p| p.refusal())
@@ -766,6 +772,8 @@ pub struct Refs {
     approved: bool,
     /// The pinned citations the head approval recorded, when it recorded any list.
     approved_pins: Option<Vec<String>>,
+    /// The design paths are held against the files git tracks: by the commands that judge one brief.
+    check_paths: bool,
 }
 
 /// The links of the `Source:` line and the `## Materials` sections: what every design block reads.
@@ -830,6 +838,7 @@ impl Refs {
             brief_dir,
             approved,
             approved_pins: None,
+            check_paths: false,
         }))
     }
 
@@ -839,6 +848,13 @@ impl Refs {
         self.approved_pins = head
             .and_then(|head| head.brief_read.as_ref())
             .and_then(|read| read.pins.clone());
+        self
+    }
+
+    /// Also says each design path that matches no tracked file (`canon briefs check` and `approve`).
+    #[must_use]
+    pub fn with_path_check(mut self) -> Self {
+        self.check_paths = true;
         self
     }
 
@@ -862,6 +878,9 @@ impl Refs {
             .iter()
             .chain(matched.iter().filter_map(|rule| rule.design.as_ref()))
             .collect();
+        if self.check_paths {
+            self.unmatched_paths(&blocks, &mut out);
+        }
         let pinned = blocks.iter().any(|block| block.pin);
         let citations = if blocks.is_empty() {
             Citations::default()
@@ -910,6 +929,35 @@ impl Refs {
             findings: out,
             pins: pinning.map(|pinning| pinning.read.into_keys().collect()),
             changed,
+        }
+    }
+
+    /// One advisory for each path of the active design blocks that matches no tracked file; nothing when git cannot
+    /// list them.
+    fn unmatched_paths(&self, blocks: &[&Design], out: &mut Vec<RefFinding>) {
+        if blocks.is_empty() {
+            return;
+        }
+        let Some(tracked) = crate::git_rev::tracked_files(&self.repo) else {
+            return;
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        for glob in blocks.iter().flat_map(|block| &block.paths) {
+            if !seen.insert(glob) || tracked.iter().any(|path| glob_matches(glob, path)) {
+                continue;
+            }
+            out.push(RefFinding {
+                rule: DESIGN_PATH_RULE,
+                advisory: true,
+                line: 1,
+                excerpt: format!("design path `{glob}` matches no tracked file"),
+                hint: format!(
+                    "no tracked file matches the design path `{glob}` of canon.yaml `{SECTION}`, so no link can name a design file through it; fix the path{}, or add the file to git",
+                    braces_note(glob)
+                ),
+                matched: Some(glob.clone()),
+                failed_pin: false,
+            });
         }
     }
 
@@ -1044,11 +1092,16 @@ impl Refs {
             } else {
                 ""
             };
+            let braces = design
+                .paths
+                .iter()
+                .find(|glob| glob.contains('{'))
+                .map_or("", |glob| braces_note(glob));
             self.push(
                 out,
                 (rule_name, false, citations.source.map_or(1, |i| i + 1)),
                 format!("no link to a design file{rule_note}"),
-                format!("link the part of the design this change builds in the `Source:` line{above} or a `## Materials` section, as `[text]({target})` or `{target}`; the design files are {globs}{rule_note}"),
+                format!("link the part of the design this change builds in the `Source:` line{above} or a `## Materials` section, as `[text]({target})` or `{target}`; the design files are {globs}{rule_note}{braces}"),
                 rule_id.map(str::to_string),
             );
             return;
@@ -1333,6 +1386,15 @@ fn has_non_empty_section(brief: &Brief, title: &str) -> bool {
 fn glob_matches(glob: &str, path: &str) -> bool {
     path_glob::matches_rooted(glob, path)
         || (glob.contains("**/") && path_glob::matches_rooted(&glob.replace("**/", ""), path))
+}
+
+/// What to say of a path that holds braces: a glob takes them literally.
+fn braces_note(glob: &str) -> &'static str {
+    if glob.contains('{') {
+        " (canon does not expand braces: write each alternative as its own path)"
+    } else {
+        ""
+    }
 }
 
 /// `<repo>@<sha>:<path>`: a repository name, a sha of seven or more lowercase hex characters, a path.
