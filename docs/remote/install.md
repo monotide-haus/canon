@@ -65,7 +65,7 @@ kubectl -n canon exec deploy/canon-server -- \
   canon-server tokens create --config /etc/canon/canon-server.yaml --name build-host --repositories acme/widget
 ```
 
-The import takes the default branch only: when `otherBranches` in its answer names a branch whose records you need, merge that branch and import anew before anybody writes to the server ([Connect a repository](connect.md#1-import-the-records)).
+The import takes the default branch only: when `otherBranches` in its answer names branches whose records you need, [collect them into one commit](connect.md#collect-the-records-of-open-branches) and import that before anybody writes to the server.
 
 The second command prints a token, this once. On the machine that will use it:
 
