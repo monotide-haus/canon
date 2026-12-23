@@ -52,3 +52,5 @@ infra
 - Listing the record folders only once: each item still looks for new and changed files.
 - Reading only the named change's records. #374 stays open for it.
 - Which records a command reads: the change that keeps unused records closed.
+
+Approved: journey 2026-12-23T13:47:49Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHJ4HXBVWHHVX1JH886VKCX)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHJ4HXBVWHHVX1JH886VKCX) (code tree 0c9ba444e211467b0f1b5f9fdfdc3661b169d54c) (brief sha256:413614ff07257487c05df6d531dc491613f12cac72b2b237b6c73f473a0e2f3f)
