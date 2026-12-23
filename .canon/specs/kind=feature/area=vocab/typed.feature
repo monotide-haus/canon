@@ -4,14 +4,14 @@ Feature: vocab typed
   @subject:vocab-typed
   @case:happy
   @vocab.typed.01
-  Scenario: A plugin declares its directives and enums and both resolve into the active vocabulary
+  Scenario: A plugin declares its directives and enums and loading it reads both
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
     Given a plugin manifest exporting a directives directory and an enums file
     And a directive declaring one required typed attribute
     And an enum declaring its members
     When the plugin is loaded
     Then the manifest's declared id is what identifies it, not its directory name
-    And the directive is in the loaded index
+    And the directive is loaded
     And the enum resolves to exactly the members declared, in the order declared
 
   @subject:vocab-typed
