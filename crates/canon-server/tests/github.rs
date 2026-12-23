@@ -656,8 +656,9 @@ fn server_github_01_the_check_follows_the_link_the_review_and_the_unlink() {
     server.link("changes.link", 1);
     server.wait_for(&head, "success", "Pass: 1 change");
 
-    let mut found = finding(9, 1, &head);
+    let mut found = finding(2, 1, &head);
     found["severity"] = json!("blocker");
+    found["introducedUnknown"] = json!(true);
     found["summary"] = json!("words of a private record");
     server.act(REPOSITORY, "findings.create", "reviewer", "rev", found);
     server.wait_for(&head, "failure", "Fail: ");
@@ -766,7 +767,7 @@ fn server_github_08_accounts_that_are_not_on_the_app_get_no_check() {
         );
     }
     // and a write there is answered as anywhere
-    let input = finding(9, 1, &head);
+    let input = finding(2, 1, &head);
     server.act(MIRRORED, "findings.create", "reviewer", "rev", input);
     std::thread::sleep(QUIET);
     let asked: Vec<String> = server
