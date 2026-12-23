@@ -187,10 +187,20 @@ describe("the built site", () => {
     const listeners: Record<string, (event: object) => void> = {};
     const done: string[] = [];
     const root = {};
-    const control = { matches: () => false, click: () => done.push("click") };
-    new Function("addEventListener", "document", source)(
+    const control = {
+      matches: () => false,
+      dispatchEvent: ({ type, ctrlKey }: { type: string; ctrlKey: boolean }) =>
+        done.push(ctrlKey ? `Ctrl+${type}` : type),
+    };
+    class MouseEvent {
+      constructor(type: string, init: object) {
+        Object.assign(this, init, { type });
+      }
+    }
+    new Function("addEventListener", "document", "MouseEvent", source)(
       (type: string, listener: (event: object) => void) => (listeners[type] = listener),
       { documentElement: root, elementFromPoint: () => ({ closest: () => control }) },
+      MouseEvent,
     );
     listeners.pagereveal({
       viewTransition: {
@@ -198,18 +208,20 @@ describe("the built site", () => {
         finished: new Promise(() => {}),
       },
     });
-    const press = (target: object) => {
+    const press = (target: object, ctrlKey = false) => {
       listeners.pointerdown({});
-      listeners.click({ target, stopPropagation: () => done.push("stop") });
+      listeners.click({ target, ctrlKey, stopPropagation: () => done.push("stop") });
     };
     return { root, done, press };
   }
 
   test("website.motion.08: a press made while two pages cross ends the crossing and reaches its control", () => {
     for (const path of [...docs, ...landing]) {
-      const { root, done, press } = crossing(path);
-      press(root);
-      expect(done).toEqual(["skip", "stop", "click"]);
+      for (const ctrlKey of [false, true]) {
+        const { root, done, press } = crossing(path);
+        press(root, ctrlKey);
+        expect(done).toEqual(["skip", "stop", ctrlKey ? "Ctrl+click" : "click"]);
+      }
     }
   });
 

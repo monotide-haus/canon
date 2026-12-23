@@ -39,7 +39,7 @@ export function PageFrame({ current, children }: { current: PageName; children: 
 }
 
 /** While two pages cross, a press lands on the browser's picture of them and not on the page. No press waits for a
- * motion here: it ends the crossing, and goes on to what stands under it. */
+ * motion here: it ends the crossing, and goes on to what stands under it, with the keys held (Ctrl opens a new tab). */
 function pressThrough(crossing: ViewTransition): void {
   const listening = new AbortController();
   const { signal } = listening;
@@ -48,11 +48,11 @@ function pressThrough(crossing: ViewTransition): void {
     isPressed = true;
     crossing.skipTransition();
   };
-  const click = ({ target, clientX, clientY }: MouseEvent) => {
+  const click = (event: MouseEvent) => {
     listening.abort();
-    if (target !== document.documentElement) return;
-    const under = document.elementFromPoint(clientX, clientY);
-    under?.closest<HTMLElement>("a, button, label, summary")?.click();
+    if (event.target !== document.documentElement) return;
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    under?.closest("a, button, label, summary")?.dispatchEvent(new MouseEvent("click", event));
   };
   addEventListener("pointerdown", press, { signal });
   addEventListener("click", click, { signal });

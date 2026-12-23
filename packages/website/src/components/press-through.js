@@ -25,9 +25,9 @@ addEventListener("pagereveal", ({ viewTransition }) => {
         ?.closest("a, button, label, summary, select");
       if (!control) return;
       event.stopPropagation();
-      // A list of choices opens only when asked for.
+      // A list of choices opens only when asked for. A held key stays held: Ctrl still opens a new tab.
       if (control.matches("select")) control.showPicker?.();
-      else control.click();
+      else control.dispatchEvent(new MouseEvent("click", event));
     },
     first,
   );
