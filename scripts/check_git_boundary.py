@@ -15,8 +15,8 @@ import re
 import sys
 from pathlib import Path
 
-# Files that may start git: the one path itself, and the canon server's own (0.51): the server depends on canon-model and
-# atip only, never on canon-store (brief `canon-0-51-remote-mode` F1), and runs git for its `check` and `backup` alone.
+# Files that may start git: the one path itself, and the canon server's own: the server depends on canon-model and atip only,
+# never on canon-store, and keeps its repositories' folders with git.
 ALLOWED = {
     "crates/canon-server/src/git.rs",
     "crates/canon-store/src/git.rs",

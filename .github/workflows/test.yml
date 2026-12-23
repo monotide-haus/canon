@@ -20,7 +20,7 @@ name: Test
 #   run the complete verification suite without skipping any test: `rust`
 #   (`monotide-haus/ci rust.yml`), `offline` (the offline tests in two partitions
 #   inside a network namespace + callgrind dev start cost + fresh-HOME DuckDB +
-#   three callers + released 0.50.0 + local Forgejo), `corpus` (canon gate + the
+#   three callers + released 0.50.0), `corpus` (canon gate + the
 #   tests that read the records and the changelog), `witness` (T9 output coverage
 #   across the legs), `bench-shape` (release binary corpus-size cost shape +
 #   callgrind release start cost), and `atip` (full `atip check --deep L2`).
@@ -227,7 +227,7 @@ jobs:
             build: cargo clippy --workspace --lib --bins --locked --offline
             profile: ""
           - cache: atip
-            build: cargo build --locked --offline -p canon-cli --features remote-fake
+            build: cargo build --locked --offline -p canon-cli
             profile: ""
           - cache: bench-shape
             build: cargo build --release --locked --offline -p canon-cli --bin canon
@@ -494,10 +494,10 @@ jobs:
 
   # Full offline suite under canon-only conditions: every test but the ones of
   # `corpus` across two partitions in a network namespace, fresh HOME DuckDB
-  # tests, three callers, released 0.50.0, local Forgejo, output witness (T9)
+  # tests, three callers, released 0.50.0, output witness (T9)
   # and dev start cost.
   offline:
-    name: canon-only conditions, partition ${{ matrix.partition }}/2 (no network, fresh HOME, callers, Forgejo, start cost)
+    name: canon-only conditions, partition ${{ matrix.partition }}/2 (no network, fresh HOME, callers, start cost)
     needs: plan
     if: needs.plan.outputs.suite == 'run'
     runs-on: ubuntu-26.04
@@ -556,9 +556,6 @@ jobs:
 
       - name: Install the pinned DuckDB CLI
         uses: ./.github/actions/setup-duckdb
-
-      - name: Install the pinned Forgejo
-        uses: ./.github/actions/setup-forgejo
 
       - name: cargo fetch --locked
         run: cargo fetch --locked
@@ -623,12 +620,6 @@ jobs:
           tar -xzf "$dir/package.tgz" -C "$dir"
           chmod +x "$dir/package/bin/canon"
           echo "CANON_050_BIN=$dir/package/bin/canon" >> "$GITHUB_ENV"
-
-      - name: remote mode against a local Forgejo
-        if: matrix.partition == 2
-        env:
-          CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
-        run: cargo test -p canon-server -p canon-cli --locked --offline --test server_forgejo --test remote_mode --test remote_classes -- --ignored
 
       # After the last test of the job. A test that read the records or the changelog here belongs in `corpus`: this job's result is reused when they change.
       - name: Check nothing left out of the key was read
@@ -935,7 +926,7 @@ jobs:
         run: cargo fetch --locked
 
       - name: build the canon binary
-        run: cargo build --locked --offline -p canon-cli --features remote-fake
+        run: cargo build --locked --offline -p canon-cli
 
       - name: Install the pinned DuckDB CLI
         uses: ./.github/actions/setup-duckdb
