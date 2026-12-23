@@ -2775,3 +2775,210 @@ fn brief_contract_63_a_name_in_a_section_required_since_the_review_blocks() {
     .unwrap();
     assert!(blocked(r, "a").contains("prose.code-citation"));
 }
+
+/// The delegating repo whose brief `a` was sent back in round 1 with the blockers `a_1_<seq>` of `seqs`, then edited in its
+/// contract and approved in round 2 by another reviewer, with every blocker left open.
+fn left_open(entry: &str, seqs: &[&str]) -> TempDir {
+    let dir = repo_with(Some(entry));
+    let r = dir.path();
+    let first = review_id(&plan_review(r, "a", "rev-1", "1", "revise"));
+    for seq in seqs {
+        assert!(finding(r, "a", &first, "1", seq, "blocker")
+            .status
+            .success());
+    }
+    put(
+        r,
+        "a",
+        &brief().replace("Social sign-in.", "Social sign-in and SSO."),
+    );
+    review_id(&plan_review(r, "a", "rev-2", "2", "approve"));
+    dir
+}
+
+fn close(r: &Path, id: &str, disposition: &str) {
+    let mut args = vec!["findings", "close", id, "--disposition", disposition];
+    if disposition != "fixed" {
+        args.extend(["--reason", "later"]);
+    }
+    ok(r, &args);
+}
+
+/// The ids of the blockers an `OPEN_BLOCKER` refusal of the delegated approval of `a` names, in its order.
+fn held_by(r: &Path) -> Vec<String> {
+    let before = state(r);
+    let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    assert_eq!(
+        (out.status.code(), reason(&out)),
+        (Some(2), "OPEN_BLOCKER".to_string()),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before, "a refused call writes nothing");
+    json(&out)["error"]["details"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|detail| {
+            let message = detail["message"].as_str().unwrap();
+            message.split('`').nth(1).unwrap().to_string()
+        })
+        .collect()
+}
+
+/// brief.contract.65 (F1): a blocker of a review that read an older text holds the delegated approval; `briefs get` says so.
+#[test]
+fn brief_contract_65_a_blocker_of_an_older_text_holds_the_delegated_approval() {
+    let dir = left_open(ENTRY, &["1"]);
+    let r = dir.path();
+    assert_eq!(held_by(r), ["a_1_1"]);
+    let shown = json(&ok(r, &["briefs", "get", "a", "--json"]))["data"].clone();
+    assert_eq!(shown["delegation"][0]["ready"], false, "{shown}");
+    assert_eq!(shown["delegation"][0]["unmet"], "OPEN_BLOCKER", "{shown}");
+}
+
+/// brief.contract.66 (F1): the old blocker holds the delegation alone: `briefs get` offers a person the approval, and it goes
+/// through.
+#[test]
+fn brief_contract_66_a_person_is_not_held_by_the_old_blocker() {
+    let dir = left_open(ENTRY, &["1"]);
+    let r = dir.path();
+    let shown = json(&ok(r, &["briefs", "get", "a", "--json"]))["data"].clone();
+    assert!(
+        shown["next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|step| step["step"] == "approve"),
+        "{shown}"
+    );
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+}
+
+/// brief.contract.67 (F1): a deferred blocker holds too.
+#[test]
+fn brief_contract_67_a_deferred_blocker_holds() {
+    let dir = left_open(ENTRY, &["1"]);
+    let r = dir.path();
+    close(r, "a_1_1", "deferred");
+    assert_eq!(held_by(r), ["a_1_1"]);
+}
+
+/// brief.contract.68 (F1, failure path): a blocker about the code of the change does not hold its brief.
+#[test]
+fn brief_contract_68_a_code_blocker_does_not_hold_the_brief() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--severity",
+            "blocker",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+            "--introduced-unknown",
+        ],
+    );
+    clean(r, "a");
+    let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// brief.contract.69 (F1, failure path): under the approver's own reading the old blocker warns and the approval is given.
+#[test]
+fn brief_contract_69_the_approvers_own_reading_warns_of_the_old_blocker() {
+    let dir = left_open(
+        &ENTRY.replace("clean-plan-review", "approver-reading"),
+        &["1"],
+    );
+    let r = dir.path();
+    let out = run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--as",
+            "orchestrator",
+            "--actor",
+            "orch-1",
+            "--session",
+            "orch-session",
+            "--delegated",
+            "--note",
+            "Read it.",
+            "--json",
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    let answer = json(&out);
+    assert!(
+        answer["meta"]["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|warning| warning["code"] == "BRIEF_APPROVED_OVER_REVIEW"
+                && warning["message"].as_str().unwrap().contains("a_1_1")),
+        "{answer}"
+    );
+}
+
+/// brief.contract.70 (F2): the planner closes the blocker as fixed, and the standing review clears the same call.
+#[test]
+fn brief_contract_70_closing_the_blocker_needs_no_further_review() {
+    let dir = left_open(ENTRY, &["1"]);
+    let r = dir.path();
+    close(r, "a_1_1", "fixed");
+    let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// brief.contract.71 (F2, failure path): one of two blockers closed leaves the other holding.
+#[test]
+fn brief_contract_71_one_closed_blocker_leaves_the_other_holding() {
+    let dir = left_open(ENTRY, &["1", "2"]);
+    let r = dir.path();
+    close(r, "a_1_1", "rejected");
+    assert_eq!(held_by(r), ["a_1_2"]);
+}
+
+/// brief.contract.72 (F1): the blocker of a plan review that was moved to the archive holds as before.
+#[test]
+fn brief_contract_72_a_blocker_of_an_archived_review_holds() {
+    let dir = left_open(ENTRY, &["1"]);
+    let r = dir.path();
+    let ledger = r.join(".canon/ledger/kind=review");
+    let archive = r.join(".canon/archive/kind=review");
+    std::fs::create_dir_all(&archive).unwrap();
+    let round_one = std::fs::read_dir(&ledger)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            let record: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+            record["change_id"] == "a" && record["plan"]["round"] == 1
+        })
+        .unwrap();
+    std::fs::rename(&round_one, archive.join(round_one.file_name().unwrap())).unwrap();
+    assert_eq!(held_by(r), ["a_1_1"]);
+}

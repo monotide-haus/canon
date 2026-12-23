@@ -33,13 +33,14 @@
 //! approving actor nor its session wrote the brief (`SELF_APPROVAL`: any author record of the change; it needs no review), a plan review
 //! stands for the brief, its contract being the one the review read (0.62, [`crate::brief_bind`]; `NO_REVIEW`), the latest one is an
 //! `approve` (`REVIEW_REVISE`), its reviewer is not the approving
-//! actor (`SAME_ACTOR`), neither its reviewer's actor nor session wrote the brief (`SELF_REVIEW`: any author record), and none of the
-//! review's findings is an open `blocker` (`OPEN_BLOCKER`). `SAME_ACTOR` and `SELF_APPROVAL` need the caller, so a reader that does not
-//! know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` does not, and is shown.
+//! actor (`SAME_ACTOR`), neither its reviewer's actor nor session wrote the brief (`SELF_REVIEW`: any author record), and no plan review
+//! of the change, of this text of the brief or an older one, holds an open `blocker` finding (`OPEN_BLOCKER`, #370). `SAME_ACTOR` and
+//! `SELF_APPROVAL` need the caller, so a reader that does not know who will approve (`briefs get`, `status`) does not tell them;
+//! `SELF_REVIEW` does not, and is shown.
 //!
-//! Under `requires: approver-reading` (0.61.3) the plan review is not asked for: after `SELF_APPROVAL` the condition is met, and what a
-//! plan review of the brief still holds against it (a `revise`, an open `blocker`) comes back as [`Met::concerns`], which the approval
-//! says as warnings. The approver gives its own words (`--note`), since no review says what was read.
+//! Under `requires: approver-reading` (0.61.3) the plan review is not asked for: after `SELF_APPROVAL` the condition is met, and what the
+//! plan reviews of the change still hold against it (a `revise` of the brief, an open `blocker`) comes back as [`Met::concerns`], which the
+//! approval says as warnings. The approver gives its own words (`--note`), since no review says what was read.
 //!
 //! # The scope
 //! An entry may add `kinds` (the brief's kind), `untouched` (what the brief's frontmatter `touches` must not hold; a brief with no
@@ -58,12 +59,14 @@
 
 use std::path::Path;
 
+use canon_gate::history::archived_reviews;
+use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::GateContext;
 use canon_ingest::contract::{self, Standing as BriefStanding};
 use canon_model::files::brief::{Kind, Touch, TouchEntry};
 use canon_model::{
-    paths, ChangeDecision, ChangeId, ChangeState, FindingDisposition, FindingSeverity, PlanVerdict,
-    RecordKind, Review,
+    paths, ChangeDecision, ChangeId, ChangeState, FindingDisposition, FindingSeverity,
+    FindingStage, PlanVerdict, RecordKind, Review,
 };
 use canon_policy::{BindingSet, CompiledPolicy, EvalBudget, PolicyValue};
 use chrono::{DateTime, Utc};
@@ -1008,20 +1011,12 @@ pub(crate) fn round_call(ctx: &GateContext, change: &ChangeId, round: u32) -> (S
     }
 }
 
-/// The open blocker findings of `reviews` (the plan reviews that stand for one brief): the latest version of each finding of any of them that is a
-/// `blocker` and is neither `fixed` nor `rejected` (`deferred` is a problem that is still there), as `(<change>_<round>_<seq>, summary)`. A
-/// verdict is the latest review's alone, but an open blocker holds until it is closed, whichever reviewer recorded a review later, and two
-/// findings of two reviewers under one id are two ([`canon_model::Finding::identity_key`]).
-fn open_blockers(
-    ctx: &GateContext,
-    change: &ChangeId,
-    reviews: &[&Review],
-) -> Vec<(String, String)> {
-    let review_ids: Vec<canon_model::ReviewId> = reviews
-        .iter()
-        .filter_map(|review| review.review_id)
-        .collect();
-    let latest = canon_gate::spec_coverage::latest_by_key(&ctx.findings, |finding| {
+/// The open blocker findings of the plan reviews of `change`, whichever text of the brief each read (#370): the latest version of each
+/// finding of the plan stage that is a `blocker` and is neither `fixed` nor `rejected` (`deferred` is a problem that is still there), as
+/// `(<change>_<round>_<seq>, summary)`. A verdict is the latest review's alone, but an open blocker holds until it is closed, whichever
+/// reviewer recorded a review later, and two findings of two reviewers under one id are two ([`canon_model::Finding::identity_key`]).
+fn open_blockers(ctx: &GateContext, change: &ChangeId) -> Vec<(String, String)> {
+    let mut latest = canon_gate::spec_coverage::latest_by_key(&ctx.findings, |finding| {
         (
             finding.change_id.as_str().to_string(),
             finding.round,
@@ -1029,21 +1024,29 @@ fn open_blockers(
             finding.identity_key(),
         )
     });
+    latest.retain(|finding| {
+        &finding.change_id == change
+            && finding.severity == FindingSeverity::Blocker
+            && matches!(
+                finding.disposition(),
+                FindingDisposition::Open | FindingDisposition::Deferred
+            )
+    });
+    // A finding that states no stage is of the plan stage when its review is a plan review, archived ones too. The archive is read only
+    // for a review the ledger does not hold, so that `canon status` opens it for nothing else.
+    let mut plan_ids = plan_review_ids(&ctx.reviews);
+    let unheld = latest.iter().any(|finding| {
+        finding.stage.is_none()
+            && finding
+                .review_id
+                .is_some_and(|id| !ctx.reviews.iter().any(|r| r.review_id == Some(id)))
+    });
+    if unheld {
+        plan_ids.extend(plan_review_ids(archived_reviews(ctx)));
+    }
     latest
         .into_iter()
-        .filter(|finding| {
-            &finding.change_id == change
-                && finding
-                    .review_id
-                    .is_some_and(|review_id| review_ids.contains(&review_id))
-        })
-        .filter(|finding| {
-            finding.severity == FindingSeverity::Blocker
-                && matches!(
-                    finding.disposition(),
-                    FindingDisposition::Open | FindingDisposition::Deferred
-                )
-        })
+        .filter(|finding| stage_of(finding, &plan_ids) == FindingStage::Plan)
         .map(|finding| {
             (
                 format!(
@@ -1320,7 +1323,7 @@ pub fn check(
     if let Some(record) = crate::authors::of_reviewer(&authors, latest) {
         return Err(unmet("SELF_REVIEW", None, format!("the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief", review_id.as_deref().unwrap_or("(unrecorded)"), plan.round, latest.reviewer, record.describe())));
     }
-    let open = open_blockers(ctx, change, &reviews);
+    let open = open_blockers(ctx, change);
     if !open.is_empty() {
         let named = open
             .iter()
@@ -1333,7 +1336,7 @@ pub fn check(
                 "OPEN_BLOCKER",
                 None,
                 format!(
-                    "a plan review of the brief as it is now (round {} by `{}` is the latest) has open blocker finding(s): {named}",
+                    "plan reviews of the change have open blocker finding(s), of this text of the brief or an older one: {named} (the latest review, round {} by `{}`, approves)",
                     plan.round, latest.reviewer
                 ),
             )
@@ -1349,8 +1352,8 @@ pub fn check(
     })
 }
 
-/// What `reviews` (the plan reviews that stand for the brief, newest last) still hold against it: the latest one's `revise`, and every
-/// blocker finding of any of them that is not closed.
+/// What the plan reviews of the change still hold against the brief: the `revise` of the latest of `reviews` (those that stand for the
+/// brief, newest last), and every blocker finding of any plan review of the change that is not closed.
 fn concerns(ctx: &GateContext, change: &ChangeId, reviews: &[&Review]) -> Vec<String> {
     let revise = reviews.last().and_then(|latest| {
         let plan = latest.plan.as_ref()?;
@@ -1364,7 +1367,7 @@ fn concerns(ctx: &GateContext, change: &ChangeId, reviews: &[&Review]) -> Vec<St
     revise
         .into_iter()
         .chain(
-            open_blockers(ctx, change, reviews)
+            open_blockers(ctx, change)
                 .into_iter()
                 .map(|(finding, summary)| {
                     format!("`{change}`: blocker finding `{finding}` is open: {summary}")
@@ -1830,6 +1833,16 @@ pub fn steps(
             },
             actor: StepActor::Agent,
             role: Some(Role::Reviewer),
+        }];
+    }
+    if unmet.reason == "OPEN_BLOCKER" {
+        // The latest review approves, so closing what it left open is all there is to do while the contract stays.
+        let (round, cap) = next_round_call(ctx, change);
+        return vec![NextStep {
+            command: format!("canon findings list --change {id} --open"),
+            why: format!("`{id}`: the delegated approval waits for an open blocker ({}); fix what each names and close it (`canon findings close {id}_<n>_<k> --disposition fixed`), or a reviewer closes it as rejected; the approving review still counts while the contract stays as it is, and after an edit of it an independent reviewer records the next round with `canon reviews brief {id} {round}`{cap}", unmet.message),
+            actor: StepActor::Agent,
+            role: Some(Role::Planner),
         }];
     }
     vec![NextStep {

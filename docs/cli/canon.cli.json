@@ -57649,7 +57649,7 @@
               },
               {
                 "fix": "Fix and close each blocker finding (`canon findings close`), or have the reviewer close it as rejected with a reason, then run the call again.",
-                "meaning": "a finding of a plan review of the brief as it is now (any reviewer's, not the latest alone) is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
+                "meaning": "a finding of any plan review of the change, of this text of the brief or an older one (any reviewer's), is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
                 "reason": "OPEN_BLOCKER"
               },
               {

@@ -2,6 +2,12 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.63.1 (unreleased)
+
+### Changed
+
+- A delegated approval waits for every open blocker of every plan review of the change, also of one that read an older text of the brief, and of an archived one (`canon-0-63-1-open-blockers`, #370). It counted only the reviews of the text as it is now. Fix what each names and close it (`canon findings close <id> --disposition fixed`, which the author may do for its own brief, as before), or a reviewer closes it as rejected. A person's approval is not held.
+
 ## 0.62.3 (2026-12-24)
 
 canon uses less memory and fewer processes, its text shows short numbers, and a pull request is asked for a workflow once.
