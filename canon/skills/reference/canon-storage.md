@@ -130,7 +130,7 @@ then `canon migrate --commit --plan-digest <digest>`, moves it. Full rule:
 
 ## Where artifact bytes live (`attachments:`)
 
-Evidence attachment bytes are plain files at `.canon/artifacts/sha256/<digest>`, tracked by git. The digest is the sha256 of the bytes. A `<digest>.zst` in that directory is no blob: the store reads the digest as missing, `canon artifacts verify` skips it and `canon artifacts prune` does not delete it. The gate and `canon artifacts verify` read these files; `artifacts verify` hashes the bytes again.
+Evidence attachment bytes are plain files at `.canon/artifacts/sha256/<digest>`, tracked by git. The digest is the sha256 of the bytes. A `--report junit:` file is stored without the `hostname` attribute of its test suites, which names the machine the tests ran on (0.63); its digest is of that copy. A `<digest>.zst` in that directory is no blob: the store reads the digest as missing, `canon artifacts verify` skips it and `canon artifacts prune` does not delete it. The gate and `canon artifacts verify` read these files; `artifacts verify` hashes the bytes again.
 
 `attachments: git` (the default) leaves the files to git. `attachments: lfs` stores them with git LFS. canon does not speak the LFS protocol: it writes the real bytes to the same path, and git's LFS filter turns them into a pointer on `git add`. canon adds four things:
 

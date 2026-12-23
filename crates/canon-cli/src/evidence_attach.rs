@@ -67,7 +67,8 @@
 //! bytes into the artifact store (`canon_gate::artifact_store`) after
 //! every refusal has passed, just before the record is staged. A file
 //! larger than the size limit is refused here (exit 2), naming the
-//! override flag.
+//! override flag. A JUnit report is stored [`without_hostname`], and its
+//! digest is of that copy.
 //!
 //! # Refusals
 //! A file outside the repository, an unreadable or unparseable report,
@@ -76,9 +77,10 @@
 //! case failed or was skipped is refused (exit 1): the report
 //! contradicts the claim.
 
+use std::borrow::Cow;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use canon_model::{CiReport, EvidenceAttachment, EvidenceVerdict, ReportFormat, ReportOutcome};
 use canon_store::storage::Attachments;
@@ -349,6 +351,9 @@ pub struct BoundFile {
     /// The bytes of a Cucumber embedding: there is no file, and
     /// `resolved` is only the name the record shows.
     pub embedded: Option<Arc<[u8]>>,
+    /// The file is a JUnit report that names its machine: what is stored, and what `sha256` is of, is the file
+    /// [`without_hostname`].
+    pub strips_hostname: bool,
 }
 
 impl BoundFile {
@@ -357,13 +362,19 @@ impl BoundFile {
             resolved,
             sha256,
             embedded: None,
+            strips_hostname: false,
         }
     }
 
-    /// The bytes behind the digest.
+    /// The bytes behind the digest, made anew from the file: the store refuses them when they are not.
     fn reader(&self) -> std::io::Result<Box<dyn Read>> {
         match &self.embedded {
             Some(bytes) => Ok(Box::new(std::io::Cursor::new(Arc::clone(bytes)))),
+            None if self.strips_hostname => {
+                let report = std::fs::read_to_string(&self.resolved)?;
+                let stored = without_hostname(&report).into_owned().into_bytes();
+                Ok(Box::new(std::io::Cursor::new(stored)))
+            }
             None => Ok(Box::new(std::fs::File::open(&self.resolved)?)),
         }
     }
@@ -599,10 +610,20 @@ struct ParsedReport {
     resolved: PathBuf,
     external: bool,
     sha256: String,
+    /// The report names its machine, so `sha256` is of the copy without the name.
+    strips_hostname: bool,
     cases: Vec<ReportCase>,
 }
 
 impl ParsedReport {
+    /// The report as the store takes it.
+    fn file(&self) -> BoundFile {
+        BoundFile {
+            strips_hostname: self.strips_hostname,
+            ..BoundFile::on_disk(self.resolved.clone(), self.sha256.clone())
+        }
+    }
+
     /// What the report held, case by case, whether or not a scenario owns the case (0.40).
     fn count(&self) -> CiReport {
         let of = |outcome: ReportOutcome| {
@@ -725,6 +746,7 @@ impl ParsedReport {
                             resolved: PathBuf::from(&name),
                             sha256,
                             embedded: Some(Arc::clone(bytes)),
+                            strips_hostname: false,
                         },
                     )
                 }
@@ -873,7 +895,11 @@ fn read_report_file(
         )
         .caused_by(cause)
     })?;
-    let sha256 = format!("{:x}", Sha256::digest(&bytes));
+    let stored = match format {
+        ReportFormat::Junit => without_hostname(text),
+        ReportFormat::Cucumber | ReportFormat::SwiftTesting => Cow::Borrowed(text),
+    };
+    let sha256 = format!("{:x}", Sha256::digest(stored.as_bytes()));
     Ok(ParsedReport {
         format,
         given: path.to_path_buf(),
@@ -881,6 +907,7 @@ fn read_report_file(
         resolved,
         external,
         sha256,
+        strips_hostname: matches!(stored, Cow::Owned(_)),
         cases,
     })
 }
@@ -979,10 +1006,7 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
             }
         }
         outcomes.extend(matched.iter().map(|case| case.outcome));
-        bound.add_file(BoundFile::on_disk(
-            report.resolved.clone(),
-            report.sha256.clone(),
-        ));
+        bound.add_file(report.file());
         bound.attachments.extend(matched.iter().map(|case| {
             report.attachment(
                 case,
@@ -1208,10 +1232,7 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
         add_unique_file(&mut batch.files, file);
     }
     for report in &reports {
-        add_unique_file(
-            &mut batch.files,
-            BoundFile::on_disk(report.resolved.clone(), report.sha256.clone()),
-        );
+        add_unique_file(&mut batch.files, report.file());
     }
     batch.reports = reports.iter().map(ParsedReport::count).collect();
     Ok(batch)
@@ -1590,6 +1611,50 @@ pub enum ReportParseError {
     /// Swift Testing: no declared test ran.
     #[error("no test ran (no testStarted or testSkipped event names a declared test)")]
     NothingRan,
+}
+
+/// `report` without the `hostname` attribute of its suites, which names the machine the tests ran on: every other byte
+/// as it is, and borrowed when there is no such attribute. `report` is XML that [`parse_junit`] reads.
+fn without_hostname(report: &str) -> Cow<'_, str> {
+    static ATTRIBUTE: LazyLock<regex::Regex> = LazyLock::new(|| {
+        // One whole attribute at a time, so no text of another value is taken for a name.
+        regex::Regex::new(r#"\s+([^\s=/<>]+)\s*=\s*(?:"[^"]*"|'[^']*')"#)
+            .expect("the attribute pattern is valid")
+    });
+    if !report.contains("hostname") {
+        return Cow::Borrowed(report);
+    }
+    // The reader counts its positions from after a byte order mark.
+    let body = report.strip_prefix('\u{feff}').unwrap_or(report);
+    let mark = report.len() - body.len();
+    let mut reader = quick_xml::Reader::from_str(body);
+    let (mut kept, mut copied, mut start) = (String::new(), 0, 0);
+    while let Ok(event) = reader.read_event() {
+        let Ok(end) = usize::try_from(reader.buffer_position()) else {
+            break;
+        };
+        match event {
+            Event::Start(e) | Event::Empty(e)
+                if matches!(e.local_name().as_ref(), "testsuite" | "testsuites") =>
+            {
+                for attribute in ATTRIBUTE.captures_iter(&body[start..end]) {
+                    if &attribute[1] == "hostname" {
+                        let whole = attribute.get(0).expect("a match has a whole");
+                        kept.push_str(&report[copied..mark + start + whole.start()]);
+                        copied = mark + start + whole.end();
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        start = end;
+    }
+    if copied == 0 {
+        return Cow::Borrowed(report);
+    }
+    kept.push_str(&report[copied..]);
+    Cow::Owned(kept)
 }
 
 /// Parse JUnit XML: every `<testcase>`, failed when it holds `<failure>`
@@ -2664,6 +2729,49 @@ mod tests {
             "already stored intact"
         );
         assert_eq!(std::fs::read_dir(&store).unwrap().count(), 2);
+    }
+
+    /// #411: only the suites' own attribute goes, and every other byte stays, behind a byte order mark too.
+    #[test]
+    fn a_report_loses_the_hostname_of_its_suites_and_nothing_else() {
+        let report = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites hostname='box' name=\"a hostname='x'\">\n  <testsuite name=\"s\"\n     hostname = \"runner-7\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite hostname=\"empty\"/>\n</testsuites>\n";
+        let kept = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites name=\"a hostname='x'\">\n  <testsuite name=\"s\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite/>\n</testsuites>\n";
+        assert_eq!(without_hostname(report), kept);
+        assert!(matches!(without_hostname(kept), Cow::Borrowed(_)));
+    }
+
+    /// #411: what is stored is the copy, the digest is of it, and a report changed after it was bound is still refused.
+    #[test]
+    fn a_report_naming_its_machine_is_stored_without_the_name() {
+        let repo = TempDir::new().unwrap();
+        let report = |host: &str, case: &str| {
+            format!("<testsuite hostname=\"{host}\"><testcase name=\"{case}\"/></testsuite>")
+        };
+        let path = repo.path().join("junit.xml");
+        std::fs::write(&path, report("box", "a_b_01")).unwrap();
+        let parsed = read_report(repo.path(), ReportFormat::Junit, &path, 4096).unwrap();
+        let stored = "<testsuite><testcase name=\"a_b_01\"/></testsuite>";
+        assert_eq!(parsed.sha256, format!("{:x}", Sha256::digest(stored)));
+        let files = [parsed.file()];
+        let attached = Attached {
+            files: &files,
+            attachments: Attachments::Git,
+        };
+
+        std::fs::write(&path, report("box", "a_b_02")).unwrap();
+        let (_, error) = store_files(repo.path(), attached).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                canon_gate::artifact_store::ArtifactStoreError::Changed { .. }
+            ),
+            "{error}"
+        );
+
+        std::fs::write(&path, report("box", "a_b_01")).unwrap();
+        assert_eq!(store_files(repo.path(), attached).unwrap(), 1);
+        let blob = canon_gate::artifact_store::blob_path(repo.path(), &parsed.sha256);
+        assert_eq!(std::fs::read_to_string(blob).unwrap(), stored);
     }
 
     #[test]
