@@ -254,11 +254,12 @@ Feature: review scenario
   # canon: {"schema":1,"at":"2026-10-12T00:00:00Z","actor":{"agent_id":"canon"}}
   @subject:review-attestation
   @case:failure
+  @flow:canon-0-61-4-migrate-truth.F4
   @review.add.61
   Scenario: The subject move guard and status judge a review that predates 0.23 as the gate does
     Given a building subject whose scenario's review predates 0.23 pinning
     When the subject is moved to verifying
-    Then the guard refuses with the gate's detail naming `canon migrate`
+    Then the guard refuses with unreviewed-promotion, saying the review does not count and what clears it
     And `canon status` counts the scenario as a stale review
     And once the scenario is reviewed again the move goes through
 
