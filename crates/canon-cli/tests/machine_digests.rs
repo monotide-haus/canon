@@ -290,6 +290,36 @@ fn subject_machine_digest_03_a_brief_changed_after_it_was_shown_is_refused() {
 
     // Another session reads the new text: which one the person was shown cannot be told.
     let second = show(r, Some("s2"), "a");
+    // s1 and the reviewer were shown the first text: what s2 was shown since is not theirs.
+    refused(
+        &approve(r, Some("s1"), "a", None),
+        "RELAY_DIGEST_STALE",
+        None,
+    );
+    refused(&review(r, "rev", "a", None), "RELAY_DIGEST_STALE", None);
+    // A subagent has a session of its own, and a review never takes what another session was shown.
+    refused(
+        &review(r, "sub", "a", None),
+        "INPUT_INVALID",
+        Some("/digest"),
+    );
+    let sessionless = canon(
+        r,
+        None,
+        &[
+            "reviews",
+            "brief",
+            "a",
+            "--actor",
+            "reviewer-1",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--json",
+        ],
+    );
+    refused(&sessionless, "INPUT_INVALID", None);
     refused(
         &approve(r, Some("s3"), "a", None),
         "INPUT_INVALID",
