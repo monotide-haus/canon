@@ -63,3 +63,93 @@ Feature: gate git-env
   @gate.git-env.07
   Scenario: core.autocrlf is not pinned: a CRLF file of a repository set to autocrlf=true has the code tree of HEAD and the tree is not dirty, without it the tree is dirty
     Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:47Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-62-2-borrowed-objects.F1
+  @gate.git-env.08
+  Scenario: A checkout whose base commit's objects exist only in a lent directory gets from gate check --diff what a full clone gets
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:47Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-62-2-borrowed-objects.F1
+  @gate.git-env.09
+  Scenario: Lending a store of more than 20,000 packed objects to a repository that holds everything changes no output, context pack id or state digest
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:48Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-62-2-borrowed-objects.F1
+  @gate.git-env.10
+  Scenario: Without the variable the borrowing checkout is refused by gate check --diff with GATE_DIFF_INVALID
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:48Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-62-2-borrowed-objects.F2
+  @gate.git-env.11
+  Scenario: With the current commit's objects lent too, a test result records the code tree of a full clone and no file appears in either object directory
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:48Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-62-2-borrowed-objects.F2
+  @gate.git-env.12
+  Scenario: One needed object behind the repository's alternates file and another only in the lent directory are both read
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:48Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-62-2-borrowed-objects.F2
+  @gate.git-env.13
+  Scenario: Taking away either the alternates file's directory or the lent one makes the command refuse, naming what git could not read
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:48Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-62-2-borrowed-objects.F3
+  @gate.git-env.14
+  Scenario: A missing directory listed beside the good one is skipped and the check passes
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:48Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-62-2-borrowed-objects.F3
+  @gate.git-env.15
+  Scenario: A variable that names only a missing directory is refused with GATE_DIFF_INVALID and the message holds its path
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:49Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-62-2-borrowed-objects.F4
+  @gate.git-env.16
+  Scenario: GIT_ALTERNATE_OBJECT_DIRECTORIES is one of the allowed variables and reaches the git child, after the temporary index's own directories when one is set
+    Given a step
+
+  # canon: {"schema":1,"at":"2026-12-23T13:50:49Z","actor":{"agent_id":"implementer-borrowed-objects","role":"implementer"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-62-2-borrowed-objects.F4
+  @gate.git-env.17
+  Scenario: A shell that points git at another repository, index or object directory changes no verdict and writes nothing there
+    Given a step
