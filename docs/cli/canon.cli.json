@@ -57610,8 +57610,8 @@
                 "reason": "SCOPE_UNDECLARED"
               },
               {
-                "fix": "A human approves the brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human.",
-                "meaning": "the brief's `touches` holds at least one value that the `untouched` of the role's entry keeps out of the delegation",
+                "fix": "A human approves the brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human, or changes the scope a human approved (restoring that text clears it too).",
+                "meaning": "the brief's `touches` holds at least one value that the `untouched` of the role's entry keeps out of the delegation, or the scope a person approved (User flow, Out of scope or the kind) changed since",
                 "reason": "SCOPE_UNTOUCHED"
               },
               {

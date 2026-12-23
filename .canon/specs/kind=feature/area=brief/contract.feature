@@ -529,6 +529,17 @@ Feature: brief contract
     When Step detail is changed, or Out of scope is
     Then the brief reads approved after the first and changed since its approval after the second
 
+  # canon: {"schema":1,"at":"2026-12-23T16:27:00Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-approval-carries.F2
+  @brief.contract.55
+  Scenario: A delegated approval is refused once the scope a person agreed to has changed
+    Given a brief a person approved, its User flow edited since, and a clean plan review of the edited text
+    When canon briefs approve --delegated runs
+    Then it exits 2 with DELEGATION_REQUIRED and SCOPE_UNTOUCHED naming User flow, nothing is written and the brief still reads as changed since its approval
+    And the person's own approval of the edited text is taken
+
   # canon: {"schema":1,"at":"2026-12-23T15:55:07Z","actor":{"agent_id":"canon-owner-per-soo"}}
   @subject:gate-trust-spine
   @case:edge

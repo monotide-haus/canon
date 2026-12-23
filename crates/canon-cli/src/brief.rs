@@ -360,15 +360,16 @@ fn judged(
         asks = true;
     } else if delegated.is_none() {
         asks |= changes.as_ref().is_some_and(ContractChanges::scope);
-    } else if let Some((person, approved)) = persons_approval(group) {
-        // A delegated approval never stands in for what a person agreed to before it.
-        let person = Compared::new(repo, change, person, approved, text);
-        asks |= !person.read;
-        if let Standing::Changed(since) = person.standing {
-            if since.scope() {
+    } else if changes.as_ref().is_none_or(ContractChanges::scope) {
+        // [`crate::delegation::check`] refuses a delegated approval of a changed scope, so only a record of an older canon
+        // can differ from the person's scope where the text still has the scope that record read: it holds.
+        match persons_scope(repo, change, group, text) {
+            PersonsScope::Kept => {}
+            PersonsScope::Changed(since) => {
                 changes = Some(since);
                 asks = true;
             }
+            PersonsScope::Unread => asks = true,
         }
     }
     let recorded = recorded.to_string();
@@ -386,6 +387,34 @@ fn judged(
             current,
             changes,
         }
+    }
+}
+
+/// What became of the scope a person agreed to, in the text of a brief a delegation answers for.
+pub(crate) enum PersonsScope {
+    /// It is the same, no person approved the change, or what they read cannot be told any more.
+    Kept,
+    Changed(ContractChanges),
+    /// Git or `canon.yaml` could not be read.
+    Unread,
+}
+
+/// Whether `text` still has the scope the last person agreed to: a delegated approval never stands in for their answer.
+/// Read by the verdict on a brief and by the check of a new delegated approval. `group` is every state of the change.
+pub(crate) fn persons_scope(
+    repo: &Path,
+    change: &ChangeId,
+    group: &[&canon_model::ChangeState],
+    text: &str,
+) -> PersonsScope {
+    let Some((person, approved)) = persons_approval(group) else {
+        return PersonsScope::Kept;
+    };
+    let person = Compared::new(repo, change, person, approved, text);
+    match person.standing {
+        _ if !person.read => PersonsScope::Unread,
+        Standing::Changed(since) if since.scope() => PersonsScope::Changed(since),
+        _ => PersonsScope::Kept,
     }
 }
 

@@ -810,7 +810,7 @@ impl Unmet {
             "NO_GRANT" => "the owner delegates the approval in `.canon/policy.yaml` (`delegation:`) and approves the policy with `canon policy approve`; until then a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or you relay their answer".to_string(),
             "SCOPE_KINDS" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry and approves the policy again (`canon policy approve`)".to_string(),
             "SCOPE_UNDECLARED" => "write `touches` in the brief's frontmatter (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); `touches` is outside the contract, so a plan review of the brief stands, but one that read no `touches` does not accept the declaration: an independent reviewer records a new plan review. Once the brief has been approved, only a new approval accepts it: a human approves it (`canon briefs approve --approver <name> --note <words>`)".to_string(),
-            "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human".to_string(),
+            "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human, or changes the scope a human approved (restoring that text clears it too)".to_string(),
             "SCOPE_WHEN" => "a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or the owner edits `when` of the entry and approves the policy again (`canon policy approve`)".to_string(),
             "POLICY_UNAPPROVED" => "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
             "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest {id}=<the digest shown>`"),
@@ -1188,6 +1188,21 @@ pub fn check(
     if !marked.is_empty() {
         let marked: Vec<&str> = marked.iter().map(|touch| touch.as_str()).collect();
         return Err(Unmet::new("SCOPE_UNTOUCHED", None, format!("`touches` of `{change}` was marked [{}] after a delegated approval that kept it for a person: a person answers the brief", marked.join(", "))));
+    }
+    let states: Vec<&ChangeState> = ctx
+        .change_states
+        .iter()
+        .filter(|state| &state.change_id == change)
+        .collect();
+    let differs = match crate::brief::persons_scope(&ctx.ctx.repo, change, &states, &brief.text) {
+        crate::brief::PersonsScope::Kept => None,
+        crate::brief::PersonsScope::Changed(since) => Some(format!("changed ({since})")),
+        crate::brief::PersonsScope::Unread => {
+            Some("cannot be compared, because git or canon.yaml could not be read".to_string())
+        }
+    };
+    if let Some(differs) = differs {
+        return Err(Unmet::new("SCOPE_UNTOUCHED", None, format!("the scope of `{change}` that a person approved {differs}: a person answers the brief, or the approved text is restored")));
     }
     if !standing.in_force() {
         return Err(Unmet::new("POLICY_UNAPPROVED", None, format!("{} is not the approved policy (it was never approved, or changed since), so its `{KEY}:` gives no authority", paths::POLICY_FILE)));

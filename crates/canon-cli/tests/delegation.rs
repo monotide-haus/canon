@@ -2295,6 +2295,40 @@ fn brief_contract_53_a_delegated_approval_does_not_replace_a_persons_scope() {
     );
 }
 
+/// brief.contract.55 (failure path): a delegated approval is refused once the scope a person agreed to has changed, so it
+/// cannot clear the question; the person's answer does.
+#[test]
+fn brief_contract_55_a_delegated_approval_of_a_changed_persons_scope_is_refused() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let by_ana = || {
+        ok(
+            r,
+            &[
+                "briefs",
+                "approve",
+                "a",
+                "--approver",
+                "Ana",
+                "--note",
+                "Go.",
+            ],
+        )
+    };
+    by_ana();
+    let edited = read(r, "a").replace("lands on the catalog", "lands on the cart");
+    put(r, "a", &edited);
+    clean(r, "a");
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+    let refused = text(&approve_delegated(r, &["a"], "orchestrator", "orch-1"));
+    assert!(refused.contains("changed (User flow)"), "{refused}");
+    let state = || json(&ok(r, &["briefs", "get", "a", "--json"]))["data"]["state"].clone();
+    assert_eq!(state(), "changed-since-approval");
+
+    by_ana();
+    assert_eq!(state(), "approved");
+}
+
 /// brief.contract.54: a delegated approval holds for a brief that became another kind, and the warning says that its
 /// delegation does not take it any more.
 #[test]
