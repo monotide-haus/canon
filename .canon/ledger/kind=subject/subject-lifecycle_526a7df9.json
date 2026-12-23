@@ -1,0 +1,48 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-23T15:03:15.119020985Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-spec-backfill",
+    "canon-0-31-loop",
+    "canon-0-32-relay-approval",
+    "canon-0-33-atip-l0",
+    "canon-0-35-read-writes",
+    "canon-0-35-canon-stopped-midway",
+    "canon-0-43-test-cleanup",
+    "canon-0-45-test-cleanup-2",
+    "canon-0-46-approval-delegation",
+    "canon-0-47-storage-local-mode",
+    "canon-0-62-2-machine-digests"
+  ],
+  "digest": "sha256:755e48fcd2f21ff7a9f52733b355b47c7e7bd07515a3e32f5c77cd4e99b252ce",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "change": "canon-0-47-storage-local-mode",
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "reason": "canon-0-49-atip-2: its scenarios move to the atip/2 codes, error.field pointers and registry members in the crate bump (brief approved via 단두대 #135)"
+  },
+  "subject_id": "subject-lifecycle",
+  "summary": "",
+  "title": "Subject: the durable product unit and its status ladder"
+}
