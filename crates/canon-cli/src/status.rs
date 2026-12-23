@@ -553,7 +553,7 @@ fn junit_totals(repo: &Path, path: &str, sha256: &str) -> Option<(u64, u64)> {
 fn evidence_totals(
     repo: &Path,
     counted: &[&Scenario],
-    derived: &Derived,
+    derived: &Derived<'_>,
 ) -> Option<EvidenceTotals> {
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     let (mut tests, mut failures, mut latest) = (0u64, 0u64, None::<chrono::DateTime<Utc>>);
@@ -589,7 +589,7 @@ fn evidence_totals(
 }
 
 /// [`SubjectSummary::approval`]: the newest approved `change_state` record among the subject's approved briefs (0.58b F4).
-fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApproval> {
+fn latest_approval(ctx: &GateContext, briefs: &[BriefStatus]) -> Option<SubjectApproval> {
     let who_when = |line: &str| {
         let (head, _) = line.split_once(" — \"")?;
         let head = head.trim_end();
@@ -614,7 +614,7 @@ fn latest_approval(repo: &Path, briefs: &[BriefStatus]) -> Option<SubjectApprova
                 .change
                 .as_deref()
                 .and_then(|c| canon_model::ChangeId::parse(c).ok())
-                .and_then(|id| crate::change_state::approved_head(repo, &id));
+                .and_then(|id| crate::change_state::approved_head(&ctx.change_states, &id));
             if let Some(record) = head {
                 let by = record.approver.clone();
                 let when = record
@@ -968,32 +968,9 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     }
     warnings.extend(policy_diagnosis(&ctx.policy));
     warnings.extend(crate::policy_approval::advisory(repo));
-    let deferred = if whole {
-        ctx.deferred_violations()
-    } else {
-        &[]
-    };
-    let old_layout = ctx
-        .violations
-        .iter()
-        .chain(deferred)
-        .chain(ctx.corpus_violations.iter().map(|(_, v)| v))
-        .filter(|v| v.class == canon_model::FailureClass::OldLayout)
-        .count();
-    if old_layout > 0 {
-        warnings.push(Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`")));
-    }
-    // The always-on ledger check names what is in `violations`; a corpus-kind file is named by the gate only
-    // as a layout violation under a `spec_coverage` section that judges the corpus. `canon query` reports all.
-    let named = ctx
-        .violations
-        .iter()
-        .chain(deferred)
-        .filter(|v| v.class != canon_model::FailureClass::OldLayout)
-        .count();
-    if named > 0 {
-        warnings.push(Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them")));
-    }
+    // The record files that are not counted are said here but counted once the rules below have read the history they
+    // need: the archive's check then answers from the kinds the context holds instead of walking and reading them again.
+    let unread_at = warnings.len();
     let corpus: Vec<_> = ctx
         .corpus_violations
         .iter()
@@ -1043,9 +1020,12 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     let subjects = latest_subjects(&ctx);
     let spec_roots = load_spec_roots(&repo.join("canon.yaml")).unwrap_or_default();
     let roots: Vec<ProjectId> = spec_roots.iter().map(|r| r.id.clone()).collect();
+    let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
     let derived = Derived {
         code_tree: crate::reverify::CodeTreeMemo::lazy(),
-        flow_changes: crate::brief_check::FlowChangesIndex::lazy(),
+        flow_changes: &flow_changes,
+        workflows: crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
+        flow_scenarios: crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
         junit_evidence: junit_index(&ctx),
         junit_totals: std::cell::RefCell::new(BTreeMap::new()),
         unreadable: std::cell::RefCell::new(BTreeSet::new()),
@@ -1109,7 +1089,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     // every count below would describe specs the files no longer say, so
     // the step that unblocks it is the only step. A root still on the
     // pre-0.17 layout is never read: `canon migrate` moves it (0.17 D1).
-    let unrefreshable = crate::inventory::unrefreshable_roots(repo);
+    let unrefreshable = crate::inventory::unrefreshable_roots(repo, ctx.records());
     if !unrefreshable.is_empty() {
         let quote = |roots: &[&crate::inventory::UnrefreshableRoot]| {
             roots
@@ -1157,6 +1137,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             .iter()
             .map(|s| s.scenario_id.as_str().to_string())
             .collect();
+        warnings.splice(unread_at..unread_at, unread_records(&ctx, whole));
         return finish(
             repo,
             &ctx.policy,
@@ -1315,6 +1296,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     } else {
         None
     };
+    warnings.splice(unread_at..unread_at, unread_records(&ctx, whole));
     let mut report = finish(
         repo,
         &ctx.policy,
@@ -1334,6 +1316,38 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     report.scenario_owner = scenario_owner;
     report.change_subjects = change_subjects;
     report
+}
+
+/// The warnings about record files that are not counted: named by the 0.29 rule, or not readable. `whole` adds those of
+/// the archive and the overlays ([`GateContext::deferred_violations`]).
+fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warning> {
+    let deferred = if whole {
+        ctx.deferred_violations()
+    } else {
+        &[]
+    };
+    let old_layout = ctx
+        .violations
+        .iter()
+        .chain(deferred)
+        .chain(ctx.corpus_violations.iter().map(|(_, v)| v))
+        .filter(|v| v.class == canon_model::FailureClass::OldLayout)
+        .count();
+    // The always-on ledger check names what is in `violations`; a corpus-kind file is named by the gate only
+    // as a layout violation under a `spec_coverage` section that judges the corpus. `canon query` reports all.
+    let named = ctx
+        .violations
+        .iter()
+        .chain(deferred)
+        .filter(|v| v.class != canon_model::FailureClass::OldLayout)
+        .count();
+    let old_layout = (old_layout > 0).then(|| {
+        Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`"))
+    });
+    let named = (named > 0).then(|| {
+        Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them"))
+    });
+    old_layout.into_iter().chain(named)
 }
 
 fn finish(
@@ -1563,9 +1577,11 @@ fn counted<'a>(ctx: &'a GateContext, subject: &Subject) -> (Vec<&'a Scenario>, u
 
 /// Whole-corpus values derived at most once per `canon status` run, each
 /// computed on first need so a run that never asks pays nothing.
-struct Derived {
+struct Derived<'a> {
     code_tree: crate::reverify::CodeTreeMemo,
-    flow_changes: crate::brief_check::FlowChangesIndex,
+    flow_changes: &'a crate::brief_check::FlowChangesIndex,
+    workflows: crate::workflow::record::Workflows<'a>,
+    flow_scenarios: crate::brief_check::FlowScenarios<'a>,
     /// The JUnit reports the latest evidence of each scenario binds ([`junit_index`]).
     junit_evidence: BTreeMap<(String, String), JunitEvidence>,
     /// `(tests, failures)` per report digest, read once per run; `None` for a report that cannot be read.
@@ -1578,7 +1594,7 @@ fn summarize(
     ctx: &GateContext,
     joins: &Joins,
     repo: &Path,
-    derived: &Derived,
+    derived: &Derived<'_>,
     subject: &Subject,
 ) -> SubjectSummary {
     let (counted, excluded) = counted(ctx, subject);
@@ -1625,12 +1641,14 @@ fn summarize(
         rr.covers(subject.status) || next_status(subject.status).is_some_and(|n| rr.covers(n))
     });
     let stale_reviews = gap_count(ReviewGapKind::Stale);
-    let red = gate_red(repo, ctx, &derived.code_tree, subject);
+    let red = gate_red(repo, ctx, derived, subject);
 
     // The subject answers for its tagged, approved and chore changes (0.31);
     // a pending draft is shown, never judged.
-    let governing = crate::brief::governing(repo, ctx, &derived.flow_changes, subject, &changes);
-    let one = |change: &ChangeId| brief_with_findings(repo, subject, std::slice::from_ref(change));
+    let governing = crate::brief::governing(repo, ctx, derived.flow_changes, subject, &changes);
+    let one = |change: &ChangeId| {
+        brief_with_findings(repo, ctx, derived, subject, std::slice::from_ref(change))
+    };
     let mut briefs: Vec<BriefStatus> = governing
         .governed
         .iter()
@@ -1638,8 +1656,8 @@ fn summarize(
             let mut brief = one(change)?;
             brief.reason = Some(*reason);
             brief.tree_unchanged =
-                crate::reverify::tree_unchanged(repo, &derived.code_tree, change);
-            brief.workflow = crate::workflow::commands::summary(repo, change);
+                crate::reverify::tree_unchanged(repo, ctx, &derived.code_tree, change);
+            brief.workflow = crate::workflow::commands::summary(&derived.workflows, change);
             Some(brief)
         })
         .collect();
@@ -1660,11 +1678,11 @@ fn summarize(
     }
     // No governing change: the newest adopted change awaits its first approval.
     briefs.extend(if changes.is_empty() {
-        crate::brief::brief_of(repo, subject, &[])
+        crate::brief::brief_of(repo, &ctx.change_states, subject, &[])
     } else {
         governing.awaiting.as_ref().and_then(one)
     });
-    let held = crate::brief::held_scenarios(repo, ctx, &derived.flow_changes, subject, &briefs);
+    let held = crate::brief::held_scenarios(repo, ctx, derived.flow_changes, subject, &briefs);
     for (brief, held) in briefs.iter_mut().zip(held) {
         brief.held_scenarios = (held > 0).then_some(held);
     }
@@ -1673,10 +1691,10 @@ fn summarize(
         .governed
         .iter()
         .filter(|(_, reason)| *reason == crate::brief::Reason::Tagged)
-        .flat_map(|(change, _)| flow_steps(ctx, joins, repo, change, distinct_actor))
+        .flat_map(|(change, _)| flow_steps(ctx, joins, repo, derived, change, distinct_actor))
         .collect();
     let evidence = evidence_totals(repo, &counted, derived);
-    let approval = latest_approval(repo, &briefs);
+    let approval = latest_approval(ctx, &briefs);
     SubjectSummary {
         evidence,
         approval,
@@ -1752,13 +1770,14 @@ fn summarize(
 }
 
 /// [`SubjectSummary::flow`]: each step of `change`'s brief, joined to its
-/// scenarios through [`crate::brief_check::flow_scenarios`] (the one
+/// scenarios through [`crate::brief_check::FlowScenarios`] (the one
 /// `@flow:` lookup the brief rules also read) and to their evidence and
 /// review state through the gate's own joins.
 fn flow_steps(
     ctx: &GateContext,
     joins: &Joins,
     repo: &Path,
+    derived: &Derived<'_>,
     change: &ChangeId,
     distinct_actor: bool,
 ) -> Vec<FlowStep> {
@@ -1766,7 +1785,8 @@ fn flow_steps(
     if ids.is_empty() {
         return Vec::new();
     }
-    let index = crate::brief_check::flow_scenarios(repo, change).unwrap_or_default();
+    // With a spec root that cannot be read, no step has a scenario.
+    let index = derived.flow_scenarios.of(change).ok();
     // The first record per id wins, as the linear search it replaces did.
     let mut known: BTreeMap<&str, &Scenario> = BTreeMap::new();
     for scenario in latest_scenarios(ctx) {
@@ -1777,7 +1797,7 @@ fn flow_steps(
     ids.into_iter()
         .map(|id| {
             let scenarios: Vec<FlowScenarioState> = index
-                .get(&id)
+                .and_then(|index| index.get(&id))
                 .into_iter()
                 .flatten()
                 .map(|found| {
@@ -1826,16 +1846,24 @@ fn flow_steps(
 /// does not exist yet.
 fn brief_with_findings(
     repo: &Path,
+    ctx: &GateContext,
+    derived: &Derived<'_>,
     subject: &Subject,
     changes: &[ChangeId],
 ) -> Option<BriefStatus> {
-    let mut brief = crate::brief::brief_of(repo, subject, changes)?;
+    let mut brief = crate::brief::brief_of(repo, &ctx.change_states, subject, changes)?;
     if let (true, Some(change)) = (brief.brief_exists, changes.last()) {
         let building = matches!(
             subject.status,
             SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
         );
-        if let Some((counts, rules)) = crate::brief_check::status_report(repo, change, building) {
+        if let Some((counts, rules)) = crate::brief_check::status_report(
+            repo,
+            &ctx.change_states,
+            &derived.flow_scenarios,
+            change,
+            building,
+        ) {
             brief.findings = Some(counts);
             brief.advisory_rules = rules;
         }
@@ -1851,17 +1879,24 @@ fn brief_with_findings(
 fn gate_red(
     repo: &Path,
     ctx: &GateContext,
-    code_tree: &crate::reverify::CodeTreeMemo,
+    derived: &Derived<'_>,
     subject: &Subject,
 ) -> Vec<String> {
     let violations = if subject.status == SubjectStatus::Shipped {
-        crate::subject::shipped_gate_gaps(repo, ctx, code_tree, subject)
+        crate::subject::shipped_gate_gaps(
+            repo,
+            ctx,
+            &derived.code_tree,
+            derived.flow_changes,
+            &derived.workflows,
+            subject,
+        )
     } else {
         let mut violations = canon_gate::ci_run::subject_violations(
             ctx,
             &subject.subject_id,
             subject.status,
-            || code_tree.get(repo).map(str::to_string),
+            || derived.code_tree.get(repo).map(str::to_string),
         );
         violations.extend(canon_gate::proof::subject_violations(
             ctx,
