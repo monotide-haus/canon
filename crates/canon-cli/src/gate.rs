@@ -1060,12 +1060,7 @@ pub fn run_check(
     if let Some(asked) = &data.asked {
         crate::say_raw!(json, "\nverdict: {}\n", asked.verdict.as_str());
         if asked.verdict == Verdict::Unverifiable {
-            return unread_error(&asked.reasons).emit_with_data_and_meta(
-                "canon gate check",
-                json,
-                &data,
-                coverage.meta(),
-            );
+            return emit_unread(&asked.reasons, &data, coverage.meta(), json);
         }
     }
     if unverifiable {
@@ -1107,16 +1102,20 @@ pub fn parse_commit(text: &str) -> Result<String, String> {
         .ok_or_else(|| "a full commit id is 40 or 64 hexadecimal digits".to_string())
 }
 
-/// The error of a check that could not read what it was asked about.
-fn unread_error(reasons: &[String]) -> CliError {
-    crate::cli_error::failed(
-        "UNVERIFIABLE",
-        format!(
-            "`canon gate check` cannot say whether this holds: {}",
-            reasons.join("; ")
-        ),
-    )
-    .hint(atip::Hint::text("bring the commit or the record named to where canon reads it, then run `canon gate check` again; nothing was judged as passing"))
+/// The failure of a check that could not read what it was asked about, because of `reasons`, with its report.
+fn emit_unread(
+    reasons: &[String],
+    data: &GateCheckReport<'_>,
+    meta: serde_json::Value,
+    json: bool,
+) -> u8 {
+    let message = format!(
+        "`canon gate check` cannot say whether this holds: {}",
+        reasons.join("; ")
+    );
+    crate::cli_error::failed("UNVERIFIABLE", message)
+        .hint(atip::Hint::text("bring the commit or the record named to where canon reads it, then run `canon gate check` again; nothing was judged as passing"))
+        .emit_with_data_and_meta("canon gate check", json, data, meta)
 }
 
 /// The answer of a check that stops before it judges, because of `reasons`.
@@ -1124,13 +1123,12 @@ fn unverifiable_check(asked: Option<&PullRequest>, reasons: Vec<String>, json: b
     for reason in &reasons {
         crate::say_raw!(json, "canon gate check: unverifiable — {reason}\n");
     }
-    let error = unread_error(&reasons);
     let data = GateCheckReport {
         unverifiable: Some(true),
-        asked: GateAsked::of(asked, Verdict::Unverifiable, reasons),
+        asked: GateAsked::of(asked, Verdict::Unverifiable, reasons.clone()),
         ..GateCheckReport::default()
     };
-    error.emit_with_data("canon gate check", json, &data)
+    emit_unread(&reasons, &data, serde_json::Value::Null, json)
 }
 
 /// What the gate looked at: the configured spec roots with the scenarios
