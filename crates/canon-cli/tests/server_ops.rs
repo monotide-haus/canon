@@ -954,3 +954,39 @@ fn a_server_s_advisories_and_warnings_name_no_file_of_a_folder() {
     let warnings = status["meta"]["warnings"].to_string();
     assert!(!warnings.contains(".canon/"), "{warnings}");
 }
+
+/// What canon's formatter finds is written for a folder: a server says it without the folder's git, and names a text by
+/// the id its caller saves it under.
+#[test]
+fn a_server_words_what_the_format_check_finds() {
+    let dir = repo();
+    let r = dir.path();
+    let served = [("CANON_SERVED", "1")];
+    let id = ".canon~specs~kind:feature~area:auth~login.feature";
+    let unsigned =
+        "Feature: auth login\n\n  @auth.login.01\n  Scenario: Sign in\n    Given a form\n";
+
+    let put = save(id, unsigned, "none", "writer-a");
+    let message = |env: &[(&str, &str)]| {
+        let (_, answer) = run_env(r, &put, env);
+        assert_eq!(answer["error"]["code"], "TEXT_INVALID", "{answer}");
+        string(&answer["error"]["message"])
+    };
+    let here = message(&[]);
+    assert!(here.contains("git history"), "{here}");
+    let there = message(&served);
+    assert!(there.contains(&format!("the text `{id}`")), "{there}");
+    for folder in ["git", ".canon/", "kind=feature/"] {
+        assert!(!there.contains(folder), "{folder}: {there}");
+    }
+
+    let file = r.join(".canon/specs/kind=feature/area=auth/login.feature");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, unsigned).unwrap();
+    for args in [&["format"][..], &["inventory", "sync"]] {
+        let (_, answer) = run_env(r, args, &served);
+        let said = answer.to_string();
+        assert!(said.contains("sibling scenario"), "{args:?}: {said}");
+        assert!(!said.contains("git history"), "{args:?}: {said}");
+    }
+}

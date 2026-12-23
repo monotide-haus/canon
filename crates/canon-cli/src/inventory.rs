@@ -1020,7 +1020,7 @@ fn root_refusal(
     spec_root: &SpecRoot,
     scanned: &[ScannedScenario],
 ) -> (Vec<Violation>, Vec<String>) {
-    let report = canon_fmt::check(&spec_root.root);
+    let report = crate::served::fmt_check(&spec_root.root);
     if !report.is_clean() {
         return (report.violations, Vec::new());
     }
