@@ -48,6 +48,7 @@ fn command(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
         .env_remove("CANON_TOKEN_NAME")
         .env_remove("CANON_CODE_COMMIT")
         .env_remove("CANON_RECORDS_REF")
+        .env_remove("CANON_SERVED")
         .envs(env.iter().copied())
         .current_dir(repo);
     command
@@ -672,7 +673,7 @@ fn guidance(answer: &Value) -> Vec<String> {
 fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
     let dir = repo();
     let r = dir.path();
-    let env = [("CANON_TOKEN_NAME", "host-a")];
+    let env = [("CANON_TOKEN_NAME", "host-a"), ("CANON_SERVED", "1")];
     let mut said = Vec::new();
     let mut hear = |args: &[&str]| {
         let (_, answer) = run_env(r, args, &env);

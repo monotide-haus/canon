@@ -510,6 +510,7 @@ fn canon_in(
         .env("CANON_CODE_COMMIT", commit)
         .env("CANON_RECORDS_REF", RECORDS_REF)
         .env("CANON_TOKEN_NAME", "agent")
+        .env("CANON_SERVED", "1")
         .env("CANON_ROLE", caller.role.expect("a role"))
         .env("CANON_ACTOR", caller.actor.expect("an actor"))
         .env(
@@ -1587,6 +1588,7 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
         "CANON_CODE_COMMIT",
         "CANON_RECORDS_REF",
         "CANON_TOKEN_NAME",
+        "CANON_SERVED",
     ];
     for name in named.keys() {
         assert!(allowed.contains(name), "{name} reached canon");
@@ -1596,6 +1598,7 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
     assert_eq!(named["CANON_ACTOR"], "plan");
     assert_eq!(named["CANON_CODE_COMMIT"], moved.main);
     assert_eq!(named["CANON_RECORDS_REF"], RECORDS_REF);
+    assert_eq!(named["CANON_SERVED"], "1");
     assert!(!environment.contains("agent-secret"));
 }
 

@@ -21,9 +21,10 @@ const NEEDS_A_FOLDER: [&str; 11] = [
     "canon runs",
 ];
 
-/// Whether a canon server runs this call: it names the caller's token.
+/// Whether a canon server runs this call: it says so on every call, a person's and its own included. The token's name
+/// (`CANON_TOKEN_NAME`) does not: it says who writes, and only an agent has one.
 pub(crate) fn served() -> bool {
-    std::env::var_os("CANON_TOKEN_NAME").is_some_and(|name| !name.is_empty())
+    std::env::var_os("CANON_SERVED").is_some()
 }
 
 /// `local` in a folder, `remote` on a server.
