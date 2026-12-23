@@ -1077,6 +1077,80 @@ fn server_front_09_role_token_and_scope_are_checked_alike_in_both_forms() {
     assert_eq!(moved.state(), kept);
 }
 
+#[test]
+fn server_front_20_a_record_about_code_names_a_commit_the_host_has() {
+    let moved = moved();
+    let server = serving(&moved);
+    let kept = moved.state();
+    let finding = fixture::finding(4, 1, &moved.fixture.reviewed);
+    let review = json!({
+        "scenarios": ["auth.sign-in.01"], "rev": moved.fixture.reviewed, "reviewOutcome": "signed",
+        "originalSpecRef": "brief", "actor": "rev-two",
+    });
+    let evidence =
+        json!({"scenario": "auth.sign-in.01", "rev": moved.fixture.reviewed, "ref": "ci:5"});
+    for (route, input, caller) in [
+        ("findings", finding, REVIEWER),
+        ("reviews/scenario", review, As::agent("reviewer", "rev-two")),
+        ("evidence/add", evidence, IMPLEMENTER),
+    ] {
+        let mut unnamed = input.clone();
+        unnamed.as_object_mut().expect("an object").remove("rev");
+        let answered = server.write(route, &unnamed, caller);
+        assert_eq!(
+            answered.code(),
+            (400, "COMMIT_REQUIRED".to_string()),
+            "{route}"
+        );
+        let answered = server.write(route, &with(input, "rev", json!("1".repeat(40))), caller);
+        assert_eq!(
+            answered.code(),
+            (404, "COMMIT_NOT_FOUND".to_string()),
+            "{route}"
+        );
+        assert_eq!(moved.state(), kept, "{route} wrote something");
+    }
+}
+
+#[test]
+fn server_front_21_a_gate_is_asked_about_the_route_s_repository_only() {
+    let moved = moved();
+    let seen = moved.fixture.scratch("asked").join("input");
+    let body = format!(
+        "cat > {}\necho '{{\"ok\":true,\"data\":{{}},\"meta\":{{}}}}'",
+        seen.display()
+    );
+    let server = start(
+        &moved,
+        script(&moved, "asked", &body),
+        Duration::from_secs(30),
+    );
+    for named in [
+        json!(7),
+        json!("Acme/Widget#7"),
+        json!("https://github.com/acme/widget/pull/7"),
+    ] {
+        let answered = server.read("gate/check", &json!({"pullRequest": named}), LEAD);
+        assert_eq!(answered.status, 200, "{named}: {}", answered.json());
+        let input: Value = serde_json::from_slice(&fs::read(&seen).expect("canon got its input"))
+            .expect("the input is JSON");
+        assert_eq!(input["pullRequest"], "acme/widget#7", "{named}");
+    }
+    fs::remove_file(&seen).expect("forget the last input");
+    for named in [
+        json!("acme/gadget#7"),
+        json!("https://github.com/other/widget/pull/7"),
+    ] {
+        let answered = server.read("gate/check", &json!({"pullRequest": named}), LEAD);
+        assert_eq!(
+            answered.code(),
+            (422, "INPUT_INVALID".to_string()),
+            "{named}"
+        );
+        assert!(!seen.exists(), "canon ran for {named}");
+    }
+}
+
 /// No command records a person's own answer for an agent, whatever role the agent names.
 #[test]
 fn server_front_10_no_agent_call_records_a_person_s_own_answer() {

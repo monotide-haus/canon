@@ -600,6 +600,55 @@ fn check_unread(
     Ok(())
 }
 
+/// `pullRequest` names a pull request of the route's repository: canon is always told both.
+fn name_pull_request(
+    repository: &Repository,
+    input: &mut Map<String, Value>,
+) -> Result<(), atip::Error> {
+    let Some(value) = input
+        .get_mut("pullRequest")
+        .filter(|value| !value.is_null())
+    else {
+        return Ok(());
+    };
+    let own = repository.to_string();
+    let number = match value {
+        Value::Number(number) => number.as_u64(),
+        Value::String(text) => pull_request_of(text, &own),
+        _ => None,
+    };
+    let Some(number) = number.filter(|number| *number > 0) else {
+        return Err(invalid(
+            "pullRequest",
+            format!("name a pull request of {own}: a number, `{own}#<number>` or its URL"),
+        ));
+    };
+    *value = Value::from(format!("{own}#{number}"));
+    Ok(())
+}
+
+/// The number in `text`, unless it names a pull request of another repository than `repository`.
+fn pull_request_of(text: &str, repository: &str) -> Option<u64> {
+    if let Ok(number) = text.parse() {
+        return Some(number);
+    }
+    let url = text
+        .strip_prefix("https://")
+        .or_else(|| text.strip_prefix("http://"));
+    let (named, number) = match url {
+        Some(url) => {
+            let (named, number) = url.split_once('/')?.1.split_once("/pull/")?;
+            (named, number.trim_end_matches('/'))
+        }
+        None => text.split_once('#')?,
+    };
+    if named.eq_ignore_ascii_case(repository) {
+        number.parse().ok()
+    } else {
+        None
+    }
+}
+
 fn is_full_sha(text: &str) -> bool {
     text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
