@@ -33,6 +33,7 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 ### Changed
 
 - The chart `canon-remote` holds the new server only. It refuses to upgrade a release that runs the old git host: install it under a new release name.
+- `canon briefs approve --digest <change>=<digest>` from a person's own call is accepted and checked, in local mode too: the digest of an earlier text is refused (`BRIEF_PAGE_STALE`). Before, the flag itself was refused.
 
 ## 0.62.3 (2026-12-25)
 

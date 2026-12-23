@@ -106,7 +106,7 @@ pub const META: &[CommandMeta] = &[
     row("changes unlink", Write, &[P, I, O]),
     row("texts get", Read, &[P, I, R]),
     row("texts list", Read, &[P, I, R]),
-    row("texts put", Write, &[P]).note("a text that does not pass its check is taken back; a refused call writes nothing"),
+    row("texts put", Write, &[P]).note("a text that does not pass its check is taken back; a brief with blockers is saved and warns; a refused call writes nothing"),
     row("files get", Read, &[P, I, R]),
     row("files list", Read, &[P, I, R]),
     row("files put", Write, &[P, I, R]),
