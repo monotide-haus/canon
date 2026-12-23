@@ -54,7 +54,7 @@ steps:
         | jq -r .value | canon login --server https://canon.example.com --token-stdin
 ```
 
-The job may read, add evidence and ask for the gate, for its own repository only.
+The job may read, add evidence and ask for the gate, for its own repository only. canon does not renew the token: when a later step answers `AUTHENTICATION_REQUIRED`, sign in again.
 
 ## People
 
