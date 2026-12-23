@@ -96,7 +96,7 @@ fn keep(args: &LoginArgs) -> Result<LoginReport, CliError> {
     if token.is_empty() || token.contains(|c: char| c.is_control() || c.is_whitespace()) {
         return Err(invalid("stdin held no token: one word is read".into()));
     }
-    if credentials::keep(&server, token).map_err(|e| credentials::write_error(&e))? {
+    if credentials::keep(&server, token)? {
         crate::json_out::mark_unchanged();
     }
     Ok(LoginReport { id: server })
@@ -104,7 +104,7 @@ fn keep(args: &LoginArgs) -> Result<LoginReport, CliError> {
 
 fn forget(args: &LogoutArgs) -> Result<LogoutReport, CliError> {
     let server = address::server_of(args.server.as_deref())?;
-    let removed = credentials::forget(&server).map_err(|e| credentials::write_error(&e))?;
+    let removed = credentials::forget(&server)?;
     if !removed {
         crate::json_out::mark_unchanged();
     }

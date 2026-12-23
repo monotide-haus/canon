@@ -726,6 +726,31 @@ fn server_client_08_a_token_is_kept_per_server_for_its_owner_alone_and_forgotten
     );
 }
 
+/// Writing over a file that does not read would drop the tokens of other servers.
+#[test]
+fn server_client_12_a_damaged_credentials_file_is_refused_and_kept() {
+    let home = TempDir::new().unwrap();
+    let file = ".config/canon/credentials.json";
+    let damaged = "{\"https://a.example\": \"token-a\"";
+    harness::put(home.path(), file, damaged);
+    let named = [
+        ("CANON_SERVER", "https://a.example"),
+        ("CANON_REPOSITORY", REPOSITORY),
+    ];
+    let run = |args: &[&str]| client(home.path(), home.path(), args, &named);
+    for out in [
+        login(home.path(), "https://b.example", "token-b"),
+        run(&["logout"]),
+        run(&["status"]),
+    ] {
+        assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+        assert!(said(&out).contains("REMOTE_CREDENTIALS_INVALID"));
+        assert!(!said(&out).contains("token-a"));
+    }
+    let kept = std::fs::read_to_string(home.path().join(file)).unwrap();
+    assert_eq!(kept, damaged);
+}
+
 /// A folder of the remote mode before 0.63 may hold the only copy of a record. Every command that would work in it, or on a
 /// server in its place, says where the records are and leaves each file as it is.
 #[test]

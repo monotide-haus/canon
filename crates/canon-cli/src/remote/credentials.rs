@@ -20,20 +20,25 @@ fn path() -> Option<PathBuf> {
 
 /// The kept tokens: none when there is no file; an error for a file that cannot be read or is not the file canon writes,
 /// so that a write never drops the other servers' tokens.
-fn load() -> std::io::Result<BTreeMap<String, String>> {
+///
+/// # Errors
+/// `REMOTE_CREDENTIALS_INVALID`.
+fn load() -> Result<BTreeMap<String, String>, CliError> {
     let Some(file) = path() else {
         return Ok(BTreeMap::new());
     };
+    let unreadable = |why: &str| {
+        refused(
+            "REMOTE_CREDENTIALS_INVALID",
+            format!("cannot read {}: {why}", file.display()),
+        )
+    };
     match std::fs::read_to_string(&file) {
-        Ok(text) => serde_json::from_str(&text).map_err(|_hidden| {
-            // the parser's message can repeat a piece of the file
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                "it is not a credentials file canon wrote",
-            )
-        }),
+        // the parser's message can repeat a piece of the file
+        Ok(text) => serde_json::from_str(&text)
+            .map_err(|_hidden| unreadable("it is not a credentials file canon wrote")),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
-        Err(error) => Err(error),
+        Err(error) => Err(unreadable(&error.to_string())),
     }
 }
 
@@ -76,38 +81,32 @@ fn store(entries: &BTreeMap<String, String>) -> std::io::Result<()> {
 /// # Errors
 /// `REMOTE_CREDENTIALS_INVALID` for a file that does not read.
 pub fn token(server: &str) -> Result<Option<String>, CliError> {
-    let mut tokens = load().map_err(|error| {
-        refused(
-            "REMOTE_CREDENTIALS_INVALID",
-            format!("cannot read {}: {error}", shown()),
-        )
-    })?;
-    Ok(tokens.remove(server))
+    Ok(load()?.remove(server))
 }
 
 /// Keeps `token` for `server`, replacing what was kept; whether it was kept already.
 ///
 /// # Errors
-/// When the file cannot be read or written.
-pub fn keep(server: &str, token: &str) -> std::io::Result<bool> {
+/// `REMOTE_CREDENTIALS_INVALID` for a file that does not read, `WRITE_DENIED` when it cannot be written.
+pub fn keep(server: &str, token: &str) -> Result<bool, CliError> {
     let mut tokens = load()?;
     if tokens.get(server).is_some_and(|kept| kept == token) {
         return Ok(true);
     }
     tokens.insert(server.to_string(), token.to_string());
-    store(&tokens)?;
+    store(&tokens).map_err(|error| write_error(&error))?;
     Ok(false)
 }
 
 /// Forgets the token of `server`: whether there was one.
 ///
 /// # Errors
-/// When the file cannot be read or written.
-pub fn forget(server: &str) -> std::io::Result<bool> {
+/// `REMOTE_CREDENTIALS_INVALID` for a file that does not read, `WRITE_DENIED` when it cannot be written.
+pub fn forget(server: &str) -> Result<bool, CliError> {
     let mut tokens = load()?;
     let removed = tokens.remove(server).is_some();
     if removed {
-        store(&tokens)?;
+        store(&tokens).map_err(|error| write_error(&error))?;
     }
     Ok(removed)
 }
@@ -117,6 +116,6 @@ fn shown() -> String {
 }
 
 /// The write failure of the credentials file as an error.
-pub fn write_error(error: &std::io::Error) -> CliError {
+fn write_error(error: &std::io::Error) -> CliError {
     refused("WRITE_DENIED", format!("cannot write {}: {error}", shown()))
 }
