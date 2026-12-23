@@ -348,6 +348,14 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
     "add-search can be approved",
     "add-sync can be approved",
   ]);
+  // The cards stand in the same order, and the list is above the form.
+  expect(await textOf(page, "article h2")).toEqual([
+    "add-cart",
+    "add-login",
+    "add-search",
+    "add-sync",
+  ]);
+  expect(await top(page, "[data-overview]")).toBeLessThan(await top(page, "form"));
   expect(
     await page.$$eval(rows, (items) =>
       items.map((item) => item.querySelector("svg")!.classList.contains("lucide-lock")),
@@ -381,6 +389,79 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
     "add-search can be approved",
     "add-sync can be approved",
   ]);
+  expect(faults).toEqual([]);
+  await page.close();
+}, 60_000);
+
+test("report.dashboard.20: of three waiting briefs the two approvable ones are approved, and the total counts the third", async () => {
+  const waiting = advised("add-search", 3);
+  const blocked: Brief = {
+    ...waiting,
+    findings: [
+      ...waiting.findings,
+      {
+        severity: "blocker",
+        rule: "brief.placeholder",
+        line: 7,
+        message: "TODO",
+        hint: "write it",
+        section: "intent",
+        blocksApproval: true,
+      },
+    ],
+    counts: { blockers: 1, advisories: 3 },
+    approvable: false,
+  };
+  const briefs = [advised("add-cart", 1), advised("add-login", 2), blocked];
+  const sent: unknown[] = [];
+  api = {
+    list: () =>
+      Response.json({ ok: true, data: { briefs, relayed: [], delegated: [], unreadable: [] } }),
+    approve(body) {
+      sent.push(body);
+      return Response.json({
+        ok: true,
+        data: {
+          approvedBy: "Ana",
+          policyApproved: false,
+          approvals: [
+            { change: "add-cart", outcome: "written" },
+            { change: "add-login", outcome: "written" },
+          ],
+        },
+      });
+    },
+  };
+  const { page, faults } = await open("ready");
+  expect(await textOf(page, "main p")).toContain("6 advisories in 3 of 3 briefs.");
+  expect(
+    await page.$$eval("article input[type='checkbox']", (boxes) =>
+      boxes.map((input) => (input as HTMLInputElement).disabled),
+    ),
+  ).toEqual([false, false, true]);
+
+  await page.click(box("add-cart"));
+  await page.click(box("add-login"));
+  await page.type("input[name='by']", "Ana");
+  await page.type("input[name='note']", "Go.");
+  await page.click(BUTTON);
+  await page.waitForFunction(() => document.querySelectorAll("article").length === 1);
+
+  expect(sent).toEqual([
+    {
+      by: "Ana",
+      note: "Go.",
+      briefs: [
+        { changeId: "add-cart", sha256: briefs[0]!.sha256 },
+        { changeId: "add-login", sha256: briefs[1]!.sha256 },
+      ],
+    },
+  ]);
+  expect(await textOf(page, "[data-slot='inline-alert'][role='status']")).toEqual([
+    "Approved add-cart, add-login by Ana.",
+  ]);
+  expect(await textOf(page, "article h2")).toEqual(["add-search"]);
+  expect(await textOf(page, "main p")).toContain("3 advisories in 1 of 1 brief.");
   expect(faults).toEqual([]);
   await page.close();
 }, 60_000);

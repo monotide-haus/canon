@@ -15,10 +15,13 @@ function page(dataTheme: "dark" | "light") {
     },
   };
   class Observer {
-    constructor(callback: () => void) {
-      changed = callback;
+    constructor(private callback: () => void) {}
+    // Only a watch of `data-theme` on the root hears of a switch.
+    observe(target: unknown, { attributeFilter }: { attributeFilter: string[] }) {
+      if (target === documentElement && attributeFilter.includes("data-theme")) {
+        changed = this.callback;
+      }
     }
-    observe() {}
   }
   new Function("document", "MutationObserver", script)({ documentElement }, Observer);
   return {
@@ -41,4 +44,21 @@ test("website.scheme.01: a later switch moves the theme's values with it", () =>
   expect(reader.dark()).toBe(false);
   reader.switchTo("dark");
   expect(reader.dark()).toBe(true);
+});
+
+// The built site, so `bun run build` first.
+test("website.scheme.01: a built docs page sets the class in its head, after Starlight has named the scheme", () => {
+  const html = readFileSync(new URL("../dist/cli/index.html", import.meta.url), "utf8");
+  const head = html.slice(0, html.indexOf("</head>"));
+  const scripts = [...head.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+  const starlight = scripts.findIndex((found) =>
+    found[2]!.includes("document.documentElement.dataset.theme ="),
+  );
+  const ours = scripts.findIndex((found) => found[2]!.includes('classList.toggle("dark"'));
+  expect(starlight).toBeGreaterThanOrEqual(0);
+  expect(ours).toBeGreaterThan(starlight);
+  // Neither is deferred or loaded: both run before anything is painted.
+  for (const at of [starlight, ours]) {
+    expect(scripts[at]![1]).not.toMatch(/\b(?:async|defer|src|type)\b/);
+  }
 });

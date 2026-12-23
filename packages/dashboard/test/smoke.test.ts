@@ -293,7 +293,19 @@ test(
         ),
       ).toBe(0);
 
+      // Each note stands under its table.
+      expect(
+        await page.$$eval(".panel-note", (notes) =>
+          notes.map(
+            (note) =>
+              note.getBoundingClientRect().top >=
+              note.closest("section")!.querySelector("table")!.getBoundingClientRect().bottom,
+          ),
+        ),
+      ).toEqual(PANELS.filter((panel) => panel.note).map(() => true));
+
       const panels = await readPanels(page);
+      expect(panels).toHaveLength(6);
       expect(panels.map((panel) => ({ ...panel, rows: undefined }))).toEqual(
         PANELS.map((panel) => ({
           id: `panel-${panel.id}`,
@@ -623,6 +635,14 @@ test.skipIf(!duckdbAvailable())(
     await press("Next page");
     await press("Next page");
     await shows(25, "add-json-export#1.1.50", "add-json-export#1.2.14");
+    // Part of the id of tasks on this page: what is found shows from its first page all the same.
+    await page.type(input, "export#1.1.5");
+    await says("10 of 300 rows");
+    await shows(10, "add-json-export#1.1.50", "add-json-export#1.1.59");
+    await page.keyboard.press("Escape");
+    await says("300 of 300 rows");
+    await press("Next page");
+    await press("Next page");
     await page.type(input, "in_progress");
     await says("60 of 300 rows");
     const first = await table();

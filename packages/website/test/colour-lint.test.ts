@@ -37,6 +37,10 @@ test(
     const { status, out } = check();
     expect(out).toContain(" 0 colour findings,");
     expect(status).toBe(0);
+    // Whatever else the lint found is printed, each as a warning; the last line counts them.
+    const [summary, ...found] = out.trim().split("\n").reverse();
+    for (const line of found) expect(line).toStartWith("warning ");
+    expect(summary).toContain(`, ${found.length} warnings,`);
   },
   LINT_TIMEOUT_MS,
 );
