@@ -10,12 +10,16 @@ pub fn run(cmd: GateCommand) -> ExitCode {
         GateCommand::Check(GateCheckArgs {
             repo,
             release,
+            pull_request,
+            rev,
             diff,
             change,
             json,
         }) => ExitCode::from(crate::gate::run_check(
             &repo,
             release,
+            pull_request,
+            rev.as_deref(),
             diff.as_deref(),
             change.as_ref(),
             json,

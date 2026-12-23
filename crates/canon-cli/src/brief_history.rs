@@ -8,6 +8,9 @@
 //! that no ref holds any more are dropped. So the answer is always that of a search of the whole history now: a copy that
 //! is missing, damaged or cannot be written costs that search and changes nothing. Two commands that write it at once each
 //! leave a whole copy, and the one that stays is brought up to date like any other.
+//!
+//! Where the records have a history of their own ([`code_commit::records_ref`]) that ref stands for every ref: the
+//! branches of the product say nothing about the records of a server.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -15,6 +18,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use canon_ingest::contract::{self, Version, WholeFile};
 use canon_model::{paths, ChangeId};
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -163,12 +167,17 @@ struct Index {
     commits: Vec<Commit>,
 }
 
+/// What a search of the history starts from: the ref of the records, else every ref.
+fn every_tip() -> &'static str {
+    code_commit::records_ref().unwrap_or("--all")
+}
+
 impl Index {
     /// The index of `repo` as its refs are now, from the kept copy as far as that goes. `None` when git cannot say.
     fn current(repo: &Path, place: &Place) -> Option<Index> {
         // What `git log --all` starts from: every ref, and the `HEAD` of every work tree.
         let tips = GitCall::new(repo)
-            .args(["rev-list", "--all", "--no-walk=unsorted"])
+            .args(["rev-list", every_tip(), "--no-walk=unsorted"])
             .tree_listing()
             .run()
             .ok()?;
@@ -212,7 +221,7 @@ impl Index {
         // Every commit a ref holds now, in the order of a search of everything. A walk without paths reads no tree, so it
         // costs a fraction of a search.
         let walk = GitCall::new(repo)
-            .args(["rev-list", "--all"])
+            .args(["rev-list", every_tip()])
             .tree_listing()
             .run()
             .ok()?;

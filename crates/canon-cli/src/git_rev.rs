@@ -23,6 +23,12 @@
 //! `.canon/` and every configured `specs.roots[]` directory inside the repo
 //! are always excluded, whatever `code.exclude` says.
 //!
+//! # The commit a server judges (0.63)
+//! Where `CANON_CODE_COMMIT` names a commit ([`canon_store::code_commit`]) it stands for `HEAD` and for the working
+//! tree: the code tree is that commit's, never dirty, and nothing of the disk is read for it, so the settings the server
+//! keeps in the folder are no code. The commit's own `canon.yaml` is code as in any checkout, which makes the id the one
+//! local mode gives. What is not code is still said by the `canon.yaml` in force.
+//!
 //! # What reading the working tree costs (#362)
 //! What is not code is most of a repository that keeps its records in git, so no
 //! question is asked about it: the scratch index marks those entries skip-worktree,
@@ -38,6 +44,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use canon_model::path_glob::{Anchor, Glob};
+use canon_store::code_commit;
 use canon_store::git::{GitCall, GitError, GitOutput, ScratchIndex};
 
 use crate::cli_error::CliError;
@@ -135,6 +142,7 @@ fn require_work_tree(repo: &Path) -> Result<(), CliError> {
 /// `repo`). A directory outside a git work tree, a repo with no commits and a
 /// revision git does not know are all `COMMIT_REQUIRED`.
 pub fn resolve_rev(repo: &Path, rev: &str) -> Result<String, CliError> {
+    let rev = &*code_commit::rev(rev);
     let spec = format!("{rev}^{{commit}}");
     git(
         repo,
@@ -193,13 +201,17 @@ pub fn bind(repo: &Path, rev: &str) -> Result<Bound, CliError> {
     })
 }
 
-/// The code tree an approval binds: that of the working tree as it is now, or, for a remote-mode approval recorded for
-/// another branch, of that branch's newest commit. For a record that carries one only when there is one (an approval,
-/// 0.37): `None` outside a git work tree and in one with no commit, where [`bind`] refuses with
-/// `COMMIT_REQUIRED`; any other failure (a malformed `canon.yaml`) stays an error.
+/// The code tree an approval binds: that of the working tree as it is now. For a record that carries one only when there
+/// is one (an approval, 0.37): `None` outside a git work tree and in one with no commit, where [`bind`] refuses with
+/// `COMMIT_REQUIRED`; any other failure (a malformed `canon.yaml`) stays an error, and so does a commit that is named
+/// ([`code_commit::named`]) and not there.
 pub fn code_tree_if_committed(repo: &Path) -> Result<Option<String>, CliError> {
-    if resolve_rev(repo, DEFAULT_REV).is_err() {
-        return Ok(None);
+    if let Err(refusal) = resolve_rev(repo, DEFAULT_REV) {
+        return if code_commit::named().is_some() {
+            Err(refusal)
+        } else {
+            Ok(None)
+        };
     }
     match TreeDiffer::new(repo) {
         Ok(code) => Ok(Some(code.tree().to_string())),
@@ -248,6 +260,9 @@ pub fn tracked_files(repo: &Path) -> Option<Arc<[String]>> {
         .expect("the tracked-files cache is not poisoned")
         .entry(repo.to_path_buf())
         .or_insert_with(|| {
+            if code_commit::named().is_some() {
+                return code_commit::files(repo).map(Into::into);
+            }
             let listed = GitCall::new(repo)
                 .args(["ls-files", "-z"])
                 .tree_listing()
@@ -268,6 +283,9 @@ pub fn tracked_files(repo: &Path) -> Option<Arc<[String]>> {
 /// Every file of the working tree, repo-relative with `/` separators: the tracked ones that are still there and the
 /// untracked ones `.gitignore` does not hide. `None` when git cannot list them.
 pub fn worktree_files(repo: &Path) -> Option<Vec<String>> {
+    if code_commit::named().is_some() {
+        return code_commit::files(repo);
+    }
     let listed = |extra: &[&str]| {
         GitCall::new(repo)
             .args(["ls-files", "-z"])
@@ -292,6 +310,70 @@ pub fn worktree_files(repo: &Path) -> Option<Vec<String>> {
             .filter(|name| !gone.contains(name))
             .collect(),
     )
+}
+
+/// The bytes of the product file at `path` (relative to `repo`, `/` separators) in the commit that is named; `None` for
+/// what is read from the disk: everything in local mode, a file under `.canon/` or a spec root, which are records, and
+/// one the commit does not have ([`code_commit::committed`]).
+pub fn committed_file(repo: &Path, path: &str) -> std::io::Result<Option<Vec<u8>>> {
+    if code_commit::named().is_none() {
+        return Ok(None);
+    }
+    let own = path.trim_start_matches("./");
+    let is_spec = spec_root_prefixes(repo).is_ok_and(|roots| {
+        roots.iter().any(|root| {
+            own.strip_prefix(root.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    });
+    if is_spec {
+        return Ok(None);
+    }
+    code_commit::committed(repo, path)
+}
+
+/// The text of the file at `path` (relative to `repo`, `/` separators) as the code that is judged holds it: the working
+/// tree's, or the named commit's ([`committed_file`]).
+pub fn read_text(repo: &Path, path: &str) -> std::io::Result<String> {
+    match committed_file(repo, path)? {
+        Some(bytes) => String::from_utf8(bytes)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
+        None => std::fs::read_to_string(repo.join(path)),
+    }
+}
+
+/// The directory at `path` (relative to `repo`) as the named commit holds it, written out for a reader that walks a
+/// directory; removed when dropped. `None` in local mode, for a record, and when the commit has no such directory.
+pub(crate) fn committed_dir(repo: &Path, path: &Path) -> Option<ExportedDir> {
+    let commit = code_commit::named()?;
+    if path.starts_with(canon_model::paths::CANON_DIR) {
+        return None;
+    }
+    let scratch = Scratch::open(repo).ok()?;
+    let top = format!("{commit}:./{}", path.to_string_lossy().replace('\\', "/"));
+    let _ = std::fs::remove_file(scratch.index.index_file());
+    git(repo, Some(&scratch.index), &["read-tree", &top], None).ok()?;
+    let out = TempIndex::new();
+    std::fs::create_dir_all(&out.0).ok()?;
+    let prefix = format!("--prefix={}/", out.0.to_str()?);
+    git(
+        repo,
+        Some(&scratch.index),
+        &["checkout-index", "-a", &prefix],
+        None,
+    )
+    .ok()?;
+    Some(ExportedDir(out))
+}
+
+/// A directory of a commit on disk ([`committed_dir`]).
+#[derive(Debug)]
+pub(crate) struct ExportedDir(TempIndex);
+
+impl ExportedDir {
+    pub(crate) fn path(&self) -> &Path {
+        &self.0 .0
+    }
 }
 
 /// A temporary index file, removed when dropped (also on error paths).
@@ -839,7 +921,12 @@ fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliEr
         return Ok(reading);
     }
     let scratch = Scratch::open(repo)?;
-    let (tree, any) = scratch.worktree(of.1.as_deref()).map_err(uncomputed)?;
+    let (tree, any) = match code_commit::named() {
+        Some(commit) => scratch
+            .commit(&resolve_rev(repo, commit)?)
+            .map_err(uncomputed)?,
+        None => scratch.worktree(of.1.as_deref()).map_err(uncomputed)?,
+    };
     let reading = Rc::new(Reading {
         of,
         scratch,
@@ -854,7 +941,8 @@ fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliEr
     Ok(reading)
 }
 
-/// The code tree of the working tree (`rev` is `None`) or of a commit.
+/// The code tree of the working tree (`rev` is `None`) or of a commit. The commit [`code_commit::named`] names stands
+/// for the working tree.
 ///
 /// Files are read into a temporary index: for a commit `git read-tree <sha>`;
 /// for the working tree `HEAD`'s tree (when there is a commit) followed by

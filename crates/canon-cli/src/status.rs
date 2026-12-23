@@ -245,7 +245,7 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.2 (0.62): the optional `storage.recordsBranch`, `storage.unmerged`, `danglingReferences.settled` and `advisoryMode`;
+    /// 1.2 (0.62): the optional `danglingReferences.settled` and `advisoryMode`;
     /// 1.1 (0.51): the optional `storage`.
     const SCHEMA_VERSION: &'static str = "1.2";
 }
@@ -254,7 +254,7 @@ impl Report for StatusReport {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusStorage {
-    /// `local` (in the product repository) or `remote` (in a records repository of a canon server).
+    /// `local` (in the product repository) or `remote` (on a canon server).
     pub mode: &'static str,
 }
 
@@ -262,7 +262,12 @@ impl StatusStorage {
     /// The storage of the repository at `repo`; `None` when canon.yaml cannot be read.
     fn of(repo: &Path) -> Option<Self> {
         crate::stores::read_storage(&repo.join("canon.yaml")).ok()?;
-        Some(Self { mode: "local" })
+        let mode = if canon_store::code_commit::records_ref().is_some() {
+            "remote"
+        } else {
+            "local"
+        };
+        Some(Self { mode })
     }
 }
 
@@ -1342,7 +1347,7 @@ fn advisory_state(
             ctx.code_tree = code_tree.get(repo).map(str::to_string);
             // No record that does not read is a process problem, so the records are not judged: the archive stays closed.
             let found =
-                crate::gate::collect_violations(repo, ctx, code_tree, false, None, None, false).0;
+                crate::gate::collect_violations(repo, ctx, code_tree, &Default::default()).0;
             state.ending = on.ending(
                 ctx.now,
                 found

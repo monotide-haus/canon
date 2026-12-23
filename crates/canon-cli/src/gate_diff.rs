@@ -43,6 +43,7 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
             "pass a git revision range such as `origin/main..HEAD` or `<base>..<head>`",
         )));
     }
+    let trimmed = &*canon_store::code_commit::range(trimmed);
     let (from_fork, unshared) = match begins(repo, trimmed) {
         Begins::AsGiven => (None, None),
         Begins::AtFork(ends) => (Some(ends), None),
