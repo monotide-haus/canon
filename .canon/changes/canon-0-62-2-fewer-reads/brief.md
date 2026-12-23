@@ -95,3 +95,5 @@ Each step has a count that a test holds and that fails today.
 - Reading only the named change's records among the current ones. #374 stays open for it.
 - Storing the archive in fewer files (#388), a cache file or a new record format.
 - What the gate check judges and which rules there are.
+
+Approved: journey 2026-12-23T13:47:29Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHJ42W3ENSF1JXQ2AJZ0VKT)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHJ42W3ENSF1JXQ2AJZ0VKT) (code tree 0c9ba444e211467b0f1b5f9fdfdc3661b169d54c) (brief sha256:93edc347cf96f051f7c4325d96b38b537ff5832e19fcd3ab9612696d82108e9b)
