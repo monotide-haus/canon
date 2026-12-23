@@ -1396,15 +1396,14 @@ pub(crate) fn split_blockers<'a>(
         return (blockers, Vec::new());
     }
     let loaded;
-    let ctx = match ledger {
-        Some(ctx) => ctx,
-        None => {
-            let Ok(ctx) = crate::delegation::load_context(repo) else {
-                return (blockers, Vec::new());
-            };
-            loaded = ctx;
-            &loaded
-        }
+    let ctx = if let Some(ctx) = ledger {
+        ctx
+    } else {
+        let Ok(ctx) = crate::delegation::load_context(repo) else {
+            return (blockers, Vec::new());
+        };
+        loaded = ctx;
+        &loaded
     };
     let Some(layout) = crate::delegation::reviewed(ctx, change, text) else {
         return (blockers, Vec::new());
