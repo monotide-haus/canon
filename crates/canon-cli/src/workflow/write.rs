@@ -4,7 +4,8 @@
 //! - `lock` appends the digest of every well-formed version not yet locked to `.canon/workflows.lock`, never rewriting
 //!   a line.
 //! - `done`, `skip`, `judge` and `verify` write one `workflow_event` each, after the checks of [`super::record`] and
-//!   their own (evidence kind, skippable, roles, independence, handoffs, scale answers). A refusal writes nothing.
+//!   their own (evidence kind, skippable, roles, independence, handoffs, scale answers, and last the version's rules on
+//!   who may write its roles, [`super::roles`]). A refusal writes nothing.
 //!
 //! They live apart from the reading leaves ([`super::commands`]) so that the codes only a write can raise (a lock or
 //! ledger that cannot be written) are the writing leaves' alone.
@@ -25,6 +26,7 @@ use super::commands::{check_report, version_states, VersionState};
 use super::define::{Definitions, Effective, Step, LOCK_FILE};
 use super::progress::{StepProgress, StepStatus};
 use super::record::Context;
+use super::roles::{Judged, RoleConflict};
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -162,9 +164,18 @@ pub struct WorkflowEventReport {
     /// Where the step stands after the event (absent for a `judge`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub step: Option<StepProgress>,
+    /// The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reopened: Vec<String>,
+    /// The change's older records in which one actor or session holds two roles a version keeps apart.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<RoleConflict>,
 }
 
-impl crate::reports::Report for WorkflowEventReport {}
+impl crate::reports::Report for WorkflowEventReport {
+    /// 1.1 (0.62): the optional `reopened` and `conflicts`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// What `canon workflows done` was called with.
 #[derive(Debug, Clone)]
@@ -297,6 +308,12 @@ fn say_event(json: bool, report: &WorkflowEventReport) {
     );
     if let Some(step) = &report.step {
         crate::say!(json, "  {} is now {}", step.step, step.status.as_str());
+    }
+    if !report.reopened.is_empty() {
+        crate::say!(json, "  reopened: {}", report.reopened.join(", "));
+    }
+    for conflict in &report.conflicts {
+        crate::say!(json, "  conflict: {}", conflict.message);
     }
 }
 
@@ -569,6 +586,12 @@ fn write_event(
             event.rationale = Some(rationale.to_string());
         }
     }
+    let mut events = ctx.change_events(change);
+    events.push(event.clone());
+    let judged = Judged::of(&ctx.defs, &events);
+    if let (Some(judged), Some(effective)) = (&judged, effective_of) {
+        judged.check_write(effective, &event)?;
+    }
     let store = crate::stores::open_store(&repo.join("canon.yaml"))
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
     crate::write_mode::check_kinds_writable(
@@ -590,8 +613,6 @@ fn write_event(
     })?;
     let step = match (effective_of, &event.step) {
         (Some(effective), Some(step)) => {
-            let mut events = ctx.change_events(change);
-            events.push(event.clone());
             let level = ctx.level(change)?;
             let selection = super::progress::selected(effective, level.as_ref());
             super::progress::covered(&ctx.defs, effective, &events, level.as_ref(), &selection)
@@ -600,7 +621,19 @@ fn write_event(
         }
         _ => None,
     };
-    Ok(WorkflowEventReport { event, step })
+    let reopened = match (&judged, effective_of, &event.step) {
+        (Some(_), Some(effective), Some(step)) if event.event == WorkflowEventKind::Done => {
+            super::progress::reopened_by_done(effective, &events[..events.len() - 1], step)
+        }
+        _ => Vec::new(),
+    };
+    let conflicts = judged.map_or_default(|judged| judged.role_conflicts(&ctx));
+    Ok(WorkflowEventReport {
+        event,
+        step,
+        reopened,
+        conflicts,
+    })
 }
 
 fn fill_step(event: &mut WorkflowEvent, effective: &Effective, step: &Step) {

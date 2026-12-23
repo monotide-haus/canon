@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "RolesPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:12:22.556959188Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-role-binding",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:a17e462ccf02c76fad3ebed573abe471531a51528d35e079741c0e7cfe0a7913",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "F1 now refuses 'a child override adding a name to a parent's `role` or `verify.role` list that holds a name under `roles` or `separate`', and acceptance refuses the renamed role; the remove-and-re-add route is finding 2_1",
+  "resolution_code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "resolution_sha": "f18a1e1d7e6951c8fc99349644f1fd3cf2a470c8",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAF16WGQGTVTXX63DW9523BG",
+  "reviewed_sha": "0af4f24f8381f06ff45a778c34a2dc176173a938",
+  "reviewer": "RolesPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "F1 Declaring: 'A child can narrow a rule, never loosen it' is not true with today's composition. An `override: true` entry replaces a step's `role` or `verify.role` list (workflow/define.rs compose), so a child can rename the parent's bound role or add an unbound alternative; `workflows check` passes, and a change following the child records that step with no writer rule and outside the separation group. The author of the parent's rules loses them silently. Smallest fix: `workflows check` refuses a child override whose `role` or `verify.role` holds a name the parent's list for that step lacks, when the parent's list holds a ruled or grouped name; add one acceptance line with a renamed role. Blast radius: coverage of the parent version is not affected, since an overridden step is not inherited.",
+  "worktree_dirty": false
+}

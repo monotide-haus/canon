@@ -356,7 +356,7 @@
           ]
         },
         "source": {
-          "description": "Where the human said the words (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
+          "description": "Where the human said the words (`GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`).",
           "type": "string"
         },
         "suffix": {

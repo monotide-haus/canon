@@ -520,7 +520,7 @@ only if it can show the review is still current; otherwise the scenario needs
 a new review (`canon reviews scenario`). The gate says so:
 
 ```
-unreviewed-promotion gate.check.15 — review by `canon-reviewer-g1` predates 0.23 review pinning (it pins evidence records, or nothing) and does not count: `canon migrate` rewrites it only if it can show the review is still current; a review counts only while what it saw is current — review it again (`canon reviews scenario`, or `canon reviews change` for a chore)
+unreviewed-promotion gate.check.15 — review by `canon-reviewer-g1` predates 0.23 review pinning (it pins evidence records, or nothing) and does not count: `canon migrate` rewrites it only if it can show the review is still current; a review counts only while what it saw is current — review it again (`canon reviews scenario`)
 ```
 
 One advisory line counts the scenarios whose review is not migrated.

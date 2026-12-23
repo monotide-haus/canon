@@ -452,3 +452,14 @@ Feature: review scenario
     When canon reviews brief runs with a digest that is not the brief's now, an ill-formed or missing digest, and for each of the other two changes
     Then they are refused with RELAY_DIGEST_STALE, USAGE, BRIEF_NOT_FOUND and CHANGE_CONFLICT (reason CLOSED), all exit 2
     And the ledger is byte for byte what it was
+
+  # canon: {"schema":1,"at":"2026-12-23T00:40:48Z","actor":{"agent_id":"canon-owner"}}
+  @subject:review-attestation
+  @case:failure
+  @flow:canon-0-61-5-true-messages.F2
+  @review.add.106
+  Scenario: The gate names only the review that clears a scenario
+    Given `require_review`, a scenario with no review and one whose review is no longer current
+    When `canon gate check` runs
+    Then the line of each names `canon reviews scenario` and not `canon reviews change`
+    And a new review of the scenario clears its line

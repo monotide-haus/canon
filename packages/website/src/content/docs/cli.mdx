@@ -352,6 +352,17 @@ Check, lock and show workflow definitions (workflow/1, scale/1), and record a ch
 | `canon workflows waive` | `<change-id>` | `--trigger <ID>`, `--workflow-role <NAME>`, `--rationale <TEXT>`, `--actor <ACTOR_ID>` | write: Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted | `canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json` |
 {/* canon:generated cli-workflows end */}
 
+A workflow version can say who may write its roles:
+
+```yaml
+roles:
+  implementer: { as: implementer, actor: "impl-.*" }
+separate:
+  - [implementer, owner]
+```
+
+`roles` binds a workflow role to the canon role (`--as`) and the actor id a writer declares. `separate` lists roles that no actor and no session may both hold in one change. A version that `extends` another keeps the rules of its parent and can only narrow them. `canon workflows done` and `canon workflows verify` refuse a record that breaks a rule with `WORKFLOW_ROLE_DENIED` (reason `WORKFLOW_WRITER_MISMATCH` or `WORKFLOW_ROLE_SEPARATION`) and print the command a permitted writer runs. `canon gate check` and the move to `shipped` report a stored record that breaks one until a permitted writer records the step again. The rules compare what writers declare; they do not prove who wrote.
+
 ### `canon roadmap`
 
 {/* canon:generated cli-roadmap begin */}

@@ -12,7 +12,8 @@
 //! order: a new id is inserted (after the last step, or at `after`/`before`), an `override: true` entry replaces the
 //! fields it names, a `remove: true` entry drops a skippable step with every edge into or out of it. An added step
 //! states `requires` and `next` itself: the default "previous step" of `requires` holds only without `extends`, so
-//! composition never rebinds an edge silently. Every check of a single workflow runs on the effective steps.
+//! composition never rebinds an edge silently. Every check of a single workflow runs on the effective steps. The
+//! `roles` and `separate` of every version of the chain hold together ([`super::roles`]).
 //!
 //! # The lock
 //! `.canon/workflows.lock` holds one line per published version, `<id>@<version> sha256:<hex>` (the scale file's key is
@@ -359,6 +360,9 @@ pub struct Effective {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub labels: BTreeMap<String, String>,
     pub steps: Vec<Step>,
+    /// Who may write its roles, with the rules of every version of `chain`.
+    #[serde(skip)]
+    pub rules: super::roles::Rules,
 }
 
 impl Effective {
@@ -951,8 +955,12 @@ impl Definitions {
         }
         let file = version.file.as_str();
         let before = self.problems.len();
-        let (steps, chain) = match &def.extends {
-            None => (self.base_steps(key, file, &def), vec![key.to_string()]),
+        let (steps, chain, inherited) = match &def.extends {
+            None => (
+                self.base_steps(key, file, &def),
+                vec![key.to_string()],
+                None,
+            ),
             Some(parent_key) => {
                 if let Some(at) = stack.iter().position(|k| k == parent_key) {
                     let mut cycle: Vec<&str> = stack[at..].iter().map(String::as_str).collect();
@@ -1002,9 +1010,13 @@ impl Definitions {
                 let steps = self.compose(key, file, &def, parent.steps);
                 let mut chain = parent.chain;
                 chain.push(key.to_string());
-                (steps, chain)
+                (steps, chain, Some(parent.rules))
             }
         };
+        let (rules, found) = super::roles::compose(key, &def, inherited, &steps);
+        for (pointer, message) in found {
+            self.problems.push(Problem::new(file, pointer, message));
+        }
         let effective = Effective {
             workflow: key.to_string(),
             id: def.id.clone(),
@@ -1015,6 +1027,7 @@ impl Definitions {
             chain,
             labels: def.labels.clone(),
             steps,
+            rules,
         };
         self.check_graph(file, &effective);
         let ok = self.problems.len() == before;
@@ -1639,7 +1652,7 @@ fn hands_to(sender: &Step, workflow: &str, step: &str) -> bool {
 }
 
 /// A JSON Pointer token of `key` (RFC 6901).
-fn escape(key: &str) -> String {
+pub(crate) fn escape(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
 }
 

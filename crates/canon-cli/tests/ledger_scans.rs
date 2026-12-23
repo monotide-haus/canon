@@ -18,13 +18,19 @@ const DELIVERY: &str = "schema: workflow/1
 id: delivery
 version: 1.0.0
 title: Delivery
+roles:
+  planner: {actor: \"impl-.*\"}
+separate:
+  - [planner, builder]
 steps:
   - id: plan
     title: Plan
+    role: planner
     evidence: {required: false, kind: path}
     next: [build]
   - id: build
     title: Build
+    role: builder
     evidence: {required: false, kind: path}
     next: []
 ";
@@ -158,6 +164,8 @@ fn repo() -> TempDir {
             "delivery@1.0.0",
             "--step",
             "plan",
+            "--workflow-role",
+            "planner",
         ],
     );
     setup(

@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "RolesPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:11:56.051092284Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-62-role-binding",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:cc277d944a3efb8198cabf98b2ca6830997e36d5eaabf0a99ff8870be2e8eb76",
+  "disposition": "open",
+  "introduced_by": "0af4f24f8381f06ff45a778c34a2dc176173a938",
+  "kind": "finding",
+  "review_id": "01MAF1FNHPYFY0CGZ6X303GMQS",
+  "reviewed_sha": "f18a1e1d7e6951c8fc99349644f1fd3cf2a470c8",
+  "reviewer": "RolesPlanR1",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F1: the new refusal covers a child `override` only, so 'A child can narrow a rule, never loosen it' still has one route around it. `remove: true` followed by a new entry with the same step id is accepted (workflow/define.rs compose checks for a duplicate only while the id is still there), and the new entry may name an unruled role; an earlier `override` with `skippable: true` makes a required step removable. It takes a deliberate child file, and records under the parent keep the parent's rules. Smallest fix: the child refusal reads 'overriding or re-adding a parent's step'.",
+  "worktree_dirty": false
+}
