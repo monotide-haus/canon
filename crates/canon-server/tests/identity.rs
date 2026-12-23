@@ -370,7 +370,7 @@ fn send(method: &str, url: &str, headers: &[(&str, &str)], body: Option<&Value>)
             .fold(agent.post(url), |request, (name, value)| {
                 request.header(*name, *value)
             })
-            .send(body.map(Value::to_string).unwrap_or_default())
+            .send(body.map_or_default(Value::to_string))
     }
     .unwrap_or_else(|e| panic!("{method} {url}: {e}"));
     let status = response.status().as_u16();
