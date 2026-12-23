@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "signer0614",
+    "role": "reviewer",
+    "session_id": "01a2a042-2e2b-761d-920c-c643651c3476"
+  },
+  "at": "2026-12-23T00:34:49.688220356Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-read-once",
+  "code_tree": "11eda6ed24b19ff1f71204d0882ab153e3ce27b0",
+  "digest": "sha256:5251db53822a23fe0024532459b6b7a40c3500ce87a4ff9f2ae46e1621483092",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- An item of a batch answer no longer carries `waitingOn` and `nextOmitted`. The guide has said since 0.49 that an item holds its report alone.",
+    "prefix": "rder is the same.\n\n### Changed\n\n",
+    "suffix": "\n- `inputs` of `canon status --j"
+  },
+  "file_ref": "CHANGELOG.md:17",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAG539RR5S0KX5RQZC4JBVYF",
+  "reviewed_sha": "569c396c2c3f19598edfbb4ece115b126b44e4cd",
+  "reviewer": "signer0614",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "code",
+  "summary": "P3: the batch entry is too broad. With a declared role, items of features create and scenarios retire still carry waitingOn, as in 0.61.3, because these commands list fixed steps of their own through After::fixed, which the batch check in after_with does not reach.",
+  "worktree_dirty": false
+}

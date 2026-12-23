@@ -44,8 +44,8 @@ A command reads each record kind once (`canon-0-61-4-read-once`, #364). In a rep
 
 ### Changed
 
-- An item of a batch answer no longer carries `waitingOn` and `nextOmitted`. The guide has said since 0.49 that an item holds its report alone.
-- `inputs` of `canon status --json` lists fewer files. A brief whose text decides nothing, because the change is approved or one of its flows has scenarios, is no longer read, so it is not in `inputs.files` and an edit of it alone does not move `inputs.digest`.
+- An item of a batch answer no longer carries the `waitingOn` and `nextOmitted` of the repository's next steps. The guide has said since 0.49 that an item holds its report alone. The commands that name fixed steps of their own (`features create`, `scenarios retire`) still give `waitingOn` under a declared role.
+- `inputs` of `canon status --json` lists fewer files. The brief of an approved change, or of one whose flow has scenarios, is no longer read when every subject that adopts the change is `specced` or `retired`: its text decides nothing there. It is then not in `inputs.files`, and an edit of it alone does not move `inputs.digest`.
 
 ## 0.61.3 (2026-12-23)
 
