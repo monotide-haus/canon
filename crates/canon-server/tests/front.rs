@@ -196,6 +196,8 @@ fn moved_with(reviewing: bool) -> Moved {
 
 /// The fixture moved into a store of its own, its `main` at `main`.
 fn imported(fixture: Fixture, main: String) -> Moved {
+    let data = fixture.scratch("data");
+    let store = Arc::new(Store::open(&data).expect("open the store"));
     let source = Source {
         base: format!("file://{}", fixture.hosts().display()),
         credentials: None,
@@ -1625,9 +1627,9 @@ fn server_front_18_two_reads_run_together() {
 }
 
 /// The running `canon-server`, stopped when the test ends.
-struct Served(Child);
+struct Running(Child);
 
-impl Drop for Served {
+impl Drop for Running {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
@@ -1739,7 +1741,7 @@ fn server_front_19_the_binary_serves_with_its_own_tokens_and_logs_no_secret() {
         .spawn()
         .expect("start the server");
     let mut log = BufReader::new(child.stderr.take().expect("a pipe"));
-    let _served = Served(child);
+    let _served = Running(child);
     let mut line = String::new();
     log.read_line(&mut line)
         .expect("the server says it listens");
