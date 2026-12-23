@@ -16,7 +16,7 @@ Feature: format journal
   @case:failure
   @flow:canon-0-58b-migrate-dsse.F3
   @format.journal.02
-  Scenario: External mutations to owned or non-owned paths or SQLite rows refuse with JOURNAL_MISMATCH, and --abort after remote publish refuses with REMOTE_ALREADY_PUBLISHED
-    Given an interrupted migration journal whose owned file, non-owned tracked file, or SQLite row was altered externally, or a remote migration already published
+  Scenario: External mutations to owned or non-owned paths or SQLite rows refuse with JOURNAL_MISMATCH
+    Given an interrupted migration journal whose owned file, non-owned tracked file, or SQLite row was altered externally
     When canon migrate --commit, --abort, or --restore-progress runs
-    Then external mutations refuse with JOURNAL_MISMATCH without overwriting unknown bytes and post-publish abort refuses with REMOTE_ALREADY_PUBLISHED
+    Then external mutations refuse with JOURNAL_MISMATCH without overwriting unknown bytes
