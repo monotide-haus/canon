@@ -167,8 +167,6 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("*", "suite", "every suite"),
     ("*", "asOf", "now"),
     ("dashboard", "snapshot", "regenerated fresh each run"),
-    ("changes get", "commit", "the code as it is now"),
-    ("changes list", "commit", "the code as it is now"),
     ("changes list", "pullRequest", "every change"),
     ("files put", "expected", "the file is written as it is"),
     ("migrate-revert", "backup", "the newest under .canon/migrate-backup/"),
