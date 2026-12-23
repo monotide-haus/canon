@@ -69,7 +69,7 @@ Feature: gate git-env
   @lane:behavior
   @case:happy
   @flow:canon-0-62-2-borrowed-objects.F1
-  @gate.git-env.08
+  @gate.git-env.18
   Scenario: A checkout whose base commit's objects exist only in a lent directory gets from gate check --diff what a full clone gets
     Given a step
 
@@ -78,7 +78,7 @@ Feature: gate git-env
   @lane:behavior
   @case:edge
   @flow:canon-0-62-2-borrowed-objects.F1
-  @gate.git-env.09
+  @gate.git-env.19
   Scenario: Lending a store of more than 20,000 packed objects to a repository that holds everything changes no output, context pack id or state digest
     Given a step
 

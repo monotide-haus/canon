@@ -2,7 +2,7 @@
 //! have the shape git gives with no configuration, whatever the shell or a gitconfig holds (F1-F3 of the brief). The name test itself is in
 //! `canon-store`'s `git.rs` unit tests (`gate.git-env.02`, `03`).
 //!
-//! `canon-0-62-2-borrowed-objects` (`gate.git-env.08` to `17`; `16` is a unit test beside `02`): the object directories a CI runner lends in
+//! `canon-0-62-2-borrowed-objects` (`gate.git-env.10` to `19`; `16` is a unit test beside `02`): the object directories a CI runner lends in
 //! `GIT_ALTERNATE_OBJECT_DIRECTORIES` are read, and nothing else of the answer moves. A borrowing checkout is a repository whose loose
 //! objects were moved out to a directory of their own, so that the same repository answers as the full clone before the move.
 
@@ -662,9 +662,9 @@ fn recorded_tree(repo: &Path, reference: &str, env: &[(&str, String)]) -> (Value
     )
 }
 
-/// gate.git-env.08 (F1): a checkout whose base commit is only in a lent directory gets from `gate check --diff` what the full clone gets.
+/// gate.git-env.18 (F1): a checkout whose base commit is only in a lent directory gets from `gate check --diff` what the full clone gets.
 #[test]
-fn gate_git_env_08_a_checkout_that_borrows_its_base_gets_the_diff_verdict_of_a_full_clone() {
+fn gate_git_env_18_a_checkout_that_borrows_its_base_gets_the_diff_verdict_of_a_full_clone() {
     let (dir, base) = two_commits();
     let repo = dir.path();
     let full = full_clone_gate_diff(repo, &base);
@@ -700,10 +700,10 @@ fn large_store() -> TempDir {
     dir
 }
 
-/// gate.git-env.09 (F1): a repository that holds everything answers the same with a large store lent to it: the diff verdict, the context
+/// gate.git-env.19 (F1): a repository that holds everything answers the same with a large store lent to it: the diff verdict, the context
 /// pack's id and state digest (git's own diff would differ) and the code tree of a test result.
 #[test]
-fn gate_git_env_09_a_large_lent_store_changes_no_answer_of_a_repository_that_holds_everything() {
+fn gate_git_env_19_a_large_lent_store_changes_no_answer_of_a_repository_that_holds_everything() {
     let (dir, base) = two_commits();
     let repo = dir.path();
     ok(repo, &["init", "--no-harness"]);
