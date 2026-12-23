@@ -166,3 +166,25 @@ Feature: server store
     Given records that name a commit no branch holds any more and one that was never pushed
     When the repository is imported
     Then the first is on the server and the second is listed with the record that names it
+
+  # canon: {"schema":1,"at":"2026-12-23T16:44:03Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-server.F1
+  @server.store.17
+  Scenario: Two writers at once are both kept, and the second is judged on what the first left
+    Given two pairs of writers in one repository, each pair with the same finding
+    When all four write at the same moment
+    Then one finding of each pair is kept
+    And the second writer of each pair is refused, because the record of the first is there
+
+  # canon: {"schema":1,"at":"2026-12-23T16:44:07Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F6
+  @server.store.18
+  Scenario: An import that was cut off can run again and holds every record
+    Given an import whose server dies before the records are on the disk
+    When the server starts again
+    Then it does not have the repository
+    And the same import runs and holds every record
