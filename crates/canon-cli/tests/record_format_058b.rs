@@ -1673,7 +1673,7 @@ fn format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and
 }
 
 // ============================================================================
-// F7: Kind registry, distinct 0.58b decisions, and consumer/skills audits
+// F7: Kind registry, its decisions, and consumer/skills audits
 // ============================================================================
 
 #[test]
@@ -1692,14 +1692,14 @@ fn format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_sk
     assert_eq!(reg.premis.migration, "mig");
     assert_eq!(reg.premis.fixity_check, "fix");
 
-    // Every 0.58b-bumped stable kind carries a 0.58b decision distinct from 0.58a (`pr:262`)
+    // The stable kinds 0.58b changed name a later decision than the one of 0.58a (`pr:262`)
     for id in ["change_state", "evidence", "strategy_item"] {
         let entry = reg.kinds.iter().find(|k| k.id == id).unwrap();
         assert_eq!(entry.state, KindStabilityState::Stable);
         assert_ne!(
             entry.decision.as_deref(),
             Some("pr:262"),
-            "{id} must carry a fresh 0.58b decision reference"
+            "{id} still names the decision of 0.58a"
         );
     }
 

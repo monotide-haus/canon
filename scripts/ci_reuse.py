@@ -54,6 +54,7 @@ EXCLUDED: dict[str, tuple[str, ...]] = {
 # one included, spells the dialect in its name.
 CORPUS_TESTS = (
     "atip_catalog_contract",
+    "brief_codecite_corpus",
     "canon_060_roadmap_gates",
     "cli_ids",
     "docs_generated",
