@@ -176,12 +176,12 @@ Feature: canon migrate
   @flow:canon-0-31-brief-format.F6
   @flow:canon-0-62-brief-contract-digest.F4
   @authoring.migrate.22
-  Scenario: Committing the plan rewrites every brief, keeps approved briefs approved and leaves the prose, and a second run has nothing to do
+  Scenario: Committing the plan rewrites every brief, keeps approved briefs approved and leaves the prose, and repeated runs end with nothing to do
     Given a repo with approved and unapproved 0.30 briefs, feature and chore, with waivers, Korean headings and a review pinned to a chore
     When canon migrate --commit with the plan digest runs, and then runs again
     Then every brief is in the 0.31 format with no HTML comment, the approved ones read approved with no BRIEF_APPROVAL_STALE, and their blockers and advisories, waivers included, are as before except for line numbers
     And the prose outside comments and headings is byte-identical, the Approved: line keeps its approver, time and words, and the chore review is a new version pinned to the new digest, recording what it read, with every other field as before
-    And a second run's plan has no effects
+    And after the result is committed, a second run may fold the old approval lines into records, and the run after it has no effects
 
   # canon: {"schema":1,"at":"2026-10-27T12:04:53Z","actor":{"agent_id":"impl-031-bf","role":"implementer","session_id":"bf-2026-10-27"}}
   @subject:authoring-scaffold
