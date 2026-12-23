@@ -961,7 +961,8 @@ fn collect_commands(role: Option<crate::role::Role>) -> Vec<CommandSurface> {
         .operations
         .iter()
         .filter(|entry| {
-            role.is_none_or(|role| crate::spec::roles_of(&entry.operation).contains(&role))
+            (!crate::served::served() || canon_model::server::serves(&entry.operation))
+                && role.is_none_or(|role| crate::spec::roles_of(&entry.operation).contains(&role))
         })
         .map(|entry| {
             let command = crate::spec::path_of(&entry.operation);

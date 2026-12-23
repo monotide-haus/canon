@@ -714,9 +714,15 @@ impl BriefStatus {
 
     /// What a brief whose approval holds past an edit says (0.62.2).
     pub fn holds(&self) -> String {
+        let brief = self.brief.as_deref().unwrap_or_default();
+        let named = crate::served::named(brief, || {
+            format!(
+                "the brief of `{}`",
+                self.change.as_deref().unwrap_or_default()
+            )
+        });
         format!(
-            "{} changed after its approval ({CHANGED_CODE}){}; the approval holds",
-            self.brief.as_deref().unwrap_or_default(),
+            "{named} changed after its approval ({CHANGED_CODE}){}; the approval holds",
             self.what_changed()
         )
     }

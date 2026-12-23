@@ -87,7 +87,7 @@ fn run_plugin_sync(
                 crate::plugin_sync::PluginSyncError::Unavailable(error) => error.clone(),
                 crate::plugin_sync::PluginSyncError::Inventory(crate::inventory::InventoryError::Config(_)) => crate::cli_error::refused("CONFIG_INVALID", err.to_string()).reason("SPECS").hint(atip::Hint::text(format!("fix the `specs:` section of {}, then run `canon plugins sync` again", crate::served::place("canon.yaml", "canon.yaml")))),
                 crate::plugin_sync::PluginSyncError::Inventory(crate::inventory::InventoryError::Storage(open)) => crate::read_cause::store_cli_error(open),
-                crate::plugin_sync::PluginSyncError::UnknownSource(_) | crate::plugin_sync::PluginSyncError::UnresolvedPlugin(_) | crate::plugin_sync::PluginSyncError::NoOverlay(_) => crate::cli_error::refused("PLUGIN_REQUIRED", err.to_string()).hint(atip::Hint::text("check that the plugin is installed under `.canon/plugins/` and declares an overlay, then run `canon plugins sync` again")),
+                crate::plugin_sync::PluginSyncError::UnknownSource(_) | crate::plugin_sync::PluginSyncError::UnresolvedPlugin(_) | crate::plugin_sync::PluginSyncError::NoOverlay(_) => crate::cli_error::refused("PLUGIN_REQUIRED", err.to_string()).hint(atip::Hint::text(crate::served::or("check that the plugin is installed under `.canon/plugins/` and declares an overlay, then run `canon plugins sync` again", "whoever runs the server installs the plugin, with the overlay it declares; then run `canon plugins sync` again"))),
             };
             ExitCode::from(error.emit("canon plugins sync", json))
         }

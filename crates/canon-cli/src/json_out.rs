@@ -254,7 +254,11 @@ pub fn warn_at(code: &'static str, field: Option<&str>, message: String) {
 /// (0.28 D9: `status`, `gate check` and `context` lead a 0.27-era repo to `canon migrate --json`).
 /// An envelope without `next` gets one; one with the limit reached drops its last step into
 /// `data.nextOmitted`. A plain `canon migrate` step already in the list is replaced by this one.
+/// A step the caller cannot run where they are ([`crate::served::runs`]) is not put.
 pub fn prepend_next(step: crate::status::NextStep) {
+    if !crate::served::runs(&step.command) {
+        return;
+    }
     FIRST_NEXT
         .lock()
         .expect("the first-step list is not poisoned")

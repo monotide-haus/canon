@@ -757,9 +757,23 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
     const NOTHING: &str = "`canon gate check` requires no evidence, failure cases or review here";
     for diagnostic in &policy.diagnostics {
         match diagnostic {
-            PolicyDiagnostic::Missing { .. } => return Some(Warning::new("POLICY_MISSING", format!("no policy: .canon/policy.yaml not found, so {NOTHING}"))),
+            PolicyDiagnostic::Missing { .. } => {
+                return Some(Warning::new(
+                    "POLICY_MISSING",
+                    format!(
+                        "no policy: {} not found, so {NOTHING}",
+                        crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+                    ),
+                ))
+            }
             PolicyDiagnostic::Malformed { detail, .. } => {
-                return Some(Warning::new("POLICY_UNREADABLE", format!("policy unreadable: .canon/policy.yaml ({detail}) falls back to defaults, so {NOTHING}")))
+                return Some(Warning::new(
+                    "POLICY_UNREADABLE",
+                    format!(
+                        "policy unreadable: {} ({detail}) falls back to defaults, so {NOTHING}",
+                        crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+                    ),
+                ))
             }
             _ => {}
         }
@@ -938,13 +952,15 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     let mut next = Vec::new();
 
     if !repo.join("canon.yaml").is_file() {
-        warnings.push(Warning::new(
-            "CONFIG_MISSING",
+        let message = if crate::served::served() {
+            "no canon.yaml in the repository — canon is not set up in it; whoever runs the server sets it up".to_string()
+        } else {
             format!(
                 "no canon.yaml at {} — canon is not set up in this repo",
                 repo.display()
-            ),
-        ));
+            )
+        };
+        warnings.push(Warning::new("CONFIG_MISSING", message));
         next.push(NextStep {
             command: "canon init".into(),
             why: "set canon up here".into(),
@@ -997,7 +1013,11 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     if ctx.set_aside.history_unavailable() {
         warnings.push(Warning::new(
             "CHANGE_HISTORY_MISSING",
-            "git history is too short to read when a closed change's brief was first committed (a shallow clone), so the scenarios that change made stay required (reason `history_unavailable`); run `git fetch --unshallow` to read it".to_string(),
+            crate::served::or(
+                "git history is too short to read when a closed change's brief was first committed (a shallow clone), so the scenarios that change made stay required (reason `history_unavailable`); run `git fetch --unshallow` to read it",
+                "the server's history is too short to read when a closed change's brief was first saved, so the scenarios that change made stay required (reason `history_unavailable`); whoever runs the server restores the history",
+            )
+            .to_string(),
         ));
     }
     warnings.extend(policy_diagnosis(&ctx.policy));
@@ -1032,7 +1052,10 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         ));
     }
     if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&ctx) {
-        warnings.push(Warning::new("REVIEW_RECORDS_UNMIGRATED", note));
+        warnings.push(Warning::new(
+            "REVIEW_RECORDS_UNMIGRATED",
+            crate::served::review_note(note),
+        ));
     }
     warnings.extend(
         crate::brief::override_lines(&ctx)
@@ -1075,7 +1098,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     if !unresolvable.is_empty() {
         warnings.push(Warning::new(
             "STALENESS_UNRESOLVABLE",
-            unresolvable.message(),
+            crate::served::unresolvable(&unresolvable),
         ));
     }
     let mut summaries: Vec<(&Subject, SubjectSummary)> = subjects
@@ -1409,7 +1432,7 @@ fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warnin
         .filter(|v| v.class != canon_model::FailureClass::OldLayout)
         .count();
     let old_layout = (old_layout > 0).then(|| {
-        Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`"))
+        Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; {}", crate::served::or("run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`", "whoever runs the server renames them")))
     });
     let named = (named > 0).then(|| {
         Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them"))

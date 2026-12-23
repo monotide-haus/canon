@@ -134,8 +134,11 @@ pub struct TraceReport {
 impl Report for TraceReport {}
 
 /// A leaf's `.gitignore` gap: the index directory is kept out of git by its own ignore file until `canon
-/// init` puts the line in the repo's.
+/// init` puts the line in the repo's. Nothing on a server, whose caller has no `.gitignore`.
 fn gitignore_warning(repo: &std::path::Path) -> Option<String> {
+    if crate::served::served() {
+        return None;
+    }
     crate::init::index_ignore_gap(repo)
 }
 

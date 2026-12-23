@@ -828,7 +828,11 @@ fn execute(
     if gitignored {
         crate::json_out::warn(
             "SCENARIO_STATE_GITIGNORED",
-            "`.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/` so other checkouts and CI see this decision".to_string(),
+            crate::served::or(
+                "`.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/` so other checkouts and CI see this decision",
+                "the server's repository ignores its records of scenario decisions; whoever runs the server removes that ignore rule",
+            )
+            .to_string(),
         );
     }
 
@@ -911,7 +915,10 @@ fn execute(
             out.push_str(&format!("  note: scenario lines are still in `.feature`; you may delete them{} and run `canon inventory sync`\n", crate::served::within(".canon/specs")));
         }
         if gitignored {
-            out.push_str("  warning (SCENARIO_STATE_GITIGNORED): `.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/`\n");
+            out.push_str(crate::served::or(
+                "  warning (SCENARIO_STATE_GITIGNORED): `.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/`\n",
+                "  warning (SCENARIO_STATE_GITIGNORED): the server's repository ignores its records of scenario decisions; whoever runs the server removes that ignore rule\n",
+            ));
         }
         for line in after.lines() {
             out.push_str(&format!("{line}\n"));

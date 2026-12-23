@@ -124,7 +124,11 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     for warning in &report.warnings {
         crate::json_out::warn(
             "WORKFLOW_BRANCHES_REQUIRED",
-            format!("canon workflows check: warning: {}", warning.line()),
+            format!(
+                "canon workflows check: warning: {}{}",
+                warning.line(),
+                crate::served::within(&warning.file)
+            ),
         );
     }
     for version in &report.versions {

@@ -766,8 +766,10 @@ fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
                 "A product is found by its name",
                 "--case",
                 "happy",
+                "--change",
+                "add-search",
                 "--flow",
-                "add-search.F1",
+                "F1",
             ][..],
             &author,
         ]
@@ -789,4 +791,78 @@ fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
         said.iter().chain(&lines).any(|text| text.contains(&way)),
         "{said:#?} {lines:#?}"
     );
+}
+
+fn warned(answer: &Value, code: &str) -> bool {
+    answer["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|warning| warning["code"] == code)
+}
+
+#[test]
+fn a_server_gives_no_gitignore_warning_and_lists_no_command_it_refuses() {
+    let dir = repo();
+    let r = dir.path();
+    let served = [("CANON_SERVED", "1")];
+    std::fs::write(r.join(".gitignore"), "").unwrap();
+
+    let search = ["search", "login"];
+    assert!(warned(&ok(r, &search), "SEARCH_GITIGNORE_MISSING"));
+    let there = ok_env(r, &search, &served);
+    assert!(!warned(&there, "SEARCH_GITIGNORE_MISSING"), "{there}");
+
+    let commands = |answer: Value| -> Vec<String> {
+        answer["data"]["commands"]
+            .as_array()
+            .expect("commands")
+            .iter()
+            .map(|command| string(&command["command"]))
+            .collect()
+    };
+    let here = commands(ok(r, &["context"]));
+    let there = commands(ok_env(r, &["context"], &served));
+    for refused in ["init", "migrate", "gate install-hooks", "runs create"] {
+        assert!(here.iter().any(|command| command == refused), "{refused}");
+        assert!(!there.iter().any(|command| command == refused), "{refused}");
+    }
+    assert!(
+        there.iter().any(|command| command == "gate check"),
+        "{there:?}"
+    );
+}
+
+#[test]
+fn a_server_s_refusals_of_a_task_and_a_plugin_ask_for_no_folder() {
+    let dir = repo();
+    let r = dir.path();
+    let refusal = |args: &[&str], env: &[(&str, &str)], code: &str| {
+        let (exit, body) = run_env(r, args, env);
+        assert_eq!(
+            (exit, body["error"]["code"].as_str()),
+            (Some(2), Some(code)),
+            "{body}"
+        );
+        (
+            string(&body["error"]["message"]),
+            body["error"]["hint"].to_string(),
+        )
+    };
+    let served = [("CANON_SERVED", "1")];
+
+    let task = ["tasks", "done", "1", "--parent", CHANGE];
+    let (_, hint) = refusal(&task, &[], "TASK_NOT_FOUND");
+    assert!(hint.contains("open the change's plan document"), "{hint}");
+    let (message, hint) = refusal(&task, &served, "TASK_NOT_FOUND");
+    let way = format!("canon files get tasks.md --parent {CHANGE}");
+    assert!(hint.contains(&way), "{hint}");
+    assert!(!message.contains(".canon/"), "{message}");
+
+    let plugin = ["plugins", "sync", "some-plugin"];
+    let (_, hint) = refusal(&plugin, &[], "PLUGIN_REQUIRED");
+    assert!(hint.contains(".canon/plugins/"), "{hint}");
+    let (_, hint) = refusal(&plugin, &served, "PLUGIN_REQUIRED");
+    assert!(hint.contains("whoever runs the server"), "{hint}");
+    assert!(!hint.contains(".canon/"), "{hint}");
 }

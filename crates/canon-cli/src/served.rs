@@ -5,22 +5,9 @@
 use std::borrow::Cow;
 use std::path::Path;
 
+use canon_gate::staleness::Unresolvable;
 use canon_model::paths;
-
-/// The command lines that work on a folder of one's own.
-const NEEDS_A_FOLDER: [&str; 11] = [
-    "canon context-packs",
-    "canon dashboard",
-    "canon dispatch",
-    "canon export",
-    "canon gate install-hooks",
-    "canon ingest-plans",
-    "canon ingest-records",
-    "canon init",
-    "canon init-check",
-    "canon migrate",
-    "canon runs",
-];
+use canon_model::server::serves;
 
 /// Whether a canon server runs this call: it says so on every call, a person's and its own included. The token's name
 /// (`CANON_TOKEN_NAME`) does not: it says who writes, and only an agent has one.
@@ -43,14 +30,47 @@ pub(crate) fn or<'a>(local: &'a str, remote: &'a str) -> &'a str {
     }
 }
 
-/// Whether the caller can run `command` where they are.
+/// Whether the caller can run `command` where they are: a server's caller is offered no command line it does not serve.
 pub(crate) fn runs(command: &str) -> bool {
-    !served()
-        || !NEEDS_A_FOLDER.iter().any(|words| {
-            command
-                .strip_prefix(words)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-        })
+    if !served() {
+        return true;
+    }
+    let mut words = command
+        .strip_prefix("canon ")
+        .unwrap_or(command)
+        .split_whitespace();
+    let first = words.next().unwrap_or_default();
+    serves(first)
+        && words
+            .next()
+            .is_none_or(|second| serves(&format!("{first}.{second}")))
+}
+
+/// What `canon status` and the gate say of evidence whose base commit could not be read: a server's caller has no clone
+/// to deepen.
+pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
+    if !served() || !cells.shallow {
+        return cells.message();
+    }
+    let whole = Unresolvable {
+        shallow: false,
+        ..cells.clone()
+    };
+    format!(
+        "{} Whoever runs the server restores the history.",
+        whole.message()
+    )
+}
+
+/// The note of reviews from before review pinning, without `canon migrate` on a server, which does not run it.
+pub(crate) fn review_note(note: String) -> String {
+    if !served() {
+        return note;
+    }
+    note.replace(
+        "`canon migrate` rewrites it only if it can show the review is still current; otherwise review",
+        "review",
+    )
 }
 
 /// How a message names what it tells someone to change at `path`: `local`, as it reads in a folder; on a server, the

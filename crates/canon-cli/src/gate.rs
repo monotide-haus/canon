@@ -801,7 +801,7 @@ pub fn run_check(
     // The cells of passing evidence whose base commit git could not read (0.39): staleness could not be judged for them, and the verdicts above are what they were.
     let unresolvable = gate_context.staleness_unresolvable();
     if !unresolvable.is_empty() && scope.is_none() {
-        let message = unresolvable.message();
+        let message = crate::served::unresolvable(&unresolvable);
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory(
             "staleness_unresolvable",
@@ -939,8 +939,9 @@ pub fn run_check(
             lines,
         ));
     }
-    if let Some(note) =
-        canon_gate::review_gate::unmigrated_review_note(&gate_context).filter(|_| scope.is_none())
+    if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&gate_context)
+        .filter(|_| scope.is_none())
+        .map(crate::served::review_note)
     {
         crate::say_raw!(json, "\nadvisory: {}\n", note);
         advisories.push(advisory("unmigrated_review", note, Vec::new()));
@@ -1400,9 +1401,14 @@ fn locate_task(repo: &Path, task_id: &TaskId) -> Result<LocatedTask, LocateFailu
             });
         }
     }
+    // On a server the sources are folders of its own.
+    let consulted = if crate::served::served() {
+        String::new()
+    } else {
+        format!(" (consulted: {})", consulted.join("; "))
+    };
     Err(LocateFailure::NotFound(format!(
-        "no plan source locates {task_id} (consulted: {})",
-        consulted.join("; ")
+        "no plan source locates {task_id}{consulted}"
     )))
 }
 
@@ -1486,7 +1492,14 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
         Ok(located) => located,
         Err(LocateFailure::Corpus(error)) => return error.emit("canon tasks done", json),
         Err(LocateFailure::NotFound(e)) => {
-            return crate::cli_error::refused("TASK_NOT_FOUND", e).hint(atip::Hint::text("task ids look like <change_id>#<n>; open the change's plan document to find the right number")).emit("canon tasks done", json);
+            let hint = if crate::served::served() {
+                format!("task ids look like <change_id>#<n>; `canon files get tasks.md --parent {}` reads the change's task list", task_id.change_id().as_str())
+            } else {
+                "task ids look like <change_id>#<n>; open the change's plan document to find the right number".to_string()
+            };
+            return crate::cli_error::refused("TASK_NOT_FOUND", e)
+                .hint(atip::Hint::text(hint))
+                .emit("canon tasks done", json);
         }
     };
 
@@ -1749,8 +1762,8 @@ fn canon_command_proof_warning(task_id: &TaskId, raw_records: &[RawRecord]) -> O
 fn refresh_task_status(repo: &Path, change_id: &ChangeId) {
     match crate::plans::refresh_change(repo, change_id) {
         Ok(refresh) if refresh.changes_parsed > 0 && refresh.malformed == 0 => {}
-        Ok(_) => crate::warn_err!("TASK_REIMPORT_INCOMPLETE", "canon tasks done: WARN the change `{}` did not re-import cleanly; run `canon ingest-plans` to see why", change_id.as_str()),
-        Err(e) => crate::warn_err!("TASK_STATUS_NOT_REFRESHED", "canon tasks done: WARN the task status record was not refreshed ({e}); run `canon ingest-plans` so `canon query --kind task` matches the plan"),
+        Ok(_) => crate::warn_err!("TASK_REIMPORT_INCOMPLETE", "canon tasks done: WARN the change `{}` did not re-import cleanly; {}", change_id.as_str(), crate::served::or("run `canon ingest-plans` to see why", "whoever runs the server reads why")),
+        Err(e) => crate::warn_err!("TASK_STATUS_NOT_REFRESHED", "canon tasks done: WARN the task status record was not refreshed ({e}); {} so `canon query --kind task` matches the plan", crate::served::or("run `canon ingest-plans`", "whoever runs the server re-imports the change")),
     }
 }
 

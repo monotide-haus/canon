@@ -690,13 +690,18 @@ pub(crate) fn run_list(args: &TextListArgs) -> u8 {
 }
 
 /// Warns that the saved brief has blockers, and names the check that reads them as the next step.
-fn draft_warning(path: &str, blockers: &[String]) -> Option<After> {
-    let change = brief_change(path).filter(|_| !blockers.is_empty())?;
+fn draft_warning(saved: &TextPutReport, blockers: &[String]) -> Option<After> {
+    let change = brief_change(&saved.path).filter(|_| !blockers.is_empty())?;
     let rules: BTreeSet<&str> = blockers.iter().map(String::as_str).collect();
+    let named = if crate::served::served() {
+        format!("the text `{}`", saved.id)
+    } else {
+        format!("`{}`", saved.path)
+    };
     crate::json_out::warn(
         "BRIEF_SAVED_WITH_BLOCKERS",
         format!(
-            "`{path}` is saved as a draft with {} blocker(s) of `canon briefs check`: {}",
+            "{named} is saved as a draft with {} blocker(s) of `canon briefs check`: {}",
             blockers.len(),
             rules.into_iter().collect::<Vec<_>>().join(", ")
         ),
@@ -716,7 +721,7 @@ pub(crate) fn run_put(args: &TextPutArgs) -> u8 {
             if !saved.changed {
                 crate::json_out::mark_unchanged();
             }
-            let next = draft_warning(&saved.report.path, &saved.blockers);
+            let next = draft_warning(&saved.report, &saved.blockers);
             if args.json {
                 match &next {
                     Some(next) => {

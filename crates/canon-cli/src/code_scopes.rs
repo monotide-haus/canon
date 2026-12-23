@@ -88,7 +88,7 @@ impl CodeScopes {
     ) -> Vec<String> {
         let mut out = Vec::new();
         if let Some(problem) = &self.problem {
-            out.push(format!("`code_scopes` in {} is malformed ({problem}), so no scenario has a code scope; the key is a map of scenario areas or surfaces to lists of path patterns", paths::POLICY_FILE));
+            out.push(format!("`code_scopes` in {} is malformed ({problem}), so no scenario has a code scope; the key is a map of scenario areas or surfaces to lists of path patterns", crate::served::place(paths::POLICY_FILE, paths::POLICY_FILE)));
         }
         let mut seen: BTreeSet<String> = BTreeSet::new();
         for scenario in scenarios {
