@@ -167,7 +167,7 @@ pub fn verify_at_gate(
 
 /// Resolve `rel` under `repo`, canonicalize both, verify containment inside the canonical repository root,
 /// verify the target is a regular file, and read its bytes.
-pub(super) fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
+pub fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
     let canonical_repo = std::fs::canonicalize(repo)
         .map_err(|e| format!("cannot canonicalize repository root: {e}"))?;
     let candidate = repo.join(rel);

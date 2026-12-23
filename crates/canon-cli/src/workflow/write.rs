@@ -318,7 +318,7 @@ fn say_event(json: bool, report: &WorkflowEventReport) {
     }
 }
 
-pub(super) fn change_exists(repo: &Path, change: &ChangeId) -> Result<(), CliError> {
+pub fn change_exists(repo: &Path, change: &ChangeId) -> Result<(), CliError> {
     let canon_yaml = repo.join("canon.yaml");
     let store = crate::stores::open_store_for_read(&canon_yaml)
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;

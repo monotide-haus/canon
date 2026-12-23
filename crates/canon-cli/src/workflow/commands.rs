@@ -668,7 +668,7 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
 // ------------------------------------------------------------------------------------------------ the gate
 
 /// The `workflow:` frontmatter key of `change`'s brief, when present.
-pub(super) fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<String> {
+pub fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<String> {
     let path = crate::brief::canon_brief(repo, change)?;
     let text = canon_store::eio::read_to_string(&path).ok()?;
     canon_ingest::brief::parse(&text)
@@ -678,7 +678,7 @@ pub(super) fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<Strin
 }
 
 /// The `workflow:` tag of `change`'s brief as its approval read it.
-pub(super) fn approved_workflow_tag(
+pub(crate) fn approved_workflow_tag(
     repo: &Path,
     ctx: &Context<'_>,
     change: &ChangeId,
@@ -695,7 +695,7 @@ pub(super) fn approved_workflow_tag(
 
 /// The paths `change`'s brief is held to by the workflow triggers (0.59), and of them the ones it no longer lists: its
 /// frontmatter `touches:` names them, or, so that a later edit releases no trigger, what was read of it did (0.62).
-pub(super) fn brief_touched_paths(
+pub fn brief_touched_paths(
     repo: &Path,
     ctx: &Context<'_>,
     change: &ChangeId,
@@ -728,10 +728,7 @@ pub(super) fn brief_touched_paths(
 }
 
 /// Trigger ids validly waived by committed `workflow_event` records in `events` (0.59 F1).
-pub(super) fn valid_waived_triggers(
-    defs: &Definitions,
-    events: &[WorkflowEvent],
-) -> BTreeSet<String> {
+pub fn valid_waived_triggers(defs: &Definitions, events: &[WorkflowEvent]) -> BTreeSet<String> {
     let mut waived = BTreeSet::new();
     for event in events {
         let Some(trigger_id) = event.waived_trigger.as_deref() else {

@@ -1223,7 +1223,10 @@ fn workflow_retire_20_the_records_of_a_retired_version_hold_no_role() {
     assert_eq!(json(&out)["error"]["reason"], "WORKFLOW_ROLE_SEPARATION");
     let out = record("maker", NEW, "make", "implementer");
     assert!(out.status.success(), "{}", text(&out));
-    assert!(!gate(r, "a").is_empty(), "the old records break the rule");
+    assert!(
+        !open_steps(r, "a", OLD).is_empty(),
+        "both steps are done, so only the rule reports one"
+    );
 
     retire(r, &["a"]);
     let out = record("both", NEW, "accept", "owner");

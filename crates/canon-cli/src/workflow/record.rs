@@ -51,7 +51,7 @@ pub struct TaggedRecord {
 }
 
 impl TaggedRecord {
-    pub(super) fn read(
+    pub fn read(
         kind: RecordKind,
         raw: &RawRecord,
         repo: &Path,
@@ -551,7 +551,7 @@ fn allow_untagged(changes: &[ChangeId], tolerance: &mut Tolerance<'_>) -> Result
 }
 
 /// `<change>:<workflow>:<step>`, what a refusal about one step is about.
-pub(super) fn step_subject(change: &ChangeId, effective: &Effective, step: &Step) -> String {
+pub fn step_subject(change: &ChangeId, effective: &Effective, step: &Step) -> String {
     format!("{}:{}:{}", change.as_str(), effective.workflow, step.id)
 }
 

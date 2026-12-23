@@ -379,7 +379,7 @@ impl Copy {
     }
 
     /// `HEAD` on `branch`, and `branch` at `target`, without touching the index or the work tree.
-    pub(super) fn point(&self, branch: &str, target: &str) -> Result<(), CliError> {
+    pub fn point(&self, branch: &str, target: &str) -> Result<(), CliError> {
         let failed = |e: GitError| {
             crate::cli_error::failed(
                 "WRITE_FAILED",

@@ -837,7 +837,7 @@ impl Before {
 }
 
 /// The spec files outside `.canon/`, with their bytes: none unless canon.yaml keeps a spec root in the product tree.
-pub(super) fn product_specs(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+pub fn product_specs(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let copy = super::copy_dir(root);
     crate::inventory::load_spec_roots(&root.join("canon.yaml"))
         .unwrap_or_default()
@@ -848,7 +848,7 @@ pub(super) fn product_specs(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
         .collect()
 }
 
-pub(super) fn receipts(root: &Path) -> BTreeSet<PathBuf> {
+pub fn receipts(root: &Path) -> BTreeSet<PathBuf> {
     std::fs::read_dir(root.join(crate::idempotency::IDEMPOTENCY_DIR_REL))
         .into_iter()
         .flatten()
