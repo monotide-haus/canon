@@ -332,7 +332,7 @@ fn read_states(registry: &Store) -> Result<Vec<ScenarioState>, CliError> {
                     "a stored scenario_state record is malformed: {e}"
                 ))
                 .hint(atip::Hint::text(
-                    "fix or remove the malformed record in `.canon/ledger/kind=scenario_state/`, then run the command again",
+                    crate::served::or("fix or remove the malformed record in `.canon/ledger/kind=scenario_state/`, then run the command again", "the server keeps that record: whoever runs the server repairs it"),
                 ))
             })
         })
@@ -346,9 +346,11 @@ fn load_context(root: &Path) -> Result<GateContext, CliError> {
         Utc::now(),
     )
     .map_err(|e| {
-        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(
-            "fix canon.yaml (`canon init-check` names the problem), then run the command again",
-        ))
+        crate::read_cause::config_error(e.to_string()).hint(atip::Hint::text(format!(
+            "fix {}{}, then run the command again",
+            crate::served::place("canon.yaml", "canon.yaml"),
+            crate::served::or(" (`canon init-check` names the problem)", "")
+        )))
     })
 }
 
@@ -906,7 +908,7 @@ fn execute(
             report.approver, report.reason
         ));
         if feature_present {
-            out.push_str("  note: scenario lines are still in `.feature`; you may delete them and run `canon inventory sync`\n");
+            out.push_str(&format!("  note: scenario lines are still in `.feature`; you may delete them{} and run `canon inventory sync`\n", crate::served::within(".canon/specs")));
         }
         if gitignored {
             out.push_str("  warning (SCENARIO_STATE_GITIGNORED): `.gitignore` ignores `.canon/ledger/kind=scenario_state/`; add `!.canon/ledger/kind=scenario_state/`\n");

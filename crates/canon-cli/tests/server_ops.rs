@@ -48,6 +48,7 @@ fn command(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
         .env_remove("CANON_TOKEN_NAME")
         .env_remove("CANON_CODE_COMMIT")
         .env_remove("CANON_RECORDS_REF")
+        .env_remove("CANON_SERVED")
         .envs(env.iter().copied())
         .current_dir(repo);
     command
@@ -647,4 +648,112 @@ fn server_ops_13_a_text_that_does_not_exist_is_refused() {
         "TEXT_NOT_FOUND",
     );
     refused(r, &["texts", "list", "--cursor", "zz"], "CURSOR_INVALID");
+}
+
+/// The texts of `answer` that tell the caller what to do: next steps, the steps of a report and hints.
+fn guidance(answer: &Value) -> Vec<String> {
+    let steps = [
+        &answer["meta"]["next"],
+        &answer["data"]["next"],
+        &answer["data"]["steps"],
+    ];
+    steps
+        .iter()
+        .filter_map(|list| list.as_array())
+        .flatten()
+        .flat_map(|step| ["command", "why", "reason", "arguments"].map(|key| &step[key]))
+        .chain([&answer["error"]["hint"]])
+        .filter(|said| !said.is_null())
+        .map(Value::to_string)
+        .collect()
+}
+
+/// A server's caller has no folder: along the loop of a change no next step or hint names a file of one to write.
+#[test]
+fn a_server_names_the_calls_that_write_a_text_and_never_its_file() {
+    let dir = repo();
+    let r = dir.path();
+    let env = [("CANON_TOKEN_NAME", "host-a"), ("CANON_SERVED", "1")];
+    let mut said = Vec::new();
+    let mut hear = |args: &[&str]| {
+        let (_, answer) = run_env(r, args, &env);
+        said.extend(guidance(&answer));
+        answer
+    };
+    let author = ["--actor", "a1", "--session", "a1"];
+    let id = ".canon~changes~add-search~brief.md";
+
+    hear(
+        &[
+            &[
+                "changes",
+                "create",
+                "--id",
+                "add-search",
+                "--subject",
+                "s",
+                "--title",
+                "Add search",
+            ][..],
+            &author,
+        ]
+        .concat(),
+    );
+    hear(&["status"]);
+    hear(&["briefs", "get", "add-search"]);
+    let refusal = hear(&["briefs", "check", "add-search"]);
+    assert_eq!(refusal["error"]["code"], "BRIEF_CHECK_FAILED", "{refusal}");
+
+    let read = hear(&["texts", "get", id]);
+    let text = brief("A visitor finds a product by its name.");
+    hear(&save(id, &text, &string(&read["data"]["sha256"]), "a1"));
+    hear(&["status"]);
+    hear(&["briefs", "get", "add-search"]);
+    let change = hear(&["changes", "get", "add-search"]);
+    let digest = format!(
+        "add-search={}",
+        string(&change["data"]["brief"]["approvalDigest"])
+    );
+    hear(&[
+        "briefs",
+        "approve",
+        "add-search",
+        "--approver",
+        "alice",
+        "--note",
+        "approved as read",
+        "--digest",
+        &digest,
+    ]);
+    hear(&["status"]);
+    hear(
+        &[
+            &[
+                "scenarios",
+                "create",
+                "--id",
+                "shop.search.01",
+                "--subject",
+                "s",
+                "--title",
+                "A product is found by its name",
+                "--case",
+                "happy",
+                "--flow",
+                "add-search.F1",
+            ][..],
+            &author,
+        ]
+        .concat(),
+    );
+    hear(&["status"]);
+    hear(&["gate", "check"]);
+
+    let files: Vec<&String> = said
+        .iter()
+        .filter(|text| text.contains(".canon/"))
+        .collect();
+    assert!(files.is_empty(), "{files:#?}");
+    let way = format!("canon texts put {id} --content");
+    assert!(said.iter().any(|text| text.contains(&way)), "{said:#?}");
 }

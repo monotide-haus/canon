@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -25,7 +25,9 @@ use canon_server::run::{
     Code as _, Folder, Found, Placed, Records as _, Repository, StoreError, Writer, RECORDS_REF,
 };
 use canon_server::store::{is_left_out, Store};
-use fixture::{canon, canon_command, files, finding, git, Fixture, CHANGE, REPOSITORY};
+use fixture::{
+    canon, canon_binary, canon_command, files, finding, git, Fixture, CHANGE, REPOSITORY,
+};
 use git_host::Host;
 use serde_json::{json, Value};
 
@@ -56,6 +58,16 @@ fn local(fixture: &Fixture, proves_absence: bool) -> Sources {
     )
 }
 
+static CANON: LazyLock<PathBuf> = LazyLock::new(canon_binary);
+
+/// An import of the default branch's tip.
+fn plain() -> Request<'static> {
+    Request {
+        canon: &CANON,
+        ..Request::default()
+    }
+}
+
 /// The fixture moved into a store of its own.
 struct Moved {
     fixture: Arc<Fixture>,
@@ -68,7 +80,7 @@ fn moved() -> Moved {
     let fixture = Fixture::new();
     let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
     let code = Code::new(Arc::clone(&store), local(&fixture, false));
-    let report = import(&store, &code, &widget(), &Request::default()).unwrap();
+    let report = import(&store, &code, &widget(), &plain()).unwrap();
     Moved {
         fixture: Arc::new(fixture),
         store,
@@ -135,6 +147,14 @@ impl Moved {
     }
 }
 
+/// canon's scenario index, which the import builds and no product commit has.
+const SCENARIO_INDEX: &str = ".canon/ledger/kind=scenario/";
+
+fn without_index(mut records: BTreeMap<String, Vec<u8>>) -> BTreeMap<String, Vec<u8>> {
+    records.retain(|path, _| !path.starts_with(SCENARIO_INDEX));
+    records
+}
+
 /// What a killed canon leaves: a half-written temporary file, a record it had written already, one it had removed.
 fn half_a_write(folder: &Path) {
     let findings = folder.join(".canon/ledger/kind=finding");
@@ -151,6 +171,7 @@ fn half_a_write(folder: &Path) {
         })
         .unwrap();
     fs::remove_file(record).unwrap();
+    fs::remove_dir_all(folder.join(SCENARIO_INDEX)).unwrap();
     fs::write(folder.join("canon.yaml"), "specs: [").unwrap();
 }
 
@@ -281,7 +302,7 @@ fn the_other_process() {
         "imports" => {
             let host = std::env::var("CANON_STORE_TEST_HOST").unwrap();
             let code = Code::new(Arc::clone(&store), sources(&host, false));
-            let done = import(&store, &code, &widget(), &Request::default());
+            let done = import(&store, &code, &widget(), &plain());
             unreachable!("{done:?}");
         }
         "fetches" => {
@@ -300,7 +321,7 @@ fn the_other_process() {
             );
             println!(
                 "import: {:?}",
-                import(&store, &code, &widget(), &Request::default()).map_err(|e| e.to_string())
+                import(&store, &code, &widget(), &plain()).map_err(|e| e.to_string())
             );
             for sha in var("CANON_STORE_TEST_COMMITS").split(',') {
                 println!("ensure: {:?}", code.ensure(&widget(), sha));
@@ -544,7 +565,7 @@ fn server_store_07_two_repositories_do_not_wait_for_each_other() {
             &twin.display().to_string(),
         ],
     );
-    import(&moved.store, &moved.code, &other, &Request::default()).unwrap();
+    import(&moved.store, &moved.code, &other, &plain()).unwrap();
     // each write waits until the other one runs too
     let (one, from_one) = mpsc::channel();
     let (two, from_two) = mpsc::channel();
@@ -918,7 +939,7 @@ fn server_store_12_import_export_and_restore_give_the_same_bytes() {
         "about 70 files: {}",
         records.len()
     );
-    assert_eq!(moved.records(), records);
+    assert_eq!(without_index(moved.records()), records);
     assert_eq!(moved.report["files"], records.len());
     assert_eq!(moved.report["revision"], 1);
     assert_eq!(moved.report["missingCommits"], json!([]));
@@ -980,12 +1001,12 @@ fn server_store_13_a_second_import_and_an_owner_not_in_the_settings_are_refused(
     backup::backup(&moved.store, &backups).unwrap();
     let records = moved.records();
 
-    let again = import(&moved.store, &moved.code, &widget(), &Request::default());
+    let again = import(&moved.store, &moved.code, &widget(), &plain());
     assert!(matches!(again, Err(StoreError::Exists)), "{again:?}");
     let restored = backup::restore(&moved.store, &widget(), &backups);
     assert!(matches!(restored, Err(StoreError::Exists)), "{restored:?}");
     let stranger = Repository::parse("other/widget").unwrap();
-    let refused = import(&moved.store, &moved.code, &stranger, &Request::default());
+    let refused = import(&moved.store, &moved.code, &stranger, &plain());
     assert!(
         matches!(refused, Err(StoreError::Invalid { .. })),
         "{refused:?}"
@@ -1015,7 +1036,7 @@ fn server_store_14_a_backup_never_replaces_one_whose_records_the_repository_does
     // the data is lost and the repository imported anew: what was written since the first import is in the old backup only
     let fresh = Arc::new(Store::open(&moved.fixture.scratch("fresh")).unwrap());
     let code = Code::new(Arc::clone(&fresh), local(&moved.fixture, false));
-    import(&fresh, &code, &widget(), &Request::default()).unwrap();
+    import(&fresh, &code, &widget(), &plain()).unwrap();
     backup::backup(&fresh, &backups).unwrap();
     let names = names();
     assert_eq!(names.len(), 2, "{names:?}");
@@ -1092,12 +1113,13 @@ fn server_store_15_an_import_from_the_old_git_host_names_the_branches_it_would_l
             &code,
             &widget(),
             &Request {
+                canon: &CANON,
                 commit: None,
                 records: Some(records),
             },
         )
     };
-    let from_product = import(&store, &code, &widget(), &Request::default()).unwrap_err();
+    let from_product = import(&store, &code, &widget(), &plain()).unwrap_err();
     assert!(
         from_product.to_string().contains("--records"),
         "{from_product}"
@@ -1162,7 +1184,7 @@ fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_thos
 
     let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
     let code = Code::new(Arc::clone(&store), local(&fixture, false));
-    let report = import(&store, &code, &widget(), &Request::default()).unwrap();
+    let report = import(&store, &code, &widget(), &plain()).unwrap();
     let missing = report["missingCommits"].as_array().unwrap();
     assert_eq!(missing.len(), 1, "{report}");
     assert_eq!(missing[0]["commit"], json!(lost));
@@ -1225,7 +1247,7 @@ fn server_store_20_an_import_brings_the_scale_and_the_schemas_the_workflows_name
 
     let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
     let code = Code::new(Arc::clone(&store), local(&fixture, false));
-    import(&store, &code, &widget(), &Request::default()).unwrap();
+    import(&store, &code, &widget(), &plain()).unwrap();
     let taken = files(&store.folder(&widget()).unwrap(), |_| true);
     for (path, text) in &outside {
         assert_eq!(taken[*path], text.as_bytes(), "{path}");
@@ -1271,9 +1293,110 @@ fn server_store_18_an_import_that_was_cut_off_can_run_again_and_holds_every_reco
     let store = Arc::new(Store::open(&dir.join("data")).unwrap());
     assert!(store.repositories().unwrap().is_empty());
     let code = Code::new(Arc::clone(&store), local(&fixture, false));
-    import(&store, &code, &widget(), &Request::default()).unwrap();
+    import(&store, &code, &widget(), &plain()).unwrap();
+    let taken = files(&store.folder(&widget()).unwrap(), |path| !is_left_out(path));
     assert_eq!(
-        files(&store.folder(&widget()).unwrap(), |_| true),
+        without_index(taken),
         committed(&fixture.work(), &fixture.main)
     );
+}
+
+/// Whether `evidence approval-payload`, which reads the scenario index and never builds it, answers in `store`.
+fn signs(store: &Store, fixture: &Fixture) {
+    let input = json!({
+        "scenario": "auth.sign-in.01", "rev": fixture.reviewed, "surfaceRef": ["effect:sign-in"], "approver": "sam",
+        "approvalAt": "2030-01-01T00:00:00Z", "fingerprint": format!("sha256:{}", "ab".repeat(32)),
+    });
+    store
+        .read(&widget(), &fixture.main, &mut |folder| {
+            let (code, answer) = run(
+                folder,
+                "evidence.approval-payload",
+                "orchestrator",
+                "lead",
+                &input,
+            );
+            assert_eq!(code, 0, "{answer}");
+        })
+        .unwrap();
+}
+
+#[test]
+fn server_store_21_an_imported_repository_needs_no_inventory_sync() {
+    let moved = moved();
+    let start = moved.gate().2;
+    assert_eq!(start, 1, "the index is in the commit of the import");
+    signs(&moved.store, &moved.fixture);
+
+    // after the rollback of a write that broke off
+    let revision = moved
+        .store
+        .write(
+            &widget(),
+            &moved.fixture.main,
+            &WRITER,
+            "findings.create",
+            &[],
+            &mut |folder| {
+                half_a_write(folder.path);
+                false
+            },
+        )
+        .unwrap();
+    assert_eq!(revision, start);
+    signs(&moved.store, &moved.fixture);
+
+    // on a server that has it from a backup
+    let backups = moved.fixture.scratch("backups");
+    backup::backup(&moved.store, &backups).unwrap();
+    let other = Store::open(&moved.fixture.scratch("after")).unwrap();
+    backup::restore(&other, &widget(), &backups).unwrap();
+    signs(&other, &moved.fixture);
+}
+
+#[test]
+fn server_store_22_an_import_whose_scenarios_cannot_be_indexed_says_why_and_leaves_nothing() {
+    let fixture = Fixture::new();
+    let work = fixture.work();
+    let feature = files(&work, |path| path.ends_with(".feature"))
+        .into_keys()
+        .next()
+        .unwrap();
+    let text = fs::read_to_string(work.join(&feature)).unwrap();
+    fs::write(
+        work.join(&feature),
+        format!("{text}\n  Scenario: written by hand\n    Given a page\n"),
+    )
+    .unwrap();
+    git(&work, &["commit", "-q", "-a", "-m", "a scenario by hand"]);
+    let to = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &to, "main"]);
+
+    let data = fixture.scratch("data");
+    let store = Arc::new(Store::open(&data).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let refused = import(&store, &code, &widget(), &plain()).unwrap_err();
+    assert!(matches!(refused, StoreError::Invalid { .. }), "{refused:?}");
+    let refused = refused.to_string();
+    assert!(
+        refused.contains("written by hand") && !refused.contains(&data.display().to_string()),
+        "{refused}"
+    );
+    let no_canon = Request {
+        canon: Path::new("/nowhere/canon"),
+        commit: Some(&fixture.main),
+        records: None,
+    };
+    let broken = import(&store, &code, &widget(), &no_canon).unwrap_err();
+    assert!(matches!(broken, StoreError::Unavailable(_)), "{broken:?}");
+    assert!(store.repositories().unwrap().is_empty());
+    assert_eq!(fs::read_dir(data.join("new")).unwrap().count(), 0);
+
+    // the commit before it is taken as if nothing had been
+    let good = Request {
+        commit: Some(&fixture.main),
+        ..plain()
+    };
+    import(&store, &code, &widget(), &good).unwrap();
+    signs(&store, &fixture);
 }

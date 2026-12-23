@@ -584,8 +584,9 @@ impl HeldStore {
 /// The line a write command prints after [`store_files`].
 pub fn stored_line(command: &str, bound: usize, stored: usize) -> String {
     format!(
-        "{command}: artifact store holds {bound} bound file(s) under {}/ ({stored} newly stored) — commit them with the ledger",
-        canon_model::paths::ARTIFACTS_SHA256_DIR
+        "{command}: artifact store holds {bound} bound file(s) under {}/ ({stored} newly stored){}",
+        canon_model::paths::ARTIFACTS_SHA256_DIR,
+        crate::served::or(" — commit them with the ledger", "")
     )
 }
 

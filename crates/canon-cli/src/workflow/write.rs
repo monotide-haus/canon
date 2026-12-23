@@ -60,7 +60,7 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
         Err(error) => return error.emit(CMD, json),
     };
     if !defs.configured {
-        return super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", "workflows are not configured: canon.yaml names no `workflows.root`, so there is nothing to lock").hint(atip::Hint::text("add `workflows: { root: <dir> }` to canon.yaml and write the definitions there")).emit(CMD, json);
+        return super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", "workflows are not configured: canon.yaml names no `workflows.root`, so there is nothing to lock").hint(atip::Hint::text(format!("add `workflows: {{ root: <dir> }}` to {} and write the definitions there", crate::served::place("canon.yaml", "canon.yaml")))).emit(CMD, json);
     }
     if !defs.problems.is_empty() {
         for problem in &defs.problems {
@@ -73,7 +73,7 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
     let report = check_report(&defs);
     if let Some(changed) = report.versions.iter().find(|v| v.lock == "changed") {
         return super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{} (`{}`) has digest {}, but {LOCK_FILE} locked it at {}: a lock line is never rewritten", changed.file, changed.workflow, changed.digest, changed.locked_digest.as_deref().unwrap_or_default()))
-            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file (a new rule in a new schema file it names)", changed.file, changed.file)))
+            .hint(atip::Hint::text(format!("restore {} and put the change in a new version file (a new rule in a new schema file it names)", super::define::restore(&changed.file))))
             .emit(CMD, json);
     }
     let locked = match defs.lock_appended() {
@@ -598,7 +598,7 @@ fn write_event(
                 )
                 .field("/trigger")
                 .hint(atip::Hint::text(
-                    "complete every workflow listed in the trigger's `require_workflows`, or configure `waive_roles` in canon.yaml",
+                    format!("complete every workflow listed in the trigger's `require_workflows`, or configure `waive_roles` in {}", crate::served::place("canon.yaml", "canon.yaml")),
                 )));
             }
             if !trigger
@@ -1035,9 +1035,10 @@ fn check_judgement(
             "the repository has no scale file: canon.yaml names no `workflows.scale`",
         )
         .field("/level")
-        .hint(atip::Hint::text(
-            "add `workflows.scale: <file>` (format scale/1) to canon.yaml, lock it, then judge",
-        )));
+        .hint(atip::Hint::text(format!(
+            "add `workflows.scale: <file>` (format scale/1) to {}, lock it, then judge",
+            crate::served::place("canon.yaml", "canon.yaml")
+        ))));
     };
     let levels: Vec<&str> = scale.levels.iter().map(|l| l.id.as_str()).collect();
     let Some(index) = levels.iter().position(|l| *l == judge.level) else {

@@ -795,7 +795,20 @@ pub fn run(repo: &Path, json: bool, fields: Option<&str>) -> u8 {
     // A ledger that could not be read gave the report nothing to count (D3): `unverifiable`, never a silent pass.
     let coverage = status_coverage(&repo, &report);
     let unverifiable = coverage.examined_nothing();
-    let error = unverifiable.then(|| crate::coverage::unverifiable_error("canon status", "nothing: canon.yaml or the ledger could not be read", "fix what `warnings` names (`canon init-check` reports what is wrong in canon.yaml), then run `canon status` again"));
+    let error = unverifiable.then(|| {
+        crate::coverage::unverifiable_error(
+            "canon status",
+            "nothing: canon.yaml or the ledger could not be read",
+            format!(
+                "fix what `warnings` names{}, then run `canon status` again",
+                if crate::served::served() {
+                    crate::served::within("canon.yaml")
+                } else {
+                    " (`canon init-check` reports what is wrong in canon.yaml)".into()
+                }
+            ),
+        )
+    });
     if json {
         let after = crate::next::After::of_status(&report);
         let mut meta = crate::json_out::warnings_meta(&report.coded_warnings);
@@ -954,8 +967,11 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 format!("cannot read this repo's ledger: {e}"),
             ));
             next.push(NextStep {
-                command: "canon init-check".into(),
-                why: "canon.yaml must load before anything can be counted".into(),
+                command: crate::served::or("canon init-check", "canon texts get canon.yaml").into(),
+                why: format!(
+                    "{} must load before anything can be counted",
+                    crate::served::place("canon.yaml", "canon.yaml")
+                ),
                 actor: StepActor::Agent,
                 role: Some(Role::Orchestrator),
             });
@@ -1144,7 +1160,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 role: Some(Role::Orchestrator),
                 command: "canon inventory sync".into(),
                 why: format!(
-                    "the .feature files under spec root(s) {ids} changed, but the automatic refresh could not index them ({violations} format violation(s), {errors} sync error(s)); this names each format violation or duplicate id to fix"
+                    "the .feature files under spec root(s) {ids} changed, but the automatic refresh could not index them ({violations} format violation(s), {errors} sync error(s)); this names each format violation or duplicate id to fix{}", crate::served::within(".canon/specs")
                 ),
             });
         }
@@ -1175,7 +1191,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 actor: StepActor::Agent,
                 role: Some(Role::Orchestrator),
                 command: "canon gate check".into(),
-                why: format!("fix `spec_coverage` in .canon/policy.yaml ({detail}); the gate refuses until it parses, so no subject is suggested to move on"),
+                why: format!("fix `spec_coverage` in {} ({detail}); the gate refuses until it parses, so no subject is suggested to move on", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
             });
             true
         }
@@ -1225,7 +1241,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         ));
         next.push(NextStep {
             command: "canon inventory sync".into(),
-            why: "the .feature files hold scenarios but the index holds none, so the automatic refresh could not index them; this names each format violation or duplicate id to fix".into(),
+            why: format!("the .feature files hold scenarios but the index holds none, so the automatic refresh could not index them; this names each format violation or duplicate id to fix{}", crate::served::within(".canon/specs")),
             actor: StepActor::Agent,
             role: Some(Role::Orchestrator),
         });
@@ -1237,7 +1253,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 actor: StepActor::Agent,
                 role: Some(Role::Implementer),
                 command: format!("canon features create --id <area>.<surface> --title \"<feature>\" --actor <unit> --session <session>{}", project_flag(&roots, None)),
-                why: "no .feature file holds a scenario yet; write the features, then each subject's scenarios with `canon scenarios create --id … --subject <id>`".into(),
+                why: format!("no .feature file holds a scenario yet; write the features{}, then each subject's scenarios with `canon scenarios create --id … --subject <id>`", crate::served::or("", " with `canon features create`")),
             });
         }
         let mut by_priority: Vec<&(&Subject, SubjectSummary)> = summaries
@@ -1276,9 +1292,10 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             role: Some(Role::Orchestrator),
             command: "canon status".into(),
             why: format!(
-                "{} scenario(s) carry no @subject tag (first: {}); add `@subject:<id>` above each in its .feature file, then check again: status re-indexes the edited files itself",
+                "{} scenario(s) carry no @subject tag (first: {}); add `@subject:<id>` above each in its .feature file{}, then check again: status re-indexes the edited files itself",
                 unowned.len(),
-                first.scenario_id.as_str()
+                first.scenario_id.as_str(),
+                crate::served::within(".canon/specs")
             ),
         });
     }
@@ -1409,6 +1426,7 @@ fn finish(
     audits: Option<AuditSummary>,
     mut next: Vec<NextStep>,
 ) -> StatusReport {
+    next.retain(|step| crate::served::runs(&step.command));
     let all_next = next.clone();
     let next_omitted = next.len().saturating_sub(NEXT_LIMIT);
     next.truncate(NEXT_LIMIT);
@@ -2110,7 +2128,7 @@ fn polish_step(id: &str, brief: &BriefStatus, draft: bool) -> Option<NextStep> {
     Some(NextStep {
         actor: StepActor::Agent,
         role: Some(Role::Planner),
-        command: format!("polish the brief in {} (`canon skills get brief-polish`), then run `canon briefs check {change}`", brief.report_in()),
+        command: format!("polish the brief in {} (`canon skills get brief-polish`), then run `canon briefs check {change}`", crate::served::place(brief.report_in(), brief.report_in())),
         why: format!("{id}: {} advisory finding(s) remain in `{change}` ({top}); the check is clean of blockers, so the human can answer now, but a polished brief is easier to read; advisories never refuse an approval{draft}", counts.advisories),
     })
 }
@@ -2227,7 +2245,7 @@ fn subject_steps(
             actor: StepActor::Agent,
             role: Some(Role::Planner),
             command: format!("canon briefs check {change}"),
-            why: format!("{id}: `{draft}` is a pending draft with {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it; {id} is not blocked meanwhile", counts.blockers, brief.report_in()),
+            why: format!("{id}: `{draft}` is a pending draft with {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it; {id} is not blocked meanwhile", counts.blockers, crate::served::place(brief.report_in(), brief.report_in())),
         });
         } else {
             // Advisories never block the human's answer: the planner's
@@ -2241,7 +2259,7 @@ fn subject_steps(
             next.push(NextStep {
                 actor: StepActor::Human,
                 role: None,
-                command: format!("show the pending draft's brief in {} to the human and ask; {id} is not blocked meanwhile", brief.report_in()),
+                command: format!("show the pending draft's brief in {} to the human and ask; {id} is not blocked meanwhile", crate::served::place(brief.report_in(), brief.report_in())),
                 why: format!(
                     "{id}: `{draft}` is a pending draft ({}) and not yet part of the subject's scope: reopen, evidence and ship do not read it until the human approves it or a scenario is tagged `@flow:{draft}.*`, and then the subject cannot ship until the human answers; {}",
                     brief.unanswered(),
@@ -2276,7 +2294,7 @@ fn subject_steps(
                     actor: StepActor::Agent,
                     role: Some(Role::Planner),
                     command: format!("canon briefs check {change}"),
-                    why: format!("{id}: {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it", counts.blockers, brief.report_in()),
+                    why: format!("{id}: {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it", counts.blockers, crate::served::place(brief.report_in(), brief.report_in())),
                 });
             }
             return;
@@ -2291,7 +2309,7 @@ fn subject_steps(
         }
         let places = waiting
             .iter()
-            .map(|brief| brief.report_in().to_string())
+            .map(|brief| crate::served::place(brief.report_in(), brief.report_in()).into_owned())
             .collect::<Vec<_>>()
             .join(", ");
         let named = waiting
@@ -2690,7 +2708,8 @@ pub fn render(report: &StatusReport) -> String {
     if let Some(level) = report.policy.level {
         match crate::policy_level::raise_hint(level) {
             Some(hint) => {
-                let _ = writeln!(out, "  level: {level} — {hint}");
+                let how = crate::served::within(canon_model::paths::POLICY_FILE);
+                let _ = writeln!(out, "  level: {level} — {hint}{how}");
             }
             None => {
                 let _ = writeln!(out, "  level: {level}");

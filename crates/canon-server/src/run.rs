@@ -1180,6 +1180,7 @@ impl Operations {
             .current_dir(folder.path)
             .env("CANON_CODE_COMMIT", folder.commit)
             .env("CANON_RECORDS_REF", RECORDS_REF)
+            .env("CANON_SERVED", "1")
             .stdin(Stdio::piped());
         if call.output == Output::Json {
             command.arg("--json");

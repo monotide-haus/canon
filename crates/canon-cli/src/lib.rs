@@ -136,6 +136,7 @@ mod schema_codes;
 mod schema_examples;
 pub mod search;
 pub mod selftest;
+mod served;
 pub mod set_aside;
 pub mod shell;
 pub mod short;

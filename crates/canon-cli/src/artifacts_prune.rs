@@ -697,7 +697,7 @@ pub fn run_prune(
         keep.bytes,
         canon_model::paths::ARTIFACTS_SHA256_DIR
     );
-    if done.blobs > 0 {
+    if done.blobs > 0 && !crate::served::served() {
         crate::say!(json, "commit the removal of {} blob(s) from {}/ with the ledger; they stay in git history until the repo owner shrinks it", done.blobs, canon_model::paths::ARTIFACTS_SHA256_DIR);
     }
     if done_temps.files > 0 {

@@ -205,7 +205,11 @@ fn imported(fixture: Fixture, main: String) -> Moved {
     };
     let sources: Sources = BTreeMap::from([("acme".to_string(), source)]);
     let code = Arc::new(Code::new(Arc::clone(&store), sources));
-    import(&store, &code, &widget(), &Request::default()).expect("import the fixture");
+    let request = Request {
+        canon: &canon_binary(),
+        ..Request::default()
+    };
+    import(&store, &code, &widget(), &request).expect("import the fixture");
     Moved {
         fixture,
         store,
@@ -510,6 +514,7 @@ fn canon_in(
         .env("CANON_CODE_COMMIT", commit)
         .env("CANON_RECORDS_REF", RECORDS_REF)
         .env("CANON_TOKEN_NAME", "agent")
+        .env("CANON_SERVED", "1")
         .env("CANON_ROLE", caller.role.expect("a role"))
         .env("CANON_ACTOR", caller.actor.expect("an actor"))
         .env(
@@ -1280,13 +1285,17 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     let accept = json!({
         "scenarios": [scenario], "reason": "a gap", "tracking": "issue:1", "actor": "lead",
     });
-    // complete calls, refused as `ACTOR_DENIED`: by the server before canon runs when they carry a person's name,
-    // signature or approval, else by canon at its identity check
+    // complete calls, refused as `ACTOR_DENIED`: by the server before canon runs when they carry a person's name that
+    // nobody relayed, a signature or an approval, else by canon at its identity check
     let answers: Vec<(String, Value)> = vec![
         (settle_route.clone(), settle.clone()),
         (retire_route.clone(), retire.clone()),
         (settle_route, with(settle, "approver", json!("sam"))),
         (retire_route, with(retire, "approver", json!("sam"))),
+        (
+            "divergences/accept".into(),
+            with(accept.clone(), "approver", json!("sam")),
+        ),
         (
             "briefs/approve".into(),
             json!({"changes": [SECOND], "approver": "sam", "note": "yes", "digest": [digest]}),
@@ -1334,12 +1343,6 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     // calls canon or the schema of the operation refuses by itself, each for its own reason; none records anything
     let unnamed: Vec<(String, Value, u16, &str)> = vec![
         (
-            "divergences/accept".into(),
-            with(accept.clone(), "approver", json!("sam")),
-            422,
-            "INPUT_INVALID",
-        ),
-        (
             "briefs/approve".into(),
             json!({"changes": [SECOND]}),
             422,
@@ -1362,6 +1365,9 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
             (403, "ACTOR_DENIED".to_string()),
             "{route} {input}"
         );
+        // the refusal says what to do instead
+        let hint = answered.json()["error"]["hint"].to_string();
+        assert!(hint.contains("--relayed-via"), "{route} {input}: {hint}");
         assert_eq!(moved.state(), kept, "{route} {input} wrote something");
     }
     for (route, input, status, code) in &unnamed {
@@ -1587,6 +1593,7 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
         "CANON_CODE_COMMIT",
         "CANON_RECORDS_REF",
         "CANON_TOKEN_NAME",
+        "CANON_SERVED",
     ];
     for name in named.keys() {
         assert!(allowed.contains(name), "{name} reached canon");
@@ -1596,6 +1603,7 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
     assert_eq!(named["CANON_ACTOR"], "plan");
     assert_eq!(named["CANON_CODE_COMMIT"], moved.main);
     assert_eq!(named["CANON_RECORDS_REF"], RECORDS_REF);
+    assert_eq!(named["CANON_SERVED"], "1");
     assert!(!environment.contains("agent-secret"));
 }
 
@@ -1821,7 +1829,6 @@ const NOT_ON_A_SERVER: &[(&str, &str)] = &[
     ("migrate-revert", "changes the layout of a folder"),
     ("prompts.", "bundles files of the caller's machine"),
     ("regime-show", "describes the caller's harness"),
-    ("remote.", "belongs to the removed remote mode"),
     ("report.", "writes a report file into a checkout"),
     ("runs.", "records the runs of the caller's harness"),
     ("schema", "describes the binary of the caller's machine"),
@@ -1846,7 +1853,7 @@ const NOT_ON_A_SERVER: &[(&str, &str)] = &[
 const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
     (
         "briefs.approve",
-        "a brief of `add-search`, which the example names before it exists; .01 approves one",
+        "the digest of the brief the person was shown, which its example of a relayed approval does not name; .01 approves",
     ),
     (
         "briefs.check",
@@ -1894,6 +1901,7 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
 const WRITES: &[&str] = &[
     "files.put",
     "briefs.approve",
+    "inventory.sync",
     "changes.create",
     "briefs.attribute",
     "subjects.move",
@@ -1931,7 +1939,6 @@ const WRITES: &[&str] = &[
     "artifacts.store",
     "artifacts.prune",
     "gate.promote",
-    "inventory.sync",
     "ledger.compact",
     "purge",
     "scenarios.supersede",

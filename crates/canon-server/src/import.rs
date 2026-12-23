@@ -4,6 +4,8 @@
 //! top of that product commit, and the commits the records name are fetched and pinned with it. git carries the files as the
 //! objects they are, and each one on the disk is hashed again before the repository is there. With [`OldHost`] the records
 //! come from the records repository of canon 0.51 to 0.62 instead, and only the settings from the product commit.
+//! canon's scenario index is in no product commit, so canon builds it before the first commit is made: every command works
+//! at once, and a rollback or a backup brings the index back with the records.
 //!
 //! **Out** ([`export`]): the last commit's files as a plain folder for local mode, with the progress database.
 //!
@@ -11,17 +13,21 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use canon_model::paths;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::code::{self, Code, CredentialFiles, Credentials as _, Failed, Remote, FIRST_FETCH};
 use crate::git::Git;
-use crate::run::{Repository, StoreError, Writer};
+use crate::run::{
+    Acting, Caller, Code as Commits, Folder, Found, Invocation, Kind, Operations, Output, Placed,
+    Records, Repositories, Repository, StoreError, Writer,
+};
 use crate::store::{
-    at, commit_tree, differing, entries, history, init, inside, is_left_out, record_places,
-    records_tip, revision, settle, unavailable, Entry, Note, Store, CANON_YAML,
+    at, commit_tree, differing, entries, folder_tree, history, init, inside, is_left_out,
+    record_places, records_tip, revision, unavailable, Entry, Note, Store, CANON_YAML,
 };
 
 /// The file at the top of an old records repository, and the only layout there is.
@@ -37,13 +43,28 @@ const SERVER_ONLY: [&str; 3] = [
     paths::SCENARIO_ARCHIVE_GITIGNORE,
 ];
 
+/// The name the server's own work is recorded under.
+const SERVER: &str = "canon-server";
+
 /// Where the records come from.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Request<'a> {
+    /// The canon binary, which builds the scenario index; `canon` on PATH by default, as in the settings.
+    pub canon: &'a Path,
     /// The product commit, a full sha; the tip of the default branch when absent.
     pub commit: Option<&'a str>,
     /// The old records repository, when the records are not in the product commit.
     pub records: Option<OldHost<'a>>,
+}
+
+impl Default for Request<'_> {
+    fn default() -> Self {
+        Request {
+            canon: Path::new("canon"),
+            commit: None,
+            records: None,
+        }
+    }
 }
 
 /// A records repository of canon 0.51 to 0.62.
@@ -73,8 +94,9 @@ struct Taken {
 ///
 /// # Errors
 /// [`StoreError::Exists`] when the store has the repository; [`StoreError::Invalid`] when the owner is not served, the
-/// commit holds no records, or branches of the old host would be left behind; [`StoreError::Unavailable`] when a host gives
-/// no answer or a file does not have the hash it had. The store then has nothing of it.
+/// commit holds no records, branches of the old host would be left behind, or canon refuses to index the scenarios;
+/// [`StoreError::Unavailable`] when a host gives no answer, canon does not run, or a file does not have the hash it had. The
+/// store then has nothing of it.
 pub fn import(
     store: &Store,
     code: &Code,
@@ -109,9 +131,11 @@ pub fn import(
             .into_iter()
             .partition(|file| !is_left_out(&file.path));
         check(&files)?;
-        save(folder, &commit, &files, &taken.left)?;
+        check_out(folder, &files)?;
         no_pointers(folder, &files)?;
         let (commits, missing) = bring_named(folder, &remote, &files)?;
+        index_scenarios(repository, request.canon, folder, &commit)?;
+        save(folder, &commit, &taken.left)?;
         Ok(json!({
             "repository": repository.to_string(),
             "commit": commit,
@@ -434,8 +458,8 @@ fn check(files: &[Entry]) -> Result<(), StoreError> {
     }
 }
 
-/// Make `files` the first commit of the history, write them to the disk and compare every hash.
-fn save(folder: &Path, commit: &str, files: &[Entry], left: &[String]) -> Result<(), StoreError> {
+/// Write `files` to the disk and compare every hash.
+fn check_out(folder: &Path, files: &[Entry]) -> Result<(), StoreError> {
     let mut index = String::new();
     for file in files {
         index.push_str(&format!("{} {}\t{}\0", file.mode, file.blob, file.path));
@@ -444,6 +468,124 @@ fn save(folder: &Path, commit: &str, files: &[Entry], left: &[String]) -> Result
         .stdin(index)
         .run()?;
     let tree = history(folder, &["write-tree"]).text()?;
+    history(folder, &["read-tree", "--reset", "-u", &tree]).run()?;
+    unchanged(folder, folder, files)
+}
+
+/// The folder of a repository that is not in the store yet, for the one run of canon it needs before.
+struct Unfinished {
+    folder: PathBuf,
+    commit: String,
+}
+
+impl Records for Unfinished {
+    fn repositories(&self) -> Result<Vec<Repository>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    fn read(
+        &self,
+        _repository: &Repository,
+        commit: &str,
+        run: &mut dyn FnMut(&Folder<'_>),
+    ) -> Result<u64, StoreError> {
+        run(&Folder {
+            path: &self.folder,
+            commit,
+        });
+        Ok(0)
+    }
+
+    /// Nothing is taken back: a failure removes the whole folder.
+    fn write(
+        &self,
+        _repository: &Repository,
+        commit: &str,
+        _writer: &Writer<'_>,
+        _operation: &str,
+        _files: &[Placed],
+        run: &mut dyn FnMut(&Folder<'_>) -> bool,
+    ) -> Result<u64, StoreError> {
+        run(&Folder {
+            path: &self.folder,
+            commit,
+        });
+        Ok(0)
+    }
+}
+
+impl Commits for Unfinished {
+    fn ensure(&self, _repository: &Repository, _sha: &str) -> Result<Found, StoreError> {
+        Ok(Found::Found)
+    }
+
+    fn tip(&self, _repository: &Repository) -> Result<Option<String>, StoreError> {
+        Ok(Some(self.commit.clone()))
+    }
+}
+
+/// Build the scenario index with `canon inventory sync`, run as every operation of the server is.
+fn index_scenarios(
+    repository: &Repository,
+    canon: &Path,
+    folder: &Path,
+    commit: &str,
+) -> Result<(), StoreError> {
+    let unfinished = Arc::new(Unfinished {
+        folder: folder.to_path_buf(),
+        commit: commit.to_string(),
+    });
+    let operations = Operations::new(
+        Arc::<Unfinished>::clone(&unfinished),
+        unfinished,
+        canon.to_path_buf(),
+        crate::VERSION,
+    );
+    let server = Caller {
+        kind: Kind::Agent,
+        name: SERVER.to_string(),
+        repositories: Repositories::All,
+        may_approve: false,
+        may_write: true,
+    };
+    let answer = operations
+        .call(Invocation {
+            repository,
+            operation: "inventory.sync",
+            input: Map::new(),
+            commit: None,
+            caller: &server,
+            acting: Acting::Agent {
+                actor: Some(SERVER),
+                session: None,
+                role: Some("orchestrator"),
+            },
+            key: None,
+            files: Vec::new(),
+            output: Output::Text,
+        })
+        .map_err(|refusal| {
+            unavailable(format!(
+                "the scenario index cannot be built: {}",
+                refusal.message()
+            ))
+        })?;
+    if answer.run.exit == 0 {
+        Ok(())
+    } else {
+        Err(invalid(
+            "commit",
+            format!(
+                "`canon inventory sync` cannot index its scenarios: {}",
+                answer.run.stderr.trim()
+            ),
+        ))
+    }
+}
+
+/// Make the folder as it is the first commit of the history.
+fn save(folder: &Path, commit: &str, left: &[String]) -> Result<(), StoreError> {
+    let tree = folder_tree(folder)?;
     let mut trailers = vec![("Canon-Operation", "import"), ("Canon-Code", commit)];
     trailers.extend(
         left.iter()
@@ -452,15 +594,13 @@ fn save(folder: &Path, commit: &str, files: &[Entry], left: &[String]) -> Result
     let note = Note {
         subject: "import",
         writer: Writer {
-            token: "canon-server",
+            token: SERVER,
             actor: "",
             session: "",
         },
         trailers: &trailers,
     };
-    commit_tree(folder, &tree, commit, 1, &note)?;
-    settle(folder)?;
-    unchanged(folder, folder, files)
+    commit_tree(folder, &tree, commit, 1, &note)
 }
 
 /// Refuse when a file of `files` below `dir` does not have its hash.

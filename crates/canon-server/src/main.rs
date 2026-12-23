@@ -12,25 +12,19 @@ use canon_server::github::{self, App};
 use canon_server::http::Front;
 use canon_server::identity::{self, Identities};
 use canon_server::import::{self, OldHost};
-use canon_server::run::{
-    check_canon, Acting, Caller, Invocation, Kind, Operations, Output, Repositories, Repository,
-    Web, RUN_TIMEOUT,
-};
+use canon_server::run::{check_canon, Operations, Repository, Web, RUN_TIMEOUT};
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
 use canon_server::web::Pages;
 use canon_server::webhook::Webhook;
 use canon_server::{backup, VERSION};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 const USAGE: &str = "usage: canon-server <command> --config <file>, the command one of: serve [--listen <host:port>]; \
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
 restore --repository <owner/name> --from <dir>; tokens <create|list|revoke> [--name <host>] \
 [--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
-
-/// The name the server's own calls are recorded under.
-const SERVER: &str = "canon-server";
 
 struct Args {
     command: String,
@@ -194,42 +188,6 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
     Err("the server stopped taking requests".to_string())
 }
 
-/// The scenario index of an imported repository is made once, so that no later read makes it and counts as a write.
-fn sync_inventory(operations: &Operations, repository: &Repository) -> Result<(), String> {
-    let server = Caller {
-        kind: Kind::Agent,
-        name: SERVER.to_string(),
-        repositories: Repositories::All,
-        may_approve: false,
-        may_write: true,
-    };
-    let answer = operations
-        .call(Invocation {
-            repository,
-            operation: "inventory.sync",
-            input: Map::new(),
-            commit: None,
-            caller: &server,
-            acting: Acting::Agent {
-                actor: Some(SERVER),
-                session: None,
-                role: Some("orchestrator"),
-            },
-            key: None,
-            files: Vec::new(),
-            output: Output::Json,
-        })
-        .map_err(|refusal| refusal.message().to_string())?;
-    if answer.run.exit == 0 {
-        Ok(())
-    } else {
-        Err(format!(
-            "imported, but `inventory sync` failed: {}",
-            answer.run.stdout
-        ))
-    }
-}
-
 fn run() -> Result<Value, String> {
     let args = Args::parse()?;
     if matches!(args.command.as_str(), "--version" | "version") {
@@ -273,6 +231,7 @@ fn run() -> Result<Value, String> {
                 }
             };
             let request = import::Request {
+                canon: &config.canon,
                 commit: args.get("commit"),
                 records: args.get("records").map(|url| OldHost {
                     url,
@@ -280,10 +239,8 @@ fn run() -> Result<Value, String> {
                     leave: &leave,
                 }),
             };
-            let report = import::import(&parts.store, &parts.code, &repository, &request)
-                .map_err(|problem| problem.to_string())?;
-            sync_inventory(&parts.operations, &repository)?;
-            Ok(report)
+            import::import(&parts.store, &parts.code, &repository, &request)
+                .map_err(|problem| problem.to_string())
         }
         "export" => {
             let repository = args.repository()?;

@@ -85,7 +85,7 @@ fn run_plugin_sync(
                     crate::inventory::InventoryError::Store(_) | crate::inventory::InventoryError::Stopped { .. } | crate::inventory::InventoryError::Locked(_) | crate::inventory::InventoryError::Unavailable(_),
                 ) => unreachable!("`plugins sync` takes no scenario-index lock and writes no index: {err}"),
                 crate::plugin_sync::PluginSyncError::Unavailable(error) => error.clone(),
-                crate::plugin_sync::PluginSyncError::Inventory(crate::inventory::InventoryError::Config(_)) => crate::cli_error::refused("CONFIG_INVALID", err.to_string()).reason("SPECS").hint(atip::Hint::text("fix the `specs:` section of canon.yaml, then run `canon plugins sync` again")),
+                crate::plugin_sync::PluginSyncError::Inventory(crate::inventory::InventoryError::Config(_)) => crate::cli_error::refused("CONFIG_INVALID", err.to_string()).reason("SPECS").hint(atip::Hint::text(format!("fix the `specs:` section of {}, then run `canon plugins sync` again", crate::served::place("canon.yaml", "canon.yaml")))),
                 crate::plugin_sync::PluginSyncError::Inventory(crate::inventory::InventoryError::Storage(open)) => crate::read_cause::store_cli_error(open),
                 crate::plugin_sync::PluginSyncError::UnknownSource(_) | crate::plugin_sync::PluginSyncError::UnresolvedPlugin(_) | crate::plugin_sync::PluginSyncError::NoOverlay(_) => crate::cli_error::refused("PLUGIN_REQUIRED", err.to_string()).hint(atip::Hint::text("check that the plugin is installed under `.canon/plugins/` and declares an overlay, then run `canon plugins sync` again")),
             };

@@ -1,0 +1,112 @@
+//! What a message says differently when a canon server runs the call. Its caller has no folder: a text that tells them to
+//! write a file there names the calls that do it instead, and no next step proposes a command that needs a folder. In a
+//! folder every function here gives back what the message said before.
+
+use std::borrow::Cow;
+
+use canon_model::paths;
+
+/// The command lines that work on a folder of one's own.
+const NEEDS_A_FOLDER: [&str; 11] = [
+    "canon context-packs",
+    "canon dashboard",
+    "canon dispatch",
+    "canon export",
+    "canon gate install-hooks",
+    "canon ingest-plans",
+    "canon ingest-records",
+    "canon init",
+    "canon init-check",
+    "canon migrate",
+    "canon runs",
+];
+
+/// Whether a canon server runs this call: it says so on every call, a person's and its own included. The token's name
+/// (`CANON_TOKEN_NAME`) does not: it says who writes, and only an agent has one.
+pub(crate) fn served() -> bool {
+    std::env::var_os("CANON_SERVED").is_some()
+}
+
+/// `local` in a folder, `remote` on a server.
+pub(crate) fn or<'a>(local: &'a str, remote: &'a str) -> &'a str {
+    if served() {
+        remote
+    } else {
+        local
+    }
+}
+
+/// Whether the caller can run `command` where they are.
+pub(crate) fn runs(command: &str) -> bool {
+    !served()
+        || !NEEDS_A_FOLDER.iter().any(|words| {
+            command
+                .strip_prefix(words)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        })
+}
+
+/// How a message names what it tells someone to change at `path`: `local`, as it reads in a folder; on a server, the
+/// calls that change it.
+pub(crate) fn place<'a>(local: &'a str, path: &str) -> Cow<'a, str> {
+    if served() {
+        Cow::Owned(how_to_edit(path))
+    } else {
+        Cow::Borrowed(local)
+    }
+}
+
+/// `text`, which says where a human approves a brief: on a server that is its web page, not a dashboard of one's own.
+pub(crate) fn approval_page(text: String) -> String {
+    if served() {
+        text.replace("on `canon dashboard`", "on the server's web page")
+    } else {
+        text
+    }
+}
+
+/// ` in <what to change>`, for a sentence that names no file in a folder; empty there.
+pub(crate) fn within(path: &str) -> Cow<'static, str> {
+    if served() {
+        Cow::Owned(format!(" in {}", how_to_edit(path)))
+    } else {
+        Cow::Borrowed("")
+    }
+}
+
+/// [`within`] the brief of `change`.
+pub(crate) fn in_brief(change: &str) -> Cow<'static, str> {
+    if served() {
+        within(&format!("{}/{change}/brief.md", paths::CHANGES_DIR))
+    } else {
+        Cow::Borrowed("")
+    }
+}
+
+/// How a caller of a server changes `path`: a text is read and saved whole, a file beside a brief is put, and anything
+/// else under `.canon/` is the server's own. A directory stands for one of the texts in it.
+fn how_to_edit(path: &str) -> String {
+    let beside = path
+        .strip_prefix(paths::CHANGES_DIR)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .and_then(|rest| rest.split_once('/'))
+        .filter(|(_, name)| *name != "brief.md");
+    let kept = beside.is_some_and(|(_, name)| crate::files::OWN.contains(&name))
+        || [".canon/ledger", ".canon/index", ".canon/artifacts"]
+            .iter()
+            .any(|dir| path.starts_with(dir));
+    if kept {
+        return "a record the server keeps (whoever runs the server repairs it)".to_string();
+    }
+    if let Some((change, name)) = beside {
+        let id = crate::texts::id_of(name).unwrap_or_else(|_| "<name>".to_string());
+        return format!("the file `{name}` of change `{change}` (`canon files put {id} --parent {change} --file <your file>`)");
+    }
+    let id = std::path::Path::new(path)
+        .extension()
+        .and_then(|_| crate::texts::id_of(path).ok());
+    match id {
+        Some(id) => format!("the text `{id}` (read it with `canon texts get {id}`, save it with `canon texts put {id} --content <text> --expected <sha256>`)"),
+        None => "the text (`canon texts list` names its id; read it with `canon texts get <id>`, save it with `canon texts put <id> --content <text> --expected <sha256>`)".to_string(),
+    }
+}

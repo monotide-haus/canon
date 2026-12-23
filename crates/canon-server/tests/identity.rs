@@ -172,6 +172,16 @@ struct Waiting<'a> {
     findings: &'a [(&'a str, &'a str)],
 }
 
+/// The change every server here is imported with, with `brief` as its text.
+fn signing_out(brief: &str) -> Waiting<'_> {
+    Waiting {
+        change: WAITING,
+        title: "Signing out",
+        brief,
+        findings: &[],
+    }
+}
+
 /// The settings and data of one server, with the issuer it trusts.
 struct Setup {
     dir: TempDir,
@@ -289,24 +299,18 @@ impl Setup {
 
     /// Move the fixture into the server's data, with one more change whose brief waits.
     fn import(&self) -> Fixture {
-        self.import_with(&[])
+        self.import_with(&[signing_out(BRIEF)])
     }
 
-    /// [`Setup::import`] with the changes of `more` waiting too.
-    fn import_with(&self, more: &[Waiting<'_>]) -> Fixture {
+    /// Move the fixture into the server's data, with one more change for each of `waiting`, whose brief waits.
+    fn import_with(&self, waiting: &[Waiting<'_>]) -> Fixture {
         let fixture = Fixture::new();
         let work = fixture.work();
         let run = |operation: &str, role: &str, actor: &str, input: Value| {
             let (code, answer) = canon(&work, &[], operation, role, actor, &input);
             assert_eq!(code, 0, "canon {operation}: {answer}");
         };
-        let first = Waiting {
-            change: WAITING,
-            title: "Signing out",
-            brief: BRIEF,
-            findings: &[],
-        };
-        for waiting in std::iter::once(&first).chain(more) {
+        for waiting in waiting {
             let change = waiting.change;
             run(
                 "changes.create",
@@ -348,7 +352,11 @@ impl Setup {
             BTreeMap::from([("acme".to_string(), source)]),
         );
         let repository = Repository::parse(REPOSITORY).expect("a repository");
-        import(&store, &code, &repository, &Request::default()).expect("the import");
+        let request = Request {
+            canon: &canon_binary(),
+            ..Request::default()
+        };
+        import(&store, &code, &repository, &request).expect("the import");
         fixture
     }
 
@@ -543,6 +551,23 @@ fn server_web_03_a_listed_person_approves_a_brief_by_one_click() {
     assert_eq!(answer.0, 200, "{}", answer.1);
     let (after, _) = setup.waiting_brief();
     assert!(after.contains("\nApproved: Ana "), "{after}");
+}
+
+#[test]
+fn a_persons_refused_click_is_told_the_calls_of_a_server_and_no_file() {
+    let setup = Setup::new();
+    let _fixture = setup.import_with(&[signing_out(
+        &BRIEF.replace("## Out of scope\n\nSigning out other browsers.\n", ""),
+    )]);
+    let server = setup.start();
+    let (_, digest) = setup.waiting_brief();
+
+    let answer = server.click(&setup.issuer.person("sub-ana"), Some(URL), &digest);
+    assert_eq!(code(&answer), (422, "BRIEF_INVALID"), "{}", answer.1);
+    let hint = answer.1["error"]["hint"].to_string();
+    let way = format!("canon texts put .canon~changes~{WAITING}~brief.md --content");
+    assert!(hint.contains(&way), "{hint}");
+    assert!(!hint.contains(".canon/"), "{hint}");
 }
 
 #[test]
@@ -1105,6 +1130,7 @@ fn built_pages(out: Option<&str>) {
     let url = format!("http://{listen}");
     let setup = Setup::at(&url, Some(&dashboard.join("dist-web")), None);
     let _fixture = setup.import_with(&[
+        signing_out(BRIEF),
         Waiting {
             change: "shared-calendar",
             title: "공유 캘린더 초대",
