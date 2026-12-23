@@ -27,7 +27,7 @@ A blocker of a brief review is settled by a brief review (`canon-0-61-4-brief-fi
 canon before 0.61.5 could make such a review current without checking it. That happened in a shallow, single-branch or blob-filtered clone, in a folder without git, when the reviewed commit no longer existed, and when that commit did not hold the scenario. To find such reviews:
 
 1. In a full clone, add a worktree at the commit before the one that rewrote the reviews.
-2. Run `canon migrate` there without `--commit`.
+2. Run `canon migrate` of 0.61.5 there without `--commit`. An older canon does not list the reviews.
 3. Look up each review it lists with `canon query --kind review` in the repository as it is today. Record a new review for each one that still counts.
 
 When there is no such commit, or the preview shows only the move to the record format of canon 0.58 and lists no review, review again every scenario whose review is older than the migration.
