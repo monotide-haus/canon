@@ -706,19 +706,16 @@ fn verify_shown(
         None if !delegated => crate::shown::relayed_brief(repo, change.as_str()),
         _ => None,
     };
-    let digest = match shown.get(change.as_str()).or(noted.as_ref()) {
-        Some(digest) => digest,
-        None => {
-            let message = if delegated {
-                DELEGATED_NEEDS_DIGEST
-            } else {
-                RELAYED_NEEDS_DIGEST
-            };
-            return Err(crate::cli_error::refused("INPUT_INVALID", message)
-                .reason("VALIDATOR")
-                .field("/digest")
-                .hint(atip::Hint::text(stale_hint(delegated))));
-        }
+    let Some(digest) = shown.get(change.as_str()).or(noted.as_ref()) else {
+        let message = if delegated {
+            DELEGATED_NEEDS_DIGEST
+        } else {
+            RELAYED_NEEDS_DIGEST
+        };
+        return Err(crate::cli_error::refused("INPUT_INVALID", message)
+            .reason("VALIDATOR")
+            .field("/digest")
+            .hint(atip::Hint::text(stale_hint(delegated))));
     };
     let text = canon_store::eio::read_to_string(path).map_err(|e| {
         crate::read_cause::brief_unreadable(refuse(
