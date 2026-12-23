@@ -676,6 +676,22 @@ pub(super) fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<Strin
         .and_then(|tag| tag.workflow)
 }
 
+/// The `workflow:` tag of `change`'s brief as its approval read it.
+pub(super) fn approved_workflow_tag(
+    repo: &Path,
+    ctx: &Context<'_>,
+    change: &ChangeId,
+) -> Result<crate::delegation::ApprovedWorkflow, CliError> {
+    let text = crate::brief::canon_brief(repo, change)
+        .and_then(|path| canon_store::eio::read_to_string(&path).ok())
+        .unwrap_or_default();
+    let judge = crate::brief_bind::Judge::new(repo, change)?;
+    let (states, _) = ctx.held_records()?;
+    Ok(crate::delegation::approved_workflow(
+        states, &judge, change, &text,
+    ))
+}
+
 /// The paths `change`'s brief is held to by the workflow triggers (0.59), and of them the ones it no longer lists: its
 /// frontmatter `touches:` names them, or, so that a later edit releases no trigger, what was read of it did (0.62).
 pub(super) fn brief_touched_paths(
@@ -1344,13 +1360,15 @@ fn change_completion_violations(
     };
     // A retired version is asked for only by a scale level, a trigger or the brief; its events and tags ask for nothing.
     let retirements = super::progress::retirements(&events);
+    // What cannot be read releases nothing.
+    let asked = (!retirements.is_empty())
+        .then(|| ctx.asked_for(change).ok())
+        .flatten();
     let released: BTreeSet<&str> = retirements
         .keys()
         .copied()
         .filter(|old| {
-            !forced_all.contains(*old)
-                && brief_wf.as_deref() != Some(*old)
-                && !level.iter().any(|l| l.always.iter().any(|w| w.0 == *old))
+            !forced_all.contains(*old) && asked.as_ref().is_some_and(|asked| !asked.asks(old))
         })
         .collect();
     let mut followed: Vec<String> = Vec::new();
@@ -1366,7 +1384,7 @@ fn change_completion_violations(
                 .chain(retirements.values().filter_map(|e| e.successor.clone()))
                 .filter(|workflow| !released.contains(workflow.as_str())),
         )
-        .chain(brief_wf.clone())
+        .chain(brief_wf)
     {
         if !followed.contains(&workflow) {
             followed.push(workflow);

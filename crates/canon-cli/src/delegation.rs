@@ -1521,6 +1521,42 @@ pub(crate) enum Held {
     Read(Option<Vec<TouchEntry>>),
 }
 
+/// The `workflow` frontmatter key the approval of a brief read ([`approved_workflow`]).
+#[derive(Debug)]
+pub(crate) enum ApprovedWorkflow {
+    /// No approval stands recorded.
+    Unapproved,
+    /// What the newest approval read; `None` when it named no workflow.
+    Read(Option<String>),
+    /// An approval of 0.61 whose text is gone.
+    Unrecoverable,
+}
+
+/// The `workflow` tag of `change`'s brief as its newest approval read it, void or not (0.62): an edit of the tag counts
+/// only once the brief is approved again. `text` is the brief now.
+pub(crate) fn approved_workflow(
+    states: &[ChangeState],
+    judge: &Judge,
+    change: &ChangeId,
+    text: &str,
+) -> ApprovedWorkflow {
+    let Some(approval) = newest_approval(states, change) else {
+        return ApprovedWorkflow::Unapproved;
+    };
+    approval
+        .brief_digest
+        .as_deref()
+        .and_then(|recorded| judge.workflow_read(recorded, approval.brief_read.as_ref(), text))
+        .map_or(ApprovedWorkflow::Unrecoverable, ApprovedWorkflow::Read)
+}
+
+fn newest_approval<'a>(states: &'a [ChangeState], change: &ChangeId) -> Option<&'a ChangeState> {
+    states
+        .iter()
+        .filter(|state| &state.change_id == change && state.state == ChangeDecision::Approved)
+        .max_by_key(|state| state.envelope.at)
+}
+
 /// The `touches` the brief `text` of `change` is held to by what was read of it (0.62): those of its newest approval, a person's
 /// or a delegate's, void or not; with none, those of the newest approving plan review that stands. A plan review never replaces
 /// what an approval read. `states` and `reviews` are the ledger's `change_state` and `Review` records.
@@ -1531,11 +1567,7 @@ pub(crate) fn held_touches(
     change: &ChangeId,
     text: &str,
 ) -> Held {
-    let approval = states
-        .iter()
-        .filter(|state| &state.change_id == change && state.state == ChangeDecision::Approved)
-        .max_by_key(|state| state.envelope.at);
-    if let Some(approval) = approval {
+    if let Some(approval) = newest_approval(states, change) {
         return approval
             .brief_digest
             .as_deref()

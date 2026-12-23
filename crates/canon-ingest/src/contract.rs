@@ -736,11 +736,22 @@ pub fn touches_of(brief: &Brief) -> Option<Vec<TouchEntry>> {
 
 /// What an approval of the brief `text` records beside its digest.
 pub fn read_of(text: &str, required: &[String]) -> BriefRead {
+    let brief = parse(text);
     BriefRead {
         contract: contract(text, required),
         required: required.to_vec(),
-        touches: touches_of(&parse(text)),
+        touches: touches_of(&brief),
+        workflow: workflow_of(&brief),
     }
+}
+
+/// The workflow version the brief's frontmatter names.
+pub fn workflow_of(brief: &Brief) -> Option<String> {
+    brief
+        .frontmatter
+        .as_ref()
+        .and_then(|frontmatter| frontmatter.tag.as_ref())
+        .and_then(|tag| tag.workflow.clone())
 }
 
 /// What a delegation or a workflow trigger holds a brief to: what the record read and what the brief lists now.

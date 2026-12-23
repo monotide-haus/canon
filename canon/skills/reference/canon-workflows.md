@@ -190,7 +190,7 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
   successor is refused as anywhere else.
 - Retiring releases only what the change's events and tagged records ask for. The version is still asked for
   (`WORKFLOW_RETIRE_STILL_REQUIRED`) when the change's scale level always follows it, when an unwaived trigger matches a
-  path the brief touches, or when the brief's own `workflow:` names it. The brief's tag changes only with a new brief
+  path the brief touches, or when the brief's own `workflow:` names it, as it is now or as its approval read it. The brief's tag changes only with a new brief
   approval: edit the tag, approve the brief again, then retire.
 - After it, the gate and the move to `shipped` ask for no step of the retired version and no longer re-read its artifacts,
   and ask for every selected step of the newer one. Steps done under the old version do not count for the newer one.

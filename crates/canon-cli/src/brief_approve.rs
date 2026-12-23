@@ -459,14 +459,20 @@ fn check_one(
         })?;
     let head_approved =
         current_head.filter(|head| head.state == canon_model::ChangeDecision::Approved);
-    // The head approval covers the brief when its contract stands and it read the `touches` the brief lists now; a
-    // changed list takes a new approval.
+    // The head approval covers the brief when its contract stands and it read the `touches` and the `workflow` the brief
+    // lists now; a changed list or tag takes a new approval.
     let judge =
         crate::brief_bind::Judge::with_required(repo, &checked.change, read.required.clone());
     let standing_digest = head_approved.as_ref().and_then(|head| {
         let recorded = head.brief_digest.as_deref()?;
         match judge.standing(recorded, head.brief_read.as_ref(), &text) {
-            Standing::Stands { touches } if touches == read.touches => Some(recorded),
+            Standing::Stands { touches }
+                if touches == read.touches
+                    && judge.workflow_read(recorded, head.brief_read.as_ref(), &text)
+                        == Some(read.workflow.clone()) =>
+            {
+                Some(recorded)
+            }
             _ => None,
         }
     });

@@ -117,7 +117,10 @@ fn walk(value: &Value, base: &jsonschema::Uri<String>, found: &mut Found) -> Res
     let map = match value {
         Value::Object(map) => map,
         Value::Array(items) => {
-            return items.iter().try_for_each(|item| walk(item, base, found));
+            for item in items {
+                walk(item, base, found)?;
+            }
+            return Ok(());
         }
         _ => return Ok(()),
     };
@@ -155,9 +158,9 @@ fn walk(value: &Value, base: &jsonschema::Uri<String>, found: &mut Found) -> Res
                 "properties" | "patternProperties" | "$defs" | "definitions" | "dependentSchemas",
                 Value::Object(named),
             ) => {
-                named
-                    .values()
-                    .try_for_each(|schema| walk(schema, base, found))?;
+                for schema in named.values() {
+                    walk(schema, base, found)?;
+                }
             }
             _ => walk(child, base, found)?,
         }

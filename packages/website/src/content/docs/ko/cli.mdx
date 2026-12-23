@@ -381,7 +381,7 @@ schema는 저장소 안의 JSON으로 쓴 draft 2020-12 파일이고 자기 파�
 
 change가 workflow의 새 버전으로 옮겨 가면 두 버전을 모두 요구받는다. `canon workflows retire <change>... --workflow <id>@<old> --successor <id>@<new>`는 change마다 이전 버전의 남은 step을 digest와 함께 보여 준다. 같은 명령에 `--commit --plan-digest <digest> --rationale "<이유>" --approver <이름>`을 붙이면 기록한다. 어떤 기록도 지우지 않는다. retire할 수 없는 change가 하나라도 있으면 전체를 기록하지 않으며, 한 번 기록한 retire는 되돌리지 않는다. 결정은 사람이 한다. agent role은 사람에게 받은 답을 전달해 기록하거나, `acts: [workflow-retire]`와 `requires: approver-reading`을 가진 `delegation:` 항목이 있을 때 `--delegated`로 실행한다.
 
-풀리는 것은 change의 event와 tag가 붙은 기록이 요구하던 것뿐이다. scale level, waive하지 않은 trigger, brief의 `workflow:`가 가리키는 버전은 계속 요구한다(`WORKFLOW_RETIRE_STILL_REQUIRED`). brief의 tag는 brief를 새로 승인받아야만 바뀐다. 그 뒤 gate는 새 버전에서 선택된 step을 모두 요구하고 이전 버전의 step은 요구하지 않는다. 이전 버전에 `done`, `skip`, `verify`를 기록하거나 tag를 붙이면 거절한다(`WORKFLOW_RETIRED`). 이전 canon은 이 event를 읽지 못하므로, 처음 retire하기 전에 모든 checkout과 CI를 0.62로 올린다.
+풀리는 것은 change의 event와 tag가 붙은 기록이 요구하던 것뿐이다. scale level, waive하지 않은 trigger, brief의 `workflow:`가 가리키는 버전은 계속 요구한다(`WORKFLOW_RETIRE_STILL_REQUIRED`). brief의 tag는 brief를 새로 승인받아야만 바뀐다. 아직 승인받지 않은 수정은 아무것도 풀지 않는다. 그 뒤 gate는 새 버전에서 선택된 step을 모두 요구하고 이전 버전의 step은 요구하지 않는다. 이전 버전에 `done`, `skip`, `verify`를 기록하거나 tag를 붙이면 거절한다(`WORKFLOW_RETIRED`). 이전 canon은 이 event를 읽지 못하므로, 처음 retire하기 전에 모든 checkout과 CI를 0.62로 올린다.
 
 ### `canon roadmap`
 

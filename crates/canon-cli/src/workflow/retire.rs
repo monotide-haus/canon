@@ -151,7 +151,13 @@ fn retiring(
         )
         .field("/changes"));
     }
-    if let Some(why) = ctx.asked_for(change)?.why(old) {
+    let asked = ctx.asked_for(change)?;
+    let why = asked.why(old).or_else(|| {
+        asked.unrecoverable.then(|| {
+            "the text its brief's approval read cannot be recovered, so the `workflow` it named is unknown: fetch the history or approve the brief again".to_string()
+        })
+    });
+    if let Some(why) = why {
         return Err(conflict(
             "WORKFLOW_RETIRE_STILL_REQUIRED",
             format!("change `{id}` is still asked for `{old}`: {why}"),

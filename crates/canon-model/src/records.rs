@@ -3874,7 +3874,7 @@ pub struct SettledReference {
 /// `canon findings settle` (0.62): a person, or a role the owner delegated to, settled references of one finding whose
 /// source is gone. The finding stays as recorded; a settlement covers only the references it names, and has no effect
 /// while one of them resolves again.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct FindingSettlement {
     #[serde(flatten)]
     pub envelope: Envelope,

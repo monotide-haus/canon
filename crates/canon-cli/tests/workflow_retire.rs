@@ -1008,3 +1008,34 @@ fn workflow_retire_18_a_change_of_a_shipped_subject_retires_the_old_version() {
     retire(r, &["a"]);
     assert_eq!(retire_events(r).len(), 1);
 }
+
+/// workflow.retire.19 (F1, failure path): a tag edited after the approval, and not approved again, still holds the old
+/// version, whether the edit names the newer version or drops the tag.
+#[test]
+fn workflow_retire_19_an_edited_tag_that_is_not_approved_does_not_release_the_version() {
+    let dir = repo();
+    let r = dir.path();
+    let approve = [
+        "briefs",
+        "approve",
+        "a",
+        "--approver",
+        "Ana",
+        "--note",
+        "ok",
+    ];
+    set_brief(r, "a", "---\nworkflow: delivery@1.3.0\nstep: plan\n---\n");
+    ok(r, &approve);
+    done(r, "a", OLD, "plan");
+    set_brief(r, "a", "---\nworkflow: delivery@1.4.0\nstep: design\n---\n");
+    assert_eq!(
+        refused(r, &retire_args(&["a"])),
+        conflict("WORKFLOW_RETIRE_STILL_REQUIRED")
+    );
+    assert!(message(r, &retire_args(&["a"])).contains("as approved"));
+    set_brief(r, "a", "");
+    assert_eq!(
+        refused(r, &retire_args(&["a"])),
+        conflict("WORKFLOW_RETIRE_STILL_REQUIRED")
+    );
+}

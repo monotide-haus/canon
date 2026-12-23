@@ -276,6 +276,9 @@ pub struct BriefRead {
     /// The frontmatter's `touches`; `None` when the brief had no such key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub touches: Option<Vec<TouchEntry>>,
+    /// The frontmatter's `workflow`; `None` when the brief named none. A retirement is judged by the approved one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
 }
 
 /// The `imports` frontmatter key.

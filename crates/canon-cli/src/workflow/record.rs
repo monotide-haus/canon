@@ -23,6 +23,7 @@ use super::define::{Config, Definitions, Effective, Step};
 use super::progress::{self, WorkflowProgress};
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::CliError;
+use crate::delegation::ApprovedWorkflow;
 
 /// A workflow and step as a tagged command received them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -126,6 +127,10 @@ pub struct AskedFor {
     /// `(trigger id, workflow version)`.
     triggers: Vec<(String, String)>,
     tag: Option<String>,
+    /// The tag the brief's approval read, which an edit does not change until the brief is approved again.
+    approved: Option<String>,
+    /// The brief has an approval whose text is gone, so the tag it read is unknown.
+    pub unrecoverable: bool,
 }
 
 impl AskedFor {
@@ -148,6 +153,8 @@ impl AskedFor {
             reasons.push(format!(
                 "the brief's frontmatter names it (`workflow: {workflow}`)"
             ));
+        } else if self.approved.as_deref() == Some(workflow) {
+            reasons.push(format!("the brief as approved names it (`workflow: {workflow}`): an edit of the tag counts once the brief is approved again"));
         }
         (!reasons.is_empty()).then(|| reasons.join("; "))
     }
@@ -163,6 +170,7 @@ impl AskedFor {
             .flat_map(|(_, always)| always.iter())
             .chain(self.triggers.iter().map(|(_, workflow)| workflow))
             .chain(self.tag.iter())
+            .chain(self.approved.iter())
             .map(String::as_str)
     }
 }
@@ -468,10 +476,18 @@ impl<'a> Context<'a> {
                 }
             }
         }
+        let (approved, unrecoverable) =
+            match super::commands::approved_workflow_tag(&self.repo, self, change)? {
+                ApprovedWorkflow::Unapproved => (None, false),
+                ApprovedWorkflow::Read(tag) => (tag, false),
+                ApprovedWorkflow::Unrecoverable => (None, true),
+            };
         Ok(AskedFor {
             level,
             triggers,
             tag: super::commands::brief_workflow_tag(&self.repo, change),
+            approved,
+            unrecoverable,
         })
     }
 

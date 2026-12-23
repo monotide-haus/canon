@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_model::{
-    ChangeId, Envelope, Finding, FindingSettlement, RecordKind, ReviewId, SettledReference,
-    SettledTarget,
+    ChangeId, Envelope, Finding, FindingSettlement, RecordKind, ReviewId, SessionId,
+    SettledReference, SettledTarget,
 };
 use canon_store::fold::fold_latest_by_key;
 use canon_store::git_tier::GitTier;
@@ -306,7 +306,7 @@ fn delegated(
         let actor = &finding.envelope.actor;
         let mine = actor.agent_id == delegate.actor
             || finding.reviewer == delegate.actor
-            || actor.session_id.as_ref().map(|s| s.as_str()) == Some(session);
+            || actor.session_id.as_ref().map(SessionId::as_str) == Some(session);
         if mine && listed.contains(&key_of(finding)) {
             return Err(delegation::act_refusal(
                 "SELF_APPROVAL",
