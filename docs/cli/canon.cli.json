@@ -5205,7 +5205,19 @@
                 "description": "The item's id: the change's slug.",
                 "type": "string"
               },
+              "openBlockers": {
+                "description": "The open ones that are blockers.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
               "openFindings": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "openShouldFix": {
+                "description": "The open ones that should be fixed.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -5224,7 +5236,9 @@
               "id",
               "change",
               "status",
-              "openFindings"
+              "openFindings",
+              "openBlockers",
+              "openShouldFix"
             ],
             "type": "object"
           },
@@ -32041,6 +32055,7 @@
                 "claimed_at",
                 "claimed_by",
                 "code_tree",
+                "commit_defaulted",
                 "completed_at",
                 "content",
                 "delegation",
@@ -32509,6 +32524,9 @@
               },
               "code_tree": {
                 "description": "a member of the records of: review, divergence, evidence, finding, change_state"
+              },
+              "commit_defaulted": {
+                "description": "a member of the records of: review, finding"
               },
               "completed_at": {
                 "description": "a member of the records of: handoff"
