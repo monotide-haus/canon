@@ -894,8 +894,6 @@ pub fn standing(
 
 #[cfg(test)]
 mod tests {
-    use canon_model::files::brief::Touch;
-
     use super::*;
 
     const FEATURE: &str = "---\ntouches: [deletion]\n---\n# Keep drafts\n\nSource: request 1\n\n## Intent\n\nShip it.\n\n## Desired outcome\n\nKeeps 30 days.\n\n## User flow\n\n1. F1 The user opens.\n2. F2 The user saves.\n\n## Out of scope\n\n- Export.\n- Import.\n\n## Materials\n\n- docs/a.md\n";

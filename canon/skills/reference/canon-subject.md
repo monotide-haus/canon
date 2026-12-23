@@ -174,8 +174,8 @@ exists and is not approved, read exactly as `canon status` reads it (one
 shared check, so status says `ship` only when this passes): the subject's
 scope (every change the subject answers for, see below) has a canon `.canon/changes/<change>/brief.md`
 with no `Approved:` line outside HTML comments and code fences, or whose
-approval no longer stands because the brief's contract was edited after the
-human answered (`BRIEF_APPROVAL_STALE`, naming the changed sections; see
+approval no longer stands because the scope a person approved was edited after they
+answered (`BRIEF_APPROVAL_STALE`, naming the changed sections; see
 `approve` below). It also
 refuses while `canon briefs check` has blocker findings for that change,
 which include a flow step with no scenario or no failure scenario (the
@@ -221,7 +221,7 @@ check; see `canon-gate`.
 edited since, and even if the tags were removed; or (3) a *chore*, which has
 no scenario to tag and so governs from the moment it is adopted. They pass
 only when every one of them reads as approved now; an unapproved one and one
-edited in its contract after its approval (`BRIEF_APPROVAL_STALE`) are named for
+edited in the scope a person approved (`BRIEF_APPROVAL_STALE`) are named for
 different reasons, and the answer does not depend on the order the changes
 were adopted or approved. The ship guard's brief-structure check runs over
 all of them. When several block, the hint is one
@@ -240,10 +240,10 @@ newest adopted change awaits its first approval.
 
 **Evidence follows the scenario.** A scenario tagged `@flow:<change>.<F-id>`
 answers only to the changes its tags name (counting only changes the subject
-adopted); another change's contract edit after its approval never blocks it. An untagged
+adopted); an edit of another change's brief never blocks it. An untagged
 scenario (one whose tags were removed reads the same) answers to every adopted
 change with an `Approved:` line, a chore included, so an approved change whose
-contract was edited since refuses it (`BRIEF_APPROVAL_STALE`); an unapproved chore blocks
+approved scope was edited since refuses it (`BRIEF_APPROVAL_STALE`); an unapproved chore blocks
 reopen and ship, never evidence. When no adopted change has an approved line,
 a scenario with evidence recorded before the subject first adopted a change
 (and without a brief override) needs no brief, and one without answers to the
@@ -614,11 +614,15 @@ warn, and a command that writes and judges it is refused
   (a chore also Category, Invariants and Checks), every section the repository requires, and any text above the first
   section. `## Materials`, the title, the frontmatter, the `Approved:` line canon writes, the one `Source:` line above
   the first section, blank lines, wrapping and repeated spaces are outside it; a brief with fewer than two known
-  sections is bound whole. Edit the contract afterwards and every reader says `BRIEF_APPROVAL_STALE`, naming the
-  changed sections (`changedContract` in JSON), until the text is restored or a
-  human answers again and `approve` runs again. A record canon 0.61 or earlier wrote holds a whole-file digest: it
-  stands while the contract is unchanged, and canon finds the approved text in the git history when the file has
-  changed since (a version that was never committed or fetched reads as stale). Run it only from the
+  sections is bound whole. **An approval holds until its change ends.** Edit the contract afterwards and every reader
+  says `BRIEF_APPROVAL_STALE` as a warning, naming the changed sections (`changedContract` in JSON), and goes on; an
+  evidence or subject record written meanwhile names them in `approval_carried`. Two edits are refused with that code
+  until the text is restored or a human answers again and `approve` runs again: of the User flow, the Out of scope or the
+  kind of a brief a person approved with their own answer (a relayed one included, and a later delegated approval does not
+  replace it; a brief bound whole counts as its scope), and a risk marked in `touches` after a delegated approval whose
+  delegation keeps it for a person. `approve` runs again at any time and binds the text as it is then. A record canon 0.61
+  or earlier wrote holds a whole-file digest: canon finds the approved text in the git history when the file has changed
+  since, and when no commit holds it the approval holds and the warning says so. Run it only from the
   human's answer, with their words as `--note`.
 
 The optional refinement passes that fix findings before the approval step are
@@ -741,9 +745,9 @@ uses, so status and the gate cannot disagree about a gap:
   `canon briefs approve` writes it from the human's answer, as
   `Approved: <who> <when> — "<the human's words>" (code tree <id>) (brief sha256:<digest>)`,
   the digest of the brief's contract (the tree marker is outside it; a line without one is read as before). A brief
-  whose contract is edited after that reads `brief: not approved (<brief> changed after its
-  approval (BRIEF_APPROVAL_STALE): <sections>)` and names the re-approval
-  command: the changed brief needs a new human answer. A line with no
+  whose contract is edited after that stays approved with an `advisory:` that names the sections
+  (`BRIEF_APPROVAL_STALE`). One whose scope a person approved reads `brief: not approved (<brief> changed after its
+  approval (BRIEF_APPROVAL_STALE): <sections>)` and names the re-approval command. A line with no
   digest (written before 0.19) stays approved, with an `advisory:` to
   re-approve so it binds to the contract. Fixes and follow-ups
   stay in the approved change, so a newly adopted change is a
@@ -895,7 +899,7 @@ canon `brief.md` or an external `proposal.md`); it is a list with one entry
 per change the subject answers for, in adoption order (0.31). Each entry has
 `change`; `brief`, its canon `.canon/changes/<change>/brief.md`, the one file
 the approval is read from (omitted when the change has no brief to answer);
-`status`: `approved`, `unapproved` or `changed` (its contract was edited after its approval);
+`status`: `approved` (with `changedContract` when its contract was edited since and the approval holds), `unapproved` or `changed` (the edit is asked again);
 `reason` why the subject answers for it: `tagged` (a scenario it owns is
 tagged `@flow:<change>.*`), `approved` (its brief has an `Approved:` line) or
 `chore`; `briefExists` (always present) whether that file exists (`false` for

@@ -179,7 +179,7 @@ Feature: skills install
     When canon evidence add runs for any of the subject's scenarios, with no override reason
     Then each call exits 2 with BRIEF_APPROVAL_REQUIRED naming the change's brief.md, so nothing is attested for that scope
     And once the human's answer is recorded with canon briefs approve, alone or with other ids in one call, the same call succeeds
-    And an approved brief whose contract is edited afterwards refuses again with BRIEF_APPROVAL_STALE naming the brief
+    And a brief a person approved whose scope is edited afterwards refuses again with BRIEF_APPROVAL_STALE naming the brief
 
   # canon: {"schema":1,"at":"2026-10-12T10:31:30Z","actor":{"agent_id":"canon"}}
   @subject:skills-install

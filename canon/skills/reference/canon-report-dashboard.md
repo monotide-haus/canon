@@ -146,7 +146,7 @@ canon dashboard --snapshot /tmp/canon-snap --port 8080
 ### The briefs page (where a human approves briefs)
 
 `/briefs.html` lists every live change whose brief awaits the human (no
-`Approved:` line, or its contract edited since) with its intent, outcome, flow steps,
+`Approved:` line, or an edit since that is asked again) with its intent, outcome, flow steps,
 acceptance, questions and assumptions, and its `canon briefs check`
 blockers and advisories. Each brief that has no blocker has a selection box
 and the page shows how many are selected. The human types their name and their
