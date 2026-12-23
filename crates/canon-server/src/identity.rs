@@ -19,10 +19,10 @@ use serde_json::{json, Value};
 use crate::config::{is_name, Approver, Config, SignOn};
 use crate::errors::error;
 use crate::oidc::{self, Expected, Keys, Rejected};
-use crate::run::{Caller, Identify, Kind, Repositories};
+use crate::run::{Caller, Identify, Kind, Repositories, Repository};
 
 /// How an agent token begins, which no JWT does.
-use crate::run::{Caller, Identify, Kind, Repositories, Repository};
+const TOKEN_PREFIX: &str = "canon_";
 
 /// Whether `path` is one of the web pages and their calls.
 pub fn is_web(path: &str) -> bool {
@@ -347,7 +347,7 @@ pub fn tokens_command(
             let mut secret = [0_u8; 32];
             ring::rand::SystemRandom::new()
                 .fill(&mut secret)
-                .map_err(|_| "the system gives no random bytes".to_string())?;
+                .map_err(|_unspecified| "the system gives no random bytes".to_string())?;
             let token = format!(
                 "{TOKEN_PREFIX}{}",
                 base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(secret)
