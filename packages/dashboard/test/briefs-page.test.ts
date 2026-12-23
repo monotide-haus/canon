@@ -343,10 +343,10 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
   const rows = "[data-overview] li";
   expect(await textOf(page, "[data-overview] p")).toEqual(["3 of 4 briefs can be approved"]);
   expect(await textOf(page, rows)).toEqual([
-    "add-cart",
+    "add-cart can be approved",
     "add-loginNot approvable yet: 1 blocker to clear in the brief.",
-    "add-search",
-    "add-sync",
+    "add-search can be approved",
+    "add-sync can be approved",
   ]);
   expect(
     await page.$$eval(rows, (items) =>
@@ -378,8 +378,8 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
   expect(await textOf(page, "[data-overview] p")).toEqual(["2 of 3 briefs can be approved"]);
   expect(await textOf(page, rows)).toEqual([
     "add-loginNot approvable yet: 1 blocker to clear in the brief.",
-    "add-search",
-    "add-sync",
+    "add-search can be approved",
+    "add-sync can be approved",
   ]);
   expect(faults).toEqual([]);
   await page.close();
@@ -484,7 +484,13 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
   ).toEqual(["alert"]);
   // The refused card says so beside its title, and only that one.
   expect(await textOf(page, "article h2")).toEqual(["add-scriptRefused", "add-login"]);
-  expect(await textOf(page, "[data-overview] li")).toEqual(["add-scriptRefused", "add-login"]);
+  // The list neither marks nor counts it as one that can be approved.
+  expect(await textOf(page, "[data-overview] p")).toEqual(["1 of 2 briefs can be approved"]);
+  expect(await textOf(page, "[data-overview] li")).toEqual([
+    "add-scriptRefused",
+    "add-login can be approved",
+  ]);
+  expect(await page.$$("[data-overview] li[data-change='add-script'] .lucide-check")).toEqual([]);
   expect(
     await page.$$eval("article", (cards) =>
       cards.map((one) => [one.dataset.change, one.dataset.refused !== undefined]),

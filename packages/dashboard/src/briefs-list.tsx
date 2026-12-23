@@ -4,18 +4,23 @@ import { useId } from "react";
 import { briefTitleId, RefusedBadge } from "./briefs-card";
 import { approvableText, blockedText, type Brief } from "./briefs-render";
 
-/** Which of the waiting briefs can be approved: one line each, leading to its card. One brief needs no list. */
+/**
+ * Which of the waiting briefs can be approved: one line each, leading to its card. One brief needs no list. A refused
+ * brief is not one of them until the page is loaded again.
+ */
 export function BriefList({ briefs, refused }: { briefs: Brief[]; refused: ReadonlySet<string> }) {
   const titleId = useId();
   if (briefs.length < 2) return null;
+  const isReady = (brief: Brief) => brief.approvable && !refused.has(brief.changeId);
   return (
     <div data-overview className="flex flex-col gap-1 text-xs/5">
       <p id={titleId} className="font-semibold">
-        {approvableText(briefs)}
+        {approvableText(briefs.filter(isReady).length, briefs.length)}
       </p>
       <ul aria-labelledby={titleId}>
         {briefs.map((brief) => {
-          const Mark = brief.approvable ? Check : Lock;
+          const ready = isReady(brief);
+          const Mark = ready ? Check : Lock;
           return (
             // The room a finger needs is between the rows, so a reason stays right under its link.
             <li
@@ -23,15 +28,17 @@ export function BriefList({ briefs, refused }: { briefs: Brief[]; refused: Reado
               data-change={brief.changeId}
               className="flex items-start gap-2 pointer-coarse:py-2.5"
             >
-              {/* The mark stands in the middle of the link's line. */}
-              <span className="flex h-6 items-center">
-                <Mark
-                  aria-hidden="true"
-                  className={cn(
-                    "size-3 shrink-0",
-                    brief.approvable ? "text-success" : "text-muted-foreground",
-                  )}
-                />
+              {/* The mark stands in the middle of the link's line; a refused brief has its badge instead. */}
+              <span className="flex h-6 w-3 items-center">
+                {ready || !brief.approvable ? (
+                  <Mark
+                    aria-hidden="true"
+                    className={cn(
+                      "size-3 shrink-0",
+                      ready ? "text-success" : "text-muted-foreground",
+                    )}
+                  />
+                ) : null}
               </span>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                 <a
@@ -40,6 +47,7 @@ export function BriefList({ briefs, refused }: { briefs: Brief[]; refused: Reado
                 >
                   {brief.changeId}
                 </a>
+                {ready ? <span className="sr-only"> can be approved</span> : null}
                 {refused.has(brief.changeId) ? <RefusedBadge /> : null}
                 {brief.approvable ? null : (
                   <span className="text-destructive">{blockedText(brief)}</span>

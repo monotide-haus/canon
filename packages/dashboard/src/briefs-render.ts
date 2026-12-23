@@ -198,8 +198,8 @@ export function blockedText(brief: Pick<Brief, "findings">): string {
 }
 
 /** The line over the list of waiting briefs. */
-export function approvableText(briefs: Pick<Brief, "approvable">[]): string {
-  return `${briefs.filter((b) => b.approvable).length} of ${briefs.length} briefs can be approved`;
+export function approvableText(ready: number, waiting: number): string {
+  return `${ready} of ${waiting} briefs can be approved`;
 }
 
 /** "None selected" / "1 selected" / "3 selected". */
