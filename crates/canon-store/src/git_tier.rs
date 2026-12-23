@@ -744,6 +744,29 @@ impl GitTier {
         Ok(validate_file(kind, relative, &bytes))
     }
 
+    /// The body of the `kind` file at tier-relative `relative`, for a reader that asks every file of a kind and leaves the
+    /// damaged ones to the gate check (a write looking for the record it would repeat). A file that reads as a record is
+    /// judged and kept as a scan keeps it, so a process reads it once for both; one that does not is the JSON it holds, read
+    /// each time. `None` when it cannot be read or is no JSON.
+    pub fn read_body(&self, kind: RecordKind, relative: &Path) -> Option<Arc<RawRecord>> {
+        let absolute = self.absolute(relative);
+        let stamp = std::fs::symlink_metadata(&absolute)
+            .ok()
+            .and_then(|metadata| FileStamp::of(&metadata));
+        let candidate = Candidate {
+            absolute,
+            relative: relative.to_path_buf(),
+            stamp,
+        };
+        if let Ok(record) = load_candidate(kind, &candidate).ok()? {
+            return Some(record);
+        }
+        let bytes = read_counted(&candidate.absolute).ok()?;
+        serde_json::from_slice(&bytes)
+            .ok()
+            .map(|json| Arc::new(RawRecord(json)))
+    }
+
     /// Every file under the 0.29 `kind=evidence_record/` directory, each an
     /// [`FailureClass::OldLayout`] violation: that directory is no kind
     /// canon 0.30 reads (evidence is `kind=evidence/`), so a normal scan

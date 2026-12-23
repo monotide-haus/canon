@@ -637,7 +637,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             crate::retry::repeats_latest(
                 ledger_root,
                 None,
-                RecordKind::Review.as_str(),
+                RecordKind::Review,
                 &body,
                 |stored| {
                     ["project_id", "scenario_id", "change_id", "reviewer"]
@@ -1078,7 +1078,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let repeat = crate::retry::repeats_latest(
         ledger_root,
         None,
-        RecordKind::Review.as_str(),
+        RecordKind::Review,
         &body,
         |stored| {
             ["project_id", "scenario_id", "change_id", "reviewer"]
