@@ -533,19 +533,8 @@ pub fn run_check(
     json: bool,
 ) -> u8 {
     let repo = resolve_repo_root(repo);
-    if let Some(Err(other)) = rev.map(code_commit::name) {
-        return crate::cli_error::refused(
-            "INPUT_INVALID",
-            format!(
-                "--rev names another commit than {}, which names {other}",
-                code_commit::CODE_COMMIT_ENV
-            ),
-        )
-        .field("/rev")
-        .hint(atip::Hint::text(
-            "name the same commit in both, or in one of them",
-        ))
-        .emit("canon gate check", json);
+    if let Err(refusal) = crate::change_read::name_commit(rev) {
+        return refusal.emit("canon gate check", json);
     }
     crate::legacy::announce(&repo);
     let asked_for = match pull_request
