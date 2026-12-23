@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "01a2a01e-55c0-705b-8bec-d301b9af2f6d"
+  },
+  "at": "2026-12-23T07:04:41.169353038Z",
+  "attachments": [
+    {
+      "case": "workflow_roles_13_a_conflict_with_a_verification_asks_for_the_verification",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0620-evidence.xml",
+      "sha256": "501ca07cbc7e00d43619042334ec3fd7692f89853e3b0690f3d75a2e20e8413c"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "19c9e8f4b2be5e0d5ca09d466951dff3f73a0d3d",
+  "digest": "sha256:2bd16a0f28ef5e4b30a94b15a70937ba80deffb169ee05c4a93db06ea1ab1fd8",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast -E <the tests of these scenarios> on 7c79e0848: 416 tests run: 416 passed, 4202 skipped"
+  },
+  "evidence_sha": "7c79e0848ffb900ae0455c79995c1cc0d19870e6",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 13,
+  "scenario_id": "workflow.roles.13",
+  "schema": 3,
+  "staging_id": "0f05cdb6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
