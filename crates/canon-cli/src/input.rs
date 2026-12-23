@@ -214,7 +214,11 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
         );
     };
     let wants_json = leaf.matches.get_flag("json");
-    match atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process) {
+    let received = match crate::remote::client::Caller::of(&spec, first) {
+        Some(caller) => caller.read(&spec, leaf.command, leaf.matches),
+        None => atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process),
+    };
+    match received {
         // ATIP-0002 4.3, ATIP-0047 1.2 (단두대 #210): a batch element that is not an object is `NOT_OBJECT` at `/<index>`; a document
         // that is neither an object nor an array keeps `""`. The reader of `--input` names the pointer.
         Err(mut error) => {

@@ -160,3 +160,16 @@ Feature: server client
     When a command that reads or writes records runs
     Then it is refused with CONFIG_INVALID, which says what to write in place of the old settings
     And nothing is written in the folder
+
+  # canon: {"schema":1,"at":"2026-12-23T18:57:14Z","actor":{"agent_id":"SrvClient","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F1
+  @server.client.14
+  Scenario: Who the environment names is who writes on a server
+    Given CANON_ACTOR and CANON_SESSION, and a folder that names a server
+    When a brief review, a finding, evidence or a subject is written without naming an actor
+    Then the record on the server names that actor and session, and so does each element of a batch
+    And an actor named on the command line is recorded in place of the variable's
+    And with neither, the command is refused and the refusal names CANON_ACTOR
