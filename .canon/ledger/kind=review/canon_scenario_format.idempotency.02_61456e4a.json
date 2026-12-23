@@ -1,0 +1,36 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "signer0615",
+    "role": "reviewer",
+    "session_id": "01a2a075-86bc-74ec-87c4-2389af8a52ae"
+  },
+  "at": "2026-12-23T02:00:32.613919771Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "242159a5e66351d7ae68c014c7b8081923d3e6e5",
+  "digest": "sha256:334aa525eab34387bb67803de19fcbc60787c55d197988e1f070b1dabeb43410",
+  "kind": "review",
+  "pin": "dc84f9250a879b3a3f645aa124f7fca10a2574cb",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:format_idempotency_02_a_conflicting_request_is_refused_and_the_key_is_printed_nowhere"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "3ffbbe06c18950bb8c6f07e08088597b9f0506b6d809d5403616e1b9b73895eb",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-61-5-true-messages/brief.md"
+  },
+  "review_id": "01MAGA1X36RCYZC2NR54CV5048",
+  "reviewer": "signer0615",
+  "scenario_id": "format.idempotency.02",
+  "schema": 3,
+  "worktree_dirty": false
+}
