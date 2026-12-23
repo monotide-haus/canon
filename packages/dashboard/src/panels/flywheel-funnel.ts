@@ -89,5 +89,6 @@ export const FLYWHEEL_FUNNEL: Panel = {
   source: "mart_flywheel_funnel",
   query: QUERY,
   columns: COLUMNS,
+  name: "role",
   note: NOTE,
 };

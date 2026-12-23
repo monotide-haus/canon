@@ -8,9 +8,17 @@
     <script>
       // The theme's dark values hang on a class; it follows the system from before the first paint.
       const dark = matchMedia("(prefers-color-scheme: dark)");
-      const follow = () => document.documentElement.classList.toggle("dark", dark.matches);
+      const html = document.documentElement;
+      const follow = () => html.classList.toggle("dark", dark.matches);
       follow();
-      dark.addEventListener("change", follow);
+      dark.addEventListener("change", () => {
+        // A later switch is drawn in one frame: the stylesheet stops transitions while this attribute is set.
+        html.dataset.themeSwitching = "";
+        follow();
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => delete html.dataset.themeSwitching),
+        );
+      });
     </script>
   </head>
   <body>

@@ -39,9 +39,11 @@ function Briefs() {
 
   return (
     <PageFrame current="briefs">
-      <main>
+      <main aria-busy={!loaded || undefined}>
         {!loaded ? (
-          <p className="text-xs text-muted-foreground">Loading briefs…</p>
+          <p role="status" className="text-xs text-muted-foreground">
+            Loading briefs…
+          </p>
         ) : "data" in loaded ? (
           <BriefsPage data={loaded.data} />
         ) : (

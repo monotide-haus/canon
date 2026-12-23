@@ -134,5 +134,6 @@ export const REVIEW_TOTALS: Panel = {
   source: "mart_review_totals",
   query: QUERY,
   columns: COLUMNS,
+  name: "change_id",
   note: NOTE,
 };

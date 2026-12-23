@@ -267,3 +267,25 @@ Feature: report dashboard
     When the reader opens Briefs and follows Panels
     Then the panels page shows the reason and the fix
     And neither the live snapshot nor the demo fixture is requested
+
+  # canon: {"schema":1,"at":"2026-12-23T01:57:07Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-on-rhei-ui.F1
+  @report.dashboard.26
+  Scenario: A table of more than 200 rows is read a page at a time, and a row on any page is found by its text
+    Given a snapshot with 300 tasks and a panels page on a phone
+    When the reader turns the pages, and then types part of a task's id from the third page
+    Then each page shows 25 rows in the queried order, and the last one is reached by keyboard
+    And the matches show from their first page with their number, each row's name together with its values
+
+  # canon: {"schema":1,"at":"2026-12-23T01:58:47Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-on-rhei-ui.F1
+  @report.dashboard.27
+  Scenario: A text no row of a long table contains is answered in the table, and clearing it brings every row back
+    Given a snapshot with 300 tasks and a panels page
+    When the reader types a text no row contains, and then clears the field
+    Then the table says that no row contains the text and the count says 0 of 300 rows
+    And the first page of all rows is back after the clearing

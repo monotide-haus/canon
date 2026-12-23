@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, Button, Card, CardContent, TextField } from "@rhodeve/rhei-ui";
+import { Alert, AlertDescription, Button, TextField } from "@rhodeve/rhei-ui";
 import { CircleAlert } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { approveDisabled, selectionText, type ApproveFailure } from "./briefs-render";
@@ -78,46 +78,46 @@ export function ApproveForm({
   return (
     <form
       autoComplete="off"
+      className="@container"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      <Card>
-        <CardContent className="@container flex flex-col gap-3">
-          <p role="status" className="font-semibold">
-            {selectionText(selected)}
-          </p>
-          <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-            <TextField
-              label="Your name"
-              name="by"
-              autoComplete="off"
-              maxLength={200}
-              value={by}
-              onChange={onByChange}
-            />
-            <TextField
-              label="Your answer"
-              name="note"
-              autoComplete="off"
-              maxLength={2000}
-              value={note}
-              onChange={onNoteChange}
-            />
-          </div>
-          <Button
-            type="submit"
-            className="self-start"
-            isPending={isBusy}
-            // While it is pending it takes no press, and stays enabled so that it keeps the focus.
-            isDisabled={!isBusy && approveDisabled(selected, by, note, isBusy)}
-          >
-            Approve selected
-          </Button>
-        </CardContent>
-      </Card>
-      <div ref={messageRef} role="status" tabIndex={-1} className="not-empty:mt-3">
+      <div className="flex flex-col gap-3">
+        <p role="status" className="text-xs font-semibold">
+          {selectionText(selected)}
+        </p>
+        <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <TextField
+            label="Your name"
+            name="by"
+            autoComplete="off"
+            maxLength={200}
+            value={by}
+            onChange={onByChange}
+          />
+          <TextField
+            label="Your answer"
+            name="note"
+            autoComplete="off"
+            maxLength={2000}
+            value={note}
+            onChange={onNoteChange}
+          />
+        </div>
+        <Button
+          type="submit"
+          className="self-start"
+          isPending={isBusy}
+          // While it is pending it takes no press, and stays enabled so that it keeps the focus.
+          isDisabled={!isBusy && approveDisabled(selected, by, note, isBusy)}
+        >
+          Approve selected
+        </Button>
+      </div>
+      {/* What comes here is an alert and announces itself. */}
+      <div ref={messageRef} tabIndex={-1} className="not-empty:mt-3">
         {message}
       </div>
     </form>

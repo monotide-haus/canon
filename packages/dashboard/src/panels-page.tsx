@@ -1,20 +1,27 @@
-import { afterDrawn, PanelCard } from "@rhodeve/rhei-ui";
+import { afterDrawn, LoadingState, PanelCard } from "@rhodeve/rhei-ui";
 import { useEffect, useState } from "react";
 import { SnapshotBanner } from "./banner";
 import type { PageState } from "./boot";
 import { PANELS } from "./panels";
 import { renderTable } from "./render-table";
 
-/** The banner and, unless the snapshot cannot be shown, the six panels: their places are held while it loads. */
+/**
+ * The banner and, under it, the six panels once their rows are here; one placeholder holds their place while the
+ * snapshot loads, so nothing on the page moves when it arrives. A snapshot that cannot be shown has no panels.
+ */
 export function PanelsView({ state }: { state: PageState }) {
   return (
     <main className="flex flex-col gap-6">
       <SnapshotBanner state={state} />
-      {state.status === "loading" || state.status === "ready"
+      {state.status === "loading" ? <LoadingState /> : null}
+      {state.status === "ready"
         ? PANELS.map((panel, index) => (
             <PanelCard key={panel.id} id={`panel-${panel.id}`} title={panel.title}>
-              <p className="panel-source font-mono text-xs text-muted-foreground">{panel.source}</p>
-              {renderTable(panel, state.status === "ready" ? state.rows[index] : undefined)}
+              {/* Drawn up to its title: the view's name belongs to the heading, not to the table. */}
+              <p className="panel-source -mt-1 font-mono text-xs text-muted-foreground">
+                {panel.source}
+              </p>
+              {renderTable(panel, state.rows[index]!)}
             </PanelCard>
           ))
         : null}

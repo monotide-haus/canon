@@ -138,5 +138,6 @@ export const REVIEW_ROUNDS: Panel = {
   source: "mart_review_rounds",
   query: QUERY,
   columns: COLUMNS,
+  name: "change_id",
   note: NOTE,
 };

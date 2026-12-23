@@ -76,7 +76,7 @@ let browser: Browser;
  * The built app as `canon dashboard` serves it: `/api/status` (absent when `status` is null, as under any other
  * server) and `/live-snapshot/`. Two more snapshots fail part way: `/torn/` lists a file it does not have, and
  * `/short/` lacks the last panel's table. `/long/` has the trust matrix `writeLongMatrix` made. `requested` holds
- * every path asked for, the workers' too.
+ * every path asked for, the workers' too. `/empty/` has the tables `writeEmptyTables` made.
  */
 function serve(status: SnapshotStatus | null, answerAfter?: Promise<void>) {
   const requested: string[] = [];
@@ -95,13 +95,15 @@ function serve(status: SnapshotStatus | null, answerAfter?: Promise<void>) {
         return Response.json({ ...MANIFEST, tables });
       }
       if (pathname === `/torn/${PANELS.at(-1)?.source}.parquet`) return notFound();
-      const snapshot = /^\/(?:live-snapshot|long|short|torn)\/([\w.-]+)$/.exec(pathname);
+      const snapshot = /^\/(?:live-snapshot|empty|long|short|torn)\/([\w.-]+)$/.exec(pathname);
       const file = Bun.file(
         pathname === `/long/${LONG_FILE}`
           ? join(scratch, LONG_FILE)
-          : snapshot
-            ? `${FIXTURE}/${snapshot[1]}`
-            : `${DIST}${pathname === "/" ? "/index.html" : pathname}`,
+          : pathname.startsWith("/empty/") && pathname.endsWith(".parquet")
+            ? join(scratch, `empty-${snapshot?.[1]}`)
+            : snapshot
+              ? `${FIXTURE}/${snapshot[1]}`
+              : `${DIST}${pathname === "/" ? "/index.html" : pathname}`,
       );
       return (await file.exists()) ? new Response(file) : notFound();
     },
@@ -117,6 +119,16 @@ function writeLongMatrix(): void {
        FROM read_parquet(${sqlLiteral(`${FIXTURE}/${LONG_FILE}`)}) AS matrix, range(60) AS copies(copy))
      TO ${sqlLiteral(join(scratch, LONG_FILE))} (FORMAT parquet)`,
   );
+}
+
+/** The fixture's tables with no row. */
+function writeEmptyTables(): void {
+  for (const { table } of MANIFEST.tables) {
+    queryJson(
+      `COPY (SELECT * FROM read_parquet(${sqlLiteral(`${FIXTURE}/${table}.parquet`)}) LIMIT 0)
+       TO ${sqlLiteral(join(scratch, `empty-${table}.parquet`))} (FORMAT parquet)`,
+    );
+  }
 }
 
 /** A new page, and every URL it asks for that is not this machine's. */
@@ -168,10 +180,42 @@ function readPanels(page: Page) {
       ),
       // `InlineCode` ends each span of code in a word joiner, which is not part of the sentence.
       note: section.querySelector(".panel-note")?.textContent?.replaceAll("\u2060", "") ?? null,
-      // Every value and header label is readable whole: none is wider than its cell.
-      cut: [...section.querySelectorAll("th, td")]
-        .filter((cell) => cell.scrollWidth > cell.clientWidth)
-        .map((cell) => cell.textContent),
+      // Every value and header label is readable whole: none is wider than its box, folded under a name or not.
+      cut: [...section.querySelectorAll("th, td, [data-slot='data-table-secondary'] *")]
+        .filter((box) => box.clientWidth > 0 && box.scrollWidth > box.clientWidth)
+        .map((box) => box.textContent),
+    })),
+  );
+}
+
+/** Each row of a narrow table: its name, and under it each folded label and value. */
+function readFolded(page: Page) {
+  return page.$$eval("main > section", (sections) =>
+    sections.map((section) => ({
+      headers: [...section.querySelectorAll("th")].map((th) => th.textContent),
+      rows: [...section.querySelectorAll("tbody tr")].map((row) => {
+        const line = row.querySelector("[data-slot='data-table-secondary']")!;
+        return {
+          name: line.previousElementSibling?.textContent,
+          folded: [...line.children].map((item) => {
+            const value = item.querySelector("span > span:last-child.inline-block")!;
+            const label = value.previousElementSibling!;
+            const hint = label.querySelector("[title]");
+            return {
+              label: label.textContent,
+              value: value.textContent,
+              hint: hint?.getAttribute("title") ?? null,
+              underline: hint ? getComputedStyle(hint).textDecorationStyle : null,
+              // A line breaks between values: each of these is short enough to hold one line.
+              lines: Math.round(
+                value.getBoundingClientRect().height /
+                  Number.parseFloat(getComputedStyle(item).lineHeight),
+              ),
+              past: item.getBoundingClientRect().right > line.getBoundingClientRect().right + 0.5,
+            };
+          }),
+        };
+      }),
     })),
   );
 }
@@ -228,6 +272,7 @@ test(
       console.error("skipping the row-by-row comparison: `duckdb` CLI not found on PATH");
     const backgrounds: string[] = [];
 
+    await page.setViewport({ width: 1440, height: 900 });
     for (const scheme of ["light", "dark"]) {
       await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
       await page.goto(dashboard.url);
@@ -300,11 +345,11 @@ test(
 );
 
 test(
-  "report.dashboard.17 on a phone a wide table scrolls in its own frame and the note stays put",
+  "report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put",
   async () => {
     const dashboard = serve(null);
     const { page } = await newPage();
-    await page.setViewport({ width: 390, height: 844 });
+    await page.setViewport({ width: 1440, height: 900 });
     await page.goto(dashboard.url);
     await settled(page, "ready");
 
@@ -329,6 +374,65 @@ test(
     expect(found.scrolled).toBeGreaterThan(0);
     expect(found.lastHeaderPastFrame).toBeLessThanOrEqual(1);
     expect(found).toMatchObject({ noteMoved: 0, noteOverflows: false, pageOverflow: 0 });
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.17 on a phone each row's values fold under its name, with no sideways scroll",
+  async () => {
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.goto(dashboard.url);
+    await settled(page, "ready");
+    const wide = await readPanels(page);
+
+    await page.setViewport({ width: 390, height: 844 });
+    await page.reload();
+    await settled(page, "ready");
+    const expected = PANELS.map((panel, index) => {
+      const name = panel.columns.findIndex((column) => column.key === panel.name);
+      return {
+        headers: [panel.columns[name]!.label],
+        rows: wide[index]!.rows.map((cells) => ({
+          name: cells[name],
+          folded: panel.columns.flatMap((column, at) =>
+            at === name
+              ? []
+              : {
+                  label: column.label,
+                  value: cells[at],
+                  hint: column.description ?? null,
+                  underline: column.description ? "dotted" : null,
+                  lines: 1,
+                  past: false,
+                },
+          ),
+        })),
+      };
+    });
+    expect(await readFolded(page)).toEqual(expected);
+
+    const fits = () =>
+      page.evaluate(() => ({
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        // A frame whose content is wider than it scrolls sideways.
+        scrolling: [...document.querySelectorAll("[data-slot='scroll-area']")].filter(
+          (frame) =>
+            getComputedStyle(frame).overflowX !== "visible" &&
+            frame.scrollWidth > frame.clientWidth,
+        ).length,
+      }));
+    expect(await fits()).toEqual({ pageOverflow: 0, scrolling: 0 });
+    expect(
+      await page.$$eval(
+        ".panel-note",
+        (notes) => notes.filter((note) => note.scrollWidth > note.clientWidth).length,
+      ),
+    ).toBe(0);
+    expect((await readPanels(page)).flatMap((panel) => panel.cut)).toEqual([]);
 
     // With text twice the size, set as a reader sets it in the browser, the same holds and nothing is cut.
     const devtools = await page.createCDPSession();
@@ -339,9 +443,7 @@ test(
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
       "32px",
     );
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    ).toBe(0);
+    expect(await fits()).toEqual({ pageOverflow: 0, scrolling: 0 });
     expect((await readPanels(page)).flatMap((panel) => panel.cut)).toEqual([]);
     await page.close();
   },
@@ -349,49 +451,152 @@ test(
 );
 
 test.skipIf(!duckdbAvailable())(
-  "report.dashboard.17 a long table draws the rows in view, reaches the last one and cuts nothing",
+  "report.dashboard.26 report.dashboard.27 a table of more than 200 rows is read a page at a time and finds a row in any page",
   async () => {
     writeLongMatrix();
     const dashboard = serve(null);
     const { page } = await newPage();
-    // Narrow, so the last columns are out of view too.
     await page.setViewport({ width: 390, height: 844 });
     await page.goto(`${dashboard.url}?snapshot=/long/`);
     await settled(page, "ready");
 
-    const frame = "#panel-trust-matrix [data-slot='data-table-container']";
-    const drawn = () =>
-      page.$$eval(`${frame} [role='row']`, (rows) => rows.map((row) => row.textContent ?? ""));
-    const cut = () =>
-      page.$$eval(
-        `${frame} :is([data-slot='data-table-column-label'], [data-slot='data-table-cell-text'])`,
-        (texts) =>
-          texts.filter(
-            (text) => text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight,
-          ).length,
+    const matrix = "#panel-trust-matrix";
+    const input = `${matrix} input`;
+    const pages = `${matrix} nav[aria-label='Pages of ${PANELS[0]!.title}']`;
+    const press = (button: string) => page.click(`${pages} button[aria-label='${button}']`);
+    const range = () => page.$eval(pages, (nav) => nav.textContent ?? "");
+    const says = (count: string) =>
+      page.waitForFunction(
+        (selector, wanted) => document.querySelector(selector)?.textContent === wanted,
+        { timeout: 5_000 },
+        `${matrix} [role='status']`,
+        count,
       );
-    const start = await drawn();
-    expect(start.length).toBeLessThan(100);
-    expect(start[0]).not.toContain("Latest at");
-    expect(await cut()).toBe(0);
+    /** The rows drawn, whether any is clipped, and whether the table or the page scrolls sideways. */
+    const table = () =>
+      page.$eval(matrix, (panel) => ({
+        rows: [...panel.querySelectorAll("tbody tr")].map((row) => row.textContent ?? ""),
+        // By role, not by the part's slot names, so a renamed slot cannot pass it.
+        clipped: [...panel.querySelectorAll("[role='rowheader'], [role='gridcell']")].filter(
+          (cell) => cell.scrollHeight > cell.clientHeight + 1,
+        ).length,
+        sideways: [...panel.querySelectorAll("[data-slot='scroll-area']")].reduce(
+          (widest, frame) => Math.max(widest, frame.scrollWidth - frame.clientWidth),
+          document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      }));
+    const shows = async (count: number, first: string, last: string) => {
+      const found = await table();
+      expect(found).toMatchObject({ clipped: 0, sideways: 0 });
+      expect(found.rows).toHaveLength(count);
+      expect(found.rows[0]).toStartWith(first);
+      expect(found.rows.at(-1)).toStartWith(last);
+      return found;
+    };
 
-    // The frame scrolls both ways; what comes into view is drawn then.
-    await page.$eval(frame, (scroller) => (scroller.scrollTop = scroller.scrollHeight));
-    await page.waitForFunction(
-      (selector) =>
-        document.querySelector(selector)?.textContent?.includes("fix-retry-backoff#1.2.59"),
-      { timeout: 5_000 },
-      frame,
+    // Only the table past 200 rows has the field and the pages.
+    expect(
+      await page.$$eval("main :is(input, nav)", (controls) =>
+        controls.map((control) => control.closest("section")?.id),
+      ),
+    ).toEqual(["panel-trust-matrix", "panel-trust-matrix"]);
+    await says("300 of 300 rows");
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+
+    await press("Next page");
+    await shows(25, "add-json-export#1.1.25", "add-json-export#1.1.49");
+
+    // The last page is reached by keyboard, from the field.
+    await page.focus(input);
+    const focused = () =>
+      page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+    for (let presses = 0; (await focused()) !== "Last page"; presses++) {
+      expect(presses).toBeLessThan(40);
+      await page.keyboard.press("Tab");
+    }
+    await page.keyboard.press("Enter");
+    await shows(25, "fix-retry-backoff#1.2.35", "fix-retry-backoff#1.2.59");
+
+    // What is typed is matched in any column of any page, whatever its case or the spaces at its ends; the order
+    // stays, and the first page of what is found shows.
+    await page.type(input, "  BACKOFF#1.2.5 ");
+    await says("10 of 300 rows");
+    const found = await shows(10, "fix-retry-backoff#1.2.50", "fix-retry-backoff#1.2.59");
+    expect(found.rows[0]).toContain("Green yes");
+    expect(found.rows[0]).toContain("Who agent-s3");
+
+    await page.keyboard.press("Escape");
+    await says("300 of 300 rows");
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+
+    // Typed from page 3, what is found shows from its first page; past 25 rows it is paged too, and the count line
+    // gives the rows of all its pages.
+    await press("Next page");
+    await press("Next page");
+    await shows(25, "add-json-export#1.1.50", "add-json-export#1.2.14");
+    await page.type(input, "in_progress");
+    await says("60 of 300 rows");
+    const first = await table();
+    expect(await range()).toContain("1–25 of 60");
+    expect(first.rows).toHaveLength(25);
+    expect(first.rows.filter((row) => row.includes("in_progress"))).toHaveLength(25);
+    await press("Page 3");
+    expect((await table()).rows).toHaveLength(10);
+    expect(await range()).toContain("51–60 of 60");
+    await says("60 of 300 rows");
+
+    await page.$eval(input, (field) => (field as HTMLInputElement).select());
+    await page.type(input, "backoff#1.2.5");
+    await says("10 of 300 rows");
+    await shows(10, "fix-retry-backoff#1.2.50", "fix-retry-backoff#1.2.59");
+
+    await page.$eval(input, (field) => (field as HTMLInputElement).select());
+    await page.type(input, "no such row");
+    await says("0 of 300 rows");
+    expect((await table()).rows).toEqual(["No row contains this text"]);
+    await page.click(`${matrix} button[aria-label='Clear search']`);
+    await says("300 of 300 rows");
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+
+    // Widened and narrowed again without a reload, the rows fold just as whole.
+    await page.setViewport({ width: 1440, height: 844 });
+    const heads = (count: number) =>
+      page.waitForFunction(
+        (selector, wanted) =>
+          document.querySelectorAll(`${selector} [role='columnheader']`).length === wanted,
+        { timeout: 5_000 },
+        matrix,
+        count,
+      );
+    await heads(PANELS[0]!.columns.length);
+    await page.setViewport({ width: 390, height: 844 });
+    await heads(1);
+    await shows(25, "add-json-export#1.1.00", "add-json-export#1.1.24");
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test.skipIf(!duckdbAvailable())(
+  "report.dashboard.17 a panel with no row keeps its column heads and says so",
+  async () => {
+    writeEmptyTables();
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.goto(`${dashboard.url}?snapshot=/empty/`);
+    await settled(page, "ready");
+    expect(
+      (await readPanels(page)).map(({ headers, rows }) => ({
+        headers: headers.map((header) => header.label),
+        rows,
+      })),
+    ).toEqual(
+      PANELS.map((panel) => ({
+        headers: panel.columns.map((column) => column.label),
+        rows: [["no rows in this snapshot"]],
+      })),
     );
-    expect(await cut()).toBe(0);
-    await page.$eval(frame, (scroller) => (scroller.scrollLeft = scroller.scrollWidth));
-    await page.waitForFunction(
-      (selector) => document.querySelector(selector)?.textContent?.includes("Latest at"),
-      { timeout: 5_000 },
-      frame,
-    );
-    expect((await drawn()).at(-1)).toEndWith("2026-07-10 19:02:00");
-    expect(await cut()).toBe(0);
     await page.close();
   },
   PAGE_TIMEOUT_MS,
@@ -419,15 +624,16 @@ test(
         ].join("\n"),
       );
 
-    // While it loads the panels' places are held without rows, and rhei-ui's own words show.
+    // While it loads one placeholder holds the panels' place, and rhei-ui's own words show.
     await page.goto(dashboard.url);
-    await page.waitForSelector(".panel-source");
+    await page.waitForSelector("main [aria-busy='true']");
     expect(await page.evaluate(() => navigator.language)).toBe("ko-KR");
     const loading = await words();
     expect(loading).toContain("Loading snapshot…");
     expect(loading).toMatch(/^Loading$/m);
     expect(loading).not.toMatch(/\p{Script=Hangul}/u);
-    expect(await panelCount(page)).toBe(PANELS.length);
+    expect(await page.$$eval("main [aria-busy='true']", (held) => held.length)).toBe(1);
+    expect(await panelCount(page)).toBe(0);
     expect(await page.$$eval("tbody tr", (rows) => rows.length)).toBe(0);
 
     answer();

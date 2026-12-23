@@ -289,7 +289,11 @@ test("a coverage blocker does not stop approval and is not drawn red", () => {
 
 test("report.dashboard.13: a brief with blockers cannot be selected, an approvable one can", () => {
   const blocked = card(brief());
-  expect(within(blocked).getByRole<HTMLInputElement>("checkbox").disabled).toBe(true);
+  // The box names its reason.
+  const locked = within(blocked).getByRole<HTMLInputElement>("checkbox", {
+    description: /^Not approvable yet: 1 blocker /,
+  });
+  expect(locked.disabled).toBe(true);
   expect(text(blocked)).toContain("Not approvable yet: 1 blocker");
   cleanup();
   const open = card(brief({ approvable: true }));

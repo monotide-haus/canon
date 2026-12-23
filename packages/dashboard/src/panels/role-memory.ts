@@ -68,5 +68,6 @@ export const ROLE_MEMORY: Panel = {
   source: "mart_role_memory",
   query: QUERY,
   columns: COLUMNS,
+  name: "role",
   note: NOTE,
 };

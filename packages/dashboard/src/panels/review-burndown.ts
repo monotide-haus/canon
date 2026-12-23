@@ -66,5 +66,6 @@ export const REVIEW_BURNDOWN: Panel = {
   source: "mart_review_burndown",
   query: QUERY,
   columns: COLUMNS,
+  name: "day",
   note: NOTE,
 };

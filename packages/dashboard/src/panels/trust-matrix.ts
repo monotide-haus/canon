@@ -39,4 +39,5 @@ export const TRUST_MATRIX: Panel = {
   source: "mart_trust_matrix",
   query: QUERY,
   columns: COLUMNS,
+  name: "task_id",
 };

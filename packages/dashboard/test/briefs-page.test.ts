@@ -29,7 +29,7 @@ function findChromeExecutable(): string {
 }
 
 interface Api {
-  list: () => Response;
+  list: () => Response | Promise<Response>;
   approve: (body: unknown) => Response | Promise<Response>;
 }
 
@@ -109,7 +109,11 @@ function advised(changeId: string, advisories: number): Brief {
   });
 }
 
-async function open(status: "ready" | "error"): Promise<{ page: Page; faults: string[] }> {
+/** Opens the briefs page and waits until it has settled; `whileLoading` runs first and has to let it. */
+async function open(
+  status: "ready" | "error",
+  whileLoading?: (page: Page) => Promise<void>,
+): Promise<{ page: Page; faults: string[] }> {
   const page = await browser.newPage();
   const faults: string[] = [];
   page.on("pageerror", (error) => faults.push(String(error)));
@@ -117,6 +121,7 @@ async function open(status: "ready" | "error"): Promise<{ page: Page; faults: st
     if (new URL(request.url()).hostname !== "127.0.0.1") faults.push(request.url());
   });
   await page.goto(`${server.url.href}briefs.html`);
+  await whileLoading?.(page);
   await page.waitForSelector(`body[data-status='${status}']`);
   return { page, faults };
 }
@@ -146,6 +151,7 @@ function focused(page: Page): Promise<{ tag: string; text: string }> {
 
 test("report.dashboard.20: two briefs are approved with one name and one answer, and leave the list", async () => {
   const sent: unknown[] = [];
+  const listing = Promise.withResolvers<void>();
   const held = Promise.withResolvers<void>();
   const briefs = [advised("add-cart", 1), advised("add-login", 2), brief("add-search")];
   const relayed: RelayedBrief[] = [
@@ -157,8 +163,10 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
     },
   ];
   api = {
-    list: () =>
-      Response.json({ ok: true, data: { briefs, relayed, delegated: [], unreadable: [] } }),
+    async list() {
+      await listing.promise;
+      return Response.json({ ok: true, data: { briefs, relayed, delegated: [], unreadable: [] } });
+    },
     async approve(body) {
       sent.push(body);
       await held.promise;
@@ -173,7 +181,29 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
       });
     },
   };
-  const { page, faults } = await open("ready");
+  const { page, faults } = await open("ready", async (loading) => {
+    await loading.waitForSelector("main[aria-busy='true'] [role='status']");
+    expect(await textOf(loading, "main [role='status']")).toEqual(["Loading briefs…"]);
+    listing.resolve();
+  });
+  expect(await page.$$("main[aria-busy]")).toEqual([]);
+
+  // The system goes dark: in the frame after the change the page is dark and nothing is still fading.
+  const switched = page.evaluate(() => {
+    const { promise, resolve } = Promise.withResolvers<{ dark: boolean; fading: number }>();
+    const changed = () =>
+      requestAnimationFrame(() =>
+        resolve({
+          dark: document.documentElement.classList.contains("dark"),
+          fading: document.getAnimations().filter((a) => a instanceof CSSTransition).length,
+        }),
+      );
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", changed, { once: true });
+    return promise;
+  });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
+  expect(await switched).toEqual({ dark: true, fading: 0 });
+  await page.waitForSelector("html:not([data-theme-switching])");
 
   expect(await textOf(page, "form ~ article h2")).toEqual(["add-cart", "add-login", "add-search"]);
   expect(await textOf(page, "main p")).toContain("3 advisories in 2 of 3 briefs.");
@@ -313,6 +343,16 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
   expect(refusal).toContain("add-script BRIEF_PAGE_STALE: it changed after this page loaded it");
   expect(refusal).toContain("nothing was recorded: reload this page");
   expect(await textOf(page, "[role='alert'] button")).toEqual(["Reload the page"]);
+  // It is announced once: one live region holds it, and that one is the alert.
+  expect(
+    await page.$$eval("[role='alert'], [role='status'], [aria-live]", (regions) =>
+      regions
+        .filter((region) => region.textContent?.includes("none was approved"))
+        .map((region) => region.getAttribute("role")),
+    ),
+  ).toEqual(["alert"]);
+  // The refused card says so beside its title, and only that one.
+  expect(await textOf(page, "article h2")).toEqual(["add-scriptRefused", "add-login"]);
   expect(
     await page.$$eval("article", (cards) =>
       cards.map((one) => [one.dataset.change, one.dataset.refused !== undefined]),

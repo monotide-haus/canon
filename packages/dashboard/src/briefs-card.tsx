@@ -6,12 +6,13 @@ import {
   CardDescription,
   CardHeader,
   Checkbox,
+  cn,
   Collapsible,
   CollapsibleContent,
   DisclosureChevron,
   InlineCode,
 } from "@rhodeve/rhei-ui";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, ClockAlert, Lock, OctagonX, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 import { BriefSection } from "./briefs-body";
 import {
@@ -24,18 +25,34 @@ import {
   type RuleGroup,
 } from "./briefs-render";
 
+// A state is its words and a mark beside them, never the colour alone, with one mark for each meaning: OctagonX
+// stops the approval, TriangleAlert only gates shipping, ClockAlert is an approval the brief was edited after,
+// CircleAlert a refusal.
+
+/** A mark at the head of a line: as wide as the selection box, so the words start where the title does. */
+const MARK = "mt-1 size-3 shrink-0";
+
 /** A finding that is not an advisory: red when it stops the approval, muted when it only gates shipping. */
 function FindingRow({ finding }: { finding: Finding }) {
   const gates = finding.severity === "blocker" && !finding.blocksApproval;
+  const Mark = finding.blocksApproval ? OctagonX : TriangleAlert;
   return (
     <li
       data-rule={finding.rule}
-      className={finding.blocksApproval ? "text-destructive" : "text-muted-foreground"}
+      className={cn(
+        "flex items-start gap-2",
+        finding.blocksApproval ? "text-destructive" : "text-muted-foreground",
+      )}
     >
-      <span className="font-semibold">{gates ? "blocker, gates shipping" : finding.severity}</span>{" "}
-      <InlineCode>{finding.rule}</InlineCode>
-      {` line ${finding.line}: ${finding.message}`}
-      {finding.hint ? <div className="text-muted-foreground">{finding.hint}</div> : null}
+      <Mark aria-hidden="true" className={MARK} />
+      <div className="min-w-0">
+        <span className="font-semibold">
+          {gates ? "blocker, gates shipping" : finding.severity}
+        </span>{" "}
+        <InlineCode>{finding.rule}</InlineCode>
+        {` line ${finding.line}: ${finding.message}`}
+        {finding.hint ? <div className="text-muted-foreground">{finding.hint}</div> : null}
+      </div>
     </li>
   );
 }
@@ -106,8 +123,10 @@ export interface BriefCardProps {
 /** One brief waiting for the human's answer. */
 export function BriefCard({ brief, isSelected, isRefused, onSelectionChange }: BriefCardProps) {
   const titleId = useId();
+  const reasonId = useId();
   const { blockers, advisories } = brief.counts;
   const blocking = brief.findings.filter((f) => f.blocksApproval).length;
+  const BlockerMark = blocking > 0 ? OctagonX : TriangleAlert;
   return (
     <article
       aria-labelledby={titleId}
@@ -119,19 +138,36 @@ export function BriefCard({ brief, isSelected, isRefused, onSelectionChange }: B
           <h2 className="flex items-center gap-2">
             <Checkbox
               aria-label={`Select ${brief.changeId}`}
+              aria-describedby={blocking > 0 ? reasonId : undefined}
               isSelected={isSelected}
               isDisabled={!brief.approvable}
               onChange={onSelectionChange}
-              className="min-w-0 text-base/6 font-semibold data-[disabled]:text-foreground"
+              className={cn(
+                "min-w-0 text-base/6 font-semibold data-[disabled]:text-foreground",
+                // The part's disabled box is a fainter box, read as a free one: a lock stands in its place.
+                !brief.approvable && "[&_[data-slot=checkbox]]:hidden",
+              )}
             >
+              {brief.approvable ? null : (
+                <Lock aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+              )}
               <span id={titleId} className="min-w-0 wrap-anywhere">
                 {brief.changeId}
               </span>
             </Checkbox>
             {isRefused ? (
-              <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />
+              <Badge variant="soft" tone="destructive">
+                <CircleAlert aria-hidden="true" data-icon="inline-start" />
+                Refused
+              </Badge>
             ) : null}
           </h2>
+          {blocking > 0 ? (
+            <p id={reasonId} className="flex items-start gap-2 text-destructive">
+              <OctagonX aria-hidden="true" className={MARK} />
+              <span>{`Not approvable yet: ${blocking} blocker${blocking === 1 ? "" : "s"} to clear in the brief.`}</span>
+            </p>
+          ) : null}
           <CardDescription className="wrap-anywhere">
             {brief.brief}
             {brief.subjects.length
@@ -142,6 +178,7 @@ export function BriefCard({ brief, isSelected, isRefused, onSelectionChange }: B
             <p data-counts className="flex flex-wrap gap-1">
               {blockers > 0 ? (
                 <Badge variant="soft" tone="destructive">
+                  <BlockerMark aria-hidden="true" data-icon="inline-start" />
                   {`${blockers} blocker${blockers === 1 ? "" : "s"}`}
                 </Badge>
               ) : null}
@@ -154,14 +191,14 @@ export function BriefCard({ brief, isSelected, isRefused, onSelectionChange }: B
           ) : null}
           <p className="text-muted-foreground wrap-anywhere">{languageText(brief)}</p>
           {brief.changedSinceApproval ? (
-            <p className="text-warning wrap-anywhere">
-              Edited since it was approved: the approval no longer covers it.
-              {brief.previousRelay ? ` (that approval was ${relayText(brief.previousRelay)})` : ""}
-            </p>
-          ) : null}
-          {blocking > 0 ? (
-            <p className="text-destructive">
-              {`Not approvable yet: ${blocking} blocker${blocking === 1 ? "" : "s"} to clear in the brief.`}
+            <p className="flex items-start gap-2 text-warning wrap-anywhere">
+              <ClockAlert aria-hidden="true" className={MARK} />
+              <span>
+                Edited since it was approved: the approval no longer covers it.
+                {brief.previousRelay
+                  ? ` (that approval was ${relayText(brief.previousRelay)})`
+                  : ""}
+              </span>
             </p>
           ) : null}
         </CardHeader>

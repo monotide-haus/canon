@@ -17,11 +17,13 @@
 // line has repeatedly shipped.
 import {
   DataTable,
-  EmptyState,
   InlineCode,
-  LoadingState,
+  Pagination,
+  SearchField,
   type DataTableColumn,
 } from "@rhodeve/rhei-ui";
+import { Check, X } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 
 export interface ColumnDef {
   key: string;
@@ -49,6 +51,11 @@ export interface Panel {
   source: string;
   query: string;
   columns: readonly ColumnDef[];
+  /**
+   * The column that names a row. In a table narrower than `3xl` (48 rem) every other column folds under it, labelled
+   * by its header. Where two rows can share the name, the folded values tell them apart.
+   */
+  name: string;
   note?: string;
 }
 
@@ -63,10 +70,11 @@ const MONO_COLUMNS: Record<string, true> = { change_id: true, task_id: true, rev
 
 const rowId = (row: Row) => row[ROW_KEY] as number;
 
-// The part's own threshold. Up to it every row is drawn, so the browser's find reaches all of them. Past it only the
-// rows in view are drawn, and find reaches only those: the price of a page that opens, since drawing 3,000 rows took
-// 9.5 s to ready against 1.6 s, and 10,000 crashed the tab.
-const DRAWN_ROWS = 200;
+// Up to this many rows a table draws them all, so the browser's find reaches each one. A longer table is read a page
+// at a time and has a search field of its own: drawing 3,000 rows took 9.5 s to ready against 1.6 s, and 10,000
+// crashed the tab.
+const UNPAGED_ROWS = 200;
+const PAGE_ROWS = 25;
 
 /** A value as the page words it. */
 function cellText(column: ColumnDef, value: unknown): string {
@@ -78,32 +86,16 @@ function cellText(column: ColumnDef, value: unknown): string {
 function cellContent(column: ColumnDef, value: unknown) {
   const text = cellText(column, value);
   if (typeof value !== "boolean") return text;
-  return <span className={value ? "font-semibold text-success" : "text-destructive"}>{text}</span>;
-}
-
-/**
- * The px that hold a column's header and every value on one line. A table that draws only the rows in view cannot
- * size a column to them (`width: "max-content"` measures the cells drawn, and there never settles), so the texts
- * are measured here, in the heaviest weight the table uses.
- */
-function wholeWidth(column: ColumnDef, rows: readonly Row[]): number {
-  const context = document.createElement("canvas").getContext("2d")!;
-  const probe = document.body.appendChild(document.createElement("span"));
-  const measure = (face: string) => {
-    probe.className = face;
-    const { fontSize, fontFamily } = getComputedStyle(probe);
-    context.font = `600 ${fontSize} ${fontFamily}`;
-  };
-  measure("font-sans text-xs");
-  let widest = context.measureText(column.label).width;
-  if (MONO_COLUMNS[column.key]) measure("font-mono text-xs");
-  for (const row of rows) {
-    widest = Math.max(widest, context.measureText(cellText(column, row[column.key])).width);
-  }
-  probe.remove();
-  // The cell's padding, with the wider inset of a cell on the table's edge.
-  const padding = 1.5 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  return Math.ceil(widest + padding);
+  const Mark = value ? Check : X;
+  return (
+    <span
+      // The word sits on the line's baseline, with the mark on its middle.
+      className={`inline-flex items-baseline gap-1 ${value ? "font-semibold text-success" : "text-destructive"}`}
+    >
+      <Mark aria-hidden="true" className="size-3 shrink-0 self-center" />
+      {text}
+    </span>
+  );
 }
 
 // DuckDB's integers reach the page as numbers or bigints.
@@ -118,59 +110,151 @@ function isNumeric(rows: readonly Row[], key: string): boolean {
   return numeric;
 }
 
-function tableColumn(
-  column: ColumnDef,
-  rows: readonly Row[],
-  inView: boolean,
-): DataTableColumn<Row> {
-  return {
-    id: column.key,
-    header: column.description ? (
-      <span
-        title={column.description}
-        className="cursor-help underline decoration-dotted underline-offset-4"
-      >
-        {column.label}
-      </span>
-    ) : (
-      column.label
-    ),
-    // As wide as its widest header or value on one line, so nothing is cut: a wide table scrolls.
-    ...(inView ? { minWidth: wholeWidth(column, rows) } : { width: "max-content" }),
-    align: isNumeric(rows, column.key) ? "end" : "start",
-    mono: MONO_COLUMNS[column.key],
-    cell: (row) => cellContent(column, row[column.key]),
-  };
-}
-
-function tableBody(panel: Panel, rows: readonly Row[] | undefined) {
-  if (!rows) return <LoadingState />;
-  if (rows.length === 0) return <EmptyState title="no rows in this snapshot" />;
-  const inView = rows.length > DRAWN_ROWS;
+/**
+ * A head's label, in two lines when it is longer than every value under it, broken where the longer line is shortest:
+ * the column is then as wide as its widest value or about half its header. `width: "max-content"` holds a head on the
+ * lines it is given and cuts nothing.
+ */
+function headLabel(column: ColumnDef, rows: readonly Row[]): ReactNode {
+  // A lone "#" stays with its word.
+  const words = column.label.split(/ (?!#)/);
+  const fits = (row: Row) => cellText(column, row[column.key]).length >= column.label.length;
+  if (words.length === 1 || rows.some(fits)) return column.label;
+  const lines = words.slice(1).map((_, at) => {
+    return [words.slice(0, at + 1).join(" "), words.slice(at + 1).join(" ")] as const;
+  });
+  const [first, second] = lines.reduce((best, next) =>
+    Math.max(next[0].length, next[1].length) < Math.max(best[0].length, best[1].length)
+      ? next
+      : best,
+  );
   return (
-    <DataTable
-      aria-label={panel.title}
-      // A table that draws the rows in view scrolls inside a height of its own.
-      className={inView ? "h-96 tabular-nums" : "tabular-nums"}
-      columns={panel.columns.map((column) => tableColumn(column, rows, inView))}
-      rows={rows}
-      getRowId={rowId}
-      virtualize={inView}
-    />
+    <>
+      {first} <br />
+      {second}
+    </>
   );
 }
 
-/** A panel's table and note; `rows` is absent while the snapshot loads. */
-export function renderTable(panel: Panel, rows: readonly Row[] | undefined) {
+/** A label with the statement of what its column computes, where it has one. */
+function explained(column: ColumnDef, label: ReactNode) {
+  return column.description ? (
+    <span
+      title={column.description}
+      className="cursor-help underline decoration-dotted underline-offset-4"
+    >
+      {label}
+    </span>
+  ) : (
+    label
+  );
+}
+
+function tableColumn(panel: Panel, column: ColumnDef, rows: readonly Row[]): DataTableColumn<Row> {
+  return {
+    id: column.key,
+    header: explained(column, headLabel(column, rows)),
+    // As wide as its widest value or head line, so nothing is cut: a wide table scrolls.
+    width: "max-content",
+    align: isNumeric(rows, column.key) ? "end" : "start",
+    mono: MONO_COLUMNS[column.key],
+    cell: (row) => cellContent(column, row[column.key]),
+    ...(column.key === panel.name
+      ? { isRowHeader: true }
+      : {
+          hideBelow: "3xl",
+          // Folded under the name, the label and its value are one run of text: it breaks between the two only when
+          // the pair is wider than the line, and the value takes the ink. The part's own label would not break.
+          secondaryLabel: false,
+          secondary: (row) => (
+            <span>
+              <span className="font-sans">{explained(column, column.label)}</span>{" "}
+              <span className="inline-block text-foreground">
+                {cellContent(column, row[column.key])}
+              </span>
+            </span>
+          ),
+        }),
+  };
+}
+
+/**
+ * A panel's rows. A table read a page at a time has a field that keeps the rows holding what is typed, in any column,
+ * in the queried order: the browser's find reaches only the page that is drawn.
+ */
+function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
+  const paged = rows.length > UNPAGED_ROWS;
+  const columns = useMemo(
+    () => panel.columns.map((column) => tableColumn(panel, column, rows)),
+    [panel, rows],
+  );
+  // Each row's words, once: a key press only searches them.
+  const texts = useMemo(
+    () =>
+      paged
+        ? rows.map((row) =>
+            panel.columns
+              .map((column) => cellText(column, row[column.key]))
+              .join("\n")
+              .toLowerCase(),
+          )
+        : [],
+    [panel, rows, paged],
+  );
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const wanted = query.trim().toLowerCase();
+  const found = wanted ? rows.filter((row) => texts[rowId(row)]?.includes(wanted)) : rows;
+  const table = (
+    <DataTable
+      aria-label={panel.title}
+      className="tabular-nums"
+      columns={columns}
+      rows={paged ? found.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS) : found}
+      getRowId={rowId}
+      virtualize={false}
+      empty={rows.length === 0 ? "no rows in this snapshot" : "No row contains this text"}
+    />
+  );
+  if (!paged) return table;
   return (
     <>
-      {tableBody(panel, rows)}
+      <div className="flex flex-wrap items-end gap-3">
+        <SearchField
+          label="Find a row"
+          className="w-full max-w-xs"
+          onChange={(value) => {
+            setQuery(value);
+            setPage(1);
+          }}
+        />
+        <p role="status" className="flex h-control items-center text-xs text-muted-foreground">
+          {found.length.toLocaleString("en-US")} of {rows.length.toLocaleString("en-US")} rows
+        </p>
+      </div>
+      {table}
+      <Pagination
+        aria-label={`Pages of ${panel.title}`}
+        page={page}
+        pageSize={PAGE_ROWS}
+        total={found.length}
+        onPageChange={setPage}
+      />
+    </>
+  );
+}
+
+/** A panel's table and note. */
+export function renderTable(panel: Panel, rows: readonly Row[]) {
+  return (
+    <>
+      <PanelTable panel={panel} rows={rows} />
       {/* The note describes the METRIC, not the data, so an empty snapshot
           still gets it — otherwise the one reader most likely to misread a
           column ("why is this zero?") is the one who never sees the caveat.
           It sits outside the table's own scroller: it stays put and wraps. */}
       {panel.note ? (
-        <p className="panel-note text-sm/6 text-muted-foreground">
+        <p className="panel-note text-xs/5 text-muted-foreground">
           {/* Splits a note on backtick-delimited spans so the same sentence
               the markdown report prints can be pasted here and still render
               its identifiers as code rather than as stray backticks. */}
