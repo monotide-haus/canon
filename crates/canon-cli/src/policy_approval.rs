@@ -80,7 +80,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     if violations.is_none() {
         crate::json_out::warn(
             "POLICY_UNREADABLE",
-            format!("warning: {} is no valid YAML document: it is approved as it is, advisory mode stays off and `canon gate check` reports the file — fix it, then approve it again", paths::POLICY_FILE),
+            format!("warning: {} is no valid YAML document: it is approved as it is, advisory mode stays off and `canon gate check` reports the file — fix it, then approve it again", crate::served::place(paths::POLICY_FILE, paths::POLICY_FILE)),
         );
     }
     match violations {
@@ -292,11 +292,14 @@ pub fn reapprove_hint() -> String {
 /// What resolves an approval file that does not read, by why it does not, naming the command to run again. A file the
 /// system refuses or fails to read may still hold a human's approval, so only a corrupt one is worth approving again.
 pub(crate) fn unreadable_hint(detail: &str, command: &str) -> String {
+    if crate::served::served() {
+        return format!("whoever runs the server repairs the approval record, or a person approves the policy again with `canon policy approve --approver <human> --note \"<words>\"`, then run `{command}` again");
+    }
     let file = paths::POLICY_APPROVAL_FILE;
     match crate::read_cause::policy_approval_code_of_text(detail) {
         "POLICY_APPROVAL_DENIED" => format!("give this user read permission on {file} again, then run `{command}` again"),
         "POLICY_APPROVAL_UNAVAILABLE" => format!("the system failed the read of {file} in a way a repeat can pass: wait a moment, then run `{command}` again"),
-        _ => format!("restore {file}{}, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `{command}` again", crate::served::or(" from git", "")),
+        _ => format!("restore {file} from git, or have a person run `canon policy approve --approver <human> --note \"<words>\"`, then run `{command}` again"),
     }
 }
 

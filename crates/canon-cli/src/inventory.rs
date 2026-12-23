@@ -1599,7 +1599,8 @@ pub fn refresh_stale_index(repo: &Path, command: &str) {
     for (_, detail) in &old {
         crate::warn_err!(
             "LAYOUT_MIGRATION_REQUIRED",
-            "{command}: {detail}; its scenario index is NOT refreshed"
+            "{command}: {}; its scenario index is NOT refreshed",
+            crate::served::or(detail, "a spec root is on a layout canon no longer reads (whoever runs the server upgrades the repository)")
         );
     }
     let tier = GitTier::new(&ctx.ledger_root);

@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use atip::{Binding, Catalog};
-use canon_model::server::SURFACE;
+use canon_model::server::{serves, SURFACE};
 use serde_json::{json, Value};
 
 const SPEC: &str = include_str!("../../../docs/cli/canon.cli.json");
@@ -19,42 +19,6 @@ const TOOL: &str = "canon";
 
 /// The arguments of the command line the server never takes.
 pub const DROPPED_ARGUMENTS: [&str; 3] = ["repo", "as", "branch"];
-
-/// The operations of the caller's own machine and of a folder's layout.
-const NOT_SERVED: &[&str] = &[
-    "adapter-authorize",
-    "adapter-validate",
-    "completion",
-    "dashboard",
-    "demo-init",
-    "demo-review",
-    "export",
-    "gate.install-hooks",
-    "ingest-plans",
-    "ingest-records",
-    "init",
-    "init-check",
-    "login",
-    "logout",
-    "migrate",
-    "migrate-revert",
-    "regime-show",
-    "schema",
-    "selftest",
-    "skills-check",
-    "skills-doctor",
-    "skills-install",
-];
-
-/// The collections of the caller's own machine and of the removed remote mode.
-const NOT_SERVED_COLLECTIONS: &[&str] = &[
-    "context-packs",
-    "prompts",
-    "remote",
-    "report",
-    "runs",
-    "skills",
-];
 
 /// Arguments that name a path although their values are not typed as one.
 const UNTYPED_PATHS: [&str; 3] = ["fileRef", "pointer", "report"];
@@ -86,12 +50,6 @@ pub struct Operation {
 pub struct Served {
     pub catalog: Catalog,
     operations: BTreeMap<String, Operation>,
-}
-
-fn served(id: &str) -> bool {
-    let collection = id.split_once('.').map(|(collection, _)| collection);
-    !NOT_SERVED.contains(&id)
-        && !collection.is_some_and(|collection| NOT_SERVED_COLLECTIONS.contains(&collection))
 }
 
 /// The name of an argument entry: an argument object, or the name of a shared or reserved one.
@@ -225,13 +183,13 @@ impl Served {
             match data["kind"].as_str() {
                 Some("operation") => {
                     let id = data["operation"].as_str().unwrap_or_default().to_string();
-                    if !served(&id) {
+                    if !serves(&id) {
                         continue;
                     }
                     operations.insert(id, adapt_operation(&mut data, &shared_paths));
                 }
                 Some("errors") => add_server_codes(&mut data),
-                Some("schemas") if !served(data["operation"].as_str().unwrap_or_default()) => {
+                Some("schemas") if !serves(data["operation"].as_str().unwrap_or_default()) => {
                     continue;
                 }
                 _ => {}

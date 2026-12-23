@@ -899,7 +899,9 @@ pub fn announce(repo: &Path) {
     // 0.31 `brief-format`: a brief in the 0.30 format.
     crate::old_briefs::announce(repo);
     if let Some(found) = legacy {
-        let stale = if found.skill {
+        let stale = if crate::served::served() {
+            "; whoever runs the server upgrades the repository".to_string()
+        } else if found.skill {
             format!("; {STALE_GUIDE}")
         } else {
             "; run `canon migrate --json` to preview the upgrade".to_string()

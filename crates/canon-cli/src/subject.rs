@@ -1450,7 +1450,9 @@ pub fn run_move(
                 violation.detail
             );
         }
-        if let Some(note) = canon_gate::review_gate::unmigrated_review_note(ctx) {
+        if let Some(note) =
+            canon_gate::review_gate::unmigrated_review_note(ctx).map(crate::served::review_note)
+        {
             crate::warn_err!(
                 "REVIEW_RECORDS_UNMIGRATED",
                 "canon subjects move: advisory: {note}"
@@ -1934,7 +1936,7 @@ fn report_review_guard(
             ..
         }) => rr,
         Some(SpecCoverage::Invalid { .. }) => {
-            crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — policy.yaml's `spec_coverage` section is invalid, so whether review is required cannot be read; `canon gate check` reports why");
+            crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — policy.yaml's `spec_coverage` section{} is invalid, so whether review is required cannot be read; `canon gate check` reports why", crate::served::within(canon_model::paths::POLICY_FILE));
             return;
         }
         _ => return,

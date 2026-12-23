@@ -36,3 +36,47 @@ pub struct Run {
     pub stdout: String,
     pub stderr: String,
 }
+
+/// The operations of the caller's own machine and of a folder's layout.
+const NOT_SERVED: &[&str] = &[
+    "adapter-authorize",
+    "adapter-validate",
+    "completion",
+    "dashboard",
+    "demo-init",
+    "demo-review",
+    "export",
+    "gate.install-hooks",
+    "ingest-plans",
+    "ingest-records",
+    "init",
+    "init-check",
+    "login",
+    "logout",
+    "migrate",
+    "migrate-revert",
+    "regime-show",
+    "schema",
+    "selftest",
+    "skills-check",
+    "skills-doctor",
+    "skills-install",
+];
+
+/// The collections of the caller's own machine and of the removed remote mode.
+const NOT_SERVED_COLLECTIONS: &[&str] = &[
+    "context-packs",
+    "prompts",
+    "remote",
+    "report",
+    "runs",
+    "skills",
+];
+
+/// Whether a canon server runs the operation `id`. It offers no other, and names no other to its caller.
+#[must_use]
+pub fn serves(id: &str) -> bool {
+    let collection = id.split_once('.').map(|(collection, _)| collection);
+    !NOT_SERVED.contains(&id)
+        && !collection.is_some_and(|collection| NOT_SERVED_COLLECTIONS.contains(&collection))
+}

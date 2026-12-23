@@ -83,8 +83,12 @@ impl Found {
     /// The warning of a read command and the reason of a refused write.
     pub fn message(&self) -> String {
         format!(
-            "this repo's ledger is laid out by canon 0.29 ({}); canon 0.30 does not use those files for any judgement. Hint: run `canon migrate --json` to preview the move (a bare run only previews; `--commit --plan-digest <digest>` applies it)",
-            self.what()
+            "this repo's ledger is laid out by canon 0.29 ({}); canon 0.30 does not use those files for any judgement. {}",
+            self.what(),
+            crate::served::or(
+                "Hint: run `canon migrate --json` to preview the move (a bare run only previews; `--commit --plan-digest <digest>` applies it)",
+                "Whoever runs the server upgrades the repository",
+            )
         )
     }
 }
