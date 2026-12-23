@@ -27,11 +27,11 @@ A caller previews a destructive command, reads the plan, and then copies its dig
 
 User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 
-- This holds for every command that previews a plan and commits it under a digest.
+- This holds for every command that previews a plan and commits it under a digest, run from the local command line.
 - The session is the one `CANON_SESSION` names, else the harness's own. An argument such as `--session` never names it.
 - A successful preview replaces what this session was shown before for the same request. A further page of a plan, a refused preview and a failed one change nothing.
-- The note lies in the git directory and is never tracked. It holds the digest alone.
-- On a canon server one folder serves every caller, so a note belongs to the caller's token and session together.
+- The note lies in the git directory and is never tracked. It holds the digest alone, under a name made from hashes, so no value of a session names a path.
+- A canon server remembers nothing: the session arrives with the request, and callers may share a token. Its printed next step keeps the digest.
 - Where the note is held, the printed next step leaves the digest out. The answer still carries the digest.
 - Every answer of every command declares contract 2.1 instead of 2.0.
 - The schema marks the commands that remember, and no longer asks a digest of their `--commit`.
@@ -39,8 +39,8 @@ User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 
 ### F2 The commit
 
-- The commit gives the same request as its preview: the same command, repository and arguments. The paging and field controls do not count.
-- ==**A commit whose digest matches uses the note up as its work begins, whatever it then does.**== Two commits cannot use one preview, and the next commit needs a new one. No time limit applies.
+- The commit gives the same request as its preview: the same command, repository and arguments. Paging and field controls do not count, nor does an idempotency key.
+- ==**A commit whose digest matches uses the note up as its work begins, whatever it then does.**== This includes the finished call of F4. Two commits cannot use one preview, and no time limit applies.
 - A digest given with `--plan-digest` wins and works as today.
 
 ### F3 A stale plan
@@ -49,7 +49,7 @@ User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 
 ### F4 Nothing remembered
 
-- No session, no preview by this session, a note already used, or no git directory: the commit without a digest is refused as today, `INPUT_INVALID` `CONSTRAINT` at `/planDigest`.
+- With no note, the commit without a digest is refused as today: `INPUT_INVALID` `CONSTRAINT` at `/planDigest`. There is none without a preview by this session, once used, outside git or on a canon server.
 - The refusal's hint names the preview to run. Where no session is named, it says so.
 - Where nothing can be remembered, the printed next step keeps the digest, and a commit with it runs.
 - `workflows retire`, `findings settle` and a relayed `migrate` take the decider's words. Where only words added at the commit differ from the session's preview, the refusal gives the finished call, with `--plan-digest`.
@@ -57,18 +57,19 @@ User names: `CANON_SESSION`, `/planDigest`, `/commit`.
 
 ## Acceptance
 
-- F1: a preview in a session prints a commit step without a digest. Failure: without a session the step keeps it.
+- F1: a preview in a session prints a commit step without a digest. Failure: without a session, or on a canon server, the step keeps it.
 - F2: preview, then `--commit` alone, carries out the plan. Failure: a second `--commit` alone is refused and changes nothing.
 - F3: ==**A previews, the content changes, B previews, A commits: A is refused as stale and nothing changes.**==
 - F4: a session that previewed nothing is refused while another session's note stands. Failure: a commit with its `--plan-digest` still runs.
-- F4: a retire previewed without a reason and committed with one is refused with the finished call, which then runs. Failure: a session shown no preview gets no digest.
+- F4: a retire previewed without a reason and committed with one is refused with the finished call, which then runs and uses up the note. Failure: a session shown no preview gets no digest.
 - F4: `atip check --level L2 --deep` passes with the commands declared as remembering.
 
 ## Questions and assumptions
 
 - Decision: the session owns the note, not the account: a host's agents share one account.
+- Decision: only the local command line remembers. On a server the request names the session, so a caller could name another's and commit a plan it never saw.
 - Decision: the note's key is the contract's, every argument of the request but its controls, and no change to the contract is asked for. So ==**words added only at the commit make another request**==, which F4 answers.
-- Assumption: two agents that share one session id are one caller.
+- Assumption: agents that share one session id are one caller, and one can commit what another previewed. omp gives each subagent its own id; other harnesses are not checked. Agents that must stay apart set `CANON_SESSION` each.
 - Assumption: the checker's known fault with a note kept in the git directory, outside a repository, is fixed or avoided in its fixture.
 
 ## Out of scope
