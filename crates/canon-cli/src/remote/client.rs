@@ -401,7 +401,7 @@ fn read(path: &str, root: &Path, argument: &str) -> Result<Option<Vec<u8>>, CliE
         .into_iter()
         .find_map(|file| {
             let meta = std::fs::metadata(&file).ok()?;
-            meta.is_file().then(|| (file, meta.len()))
+            meta.is_file().then_some((file, meta.len()))
         })
     else {
         return Ok(None);

@@ -25,7 +25,7 @@ fn load() -> std::io::Result<BTreeMap<String, String>> {
         return Ok(BTreeMap::new());
     };
     match std::fs::read_to_string(&file) {
-        Ok(text) => serde_json::from_str(&text).map_err(|_| {
+        Ok(text) => serde_json::from_str(&text).map_err(|_hidden| {
             // the parser's message can repeat a piece of the file
             std::io::Error::new(
                 std::io::ErrorKind::InvalidData,

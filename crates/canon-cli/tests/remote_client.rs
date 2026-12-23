@@ -386,7 +386,7 @@ const REVIEW: &[&str] = &[
 ];
 
 #[test]
-fn a_review_written_in_one_empty_folder_is_read_in_another_without_git() {
+fn server_client_01_a_review_written_in_one_empty_folder_is_read_in_another_without_git() {
     let server = Double::start();
     server.login();
     let (here, there) = (TempDir::new().unwrap(), TempDir::new().unwrap());
@@ -412,7 +412,7 @@ fn a_review_written_in_one_empty_folder_is_read_in_another_without_git() {
 
 /// The reads and refusals people run every day print what they print in the folder itself, byte for byte.
 #[test]
-fn a_command_prints_what_it_prints_in_local_mode() {
+fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
     let server = Double::start();
     server.login();
     let elsewhere = TempDir::new().unwrap();
@@ -475,7 +475,7 @@ const FINDING: &[&str] = &[
 /// Every attempt of the first run loses its answer. The same command run again sends the same key and is told what happened;
 /// run once more after that answer it is a write of its own, which canon judges as in local mode.
 #[test]
-fn a_command_repeated_after_a_lost_answer_adds_nothing() {
+fn server_client_03_a_command_repeated_after_a_lost_answer_adds_nothing() {
     let server = Double::start();
     server.login();
     let dir = TempDir::new().unwrap();
@@ -509,7 +509,7 @@ fn a_command_repeated_after_a_lost_answer_adds_nothing() {
 }
 
 #[test]
-fn what_keeps_a_command_from_its_server_has_a_code_of_its_own() {
+fn server_client_04_what_keeps_a_command_from_its_server_has_a_code_of_its_own() {
     let server = Double::start();
     let dir = TempDir::new().unwrap();
     let home = server.home.path();
@@ -583,7 +583,7 @@ fn what_keeps_a_command_from_its_server_has_a_code_of_its_own() {
 
 /// The options win over the environment, which wins over the pointer, each of the two values on its own.
 #[test]
-fn the_server_comes_from_the_options_the_environment_or_the_pointer() {
+fn server_client_05_the_server_comes_from_the_options_the_environment_or_the_pointer() {
     let server = Double::start();
     server.login();
     let dir = TempDir::new().unwrap();
@@ -610,7 +610,7 @@ fn the_server_comes_from_the_options_the_environment_or_the_pointer() {
 /// A file named on the command line is read here and stands in the server's folder for the run only, under its own name when
 /// the folder can hold it.
 #[test]
-fn the_files_a_command_names_go_with_it() {
+fn server_client_06_the_files_a_command_names_go_with_it() {
     let server = Double::start();
     server.login();
     let (dir, outside) = (TempDir::new().unwrap(), TempDir::new().unwrap());
@@ -660,7 +660,7 @@ fn the_files_a_command_names_go_with_it() {
 
 /// A batch is one call for each element, which the server answers as it answers a single one.
 #[test]
-fn a_batch_is_one_call_for_each_element() {
+fn server_client_07_a_batch_is_one_call_for_each_element() {
     let server = Double::start();
     server.login();
     let dir = TempDir::new().unwrap();
@@ -686,7 +686,7 @@ fn a_batch_is_one_call_for_each_element() {
 }
 
 #[test]
-fn a_token_is_kept_per_server_for_its_owner_alone_and_forgotten() {
+fn server_client_08_a_token_is_kept_per_server_for_its_owner_alone_and_forgotten() {
     let home = TempDir::new().unwrap();
     for (url, token) in [
         ("https://a.example", "token-a"),
@@ -729,7 +729,7 @@ fn a_token_is_kept_per_server_for_its_owner_alone_and_forgotten() {
 /// A folder of the remote mode before 0.63 may hold the only copy of a record. Every command that would work in it, or on a
 /// server in its place, says where the records are and leaves each file as it is.
 #[test]
-fn a_folder_with_an_old_copy_is_refused_and_left_as_it_is() {
+fn server_client_09_a_folder_with_an_old_copy_is_refused_and_left_as_it_is() {
     let home = TempDir::new().unwrap();
     let dir = TempDir::new().unwrap();
     let root = dir.path();
@@ -782,8 +782,33 @@ fn a_folder_with_an_old_copy_is_refused_and_left_as_it_is() {
     assert_eq!(code(&out), (Some(2), "REMOTE_COPY_CONFLICT".into()));
 }
 
+/// Once the old copy is out of the folder, the pointer is all it needs.
 #[test]
-fn the_commands_of_the_first_remote_mode_say_what_replaced_them() {
+fn server_client_11_a_folder_without_its_old_copy_works_by_the_pointer() {
+    let server = Double::start();
+    server.login();
+    let dir = TempDir::new().unwrap();
+    let root = dir.path();
+    let pointer = format!(
+        "remote: {{url: '{}', repository: {REPOSITORY}}}\n",
+        server.url
+    );
+    harness::put(root, "canon.yaml", &pointer);
+    harness::put(root, ".canon/ledger/kind=finding/draft.json", "{}\n");
+    harness::git(&root.join(".canon"), &["init", "-q", "."]);
+    let list = &["subjects", "list", "--json"][..];
+    let run = || client(root, server.home.path(), list, &[]);
+    assert_eq!(code(&run()), (Some(2), "REMOTE_COPY_CONFLICT".into()));
+    let away = TempDir::new().unwrap();
+    harness::copy_dir(&root.join(".canon"), away.path());
+    std::fs::remove_dir_all(root.join(".canon")).unwrap();
+    let out = run();
+    assert!(out.status.success(), "{}", said(&out));
+    assert!(!root.join(".canon").exists());
+}
+
+#[test]
+fn server_client_10_the_commands_of_the_first_remote_mode_say_what_replaced_them() {
     let home = TempDir::new().unwrap();
     for (old, new) in [
         ("login", "canon login"),
