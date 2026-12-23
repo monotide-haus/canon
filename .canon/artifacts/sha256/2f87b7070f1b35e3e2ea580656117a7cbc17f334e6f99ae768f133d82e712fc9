@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="bun test" tests="23" assertions="285" failures="0" skipped="0" time="58.419783881">
+  <testsuite name="test/unavailable-banner.test.ts" file="test/unavailable-banner.test.ts" tests="1" assertions="7" failures="0" skipped="0" time="0.449530553" timestamp="2026-12-23T15:34:17.772Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51370107967" />
+      <property name="commit" value="0b1955181582efc0099eadd976f295b004845f38" />
+    </properties>
+    <testcase name="report.dashboard.04 report.dashboard.22 the unavailable-snapshot page shows the reason and the fix and loads no panel" classname="" time="0.006502" file="test/unavailable-banner.test.ts" line="16" assertions="7" />
+  </testsuite>
+  <testsuite name="test/design.test.ts" file="test/design.test.ts" tests="5" assertions="9" failures="0" skipped="0" time="0.709408969" timestamp="2026-12-23T15:34:18.388Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51370107967" />
+      <property name="commit" value="0b1955181582efc0099eadd976f295b004845f38" />
+    </properties>
+    <testcase name="report.dashboard.24 the dashboard's sources have no colour of their own" classname="" time="0.149744" file="test/design.test.ts" line="55" assertions="2" />
+    <testcase name="report.dashboard.24 a new colour literal fails the check with its file, line and rule" classname="" time="0.140766" file="test/design.test.ts" line="65" assertions="2" />
+    <testcase name="report.dashboard.24 a dash only warns" classname="" time="0.139222" file="test/design.test.ts" line="76" assertions="2" />
+    <testcase name="report.dashboard.17 the stylesheet's list of rhei-ui files is current" classname="" time="0.276774" file="test/design.test.ts" line="87" assertions="1" />
+    <testcase name="report.dashboard.18 the build output holds no font file, and a planted one fails the check" classname="" time="0.001729" file="test/design.test.ts" line="95" assertions="2" />
+  </testsuite>
+  <testsuite name="test/smoke.test.ts" file="test/smoke.test.ts" tests="12" assertions="189" failures="0" skipped="0" time="55.182984248" timestamp="2026-12-23T15:34:19.097Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51370107967" />
+      <property name="commit" value="0b1955181582efc0099eadd976f295b004845f38" />
+    </properties>
+    <testcase name="report.dashboard.17 six panels show rows and notes from the snapshot, light and dark" classname="" time="5.260954" file="test/smoke.test.ts" line="266" assertions="53" />
+    <testcase name="report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put" classname="" time="1.370246" file="test/smoke.test.ts" line="360" assertions="3" />
+    <testcase name="report.dashboard.17 on a phone each row's values fold under its name, with no sideways scroll" classname="" time="3.569251" file="test/smoke.test.ts" line="395" assertions="7" />
+    <testcase name="report.dashboard.29 on a phone what the columns count opens by tap and by keyboard" classname="" time="4.3092" file="test/smoke.test.ts" line="467" assertions="21" />
+    <testcase name="report.dashboard.26 report.dashboard.27 a table of more than 200 rows is read a page at a time and finds a row in any page" classname="" time="3.657303" file="test/smoke.test.ts" line="555" assertions="58" />
+    <testcase name="report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight" classname="" time="9.588423" file="test/smoke.test.ts" line="690" assertions="1" />
+    <testcase name="report.dashboard.17 a panel with no row keeps its column heads and says so" classname="" time="1.263723" file="test/smoke.test.ts" line="755" assertions="1" />
+    <testcase name="report.dashboard.18 in a Korean browser the words are English and no request leaves the app" classname="" time="1.238915" file="test/smoke.test.ts" line="780" assertions="9" />
+    <testcase name="report.dashboard.19 Panels, Briefs, Panels ends on the live snapshot and Briefs loads no database engine" classname="" time="4.237114" file="test/smoke.test.ts" line="823" assertions="12" />
+    <testcase name="report.dashboard.22 report.dashboard.04 no snapshot shows the reason and the fix and no panel" classname="" time="1.051759" file="test/smoke.test.ts" line="859" assertions="6" />
+    <testcase name="report.dashboard.23 a load error shows in the banner and no panel is drawn" classname="" time="2.761549" file="test/smoke.test.ts" line="879" assertions="14" />
+    <testcase name="report.dashboard.25 from Briefs, Panels without a snapshot shows why and never asks for demo data" classname="" time="3.137561" file="test/smoke.test.ts" line="914" assertions="4" />
+  </testsuite>
+  <testsuite name="test/briefs-page.test.ts" file="test/briefs-page.test.ts" tests="4" assertions="75" failures="0" skipped="0" time="1.874480904" timestamp="2026-12-23T15:35:14.281Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51370107967" />
+      <property name="commit" value="0b1955181582efc0099eadd976f295b004845f38" />
+    </properties>
+    <testcase name="report.dashboard.20: two briefs are approved with one name and one answer, and leave the list" classname="" time="0.535594" file="test/briefs-page.test.ts" line="165" assertions="23" />
+    <testcase name="report.dashboard.28: the list at the top says which briefs can be approved, leads to each, and follows the page" classname="" time="0.375359" file="test/briefs-page.test.ts" line="292" assertions="13" />
+    <testcase name="report.dashboard.20: of three waiting briefs the two approvable ones are approved, and the total counts the third" classname="" time="0.350473" file="test/briefs-page.test.ts" line="396" assertions="7" />
+    <testcase name="report.dashboard.21: markup in a brief is text, Approve waits, and a refusal names the brief and changes nothing" classname="" time="0.410769" file="test/briefs-page.test.ts" line="475" assertions="32" />
+    </testsuite>
+  <testsuite name="test/briefs-render.test.ts" file="test/briefs-render.test.ts" tests="1" assertions="5" failures="0" skipped="0" time="0.03266387" timestamp="2026-12-23T15:35:16.156Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51370107967" />
+      <property name="commit" value="0b1955181582efc0099eadd976f295b004845f38" />
+    </properties>
+    <testcase name="report.dashboard.14: a refused multi-brief approval names each refused brief and says to read it again" classname="" time="0.029971" file="test/briefs-render.test.ts" line="358" assertions="5" />
+    </testsuite>
+  </testsuites>
