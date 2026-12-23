@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "rc1-review-063",
+    "role": "reviewer",
+    "session_id": "01a2a4fb-13e0-7199-97e3-7e23607d56e2"
+  },
+  "at": "2026-12-23T22:25:42.314798119Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-server",
+  "code_tree": "c3349fa7a80a57a7009e499781fe019654cab442",
+  "digest": "sha256:35096429e3919acf8ef8c28d7deafeb5561128747a8d678aafc2a22c05a2d340",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    Given a step",
+    "prefix": "nd run applies the ledger stage\n",
+    "suffix": "\n\n  # canon: {\"schema\":1,\"at\":\"2"
+  },
+  "file_ref": ".canon/specs/kind=feature/area=format/stages.feature:10",
+  "kind": "finding",
+  "reviewed_sha": "9b97d859d4465f4483b83b8e4efba3cd3eae6a39",
+  "reviewer": "rc1-review-063",
+  "round": 1,
+  "scenario_ids": [
+    "format.stages.01"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "code",
+  "summary": "format.stages.01: the scenario body is only 'Given a step', with no When or Then, so the title is the sole statement of behaviour. The bound test holds the title. The placeholder predates the server work, which only dropped 'in local and remote mode' from the title.",
+  "worktree_dirty": false
+}
