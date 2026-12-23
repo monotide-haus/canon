@@ -7,8 +7,8 @@
 //!
 //! The change-dir grammar is the engine's ([`super::change_dir`]): the
 //! brief is `brief.md`, the source root is always the changes dir
-//! itself, and a `brief.md` with a `Source: <path>` line above its first
-//! section, in a paragraph of its own ([`crate::contract::source_of`]),
+//! itself, and a `brief.md` with a `Source: <path>` line in a paragraph
+//! of its own ([`crate::contract::source_of`])
 //! is not a change. That file is the canon brief of a change imported
 //! from an external plan (0.17 D3): it points at the external document
 //! and holds the approval, while the change itself, its summary and its
@@ -176,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn a_source_line_inside_a_paragraph_or_a_section_makes_no_pointer() {
+    fn a_source_line_inside_a_paragraph_makes_no_pointer_and_one_alone_in_a_section_does() {
         let tmp = tempfile::tempdir().unwrap();
         write(
             tmp.path(),
@@ -199,7 +199,7 @@ mod tests {
             .iter()
             .map(|c| c.change_id.as_str())
             .collect();
-        assert_eq!(ids, vec!["sectioned", "wrapped"]);
+        assert_eq!(ids, vec!["wrapped"]);
     }
 
     #[test]

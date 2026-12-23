@@ -131,7 +131,9 @@ fn layout_of(text: &str, brief: &Brief, required: &[String]) -> Layout {
     layout.parts.push(current);
     let mut preamble = layout.parts[0].lines.clone();
     layout.title_line = preamble.find(|&index| is_title(&brief.lines[index].text));
-    layout.source_line = source(brief, text).map(|(index, _)| index);
+    layout.source_line = source(brief, text)
+        .map(|(index, _)| index)
+        .filter(|&index| no_section_above(brief, index));
     layout
 }
 
@@ -207,9 +209,9 @@ fn ends_in_digest(value: &str) -> bool {
         .is_some_and(|(_, hex)| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-/// The pointer to an external plan the brief `text` carries (0.17 D3): what its one `Source:` line says. That line sits
-/// above the first `##` heading, starts a paragraph and stands alone in it. Any other line that starts `Source:` is
-/// text of the brief: the contract binds it, and it makes no brief a pointer (0.62).
+/// The pointer to an external plan the brief `text` carries (0.17 D3): what its first `Source:` line that starts a
+/// paragraph and stands alone in it says, wherever it sits. A `Source:` line inside a paragraph is text. Only a pointer
+/// above the first section is outside the contract ([`Layout::source_line`]); one in a section is bound with it.
 pub fn source_of(text: &str) -> Option<String> {
     let text = unix_endings(text);
     source(&parse(&text), &text).map(|(_, value)| value.to_string())
@@ -225,7 +227,7 @@ fn source<'t>(brief: &Brief, text: &'t str) -> Option<(usize, &'t str)> {
         let (columns, text) = indented(line);
         text.is_empty() || (columns <= 3 && is_heading(text))
     };
-    let found = field_lines(text, "Source:")
+    field_lines(text, "Source:")
         .filter(|&(index, _)| index >= body_start)
         .find(|&(index, _)| {
             indented(&brief.lines[index].text).0 <= 3
@@ -237,11 +239,14 @@ fn source<'t>(brief: &Brief, text: &'t str) -> Option<(usize, &'t str)> {
                     .lines
                     .get(index + 1)
                     .is_none_or(|below| ends_block(&below.text))
-        })?;
-    let above_sections = brief.lines[..found.0]
+        })
+}
+
+/// Whether no `##` heading stands above the 0-based line `index`.
+fn no_section_above(brief: &Brief, index: usize) -> bool {
+    brief.lines[..index]
         .iter()
-        .all(|line| h2_text(&line.text).is_none());
-    above_sections.then_some(found)
+        .all(|line| h2_text(&line.text).is_none())
 }
 
 /// `text` without a byte-order mark and with `\n` line endings.
@@ -1057,6 +1062,18 @@ mod tests {
         assert_eq!(
             named(&wrapped, &edit(&wrapped, "column.", "header.")),
             [PREAMBLE]
+        );
+        let sectioned = edit(
+            FEATURE,
+            "Keeps 30 days.",
+            "Keeps 30 days.\n\nSource: request 2",
+        );
+        let only_there = edit(&sectioned, "Source: request 1", "");
+        assert_eq!(source_of(&only_there).as_deref(), Some("request 2"));
+        assert_eq!(
+            named(&only_there, &edit(&only_there, "request 2", "request 3")),
+            ["Desired outcome"],
+            "a pointer inside a section points, and the contract binds it"
         );
     }
 
