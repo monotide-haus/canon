@@ -1560,8 +1560,7 @@ fn change_completion_violations(
         brief_wf.as_deref(),
         &forced_all,
     );
-    let followed =
-        followed_workflows(ctx, change, &events, level.as_ref(), &forced_all, brief_wf);
+    let followed = followed_workflows(ctx, change, &events, level.as_ref(), &forced_all, brief_wf);
     for (workflow, trigger) in released {
         notes.entry(workflow.to_string()).or_insert_with(|| {
             format!("; trigger `{trigger}` is waived for this change, and `{workflow}` stays asked because the change has records of it: a waiver discards no record")
@@ -1686,10 +1685,7 @@ fn change_completion_violations(
                 canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
                     format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
-                    format!(
-                        "{detail}{}",
-                        notes.get(workflow).map_or("", String::as_str)
-                    ),
+                    format!("{detail}{}", notes.get(workflow).map_or("", String::as_str)),
                 )
                 .process(),
             );
@@ -1813,7 +1809,11 @@ struct DiffDemands {
 
 /// The records that settle every step of the `required` workflows as a trigger asks for them (every step selected, a
 /// skip only of a step that lets itself be skipped); `None` while one is open.
-fn steps_answer(ctx: &Context<'_>, candidate: &Candidate, required: &[&str]) -> Option<Vec<String>> {
+fn steps_answer(
+    ctx: &Context<'_>,
+    candidate: &Candidate,
+    required: &[&str],
+) -> Option<Vec<String>> {
     let level = ctx.level(&candidate.change).ok()?;
     let mut records = Vec::new();
     for workflow in required {

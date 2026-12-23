@@ -395,7 +395,15 @@ fn write_event(
                 &mut |refusal| tolerance.allow(refusal, &step_subject(change, effective, step)),
             )?;
             check_role(&step.role, done.workflow_role, step, "role")?;
-            check_handoff(repo, &ctx, change, effective, step, done.from, &mut tolerance)?;
+            check_handoff(
+                repo,
+                &ctx,
+                change,
+                effective,
+                step,
+                done.from,
+                &mut tolerance,
+            )?;
             event.event = WorkflowEventKind::Done;
             fill_step(&mut event, effective, step);
             event.evidence = done.evidence.map(str::to_string);

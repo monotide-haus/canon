@@ -14,6 +14,7 @@ use canon_store::git::GitCall;
 use crate::cli_error::CliError;
 
 /// What a `--diff` range says of a pull request.
+#[derive(Debug)]
 pub struct Diff {
     /// The changed repository-relative paths, sorted.
     pub paths: Vec<String>,
@@ -150,7 +151,8 @@ fn begins(repo: &Path, range: &str) -> Begins {
             None => return Begins::Unknown(NO_COMMON_COMMIT),
         }
     }
-    let is_ancestor = |old: &str, new: &str| git(&["merge-base", "--is-ancestor", old, new]).is_some();
+    let is_ancestor =
+        |old: &str, new: &str| git(&["merge-base", "--is-ancestor", old, new]).is_some();
     if is_ancestor(&head, &tip) {
         return Begins::AsGiven;
     }

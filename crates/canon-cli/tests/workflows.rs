@@ -3729,7 +3729,16 @@ fn ui_repo(extra: &str) -> TempDir {
 fn create_change(r: &Path, id: &str) {
     ok(
         r,
-        &["changes", "create", "--id", id, "--subject", "s", "--title", id],
+        &[
+            "changes",
+            "create",
+            "--id",
+            id,
+            "--subject",
+            "s",
+            "--title",
+            id,
+        ],
     );
 }
 
@@ -4086,7 +4095,10 @@ fn workflow_diff_gate_10_without_a_recorded_default_branch_each_change_answers()
     let out = pr_check(r, &base);
     let found = demands(&out);
     assert_eq!(subjects(&found), UI_STEPS_C, "{}", text(&out));
-    assert!(all_say(&found, "git remote set-head origin --auto"), "{found:?}");
+    assert!(
+        all_say(&found, "git remote set-head origin --auto"),
+        "{found:?}"
+    );
 
     git(
         r,
@@ -4197,8 +4209,10 @@ fn workflow_diff_gate_12_a_shipped_subjects_change_is_named_as_not_counted() {
     let found = demands(&out);
     assert_eq!(subjects(&found), ["workflow trigger:ui"], "{}", text(&out));
     assert!(
-        all_say(&found, "`a` is not counted because its subject `s` is shipped")
-            && all_say(&found, "canon subjects move s --to verifying"),
+        all_say(
+            &found,
+            "`a` is not counted because its subject `s` is shipped"
+        ) && all_say(&found, "canon subjects move s --to verifying"),
         "{found:?}"
     );
 }
@@ -4206,7 +4220,10 @@ fn workflow_diff_gate_12_a_shipped_subjects_change_is_named_as_not_counted() {
 /// workflow.event.07 (F5): a waiver or a scale judgement says at once what it will not do.
 #[test]
 fn workflow_event_07_a_waiver_and_a_judgement_say_what_they_will_not_do() {
-    let dir = shipped_ui_repo("  scale: scale/1.0.0.yaml\n", &[("scale/1.0.0.yaml", SCALE)]);
+    let dir = shipped_ui_repo(
+        "  scale: scale/1.0.0.yaml\n",
+        &[("scale/1.0.0.yaml", SCALE)],
+    );
     let r = dir.path();
     assert_ok(&done_in(r, "a", "ui@1.0.0", "shoot", None));
     let waived = assert_ok(&waive(r, "a", "ui", "lead"));
@@ -4260,7 +4277,12 @@ fn workflow_handoff_07_a_following_change_needs_a_current_from() {
     );
     let before = state(r);
     let out = done_in(r, "b", "build@1.0.0", "take", None);
-    assert_eq!(refusal(&out).2, "WORKFLOW_HANDOFF_MISSING", "{}", text(&out));
+    assert_eq!(
+        refusal(&out).2,
+        "WORKFLOW_HANDOFF_MISSING",
+        "{}",
+        text(&out)
+    );
     assert_eq!(state(r), before);
     let first = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
     let second = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
@@ -4326,7 +4348,12 @@ fn workflow_handoff_08_a_waived_handing_workflow_asks_for_nothing() {
     write_brief(r, "b", "apps/view.txt");
     for workflow in ["east@1.0.0", "west@1.0.0"] {
         let out = done_in(r, "b", workflow, "intake", None);
-        assert_eq!(refusal(&out).2, "WORKFLOW_HANDOFF_MISSING", "{}", text(&out));
+        assert_eq!(
+            refusal(&out).2,
+            "WORKFLOW_HANDOFF_MISSING",
+            "{}",
+            text(&out)
+        );
     }
     assert_ok(&waive(r, "b", "r", "lead"));
     for workflow in ["east@1.0.0", "west@1.0.0"] {
@@ -4367,7 +4394,12 @@ fn workflow_handoff_09_a_waiver_discards_no_record_and_overrides_no_scale_level(
     ));
     assert_ok(&waive(r, "b", "r", "lead"));
     let out = done_in(r, "b", "build@1.0.0", "take", None);
-    assert_eq!(refusal(&out).2, "WORKFLOW_HANDOFF_MISSING", "{}", text(&out));
+    assert_eq!(
+        refusal(&out).2,
+        "WORKFLOW_HANDOFF_MISSING",
+        "{}",
+        text(&out)
+    );
 
     let dir = repo_files(
         &trigger,

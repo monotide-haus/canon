@@ -339,12 +339,8 @@ pub(crate) fn collect_violations(
             .flat_map(|check| check.run(gate_context))
             .collect(),
     );
-    let (workflows, waived) = crate::workflow::commands::gate_violations_with_scope(
-        repo,
-        gate_context,
-        diff,
-        change,
-    );
+    let (workflows, waived) =
+        crate::workflow::commands::gate_violations_with_scope(repo, gate_context, diff, change);
     // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
     let mut found: Vec<canon_gate::Violation> = checked
         .into_iter()
