@@ -1,0 +1,46 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-23T13:27:48.247392660Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-30-rust-sweep",
+    "canon-0-30-ledger-naming",
+    "canon-0-30-record-links",
+    "canon-0-31-cli-ids",
+    "canon-0-45-test-cleanup-2",
+    "canon-0-46-approval-delegation",
+    "canon-0-58-fixes",
+    "canon-0-61-review-round-cap",
+    "canon-0-61-5-ticket-notation",
+    "canon-0-62-2-open-blockers"
+  ],
+  "digest": "sha256:7a9ce60c02579468ae1e610042f38f81f20220203de30252ec1377a7fe473962",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "reopen": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "change": "canon-0-46-approval-delegation",
+    "reason": "canon-0-49-atip-2: its scenarios move to the 0.49 operations (brief approved via 단두대 #135)"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "impl-0-49",
+      "role": "implementer",
+      "session_id": "s-0-49-impl"
+    },
+    "reason": "canon-0-49-atip-2: its scenarios move to the 0.49 operations (brief approved via 단두대 #135)"
+  },
+  "subject_id": "review-attestation",
+  "summary": "",
+  "title": "Review: attributed per-scenario review verdict"
+}
