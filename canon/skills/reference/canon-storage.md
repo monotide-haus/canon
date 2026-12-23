@@ -87,7 +87,9 @@ each key. Appending a newer version (evidence for a scenario and role, a
 closed finding, a rewritten scenario, a subject's next status) moves the
 versions it supersedes to `.canon/archive`: same `kind=<kind>/…` layout and
 file names, tracked in git. `status`, the gate, the guards and `canon query`
-read the ledger only.
+read the ledger only; a rule that judges history opens the archived records it
+judges. A damaged archived record, or a damaged migration record
+(`preservation_event`), is named by `canon gate check`, not by `status`.
 
 Two divergence records of a scenario with the same `run_seq` and `round` are
 ordered by time: the newer is current. A newer record that canon before 0.61.6

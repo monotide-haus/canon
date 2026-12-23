@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a29d-47fd-7095-8532-f707a4d47878"
+  },
+  "at": "2026-12-23T14:32:05.303635118Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_25_an_old_format_brief_gets_one_blocker_and_its_waiver_comments_are_not_read",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0621-evidence.xml",
+      "sha256": "a287cfad05b3c374471efad695711d176e6eb7ff97b78f773e0c36c03d678b7f"
+    },
+    {
+      "case": "authoring_brief_check_25_scenario_new_flow_refuses_an_old_format_brief_with_its_code",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0621-evidence.xml",
+      "sha256": "a287cfad05b3c374471efad695711d176e6eb7ff97b78f773e0c36c03d678b7f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "13757849f5bd24a54ba61c0fdccbdeb6e1ba0a29",
+  "digest": "sha256:8b54b919a314a28ecb40f20e5d2e75b2728c0df58f62ce26e88f6685388a609e",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast -E <the tests of these scenarios> on 2c6999fb4: 175 tests run: 175 passed, 4455 skipped"
+  },
+  "evidence_sha": "2c6999fb43017ea95f2dbc26089199d42b23fdc0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1672,
+  "scenario_id": "authoring.brief-check.25",
+  "schema": 3,
+  "staging_id": "e974fddd",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

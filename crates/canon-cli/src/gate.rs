@@ -282,7 +282,8 @@ fn dangling_reference_violations(repo: &Path, ctx: &GateContext) -> Vec<canon_ga
 }
 
 /// Every violation the gate finds in the repository at `repo`, before advisory mode is asked: what `canon gate check` fails
-/// on, or warns of, and what `canon status` counts in the last days of the mode.
+/// on, or warns of, and what `canon status` counts in the last days of the mode. Without `judge_records` the records that
+/// do not read are left out, and with them the reading of every archived record they are judged from.
 pub(crate) fn collect_violations(
     repo: &Path,
     gate_context: &GateContext,
@@ -290,6 +291,7 @@ pub(crate) fn collect_violations(
     release: bool,
     diff_paths: Option<&[String]>,
     change: Option<&ChangeId>,
+    judge_records: bool,
 ) -> Vec<canon_gate::Violation> {
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
@@ -316,6 +318,7 @@ pub(crate) fn collect_violations(
         gate_context,
         checks
             .iter()
+            .filter(|check| judge_records || check.name() != "ledger")
             .flat_map(|check| check.run(gate_context))
             .collect(),
     );
@@ -410,7 +413,7 @@ pub fn run_check(
     // every check this run engages reads `gate_context.now`, never its
     // own wall-clock read.
     let now = Utc::now();
-    let mut gate_context = match GateContext::load(ctx, &registry, now) {
+    let mut gate_context = match GateContext::load_to_judge(ctx, &registry, now) {
         Ok(gc) => gc,
         Err(e) => {
             return crate::read_cause::repo_error(e.to_string()).emit("canon gate check", json);
@@ -431,6 +434,7 @@ pub fn run_check(
         release,
         diff_paths.as_deref(),
         change,
+        true,
     );
     // Advisory mode (0.62): a process problem is a warning until the mode's date; everything else fails as ever.
     let mode = crate::advisory::mode(&repo, now);

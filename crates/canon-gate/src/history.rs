@@ -186,8 +186,8 @@ where
         .collect()
 }
 
-/// What [`GateContext::deferred_violations`] caches: every archived record whose digest or envelope does not hold, then every
-/// namespaced overlay whose digest does not. An archive that cannot be scanned (an unreadable directory, a symlink) is a
+/// What [`GateContext::deferred_violations`] caches: every archived record whose digest or envelope does not hold, then
+/// [`GateContext::overlay_violations`]. An archive that cannot be scanned (an unreadable directory, a symlink) is a
 /// problem itself, never a clean scan: its records are history some rules judge.
 pub(crate) fn read_deferred_violations(ctx: &GateContext) -> Vec<EvidenceViolation> {
     let records = ctx.records();
@@ -211,9 +211,7 @@ pub(crate) fn read_deferred_violations(ctx: &GateContext) -> Vec<EvidenceViolati
             )),
         }
     }
-    if let Ok(problems) = records.ledger_tier().verify_overlay_digests() {
-        found.extend(problems);
-    }
+    found.extend(ctx.overlay_violations());
     found
 }
 

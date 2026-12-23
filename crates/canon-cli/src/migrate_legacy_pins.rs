@@ -44,12 +44,12 @@
 //! its filter).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 
 use canon_model::{ProjectId, Review, ScenarioId, SpecDigest};
 use canon_store::git::{GitCall, GitError};
+
+use crate::cat_file::CatFile;
 
 /// What a pre-0.15 review's pinned commit holds for its scenario.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -505,67 +505,4 @@ fn git_path(path: &Path) -> Option<String> {
 fn is_repo_root(path: &Path) -> bool {
     path.components()
         .all(|component| component == Component::CurDir)
-}
-
-/// One `git cat-file --batch` process: a request line in, a header and
-/// the object's bytes out.
-struct CatFile {
-    child: Child,
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
-}
-
-impl CatFile {
-    fn spawn(repo: &Path) -> std::io::Result<Self> {
-        let mut child = GitCall::new(repo)
-            .args(["cat-file", "--batch"])
-            .no_lazy_fetch()
-            .command()
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(std::io::Error::other("the child has no pipes"));
-        };
-        Ok(Self {
-            child,
-            stdin,
-            stdout: BufReader::new(stdout),
-        })
-    }
-
-    /// The object `spec` names, as `(type, bytes)`; `None` when git has
-    /// no such object here.
-    fn read(&mut self, spec: &str) -> std::io::Result<Option<(String, Vec<u8>)>> {
-        if spec.contains(['\n', '\r']) {
-            return Ok(None);
-        }
-        writeln!(self.stdin, "{spec}")?;
-        self.stdin.flush()?;
-        let mut header = String::new();
-        if self.stdout.read_line(&mut header)? == 0 {
-            return Err(std::io::ErrorKind::UnexpectedEof.into());
-        }
-        let fields: Vec<&str> = header.split_whitespace().collect();
-        let [_, kind, size] = fields.as_slice() else {
-            return Ok(None);
-        };
-        let Ok(size) = size.parse::<usize>() else {
-            return Ok(None);
-        };
-        let mut bytes = vec![0; size + 1];
-        self.stdout.read_exact(&mut bytes)?;
-        bytes.truncate(size);
-        Ok(Some((kind.to_string(), bytes)))
-    }
-}
-
-impl Drop for CatFile {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
 }

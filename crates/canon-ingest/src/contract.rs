@@ -19,6 +19,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
+use std::sync::Arc;
 
 use canon_model::files::brief::{
     BriefContract, BriefRead, Kind, SectionDef, TouchEntry, CHORE_SECTIONS, FEATURE_SECTIONS,
@@ -786,15 +787,29 @@ pub fn released_touches<'a>(
         .collect()
 }
 
-/// Whether `recorded` is the whole-file digest canon 0.61 and earlier wrote of `text`: its bytes without the
-/// `Approved:` lines, as they are (a chore review's pin) or ending in one blank line (every other record).
+/// The whole-file digests canon 0.61 and earlier wrote of a brief: of its bytes without the `Approved:` lines, as they
+/// are (a chore review's pin) and ending in one blank line (every other record).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WholeFile([String; 2]);
+
+impl WholeFile {
+    pub fn of(text: &str) -> Self {
+        let body = without_field(text, "Approved:");
+        Self([
+            sha256(body.as_bytes()),
+            sha256(format!("{}\n\n", body.trim_end()).as_bytes()),
+        ])
+    }
+
+    /// Whether `recorded` is one of them.
+    pub fn matches(&self, recorded: &str) -> bool {
+        self.0.iter().any(|digest| same_digest(digest, recorded))
+    }
+}
+
+/// Whether `recorded` is a whole-file digest ([`WholeFile`]) of `text`.
 pub fn matches_whole_file(text: &str, recorded: &str) -> bool {
-    let body = without_field(text, "Approved:");
-    same_digest(&sha256(body.as_bytes()), recorded)
-        || same_digest(
-            &sha256(format!("{}\n\n", body.trim_end()).as_bytes()),
-            recorded,
-        )
+    WholeFile::of(text).matches(recorded)
 }
 
 /// A committed version of a brief, with the sections the `canon.yaml` of its commit requires.
@@ -816,14 +831,14 @@ pub enum Standing {
 }
 
 /// Judges the record holding the digest `recorded`, and `read` when canon 0.62 or later wrote it beside one, against
-/// the brief `text` in a repository that requires `required` now. `history` gives the committed versions of the brief;
-/// it is called only for a whole-file digest the brief no longer matches.
-pub fn standing<'h>(
+/// the brief `text` in a repository that requires `required` now. `committed` gives the newest committed version of the
+/// brief that `recorded` is a whole-file digest of; it is called only when the brief itself no longer matches.
+pub fn standing(
     recorded: &str,
     read: Option<&BriefRead>,
     text: &str,
     required: &[String],
-    history: impl FnOnce() -> &'h [Version],
+    committed: impl FnOnce() -> Option<Arc<Version>>,
 ) -> Standing {
     if let Some(read) = read {
         // The sections required then, not now: a later `canon.yaml` edit moves no record.
@@ -843,10 +858,7 @@ pub fn standing<'h>(
             touches: touches_of(&parse(text)),
         };
     }
-    let Some(version) = history()
-        .iter()
-        .find(|version| matches_whole_file(&version.text, recorded))
-    else {
+    let Some(version) = committed() else {
         return Standing::Unrecoverable;
     };
     let then = contract(&version.text, &version.required);
@@ -1194,7 +1206,7 @@ mod tests {
 
     #[test]
     fn an_unchanged_061_record_stands_without_any_history() {
-        let found = standing(&whole_file(FEATURE), None, FEATURE, &[], || &[]);
+        let found = standing(&whole_file(FEATURE), None, FEATURE, &[], || None);
         assert_eq!(
             found,
             Standing::Stands {
@@ -1204,7 +1216,7 @@ mod tests {
         // A chore review pinned the bytes as they were, with no prefix.
         let pin = sha256(CHORE.as_bytes()).replace("sha256:", "");
         assert!(matches!(
-            standing(&pin, None, CHORE, &[], || &[]),
+            standing(&pin, None, CHORE, &[], || None),
             Standing::Stands { .. }
         ));
     }
@@ -1212,11 +1224,12 @@ mod tests {
     #[test]
     fn a_061_record_survives_an_outside_edit_through_its_committed_text() {
         let now = edit(&edit(FEATURE, "docs/a.md", "docs/b.md"), "[deletion]", "[]");
-        let committed = [Version {
-            text: FEATURE.to_string(),
-            required: Vec::new(),
-        }];
-        let history = || &committed[..];
+        let history = || {
+            Some(Arc::new(Version {
+                text: FEATURE.to_string(),
+                required: Vec::new(),
+            }))
+        };
         assert_eq!(
             standing(&whole_file(FEATURE), None, &now, &[], history),
             Standing::Stands {
@@ -1237,7 +1250,7 @@ mod tests {
     fn a_061_record_whose_text_was_never_committed_is_unrecoverable() {
         let now = edit(FEATURE, "docs/a.md", "docs/b.md");
         assert_eq!(
-            standing(&whole_file(FEATURE), None, &now, &[], || &[]),
+            standing(&whole_file(FEATURE), None, &now, &[], || None),
             Standing::Unrecoverable
         );
     }
@@ -1248,12 +1261,12 @@ mod tests {
         let read = read_of(&brief, &["Rollback".to_string()]);
         let recorded = digest(&read.contract);
         assert!(matches!(
-            standing(&recorded, Some(&read), &brief, &[], || &[]),
+            standing(&recorded, Some(&read), &brief, &[], || None),
             Standing::Stands { .. }
         ));
         let edited = edit(&brief, "Undo it.", "Keep it.");
         assert_eq!(
-            standing(&recorded, Some(&read), &edited, &[], || &[]),
+            standing(&recorded, Some(&read), &edited, &[], || None),
             Standing::Changed(ContractChanges {
                 kind: false,
                 sections: vec!["Rollback".to_string()]
