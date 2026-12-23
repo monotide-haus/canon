@@ -231,6 +231,67 @@ pub fn current_verified_roles(
         .map_or_default(|t| t.verified_roles)
 }
 
+/// The events of `effective`'s own track that settle its steps now, in the order of `events`: the `done` of each step
+/// that [`progress`] shows done or awaiting verification, and that `done`'s current passes, the latest one or, under
+/// `verify.mode: all`, the latest of each listed role.
+pub fn counted<'e>(effective: &Effective, events: &'e [WorkflowEvent]) -> Vec<&'e WorkflowEvent> {
+    let mut tracks = replay_tracks(effective, events);
+    let mut ids: BTreeSet<String> = BTreeSet::new();
+    for step in &effective.steps {
+        let track = tracks.remove(&step.id).unwrap_or_default();
+        let Some((_, WorkflowEventKind::Done, done)) = track.settled else {
+            continue;
+        };
+        ids.insert(done);
+        if step.verify_mode() == VerifyMode::All {
+            let listed = step.verify_roles();
+            ids.extend(
+                track
+                    .verified_roles
+                    .into_iter()
+                    .filter(|(role, _)| listed.contains(role))
+                    .map(|(_, (event, _))| event),
+            );
+        } else {
+            ids.extend(track.verified);
+        }
+    }
+    events
+        .iter()
+        .filter(|event| ids.contains(&event.event_id.to_string()))
+        .collect()
+}
+
+/// The steps a new `done` of `step` reopens, in step order; none while nothing settles `step`.
+pub fn reopened_by_done(
+    effective: &Effective,
+    events: &[WorkflowEvent],
+    step: &str,
+) -> Vec<String> {
+    let mut tracks = replay_tracks(effective, events);
+    let Some(previous) = tracks
+        .get(step)
+        .and_then(|track| track.settled.as_ref())
+        .map(|(seq, _, _)| *seq)
+    else {
+        return Vec::new();
+    };
+    let settled = |tracks: &BTreeMap<String, Track>, id: &str| {
+        tracks.get(id).is_some_and(|track| track.settled.is_some())
+    };
+    let before: Vec<String> = effective
+        .steps
+        .iter()
+        .filter(|s| settled(&tracks, &s.id))
+        .map(|s| s.id.clone())
+        .collect();
+    reopen_after(effective, &mut tracks, step, previous);
+    before
+        .into_iter()
+        .filter(|id| !settled(&tracks, id))
+        .collect()
+}
+
 /// The progress of one change through `effective`, from `events` (the change's events, any order), with the steps
 /// `selection` selects.
 pub fn progress(

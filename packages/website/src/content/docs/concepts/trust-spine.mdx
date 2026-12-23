@@ -44,7 +44,7 @@ migration:
 | `approval-envelope-malformed` | A stored DSSE approval envelope is structurally corrupt or carries the wrong `payloadType`. |
 | `approval-signature-invalid` | A stored DSSE approval envelope fails its Ed25519 signature, signer, key, meaning or operation-binding check. |
 | `finding-id-conflict` | Two or more distinct findings share the same `(change, round, seq)` id in the ledger. |
-| `review-round-cap` | With `reviews.max_rounds` set, an open change (not deferred, dropped or shipped) holds a review round past the cap in a stage, plan (plan reviews and plan-stage findings) or code (code-stage findings), that no escalated record (`--escalation`) at that round or later covers. One violation per change, stage and round, subject `<change>#plan.<round>` or `<change>#code.<round>`; a malformed `reviews:` section or a `policy.yaml` that does not parse is one violation, subject `reviews`; a review or finding record that cannot be read (an archived one always, a ledger one no other check names) is one violation, subject the record. The ship guard refuses it, and a status override does not waive it. |
+| `review-round-cap` | With `reviews.max_rounds` set, an open change (not deferred, dropped or shipped) holds a review round past the limit of a stage (the cap, or with `reviews.since` at least one past its rounds before that time), plan (plan reviews and plan-stage findings) or code (code-stage findings), that no escalated record (`--escalation`) at that round or later covers. One violation per change, stage and round, subject `<change>#plan.<round>` or `<change>#code.<round>`; a malformed `reviews:` section or a `policy.yaml` that does not parse is one violation, subject `reviews`; a review or finding record that cannot be read (an archived one always, a ledger one no other check names) is one violation, subject the record. The ship guard refuses it, and a status override does not waive it. |
 
 ## Spec coverage: the worklist
 
@@ -149,16 +149,22 @@ different verdict or a different set of cases, and the review is stale —
 the suite again with the same verdicts from the same cases is new evidence
 that says the same thing, so the review stays current. A chore, which adds
 no scenarios, is reviewed as a change instead: `canon reviews change <slug>`
-pins its brief, and shipping needs that one review. Only a `signed`
+pins its brief's contract sections, and shipping needs that one review. Only a `signed`
 review counts; a reviewer run recorded `--review-outcome indeterminate` or
 `unavailable` is a gap, and the latest review per reviewer wins. Reviews
 written before 0.23 pin evidence record files, or (before 0.15) only the
-commit they reviewed; they do not count until `canon migrate` rewrites
-them to what the evidence says, which keeps the ones that were current and
-leaves the stale ones stale. `gate check` prints one advisory naming how
-many scenarios still wait for it. In CI, check out full history
-(`actions/checkout` with `fetch-depth: 0`) for the job that runs
-`canon migrate`; the bare run only previews and prints a `planDigest`, and
+commit they reviewed; they do not count. `canon migrate` rewrites to what
+the evidence says only the ones it can show are still current, and lists
+every other one with its reason (scenario changed, newer evidence, or cannot
+check); those scenarios need a new review. `gate check` prints one advisory
+naming how many scenarios still wait for it. A clone that lacks the history
+a review is judged against (shallow, one branch, or filtered) is refused,
+with nothing written and the fetch that completes it named; in CI, check out
+full history (`actions/checkout` with `fetch-depth: 0`) for the job that runs
+`canon migrate`. With no remote, or a remote that is itself shallow or
+partial, move `.git` out of the checkout, run `canon migrate`, apply its plan
+and move `.git` back: those reviews are left unchecked and need a new review.
+The bare run only previews and prints a `planDigest`, and
 `--commit --plan-digest` applies exactly that plan. Besides the review
 pins, 0.28's `migrate` rewrites a 0.27 install's hook commands and canon
 scripts to the 0.28 spellings and replaces the full skill projection with
@@ -176,6 +182,12 @@ open-blocker c-demo#1.1 — open blocker finding by `reviewer-2` on change `c-de
 
 For `c-demo#1.1`, close the finding with `canon findings close c-demo_1_1 --disposition fixed --resolution-rev <rev>`.
 
+A blocker closed `fixed` stays reported until newer evidence covers the
+scenarios it names, or every evidenced one when it names none. A blocker that
+a brief review raised (`--review` names a `canon reviews brief` record) and
+that names no scenario is also settled by a later approving brief review of
+the brief's contract as it is now, by a reviewer who did not write it.
+
 `should-fix` and `note` findings never block.
 
 ### Review round cap
@@ -188,9 +200,15 @@ create` refuse a round past the cap (`REVIEW_ROUND_CONFLICT`, reason
 `OVER_CAP`) and a round lower than one already recorded (`BACKWARD`).
 Past the cap the open P0/P1 findings go to the human, and the next round is
 recorded with `--escalation <ref>` naming that decision
-(`guillotine#<digits>`, `MEM-<id>` or an `https://` URL); an escalation on a
+(`GT-<number>`, `MEM-<id>` or an `https://` URL); an escalation on a
 round within the cap is refused (`ESCALATION_UNNEEDED`). Without
 `reviews:` no round is capped.
+
+`reviews.since` gives the cap a start time, for a repository that sets a cap
+after it has recorded rounds: a date (00:00 UTC) or an RFC 3339 time that is not
+later than now. Only a round recorded at or after it can break the cap. The
+limit of a stage is the larger of `max_rounds` and one past the highest round
+recorded before the start, so with a cap of 3 a stage at round 5 ends at 6.
 
 `canon gate check` reports each over-cap round no escalated record covers
 as `review-round-cap`, subject `<change>#plan.<round>` or

@@ -65,6 +65,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                     role,
                     actor.trim(),
                     &session,
+                    note.as_deref().map(str::trim),
                 ) {
                     Ok(call) => call,
                     Err(e) => return ExitCode::from(e.emit("canon briefs approve", json)),
@@ -158,8 +159,12 @@ fn denied_with_delegation(
         call,
         crate::cli_error::hint_text(&error).map(str::to_string),
     ) {
-        (Some(call), Some(hint)) => {
-            let hint = format!("the owner delegated this approval to your role in .canon/policy.yaml (delegation): run `{call}`, which needs no human's answer once an independent plan review of the brief is clean (`canon briefs get <change>` says where it stands); otherwise, {hint}");
+        (Some((call, requires)), Some(hint)) => {
+            let when = match requires {
+                crate::delegation::Requires::CleanPlanReview => "once an independent plan review of the brief is clean (`canon briefs get <change>` says where it stands)",
+                crate::delegation::Requires::ApproverReading => "and no plan review once you have read the brief (`canon briefs get <change> --body`)",
+            };
+            let hint = format!("the owner delegated this approval to your role in .canon/policy.yaml (delegation): run `{call}`, which needs no human's answer {when}; otherwise, {hint}");
             error.hint(atip::Hint::text(hint))
         }
         _ => error,

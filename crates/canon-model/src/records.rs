@@ -27,12 +27,14 @@ use serde::{Deserialize, Serialize};
 use crate::approval::{DsseEnvelope, RetiredApproval};
 use crate::envelope::{Actor, CanonRecord, Envelope, RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
+use crate::files::brief::BriefRead;
 use crate::ids::{
     is_kebab_slug, ChangeId, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId,
     SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkflowEventId,
 };
 use crate::provenance::{
-    ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom, RecordPointer, TextQuote,
+    is_ticket_reference, ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom, RecordPointer,
+    TextQuote,
 };
 use crate::trust::{FlaggedOverlay, TrustLifecycle};
 
@@ -964,6 +966,10 @@ pub struct Review {
     /// The step of `workflow` (0.58, `--step`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<String>,
+    /// What a plan review or a chore's sign-off read of the brief (0.62), beside the digest it holds. Absent on a
+    /// scenario review and on a record of 0.61, so those reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_read: Option<BriefRead>,
 }
 
 /// A file a [`Review`] binds (0.16 D5): what the reviewer looked at,
@@ -1031,11 +1037,12 @@ pub struct PlanReview {
 }
 
 /// The human decision a review round past the policy's cap rests on (0.61, `--escalation`): the reference the writing
-/// actor claims for it (`guillotine#<digits>`, a memory id `MEM-<id>`, or an `https://` URL) and that actor. canon stores
+/// actor claims for it (a decision ticket `GT-<number>`, a memory id `MEM-<id>`, or an `https://` URL; an older record
+/// holds `guillotine#<digits>`) and that actor. canon stores
 /// the claim as made and never judges what it points at: it is a recorded claim, not a human act.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Escalation {
-    /// The reference, one line in one of the three shapes [`Escalation::well_formed`] accepts.
+    /// The reference, one line in one of the shapes [`Escalation::well_formed`] accepts.
     #[serde(rename = "ref")]
     pub reference: String,
     /// The actor that wrote the record and claims the escalation.
@@ -1043,9 +1050,14 @@ pub struct Escalation {
 }
 
 impl Escalation {
-    /// Whether `reference` is one of the three shapes an escalation takes: `guillotine#` and one or more digits, `MEM-`
-    /// and an id of letters, digits and `-`, or `https://` and a URL with no white space. Nothing around it is trimmed.
+    /// Whether `reference` is one of the shapes an escalation takes: a decision ticket `GT-<number>`
+    /// ([`is_ticket_reference`]), `MEM-` and an id of letters, digits and `-`, or `https://` and a URL with no white
+    /// space. `guillotine#` and one or more digits, the ticket spelling of older records, is one too. Nothing around it
+    /// is trimmed.
     pub fn well_formed(reference: &str) -> bool {
+        if is_ticket_reference(reference) {
+            return true;
+        }
         if let Some(number) = reference.strip_prefix("guillotine#") {
             return !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
         }
@@ -1135,6 +1147,7 @@ impl Review {
             plan: None,
             workflow: None,
             step: None,
+            brief_read: None,
         }
     }
 
@@ -1179,6 +1192,7 @@ impl Review {
             plan: None,
             workflow: None,
             step: None,
+            brief_read: None,
         }
     }
 
@@ -3362,6 +3376,10 @@ pub struct ChangeState {
     /// Operation ULID linking a policy-co-approving `briefs approve` to its preservation event (0.58b F6).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation_id: Option<String>,
+    /// What an approval read of the brief (0.62), beside `brief_digest`. Absent on every other state and on a record
+    /// of 0.61, so those reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_read: Option<BriefRead>,
 }
 
 impl ChangeState {
@@ -3403,6 +3421,7 @@ impl ChangeState {
             legacy_line: None,
             legacy_relay_ref: None,
             operation_id: None,
+            brief_read: None,
         }
     }
 }
@@ -5401,6 +5420,32 @@ mod tests {
             !keys.iter().any(|k| k.contains("fix_of_fix")),
             "fix-of-fix must never become a stored field: {keys:?}"
         );
+    }
+
+    #[test]
+    fn an_escalation_takes_a_ticket_a_memory_id_an_https_url_and_the_older_ticket_spelling() {
+        for reference in [
+            "GT-1",
+            "GT-1263",
+            "guillotine#1263",
+            "MEM-A-1",
+            "https://example.com/decision/1",
+        ] {
+            assert!(Escalation::well_formed(reference), "{reference}");
+        }
+        for reference in [
+            "GT-",
+            "GT-0",
+            "GT-012",
+            "GT-12x",
+            "GT 1263",
+            "GT-1263 ",
+            "gt-1263",
+            "guillotine#",
+            "guillotine:1263",
+        ] {
+            assert!(!Escalation::well_formed(reference), "{reference}");
+        }
     }
 
     #[test]

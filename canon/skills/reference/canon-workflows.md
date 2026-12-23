@@ -49,12 +49,42 @@ steps:
 workflow that `extends` another, every added step states both, and every edge into it is added by overriding the step
 that leads to it.
 
+### Who may write a role
+
+`role` and `verify.role` say which workflow role does a step; any writer may claim one. `roles` and `separate` bind the
+claim to who writes:
+
+```yaml
+roles:
+  implementer: { as: implementer, actor: "impl-.*" }
+separate:
+  - [implementer, owner]
+```
+
+- `roles.<name>`: a `done` or `verify` naming that role comes from a writer that declares one of the canon roles of `as`
+  (`--as`, `CANON_ROLE`) and whose whole actor id matches one of the regular expressions of `actor`. Each takes a value
+  or a list; at least one is given, and a writer fits every key given.
+- `separate`: no actor and no session holds two roles of a group in one change. A group applies from the change's first
+  event under a version that has it, to the change's events under every version.
+- With `extends`, the rules and groups of every version of the chain hold together: a child narrows a rule, never
+  loosens it. A child that overrides a step, or drops it and adds it again, may take names off a `role` or `verify.role`
+  list that holds a name under `roles` or `separate`, never add one.
+- `canon workflows check` refuses a name no step lists, an unknown canon role, a bad expression, an empty entry, a group
+  of fewer than two roles, and a role whose `as` lists in the chain have no canon role in common. It does not detect
+  `actor` patterns that exclude each other.
+
+The canon role, the actor and the session are what the writer declares: the rules make the records agree with the
+definition, they do not prove who wrote. A waiver (`canon workflows waive`) and a skip are not judged by them. canon
+before 0.62 refuses a definition with these keys, so every reader upgrades before a repository publishes one.
+
 ## Commands
 
 - `canon workflows check`: every problem with its file and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then each
-  version's lock state. Reads only.
+  version's lock state. A warning (`data.warnings`, `meta.warnings`) refuses nothing and leaves the exit status as it
+  is. Reads only.
 - `canon workflows lock`: lock the versions not yet locked.
-- `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends`.
+- `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends` with every
+  rule of `roles` and `separate` and the version it comes from.
 - `canon workflows status <change>`: the scale judgement, each step (done, skipped, not selected, pending, awaiting
   verification, reopened) with the event that settled it, and the change's tagged records. A step settled by a workflow
   that extends this one ends with `via <id>@<version>` (`coveredBy` in `--json`).
@@ -86,6 +116,9 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 - A judgement below the level its answers force: `WORKFLOW_SCALE_TOO_LOW`.
 - A `--workflow-role` outside the step's list: `WORKFLOW_ROLE_MISMATCH`; a verification from the session or actor that
   recorded the step done: `WORKFLOW_SELF_VERIFY`.
+- A writer that does not fit the version's rule for the role it names: `WORKFLOW_WRITER_MISMATCH`; one whose actor or
+  session already holds a role `separate` keeps apart from it: `WORKFLOW_ROLE_SEPARATION`. Both are reasons of
+  `WORKFLOW_ROLE_DENIED`, also under `--dry-run`, and the hint is the command a permitted writer runs.
 - A receiving step's first `done` without `--from`, from another step, or from a handing event that was reopened,
   superseded or failed: `WORKFLOW_HANDOFF_MISSING`, `WORKFLOW_HANDOFF_WRONG_SOURCE`, `WORKFLOW_HANDOFF_STALE`.
 
@@ -93,6 +126,12 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 change carry the same sequence number (two checkouts), and when a change it judges has a step of a followed workflow
 that is not done, skipped or not selected. When no event of that workflow touches the step and a followed workflow
 inherits it unchanged, the message ends with `; or record it under <id>@<version>` (the nearest such workflow).
+
+It also fails, like the move to `shipped`, when an event that settles a step now breaks a rule of `roles` or `separate`;
+a dropped or deferred change is not judged by them. The message names the events and the command that replaces one:
+recording again, from a writer that fits, is the fix. Of two events in conflict the verification is recorded again, else
+the later step. A new `done` needs its verification again and reopens the steps after it, which the write lists in
+`data.reopened`.
 
 ## How the rules read
 
@@ -109,7 +148,18 @@ inherits it unchanged, the message ends with `; or record it under <id>@<version
 - A step with `verify` is done only once a passing `verify` follows its latest `done`. `independent: true` (the
   default when `verify` is set) refuses a verification from the session or actor of that `done`; `independent: false`
   lets the doer verify.
+- The events that hold a role are the `done` that settles a step now (awaiting verification included) and that `done`'s
+  current passes: the latest, or each role's latest under `verify.mode: all`. An event that was replaced or reopened
+  holds none, and what a write replaces or reopens is left out when that write is judged. A write that breaks no rule
+  itself succeeds and names the conflicts among the change's older events in `data.conflicts`.
 - `review` and `record` evidence is checked for its form (a ULID; a scenario id, finding id or event id), not looked up.
+- Separate branches cannot each hold a required step: canon asks for every step, so they would not be alternatives. A
+  step with two or more `next` splits into branches; a branch holds every step reached from one `next` without passing
+  the splitting step or an earlier step (one every path from the first step to it passes). A branch that holds a
+  terminal step is judged; one that cannot end is a loop. Two judged branches that share no step and each hold a step
+  that is not `skippable` fail `canon workflows check` and `canon workflows lock`: make a branch skippable, or join the
+  branches. Branches that join later are a parallel split and pass. A version locked as it stands is not refused: it is
+  used as before and `check` warns (`WORKFLOW_BRANCHES_REQUIRED`), so publish a new version file.
 - A scale judgement is the judge's answers: canon checks that they are complete and that the level is at least the one
   they force, not that they are true. A level's `steps` selects by step id in every workflow the change follows (an
   extending workflow's effective steps included), or every step of a workflow whose `labels` match a `labels`

@@ -877,7 +877,7 @@ fn approval_binding(
         )
         .into());
     }
-    let at = crate::timestamp::parse_date_time(&args.approval_at).map_err(|error| {
+    let at = canon_model::timestamp::parse_date_time(&args.approval_at).map_err(|error| {
         ArgRefusal::at(
             "--approval-at",
             format!("--approval-at is not an RFC 3339 date-time: {error}"),
@@ -1387,7 +1387,9 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     };
     if let (Some(project), Some(scenario)) = (&args.project_id, &args.scenario_id) {
-        if let Some(error) = crate::scenario_state::closed_refusal(&repo, project, scenario) {
+        if let Some(error) =
+            crate::scenario_state::closed_refusal(&gate_context.scenario_states, project, scenario)
+        {
             return error.emit(&args.full(), args.json);
         }
     }
@@ -1569,7 +1571,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             .approval_role
             .as_ref()
             .expect("approval_requested implies --approval-role");
-        let approval_at = crate::timestamp::parse_date_time(
+        let approval_at = canon_model::timestamp::parse_date_time(
             args.approval_at
                 .as_ref()
                 .expect("approval_requested implies --approval-at"),
@@ -2329,7 +2331,7 @@ fn say_held_back(
                 .iter()
                 .map(|hold| match hold.code {
                     code if code == crate::old_briefs::CODE => format!("brief `{}` of `{}` is in the format canon 0.30 and earlier wrote ({code}): `canon migrate --json` previews the rewrite", hold.change, hold.subject),
-                    code if code == crate::brief::CHANGED_CODE => format!("brief `{}` of `{}` changed after its approval ({code}): the human approves it again with `canon briefs approve {}`", hold.change, hold.subject, hold.change),
+                    code if code == crate::brief::CHANGED_CODE => format!("brief `{}` of `{}` changed after its approval ({code}){}: restore the text, or the human approves it again with `canon briefs approve {}`", hold.change, hold.subject, hold.brief.what_changed(), hold.change),
                     code => format!("brief `{}` of `{}` is not approved ({code}): the human approves it with `canon briefs approve {}`", hold.change, hold.subject, hold.change),
                 })
                 .collect::<Vec<_>>()
@@ -2524,7 +2526,7 @@ pub(crate) fn check_approval(args: &crate::cli::evidence::EvidenceAddArgs) -> Re
     if args
         .approval_at
         .as_deref()
-        .and_then(|value| crate::timestamp::parse_date_time(value).ok())
+        .and_then(|value| canon_model::timestamp::parse_date_time(value).ok())
         .is_none()
     {
         return refuse(

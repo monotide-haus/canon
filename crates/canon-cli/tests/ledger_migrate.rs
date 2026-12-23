@@ -1209,8 +1209,8 @@ fn pin_evidence_of_file(path: &str) -> Value {
 
 /// ledger.migrate.07 -- Then: pre-0.23 reviews that pin evidence by 0.29 key and digest are
 /// judged from the plan's record of the old world: the current one (02) is rewritten with 0.23
-/// pins and counted; the stale one (03) stays and is still reported; the outcome line says
-/// "1 were pinned to evidence records".
+/// pins and counted; the stale one (03) stays and is still reported, as is the pre-0.15 one whose
+/// commit is not here (04); the outcome line says "1 were pinned to evidence records".
 #[test]
 fn ledger_migrate_07_pre_0_23_reviews_keep_their_standing() {
     let repo = Repo::old();
@@ -1251,32 +1251,36 @@ fn ledger_migrate_07_pre_0_23_reviews_keep_their_standing() {
     let message = advisory["message"].as_str().unwrap();
     assert!(
         message.contains("auth.login.03")
-            && !message.contains("auth.login.02")
-            && !message.contains("auth.login.04"),
+            && message.contains("auth.login.04")
+            && !message.contains("auth.login.02"),
         "{message}"
     );
 }
 
 /// ledger.migrate.13 -- Then: the stale pre-0.23 review is left as it is and still stale, and
-/// the one that cannot be checked (its commit is not in the clone) is pinned as it stands and counted.
+/// so is the one that cannot be checked (its commit is not in the repository); the run lists both.
 #[test]
-fn ledger_migrate_13_stale_stays_stale_and_the_undecidable_one_is_pinned() {
+fn ledger_migrate_13_stale_and_uncheckable_reviews_are_left_and_listed() {
     let repo = Repo::old();
-    repo.migrate();
-    // 04: pre-0.15, no pins at all, its commit is not here: pinned as it stands.
-    let old_04: Value = serde_json::from_slice(&fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.04__3333333333333333333333333333333333333333__ed582aaa9491.json")).unwrap();
-    assert!(
-        old_04.get("pins").is_none(),
-        "the fixture's review 04 has pins"
-    );
-    let (_, pinned) = review_of(&repo, "auth.login.04");
-    assert!(
-        pinned["pins"]["checks"].is_array() && pinned["pins"]["scenario_digest"].is_string(),
-        "review 04 is not pinned: {pinned}"
-    );
-    // 03: byte-identical to the fixture's after pass 1, and after pass 2 the gate still says it is stale.
-    let (path, _) = review_of(&repo, "auth.login.03");
-    assert_eq!(fs::read(path).unwrap(), fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"));
+    let done = repo.migrate();
+    let left = done["data"]["leftReviews"]
+        .as_array()
+        .expect("the run lists the reviews it leaves");
+    let reason_of = |id: &str| {
+        left.iter()
+            .find(|r| r["scenarioId"] == id)
+            .and_then(|r| r["reason"].as_str())
+    };
+    assert_eq!(reason_of("auth.login.04"), Some("cannot-check"), "{done}");
+    assert!(reason_of("auth.login.03").is_some(), "{done}");
+    // 04: pre-0.15, no pins at all, its commit is not here. 03: stale. Both byte-identical after pass 1.
+    for (id, fixture) in [
+        ("auth.login.04", ".canon/ledger/kind=review/area=auth/root__auth.login.04__3333333333333333333333333333333333333333__ed582aaa9491.json"),
+        ("auth.login.03", ".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"),
+    ] {
+        let (path, _) = review_of(&repo, id);
+        assert_eq!(fs::read(path).unwrap(), fixture_bytes(fixture), "{id} was rewritten");
+    }
     repo.migrate_058b();
     let (gate, _) = repo.json(&["gate", "check"]);
     let advisory = gate["data"]["advisories"]
@@ -1284,12 +1288,10 @@ fn ledger_migrate_13_stale_stays_stale_and_the_undecidable_one_is_pinned() {
         .unwrap()
         .iter()
         .find(|a| a["kind"] == "unmigrated_review")
-        .expect("the stale review is reported");
+        .expect("the left reviews are reported");
+    let message = advisory["message"].as_str().unwrap();
     assert!(
-        advisory["message"]
-            .as_str()
-            .unwrap()
-            .contains("auth.login.03"),
+        message.contains("auth.login.03") && message.contains("auth.login.04"),
         "{advisory}"
     );
 }
@@ -1719,9 +1721,17 @@ fn ledger_migrate_16_one_run_renames_the_ledger_and_rewrites_the_briefs() {
     assert!(repo
         .read(".canon/changes/tidy/brief.md")
         .starts_with("---\nkind: chore\n---\n\n# "));
-    let new_digest =
-        canon_cli::brief::brief_spec_digest(&repo.read(".canon/changes/tidy/brief.md"));
-    let old_digest = canon_cli::brief::brief_spec_digest(&old_tidy);
+    // 0.62: the new pin is of the rewrite's contract; the old one was of the whole file.
+    let new_digest = canon_model::SpecDigest::of(
+        canon_ingest::contract::canonical(&canon_ingest::contract::contract(
+            &repo.read(".canon/changes/tidy/brief.md"),
+            &[],
+        ))
+        .as_bytes(),
+    );
+    let old_digest = canon_model::SpecDigest::of(
+        canon_ingest::markdown::without_field(&old_tidy, "Approved:").as_bytes(),
+    );
     let reviews = repo
         .snapshot(true)
         .into_iter()

@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "ses_3513b3cd5462574a85a0276b"
+  },
+  "at": "2026-12-22T20:50:52.344849951Z",
+  "attachments": [
+    {
+      "case": "artifacts_prune_18_an_unwritable_store_directory_refuses_the_commit_and_keeps_the_temp_files",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0613-evidence.xml",
+      "sha256": "21b99bbeebef9b59ec57861aae3db83dad6aa5a2fa17323eca4d57b6b4b6df5e"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "8c2fd7ee31c47ac039811cee6a07fa7b76ece237",
+  "digest": "sha256:8c6b634dd2e8351d270e36e323b198529965f0119ad2bfbd1f3653df95c989df",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast -E <the tests of these scenarios> on 3e4eaeb42: 165 tests run: 165 passed (32 slow), 4085 skipped"
+  },
+  "evidence_sha": "3e4eaeb42f3abe8767341072573ddbc91773c3e4",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 853,
+  "scenario_id": "artifacts.prune.18",
+  "schema": 3,
+  "staging_id": "959cdfc1",
+  "verification": "faithful",
+  "worktree_dirty": true
+}

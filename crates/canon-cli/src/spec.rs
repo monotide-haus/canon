@@ -68,12 +68,14 @@ const ENV_VARS: &[EnvVar] = &[
 /// that works in steps with an I/O error after the steps before it made their effects, for the tests of the `<SUBJECT>_INCOMPLETE` codes; `CANON_TEST_EIO`: a debug build fails the reads of the paths a glob names with
 /// `EIO`, the error a repeat can pass, for the tests of every `_UNAVAILABLE` call site (`canon_store::eio`); `CANON_TEST_GIT_DEADLINE_MS`: how long a debug build lets one git call run before it stops the git process, in milliseconds
 /// (a release build has no such variable and always allows 300 seconds), for the tests of the git deadline (`canon_store::git`);
+/// `CANON_BATCH_CHILD`: set by a local batch on the child process of each item (`next.rs`);
 /// `CANON_REMOTE_BATCH_CHILD`: set by a remote-mode batch on each element it runs, which then writes its files and pushes nothing (the batch
 /// pushes them as one commit); `CANON_SERVER_TEST_OIDC_ISSUER`: the OIDC issuer a debug build of `canon-server` trusts in place of GitHub
 /// Actions, for its hermetic tests; `CANON_REMOTE`: `fake` makes a build with the test-only `remote-fake` feature answer the canon
 /// server's calls in the process, for `atip check`; a release build has no such feature and never reads it).
 pub const INTERNAL_ENV: &[&str] = &[
     "CANON_ARCHIVE_ROOT",
+    "CANON_BATCH_CHILD",
     "CANON_DASHBOARD_DIST",
     "CANON_GIT_ROOT",
     "CANON_PROGRESS_ROOT",
@@ -479,6 +481,20 @@ fn arg_row(path: &str, arg: &Arg) -> Built<Option<ArgRow>> {
     Ok(said.then_some(row))
 }
 
+/// `row` with how the option `arg` is typed, in the `x-canon` member of its argument (`{"option": "--workflow-role"}`):
+/// the catalog names arguments in camel case. An operand has no long option. An argument with no help is one of the
+/// paging arguments listed by name only (`limit`, `cursor`, `all`): a member of its own would make it an entry, and it
+/// is typed as named.
+fn spelled(arg: &Arg, row: Option<ArgRow>) -> Option<ArgRow> {
+    match arg.get_long() {
+        Some(long) if arg.get_help().is_some() => Some(
+            row.unwrap_or_default()
+                .extension("x-canon", json!({ "option": format!("--{long}") })),
+        ),
+        _ => row,
+    }
+}
+
 /// Whether two constraints state one relation: the same rule over the same arguments.
 fn same_relation(a: &Constraint, b: &Constraint) -> bool {
     let set = |names: &[String]| names.iter().cloned().collect::<BTreeSet<String>>();
@@ -684,7 +700,7 @@ fn op_of(root: &mut Command, relaxed: &mut Command, path: &str, stage: Stage) ->
         .filter(|arg| !is_transport(arg) && !arg.is_global_set())
         .collect();
     for arg in &args {
-        if let Some(row) = arg_row(path, arg)? {
+        if let Some(row) = spelled(arg, arg_row(path, arg)?) {
             op = op.argument(atip::id::clap_argument_name(arg), row);
         }
     }
@@ -827,6 +843,22 @@ fn table_at(root: &mut Command, stage: Stage) -> Built<Table> {
             collection = collection.parent(*parent);
         }
         table = table.collection(*name, collection);
+    }
+    // The global `--as` and the options of the crate's `schema` and `skills` leaves are in no row of canon's: they are
+    // spelled tool-wide.
+    let supplied = root
+        .get_subcommands()
+        .filter(|cmd| matches!(cmd.get_name(), "schema" | "skills"))
+        .flat_map(|cmd| std::iter::once(cmd).chain(cmd.get_subcommands()))
+        .flat_map(Command::get_arguments);
+    for arg in root
+        .get_arguments()
+        .chain(supplied)
+        .filter(|arg| !is_transport(arg))
+    {
+        if let Some(row) = spelled(arg, None) {
+            table = table.argument(atip::id::clap_argument_name(arg), row);
+        }
     }
     let mut relaxed = crate::arg_rules::relaxed::tree(root.clone());
     let paths: Vec<String> = leaves(root).into_iter().map(|(path, _)| path).collect();

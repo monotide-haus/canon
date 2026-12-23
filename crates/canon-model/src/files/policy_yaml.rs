@@ -270,8 +270,8 @@ pub struct RequireProofSection {
     pub mode: Option<serde_yaml::Value>,
 }
 
-/// `reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1 is
-/// a malformed section, which the gate reports and the two round-taking write commands refuse.
+/// `reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1, and
+/// a `since` that names no time or a time later than now are each a malformed section, which the gate reports and the two round-taking write commands refuse.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ReviewsSection {
@@ -279,6 +279,13 @@ pub struct ReviewsSection {
     /// Untyped so a `0`, a negative number, a fraction and a string are each refused by name.
     #[schemars(with = "u32", range(min = 1))]
     pub max_rounds: serde_yaml::Value,
+    /// The cap's start time (0.61.5): a date `YYYY-MM-DD` (00:00 UTC of that day) or an RFC 3339 date-time with `Z` or an
+    /// offset, not later than now. Only a round recorded at or after it can break the cap, and a stage's limit is the
+    /// larger of `max_rounds` and one past the highest round recorded before it. Untyped so a number, a `null` and an
+    /// unknown word are each refused by name.
+    #[serde(default, deserialize_with = "present_yaml")]
+    #[schemars(with = "Option<String>")]
+    pub since: Option<serde_yaml::Value>,
 }
 
 /// `experimental:`.
@@ -320,7 +327,7 @@ pub struct DelegationEntry {
     /// The acts delegated: `[brief-approve]`.
     #[schemars(length(min = 1))]
     pub acts: Vec<String>,
-    /// The condition: `clean-plan-review`.
+    /// The condition: `clean-plan-review`, or `approver-reading` for the approver's own reading with no plan review (0.61.3).
     pub requires: String,
     /// The kinds of brief the entry takes.
     pub kinds: Option<Vec<crate::files::brief::Kind>>,

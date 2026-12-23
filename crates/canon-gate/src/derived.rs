@@ -25,22 +25,27 @@
 //! The corpus vectors on [`GateContext`] are `pub`. Code that changes one
 //! after a derived value was read (a command that grades "the corpus with
 //! this record added") MUST call [`GateContext::invalidate_derived`] after the
-//! change, or later reads answer for the old corpus.
+//! change, or later reads answer for the old corpus. The records as the disk
+//! holds them ([`GateContext::records`]) derive from no corpus vector and
+//! outlive that call: a context shows one state of the disk, and code that has
+//! to see a later write loads another context.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use canon_model::{
-    ChangeId, DivergenceStatus, EvidenceJudgmentKind, EvidenceRecord, ProjectId, ScenarioId,
-    SubjectId,
+    ChangeId, DivergenceStatus, EvidenceJudgmentKind, EvidenceRecord, EvidenceViolation, ProjectId,
+    ScenarioId, SubjectId,
 };
 use canon_store::fold::fold_latest_by_key;
+use canon_store::snapshot::Snapshot;
 use chrono::{DateTime, Utc};
 
 use crate::context::GateContext;
 use crate::failure_class::Violation;
 use crate::ledger::{CellKey, LedgerEntry};
 use crate::policy::StalenessMode;
+use crate::review_gate::BriefReview;
 
 /// The three values the store's supersession rule orders a record by: its
 /// `at`, its envelope `schema`, and the digest of its JSON body (module doc of
@@ -285,6 +290,8 @@ type AcceptanceKey = (ProjectId, ScenarioId, Option<String>, EvidenceJudgmentKin
 /// Everything a [`GateContext`] derives from its corpus (module doc).
 #[derive(Debug, Default)]
 pub struct Derived {
+    /// The store's own records, read once per kind ([`GateContext::records`]).
+    records: OnceLock<Snapshot>,
     scenarios: OnceLock<ScenarioFold>,
     subjects: OnceLock<Vec<usize>>,
     changes: OnceLock<ChangeFold>,
@@ -297,15 +304,43 @@ pub struct Derived {
     pub(crate) verdicts: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     pub(crate) validations: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     archive: OnceLock<Archive>,
-    archived_reviews: OnceLock<crate::history::ArchivedReviews>,
+    archived_reviews: OnceLock<crate::history::Archived<canon_model::Review>>,
+    archived_findings: OnceLock<crate::history::Archived<canon_model::Finding>>,
+    /// What [`GateContext::judge_brief_review`] said of each blocker closed `fixed` it was asked about, by the finding's
+    /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
+    pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
     staleness: OnceLock<crate::staleness::Staleness>,
+    /// Read from the disk, not from a corpus vector.
+    deferred: OnceLock<Vec<EvidenceViolation>>,
+}
+
+impl Derived {
+    /// Nothing derived yet, over records already being read.
+    pub(crate) fn over(records: Snapshot) -> Self {
+        Self {
+            records: OnceLock::from(records),
+            ..Self::default()
+        }
+    }
 }
 
 impl GateContext {
+    /// The records of the ledger and the archive this context was loaded from, each kind read at most once: what a
+    /// rule reads that the corpus vectors do not hold (a raw body, a superseded version, a kind no vector carries).
+    pub fn records(&self) -> &Snapshot {
+        self.derived
+            .records
+            .get_or_init(|| Snapshot::new(&self.ctx.ledger_root))
+    }
+
     /// Forget every derived value. REQUIRED after changing a corpus vector of
     /// a context whose derived values may already have been read (module doc).
     pub fn invalidate_derived(&mut self) {
-        self.derived = Derived::default();
+        self.derived = Derived {
+            records: std::mem::take(&mut self.derived.records),
+            deferred: std::mem::take(&mut self.derived.deferred),
+            ..Derived::default()
+        };
     }
 
     /// Forget what derives from `self.reviews` alone: for a caller that swaps
@@ -314,6 +349,7 @@ impl GateContext {
     pub fn invalidate_reviews(&mut self) {
         self.derived.reviews = OnceLock::new();
         self.derived.current_reviews = OnceLock::new();
+        self.derived.brief_reviews = Mutex::default();
     }
 
     /// Forget what derives from `self.evidence`, after it changed.
@@ -434,12 +470,33 @@ impl GateContext {
         self.derived.archive.get_or_init(|| Archive::build(self))
     }
 
+    /// The read problems [`GateContext::load`] leaves unread: the archive's records and the namespaced overlays. The archive
+    /// keeps every superseded version, so it is most of a repository's record files, and a command that asks about one change
+    /// needs none of them. Read the first time something asks, then held.
+    pub fn deferred_violations(&self) -> &[EvidenceViolation] {
+        self.derived
+            .deferred
+            .get_or_init(|| crate::history::read_deferred_violations(self))
+    }
+
+    /// Every read problem of the repository's records: `violations`, then [`Self::deferred_violations`].
+    pub fn every_violation(&self) -> impl Iterator<Item = &EvidenceViolation> {
+        self.violations.iter().chain(self.deferred_violations())
+    }
+
     /// The reviews the archive holds and what of it cannot be read (0.61), read the first time a rule asks
     /// ([`crate::history::archived_reviews`], [`crate::history::unreadable_archived_reviews`]).
-    pub(crate) fn archived_review_list(&self) -> &crate::history::ArchivedReviews {
+    pub(crate) fn archived_review_list(&self) -> &crate::history::Archived<canon_model::Review> {
         self.derived
             .archived_reviews
             .get_or_init(|| crate::history::read_archived_reviews(self))
+    }
+
+    /// [`Self::archived_review_list`] for the finding versions a close superseded (0.61.5, [`crate::history::archived_findings`]).
+    pub(crate) fn archived_finding_list(&self) -> &crate::history::Archived<canon_model::Finding> {
+        self.derived
+            .archived_findings
+            .get_or_init(|| crate::history::read_archived_findings(self))
     }
 
     /// What [`crate::staleness::StalenessCheck`] reports for this context under `staleness.mode`: the cells it

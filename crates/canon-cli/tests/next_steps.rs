@@ -798,6 +798,28 @@ fn a_declared_role_keeps_its_steps_and_counts_the_rest() {
         lines[lines.len() - 2].starts_with("next: canon reviews scenario "),
         "{text}"
     );
+
+    // The items of a batch hold their reports alone: no step is worked out for an item, so none is counted.
+    let batch = serde_json::json!([
+        {"id": "auth.login.05", "title": "Edge three", "subject": "demo", "case": "edge", "flow": "F1"},
+        {"id": "auth.login.06", "title": "Edge four", "subject": "demo", "case": "edge", "flow": "F1"},
+    ])
+    .to_string();
+    let wrote = json_of(
+        &canon(
+            repo,
+            &["scenarios", "create", "--input", &batch, "--json"],
+            Some("reviewer"),
+        ),
+        "two scenarios as reviewer",
+    );
+    let items = wrote["data"]["items"].as_array().expect("items");
+    assert_eq!(items.len(), 2, "{wrote}");
+    for item in items {
+        assert_eq!(item["status"], "written", "{wrote}");
+        assert!(item["data"].get("waitingOn").is_none(), "{wrote}");
+        assert!(item["data"].get("nextOmitted").is_none(), "{wrote}");
+    }
 }
 
 /// [`brief`] with a second flow step, `F2`.

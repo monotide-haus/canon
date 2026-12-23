@@ -364,7 +364,7 @@ usage: canon retrieve --for-role <ROLE> (--regime <KEY> | --domain <NAME>) [--su
 canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
-# Validate spec/roadmap.json (v2) and spec/status.json (v3) against local git history and the canon ledger; reads only
+# Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only
 usage: canon roadmap check [--strict]
 ```
 ```bash
@@ -643,15 +643,17 @@ not sign off.
 ## Approve under a delegation
 
 The owner can delegate the approval of briefs to a role while they sleep or are busy: a `delegation:` entry in
-`.canon/policy.yaml` (`approver`, `to`, `acts: [brief-approve]`, `requires: clean-plan-review`), in force only while the
+`.canon/policy.yaml` (`approver`, `to`, `acts: [brief-approve]`, `requires: clean-plan-review` or `approver-reading`), in force only while the
 policy is the one a human approved. You never write the entry, and `canon briefs approve` never approves a changed
 `delegation:` along with a brief (`policyHeld` says so): the human reads it and runs `canon policy approve`.
 
 When `canon status` or `canon briefs get <slug>` names a delegation step for your role, follow the order and stop for no human:
 
 1. A reviewer in a separate process and session records the plan review: `canon reviews brief <slug> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest <slug>=<digest>` (a reviewer started as a child process of your harness inherits its session variables: clear them with `env -u PI_SESSION_ID -u CLAUDE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CANON_SESSION` and pass its own `--session`), where `<digest>` is the last line `canon briefs get <slug> --body` printed, and each finding with `canon findings create --change <slug> --review <review id> --round <n> --seq <k> --severity blocker`: P0 and P1 are `blocker` (with `--introduced-rev` or `--introduced-unknown`), P2 `should-fix`, P3 `note`.
-2. On `revise`, or an open `blocker`, the planner fixes the brief, runs `canon briefs check`, closes the findings (`canon findings close <slug>_<n>_<k> --disposition fixed`, or `rejected --reason "<why>"`), and a new independent reviewer records the next round. The earlier review no longer counts: it was of another text. Repeat until the latest review is an `approve` with no open `blocker`. If round 3 still leaves P0 or P1 findings, stop and report to the owner.
-3. Approve with one call: `canon briefs approve <slug> --as orchestrator --actor <your actor id> --session <your session id> --delegated` (`--session`, or CANON_SESSION, or the variable your harness sets (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set); a `--session` that differs from the harness's is `INPUT_INVALID`, as is none at all; several slugs take one call; none is written unless every one is approvable). There is no name, answer or relay tool to give: canon writes them. Add `--digest <slug>=<digest>` (the last line `canon briefs get <slug> --body` printed, once for every slug of the call) to bind the approval to the brief you read: a brief edited since is `RELAY_DIGEST_STALE` and nothing is written for any slug; without it the call is as in 0.56. `DELEGATION_REQUIRED` names the condition not met in its `reason` (`NO_GRANT`, `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`, `POLICY_UNAPPROVED`, `UNATTRIBUTED`, `SELF_APPROVAL`, `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`, in the order canon reads them), and nothing is written. A `SCOPE_*` reason means the brief is outside the entry's scope (`kinds`, `untouched`, `when`): no review or policy approval changes that, so the human approves it (`canon briefs approve --approver <name> --note <words>`), or the planner declares `touches` for `SCOPE_UNDECLARED`; the entry's scope is the owner's to change (`canon policy approve`). `UNATTRIBUTED` means no author record carries the brief as it is now: the planner runs `canon briefs attribute <slug> --actor <planner id> --session <its session>` (the text does not change, so a plan review stays valid); or a line of `authors.jsonl` does not parse (the message names it): fix or remove the line in the file, `briefs attribute` cannot repair it. `SELF_APPROVAL` means the approving actor or session wrote a version of the brief (`authors.jsonl` of the change, named in the message): another session that holds the role approves it, never the author under another actor id. `SELF_REVIEW` means the latest plan review is by an author of the brief (its reviewer actor or session is in `authors.jsonl`; the message names the review and the record, and `briefs get` shows it too): an independent reviewer records a new plan review.
+2. On `revise`, or an open `blocker`, the planner fixes the brief, runs `canon briefs check`, closes the findings (`canon findings close <slug>_<n>_<k> --disposition fixed`, or `rejected --reason "<why>"`), and a new independent reviewer records the next round. A fix that edits the contract leaves the earlier review uncounted: it was of another contract. A fix outside it (Materials, a waive, other frontmatter) leaves the `revise` standing, so that next round is recorded on the same digest. Repeat until the latest review is an `approve` with no open `blocker`. That approve also settles the brief-review blockers closed `fixed`, so `canon gate check` asks for no new evidence for them; a later edit of the contract brings them back until the change ships, and an edit outside it does not. If round 3 still leaves P0 or P1 findings, stop and report to the owner.
+3. Approve with one call: `canon briefs approve <slug> --as orchestrator --actor <your actor id> --session <your session id> --delegated` (`--session`, or CANON_SESSION, or the variable your harness sets (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set); a `--session` that differs from the harness's is `INPUT_INVALID`, as is none at all; several slugs take one call; none is written unless every one is approvable). There is no name, answer or relay tool to give: canon writes them. Add `--digest <slug>=<digest>` (the last line `canon briefs get <slug> --body` printed, once for every slug of the call) to bind the approval to the brief you read: a brief whose contract was edited since is `RELAY_DIGEST_STALE` and nothing is written for any slug; without it the call is as in 0.56. `DELEGATION_REQUIRED` names the condition not met in its `reason` (`NO_GRANT`, `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`, `POLICY_UNAPPROVED`, `UNATTRIBUTED`, `SELF_APPROVAL`, `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`, in the order canon reads them), and nothing is written. A `SCOPE_*` reason means the brief is outside the entry's scope (`kinds`, `untouched`, `when`): no review or policy approval changes that, so the human approves it (`canon briefs approve --approver <name> --note <words>`), or, for `SCOPE_UNDECLARED`, the planner declares `touches` and a new plan review reads it (once the brief has been approved, only a new approval by the human accepts it); the entry's scope is the owner's to change (`canon policy approve`). `UNATTRIBUTED` means no author record carries the brief's contract as it is now: the planner runs `canon briefs attribute <slug> --actor <planner id> --session <its session>` (the text does not change, so a plan review stays valid); or a line of `authors.jsonl` does not parse (the message names it): fix or remove the line in the file, `briefs attribute` cannot repair it. `SELF_APPROVAL` means the approving actor or session wrote a version of the brief (`authors.jsonl` of the change, named in the message): another session that holds the role approves it, never the author under another actor id. `SELF_REVIEW` means the latest plan review is by an author of the brief (its reviewer actor or session is in `authors.jsonl`; the message names the review and the record, and `briefs get` shows it too): an independent reviewer records a new plan review.
+
+Under `requires: approver-reading` (0.61.3) skip steps 1 and 2: read `canon briefs get <slug> --body` yourself, judge whether its design and intent are right, and approve with the call of step 3 plus `--note "<your own words>"`, which is required there. An open review only warns (`BRIEF_APPROVED_OVER_REVIEW`). You must have written no version of the brief. Never approve a brief you did not read.
 
 The reviewer must be another actor than the one approving, and must not be an author of the brief either: canon compares the reviewer's actor and session with every author record (`SELF_REVIEW`), so the author cannot review its own brief and let a third session approve it. The author of the brief is a third party to the approval as well: canon compares your actor and your session with every author record, so an owner that wrote the brief does not approve it by switching to this role. The `Approved:` line says `(delegated to <role> <actor> under policy <digest> after review <id>)`, and `status`, `briefs get` and the dashboard show it apart from a human's answer and a relayed one. To take a delegation back the owner deletes the entry and runs `canon policy approve`.
 
@@ -674,7 +676,7 @@ Approve or fill the form. On their approval record it: `canon briefs approve
 <ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id> --digest <slug>=<the digest
 shown>` (several slugs take one answer, each with its own `--digest`; nothing is written
 if one is refused). The record says you recorded it, with your role, actor and
-tool. `RELAY_DIGEST_STALE` means the brief changed after they saw it: show it
+tool. `RELAY_DIGEST_STALE` means the brief's contract changed after they saw it: show it
 again. When `canon.yaml` has `approval: { relay: deny }` the call is refused
 (`ACTOR_DENIED`, naming the key): report the human's own call and wait for them to
 run it. Removing or unsetting your declared role (`env -u CANON_ROLE`,
@@ -835,12 +837,15 @@ canon skills-install
    scripts and the `AGENTS.md` block between its markers,
    compacts the ledger (moves every superseded version to `.canon/archive`,
    as `canon ledger compact` does), re-pins the reviews written before 0.23
-   (which do not count until then; the gate, `status` and `subjects move`
-   print one advisory naming it) and replaces an old full skill with the
+   that it can show are still current (the others stay, are listed and do not
+   count until reviewed again; the gate, `status` and `subjects move` print one
+   advisory naming them) and replaces an old full skill with the
    stub. It backs up every file it rewrites under
    `.canon/migrate-backup/<timestamp>/` (local, git-ignored; `canon migrate-revert` restores from it), is safe to run again (a second run
    finds nothing to move) and refuses uncommitted changes under a path it
-   moves: commit first. In CI run it with full history (`fetch-depth: 0`).
+   moves: commit first. It also refuses a clone that lacks the history an old
+   review is judged against and names the fetch that completes it. In CI run
+   it with full history (`fetch-depth: 0`).
 3. `canon skills-install` refreshes the stub and the scripts for the selected
    harnesses; `canon skills-check` reports a skill written by another canon
    version (exit 1, `SKILLS_CHECK_FAILED`), `canon skills-doctor` explains it.

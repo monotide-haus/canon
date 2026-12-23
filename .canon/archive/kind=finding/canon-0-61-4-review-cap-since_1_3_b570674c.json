@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "CapPlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:09:04.441629800Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-review-cap-since",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:2dbe0d9e934a588bab4c107c0aa5767b9ff0eb1c56a06e17ba44af66ebc2bf94",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAF19FYMCZ13XA17PFXKKCYK",
+  "reviewed_sha": "9889d7ebd8d3458760152a422aa211867abb222e",
+  "reviewer": "CapPlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "A record's time is the writing machine's clock: no argument sets it, and neither the brief nor the cap code checks it. A hand-written record dated before the start time is never reported and raises the stage's limit (round 30 gives 33); commands run under a clock set back raise it up to 3 rounds at a time. Same trust as the unverified escalation reference. Smallest fix: one assumption saying the record time is a claim canon does not verify.",
+  "worktree_dirty": false
+}

@@ -237,7 +237,7 @@ fn write_approved_change_state(
     at: chrono::DateTime<Utc>,
     relay: Option<&ApprovalRelay>,
 ) {
-    let digest = canon_cli::brief::brief_digest(brief_text);
+    let (digest, read) = canon_cli::brief_bind::bind(repo, brief_text).unwrap();
     let ledger = GitTier::new(repo.join(".canon/ledger"));
     let existing = ledger
         .read(&canon_store::tier::TierQuery::kind(RecordKind::ChangeState))
@@ -264,6 +264,7 @@ fn write_approved_change_state(
         "Journey",
     );
     cs.brief_digest = Some(digest);
+    cs.brief_read = Some(read);
     cs.words = Some("go".to_string());
     cs.meaning = Some(canon_model::ApprovalMeaning::Approval);
     cs.supersedes = supersedes;
@@ -413,7 +414,7 @@ fn gate_approval_tree_01_approving_records_the_code_tree_outside_the_digest_and_
         Some(first.as_str()),
         "{line}"
     );
-    let digest = canon_cli::brief::brief_digest(&brief);
+    let digest = canon_cli::brief_bind::bind(r, &brief).unwrap().0;
     assert!(
         line.ends_with(&format!("(code tree {first}) (brief {digest})")),
         "the marker sits before the digest: {line}"
@@ -427,7 +428,7 @@ fn gate_approval_tree_01_approving_records_the_code_tree_outside_the_digest_and_
     );
     // The marker is outside the digest: the brief without it binds the same digest.
     let without = brief.replace(&format!(" (code tree {first})"), "");
-    assert_eq!(canon_cli::brief::brief_digest(&without), digest);
+    assert_eq!(canon_cli::brief_bind::bind(r, &without).unwrap().0, digest);
     assert!(matches!(
         canon_cli::brief::approval_of(&without),
         canon_cli::brief::Approval::Bound { .. }
@@ -912,6 +913,8 @@ fn gate_approval_tree_09_a_line_from_before_0_37_is_read_with_no_error_and_no_ne
             relay.as_ref(),
             None,
             None,
+            &canon_cli::brief_bind::bind(r, CHORE).unwrap().0,
+            &[],
         )
         .unwrap();
         write(r, CHORE_BRIEF, &approved);

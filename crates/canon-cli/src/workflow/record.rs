@@ -7,15 +7,21 @@
 //! then the order in each change the record belongs to (`WORKFLOW_STEP_OUT_OF_ORDER`). A tag never settles a step: it
 //! is checked like an event and stored on its record, and the change's progress is computed from events alone.
 
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use canon_model::files::workflow::ScaleLevel;
-use canon_model::{ChangeId, RecordKind, WorkflowEvent, WorkflowEventKind};
-use canon_store::tier::TierQuery;
+use canon_model::{
+    ChangeId, ChangeState, ProjectId, RawRecord, RecordKind, Review, ScenarioId, WorkflowEvent,
+    WorkflowEventKind,
+};
+use canon_store::snapshot::Snapshot;
+use serde::Deserialize as _;
 
-use super::define::{Definitions, Effective, Step};
+use super::define::{Config, Definitions, Effective, Step};
 use super::progress::{self, WorkflowProgress};
+use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::CliError;
 
 /// A workflow and step as a tagged command received them.
@@ -25,23 +31,176 @@ pub struct Tag {
     pub step: Option<String>,
 }
 
-/// What the checks read: the definitions and every `workflow_event` of the repository.
+/// A stored evidence, review or finding record that carries a workflow tag, reduced to what a change asks of it.
 #[derive(Debug)]
-pub struct Context {
+pub struct TaggedRecord {
+    pub kind: RecordKind,
+    pub workflow: String,
+    pub step: String,
+    /// The change the record itself names (a finding's or a review's `change_id`, the change of an evidence record's
+    /// task) and the record's id under it.
+    own: Option<(String, String)>,
+    /// For evidence and reviews: the scenario, and the changes its `@flow:` tags name.
+    flow: Option<(ScenarioId, Vec<ChangeId>)>,
+}
+
+impl TaggedRecord {
+    fn read(
+        kind: RecordKind,
+        raw: &RawRecord,
+        repo: &Path,
+        flows: &FlowChangesIndex,
+    ) -> Option<Self> {
+        let text = |key: &str| raw.0.get(key).and_then(serde_json::Value::as_str);
+        let number = |key: &str| {
+            raw.0
+                .get(key)
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0)
+        };
+        let (workflow, step) = (text("workflow")?, text("step")?);
+        let own = match kind {
+            RecordKind::Finding => text("change_id").map(|change| {
+                (
+                    change.to_string(),
+                    format!("{change}_{}_{}", number("round"), number("seq")),
+                )
+            }),
+            RecordKind::Review => text("change_id").map(|change| {
+                (
+                    change.to_string(),
+                    text("review_id").unwrap_or_default().to_string(),
+                )
+            }),
+            _ => text("task_id").map(|task| {
+                let change = task.split_once('#').map_or(task, |(change, _)| change);
+                (change.to_string(), task.to_string())
+            }),
+        };
+        let flow = (kind != RecordKind::Finding)
+            .then(|| {
+                let project = ProjectId::parse(text("project_id")?).ok()?;
+                let scenario = ScenarioId::parse(text("scenario_id")?).ok()?;
+                let changes = flows.changes_of(repo, &project, &scenario).to_vec();
+                Some((scenario, changes))
+            })
+            .flatten();
+        Some(Self {
+            kind,
+            workflow: workflow.to_string(),
+            step: step.to_string(),
+            own,
+            flow,
+        })
+    }
+
+    /// The record's id as a record of `change`: under the change it names, else the scenario whose `@flow:` tags name
+    /// it. `None` for a record that does not belong to `change`.
+    pub fn id_in(&self, change: &ChangeId) -> Option<&str> {
+        match (&self.own, &self.flow) {
+            (Some((own, record)), _) if own == change.as_str() => Some(record),
+            (_, Some((scenario, changes))) if changes.contains(change) => Some(scenario.as_str()),
+            _ => None,
+        }
+    }
+}
+
+/// What the checks read: the definitions and every `workflow_event` of the repository, and the tagged records once one
+/// is asked for.
+#[derive(Debug)]
+pub struct Context<'a> {
     pub repo: PathBuf,
     pub defs: Definitions,
     pub events: Vec<WorkflowEvent>,
+    records: &'a Snapshot,
+    flows: &'a FlowChangesIndex,
+    tagged: OnceCell<Vec<TaggedRecord>>,
+    held: OnceCell<(Vec<ChangeState>, Vec<Review>)>,
 }
 
-impl Context {
-    /// The definitions and events of the repository at `repo`.
-    pub fn load(repo: &Path) -> Result<Self, CliError> {
+impl<'a> Context<'a> {
+    /// The definitions of the repository at `repo` and the events `records` holds. `flows` is the `@flow:` index of the
+    /// command, read only when a tagged record is asked for.
+    pub fn load(
+        repo: &Path,
+        records: &'a Snapshot,
+        flows: &'a FlowChangesIndex,
+    ) -> Result<Self, CliError> {
         let defs = Definitions::load(repo)?;
-        let events = read_events(repo)?;
-        Ok(Self {
+        let events = read_events(repo, records)?;
+        Ok(Self::new(repo, defs, events, records, flows))
+    }
+
+    /// A context over definitions and events already read from the same state of the repository.
+    pub fn new(
+        repo: &Path,
+        defs: Definitions,
+        events: Vec<WorkflowEvent>,
+        records: &'a Snapshot,
+        flows: &'a FlowChangesIndex,
+    ) -> Self {
+        Self {
             repo: repo.to_path_buf(),
             defs,
             events,
+            records,
+            flows,
+            tagged: OnceCell::new(),
+            held: OnceCell::new(),
+        }
+    }
+
+    /// The `change_state` and `review` records of the ledger, parsed once: what a brief's `touches` are held to (0.62).
+    /// A kind that cannot be read is refused, since a list is never judged on part of the ledger.
+    pub fn held_records(&self) -> Result<&(Vec<ChangeState>, Vec<Review>), CliError> {
+        if let Some(held) = self.held.get() {
+            return Ok(held);
+        }
+        let held = (
+            self.parsed(RecordKind::ChangeState)?,
+            self.parsed(RecordKind::Review)?,
+        );
+        Ok(self.held.get_or_init(|| held))
+    }
+
+    /// The ledger's records of `kind` that read as `T`.
+    fn parsed<T: serde::de::DeserializeOwned>(&self, kind: RecordKind) -> Result<Vec<T>, CliError> {
+        let read = self.records.ledger(kind).map_err(|e| {
+            crate::round_cap::store_unreadable(
+                e,
+                "the `touches` an approval or plan review read are never judged on part of the ledger",
+            )
+        })?;
+        Ok(read
+            .records
+            .iter()
+            .filter_map(|raw| T::deserialize(&raw.0).ok())
+            .collect())
+    }
+
+    /// Every evidence, review and finding record that carries a workflow tag, each kind in record order. A kind that
+    /// cannot be read has none.
+    pub fn tagged(&self) -> &[TaggedRecord] {
+        self.tagged.get_or_init(|| {
+            TAGGED_KINDS
+                .into_iter()
+                .flat_map(|kind| {
+                    let mut rows: Vec<&RawRecord> =
+                        self.records.ledger(kind).map_or_default(|read| {
+                            read.records
+                                .iter()
+                                .map(AsRef::as_ref)
+                                .filter(|raw: &&RawRecord| {
+                                    raw.0.get("workflow").is_some() && raw.0.get("step").is_some()
+                                })
+                                .collect()
+                        });
+                    canon_store::partition::sort_records(kind, &mut rows);
+                    rows.into_iter().filter_map(move |raw| {
+                        TaggedRecord::read(kind, raw, &self.repo, self.flows)
+                    })
+                })
+                .collect()
         })
     }
 
@@ -222,22 +381,32 @@ pub fn check_tag(
         }
         return Err(required());
     }
-    Context::load(repo)?.check_tag(tag, changes)
+    let records = Snapshot::new(&repo.join(canon_store::storage::LEDGER_ROOT));
+    let flows = FlowChangesIndex::lazy();
+    let ctx = Context::load(repo, &records, &flows)?;
+    ctx.check_tag(tag, changes)
 }
 
-/// Every `workflow_event` record of the repository.
-pub fn read_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
-    let canon_yaml = repo.join("canon.yaml");
-    let store = crate::stores::open_store_for_read(&canon_yaml)
+/// The kinds whose records carry a workflow tag.
+pub const TAGGED_KINDS: [RecordKind; 3] = [
+    RecordKind::Evidence,
+    RecordKind::Review,
+    RecordKind::Finding,
+];
+
+/// Every `workflow_event` record of the repository at `repo`, in record order. `records` is its ledger; a `canon.yaml`
+/// that sets no usable storage refuses, as every reader of the store does.
+pub fn read_events(repo: &Path, records: &Snapshot) -> Result<Vec<WorkflowEvent>, CliError> {
+    crate::stores::read_storage(&repo.join("canon.yaml"))
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
-    let result = store
-        .query(&TierQuery::kind(RecordKind::WorkflowEvent))
+    let read = records
+        .ledger(RecordKind::WorkflowEvent)
         .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
-    result
-        .records
-        .into_iter()
+    let mut rows: Vec<&RawRecord> = read.records.iter().map(AsRef::as_ref).collect();
+    canon_store::partition::sort_records(RecordKind::WorkflowEvent, &mut rows);
+    rows.into_iter()
         .map(|raw| {
-            serde_json::from_value::<WorkflowEvent>(raw.0).map_err(|e| {
+            WorkflowEvent::deserialize(&raw.0).map_err(|e| {
                 crate::read_cause::repo_error(format!(
                     "a stored workflow_event record is malformed: {e}"
                 ))
@@ -247,6 +416,43 @@ pub fn read_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
             })
         })
         .collect()
+}
+
+/// The workflows of one command: the configuration and the [`Context`], each read when a rule first asks and then held,
+/// however many changes and subjects ask. It shows the state of `records`, so a command that wrote takes another.
+#[derive(Debug)]
+pub struct Workflows<'a> {
+    repo: &'a Path,
+    records: &'a Snapshot,
+    flows: &'a FlowChangesIndex,
+    config: OnceCell<Result<Config, CliError>>,
+    context: OnceCell<Result<Context<'a>, CliError>>,
+}
+
+impl<'a> Workflows<'a> {
+    pub fn lazy(repo: &'a Path, records: &'a Snapshot, flows: &'a FlowChangesIndex) -> Self {
+        Self {
+            repo,
+            records,
+            flows,
+            config: OnceCell::new(),
+            context: OnceCell::new(),
+        }
+    }
+
+    /// `canon.yaml` `workflows:`.
+    pub fn config(&self) -> Result<&Config, &CliError> {
+        self.config
+            .get_or_init(|| super::define::config(self.repo))
+            .as_ref()
+    }
+
+    /// The definitions and records. Ask [`Self::config`] first: a repository without `workflows.root` needs none.
+    pub fn context(&self) -> Result<&Context<'a>, &CliError> {
+        self.context
+            .get_or_init(|| Context::load(self.repo, self.records, self.flows))
+            .as_ref()
+    }
 }
 
 /// The workflow versions every `workflow_event` and every tagged record of `events`/`tags` name, for the gate.

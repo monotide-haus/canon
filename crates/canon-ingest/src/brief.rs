@@ -350,7 +350,7 @@ fn scan(text: &str, first_body_line: usize) -> (Vec<Line>, Vec<Comment>) {
 }
 
 /// A `##` heading line's text: up to three spaces of indent, `##`, a space.
-fn h2_text(line: &str) -> Option<&str> {
+pub(crate) fn h2_text(line: &str) -> Option<&str> {
     let trimmed = line.trim_end();
     let indent = trimmed.len() - trimmed.trim_start_matches(' ').len();
     if indent > 3 {

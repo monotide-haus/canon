@@ -1014,3 +1014,52 @@ fn gate_code_scopes_17_over_a_core_change_ship_status_and_gate_check_ask_for_eve
     assert_eq!(steps[0]["command"], all, "{steps:?}");
     assert!(chore_entry(&status_json(r)).get("scopeExempt").is_none());
 }
+
+/// `canon-0-61-2-write-cost`: the staleness check, the chore's trigger and the code scopes ask for the work tree's code;
+/// one command reads it once (`git add -A` on a scratch index), counted at a `git` ahead on the `PATH`.
+#[cfg(unix)]
+#[test]
+fn one_command_reads_the_work_tree_once() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo();
+    let r = dir.path();
+    approve(r);
+    edit(r, "core/lib.rs");
+
+    let original = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&original)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .expect("git is on the PATH");
+    let bin = TempDir::new().unwrap();
+    let log = bin.path().join("calls");
+    let shim = bin.path().join("git");
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
+        log.display(),
+        real.display()
+    );
+    std::fs::write(&shim, script).unwrap();
+    std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(bin.path().to_path_buf()).chain(std::env::split_paths(&original)),
+    )
+    .unwrap();
+    for args in [&["gate", "check", "--json"][..], &["status", "--json"][..]] {
+        let _ = std::fs::remove_file(&log);
+        let out = hermetic::canon()
+            .args(args)
+            .env("PATH", &path)
+            .current_dir(r)
+            .output()
+            .unwrap();
+        assert!(
+            text(&out.stdout).contains("core.engine.01"),
+            "{args:?} asks for the scoped scenario: {}",
+            text(&out.stdout)
+        );
+        let calls = std::fs::read_to_string(&log).unwrap();
+        let reads = calls.lines().filter(|c| c.contains("add -A")).count();
+        assert_eq!(reads, 1, "{args:?}: {calls}");
+    }
+}

@@ -48,7 +48,7 @@ pub fn without_field(text: &str, key: &str) -> String {
 }
 
 /// Every line [`field`] reads for `key`, with its 0-based line index.
-fn field_lines<'t, 'k>(
+pub(crate) fn field_lines<'t, 'k>(
     text: &'t str,
     key: &'k str,
 ) -> impl Iterator<Item = (usize, &'t str)> + use<'t, 'k> {

@@ -849,11 +849,12 @@ fn gate_self_approval_14_corrupt_or_non_utf8_authors_and_waiver_rejected_by_brie
         text(&del)
     );
 
-    // Attempting to waive `brief.unattributed` in frontmatter is rejected as `brief.waiver-invalid`.
+    // Attempting to waive `brief.unattributed` in frontmatter is rejected as `brief.waiver-invalid`. The frontmatter is
+    // outside the contract, so the author record still stands for it: the contract edit is what leaves it unattributed.
     std::fs::write(authors_path(r, "a"), &good).unwrap();
     let waived = format!(
         "---\nwaive:\n  - rule: \"brief.unattributed\"\n    section: \"brief\"\n    reason: \"skip\"\n---\n{}",
-        brief()
+        brief().replace("Social sign-in.", "Social sign-in and passkeys.")
     );
     std::fs::write(brief_path(r, "a"), waived).unwrap();
     let out = run(r, &["briefs", "check", "a", "--json"]);

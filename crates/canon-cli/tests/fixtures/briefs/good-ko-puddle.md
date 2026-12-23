@@ -1,5 +1,7 @@
 # 공유 자전거 잠금 해제 재시도
 
+Source: docs/plans/bike-retry.md
+
 ## Intent
 
 공유 자전거 앱은 잠금 해제가 한 번 실패하면 처음부터 다시 시작해야 한다. 실패한 자리에서 바로 다시 시도하게 한다.
@@ -37,5 +39,3 @@
 ## Out of scope
 
 자전거 고장 신고는 다루지 않는다.
-
-Source: docs/plans/bike-retry.md

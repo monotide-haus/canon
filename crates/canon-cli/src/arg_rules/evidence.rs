@@ -275,7 +275,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["escalation"],
                     code: "FINDING_ARGUMENT_INVALID",
-                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, `guillotine#<digits>`, `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`).",
+                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`).",
                     rejects: &["canon findings create --change add-login --round 4 --seq 1 --severity note --actor alice --summary \"Token is logged\" --escalation x", "canon findings create --change add-login --round 4 --seq 1 --severity note --actor alice --summary \"Token is logged\" --escalation \"guillotine#\""],
                 },
             ],

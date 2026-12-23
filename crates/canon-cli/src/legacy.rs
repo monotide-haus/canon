@@ -21,9 +21,10 @@
 //! - the canon-owned pre-commit script (`.canon/scripts/canon-gate-pre-commit.sh`),
 //!   or a retrieve hook script (a hook command names it, or the install lock lists it), differs from the one this
 //!   canon ships and calls a removed spelling;
-//! - `AGENTS.md` holds the canon block (one begin and one end marker) and the block differs from
-//!   the one this canon's `init` writes; user text outside the markers is never touched, and markers that are
-//!   not one ordered pair leave the block as it is and the preview says why;
+//! - `AGENTS.md` holds the canon block (one begin and one end marker) and the block calls a removed spelling. A block that
+//!   only says something in other words than this canon's `init` is no old state: every release may reword it, and the
+//!   repo's commands still run. [`plan`] refreshes both; user text outside the markers is never touched, and markers that
+//!   are not one ordered pair leave the block as it is and the preview says why;
 //! - the skill install lock records a canon older than 0.28 (or none), or lists a
 //!   `reference/**` file ([`crate::skills::has_full_projection`]), or records a canon older than 0.49
 //!   ([`crate::skills::stub_outdated`]) and the install would write something.
@@ -490,6 +491,20 @@ pub fn agents_file(repo: &Path) -> Option<AgentsFile> {
     (merged != current).then_some(AgentsFile { text: merged })
 }
 
+/// Whether the canon block of `AGENTS.md` names a command a later canon removed.
+fn agents_block_calls_removed(repo: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(repo.join("AGENTS.md")) else {
+        return false;
+    };
+    let Ok((begins, ends)) = crate::init::marker_lines(&text) else {
+        return false;
+    };
+    match (begins.as_slice(), ends.as_slice()) {
+        ([(_, begin)], [(end, _)]) => text.get(*begin..*end).is_some_and(uses_removed_spelling),
+        _ => false,
+    }
+}
+
 /// Why the canon block of `AGENTS.md` is left as it is, when the file holds a marker but not one ordered begin and end pair.
 fn agents_left(repo: &Path) -> Option<String> {
     let current = fs::read_to_string(repo.join("AGENTS.md")).ok()?;
@@ -850,7 +865,7 @@ pub fn detect(repo: &Path) -> Option<Detected> {
         skill,
         stub,
         retrieve: !old_retrieve_scripts(repo).is_empty(),
-        agents: agents_file(repo).is_some(),
+        agents: agents_block_calls_removed(repo),
     };
     (found.hooks || found.scripts || found.skill || found.stub || found.retrieve || found.agents)
         .then_some(found)
