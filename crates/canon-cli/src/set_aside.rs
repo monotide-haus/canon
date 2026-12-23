@@ -257,7 +257,7 @@ pub fn lines(ctx: &GateContext) -> Vec<String> {
             tag.project_id.as_str(),
             tag.change_id.as_str(),
             tag.reason.as_str(),
-            if tag.reason == IgnoredReason::HistoryUnavailable { "; this is a shallow clone, so git history is missing: run `git fetch --unshallow`" } else { "" }
+            if tag.reason == IgnoredReason::HistoryUnavailable { crate::served::or("; this is a shallow clone, so git history is missing: run `git fetch --unshallow`", "; the server's history is too short: whoever runs the server restores it") } else { "" }
         ));
     }
     out
