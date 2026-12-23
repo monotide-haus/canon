@@ -2442,7 +2442,7 @@ const NAMES_ITS_COMMIT: [&str; 6] = [
     "reviews.scenario",
 ];
 
-/// The operations no server runs that a caller without a folder can use all the same.
+/// The operations no server runs that the client answers on the caller's own machine, folder or not: an answer may name them.
 const WORKS_ANYWHERE: [&str; 6] = [
     "completion",
     "login",
@@ -2513,8 +2513,9 @@ fn sentences(value: &Value) -> Vec<&str> {
     }
 }
 
-/// What `answer` or `stderr` asks of a caller who has no folder: a commit, git, a command no server runs, or a file of the
-/// server without the call that reads or changes it. A refusal is read whole, its message with its hint.
+/// What `answer` or `stderr` asks of a caller who has no folder: git, a command that is of no use there (one no server runs
+/// and that is not among [`WORKS_ANYWHERE`]), or a file of the server without the call that reads or changes it. A refusal
+/// is read whole, its message with its hint.
 fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
     let mut asked = Vec::new();
     let elsewhere: Vec<String> = operations()
@@ -2543,7 +2544,9 @@ fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
     for step in steps {
         if let Some(id) = step["operation"].as_str() {
             if elsewhere.iter().any(|other| other == id) {
-                asked.push(format!("proposes `{id}`, which no server runs: {step}"));
+                asked.push(format!(
+                    "proposes `{id}`, which is of no use without a folder: {step}"
+                ));
             }
         }
     }
@@ -2551,7 +2554,9 @@ fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
         for id in &elsewhere {
             let words = format!("canon {}", id.replace('.', " "));
             if holds(&text, &words) {
-                asked.push(format!("names `{words}`, which no server runs: {text}"));
+                asked.push(format!(
+                    "names `{words}`, which is of no use without a folder: {text}"
+                ));
             }
         }
         for word in [
