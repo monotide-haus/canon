@@ -3,8 +3,8 @@ name: canon-remote
 description: canon remote mode — Forgejo and the canon server that hands out tokens narrowed to one records repository.
 type: application
 # the chart and the image are released with the canon CLI of the same version, from the same tag
-version: 0.62.3
-appVersion: "0.62.3"
+version: 0.62.4
+appVersion: "0.62.4"
 home: https://github.com/monotide-haus/canon
 sources:
   - https://github.com/monotide-haus/canon/tree/main/deploy/chart/canon-remote

@@ -2,7 +2,9 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.62.4 (unreleased)
+## 0.62.4 (2026-12-24)
+
+canon stops at records a newer canon wrote.
 
 ### Fixed
 
