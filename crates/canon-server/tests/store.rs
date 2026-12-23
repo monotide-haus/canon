@@ -150,7 +150,8 @@ fn half_a_write(folder: &Path) {
 }
 
 #[test]
-fn a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_before() {
+fn server_store_02_a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_before(
+) {
     let moved = moved();
     let (before, gate) = (moved.records(), moved.gate());
     let upload = moved.fixture.scratch("uploads").join("report");
@@ -190,7 +191,7 @@ fn a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_b
 }
 
 #[test]
-fn a_canon_killed_at_any_moment_leaves_nothing() {
+fn server_store_03_a_canon_killed_at_any_moment_leaves_nothing() {
     let moved = moved();
     let (before, gate) = (moved.records(), moved.gate());
     let mut cut_off = 0;
@@ -287,7 +288,7 @@ fn the_other_process() {
 }
 
 #[test]
-fn a_server_killed_in_a_write_starts_again_as_if_the_write_never_was() {
+fn server_store_04_a_server_killed_in_a_write_starts_again_as_if_the_write_never_was() {
     let moved = moved();
     let (before, gate) = (moved.records(), moved.gate());
     let dir = moved.folder().ancestors().nth(4).unwrap().to_path_buf();
@@ -307,7 +308,7 @@ fn a_server_killed_in_a_write_starts_again_as_if_the_write_never_was() {
 }
 
 #[test]
-fn sixty_reads_during_writes_all_succeed() {
+fn server_store_05_sixty_reads_during_writes_all_succeed() {
     let moved = moved();
     let (code, _, first) = moved.gate();
     let writing = AtomicBool::new(true);
@@ -338,7 +339,7 @@ fn sixty_reads_during_writes_all_succeed() {
 }
 
 #[test]
-fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence() {
+fn server_store_01_a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence() {
     let moved = moved();
     let start = moved.gate().2;
     let upload = moved.fixture.scratch("uploads").join("report");
@@ -458,7 +459,7 @@ fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence
 }
 
 #[test]
-fn a_file_of_a_request_cannot_lie_among_the_records_or_outside_the_folder() {
+fn server_store_06_a_file_of_a_request_cannot_lie_among_the_records_or_outside_the_folder() {
     let moved = moved();
     let before = moved.records();
     let source = moved.fixture.scratch("uploads").join("file");
@@ -502,7 +503,7 @@ fn a_file_of_a_request_cannot_lie_among_the_records_or_outside_the_folder() {
 }
 
 #[test]
-fn two_repositories_do_not_wait_for_each_other() {
+fn server_store_07_two_repositories_do_not_wait_for_each_other() {
     let moved = moved();
     let other = Repository::parse("acme/gadget").unwrap();
     let twin = moved.fixture.hosts().join("acme/gadget.git");
@@ -652,7 +653,7 @@ impl Drop for Host {
 }
 
 #[test]
-fn a_commit_is_fetched_when_it_is_named_and_a_force_push_does_not_remove_it() {
+fn server_store_08_a_commit_is_fetched_when_it_is_named_and_a_force_push_does_not_remove_it() {
     let moved = moved();
     let fixture = &moved.fixture;
     let folder = moved.folder();
@@ -689,7 +690,7 @@ fn a_commit_is_fetched_when_it_is_named_and_a_force_push_does_not_remove_it() {
 }
 
 #[test]
-fn github_can_say_that_a_commit_does_not_exist_and_a_mirror_cannot() {
+fn server_store_09_github_can_say_that_a_commit_does_not_exist_and_a_mirror_cannot() {
     let moved = moved();
     let nowhere = "ab".repeat(20);
     let Found::Unreachable(why) = moved.code.ensure(&widget(), &nowhere).unwrap() else {
@@ -705,7 +706,7 @@ fn github_can_say_that_a_commit_does_not_exist_and_a_mirror_cannot() {
 }
 
 #[test]
-fn with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_one_is_found() {
+fn server_store_10_with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_one_is_found() {
     let moved = moved();
     let new = moved
         .fixture
@@ -733,7 +734,7 @@ fn with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_one_is_found() {
 }
 
 #[test]
-fn the_secret_of_the_mirror_is_in_no_argument_address_setting_log_or_error() {
+fn server_store_11_the_secret_of_the_mirror_is_in_no_argument_address_setting_log_or_error() {
     let fixture = Fixture::new();
     let host = Host::start(fixture.hosts());
     let dir = fixture.scratch("server");
@@ -834,7 +835,7 @@ fn committed(work: &Path, commit: &str) -> BTreeMap<String, Vec<u8>> {
 }
 
 #[test]
-fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused() {
+fn server_store_12_import_export_and_restore_give_the_same_bytes() {
     let moved = moved();
     let fixture = &moved.fixture;
     let records = committed(&fixture.work(), &fixture.main);
@@ -849,17 +850,6 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
     assert_eq!(moved.report["missingCommits"], json!([]));
     // the commit the records name is not on main, and is there all the same
     git(&moved.folder(), &["cat-file", "-e", &fixture.reviewed]);
-
-    let again = import(&moved.store, &moved.code, &widget(), &Request::default());
-    assert!(matches!(again, Err(StoreError::Exists)), "{again:?}");
-    let stranger = Repository::parse("other/widget").unwrap();
-    let refused = import(&moved.store, &moved.code, &stranger, &Request::default());
-    assert!(
-        matches!(refused, Err(StoreError::Invalid { .. })),
-        "{refused:?}"
-    );
-    assert_eq!(moved.store.repositories().unwrap(), [widget()]);
-    assert_eq!(moved.records(), records);
 
     let out = fixture.scratch("out");
     export(&moved.store, &widget(), &out).unwrap();
@@ -901,8 +891,6 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
         restored.code.tip(&widget()).unwrap(),
         moved.code.tip(&widget()).unwrap()
     );
-    let twice = backup::restore(&restored.store, &widget(), &backups);
-    assert!(matches!(twice, Err(StoreError::Exists)), "{twice:?}");
     assert_eq!(
         restored.note(2, 2),
         3,
@@ -911,7 +899,29 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
 }
 
 #[test]
-fn a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
+fn server_store_13_a_second_import_and_an_owner_not_in_the_settings_are_refused() {
+    let moved = moved();
+    moved.note(2, 1);
+    let backups = moved.fixture.scratch("backups");
+    backup::backup(&moved.store, &backups).unwrap();
+    let records = moved.records();
+
+    let again = import(&moved.store, &moved.code, &widget(), &Request::default());
+    assert!(matches!(again, Err(StoreError::Exists)), "{again:?}");
+    let restored = backup::restore(&moved.store, &widget(), &backups);
+    assert!(matches!(restored, Err(StoreError::Exists)), "{restored:?}");
+    let stranger = Repository::parse("other/widget").unwrap();
+    let refused = import(&moved.store, &moved.code, &stranger, &Request::default());
+    assert!(
+        matches!(refused, Err(StoreError::Invalid { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(moved.store.repositories().unwrap(), [widget()]);
+    assert_eq!(moved.records(), records);
+}
+
+#[test]
+fn server_store_14_a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
     let moved = moved();
     moved.note(2, 1);
     let backups = moved.fixture.scratch("backups");
@@ -991,7 +1001,7 @@ fn old_host(fixture: &Fixture) -> (PathBuf, String) {
 }
 
 #[test]
-fn an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
+fn server_store_15_an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
     let fixture = Fixture::new();
     let (host, settings) = old_host(&fixture);
     let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
@@ -1055,7 +1065,8 @@ fn an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
 }
 
 #[test]
-fn an_import_brings_every_commit_the_records_name_and_lists_those_that_are_nowhere() {
+fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_those_that_are_nowhere()
+{
     let fixture = Fixture::new();
     let work = fixture.work();
     // a finding about a commit that was never pushed

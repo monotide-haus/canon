@@ -136,10 +136,7 @@ impl Store {
             let old = entry
                 .metadata()
                 .and_then(|meta| meta.modified())
-                .is_ok_and(|at| {
-                    at.elapsed()
-                        .is_ok_and(|age| age > Duration::from_secs(86_400))
-                });
+                .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > Duration::from_hours(24)));
             if old {
                 at("remove", &entry.path(), fs::remove_dir_all(entry.path()))?;
             }

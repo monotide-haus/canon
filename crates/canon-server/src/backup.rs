@@ -25,8 +25,8 @@ use crate::store::{at, entries, init, records_tip, revision, settle, unavailable
 const BUNDLE: &str = "repository.bundle";
 const FACTS: &str = "backup.json";
 /// How long git may take to write or read one bundle.
-const BUNDLING: Duration = Duration::from_secs(1800);
-const HOUR: Duration = Duration::from_secs(3600);
+const BUNDLING: Duration = Duration::from_mins(30);
+const HOUR: Duration = Duration::from_hours(1);
 
 /// Back every repository up into `out`: what was written.
 ///
@@ -113,7 +113,7 @@ fn one(store: &Store, repository: &Repository, out: &Path) -> Result<Value, Stor
             .filter(|sha| !sha.is_empty());
         let aside = match held {
             Some(sha) if !contains(&folder, sha)? => beside(&sha[..8.min(sha.len())]),
-            _ => old.clone(),
+            _ => beside("old"),
         };
         at("move", &place, fs::rename(&place, &aside))?;
     }

@@ -62,8 +62,7 @@ impl Git {
             .env("GIT_OPTIONAL_LOCKS", "0");
         let name = args
             .first()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|arg| arg.to_string_lossy().into_owned());
         command.args(args);
         Git {
             command,
