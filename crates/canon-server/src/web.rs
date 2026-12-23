@@ -32,14 +32,32 @@ const CLICK_NOTE: &str = "Approved on the web";
 /// What the pages load: everything from this server, and no page of another may frame them.
 const CONTENT_POLICY: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
-/// What a browser shows for a page asked without a good sign-on; no colour of its own.
-const SIGNED_OUT: &str = concat!(
-    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
-    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-    "<meta name=\"color-scheme\" content=\"light dark\"><title>canon</title></head>",
-    "<body style=\"font-family: system-ui, sans-serif; margin: 1.5rem\">",
-    "<p>Sign in again to go on.</p><p><a href=\"\">Reload</a></p></body></html>",
-);
+/// What a browser shows for a page asked without a good sign-on. The pages' own stylesheet is behind the sign-on too,
+/// so it carries the few rules it needs: the colours, face and button of the theme, light and dark.
+const SIGNED_OUT: &str = r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23115b6e'/%3E%3Cpath d='M10.8 5.7a3.6 3.6 0 1 0 0 4.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>canon</title>
+<style>
+:root { --background: oklch(0.972 0.003 247.9); --foreground: oklch(0.18 0.004 285);
+  --primary: oklch(0.4348 0.0776 222.85); --on-primary: oklch(1 0 0); }
+@media (prefers-color-scheme: dark) {
+  :root { --background: oklch(0.19 0.009 255.6); --foreground: oklch(0.967 0.003 285);
+    --primary: oklch(0.8243 0.0814 217.01); --on-primary: oklch(0.19 0.009 255.6); }
+}
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1.25rem; padding: 1rem; box-sizing: border-box; text-align: center; background: var(--background);
+  color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo",
+  "Malgun Gothic", "Noto Sans KR", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+h1 { margin: 0; font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; }
+a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 8rem;
+  padding: 0 1rem; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 0.875rem;
+  font-weight: 500; text-decoration: none; }
+</style></head>
+<body><h1>Sign in again to go on.</h1><a href="">Sign in</a></body></html>
+"#;
 
 /// [`CONTENT_POLICY`] for a page, which may also run its own inline scripts, named by their hashes: the theme is set
 /// before the first paint.

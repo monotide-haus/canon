@@ -36,12 +36,17 @@ export function ApprovalBox({
 }: ApprovalBoxProps) {
   const [isBusy, setBusy] = useState(false);
   const [moved, setMoved] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const [failure, setFailure] = useState("");
+  // the box's height when the button was pressed: what takes the button's place needs no less, so nothing moves
+  const [room, setRoom] = useState<number>();
+  const box = useRef<HTMLElement>(null);
   const inFlight = useRef(false);
 
   async function press(shown: string): Promise<void> {
     if (inFlight.current) return;
     inFlight.current = true;
+    setRoom(box.current?.offsetHeight);
     setBusy(true);
     setFailure("");
     try {
@@ -49,9 +54,11 @@ export function ApprovalBox({
       // the button waits until the page shows the approval
       await onApproved();
     } catch (error) {
+      const refused = error instanceof Refused ? error : undefined;
       // canon's codes for a text that is not the one this page showed
-      const code = error instanceof Refused ? error.code : "";
-      if (code === "BRIEF_PAGE_STALE" || code === "RELAY_DIGEST_STALE") setMoved(true);
+      if (refused?.code === "BRIEF_PAGE_STALE" || refused?.code === "RELAY_DIGEST_STALE")
+        setMoved(true);
+      else if (refused?.status === 401) setSignedOut(true);
       else setFailure(error instanceof Error ? error.message : String(error));
     }
     inFlight.current = false;
@@ -60,12 +67,14 @@ export function ApprovalBox({
 
   return (
     <section
+      ref={box}
       id="approval"
       aria-label="Approval"
       data-approval
       className="flex scroll-mt-4 flex-col gap-2"
+      style={{ minHeight: room }}
     >
-      <Card>
+      <Card className="grow">
         <CardContent className="flex flex-col items-start gap-3">
           {approved ? (
             <p className="flex items-start gap-2">
@@ -75,6 +84,14 @@ export function ApprovalBox({
                 {approved.at ? ` on ${day(approved.at)}` : ""}.
               </span>
             </p>
+          ) : signedOut ? (
+            <InlineAlert
+              tone="error"
+              message="Sign in again to go on."
+              actionLabel="Sign in"
+              onAction={() => window.location.reload()}
+              className="w-full"
+            />
           ) : moved ? (
             <InlineAlert
               tone="warning"

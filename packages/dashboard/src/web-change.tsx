@@ -19,6 +19,7 @@ import { ApprovalBox } from "./web-approve";
 import { StatusBadge } from "./web-list";
 import {
   approvalHeld,
+  approvalLine,
   count,
   day,
   evidenceResult,
@@ -34,19 +35,21 @@ import {
 
 const LINK_WORDS = { pullRequest: "Pull request", branch: "Branch", commit: "Commit" } as const;
 
-/** A part of the change under its own heading, or that it has none, or that it cannot be read. */
+/**
+ * A part of the change under its own heading, or that it cannot be read. One that holds nothing is left out: the
+ * summary at the top says what is absent.
+ */
 function Block({
   title,
   part,
-  empty,
   children,
 }: {
   title: string;
   part: Part<unknown>;
-  empty: string;
   children: ReactNode;
 }) {
   const id = useId();
+  if (part.state !== "unreadable" && part.items.length === 0) return null;
   return (
     <section aria-labelledby={id} data-part={title}>
       <Card>
@@ -58,8 +61,6 @@ function Block({
         <CardContent className="wrap-anywhere">
           {part.state === "unreadable" ? (
             <p className="text-destructive">These cannot be read now. Reload in a moment.</p>
-          ) : part.items.length === 0 ? (
-            <p className="text-muted-foreground">{empty}</p>
           ) : (
             children
           )}
@@ -92,16 +93,26 @@ function Brief({ change }: { change: ChangeView }) {
         {brief.state === "missing" ? "This change has no brief." : "The brief cannot be read now."}
       </p>
     );
+  // canon's own approval line is what the approval box says; only the raw brief keeps it
+  const record = approvalLine(brief.body ?? "");
+  const written = (line: string) => line.trim() !== record;
   return (
     <div data-part="Brief" className="flex flex-col gap-4 wrap-anywhere">
       {brief.sections.length > 0 ? (
         brief.sections.map((section, index) => (
-          <BriefSection key={index} section={section} lang="" />
+          <BriefSection
+            key={index}
+            section={{ ...section, body: section.body.filter(written) }}
+            lang=""
+            isDocument
+          />
         ))
       ) : (
-        <pre className="font-mono text-xs/5 whitespace-pre-wrap">{brief.body}</pre>
+        <pre className="font-mono text-xs/5 whitespace-pre-wrap">
+          {brief.body?.split("\n").filter(written).join("\n").trimEnd()}
+        </pre>
       )}
-      {brief.sections.length > 0 && brief.body ? (
+      {(brief.sections.length > 0 || record !== undefined) && brief.body ? (
         <Folded summary="Raw brief">
           <pre className="rounded-md bg-muted p-3 font-mono text-xs/5 whitespace-pre-wrap">
             {brief.body}
@@ -119,7 +130,6 @@ function OpenProblems({ change }: { change: ChangeView }) {
     <Block
       title="Open findings"
       part={{ state: change.findings.state, items: [...blockers, ...open] }}
-      empty="Nothing open."
     >
       <ul className="flex flex-col gap-3">
         {blockers.map((blocker, index) => (
@@ -140,7 +150,7 @@ function OpenProblems({ change }: { change: ChangeView }) {
             </Badge>
             <span>{record.summary}</span>
             <span className="text-xs text-muted-foreground">
-              {[short(id), record.reviewer, record.file_ref].filter(Boolean).join(" · ")}
+              {[short(id), `by ${record.reviewer}`, record.file_ref].filter(Boolean).join(" · ")}
             </span>
           </li>
         ))}
@@ -152,7 +162,7 @@ function OpenProblems({ change }: { change: ChangeView }) {
 function Reviews({ change }: { change: ChangeView }) {
   const items = [...change.reviews.items].sort((a, b) => b.record.at.localeCompare(a.record.at));
   return (
-    <Block title="Reviews" part={change.reviews} empty="No review yet.">
+    <Block title="Reviews" part={change.reviews}>
       <ul className="flex flex-col gap-2">
         {items.map(({ id, record }) => {
           const { subject, answer } = reviewText(record);
@@ -161,7 +171,7 @@ function Reviews({ change }: { change: ChangeView }) {
               <span className="font-medium">{answer}</span>
               {` · ${subject}`}
               <div className="text-xs text-muted-foreground">
-                {`${short(id)} · ${record.reviewer} · ${day(record.at)}`}
+                {`${short(id)} · by ${record.reviewer} · ${day(record.at)}`}
               </div>
             </li>
           );
@@ -173,7 +183,7 @@ function Reviews({ change }: { change: ChangeView }) {
 
 function Evidence({ change }: { change: ChangeView }) {
   return (
-    <Block title="Evidence" part={change.evidence} empty="No evidence yet.">
+    <Block title="Evidence" part={change.evidence}>
       <Folded summary={evidenceSummary(change.evidence.items)}>
         <ul className="flex flex-col gap-2">
           {change.evidence.items.map(({ id, commit, freshness, record }) => (
@@ -195,7 +205,7 @@ function Evidence({ change }: { change: ChangeView }) {
 
 function Files({ repository, change }: { repository: string; change: ChangeView }) {
   return (
-    <Block title="Files" part={change.files} empty="No files.">
+    <Block title="Files" part={change.files}>
       <ul className="flex flex-col gap-2">
         {change.files.items.map((file) => (
           <li key={file.name} className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -219,7 +229,7 @@ function Files({ repository, change }: { repository: string; change: ChangeView 
 
 function Links({ change }: { change: ChangeView }) {
   return (
-    <Block title="Links" part={change.links} empty="Not linked to a pull request yet.">
+    <Block title="Links" part={change.links}>
       <ul className="flex flex-col gap-2">
         {change.links.items.map((link) => (
           <li key={link.url}>
@@ -260,7 +270,7 @@ export function ChangePage({
   return (
     <main className="flex flex-col gap-4" data-change={change.change}>
       <header className="flex flex-col items-start gap-2">
-        <h1 className="text-lg/7 font-semibold wrap-anywhere">{change.title ?? change.change}</h1>
+        <h1 className="text-xl/7 font-semibold wrap-anywhere">{change.title ?? change.change}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={change.status} />
           <InlineCode>{change.change}</InlineCode>

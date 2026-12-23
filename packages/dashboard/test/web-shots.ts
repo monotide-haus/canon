@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { HTTPRequest, Page } from "puppeteer-core";
-import { launchChrome } from "./chrome";
+import { launchBrowser } from "./browser";
 
 // The server's pages against the real server with a fixture, driven by the ignored tests of
 // crates/canon-server/tests/identity.rs. Each state is opened and checked; with a folder to write to, it is also
@@ -27,7 +27,7 @@ const changePath = (change: string) => `/web/${REPOSITORY}/changes/${change}`;
 const BUTTON = "[data-approval] button";
 
 if (scene.out) mkdirSync(scene.out, { recursive: true });
-const browser = await launchChrome();
+const browser = await launchBrowser();
 const log: string[] = [];
 const problems: string[] = [];
 /** The pages of the state being taken. */
@@ -66,6 +66,8 @@ async function visit(token: string, path: string): Promise<Page> {
   shown.push(page);
   listen(page, path);
   await page.setViewport({ width: 390, height: 844 });
+  // dates are the reader's own: a zone where the fixture's day differs from UTC's shows it
+  await page.emulateTimezone("Asia/Seoul");
   await signedOn(page, token);
   await page.goto(`${scene.url}${path}`);
   await page.waitForSelector("body[data-status]");
@@ -229,8 +231,21 @@ try {
     if (during !== before)
       problems.push(`after-click: the button moved or changed size, ${before} -> ${during}`);
     await shoot(page, "after-click");
+    const place = () =>
+      page.$eval("#approval", (one) => {
+        const box = one.getBoundingClientRect();
+        return `${box.top + window.scrollY}+${box.height}`;
+      });
+    const waiting = await place();
     released.resolve();
     await says(page, "Approved by Ana");
+    const approved = await place();
+    if (approved !== waiting)
+      problems.push(
+        `approved: the approval box moved or changed height, ${waiting} -> ${approved}`,
+      );
+    if (await page.evaluate(() => document.body.innerText.includes("(brief sha256:")))
+      problems.push("approved: canon's approval line stands in the brief");
     await shoot(page, "approved");
   });
 

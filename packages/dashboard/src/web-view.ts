@@ -24,6 +24,23 @@ export function day(at: string): string {
     : date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
+/**
+ * The line canon itself writes into a brief when it records an approval, `Approved: …`, as
+ * `canon_ingest::contract::approval_line` finds it: the last one that ends in a digest, else one that ends the brief.
+ */
+export function approvalLine(body: string): string | undefined {
+  const lines = body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const approved = (line: string) => line.startsWith("Approved:");
+  const bound = lines.findLast(
+    (line) => approved(line) && /\(brief sha256:[0-9a-f]{64}\)$/.test(line),
+  );
+  const last = lines.at(-1);
+  return bound ?? (last && approved(last) ? last : undefined);
+}
+
 export const STATUS_WORDS: Record<BriefStatus, string> = {
   waiting: "Waiting for approval",
   edited: "Changed since approval",

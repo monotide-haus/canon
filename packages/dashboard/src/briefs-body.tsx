@@ -65,15 +65,32 @@ function Body({ lines }: { lines: string[] }) {
   });
 }
 
-/** One section of a brief under its own heading; the flow section lists its steps by id. */
-export function BriefSection({ section, lang }: { section: Section; lang: string }) {
+/**
+ * One section of a brief under its own heading; the flow section lists its steps by id. Where the brief is the page
+ * (`isDocument`), its headings step down from section to step to text; in a card they stay at the card's size.
+ */
+export function BriefSection({
+  section,
+  lang,
+  isDocument = false,
+}: {
+  section: Section;
+  lang: string;
+  isDocument?: boolean;
+}) {
   return (
     <section data-section={section.key} className="flex flex-col gap-2">
-      <h3 lang={lang} className="text-sm/6 font-semibold">
+      <h3
+        lang={lang}
+        className={isDocument ? "text-lg/7 font-semibold" : "text-sm/6 font-semibold"}
+      >
         {section.heading ?? section.key}
       </h3>
       {/* A sub-heading of the brief reads under its section's heading. */}
-      <Prose lang={lang} className="[&_h4]:text-muted-foreground">
+      <Prose
+        lang={lang}
+        className={isDocument ? "[&_h4]:text-base" : "[&_h4]:text-muted-foreground"}
+      >
         {section.key === "flow" && section.steps.length > 0 ? (
           <>
             {/* What the section says before its first step belongs to no step. */}

@@ -65,7 +65,7 @@ export function Repositories({ repositories }: { repositories: string[] }) {
 export function Briefs({ repository, list }: { repository: string; list: BriefList }) {
   return (
     <main className="flex flex-col gap-4">
-      <h1 className="text-lg/7 font-semibold wrap-anywhere">{repository}</h1>
+      <h1 className="text-xl/7 font-semibold wrap-anywhere">{repository}</h1>
       {list.complete ? null : (
         <InlineAlert tone="warning" message="Some briefs cannot be read now. Reload in a moment." />
       )}
@@ -76,33 +76,32 @@ export function Briefs({ repository, list }: { repository: string; list: BriefLi
           <CardContent>
             <ul className="flex flex-col divide-y">
               {listed(list.briefs).map((row) => (
-                <li
-                  key={row.change}
-                  data-change={row.change}
-                  className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                >
-                  <div className="flex min-w-0 flex-col wrap-anywhere">
-                    <a
-                      className="font-medium underline-offset-2 hover:underline pointer-coarse:py-1"
-                      href={changeHref(repository, row.change)}
-                    >
-                      {row.title ?? row.change}
-                    </a>
-                    <span className="text-xs text-muted-foreground">
-                      <InlineCode>{row.change}</InlineCode>
-                      {row.status === "approved" && row.approver
-                        ? ` approved by ${row.approver}${row.at ? `, ${day(row.at)}` : ""}`
-                        : ""}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {row.openFindings > 0 ? (
-                      <span className="text-xs text-muted-foreground">
-                        {count(row.openFindings, "open finding")}
+                <li key={row.change} data-change={row.change} className="py-1 first:pt-0 last:pb-0">
+                  {/* the whole row opens the change */}
+                  <a
+                    className="group flex min-h-target flex-col justify-center gap-1 py-1 no-underline sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                    href={changeHref(repository, row.change)}
+                  >
+                    <span className="flex min-w-0 flex-col wrap-anywhere">
+                      <span className="text-base font-medium underline-offset-2 group-hover:underline md:text-sm">
+                        {row.title ?? row.change}
                       </span>
-                    ) : null}
-                    <StatusBadge status={row.status} />
-                  </div>
+                      <span className="text-xs text-muted-foreground">
+                        <InlineCode>{row.change}</InlineCode>
+                        {row.status === "approved" && row.approver
+                          ? ` approved by ${row.approver}${row.at ? `, ${day(row.at)}` : ""}`
+                          : ""}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 flex-wrap items-center gap-2">
+                      {row.openFindings > 0 ? (
+                        <span className="text-xs text-muted-foreground">
+                          {count(row.openFindings, "open finding")}
+                        </span>
+                      ) : null}
+                      <StatusBadge status={row.status} />
+                    </span>
+                  </a>
                 </li>
               ))}
             </ul>

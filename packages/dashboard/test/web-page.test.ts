@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import type { Server } from "bun";
 import type { Browser, Page } from "puppeteer-core";
 import type { ChangeView, Me } from "../src/web-api";
-import { launchChrome } from "./chrome";
+import { launchBrowser } from "./browser";
 
 // The server's pages as built (`dist-web`, so `bun run build` first) in a real browser, over a stand-in that keeps the
 // calls under `/web/api/` in memory.
@@ -117,7 +117,7 @@ beforeAll(async () => {
       return new Response(Bun.file(file));
     },
   });
-  browser = await launchChrome();
+  browser = await launchBrowser();
 }, 60_000);
 
 afterAll(async () => {
@@ -166,13 +166,28 @@ test("server.web.07 a person who may not approve sees no button to approve", asy
 
 test("server.web.03 the click sends the digest the page showed, and the page then says who approved", async () => {
   let sent: unknown;
+  // the line canon writes into the brief when it records the approval
+  const record = `Approved: Ana 2026-12-24T03:00:00Z (approval) — "Approved on the web" (brief ${DIGEST})`;
   api.approve = (body) => {
     sent = body;
-    api.change = {
-      ...waitingChange(),
-      status: "approved",
-      approval: { state: "present", approver: "Ana", at: "2026-12-24T03:00:00Z", current: true },
+    const change = waitingChange();
+    change.status = "approved";
+    change.approval = {
+      state: "present",
+      approver: "Ana",
+      at: "2026-12-24T03:00:00Z",
+      current: true,
     };
+    change.brief.body = `# The sign-in page\n\n## Out of scope\n\nSocial sign-in.\n\n${record}\n`;
+    change.brief.sections.push({
+      key: "out_of_scope",
+      role: "contract",
+      heading: "Out of scope",
+      line: 9,
+      body: ["Social sign-in.", "", record],
+      steps: [],
+    });
+    api.change = change;
     return Response.json({ ok: true, data: {} });
   };
   const page = await open();
@@ -181,6 +196,11 @@ test("server.web.03 the click sends the digest the page showed, and the page the
   await says(page, "Approved by Ana");
   expect(sent).toEqual({ digest: DIGEST });
   expect(await approvalButtons(page)).toEqual([]);
+  // the approval box says it; the brief's text does not repeat it, the raw brief keeps it
+  await says(page, "Social sign-in.");
+  expect(await page.evaluate(() => document.body.innerText.includes("(brief sha256:"))).toBe(false);
+  await page.locator("::-p-text(Raw brief)").click();
+  await says(page, "(brief sha256:");
   await page.close();
 }, 30_000);
 
@@ -206,11 +226,30 @@ test("server.web.09 an expired sign-on loads the page again", async () => {
   await page.close();
 }, 30_000);
 
+test("server.web.09 a click refused right after a reload offers to sign in", async () => {
+  api.approve = () =>
+    Response.json(
+      { ok: false, error: { code: "AUTHENTICATION_REQUIRED", message: "expired" } },
+      { status: 401 },
+    );
+  const page = await open();
+  await page.evaluate(() => sessionStorage.setItem("canon.signon-reload", String(Date.now())));
+  await page.locator("[data-approval] button").click();
+  await says(page, "Sign in again to go on.");
+  expect(await approvalButtons(page)).toEqual(["Sign in"]);
+  await page.close();
+}, 30_000);
+
 test("server.web.06 on a phone the brief reads whole, what it says before its first step too, with no sideways scroll", async () => {
   const page = await open(375);
   await says(page, "People arrive here from a link in an invitation.");
   await says(page, "The empty field has no words");
   await says(page, "5d0c19ab");
+  // a part that holds nothing has no card
+  const parts = await page.$$eval("[data-part]", (all) =>
+    all.map((one) => one.getAttribute("data-part")),
+  );
+  expect(parts).toEqual(["Brief", "Open findings"]);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);
   await page.close();

@@ -1,5 +1,11 @@
 import "./style.css";
-import { ErrorState, I18nProvider, InlineAlert, type ErrorStateKind } from "@rhodeve/rhei-ui";
+import {
+  ErrorState,
+  I18nProvider,
+  InlineAlert,
+  type ErrorStateBack,
+  type ErrorStateKind,
+} from "@rhodeve/rhei-ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { mountPage } from "./page";
 import {
@@ -65,7 +71,7 @@ function Frame({
   return (
     <I18nProvider locale="en-US">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-margin py-4">
-        <header className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <header className="flex flex-wrap items-center justify-between gap-2 text-xs [view-transition-name:header]">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 wrap-anywhere">
             <a className="font-semibold" href="/web/">
               canon
@@ -90,15 +96,23 @@ function Frame({
 const FAILURE_KINDS: Record<number, ErrorStateKind> = { 403: "forbidden", 404: "unknown-id" };
 
 /** A page whose content the server did not give: what happened, and the way on. */
-function Unreadable({ status, message }: { status: number; message: string }) {
+function Unreadable({ route, status, message }: { route: Route; status: number; message: string }) {
+  const signedOut = status === 401;
+  // what is not there, or not the person's to see, is left by way of the list above it
+  const absent = status === 403 || status === 404;
+  let back: ErrorStateBack | undefined;
+  if (absent && route.page === "change")
+    back = { href: repositoryHref(route.repository), label: "All briefs" };
+  else if (absent && route.page === "briefs") back = { href: "/web/", label: "All repositories" };
   return (
     <ErrorState
       size="page"
       kind={FAILURE_KINDS[status] ?? "failed"}
-      title={status === 401 ? message : undefined}
-      details={status === 401 ? undefined : { message }}
+      title={signedOut ? message : undefined}
+      details={signedOut ? undefined : { message }}
+      back={back}
       onRetry={() => window.location.reload()}
-      retryLabel="Reload"
+      retryLabel={signedOut ? "Sign in" : "Reload"}
     />
   );
 }
@@ -157,9 +171,15 @@ function Web({ route }: { route: Route }) {
       repository={route.page === "home" || route.page === "none" ? undefined : route.repository}
     >
       {failure && content ? (
-        <InlineAlert tone="error" message={failure.message} className="wrap-anywhere" />
+        <InlineAlert
+          tone="error"
+          message={failure.message}
+          actionLabel={failure.status === 401 ? "Sign in" : undefined}
+          onAction={failure.status === 401 ? () => window.location.reload() : undefined}
+          className="wrap-anywhere"
+        />
       ) : null}
-      {failure && !content ? <Unreadable {...failure} /> : page}
+      {failure && !content ? <Unreadable route={route} {...failure} /> : page}
     </Frame>
   );
 }
