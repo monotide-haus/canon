@@ -15,7 +15,7 @@
 //!   The text of a record, a violation's message included, stays here.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::fmt::{self, Write as _};
+use std::fmt;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -747,17 +747,17 @@ fn check_run(url: &str, repository: &Repository, head: &str, judged: &[(u64, &Ju
     }
     let details = match changes.iter().next() {
         Some(change) if changes.len() == 1 => change_page(change),
-        _ => page.clone(),
+        _ => page,
     };
     let mark = ring::digest::digest(
         &ring::digest::SHA256,
         format!("{conclusion}\n{title}\n{details}\n{summary}").as_bytes(),
     );
-    let mark = mark.as_ref().iter().fold(String::new(), |mut hex, byte| {
-        // writing to a string does not fail
-        drop(write!(hex, "{byte:02x}"));
-        hex
-    });
+    let mark: String = mark
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     json!({
         "name": NAME,
         "head_sha": head,

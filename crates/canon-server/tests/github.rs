@@ -799,7 +799,7 @@ fn a_check_github_does_not_take_is_posted_later_and_the_writer_does_not_wait() {
     let server = Server::started();
     let head = server.fixture.reviewed.clone();
     server.wait_for(&head, "success", "Nothing judged");
-    server.github.held().write_failures = vec![(502, None), (403, Some(8))];
+    server.github.held().write_failures = vec![(502, None), (403, Some(14))];
     let started = Instant::now();
     server.link("changes.link", 1);
     assert!(
@@ -809,7 +809,7 @@ fn a_check_github_does_not_take_is_posted_later_and_the_writer_does_not_wait() {
     );
     server.wait_for(&head, "success", "Pass: 1 change");
 
-    // after GitHub asked for 8 seconds nothing came for that long
+    // GitHub asked for 14 seconds, longer than the pause the server would make by itself
     let held = server.github.held();
     let writes: Vec<usize> = (0..held.requests.len())
         .filter(|at| held.requests[*at].1.contains("PATCH "))
@@ -818,7 +818,7 @@ fn a_check_github_does_not_take_is_posted_later_and_the_writer_does_not_wait() {
         panic!("{:?}", held.requests);
     };
     let pause = held.requests[limited + 1].0 - held.requests[*limited].0;
-    assert!(pause >= Duration::from_secs(7), "{pause:?}");
+    assert!(pause >= Duration::from_secs(13), "{pause:?}");
 }
 
 #[test]

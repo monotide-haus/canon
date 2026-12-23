@@ -440,7 +440,7 @@ impl App {
         let said = said(&body);
         if matches!(status, 403 | 429) {
             let limited = retry_after
-                .map(|seconds| now + seconds)
+                .map(|seconds| now.saturating_add(seconds))
                 .or(used_up)
                 .or_else(|| {
                     (status == 429 || said.to_ascii_lowercase().contains("rate limit"))
