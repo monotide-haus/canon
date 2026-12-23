@@ -1,0 +1,86 @@
+Feature: website motion
+  # canon: {"schema":1,"at":"2026-12-23T11:39:38Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+
+  # canon: {"schema":1,"at":"2026-12-23T11:39:38Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F5
+  @website.motion.01
+  Scenario: The website's motion writes the design system's times and curves
+    Given the website's motion stylesheet and script
+    When their times and curves are compared with the design system's
+    Then every one is the design system's, and none of its four is missing
+
+  # canon: {"schema":1,"at":"2026-12-23T11:39:42Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:failure
+  @flow:ui-motion.F5
+  @website.motion.02
+  Scenario: A browser without the CSS features is given nothing that could leave a thing hidden
+    Given the motion stylesheet with every block for a supported feature set aside
+    When the rules that are left are read
+    Then none of them hides, holds or disables anything
+
+  # canon: {"schema":1,"at":"2026-12-23T11:39:46Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F5
+  @website.motion.03
+  Scenario: Every docs and landing page asks for a cross-fade to the next one, and is not drawn half read
+    Given the built docs and landing pages in both languages
+    When the head of each is read
+    Then it asks for a transition between pages
+    And it holds the first frame until an element that the page has is read
+
+  # canon: {"schema":1,"at":"2026-12-23T11:39:49Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F5
+  @website.motion.04
+  Scenario: The docs' header, sidebar and menu button stand still while the article crosses
+    Given the built docs pages
+    When the parts named for the transition are counted
+    Then the header, the sidebar and the menu button are one element each, with one name each
+    And a landing page has none of them
+
+  # canon: {"schema":1,"at":"2026-12-23T11:39:53Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F6
+  @website.motion.05
+  Scenario: The copy button holds both words from the start, and keeps its name
+    Given the landing page in English and in Korean
+    When the copy button is read
+    Then both words are in it, so its width does not change
+    And its accessible name is what it was
+
+  # canon: {"schema":1,"at":"2026-12-23T11:39:56Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F6
+  @website.motion.06
+  Scenario: A copy that works shows Copied and says so
+    Given a browser that accepts the clipboard
+    When the visitor presses Copy
+    Then the button shows its second word and the status announces it
+
+  # canon: {"schema":1,"at":"2026-12-23T11:39:59Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:failure
+  @flow:ui-motion.F6
+  @website.motion.07
+  Scenario: A refused clipboard leaves Copy as it is
+    Given a browser that refuses the clipboard
+    When the visitor presses Copy
+    Then the button keeps its word and nothing is announced
+
+  # canon: {"schema":1,"at":"2026-12-23T11:40:03Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:edge
+  @flow:ui-motion.F5
+  @website.motion.08
+  Scenario: A press made while two pages cross reaches its control
+    Given a page that is still crossing with the one before it
+    When the reader presses a control
+    Then the crossing ends and the control gets the press
+
+  # canon: {"schema":1,"at":"2026-12-23T11:40:06Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:failure
+  @flow:ui-motion.F5
+  @website.motion.09
+  Scenario: A press that reached the page itself is not made a second time
+    Given a page that is still crossing with the one before it
+    When a press reaches the page and not the browser's picture of it
+    Then the control is not pressed again

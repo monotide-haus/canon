@@ -1,0 +1,380 @@
+/* rhei-ui's motion, written as values: this site does not load the stylesheet that names them, and
+   test/motion.test.ts fails when these differ from the design system's.
+
+     enter  250ms  cubic-bezier(0.16, 1, 0.3, 1)   what arrives fades in
+     exit   150ms  cubic-bezier(0.64, 0, 0.78, 0)  what leaves fades out where it stood
+     move   300ms  cubic-bezier(0.22, 1, 0.36, 1)  what changes place glides
+     fade   150ms  ease-out                        cross-fades, and all of it under reduced motion
+
+   What is leaving takes no press, no focus and no screen reader. A browser that lacks one of the
+   features below shows the same thing at once. */
+
+/* ── Between pages: a cross-fade ────────────────────────── */
+
+/* Each page asks for it in a style of its own head (astro.config.mjs, Landing.astro): a rule in a
+   linked sheet is not always read in time, and the next page then replaces this one in one frame. */
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 150ms;
+  animation-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-name: none;
+  }
+}
+
+/* The docs' header and sidebar are lifted out of the article's cross-fade, so they stand still. The
+   sidebar is named only where it is a column; on a phone the menu button, which lies on the header,
+   has a name too, or the header's picture would cover it. */
+.page > header.header {
+  view-transition-name: docs-header;
+}
+
+@media (min-width: 50rem) {
+  #starlight__sidebar {
+    view-transition-name: docs-sidebar;
+  }
+}
+
+@media (width < 50rem) {
+  .sl-menu-button {
+    view-transition-name: docs-menu;
+  }
+}
+
+/* ── Search window and its backdrop ─────────────────────── */
+
+site-search dialog[open],
+site-search dialog[open]::backdrop {
+  transition: opacity 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@starting-style {
+  site-search dialog[open],
+  site-search dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  site-search dialog[open],
+  site-search dialog[open]::backdrop {
+    transition: opacity 150ms ease-out;
+  }
+}
+
+/* Staying in view while it leaves needs `overlay`, which keeps it above the page. */
+@supports (transition-behavior: allow-discrete) and (overlay: auto) and (interactivity: inert) {
+  /* A closed dialog is no longer `:modal`, which is what held it to the viewport. */
+  site-search dialog {
+    position: fixed;
+    inset-block: 0;
+  }
+
+  site-search dialog:not([open]),
+  site-search dialog:not([open])::backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 150ms cubic-bezier(0.64, 0, 0.78, 0),
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+
+  site-search dialog:not([open]) {
+    interactivity: inert;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    site-search dialog:not([open]),
+    site-search dialog:not([open])::backdrop {
+      transition:
+        opacity 150ms ease-out,
+        overlay 150ms allow-discrete,
+        display 150ms allow-discrete;
+    }
+  }
+}
+
+/* ── The phone menu ─────────────────────────────────────── */
+
+@media (width < 50rem) {
+  .sidebar-pane[popover]:popover-open {
+    transition: opacity 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @starting-style {
+    .sidebar-pane[popover]:popover-open {
+      opacity: 0;
+    }
+  }
+
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) and (interactivity: inert) {
+    .sidebar-pane[popover]:not(:popover-open) {
+      opacity: 0;
+      pointer-events: none;
+      interactivity: inert;
+      transition:
+        opacity 150ms cubic-bezier(0.64, 0, 0.78, 0),
+        overlay 150ms allow-discrete,
+        display 150ms allow-discrete;
+    }
+  }
+
+  /* The button's two icons lie in one place and cross-fade. */
+  @supports selector(:has(*)) {
+    .sl-menu-button .open-menu,
+    .sl-menu-button .close-menu {
+      display: block;
+      transition: opacity 150ms ease-out;
+    }
+
+    .sl-menu-button .close-menu {
+      position: absolute;
+    }
+
+    .sl-menu-button:has(~ :popover-open) .open-menu,
+    .sl-menu-button:not(:has(~ :popover-open)) .close-menu {
+      opacity: 0;
+    }
+  }
+}
+
+@media (width < 50rem) and (prefers-reduced-motion: reduce) {
+  .sidebar-pane[popover]:popover-open {
+    transition: opacity 150ms ease-out;
+  }
+
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) and (interactivity: inert) {
+    .sidebar-pane[popover]:not(:popover-open) {
+      transition:
+        opacity 150ms ease-out,
+        overlay 150ms allow-discrete,
+        display 150ms allow-discrete;
+    }
+  }
+}
+
+/* ── "On this page" on a narrow screen ──────────────────── */
+
+/* The list lies over the article instead of growing the bar it hangs from, so the bar's ground does
+   not have to leave with it. */
+#starlight__mobile-toc .dropdown {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+}
+
+@supports selector(::details-content) {
+  @supports (transition-behavior: allow-discrete) and (interactivity: inert) {
+    #starlight__mobile-toc::details-content {
+      opacity: 0;
+      interactivity: inert;
+      pointer-events: none;
+      transition:
+        opacity 150ms cubic-bezier(0.64, 0, 0.78, 0),
+        content-visibility 150ms allow-discrete;
+    }
+
+    #starlight__mobile-toc[open]::details-content {
+      opacity: 1;
+      interactivity: auto;
+      pointer-events: auto;
+      transition: opacity 250ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #starlight__mobile-toc .caret {
+      transition: transform 150ms cubic-bezier(0.64, 0, 0.78, 0);
+    }
+
+    #starlight__mobile-toc[open] .caret {
+      transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #starlight__mobile-toc::details-content {
+        transition:
+          opacity 150ms ease-out,
+          content-visibility 150ms allow-discrete;
+      }
+
+      #starlight__mobile-toc[open]::details-content {
+        transition: opacity 150ms ease-out;
+      }
+
+      #starlight__mobile-toc .caret,
+      #starlight__mobile-toc[open] .caret {
+        transition: none;
+      }
+    }
+  }
+}
+
+/* ── Disclosures: articles, the sidebar, the check log ──── */
+
+@supports (interpolate-size: allow-keywords) {
+  @supports selector(::details-content) {
+    :root {
+      interpolate-size: allow-keywords;
+    }
+
+    .sidebar-content details::details-content,
+    .sl-markdown-content details::details-content,
+    .check-d::details-content {
+      block-size: 0;
+      overflow: clip;
+      overflow-clip-margin: 4px;
+      opacity: 0;
+      interactivity: inert;
+      pointer-events: none;
+      transition:
+        block-size 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 150ms cubic-bezier(0.64, 0, 0.78, 0),
+        content-visibility 300ms allow-discrete;
+    }
+
+    .sidebar-content details[open]::details-content,
+    .sl-markdown-content details[open]::details-content,
+    .check-d[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      interactivity: auto;
+      pointer-events: auto;
+      transition:
+        block-size 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 250ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* The log's bottom margin is part of the height it glides to. */
+    .check-d::details-content {
+      display: flow-root;
+    }
+
+    /* Starlight gives an open summary a margin, which is part of the glide. */
+    .sl-markdown-content details > summary {
+      transition: margin-bottom 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Nothing glides: the content fades, and the room opens before it or closes after it. */
+    @media (prefers-reduced-motion: reduce) {
+      .sidebar-content details::details-content,
+      .sl-markdown-content details::details-content,
+      .check-d::details-content {
+        transition:
+          block-size 0s 150ms,
+          opacity 150ms ease-out,
+          content-visibility 150ms allow-discrete;
+      }
+
+      .sidebar-content details[open]::details-content,
+      .sl-markdown-content details[open]::details-content,
+      .check-d[open]::details-content {
+        transition: opacity 150ms ease-out;
+      }
+
+      .sl-markdown-content details > summary {
+        transition: margin-bottom 0s 150ms;
+      }
+
+      .sl-markdown-content details[open] > summary {
+        transition: none;
+      }
+    }
+  }
+}
+
+/* The arrows turn with what they open, and at once under reduced motion. */
+.sidebar-content summary .caret {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.check-chev {
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sl-markdown-content summary:not(:where(.not-content *))::before {
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-content summary .caret {
+    transition: none;
+  }
+
+  .check-chev {
+    transition: color 150ms ease-out;
+  }
+}
+
+/* ── "Copy" and "Copied" ────────────────────────────────── */
+
+.cmd-copy {
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.cmd-label > span {
+  transition:
+    opacity 150ms ease-out,
+    visibility 150ms ease-out;
+}
+
+/* ── Search results (docs-motion.js moves them) ─────────── */
+
+#starlight__search {
+  position: relative;
+}
+
+#starlight__search .pagefind-ui__search-clear {
+  transition: opacity 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#starlight__search .pagefind-ui__search-clear.pagefind-ui__suppressed {
+  transition: opacity 150ms cubic-bezier(0.64, 0, 0.78, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #starlight__search .pagefind-ui__search-clear,
+  #starlight__search .pagefind-ui__search-clear.pagefind-ui__suppressed {
+    transition: opacity 150ms ease-out;
+  }
+}
+
+/* While results load, those not yet shown take no room, so nothing stands half drawn. */
+#starlight__search[data-loading]
+  > .pagefind-ui:not([data-leaving])
+  .pagefind-ui__result:not([data-shown]) {
+  display: none;
+}
+
+/* New results are drawn out of sight while the old ones are still shown. */
+#starlight__search[data-pending] > .pagefind-ui:not([data-leaving]) .pagefind-ui__results-area {
+  opacity: 0;
+}
+
+/* The copy of what left, each block where it stood. */
+#starlight__search > [data-leaving] {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+#starlight__search > [data-leaving] .pagefind-ui__drawer {
+  display: block;
+}
+
+#starlight__search > [data-leaving] .pagefind-ui__drawer > * {
+  position: absolute;
+  inset-inline: 0;
+  margin: 0;
+}

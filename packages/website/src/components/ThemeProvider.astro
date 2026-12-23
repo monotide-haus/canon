@@ -5,7 +5,13 @@
 // (the reader's switch, or the system's).
 import Default from "@astrojs/starlight/components/ThemeProvider.astro";
 import schemeClass from "./scheme-class.js?raw";
+import pressThrough from "./press-through.js?raw";
 ---
 
 <Default />
 <script is:inline set:html={schemeClass} />
+<script is:inline set:html={pressThrough} />
+{/* The search results' motion (docs-motion.js). Here, in an override every docs page already renders. */}
+<script>
+  import "./docs-motion.js";
+</script>
