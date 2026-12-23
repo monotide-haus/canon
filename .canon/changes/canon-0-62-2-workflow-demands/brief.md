@@ -127,3 +127,5 @@ This must fail: a change delivered in slices holds a waiver from an earlier slic
 - One case passes today and will fail: a pull request with no change of its own that passes only on changes a merge brought in. That repository's pipeline already starts at the merge base, so it has none.
 - Its pipeline gets the one-answer rule only if its checkout records the default branch.
 - There, 15 changes with a waived requirement and recorded handing-workflow steps are asked as before.
+
+Approved: journey 2026-12-23T13:48:09Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHJ4ZQ6VVGF13E0B1EQXTB1)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHJ4ZQ6VVGF13E0B1EQXTB1) (code tree 0c9ba444e211467b0f1b5f9fdfdc3661b169d54c) (brief sha256:333f616c459b7d4ec21c28a36f7d3d11a7b8de8642e1ddf85d0218ea1eecf83f)
