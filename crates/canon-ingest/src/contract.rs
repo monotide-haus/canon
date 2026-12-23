@@ -129,10 +129,8 @@ fn layout_of(text: &str, brief: &Brief, required: &[String]) -> Layout {
         }
     }
     layout.parts.push(current);
-    let preamble = layout.parts[0].lines.clone();
-    layout.title_line = preamble
-        .clone()
-        .find(|&index| is_title(&brief.lines[index].text));
+    let mut preamble = layout.parts[0].lines.clone();
+    layout.title_line = preamble.find(|&index| is_title(&brief.lines[index].text));
     layout.source_line = source(brief, text).map(|(index, _)| index);
     layout
 }
