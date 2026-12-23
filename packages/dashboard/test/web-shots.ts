@@ -234,7 +234,7 @@ try {
     const place = () =>
       page.$eval("#approval", (one) => {
         const box = one.getBoundingClientRect();
-        return `${box.top + window.scrollY}+${box.height}`;
+        return `${Math.round(box.top + window.scrollY)}+${Math.round(box.height)}`;
       });
     const waiting = await place();
     released.resolve();
