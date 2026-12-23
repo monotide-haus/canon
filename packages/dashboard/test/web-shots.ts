@@ -359,15 +359,24 @@ try {
     if (during !== before)
       problems.push(`after-click: the button moved or changed size, ${before} -> ${during}`);
     await shoot(page, "after-click");
-    const place = () =>
-      page.$eval("#approval", (one) => {
-        const box = one.getBoundingClientRect();
-        return `${Math.round(box.top + window.scrollY)}+${Math.round(box.height)}`;
-      });
-    const waiting = await place();
+    // where the box stands and how tall it is, on the phone and on a wide window: above it nothing may move
+    const places = async () => {
+      const found: string[] = [];
+      for (const width of WIDTHS) {
+        await size(page, width);
+        const place = await page.$eval("#approval", (one) => {
+          const box = one.getBoundingClientRect();
+          return `${Math.round(box.top + window.scrollY)}+${Math.round(box.height)}`;
+        });
+        found.push(`${width}: ${place}`);
+      }
+      await size(page, PHONE);
+      return found.join(", ");
+    };
+    const waiting = await places();
     released.resolve();
     await says(page, "Approved by Ana");
-    const approved = await place();
+    const approved = await places();
     if (approved !== waiting)
       problems.push(
         `approved: the approval box moved or changed height, ${waiting} -> ${approved}`,

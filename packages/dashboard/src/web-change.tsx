@@ -348,8 +348,8 @@ function Summary({ change }: { change: ChangeView }) {
   );
 }
 
-/** On a phone, what is open and the way to the approval, until the approval box is on the screen. */
-function ApprovalBar({ line }: { line: string }) {
+/** On a phone, the way to the approval, held at the foot of the screen until the approval box is on it. */
+function ApprovalBar() {
   const [isAhead, setAhead] = useState(false);
   useEffect(() => {
     const box = document.getElementById("approval");
@@ -368,10 +368,9 @@ function ApprovalBar({ line }: { line: string }) {
     >
       <a
         href="#approval"
-        className="flex min-h-target items-center justify-between gap-3 px-margin text-sm no-underline"
+        className="flex min-h-target items-center justify-center text-sm font-semibold underline underline-offset-2"
       >
-        <span>{line}</span>
-        <span className="shrink-0 font-semibold underline underline-offset-2">Go to approval</span>
+        Go to approval
       </a>
     </div>
   );
@@ -403,13 +402,14 @@ export function ChangePage({
         <h1 lang={langOf(title)} className="text-xl/7 font-semibold wrap-anywhere">
           {title}
         </h1>
-        {/* the slug first: a status that changes its width moves nothing before it */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* the slug first: a status that changes its width moves nothing before it. A wide window has no bar at the
+            screen's foot, so the way to the approval is here, in a row that keeps its height without it. */}
+        <div className="flex flex-wrap items-center gap-2 md:pointer-coarse:min-h-target">
           <InlineCode>{change.change}</InlineCode>
           <StatusBadge status={change.status} />
           {canApprove ? (
             <a
-              className={`hidden text-xs underline underline-offset-2 md:inline ${TARGET}`}
+              className="hidden text-xs underline underline-offset-2 md:inline-flex md:items-center md:pointer-coarse:min-h-target"
               href="#approval"
             >
               Go to approval
@@ -461,11 +461,7 @@ export function ChangePage({
           </div>
         </div>
       </div>
-      {canApprove ? (
-        <ApprovalBar
-          line={open.length > 0 ? findingsText(open, "open finding") : "Waiting for your approval"}
-        />
-      ) : null}
+      {canApprove ? <ApprovalBar /> : null}
     </div>
   );
 }
