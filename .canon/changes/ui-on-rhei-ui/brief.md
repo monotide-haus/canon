@@ -43,7 +43,7 @@ Decisions:
 
 ## User flow
 
-==**Every flow keeps today's behaviour in the new look, except how a table fits a phone and how a long one is drawn and searched.**==
+==**Every flow keeps today's behaviour in the new look, except where a step below says otherwise.**== The exceptions are tables on a phone, tables of more than 200 rows, column explanations, and what Briefs shows above its list.
 
 - F1: A user opens Panels, reads the banner, six tables and their notes, and gets the same numbers.
 - F2: The user picks Panels or Briefs and lands where that link led before.
@@ -64,15 +64,17 @@ Step 3: The rhei-ui theme Tide replaces the hand-written colours and follows the
 
 Step 4: Tables, banner and empty state then become rhei-ui parts. The stylesheet covers only the parts in use, and CI fails when that list is stale.
 
-Step 5: Tables show every value whole. Order, header tooltips, their visible cue and "yes"/"no" stay. An empty value reads `-`. From 768 px up, a wide table scrolls sideways under a fixed note. Below 768 px, the other columns fold under the one that names the row, each value with its column's name.
+Step 5: Tables show every value whole. Order, header tooltips, their visible cue and "yes"/"no" stay. An empty value reads `-`. In 768 px of width or more, a table wider than its panel scrolls sideways under a fixed note. In a panel narrower than that, the other columns fold under the one that names the row, each value with its column's name.
 
 Step 6: A table of more than 200 rows shows 25 rows a page, with page controls under it, so the browser's find reaches only the page shown. With all 3,000 rows drawn the page took 9.5 s to be ready; with 10,000 the tab crashed.
 
 Step 7: Above such a table a "Find a row" field keeps the rows of every page that contain the typed text, in their order, and says how many are left. (failure) When no row matches, the table says so; clearing the field brings every row back.
 
-Step 8 (failure): rhei-ui's own words would follow the browser's language, so the dashboard fixes them to English.
+Step 8: Under each table with explained columns, a closed list holds every column's explanation word for word, for readers without a mouse.
 
-Step 9: The dashboard uses system faces. (failure) A repository check fails when its build output holds a `woff`, `woff2`, `ttf` or `otf` file.
+Step 9 (failure): rhei-ui's own words would follow the browser's language, so the dashboard fixes them to English.
+
+Step 10: The dashboard uses system faces. (failure) A repository check fails when its build output holds a `woff`, `woff2`, `ttf` or `otf` file.
 
 ### F2 Links
 
@@ -84,11 +86,13 @@ Step 1: Rebase first on the release that changes the text of delegated approvals
 
 Step 2: Controls become rhei-ui parts. Blockers stay first, and Approve keeps its conditions and empty, unstored fields.
 
-Step 3 (failure): Markup in any brief or server text appears as text. The page assigns no HTML and renders no Markdown.
+Step 3: When two or more briefs wait, a list above the form names each, says which can be approved or why not, and leads to it. While Approve is disabled, a line says what it still needs. While an approval is sent, the selection cannot change.
+
+Step 4 (failure): Markup in any brief or server text appears as text. The page assigns no HTML and renders no Markdown.
 
 ### F4 States
 
-Loading, load failure and missing snapshot keep their messages. The snapshot banner cannot be dismissed or collapsed.
+Loading, load failure and missing snapshot keep their messages. The snapshot banner cannot be dismissed or collapsed. A load failure offers to reload the page.
 
 ### F5 Website
 
@@ -110,9 +114,9 @@ Step 3: A waiver covers a whole file and names its rule, an open issue and an ex
 
 ==**Both packages build, the dashboard's tests pass without losing a checked behaviour, and both lint with 0 colour findings.**== The pull request lists the warnings that remain, the built size before and after, fonts apart, and the released binary's size before and after.
 
-- F1: six panels show rows and notes in both schemes. At 390 px a row's name and values are read without a sideways scroll, and one task is found among 1,200. Failure: the table says so when no row contains the text. In a Korean browser the text is English, and no request leaves the app. A font file in the build output fails the check.
+- F1: six panels show rows and notes in both schemes. At 390 px a row's name and values are read without a sideways scroll, one task is found among 1,200, and a column's explanation opens by touch. Failure: the table says so when no row contains the text. In a Korean browser the text is English, and no request leaves the app. A font file in the build output fails the check.
 - F2: Panels, Briefs, Panels under `canon dashboard` ends on the live snapshot.
-- F3: two briefs are approved with one answer. Failure: `<script>` in a brief shows as text, and Approve waits for an answer.
+- F3: the first screen says which briefs can be approved, and two are approved with one answer. Failure: `<script>` in a brief shows as text, and Approve waits for an answer.
 - F4: a missing snapshot shows reason and fix. Failure: a load error shows in the banner.
 - F5: the site builds and the docs switch schemes. Failure: a generated page differing from the generator is rejected.
 - F6: the colour rules report 0. Failure: a new colour literal fails the check, while a dash or an expired waiver only warns.
