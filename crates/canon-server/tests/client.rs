@@ -46,7 +46,11 @@ fn start() -> Server {
     let sources: Sources = BTreeMap::from([("acme".to_string(), source)]);
     let code = Code::new(Arc::clone(&store), sources);
     let widget = Repository::parse(REPOSITORY).unwrap();
-    import(&store, &code, &widget, &Request::default()).unwrap();
+    let request = Request {
+        canon: &canon_binary(),
+        ..Request::default()
+    };
+    import(&store, &code, &widget, &request).unwrap();
 
     let scratch = fixture.scratch("settings");
     fs::write(scratch.join("name"), "reader").unwrap();

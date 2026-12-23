@@ -209,3 +209,25 @@ Feature: server store
     When it is imported
     Then the server has both files with the same bytes
     And a change of it is judged on the server
+
+  # canon: {"schema":1,"at":"2026-12-23T19:45:22Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-server.F6
+  @server.store.21
+  Scenario: An imported repository needs no inventory sync
+    Given a repository that was imported and nothing else
+    When the bytes of an approval are asked for
+    Then canon gives them, because the import built the scenario index
+    And it does so after a write that broke off and on a server that has the repository from a backup
+
+  # canon: {"schema":1,"at":"2026-12-23T19:45:22Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F6
+  @server.store.22
+  Scenario: An import whose scenarios cannot be indexed says why and leaves nothing
+    Given a commit with a scenario that canon refuses to index
+    When it is imported
+    Then the import is refused and names the scenario
+    And the server has nothing of the repository, and a good commit is imported after it
