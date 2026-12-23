@@ -75,3 +75,5 @@ A relayed approval and a plan review name the digest of the brief that was read.
 ## Materials
 
 - [Every risky action has accountable approval](ARCHITECTURE.md#4-every-risky-action-has-accountable-approval): an approval still binds to the text that was read.
+
+Approved: journey 2026-12-23T15:15:58Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAHQD7C4MTXGZC3S6NX1DEYZ)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHQD7C4MTXGZC3S6NX1DEYZ) (code tree 0c9ba444e211467b0f1b5f9fdfdc3661b169d54c) (brief sha256:509afea2e4ad785b0c1a6312dae0d26f929b60eb2a20c0ecfe895384517e655d)
