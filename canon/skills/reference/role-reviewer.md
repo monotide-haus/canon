@@ -192,7 +192,7 @@ canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
 # Record an independent reviewer's verdict on a change's brief (a plan review), bound to the brief's digest as the reviewer read it (`canon briefs get --body`)
-usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> [--digest <DIGEST>] [--project <PROJECT_ID>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--branch <REF>]
+usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> [--project <PROJECT_ID>] [--digest <DIGEST>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--branch <REF>]
 ```
 ```bash
 canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --session alice-session --json

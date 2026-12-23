@@ -6,7 +6,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ### Changed
 
-- `canon briefs approve --relayed-via` and `canon reviews brief` no longer need `--digest` (`canon-0-62-2-machine-digests`). `canon briefs get <change> --body` notes which text it showed to which session, and the next call takes it: the same text is recorded as before, a changed one is refused. A review takes only the text its own session was shown. A relayed approval from a session that was shown none takes the text of the work tree when it was shown only one. `--digest` stays for a text shown on another host, and takes a digest by its first eight or more hex digits. Both answers name the brief's title beside the digest.
+- `canon briefs approve --relayed-via` and `canon reviews brief` no longer need `--digest` (`canon-0-62-2-machine-digests`). `canon briefs get <change> --body` notes which text it showed to which session, and the next call takes it: the same text is recorded as before, a changed one is refused. A review takes only the text its own session was shown. A relayed approval from a session that was shown none takes the text of the work tree when it was shown only one. `--digest` stays for a text shown on another host, and takes a digest by its first eight or more hex digits where the text it begins was shown here or is committed, and begins no other such text. Both answers name the brief's title beside the digest.
 - The notes are kept in the git directory of the work tree and are never tracked. Outside git, or where they cannot be written, canon asks for the digest as before.
 
 ## 0.62.1 (2026-12-24)

@@ -358,6 +358,17 @@ fn subject_machine_digest_05_a_digest_is_taken_by_its_prefix() {
     }
     assert!(!approved(r, "a"));
 
+    // A prefix finds only a text shown here or committed, never one that is merely on disk.
+    std::fs::remove_dir_all(r.join(".git/canon")).unwrap();
+    refused(
+        &approve(r, Some("s1"), "a", Some(&prefix(&now, 8))),
+        "INPUT_INVALID",
+        Some("/digest"),
+    );
+    assert!(!approved(r, "a"));
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "briefs"]);
+
     let reviewed = done(&review(r, "rev", "a", Some(&prefix(&now, 8))));
     assert_eq!(
         reviewed["digest"],
