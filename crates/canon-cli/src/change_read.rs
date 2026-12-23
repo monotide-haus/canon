@@ -900,12 +900,17 @@ fn revision(repo: &Path) -> Option<u64> {
     String::from_utf8(counted.stdout).ok()?.trim().parse().ok()
 }
 
-/// `meta.x-canon`: the revision of the records and the commit freshness was judged for.
+/// `meta.x-canon`: the revision of the records, where a server keeps them, and the commit freshness was judged for.
+/// Outside `data` no member is null (ATIP-0001 1.4): what there is none of is left out.
 fn about(repo: &Path) -> Value {
-    json!({ "x-canon": {
-        "revision": revision(repo),
-        "commit": crate::git_rev::resolve_rev(repo, crate::git_rev::DEFAULT_REV).ok(),
-    } })
+    let mut about = json!({});
+    if let Some(revision) = revision(repo) {
+        about["revision"] = json!(revision);
+    }
+    if let Ok(commit) = crate::git_rev::resolve_rev(repo, crate::git_rev::DEFAULT_REV) {
+        about["commit"] = json!(commit);
+    }
+    json!({ "x-canon": about })
 }
 
 /// The views of `changes`, and the ledger reading they share.

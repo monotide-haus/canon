@@ -363,6 +363,17 @@ fn moved(repo: &Path, path: &str, current: Option<&str>) -> CliError {
         .as_deref()
         .map_or_default(|actor| format!(", written by {actor}"));
     let when = at.as_deref().map_or_default(|at| format!(" at {at}"));
+    let mut held = serde_json::json!({ "path": path });
+    // Outside `data` no member is null (ATIP-0001 1.4): a text that is not there has no sha256 and no writer.
+    for (name, value) in [
+        ("sha256", current),
+        ("actor", actor.as_deref()),
+        ("at", at.as_deref()),
+    ] {
+        if let Some(value) = value {
+            held[name] = value.into();
+        }
+    }
     crate::cli_error::refused(
         "TEXT_CONFLICT",
         format!("`{path}` {now}{by}{when}: it moved since it was read, and nothing was saved"),
@@ -372,10 +383,7 @@ fn moved(repo: &Path, path: &str, current: Option<&str>) -> CliError {
     .hint(atip::Hint::text(
         "read the text again with `canon texts get <id>`, redo the change on it, then save with the sha256 it answers",
     ))
-    .extension(
-        "x-canon",
-        serde_json::json!({ "current": { "path": path, "sha256": current, "actor": actor, "at": at } }),
-    )
+    .extension("x-canon", serde_json::json!({ "current": held }))
 }
 
 /// Whether `expected` names the text `current`.
