@@ -123,10 +123,12 @@ function Row({ repository, row }: { repository: string; row: BriefRow }) {
           >
             {title}
           </span>
+          <span className="text-xs text-muted-foreground">
+            <InlineCode>{row.change}</InlineCode>
+          </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <StatusBadge status={row.status} />
             {row.openFindings > 0 ? <span>{count(row.openFindings, "open finding")}</span> : null}
-            <InlineCode>{row.change}</InlineCode>
             {row.status === "approved" && row.approver ? (
               <span>{`approved by ${row.approver}${row.at ? `, ${day(row.at)}` : ""}`}</span>
             ) : null}

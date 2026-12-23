@@ -375,6 +375,10 @@ try {
     if (await page.evaluate(() => document.body.innerText.includes("(brief sha256:")))
       problems.push("approved: canon's approval line stands in the brief");
     await shoot(page, "approved");
+    const raw = '[data-part="Brief"]';
+    await page.locator(`${raw} button`).click();
+    await page.waitForSelector(`${raw} button[aria-expanded="true"]`, { timeout: 5_000 });
+    await page.waitForSelector(`${raw} pre`, { visible: true, timeout: 5_000 });
   });
 
   await take("open-read-approve", async () => {

@@ -169,8 +169,14 @@ const approvalButtons = (page: Page) =>
 const shows = (page: Page, words: string) =>
   page.evaluate((words) => document.body.innerText.includes(words), words);
 
+/** Waits until the page says `words`; fails well within the test's time, showing what it says instead. */
 const says = (page: Page, words: string) =>
-  page.waitForFunction((words) => document.body.innerText.includes(words), {}, words);
+  page
+    .waitForFunction((words) => document.body.innerText.includes(words), { timeout: 5_000 }, words)
+    .catch(async () => {
+      const text = await page.evaluate(() => document.body.innerText);
+      throw new Error(`the page does not say "${words}": ${text}`);
+    });
 
 test("server.web.07 a person who may not approve sees no button to approve", async () => {
   api.me = { ...APPROVER, name: "sub-9", email: "bo@example.com", mayApprove: false };
@@ -221,8 +227,11 @@ test("server.web.03 the click sends the digest the page showed, and the page the
   // the approval box says it; the brief's text does not repeat it, the raw brief keeps it
   await says(page, "Social sign-in.");
   expect(await shows(page, "(brief sha256:")).toBe(false);
-  await page.locator("::-p-text(Raw brief)").click();
-  await says(page, "(brief sha256:");
+  const raw = '[data-part="Brief"]';
+  expect(await page.$eval(`${raw} pre`, (one) => one.textContent)).toContain("(brief sha256:");
+  await page.locator(`${raw} button`).click();
+  await page.waitForSelector(`${raw} button[aria-expanded="true"]`, { timeout: 5_000 });
+  await page.waitForSelector(`${raw} pre`, { visible: true, timeout: 5_000 });
   await page.close();
 }, 30_000);
 
@@ -306,10 +315,11 @@ test("server.web.06 on a phone the brief reads whole, what it says before its fi
   expect(parts).toEqual(["Brief", "Open findings"]);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);
-  // what a finger presses in the header and the summary is 44 px tall
-  const heights = await page.$$eval("header a, aside a", (all) =>
-    all.map((one) => one.getBoundingClientRect().height),
+  // what a finger presses above the brief is 44 px tall
+  const heights = await page.$$eval("header a", (all) =>
+    all.filter((one) => one.checkVisibility()).map((one) => one.getBoundingClientRect().height),
   );
+  expect(heights.length).toBeGreaterThanOrEqual(3);
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
   // the way to the approval is at the foot of the screen until the box is on it
   await page.setViewport({ width: 375, height: 300, hasTouch: true, isMobile: true });
@@ -347,6 +357,11 @@ test("server.web.06 the list counts what waits and goes page by page, what waits
     "change-03",
   ]);
   await second.close();
+  // a person who may not approve is not told that the briefs wait for them
+  api.me = { ...APPROVER, name: "sub-9", mayApprove: false };
+  const reader = await open(375, LIST);
+  await says(reader, "23 briefs waiting for approval");
+  await reader.close();
 }, 30_000);
 
 test("server.web.06 a repository with no brief says what will be there", async () => {

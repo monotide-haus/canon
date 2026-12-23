@@ -75,28 +75,26 @@ function Frame({
 }) {
   return (
     <I18nProvider locale="en-US">
-      <div className="pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-        <div className="mx-auto flex max-w-5xl flex-col gap-6 px-margin py-4">
-          <header className="flex flex-wrap items-center justify-between gap-2 text-xs [view-transition-name:header]">
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 wrap-anywhere">
-              <a className={`font-semibold ${TARGET}`} href="/web/">
-                canon
-              </a>
-              {repository ? (
-                <>
-                  <span aria-hidden="true" className="text-muted-foreground">
-                    /
-                  </span>
-                  <a className={TARGET} href={repositoryHref(repository)}>
-                    {repository}
-                  </a>
-                </>
-              ) : null}
-            </nav>
-            <span className="text-muted-foreground">{who}</span>
-          </header>
-          <main className="flex flex-col gap-4">{children}</main>
-        </div>
+      <div className="mx-auto flex max-w-5xl flex-col gap-6 px-margin py-4">
+        <header className="flex flex-wrap items-center justify-between gap-2 text-xs [view-transition-name:header]">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 wrap-anywhere">
+            <a className={`font-semibold ${TARGET}`} href="/web/">
+              canon
+            </a>
+            {repository ? (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground">
+                  /
+                </span>
+                <a className={TARGET} href={repositoryHref(repository)}>
+                  {repository}
+                </a>
+              </>
+            ) : null}
+          </nav>
+          <span className="text-muted-foreground">{who}</span>
+        </header>
+        <main className="flex flex-col gap-4">{children}</main>
       </div>
     </I18nProvider>
   );

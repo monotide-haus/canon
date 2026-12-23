@@ -318,25 +318,16 @@ function Links({ change }: { change: ChangeView }) {
   );
 }
 
-/** What stands beside the brief: only what holds something and is not said elsewhere. */
+/**
+ * What stands beside the brief: who approved it, there from the start so that nothing moves when it is filled in, and
+ * what else holds something and is not said elsewhere.
+ */
 function Summary({ change }: { change: ChangeView }) {
-  const open = openFindings(change.findings.items);
   const { approval, brief } = change;
-  const items: { label: string; value: ReactNode }[] = [];
-  if (change.status === "approved" && (approval.approver || approval.at))
-    items.push({
-      label: "Approval",
-      value: [approval.approver, approval.at && moment(approval.at)].filter(Boolean).join(", "),
-    });
-  if (open.length > 0)
-    items.push({
-      label: "Open",
-      value: (
-        <a className={TEXT_LINK} href="#findings">
-          {findingsText(open)}
-        </a>
-      ),
-    });
+  const by = [approval.approver, approval.at && moment(approval.at)].filter(Boolean).join(", ");
+  const items: { label: string; value: ReactNode }[] = [
+    { label: "Approval", value: change.status === "approved" ? by : "Not approved" },
+  ];
   if (brief.blockers.length > 0)
     items.push({
       label: "To fix",
@@ -350,11 +341,11 @@ function Summary({ change }: { change: ChangeView }) {
     items.push({ label: "Evidence", value: evidenceSummary(change.evidence.items) });
   if (change.links.items.length > 0)
     items.push({ label: "Links", value: count(change.links.items.length, "link") });
-  return items.length > 0 ? (
+  return (
     <aside aria-label="Summary" className="lg:order-2">
       <DescriptionList density="compact" items={items} />
     </aside>
-  ) : null;
+  );
 }
 
 /** On a phone, what is open and the way to the approval, until the approval box is on the screen. */
@@ -373,7 +364,7 @@ function ApprovalBar({ line }: { line: string }) {
   return (
     <div
       data-approval-bar
-      className="fixed inset-x-0 bottom-0 z-10 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 border-t bg-background md:hidden"
     >
       <a
         href="#approval"
@@ -416,17 +407,22 @@ export function ChangePage({
         <div className="flex flex-wrap items-center gap-2">
           <InlineCode>{change.change}</InlineCode>
           <StatusBadge status={change.status} />
-          {approved && open.length > 0 ? (
-            <a className={`text-xs ${TEXT_LINK}`} href="#findings">
-              with {count(open.length, "finding")} open
-            </a>
-          ) : null}
           {canApprove ? (
-            <a className="hidden text-xs underline underline-offset-2 md:inline" href="#approval">
+            <a
+              className={`hidden text-xs underline underline-offset-2 md:inline ${TARGET}`}
+              href="#approval"
+            >
               Go to approval
             </a>
           ) : null}
         </div>
+        {/* a line of its own, there before and after the approval */}
+        {open.length > 0 ? (
+          <a className={`text-xs ${TEXT_LINK}`} href="#findings">
+            {approved ? "Approved with " : ""}
+            {findingsText(open, "open finding")}
+          </a>
+        ) : null}
       </header>
       {change.complete ? null : (
         <Notice

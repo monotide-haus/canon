@@ -170,8 +170,8 @@ export function ApprovalBox({
       data-approval
       className={cn(
         "flex scroll-mt-4 flex-col border-t pt-4",
-        // room for the answer to a press, two lines and a button, so that nothing moves when it comes
-        (approved || (mayApprove && !held)) && "min-h-28",
+        // one height for the button and for every answer to its press, three lines and a button at most
+        (approved || (mayApprove && !held)) && "min-h-36",
       )}
     >
       <div ref={outcome} tabIndex={-1} className="flex flex-col items-start gap-3 outline-none">
