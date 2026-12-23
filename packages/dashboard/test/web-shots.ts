@@ -302,7 +302,7 @@ async function takeList(state: string, briefs: unknown, path = ""): Promise<void
 try {
   await take("list", async () => {
     const page = await open(scene.approver, `/web/${REPOSITORY}`);
-    await says(page, "2 open findings, 1 recommended fix");
+    await says(page, "2 open findings, 1 marked Should fix");
     await shoot(page, "list");
   });
   await takeList("list-long", LONG_LIST);

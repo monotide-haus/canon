@@ -101,12 +101,12 @@ export const SEVERITY_WORDS: Record<string, string> = {
   note: "Note",
 };
 
-/** "2 open findings, 1 recommended fix": how many are open and how many of those are grave. */
+/** "2 open findings, 1 marked Should fix": how many are open and how many of those are grave, under the badge's name. */
 export function findingsText(open: number, blockers: number, fixes: number): string {
   return [
     count(open, "open finding"),
     blockers ? count(blockers, "blocker") : "",
-    fixes ? count(fixes, "recommended fix", "recommended fixes") : "",
+    fixes ? `${fixes} marked ${SEVERITY_WORDS.should_fix}` : "",
   ]
     .filter(Boolean)
     .join(", ");

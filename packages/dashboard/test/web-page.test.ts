@@ -392,7 +392,7 @@ test("server.web.06 the list counts what waits and goes page by page, what waits
   await says(first, "23 briefs waiting for you");
   await says(first, "of 27");
   // the heading says what these wait for, so their rows do not say it again
-  await says(first, "2 open findings, 1 recommended fix");
+  await says(first, "2 open findings, 1 marked Should fix");
   expect(await shows(first, "Waiting for approval")).toBe(false);
   expect(await rows(first)).toHaveLength(20);
   expect((await rows(first))[0]).toBe("change-04");
