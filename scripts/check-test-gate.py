@@ -8,11 +8,10 @@ test.yml records two results as artifacts, each uploaded only by a job that ends
     corpus-pass-<tree>       job CORPUS_JOB: canon's gate and the tests that read the records or CHANGELOG.md, on this tree
 
     check-test-gate.py plan    --repo O/N --event E [--own-run N]   test.yml `plan`: what this run has to run
-    check-test-gate.py publish --repo O/N                           publish.yml `fetch-build`: may this commit go out
+    check-test-gate.py publish --repo O/N [--trial]                 publish.yml `fetch-build`: may this commit go out
 
-A trial (`X.Y.Z-trial.N` in Cargo.toml, and nothing else) is the server image and chart alone, to try a server while the records
-still wait for an answer: `publish` then needs the suite and not `corpus`, and says so. No input asks for it, so no other version
-can go out without the records.
+A trial is the server image and chart alone, under a name of its own (`X.Y.Z-trial.N`), to try a server while the records still
+wait for an answer: `publish --trial` needs the suite and not `corpus`, and says so.
 
 `plan` looks for the two results of the commit at hand (scripts/ci_reuse.py says which runs count) and writes the job
 outputs `suite` and `corpus`, each `run` or `reuse`, and `key` and `tree`. A run of the same key that is still going is
@@ -31,10 +30,8 @@ import argparse
 import datetime
 import json
 import pathlib
-import re
 import sys
 import time
-import tomllib
 from typing import Callable
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -48,13 +45,6 @@ CORPUS_ARTIFACT = "corpus-pass-"
 CLAIM_ARTIFACT = "suite-claim-"
 # Longer than the full suite takes; the limit of the `fetch-build` job is longer still.
 WAIT_SECONDS = 25 * 60
-TRIAL = re.compile(r"\d+\.\d+\.\d+-trial\.\d+")
-
-
-def is_trial(cargo_toml: str) -> bool:
-    """Whether the version of `[workspace.package]` is a trial's."""
-    version = tomllib.loads(cargo_toml)["workspace"]["package"]["version"]
-    return TRIAL.fullmatch(version) is not None
 
 
 def job_green(api: ci_reuse.Api, repo: str, name: str) -> ci_reuse.Judge:
@@ -124,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     planned.add_argument("--event", required=True, help="the GitHub event name")
     planned.add_argument("--own-run", default="", help="this run's id")
     gate = commands.add_parser("publish", help="fail unless this commit passed everything")
+    gate.add_argument("--trial", action="store_true", help="the server image and chart alone: the suite is enough")
     for command in (planned, gate):
         command.add_argument("--repo", required=True, help="owner/name")
     args = parser.parse_args(argv)
@@ -141,14 +132,13 @@ def main(argv: list[str] | None = None) -> int:
             ci_reuse.append_env_file("GITHUB_OUTPUT", "".join(f"{name}={answer[name]}\n" for name in ("suite", "corpus", "key", "tree")))
             ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", f"Full suite: **{answer['suite']}**, gate and records: **{answer['corpus']}**. {answer['why']}.\n")
             return 0
-        trial = is_trial(pathlib.Path("Cargo.toml").read_text(encoding="utf-8"))
-        answer = publish(ci_reuse.gh_api, args.repo, wanted, tree, key_of, tree_of, trial=trial)
+        answer = publish(ci_reuse.gh_api, args.repo, wanted, tree, key_of, tree_of, trial=args.trial)
     except ci_reuse.Unreadable as error:
         print(json.dumps({"verdict": "unreadable", "reason": str(error)}))
         print("::error::Release stopped: the test results cannot be read. Rerun this job when the API answers.", file=sys.stderr)
         return 2
     print(json.dumps({**answer, "key": wanted, "tree": tree}, sort_keys=True))
-    if answer["verdict"] == "pass" and trial:
+    if answer["verdict"] == "pass" and args.trial:
         note = f"Trial: the full suite passed for this code in test.yml run {answer['suite_run']}. The gate and the records were NOT asked."
         print(f"::warning::{note}")
         ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", note + "\n")

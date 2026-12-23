@@ -1756,7 +1756,7 @@ class DeployableTests(unittest.TestCase):
         self.assertTrue(any("`chart` has `packages: None`" in error for error in self.errors(publish=text)))
 
     def test_rejects_a_dry_run_that_pushes(self) -> None:
-        text = mutate(workflow("publish.yml"), 'echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)', 'helm push "$PACKAGE" "$REPOSITORY"\n            echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)')
+        text = mutate(workflow("publish.yml"), 'echo "+ $REPOSITORY/canon-remote:$PUBLISHED (dry-run)', 'helm push "$PACKAGE" "$REPOSITORY"\n            echo "+ $REPOSITORY/canon-remote:$PUBLISHED (dry-run)')
         self.assertTrue(any("`chart` must say `(dry-run)` and push nothing" in error for error in self.errors(publish=text)))
 
     def test_rejects_an_image_without_canon_or_the_web_pages(self) -> None:

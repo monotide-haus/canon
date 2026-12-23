@@ -65,10 +65,6 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(trial(FakeApi({CORPUS: 1}, {1: GREEN}))["missing"], "suite")
         self.assertEqual(trial(FakeApi({SUITE: 1}, {1: {**GREEN, GATE.SUITE_JOB: "failure"}}))["verdict"], "job_not_green")
 
-    def test_only_a_trial_version_is_a_trial(self) -> None:
-        for version, trial in (("0.63.0-trial.1", True), ("0.63.0", False), ("0.63.0-rc.1", False), ("0.63.0-rc.1-trial.1", False), ("0.63.0-trial", False), ("0.63.0-trial.1.2", False)):
-            self.assertEqual(GATE.is_trial(f'[workspace.package]\nversion = "{version}"\n'), trial, version)
-
     def test_an_artifact_of_a_run_whose_job_did_not_succeed_stops_the_release(self) -> None:
         for conclusion in ("failure", "cancelled", "skipped", None):
             answer = self.publish(FakeApi({SUITE: 1, CORPUS: 1}, {1: {**GREEN, GATE.SUITE_JOB: conclusion}}))

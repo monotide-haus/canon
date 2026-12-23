@@ -56,10 +56,11 @@ run-name: "release ${{ github.ref_name }}${{ github.event_name == 'workflow_disp
 # Nothing on npm depends on them, so `publish` does not wait for them; their registry calls run again on a passing fault of
 # the registry (scripts/retry-transient.sh), and `gh run rerun <this run> --failed` repeats a job that still failed.
 #
-# Trials: a version `X.Y.Z-trial.N` in Cargo.toml publishes the server image and chart under that version and nothing else: no
-# npm package, no tag, never `latest`. It goes out by a manual run on its branch (`dry_run` unticked) and needs the full suite and
-# a build-native run of its code like every release, but not the gate on the records (scripts/check-test-gate.py): it is for
-# trying a server while the records wait for a person's answer. The matching canon binaries are the build-native run's artifacts.
+# Trials: a manual run with the input `trial: N` publishes the server image and chart as `X.Y.Z-trial.N` and nothing else: no npm
+# package, no tag, never `latest`. It needs the full suite and a build-native run of its code like every release, but not the gate
+# on the records (scripts/check-test-gate.py): it is for trying a server while the records wait for a person's answer. The code
+# keeps the version it will be released under, so the release that follows ships the same binaries, with no second suite or
+# build. The matching canon binaries for clients are the build-native run's artifacts `canon-binary-<target>`.
 #
 # What is published is exactly what was smoked: `package` runs `npm pack` once
 # for every package, `smoke-install` installs those tarballs, and `publish`
@@ -85,6 +86,10 @@ on:
         description: "Dry run: build, check, smoke and pack everything, publish nothing. Untick it for a real release from this run (a tag push always is one)."
         type: boolean
         default: true
+      trial:
+        description: "Trial number, such as 1: the server image and chart alone, as X.Y.Z-trial.1, without the gate on the records and without npm. Empty for a release."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -96,6 +101,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.read.outputs.version }}
+      # what the image and the chart are published as: the version, or a trial's name
+      published: ${{ steps.name.outputs.published }}
+      trial: ${{ steps.name.outputs.trial }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -132,13 +140,31 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Workspace version: $VERSION"
 
+      - name: Name what the image and the chart are published as
+        id: name
+        env:
+          VERSION: ${{ steps.read.outputs.version }}
+          TRIAL: ${{ github.event.inputs.trial }}
+          RECOVERY: ${{ github.event.inputs.recovery }}
+        run: |
+          set -euo pipefail
+          PUBLISHED=$VERSION
+          IS_TRIAL=false
+          if [ -n "$TRIAL" ]; then
+            [[ "$TRIAL" =~ ^[0-9]+$ ]] || { echo "::error::trial is a number, such as 1" >&2; exit 1; }
+            [ "${RECOVERY:-false}" != "true" ] || { echo "::error::recovery resumes npm packages, and a trial has none" >&2; exit 1; }
+            PUBLISHED="${VERSION%%-*}-trial.$TRIAL"
+            IS_TRIAL=true
+          fi
+          printf 'published=%s\ntrial=%s\n' "$PUBLISHED" "$IS_TRIAL" >> "$GITHUB_OUTPUT"
+          echo "canon $VERSION, image and chart $PUBLISHED"
+
       # A prerelease tag (`v0.35.0-rc.1`) passes the same string comparison:
       # the workspace version is `0.35.0-rc.1`, the whole hyphenated name.
       - name: Verify tag matches workspace version (tag-triggered runs only)
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           TAG="${{ github.ref_name }}"
-          case "$TAG" in *-trial.*) echo "::error::a trial has no tag: start this workflow by hand on its branch" >&2; exit 1 ;; esac
           EXPECTED="v${{ steps.read.outputs.version }}"
           if [ "$TAG" != "$EXPECTED" ]; then
             echo "Tag $TAG does not match Cargo.toml workspace version $EXPECTED" >&2
@@ -173,7 +199,11 @@ jobs:
       - name: Verify the full suite passed for this code and this tree
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/check-test-gate.py publish --repo "$GITHUB_REPOSITORY"
+          TRIAL: ${{ needs.read-version.outputs.trial }}
+        run: |
+          flag=()
+          if [ "$TRIAL" = "true" ]; then flag=(--trial); fi
+          python3 scripts/check-test-gate.py publish --repo "$GITHUB_REPOSITORY" "${flag[@]}"
 
       - name: Find the build-native run that built this code
         id: find
@@ -358,7 +388,7 @@ jobs:
   # installs and what `publish` publishes, byte for byte.
   package:
     name: Pack the npm packages
-    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
+    if: ${{ needs.read-version.outputs.trial != 'true' }}
     needs: [read-version, fetch-build]
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -478,7 +508,7 @@ jobs:
   # debian:12 is glibc 2.36, the image 0.41's glibc 2.39 floor killed.
   smoke-binary:
     name: Smoke the binary - ${{ matrix.settings.target }} in ${{ matrix.settings.image_name }}
-    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
+    if: ${{ needs.read-version.outputs.trial != 'true' }}
     needs: [read-version, fetch-build]
     runs-on: ${{ matrix.settings.runner }}
     timeout-minutes: 15
@@ -532,7 +562,7 @@ jobs:
   # (the launcher needs Node): the launcher's own `canon --version`.
   smoke-install:
     name: Smoke the install - ${{ matrix.settings.platform_dir }} in ${{ matrix.settings.image_name }}
-    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
+    if: ${{ needs.read-version.outputs.trial != 'true' }}
     needs: [read-version, package]
     runs-on: ${{ matrix.settings.runner }}
     timeout-minutes: 15
@@ -639,7 +669,8 @@ jobs:
 
       - name: Build the image, and push it unless this is a dry run
         env:
-          VERSION: ${{ needs.read-version.outputs.version }}
+          VERSION: ${{ needs.read-version.outputs.published }}
+          CANON_VERSION: ${{ needs.read-version.outputs.version }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           REVISION: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
@@ -652,7 +683,7 @@ jobs:
           chmod +x image/bin/*/canon-server image/bin/*/canon
           build=(docker buildx build --file deploy/image/Dockerfile --target release --build-arg "VERSION=$VERSION" --build-arg "REVISION=$REVISION")
           scripts/retry-transient.sh "${build[@]}" --platform linux/amd64 --load --tag canon-server:smoke image
-          scripts/server-image-smoke.sh --image canon-server:smoke --version "$VERSION"
+          scripts/server-image-smoke.sh --image canon-server:smoke --version "$CANON_VERSION"
           tags=(--tag "$IMAGE:$VERSION")
           names="$VERSION"
           if [[ "$VERSION" != *-* ]]; then tags+=(--tag "$IMAGE:latest"); names="$names, latest"; fi
@@ -670,7 +701,7 @@ jobs:
             echo "+ $IMAGE:$VERSION@$DIGEST"
             {
               echo "canon-server image: \`$IMAGE:$VERSION@$DIGEST\` (tags $names, one digest)."
-              echo "The canon in it, for clients on Linux:"
+              echo "It holds canon $CANON_VERSION. The binaries, for clients on Linux:"
               (cd image/bin && sha256sum */canon | sed 's/^/    /')
               echo
               echo "Pin it in deploy/compose (\`image:\`) or the chart (\`image.digest: $DIGEST\`): docs/remote/install.md."
@@ -701,6 +732,7 @@ jobs:
       - name: Package the chart, and push it unless this is a dry run
         env:
           VERSION: ${{ needs.read-version.outputs.version }}
+          PUBLISHED: ${{ needs.read-version.outputs.published }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
@@ -712,23 +744,23 @@ jobs:
             grep -qxF "$line" "$CHART/Chart.yaml" || { echo "::error::$CHART/Chart.yaml does not say $line" >&2; exit 1; }
           done
           helm lint "$CHART" --values "$CHART/ci/example-values.yaml"
-          helm package "$CHART" --destination chart-package
-          PACKAGE="chart-package/canon-remote-$VERSION.tgz"
+          helm package "$CHART" --version "$PUBLISHED" --app-version "$PUBLISHED" --destination chart-package
+          PACKAGE="chart-package/canon-remote-$PUBLISHED.tgz"
           test -f "$PACKAGE"
           if [ "$DRY_RUN" = "true" ]; then
-            echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run): packaged $PACKAGE, nothing pushed"
-            echo "canon-remote chart: \`$REPOSITORY/canon-remote:$VERSION\` (dry-run): packaged, nothing pushed." >> "$GITHUB_STEP_SUMMARY"
+            echo "+ $REPOSITORY/canon-remote:$PUBLISHED (dry-run): packaged $PACKAGE, nothing pushed"
+            echo "canon-remote chart: \`$REPOSITORY/canon-remote:$PUBLISHED\` (dry-run): packaged, nothing pushed." >> "$GITHUB_STEP_SUMMARY"
           else
             # shellcheck disable=SC2016 # the inner shell reads the token from its environment
             scripts/retry-transient.sh bash -o pipefail -c 'printf "%s\n" "$GH_TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin'
             scripts/retry-transient.sh helm push "$PACKAGE" "$REPOSITORY" | tee helm-push.log
             DIGEST=$(sed -n 's/^Digest: //p' helm-push.log | tail -n 1)
-            echo "canon-remote chart: \`$REPOSITORY/canon-remote:$VERSION\` (digest \`$DIGEST\`)." >> "$GITHUB_STEP_SUMMARY"
+            echo "canon-remote chart: \`$REPOSITORY/canon-remote:$PUBLISHED\` (digest \`$DIGEST\`)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   publish:
     name: Publish npm packages
-    if: ${{ !contains(needs.read-version.outputs.version, '-trial.') }}
+    if: ${{ needs.read-version.outputs.trial != 'true' }}
     needs: [read-version, package, smoke-binary, smoke-install]
     runs-on: ubuntu-26.04
     timeout-minutes: 30

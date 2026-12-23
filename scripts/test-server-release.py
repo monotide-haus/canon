@@ -87,6 +87,7 @@ class ReleaseTests(unittest.TestCase):
                 "PATH": f"{work / 'bin'}:{os.environ['PATH']}",
                 "HOME": directory,
                 "VERSION": given,
+                "CANON_VERSION": given,
                 "PACKAGE": "@monotide/canon",
                 "DRY_RUN": "false",
                 "REVISION": "0",
@@ -165,6 +166,22 @@ class ReleaseTests(unittest.TestCase):
             self.assertTrue(call.startswith("npm publish ") and call.endswith(" --tag next"), call)
             (call,) = self.ran(script, "9.9.9")
             self.assertNotIn("--tag", call)
+
+    def test_a_trial_has_a_name_of_its_own_and_is_asked_for_by_number(self) -> None:
+        (script,) = steps_running("PUBLISHED=$VERSION")
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / "out"
+
+            def named(trial: str, recovery: str = "") -> str | None:
+                out.write_text("", encoding="utf-8")
+                env = {"PATH": os.environ["PATH"], "VERSION": "9.9.9-rc.1", "TRIAL": trial, "RECOVERY": recovery, "GITHUB_OUTPUT": str(out)}
+                done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=False)
+                return out.read_text(encoding="utf-8") if done.returncode == 0 else None
+
+            self.assertEqual(named(""), "published=9.9.9-rc.1\ntrial=false\n")
+            self.assertEqual(named("2"), "published=9.9.9-trial.2\ntrial=true\n")
+            for refused in (("latest",), ("1; true",), ("1", "true")):
+                self.assertIsNone(named(*refused), refused)
 
     def test_server_release_05_a_new_release_stands_beside_the_old_remote_mode(self) -> None:
         text = self.rendered(*MIRROR_ONLY, release="records")
