@@ -1,11 +1,35 @@
-//! `canon remote` — the handlers of the group.
+//! `canon login` and `canon logout`.
 
 use std::process::ExitCode;
 
-use crate::cli::remote::RemoteCommand;
+use atip::input::Host as _;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::cli::remote::{LoginArgs, LogoutArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
-use crate::context::resolve_repo_root;
 use crate::json_out::Report;
+use crate::remote::{address, credentials};
+
+/// `login`.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct LoginReport {
+    /// The server's URL.
+    pub id: String,
+}
+
+impl Report for LoginReport {}
+
+/// `logout`.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct LogoutReport {
+    /// The server's URL.
+    pub id: String,
+    /// Whether a token was kept and is now removed.
+    pub removed: bool,
+}
+
+impl Report for LogoutReport {}
 
 fn answer<R: Report>(
     command: &str,
@@ -18,7 +42,7 @@ fn answer<R: Report>(
             if json {
                 crate::json_out::data(command, &report);
             } else {
-                println!("{}", line(&report));
+                println!("canon {command}: {}", line(&report));
             }
             ExitCode::SUCCESS
         }
@@ -26,203 +50,66 @@ fn answer<R: Report>(
     }
 }
 
-/// A destructive leaf's answer: a preview printed itself (`None`), a commit's report is printed here.
-fn committed<R: Report>(
-    command: &str,
-    json: bool,
-    result: Result<Option<R>, CliError>,
-    line: impl FnOnce(&R) -> String,
-) -> ExitCode {
-    match result {
-        Ok(None) => ExitCode::SUCCESS,
-        Ok(Some(report)) => answer(command, json, Ok(report), line),
-        Err(error) => ExitCode::from(error.emit(&format!("canon {command}"), json)),
-    }
+pub fn login(args: &LoginArgs) -> ExitCode {
+    answer("login", args.json, keep(args), |report| {
+        format!("kept a token for {}", report.id)
+    })
 }
 
-pub fn run(cmd: RemoteCommand) -> ExitCode {
-    match cmd {
-        RemoteCommand::Get(args) => answer(
-            "remote get",
-            args.json,
-            crate::remote::ops::get(&resolve_repo_root(&args.repo)),
-            |report| {
-                let copy = report.copy.as_ref().map_or_else(
-                    || "no copy yet".to_string(),
-                    |copy| {
-                        format!(
-                            "copy at {} ({} behind, {})",
-                            copy.head.as_deref().unwrap_or("-"),
-                            copy.behind,
-                            if copy.dirty { "drafts" } else { "clean" }
-                        )
-                    },
-                );
-                match &report.url {
-                Some(url) => format!("canon remote: remote mode, server {url}, records branch {}, {copy}, credential {}", report.records_branch.as_deref().unwrap_or("-"), report.credential.unwrap_or("none")),
-                None => "canon remote: local mode".to_string(),
-            }
-            },
-        ),
-        RemoteCommand::Check(args) => answer(
-            "remote check",
-            args.json,
-            crate::remote::ops::check_remote(&resolve_repo_root(&args.repo)),
-            |report| {
-                report
-                    .checks
-                    .iter()
-                    .map(|check| {
-                        format!(
-                            "{} {}: {}",
-                            if check.ok { "ok  " } else { "FAIL" },
-                            check.name,
-                            check.detail
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            },
-        ),
-        RemoteCommand::Login(args) => {
-            if !args.token_stdin {
-                return ExitCode::from(
-                    refused(
-                        "INPUT_INVALID",
-                        "`remote login` reads the token from stdin only: pass --token-stdin",
-                    )
-                    .reason("MISSING_ARGUMENT")
-                    .field("/tokenStdin")
-                    .emit("canon remote login", args.json),
-                );
-            }
-            answer(
-                "remote login",
-                args.json,
-                crate::remote::ops::login(&args.url.unwrap_or_default()),
-                |report| format!("canon remote login: kept a token for {}", report.url),
-            )
+pub fn logout(args: &LogoutArgs) -> ExitCode {
+    answer("logout", args.json, forget(args), |report| {
+        if report.removed {
+            format!("forgot the token for {}", report.id)
+        } else {
+            format!("no token was kept for {}", report.id)
         }
-        RemoteCommand::Logout(args) => answer(
-            "remote logout",
-            args.json,
-            crate::remote::ops::logout(&args.url.unwrap_or_default()),
-            |report| {
-                if report.removed {
-                    format!(
-                        "canon remote logout: forgot the credential for {}",
-                        report.id
-                    )
-                } else {
-                    format!(
-                        "canon remote logout: no credential was kept for {}",
-                        report.id
-                    )
-                }
-            },
-        ),
-        RemoteCommand::Exchange(args) => {
-            if !args.from_ci {
-                return ExitCode::from(refused("INPUT_INVALID", "`remote exchange` exchanges a CI identity token: pass --from-ci in a GitHub Actions job").reason("MISSING_ARGUMENT").field("/fromCi").emit("canon remote exchange", args.json));
-            }
-            answer(
-                "remote exchange",
-                args.json,
-                crate::remote::ops::exchange(&resolve_repo_root(&args.repo), args.url.as_deref()),
-                |report| {
-                    format!(
-                        "canon remote exchange: a token of {} for {}, until {}",
-                        report.account, report.repository, report.expires_at
-                    )
-                },
-            )
-        }
-        RemoteCommand::Sync(args) => answer(
-            "remote sync",
-            args.json,
-            crate::remote::sync::sync(
-                &resolve_repo_root(&args.repo),
-                args.branch.as_deref(),
-                args.adopt.as_deref(),
-            ),
-            |report| {
-                format!(
-                    "canon remote sync: records branch {} at {}{}{}",
-                    report.id,
-                    report.head,
-                    if report.created { ", made" } else { "" },
-                    if report.merged.is_empty() {
-                        String::new()
-                    } else {
-                        format!(", {} land commit(s) merged", report.merged.len())
-                    }
-                )
-            },
-        ),
-        RemoteCommand::Publish(args) => answer(
-            "remote publish",
-            args.json,
-            crate::remote::sync::publish(&resolve_repo_root(&args.repo)),
-            |report| {
-                if report.pushed {
-                    format!(
-                        "canon remote publish: {} draft(s) sent as {}",
-                        report.files.len(),
-                        report.id
-                    )
-                } else {
-                    "canon remote publish: no draft to send".to_string()
-                }
-            },
-        ),
-        RemoteCommand::Land(args) => answer(
-            "remote land",
-            args.json,
-            crate::remote::land::land(
-                &resolve_repo_root(&args.repo),
-                args.from_ci,
-                args.branch.as_deref(),
-                args.product_rev.as_deref(),
-            ),
-            |report| {
-                format!(
-                    "canon remote land: {} land commit {} for {} ({})",
-                    report.shape, report.land_commit, report.id, report.status
-                )
-            },
-        ),
-        RemoteCommand::Enable(args) => {
-            let result = crate::remote::enable::enable(
-                &resolve_repo_root(&args.repo),
-                &args.url.unwrap_or_default(),
-                &args.safety,
-                args.json,
-            );
-            committed("remote enable", args.json, result, |report| {
-                format!("canon remote enable: the records are on {}; push {} and open its pull request (commit {})", report.url, report.branch, report.commit.as_deref().unwrap_or("-"))
-            })
-        }
-        RemoteCommand::Disable(args) => {
-            let result = crate::remote::enable::disable(
-                &resolve_repo_root(&args.repo),
-                &args.safety,
-                args.json,
-            );
-            committed("remote disable", args.json, result, |report| {
-                format!("canon remote disable: {} file(s) are back under .canon/ on {}; push it and open its pull request", report.files, report.branch)
-            })
-        }
-        RemoteCommand::Archive(args) => {
-            let result = crate::remote::enable::archive(
-                &resolve_repo_root(&args.repo),
-                &args.url.unwrap_or_default(),
-                args.product.as_deref(),
-                &args.safety,
-                args.json,
-            );
-            committed("remote archive", args.json, result, |report| {
-                format!("canon remote archive: {} is read-only", report.id)
-            })
-        }
+    })
+}
+
+/// Keeps the token on stdin, which is read through atip's host, the one reader of canon's input. A terminal there is
+/// refused, never prompted, and a token is never an argument: other users of the machine see those.
+fn keep(args: &LoginArgs) -> Result<LoginReport, CliError> {
+    let invalid = |message: String| {
+        refused("INPUT_INVALID", message)
+            .reason("INVALID_VALUE")
+            .field("/tokenStdin")
+    };
+    if !args.token_stdin {
+        return Err(refused(
+            "INPUT_INVALID",
+            "`login` reads the token from stdin only: pass --token-stdin",
+        )
+        .reason("MISSING_ARGUMENT")
+        .field("/tokenStdin"));
     }
+    let server = address::server_of(args.server.as_deref())?;
+    let host = atip::input::Process;
+    if host.stdin_is_terminal() {
+        return Err(invalid(
+            "`login` reads the token from stdin, and stdin is a terminal: pipe the token in".into(),
+        ));
+    }
+    let mut token = String::new();
+    std::io::Read::read_to_string(&mut host.stdin(), &mut token)
+        .map_err(|e| invalid(format!("cannot read the token from stdin: {e}")))?;
+    let token = token.trim();
+    if token.is_empty() || token.contains(|c: char| c.is_control() || c.is_whitespace()) {
+        return Err(invalid("stdin held no token: one word is read".into()));
+    }
+    if credentials::keep(&server, token)? {
+        crate::json_out::mark_unchanged();
+    }
+    Ok(LoginReport { id: server })
+}
+
+fn forget(args: &LogoutArgs) -> Result<LogoutReport, CliError> {
+    let server = address::server_of(args.server.as_deref())?;
+    let removed = credentials::forget(&server)?;
+    if !removed {
+        crate::json_out::mark_unchanged();
+    }
+    Ok(LogoutReport {
+        id: server,
+        removed,
+    })
 }

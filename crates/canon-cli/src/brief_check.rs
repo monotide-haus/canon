@@ -2381,7 +2381,6 @@ fn canon_names() -> HashSet<String> {
         paths::ACCESS_AUDIT_FILE,
         paths::INDEX_FILE,
         canon_vocab::manifest::project::PROJECT_YAML_RELATIVE_PATH,
-        canon_model::remote::LAYOUT_FILE,
         crate::authors::FILE,
         crate::approval_relay::FILE,
         "canon.yaml",

@@ -57,11 +57,12 @@ impl Git {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_TERMINAL_PROMPT", "0")
+            // empty, so that no program of the host's `SSH_ASKPASS` is asked either
+            .env("GIT_ASKPASS", "")
             .env("GIT_OPTIONAL_LOCKS", "0");
         let name = args
             .first()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|arg| arg.to_string_lossy().into_owned());
         command.args(args);
         Git {
             command,

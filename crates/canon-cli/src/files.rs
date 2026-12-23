@@ -176,7 +176,7 @@ fn absent(path: &str) -> CliError {
 fn get(repo: &Path, args: &FileGetArgs) -> Result<(FileReport, Vec<u8>), CliError> {
     change_dir(repo, &args.parent)?;
     let (name, path) = place(repo, &args.parent, &args.id)?;
-    let bytes = match canon_store::eio::read(&repo.join(&path)) {
+    let bytes = match canon_store::eio::read(repo.join(&path)) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(absent(&path)),
         Err(e) => return Err(read_failed(&path, &e)),

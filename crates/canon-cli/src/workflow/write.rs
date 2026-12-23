@@ -634,16 +634,10 @@ fn write_event(
     let mut events = ctx.change_events(change);
     // What the writer is told the record will not do, asked before the record is written so that a failure writes nothing.
     let notices = notices(repo, &ctx, &events, call)?;
-    // the same step recorded by a run whose push ended without an answer: that event is the answer, not a second one
-    let repeated = crate::remote::write::already_recorded(&events, &event);
-    let recorded = repeated.is_some();
-    match repeated {
-        Some(earlier) => event = earlier,
-        None => events.push(event.clone()),
-    }
+    events.push(event.clone());
     let released = super::commands::released_of(&ctx, change, &events);
     let judged = Judged::of(&ctx.defs, &events, &released);
-    if let (Some(judged), Some(effective), false) = (&judged, effective_of, recorded) {
+    if let (Some(judged), Some(effective)) = (&judged, effective_of) {
         judged.check_write(effective, &event)?;
     }
     let store = crate::stores::open_store(&repo.join("canon.yaml"))
@@ -652,9 +646,7 @@ fn write_event(
         &repo.join("canon.yaml"),
         &[RecordKind::WorkflowEvent],
     )?;
-    let persisted = if recorded {
-        Ok(())
-    } else if dry_run {
+    let persisted = if dry_run {
         store.check_persist::<WorkflowEvent>()
     } else {
         store.persist(&event).map(drop)

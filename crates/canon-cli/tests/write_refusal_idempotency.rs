@@ -107,6 +107,10 @@ const REFUSALS: &[Row] = &[
     lit("briefs attribute", &["briefs", "attribute", "no-such-change", "--actor", "planner", "--session", "s1"], "BRIEF_NOT_FOUND"),
     lit("changes defer", &["changes", "defer", "no-such-change", "--reason", "later", "--ref", "chat", "--approver", "alice"], "CHANGE_NOT_FOUND"),
     lit("changes drop", &["changes", "drop", "no-such-change", "--reason", "never", "--ref", "chat", "--approver", "alice"], "CHANGE_NOT_FOUND"),
+    lit("changes link", &["changes", "link", "no-such-change", "--url", "https://github.com/acme/widget/pull/57", "--actor", "impl-1", "--session", "s1"], "CHANGE_NOT_FOUND"),
+    lit("changes unlink", &["changes", "unlink", "no-such-change", "--url", "https://github.com/acme/widget/pull/57", "--actor", "impl-1", "--session", "s1"], "CHANGE_NOT_FOUND"),
+    lit("texts update", &["texts", "update", "canon.yaml", "--body", "storage: { mode: local }", "--expected", "none", "--actor", "impl-1", "--session", "s1"], "TEXT_CONFLICT"),
+    lit("files put", &["files", "put", "receipt.json", "--parent", "no-such-change", "--file", "canon.yaml"], "CHANGE_NOT_FOUND"),
     lit("changes create", &["changes", "create", "--actor", "test-author", "--session", "test-author-session", "--id", "add-login", "--subject", "demo", "--title", "Again"], "CHANGE_EXISTS"),
     lit("changes reopen", &["changes", "reopen", "no-such-change", "--reason", "now", "--approver", "alice"], "CHANGE_NOT_FOUND"),
     lit("scenarios retire", &["scenarios", "retire", "no.such.01", "--reason", "never", "--approver", "alice"], "SCENARIO_NOT_FOUND"),
@@ -143,16 +147,8 @@ const REFUSALS: &[Row] = &[
     lit("policy approve", &["policy", "approve", "--approver", "alice", "--note", "reviewed"], "POLICY_REQUIRED").setup(NO_POLICY),
     lit("prompts create", &["prompts", "create", "--id", "reviewer@v1", "--manifest", "missing.json"], "CONTEXT_INPUT_NOT_FOUND"),
     lit("purge", &["purge", "--kind", "run", "--before", "2020-01-01T00:00:00Z", "--commit", "--plan-digest", "bogus"], "PLAN_STALE"),
-    // remote mode (0.51): the fixture is a local-mode repository with no `origin`, so each refuses before it reads a server.
-    lit("remote archive", &["remote", "archive", "--url", "https://canon.example.com"], "REMOTE_FORGE_UNSUPPORTED"),
-    lit("remote disable", &["remote", "disable"], "REMOTE_MODE_REQUIRED"),
-    lit("remote enable", &["remote", "enable", "--url", "https://canon.example.com"], "REMOTE_FORGE_UNSUPPORTED"),
-    lit("remote exchange", &["remote", "exchange", "--from-ci"], "REMOTE_MODE_REQUIRED"),
-    lit("remote land", &["remote", "land", "--from-ci"], "REMOTE_MODE_REQUIRED"),
-    lit("remote login", &["remote", "login", "--url", "canon.example.com", "--token-stdin"], "INPUT_INVALID"),
-    lit("remote logout", &["remote", "logout", "--url", "canon.example.com"], "INPUT_INVALID"),
-    lit("remote publish", &["remote", "publish"], "REMOTE_MODE_REQUIRED"),
-    lit("remote sync", &["remote", "sync"], "REMOTE_MODE_REQUIRED"),
+    lit("login", &["login", "--server", "canon.example.com", "--token-stdin"], "INPUT_INVALID"),
+    lit("logout", &["logout", "--server", "canon.example.com"], "INPUT_INVALID"),
     lit("report build", &["report", "build"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
     lit("report snapshot", &["report", "snapshot", "snapshot-out"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
     // The spec's example: the digest it names is not the brief's now.
@@ -189,19 +185,13 @@ const KNOWN_BUGS: &[(&str, &str, &str)] = &[];
 const IDEMPOTENCY_NEEDS_STATE: &[(&str, &str)] = &[
     ("workflows retire", "a newer locked version of the workflow: the fixture has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
     ("reviews brief", "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)"),
+    ("texts update", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),
+    ("files put", "a file at out/receipt.json for the example to put (FILE_NOT_FOUND)"),
     ("changes reopen", "a deferred change: the scratch repo's add-login was never closed, so the reopen is refused (CHANGE_CONFLICT, NOT_DEFERRED)"),
     (
         "strategies rollback",
         "a human's signed approval: an ssh key pinned as an allowed signer in .canon/policy.yaml, and a signature over the rollback payload, which needs ssh-keygen",
     ),
-    // remote mode (0.51): a canon server, a Forgejo and a product repository with an `origin`; tests/remote_mode.rs runs each twice
-    // against a local Forgejo (remote.release051.09, .14, .18 and .20).
-    ("remote archive", "a canon server, and a product repository whose default branch left remote mode"),
-    ("remote disable", "a repository in remote mode and its canon server"),
-    ("remote enable", "a canon server and a product repository with an `origin` on GitHub"),
-    ("remote land", "a repository in remote mode, its canon server and a CI job's identity"),
-    ("remote publish", "a repository in remote mode on a product branch, and its canon server"),
-    ("remote sync", "a repository in remote mode on a product branch, and its canon server"),
 ];
 
 /// Declared-idempotent leaves not run twice at all.

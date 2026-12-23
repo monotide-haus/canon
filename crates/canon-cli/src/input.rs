@@ -89,12 +89,13 @@ impl<R: Serialize + JsonSchema> Report for BatchReport<R> {
 
 /// Whether a leaf takes a batch: every writing leaf with an enveloped report.
 /// The destructive leaves, `workflows retire` and `findings settle` bind one plan (O16), `dashboard` serves until it is
-/// stopped, and a `remote` leaf is one exchange with the canon server or the records repository about the repository as a
-/// whole (`login` reads its token on stdin).
+/// stopped, `login` reads its token on stdin, and `logout` names one server.
 pub fn batch_supported(path: &str) -> bool {
     crate::schema::meta_for(path).is_some_and(|m| m.effect == crate::schema::Effect::Write)
-        && !matches!(path, "dashboard" | "workflows retire" | "findings settle")
-        && !path.starts_with("remote ")
+        && !matches!(
+            path,
+            "dashboard" | "findings settle" | "login" | "logout" | "workflows retire"
+        )
 }
 
 /// Whether `arg` reads an integer (its value parser is one of Rust's integer types).
@@ -344,7 +345,11 @@ fn at_item(error: CliError, index: usize) -> CliError {
 /// `<SUBJECT>_INCOMPLETE` (`INIT_INCOMPLETE`, `EVIDENCE_INCOMPLETE`, …) with the refusal's code as its reason (ATIP-0002 3.2), and
 /// the batch is `BATCH_INCOMPLETE`.
 fn error_of(envelope: &Value, index: usize) -> CliError {
-    let body = &envelope["error"];
+    at_item(error_from(&envelope["error"]), index)
+}
+
+/// The error an envelope's `error` member `body` says.
+pub(crate) fn error_from(body: &Value) -> CliError {
     let row = body["code"].as_str().and_then(crate::cli_error::code_info);
     let code = row.map_or("INTERNAL", |info| info.code);
     let mut error = crate::cli_error::failed(
@@ -376,7 +381,7 @@ fn error_of(envelope: &Value, index: usize) -> CliError {
     if let Some(values) = body["suggestions"].as_array() {
         error = error.suggestions(values.iter().filter_map(Value::as_str));
     }
-    at_item(error, index)
+    error
 }
 
 struct Child {
@@ -399,7 +404,7 @@ pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
     };
     let mut order = String::new();
     loop {
-        crate::remote::write::at_test("CANON_TEST_BATCH_ITEM");
+        before_element();
         if mark().is_err() {
             return ExitCode::FAILURE;
         }
@@ -430,6 +435,21 @@ pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
     }
 }
 
+/// The tests' way into a batch: a debug build runs the shell command `CANON_TEST_BATCH_ITEM` names before each element, so a
+/// test writes or stops between two instead of waiting for the moment.
+fn before_element() {
+    #[cfg(debug_assertions)]
+    if let Some(script) = std::env::var_os("CANON_TEST_BATCH_ITEM") {
+        let _ = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(script)
+            .env_remove("CANON_TEST_BATCH_ITEM")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .status();
+    }
+}
+
 /// What the process of a batch forgets between two elements: everything a single call starts without. The records and
 /// files it has read stay, each checked against its file's size and time before it is used again.
 fn forget_element() {
@@ -438,7 +458,6 @@ fn forget_element() {
     crate::json_out::forget();
     crate::brief_history::forget_histories();
     crate::fields::forget();
-    crate::remote::journal::leave();
     canon_store::storage::forget_refused_progress_db();
 }
 
@@ -451,17 +470,12 @@ struct Worker {
 }
 
 impl Worker {
-    /// Starts it. `lost`: the elements of a remote-mode batch push nothing, and get what
-    /// [`crate::remote::write::judged`] gives.
-    fn start(exe: &Path, lost: Option<&str>) -> std::io::Result<Self> {
+    fn start(exe: &Path) -> std::io::Result<Self> {
         let mut command = std::process::Command::new(exe);
         command
             .args([BATCH_WORKER, "--json"])
             .env(crate::next::BATCH_CHILD_ENV, "1");
-        if let Some(lost) = lost {
-            crate::remote::write::child_env(&mut command, "", lost);
-        }
-        // after `child_env`, which closes stdin
+        crate::remote::address::pass_on(&mut command);
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -642,46 +656,27 @@ fn run_batch(
         lines.push(line);
     }
 
-    // Remote mode (0.51): the batch is one records commit, made here once its children wrote their files, and a batch whose
-    // work moved on the server meanwhile runs again as a whole. The repository write lock is held from the fetch to the push,
-    // and its children take none.
-    let mut hold = None;
+    // Each element takes the lock for its own write; a batch that finds it held starts none. On a server the lock is the
+    // server's.
     if let Some(parsed) = calls.first() {
-        hold = match crate::write_lock::hold_for_call(root, parsed) {
-            Ok(hold) => hold,
-            Err(code) => return code,
-        };
-        if let Err(code) = crate::remote::write::begin_for_batch(root, &calls) {
-            return code;
+        match crate::remote::client::address_of(parsed) {
+            Ok(Some(_)) => {}
+            Ok(None) => match crate::write_lock::hold_for_call(root, parsed) {
+                Ok(hold) => drop(hold),
+                Err(code) => return code,
+            },
+            Err(error) => return refuse(error),
         }
     }
-    let (report, failure) = if crate::remote::write::is_open() {
-        // the written elements are pushed whether the batch stopped or not; a push that fails is the answer
-        match crate::remote::write::judged(|lost| (run_elements(&exe, &lines, Some(lost)), true)) {
-            Ok((ran, landed)) => {
-                crate::remote::write::set_answer(landed);
-                ran
-            }
-            Err(error) => return ExitCode::from(error.emit(label, wants_json || json)),
-        }
-    } else {
-        // local mode: each child takes the lock for its own write
-        drop(hold.take());
-        run_elements(&exe, &lines, None)
-    };
+    let (report, failure) = run_elements(&exe, &lines);
     if wants_json || json {
         let data = BatchReport { items: report };
         let code = if let Some(error) = &failure {
-            let meta = crate::remote::write::answer().map_or(
-                Value::Null,
-                |remote| serde_json::json!({"x-canon": {"remote": remote}}),
-            );
-            ExitCode::from(error.emit_with_data_and_meta(label, true, &data, meta))
+            ExitCode::from(error.emit_with_data(label, true, &data))
         } else {
             crate::json_out::data(label, &data);
             ExitCode::SUCCESS
         };
-        crate::remote::write::answered();
         return code;
     }
     for item in &report {
@@ -691,12 +686,6 @@ fn run_batch(
             .unwrap_or_default();
         println!("{label}: [{}] {status}", item.index);
     }
-    if let Some(line) =
-        crate::remote::write::answer().and_then(|landed| crate::remote::write::landed_line(&landed))
-    {
-        println!("{line}");
-    }
-    crate::remote::write::answered();
     match failure {
         Some(error) => {
             eprintln!("{}", error.human_text());
@@ -707,11 +696,7 @@ fn run_batch(
 }
 
 /// Runs the elements `lines` in order in one child process; the first failure stops the run.
-fn run_elements(
-    exe: &Path,
-    lines: &[Vec<String>],
-    lost: Option<&str>,
-) -> (Vec<BatchItem<Value>>, Option<CliError>) {
+fn run_elements(exe: &Path, lines: &[Vec<String>]) -> (Vec<BatchItem<Value>>, Option<CliError>) {
     let mut report: Vec<BatchItem<Value>> = Vec::with_capacity(lines.len());
     let mut failure: Option<CliError> = None;
     let mut worker = None;
@@ -725,7 +710,7 @@ fn run_elements(
             });
             continue;
         }
-        let child = match worker.get_or_insert_with(|| Worker::start(exe, lost)) {
+        let child = match worker.get_or_insert_with(|| Worker::start(exe)) {
             Ok(worker) => worker.answer(line),
             Err(e) => Child {
                 exit: -1,
@@ -771,30 +756,6 @@ fn run_elements(
         worker.finish();
     }
     (report, failure)
-}
-
-/// The command line of a child that serves the request of this run again, `args` being this run's own (program first): the
-/// same words, except that a request given with `--input` (which may be a stdin that is read already) is written out.
-pub fn child_line(root: &Command, parsed: &ArgMatches, args: &[OsString]) -> Vec<OsString> {
-    let from_document = args
-        .iter()
-        .take_while(|arg| *arg != "--")
-        .any(|arg| arg == "--input" || arg.to_string_lossy().starts_with("--input="));
-    let mut words = Vec::new();
-    let mut leaf = parsed;
-    while let Some((name, sub)) = leaf.subcommand() {
-        words.push(name.to_string());
-        leaf = sub;
-    }
-    match (crate::call::get(), node(root, &words)) {
-        (Some(call), Some(real)) if from_document => {
-            render(real, &words, &call.given, atip::json_mode())
-                .into_iter()
-                .map(OsString::from)
-                .collect()
-        }
-        _ => args.iter().skip(1).cloned().collect(),
-    }
 }
 
 #[cfg(test)]
