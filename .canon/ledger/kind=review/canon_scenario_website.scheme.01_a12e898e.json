@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-ui-399",
+    "role": "reviewer",
+    "session_id": "01a2a339-b9e2-72e6-a6c7-19084af570ce"
+  },
+  "at": "2026-12-23T17:24:24.897568760Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9b61a8b0bd0e07877c7f39efcececea3f8e8e619",
+  "digest": "sha256:d0d63c2f095097f549b8f69e7cdbb4efc9b3162f1bf5ee7539cbf88e23057b9f",
+  "kind": "review",
+  "pin": "ff7a08a4320481597a05c46a78bc494ce819a238",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:website.scheme.01: a built docs page sets the class in its head, after Starlight has named the scheme",
+          "junit:website.scheme.01: a later switch moves the theme's values with it",
+          "junit:website.scheme.01: the theme's values follow Starlight's scheme from the first run"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "becc1eef93fb79eacde9116b371e0a9dadf50e2e7392e5e82cd9284d17adc3d7",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/ui-on-rhei-ui/brief.md"
+  },
+  "review_id": "01MAHYXJ61V3JMVY9HNBF0KPAS",
+  "reviewer": "reviewer-ui-399",
+  "scenario_id": "website.scheme.01",
+  "schema": 3,
+  "worktree_dirty": false
+}
