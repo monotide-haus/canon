@@ -16,6 +16,11 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 - A trigger left unanswered because a change's subject is shipped names that change and says what to do, and `canon workflows waive` and `judge` warn when they write there (#347).
 - A step that receives a handoff asks for `--from` only in a change that follows a handing workflow (#334), and never after a waiver of one (#326).
+- `canon briefs check` and `approve` name a design path of `briefs.require_refs` that matches no tracked file, and the refusal of a brace pattern says that braces are not expanded (#402).
+- A command that needs the code tree of a checkout whose every tracked file is excluded answers with the empty tree instead of `COMMIT_REQUIRED` (#398).
+- The kept list of old brief texts is rebuilt when replace refs or grafts change, without a further git call when they did not (#398).
+- Approving a `.canon/policy.yaml` that is no YAML document warns `POLICY_UNREADABLE` (#398).
+- A refused citation of a design file not yet on the default branch says to run `git fetch origin` first, and a refused retired workflow version names both ways on (#398).
 ## 0.62.1 (2026-12-24)
 
 A command searches the git history of briefs at most once, and later commands only what is new (`canon-0-62-1-history-walk`, #401). If 0.62.0 is slow in a repository with many branches, this release is for you.

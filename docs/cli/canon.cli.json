@@ -60000,6 +60000,11 @@
             "meaning": "a brief was approved under a delegation that takes the approver's own reading (`requires: approver-reading`) while the latest plan review of the brief says revise or a blocker finding of one is open; the approval stands and the finding stays open"
           },
           {
+            "code": "BRIEF_DESIGN_PATH_UNMATCHED",
+            "fix": "Fix the path in canon.yaml (braces are not expanded: write each alternative as its own path), or add the file it names to git.",
+            "meaning": "a brief was approved, or checked for an approval, while a design path of `briefs.require_refs` matches no tracked file, so no link can name a design file through it"
+          },
+          {
             "code": "BRIEF_DRAFT_PENDING",
             "fix": "Tag a scenario for the draft change or have the human approve its brief if it belongs to this transition; otherwise ignore the note.",
             "meaning": "a subject transition ran while a change of the subject is a pending draft (never approved, not a chore, no scenario tagged for it), so the transition does not judge that change"

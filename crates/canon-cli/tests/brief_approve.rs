@@ -989,7 +989,7 @@ impl Watch {
             .unwrap();
         // A search is a `log` limited to briefs. Its range comes on stdin, which goes on to git unchanged.
         let script = format!(
-            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' for-each-ref '*|*' show-ref '*|*' --all '*) echo >> \"$notes/refs\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
+            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' for-each-ref '*|*' show-ref '*|*' --all '*) echo >> \"$notes/refs\" ;;\nesac\ncase \" $* \" in\n  *' ls-files -z ') [ -n \"$GIT_INDEX_FILE\" ] || echo >> \"$notes/lists\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
             dir.path().display(),
             real = real.display()
         );
@@ -1000,7 +1000,7 @@ impl Watch {
     }
 
     fn run(&self, repo: &Path, args: &[&str]) -> Output {
-        for notes in ["searches", "walks", "refs", "range"] {
+        for notes in ["searches", "walks", "refs", "range", "lists"] {
             let _ = std::fs::remove_file(self.0.path().join(notes));
         }
         let path = std::env::var_os("PATH").unwrap();
@@ -1462,4 +1462,72 @@ fn the_newest_commit_of_a_061_approval_is_the_one_history_lists_first_whatever_i
         (&json!(["Rollback"]), 1),
         "{brief}"
     );
+}
+
+// ── a design path that matches no tracked file (#402) ──
+
+#[cfg(unix)]
+#[test]
+fn a_call_approving_several_briefs_lists_the_files_once_and_says_each_path_once() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    let config = repo.join("canon.yaml");
+    let mut yaml = std::fs::read_to_string(&config).unwrap();
+    yaml.push_str("\nbriefs:\n  require_refs:\n    design:\n      paths: [\"docs/design/*.md\", \"specs/**/*.md\"]\n");
+    std::fs::write(&config, yaml).unwrap();
+    std::fs::create_dir_all(repo.join("docs/design")).unwrap();
+    std::fs::write(repo.join("docs/design/x.md"), "# Design\n").unwrap();
+    for change in ["add-logout", "add-reset"] {
+        ok(
+            repo,
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
+                "--id",
+                change,
+                "--subject",
+                "demo",
+                "--title",
+                "Add it",
+            ],
+        );
+    }
+    let changes = ["add-login", "add-logout", "add-reset"];
+    for change in changes {
+        std::fs::write(
+            repo.join(format!(".canon/changes/{change}/brief.md")),
+            en_brief("## Materials\n\n- [design](docs/design/x.md)\n\n"),
+        )
+        .unwrap();
+    }
+    commit_all(repo);
+    let watch = Watch::new();
+    let out = watch.run(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            changes[0],
+            changes[1],
+            changes[2],
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(watch.noted("lists"), 1);
+    let said = stderr(&out);
+    assert_eq!(
+        said.matches("matches the design path `specs/**/*.md`")
+            .count(),
+        1,
+        "{said}"
+    );
+    assert!(!said.contains("`docs/design/*.md`"), "{said}");
 }

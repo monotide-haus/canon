@@ -1485,3 +1485,73 @@ fn authoring_design_pin_21_a_swapped_or_removed_pin_keeps_the_approval_and_draws
     assert_eq!(json_of(&check(r, "add-login"))["data"]["approved"], false);
     blocked(r);
 }
+
+// ── a design path that matches no tracked file (#402) ──
+
+const BRACED: &str = "docs/{prd,design}/*.md";
+
+fn paths(globs: &[&str]) -> String {
+    format!("briefs:\n  require_refs:\n    design:\n      paths: {globs:?}\n")
+}
+
+/// `(severity, hint)` of the design path findings of the brief now.
+fn path_findings(repo: &Path) -> Vec<(String, String)> {
+    json_of(&check(repo, "add-login"))["data"]["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|f| f["rule"] == "brief.design-path")
+        .map(|f| {
+            let text = |key: &str| f[key].as_str().unwrap_or_default().to_string();
+            (text("severity"), text("hint"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_design_path_that_matches_no_tracked_file_is_named_and_blocks_nothing() {
+    let dir = repo(&paths(&["docs/design/**/*.md", BRACED]));
+    let r = dir.path();
+    git(r, &["add", "docs/design/x.md"]);
+    write_brief(r, "add-login", &brief_text("", SOURCE, ""));
+    // The path that matches the tracked file is not named.
+    let found = path_findings(r);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let (severity, hint) = &found[0];
+    assert_eq!(severity, "advisory");
+    assert!(
+        hint.contains(&format!("`{BRACED}`")) && hint.contains("does not expand braces"),
+        "{hint}"
+    );
+    passes(r);
+
+    // A waiver clears it.
+    let waived =
+        "---\nwaive:\n  - rule: brief.design-path\n    section: brief\n    reason: planned\n---\n";
+    write_brief(r, "add-login", &brief_text(waived, SOURCE, ""));
+    assert_eq!(path_findings(r), []);
+
+    // An approved brief that is not edited draws it too.
+    write_brief(r, "add-login", &brief_text("", SOURCE, ""));
+    let out = approve(r, "add-login");
+    assert!(out.status.success(), "{}", json_of(&out));
+    let warnings = json_of(&out)["meta"]["warnings"].to_string();
+    assert!(
+        warnings.contains("BRIEF_DESIGN_PATH_UNMATCHED"),
+        "{warnings}"
+    );
+    assert_eq!(path_findings(r).len(), 1);
+}
+
+#[test]
+fn the_refusal_of_a_braced_design_path_says_braces_are_not_expanded() {
+    let dir = repo(&paths(&[BRACED]));
+    let r = dir.path();
+    git(r, &["add", "docs/design/x.md"]);
+    write_brief(r, "add-login", &brief_text("", SOURCE, ""));
+    assert!(blocked(r).contains("does not expand braces"));
+
+    set_config(r, &paths(&["specs/*.md"]));
+    let hint = blocked(r);
+    assert!(!hint.contains("braces"), "{hint}");
+}
