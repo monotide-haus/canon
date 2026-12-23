@@ -471,8 +471,10 @@ impl Server {
                     .map(move |(method, route)| (path, method, route))
             })
             .find(|(_, _, route)| route["operationId"] == operation)
-            .map(|(path, method, _)| (path.clone(), method.clone()))
-            .unwrap_or_else(|| panic!("no route for {operation}: {:?}", paths.keys()));
+            .map_or_else(
+                || panic!("no route for {operation}: {:?}", paths.keys()),
+                |(path, method, _)| (path.clone(), method.clone()),
+            );
         let mut input: Map<String, Value> = input.as_object().unwrap().clone();
         let mut path = path;
         input.retain(|name, value| {
