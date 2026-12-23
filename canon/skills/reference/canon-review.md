@@ -378,14 +378,15 @@ whitespace, no control characters. Anything else is a usage error
 ## `canon reviews brief`
 
 ```bash
-canon reviews brief add-login --actor reviewer-1 --session reviewer-session --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef
+canon briefs get add-login --body
+canon reviews brief add-login --actor reviewer-1 --session reviewer-session --round 1 --verdict approve
 ```
 
-`--verdict` is `approve` or `revise`; `--digest` is `<change>=sha256:<hex>`. `--session` is the reviewer's own: `--session`, else `CANON_SESSION`, else the harness's (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`), and one of them is required (`INPUT_INVALID` without), since a delegated approval compares it with the sessions that wrote the brief (`SELF_REVIEW`). A reviewer started as a child process inherits its parent's variable: clear it (`env -u PI_SESSION_ID`) and pass `--session`. `--project`, `--reviewer-provider`, `--reviewer-model` and `--reviewer-harness` are as on `reviews change`.
+`--verdict` is `approve` or `revise`. The review binds to the text `briefs get --body` showed the reviewing session; `--digest <change>=sha256:<hex>`, in full or by the first eight or more hex digits of a text shown here or committed, is for a text shown elsewhere. `--session` is the reviewer's own: `--session`, else `CANON_SESSION`, else the harness's (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`), and one of them is required (`INPUT_INVALID` without), since a delegated approval compares it with the sessions that wrote the brief (`SELF_REVIEW`). A reviewer started as a child process inherits its parent's variable: clear it (`env -u PI_SESSION_ID`) and pass `--session`. `--project`, `--reviewer-provider`, `--reviewer-model` and `--reviewer-harness` are as on `reviews change`.
 
 A plan review (0.46): an independent reviewer's verdict on a change's brief, written to the ledger as a `Review` with a `plan`
-(`round`, `verdict`, `digest`) and no `pins`. `--digest` is the digest `canon briefs get <change> --body` printed for the brief the
-reviewer read; one that is not the brief's now is `RELAY_DIGEST_STALE` (exit 2), a missing or ill-formed one `INPUT_INVALID`, a change with no brief
+(`round`, `verdict`, `digest`) and no `pins`. The digest is the one `canon briefs get <change> --body` printed for the brief the
+reviewer read; one that is not the brief's now is `RELAY_DIGEST_STALE` (exit 2), an ill-formed `--digest`, or none where no shown text is noted, `INPUT_INVALID`, a change with no brief
 `BRIEF_NOT_FOUND`, a closed change `CHANGE_CONFLICT` (reason `CLOSED`), and nothing is written. The data carries `reviewId`, `round`,
 `verdict` and `digest`; a repeat of the same call is `unchanged`. The provenance is the brief's path and the pin is `HEAD` (`COMMIT_REQUIRED`
 in a repo with no commit).

@@ -52,10 +52,13 @@ a feature, a one-line request included. A human is needed once per scope:
      approval: record only the approver's own answer to that request, or
      `--delegated` under a `delegation:` entry of the approved policy.
   4. **Record it** with the relay option:
-     `canon briefs approve <slug> <slug> --approver <their name> --note "<their words>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id> --digest <slug>=<digest shown>`
-     (one or more slugs, each with its own `--digest`, one answer for all, nothing written if any is refused).
+     `canon briefs approve <slug> <slug> --approver <their name> --note "<their words>" --relayed-via <ask|AskUserQuestion|chat> --relay-ref <source> --actor <your actor id>`
+     (one or more slugs, one answer for all, nothing written if any is refused).
+     No digest to copy: each brief is taken as `briefs get --body` last showed it to your
+     session (a session that showed none takes the work tree's, when it was shown only one
+     text; a plan review takes its own session's text alone). `--digest <slug>=<digest>` is for a text shown on another host.
      The `Approved:` line then carries `(relayed by <role> <actor> via <tool>)`.
-     A digest that no longer matches the brief's contract is `RELAY_DIGEST_STALE`: show
+     A brief whose contract changed after it was shown is `RELAY_DIGEST_STALE`: show
      it again. Without `--relayed-via` an agent role gets `ACTOR_DENIED`, and so
      does a repo whose `canon.yaml` says `approval: { relay: deny }`: then the
      human runs the call themselves. Never remove or unset your role
@@ -64,13 +67,14 @@ a feature, a one-line request included. A human is needed once per scope:
      has a `delegation:` entry for your role (the policy approved by the human),
      `canon status` and `canon briefs get <slug>` name the steps and no human's
      answer is needed: an independent reviewer in a separate session records
-     `canon reviews brief <slug> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise --digest <slug>=<digest shown>`
+     `canon reviews brief <slug> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`
+     (it binds to the text the reviewer's session read with `briefs get <slug> --body`)
      and each finding with `canon findings create --change <slug> --review <review id> --severity blocker|should-fix|note`
      (P0 and P1 are `blocker`, P2 `should-fix`, P3 `note`). A `revise` or an open
      `blocker` sends the brief back to the planner, who fixes it, closes the findings and has a new
      reviewer record the next round; after round 3 with P0 or P1 still open, stop and report to the owner.
      When the latest review of the brief as it is now is an `approve` by another actor with no open `blocker`, the orchestrator
-     records it with `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated` (add `--digest <slug>=<digest shown>` to bind it to the brief you read)
+     records it with `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated`
      (`DELEGATION_REQUIRED` names the condition that is not met, and nothing is written). The `Approved:` line
      then carries `(delegated to <role> <actor> under policy <digest> after review <id>)`. A delegation gives
      no other authority: `canon policy approve` stays the human's.

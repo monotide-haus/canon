@@ -322,10 +322,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("remote logout", &["url"]),
     ("report snapshot", &["dir"]),
     ("retrieve", &["forRole"]),
-    (
-        "reviews brief",
-        &["change", "actor", "round", "verdict", "digest"],
-    ),
+    ("reviews brief", &["change", "actor", "round", "verdict"]),
     ("reviews change", &["change", "actor"]),
     ("reviews scenario", &["scenarios", "actor"]),
     ("runs create", &["regime"]),
