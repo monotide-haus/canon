@@ -3,10 +3,10 @@
 
 use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DispatchCommand,
-    DivergenceCliCommand, EvidenceCommand, FeatureCommand, FindingCommand, GateCommand,
-    InventoryCommand, LedgerCommand, PluginCommand, PolicyCommand, PromptCommand, RemoteCommand,
-    ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand,
-    TaskCommand, WorkflowCommand,
+    DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand, FindingCommand,
+    GateCommand, InventoryCommand, LedgerCommand, PluginCommand, PolicyCommand, PromptCommand,
+    RemoteCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand,
+    SubjectCommand, TaskCommand, TextCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -58,12 +58,27 @@ pub fn path(cmd: &Command) -> &'static str {
             ChangeCommand::Defer(_) => "changes defer",
             ChangeCommand::Drop(_) => "changes drop",
             ChangeCommand::Reopen(_) => "changes reopen",
+            ChangeCommand::Get(_) => "changes get",
+            ChangeCommand::List(_) => "changes list",
+            ChangeCommand::Link(_) => "changes link",
+            ChangeCommand::Unlink(_) => "changes unlink",
         },
         Command::Brief { action } => match action {
             BriefCommand::Show(_) => "briefs get",
             BriefCommand::Check(_) => "briefs check",
             BriefCommand::Attribute(_) => "briefs attribute",
             BriefCommand::Approve(_) => "briefs approve",
+            BriefCommand::List(_) => "briefs list",
+        },
+        Command::Text { action } => match action {
+            TextCommand::Get(_) => "texts get",
+            TextCommand::List(_) => "texts list",
+            TextCommand::Update(_) => "texts update",
+        },
+        Command::File { action } => match action {
+            FileCommand::Get(_) => "files get",
+            FileCommand::List(_) => "files list",
+            FileCommand::Put(_) => "files put",
         },
         Command::Inventory { action } => match action {
             InventoryCommand::Sync(_) => "inventory sync",

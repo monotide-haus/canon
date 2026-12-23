@@ -35,6 +35,7 @@ pub mod skills;
 pub mod strategy;
 pub mod subject;
 pub mod task;
+pub mod text;
 pub mod top;
 pub mod workflow;
 
@@ -66,6 +67,7 @@ pub use skills::SkillsCommand;
 pub use strategy::StrategyCommand;
 pub use subject::SubjectCommand;
 pub use task::TaskCommand;
+pub use text::{FileCommand, TextCommand};
 pub use top::*;
 pub use workflow::WorkflowCommand;
 
@@ -267,6 +269,18 @@ pub enum Command {
     Brief {
         #[command(subcommand)]
         action: BriefCommand,
+    },
+    /// Read and save the repository's texts: briefs, feature files, workflow definitions and settings files
+    #[command(name = "texts")]
+    Text {
+        #[command(subcommand)]
+        action: TextCommand,
+    },
+    /// The files a change holds beside its brief
+    #[command(name = "files")]
+    File {
+        #[command(subcommand)]
+        action: FileCommand,
     },
     /// Index a validated .feature corpus into the scenario ledger
     Inventory {

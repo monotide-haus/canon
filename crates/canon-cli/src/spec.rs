@@ -57,7 +57,9 @@ const ENV_VARS: &[EnvVar] = &[
     EnvVar { name: "CANON_SKILLS_SOURCE", about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)" },
 ];
 
-/// Variables canon reads or sets that are not a user's to set: a build input,
+/// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the
+/// commit whose code is read; `CANON_RECORDS_REF`, the ref that holds the history of `.canon/`; `CANON_TOKEN_NAME`, the name of
+/// the token the caller signed in with), a build input,
 /// the roots canon points its own DuckDB views at, and debug-build test seams (`CANON_WITNESS_DIR`:
 /// where a debug build records which (command, report) pairs it emitted, for the T9 witness; `CANON_TEST_PANIC`:
 /// a debug build panics at start, for the test of the `INTERNAL` error; `CANON_TEST_REPO_LOCK_WAIT_MS`: how long a debug
@@ -83,10 +85,12 @@ const ENV_VARS: &[EnvVar] = &[
 pub const INTERNAL_ENV: &[&str] = &[
     "CANON_ARCHIVE_ROOT",
     "CANON_BATCH_CHILD",
+    "CANON_CODE_COMMIT",
     "CANON_DASHBOARD_DIST",
     "CANON_GIT_ROOT",
     "CANON_PROGRESS_ROOT",
     "CANON_LEARN_ROOT",
+    "CANON_RECORDS_REF",
     "CANON_REMOTE",
     "CANON_REMOTE_BATCH_CHILD",
     "CANON_REMOTE_CHILD",
@@ -109,6 +113,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_READS_UNDER",
     "CANON_TEST_REPO_LOCK_WAIT_MS",
     "CANON_TEST_STOP_AT",
+    "CANON_TOKEN_NAME",
     "CANON_WITNESS_DIR",
 ];
 
@@ -162,6 +167,10 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("*", "suite", "every suite"),
     ("*", "asOf", "now"),
     ("dashboard", "snapshot", "regenerated fresh each run"),
+    ("changes get", "commit", "the code as it is now"),
+    ("changes list", "commit", "the code as it is now"),
+    ("changes list", "pullRequest", "every change"),
+    ("files put", "expected", "the file is written as it is"),
     ("migrate-revert", "backup", "the newest under .canon/migrate-backup/"),
     ("scenarios create", "change", "the --subject's newest adopted change"),
     ("scenarios create", "feature", "derived from the scenario tag"),
@@ -201,6 +210,8 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("divergences", false, None),
     ("evidence", false, None),
     ("features", false, None),
+    ("files", false, Some("changes")),
+    ("texts", false, None),
     ("findings", false, None),
     ("gate", true, None),
     ("inventory", true, None),
@@ -227,7 +238,10 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "briefs check",
     "changes defer",
     "changes drop",
+    "changes link",
     "changes reopen",
+    "changes unlink",
+    "files put",
     "context-packs verify",
     "findings close",
     "plugins sync",
@@ -254,6 +268,14 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("briefs check", &["id"]),
     ("briefs get", &["id"]),
     ("changes create", &["id", "subject", "title", "actor"]),
+    ("changes get", &["id"]),
+    ("changes link", &["id", "url", "actor"]),
+    ("changes unlink", &["id", "url", "actor"]),
+    ("texts get", &["id"]),
+    ("texts update", &["id", "body", "expected", "actor"]),
+    ("files get", &["id", "parent"]),
+    ("files list", &["parent"]),
+    ("files put", &["id", "parent", "file"]),
     ("changes defer", &["id", "reason", "ref", "approver"]),
     ("changes drop", &["id", "reason", "ref", "approver"]),
     ("changes reopen", &["id", "reason", "approver"]),
