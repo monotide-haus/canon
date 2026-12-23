@@ -45,7 +45,7 @@
 
 use std::collections::BTreeMap;
 
-use canon_model::EvidenceVerdict;
+use canon_model::{EvidenceVerdict, RecordKind};
 use canon_store::fold_latest_by_key;
 use chrono::{DateTime, Utc};
 
@@ -209,14 +209,20 @@ impl GateCheck for LedgerCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        // The gate's history rules read the archived evidence too, and under a review round cap the archived reviews (and findings, when it has a start time): read
-        // first, they are judged here from memory instead of the archive being walked and read a second time.
+        // The gate's history rules read the archive too, and the walk for damage below would open again what one reads
+        // after it: what they can ask for is read first. The evidence; the reviews, which a round cap or a brief review
+        // asks for; the subjects and changes, which a ship's history asks for; under a cap with a start time, the
+        // findings. What cannot be read of them the walk reports.
         ctx.archive();
-        if let Ok(Some(cap)) = crate::review_round_cap::cap(&ctx.policy) {
-            ctx.archived_review_list();
-            if cap.since.is_some() {
-                ctx.archived_finding_list();
-            }
+        let since = matches!(
+            crate::review_round_cap::cap(&ctx.policy),
+            Ok(Some(cap)) if cap.since.is_some()
+        );
+        for kind in [RecordKind::Review, RecordKind::Subject, RecordKind::Change]
+            .into_iter()
+            .chain(since.then_some(RecordKind::Finding))
+        {
+            let _ = ctx.records().archive(kind);
         }
         ctx.every_violation()
             .map(|violation| match violation.class {
@@ -328,7 +334,7 @@ mod tests {
             set_aside: SetAside::default(),
             judge_brief_review: None,
             strategy_items: Vec::new(),
-            preservation_events: Vec::new(),
+            promoted_operations: BTreeSet::new(),
             code_tree: None,
             derived: Derived::default(),
             now: Utc::now(),

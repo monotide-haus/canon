@@ -27,8 +27,9 @@ use canon_model::{
 use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;
 use canon_store::storage::LEDGER_ROOT;
-use canon_store::tier::StoreError;
+use canon_store::tier::{StoreError, TierQuery};
 use chrono::{DateTime, Utc};
+use serde::Deserialize as _;
 
 use crate::derived::Derived;
 use crate::policy::PolicyResolution;
@@ -149,8 +150,9 @@ pub struct GateContext {
     pub reviews: Vec<Review>,
     pub findings: Vec<Finding>,
     pub strategy_items: Vec<canon_model::StrategyItem>,
-    /// Read by [`Self::load_to_judge`] only; empty after [`Self::load`].
-    pub preservation_events: Vec<canon_model::PreservationEvent>,
+    /// The operation id of every migration record (`preservation_event`), which is all of one that an approval is compared
+    /// with: the record itself is not held. Read by [`Self::load_to_judge`] only; empty after [`Self::load`].
+    pub promoted_operations: BTreeSet<String>,
     /// The read problems of the ledger's own records. The archive's and the overlays' are
     /// [`GateContext::deferred_violations`]: what reports or fails on every problem reads
     /// [`GateContext::every_violation`].
@@ -232,8 +234,9 @@ impl GateContext {
 
     /// [`Self::load`] with the migration records (`preservation_event`) too, for what judges every record of the ledger:
     /// `canon gate check` and `canon artifacts prune`. No other command's answer depends on one, and they can be the
-    /// largest records a repository holds, so no other load opens one: [`GateContext::preservation_events`] is then empty
-    /// and nothing is said of a damaged one (#374).
+    /// largest records a repository holds, so no other load opens one: [`GateContext::promoted_operations`] is then empty
+    /// and nothing is said of a damaged one (#374). A context so loaded also holds the archived evidence in one form, the
+    /// typed records, and none of its files as read ([`crate::history`]).
     pub fn load_to_judge(
         ctx: GateCtx,
         registry: &SchemaRegistry,
@@ -278,14 +281,10 @@ impl GateContext {
             read_corpus_kind(&records, RecordKind::ScenarioState, &mut corpus_violations)?;
         let strategy_items: Vec<canon_model::StrategyItem> =
             read_corpus_kind(&records, RecordKind::StrategyItem, &mut corpus_violations)?;
-        let preservation_events: Vec<canon_model::PreservationEvent> = if judged {
-            read_corpus_kind(
-                &records,
-                RecordKind::PreservationEvent,
-                &mut corpus_violations,
-            )?
+        let promoted_operations = if judged {
+            read_promoted_operations(&records, &mut corpus_violations)?
         } else {
-            Vec::new()
+            BTreeSet::new()
         };
         let set_aside = crate::set_aside::SetAside::from_states(&change_states);
 
@@ -348,12 +347,12 @@ impl GateContext {
             reviews,
             findings,
             strategy_items,
-            preservation_events,
+            promoted_operations,
             violations,
             corpus_violations,
             review_record_violations,
             code_tree: None,
-            derived: Derived::over(records),
+            derived: Derived::over(records, judged),
             now,
         })
     }
@@ -397,17 +396,45 @@ fn read_corpus_kind<T: serde::de::DeserializeOwned>(
             // the kind itself. The tier's own `validate_body` already
             // deserialized this row into the same type and refused it
             // against its file, so this arm is a backstop only.
-            Err(e) => corpus_violations.push((
-                kind,
-                EvidenceViolation::new(
-                    canon_model::FailureClass::Malformed,
-                    kind.as_str(),
-                    format!("{} row does not deserialize: {e}", kind.as_str()),
-                ),
-            )),
+            Err(e) => corpus_violations.push((kind, not_deserialized(kind, &e))),
         }
     }
     Ok(out)
+}
+
+/// The violation of a row of `kind` that does not deserialize into its record type.
+fn not_deserialized(kind: RecordKind, error: &serde_json::Error) -> EvidenceViolation {
+    EvidenceViolation::new(
+        canon_model::FailureClass::Malformed,
+        kind.as_str(),
+        format!("{} row does not deserialize: {error}", kind.as_str()),
+    )
+}
+
+/// [`GateContext::promoted_operations`], its read problems recorded as [`read_corpus_kind`] records them. Each record is
+/// read, judged and dropped: they can be the largest a repository holds.
+fn read_promoted_operations(
+    records: &Snapshot,
+    corpus_violations: &mut Vec<(RecordKind, EvidenceViolation)>,
+) -> Result<BTreeSet<String>, GateContextError> {
+    let kind = RecordKind::PreservationEvent;
+    let mut operations = BTreeSet::new();
+    let mut undeserialized = Vec::new();
+    let unreadable = records.ledger_tier().visit(&TierQuery::kind(kind), |raw| {
+        match canon_model::PreservationEvent::deserialize(&raw.0) {
+            Ok(event) => {
+                operations.insert(event.operation_id);
+            }
+            Err(e) => undeserialized.push(not_deserialized(kind, &e)),
+        }
+    })?;
+    corpus_violations.extend(
+        unreadable
+            .into_iter()
+            .chain(undeserialized)
+            .map(|violation| (kind, violation)),
+    );
+    Ok(operations)
 }
 
 /// `scenarios` minus every generation of each scenario whose LATEST
