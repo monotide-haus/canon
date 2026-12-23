@@ -1,14 +1,31 @@
-//! Git diff path reader for `canon gate check --diff <RANGE>` (0.59 F4).
+//! Git diff reader for `canon gate check --diff <RANGE>` (0.59 F4).
 //!
 //! Kept in its own module so `GATE_DIFF_INVALID` is attributed strictly to `gate check`.
+//!
+//! A pull request begins where its branch left the default branch of `origin` as the clone records it (0.62.2): when that
+//! is later than the start of the range and the range does not already end on the default branch, the range is read from
+//! there, so what a later merge of the default branch brought in is no part of it.
 
+use std::collections::BTreeSet;
 use std::path::Path;
+
+use canon_store::git::GitCall;
 
 use crate::cli_error::CliError;
 
-/// Read repository-relative changed paths from `git diff <range>` via `GitCall`.
+/// What a `--diff` range says of a pull request.
+pub struct Diff {
+    /// The changed repository-relative paths, sorted.
+    pub paths: Vec<String>,
+    /// The ones of them the range adds.
+    pub added: BTreeSet<String>,
+    /// Why no change's answer serves another one: canon cannot tell what the pull request itself recorded.
+    pub unshared: Option<&'static str>,
+}
+
+/// Read the changes of `range` via `GitCall`.
 /// Rejects flag-like ranges (starting with `-`), empty ranges, NUL, and whitespace fail-closed.
-pub fn changed_paths(repo: &Path, range: &str) -> Result<Vec<String>, CliError> {
+pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
     let trimmed = range.trim();
     if trimmed.is_empty()
         || trimmed != range
@@ -25,35 +42,123 @@ pub fn changed_paths(repo: &Path, range: &str) -> Result<Vec<String>, CliError> 
             "pass a git revision range such as `origin/main..HEAD` or `<base>..<head>`",
         )));
     }
-    let output = canon_store::git::GitCall::new(repo)
-        .args([
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--name-only",
-            "--no-renames",
-            "-z",
-            trimmed,
-            "--",
-        ])
-        .run()
-        .map_err(|e| {
-            crate::cli_error::refused(
-                "GATE_DIFF_INVALID",
-                format!("git diff `{trimmed}` failed: {e}"),
-            )
-            .field("/diff")
-            .hint(atip::Hint::text(
-                "verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`",
-            ))
-        })?;
-    let mut paths: Vec<String> = output
+    let (from_fork, unshared) = match begins(repo, trimmed) {
+        Begins::AsGiven => (None, None),
+        Begins::AtFork(ends) => (Some(ends), None),
+        Begins::Unknown(why) => (None, Some(why)),
+    };
+    let mut args: Vec<&str> = vec![
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--name-status",
+        "--no-renames",
+        "-z",
+    ];
+    match &from_fork {
+        Some((fork, head)) => {
+            args.push(fork);
+            args.extend(head.as_deref());
+        }
+        None => args.push(trimmed),
+    }
+    args.push("--");
+    let output = GitCall::new(repo).args(args).run().map_err(|e| {
+        crate::cli_error::refused(
+            "GATE_DIFF_INVALID",
+            format!("git diff `{trimmed}` failed: {e}"),
+        )
+        .field("/diff")
+        .hint(atip::Hint::text(
+            "verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`",
+        ))
+    })?;
+    let mut paths = Vec::new();
+    let mut added = BTreeSet::new();
+    let mut fields = output
         .stdout
         .split(|&b| b == 0)
-        .filter(|slice| !slice.is_empty())
-        .map(|slice| String::from_utf8_lossy(slice).replace('\\', "/"))
-        .collect();
+        .filter(|slice| !slice.is_empty());
+    while let (Some(status), Some(path)) = (fields.next(), fields.next()) {
+        let path = String::from_utf8_lossy(path).replace('\\', "/");
+        if status == b"A" {
+            added.insert(path.clone());
+        }
+        paths.push(path);
+    }
     paths.sort();
     paths.dedup();
-    Ok(paths)
+    Ok(Diff {
+        paths,
+        added,
+        unshared,
+    })
+}
+
+/// Where the pull request of a range begins.
+enum Begins {
+    /// Where the range says: no `origin`, the range ends on the default branch, or it starts no earlier than the fork.
+    AsGiven,
+    /// Later than the range says: the fork and the range's end (`None`: the work tree).
+    AtFork((String, Option<String>)),
+    /// canon cannot tell; why.
+    Unknown(&'static str),
+}
+
+const NO_DEFAULT_BRANCH: &str = "this clone records no default branch of `origin` (`git remote set-head origin --auto` records it)";
+const NO_COMMON_COMMIT: &str = "git finds no commit that the range and the default branch of `origin` share (fetch the full history)";
+
+fn begins(repo: &Path, range: &str) -> Begins {
+    let git = |args: &[&str]| {
+        GitCall::new(repo)
+            .args(args)
+            .no_lazy_fetch()
+            .run()
+            .ok()
+            .map(|out| out.stdout_trimmed())
+    };
+    if git(&["remote", "get-url", "origin"]).is_none() {
+        return Begins::AsGiven;
+    }
+    let commit = |name: &str| {
+        let name = if name.is_empty() { "HEAD" } else { name };
+        git(&[
+            "rev-parse",
+            "--verify",
+            "-q",
+            "--end-of-options",
+            &format!("{name}^{{commit}}"),
+        ])
+    };
+    let Some(tip) = commit("refs/remotes/origin/HEAD") else {
+        return Begins::Unknown(NO_DEFAULT_BRANCH);
+    };
+    let (left, right, symmetric) = if let Some((left, right)) = range.split_once("...") {
+        (left, Some(right), true)
+    } else if let Some((left, right)) = range.split_once("..") {
+        (left, Some(right), false)
+    } else {
+        (range, None, false)
+    };
+    // A range git cannot resolve here is refused by the diff itself.
+    let (Some(mut start), Some(head)) = (commit(left), commit(right.unwrap_or("HEAD"))) else {
+        return Begins::Unknown(NO_COMMON_COMMIT);
+    };
+    if symmetric {
+        match git(&["merge-base", &start, &head]) {
+            Some(base) => start = base,
+            None => return Begins::Unknown(NO_COMMON_COMMIT),
+        }
+    }
+    let is_ancestor = |old: &str, new: &str| git(&["merge-base", "--is-ancestor", old, new]).is_some();
+    if is_ancestor(&head, &tip) {
+        return Begins::AsGiven;
+    }
+    let Some(fork) = git(&["merge-base", &tip, &head]) else {
+        return Begins::Unknown(NO_COMMON_COMMIT);
+    };
+    if fork == start || !is_ancestor(&start, &fork) {
+        return Begins::AsGiven;
+    }
+    Begins::AtFork((fork, right.map(|_| head)))
 }

@@ -176,14 +176,31 @@ pub struct GateCheckReport<'a> {
     /// Advisory mode, while it is on (0.62).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub advisory_mode: Option<GateAdvisoryMode>,
+    /// The waivers among the answers to the requirements a `--diff` check met (0.62.2): a waiver speaks for the other
+    /// changes of the pull request.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waived_requirements: Vec<GateWaivedRequirement>,
     pub advisories: Vec<GateAdvisory>,
     /// ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3).
     pub alcoa: GateAlcoaSummary,
 }
 
 impl crate::reports::Report for GateCheckReport<'_> {
-    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.2): the optional `waivedRequirements`.
+    const SCHEMA_VERSION: &'static str = "1.2";
+}
+
+/// A requirement a waiver is among the answers to: whose waiver, and why.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateWaivedRequirement {
+    /// The trigger id.
+    pub trigger: String,
+    /// The change the waiver is recorded on.
+    pub change: String,
+    /// The workflow role that waived.
+    pub role: String,
+    pub rationale: String,
 }
 
 /// Advisory mode as `canon gate check` ran under it (0.62).
@@ -288,9 +305,12 @@ pub(crate) fn collect_violations(
     gate_context: &GateContext,
     code_tree: &crate::reverify::CodeTreeMemo,
     release: bool,
-    diff_paths: Option<&[String]>,
+    diff: Option<&crate::gate_diff::Diff>,
     change: Option<&ChangeId>,
-) -> Vec<canon_gate::Violation> {
+) -> (
+    Vec<canon_gate::Violation>,
+    Vec<crate::workflow::commands::WaivedRequirement>,
+) {
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
     // exist (0.16 M6): fail closed, one violation per unrefreshable root.
@@ -319,25 +339,26 @@ pub(crate) fn collect_violations(
             .flat_map(|check| check.run(gate_context))
             .collect(),
     );
+    let (workflows, waived) = crate::workflow::commands::gate_violations_with_scope(
+        repo,
+        gate_context,
+        diff,
+        change,
+    );
     // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
     let mut found: Vec<canon_gate::Violation> = checked
         .into_iter()
         .chain(unrefreshable)
         .chain(reverify)
         .chain(crate::policy_approval::violation(repo))
-        .chain(crate::workflow::commands::gate_violations_with_scope(
-            repo,
-            gate_context,
-            diff_paths,
-            change,
-        ))
+        .chain(workflows)
         .chain(crate::roadmap::gate_violations(repo, gate_context))
         .chain(dangling_reference_violations(repo, gate_context))
         .collect();
     // A subject shipped under advisory mode is held to the ship guard as long as it stands shipped by that move.
     let held = crate::subject::shipped_under_advisory(repo, gate_context, code_tree, &found);
     found.extend(held);
-    found
+    (found, waived)
 }
 
 /// The first lines of a check under advisory mode: until when, why and how many warnings; in the mode's last days what blocks
@@ -390,9 +411,9 @@ pub fn run_check(
 ) -> u8 {
     let repo = resolve_repo_root(repo);
     crate::legacy::announce(&repo);
-    let diff_paths = match diff {
-        Some(range) => match crate::gate_diff::changed_paths(&repo, range) {
-            Ok(paths) => Some(paths),
+    let pull_request = match diff {
+        Some(range) => match crate::gate_diff::read(&repo, range) {
+            Ok(read) => Some(read),
             Err(e) => return e.emit("canon gate check", json),
         },
         None => None,
@@ -424,12 +445,12 @@ pub fn run_check(
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.
     crate::inventory::overlay_stale_index(&mut gate_context);
     crate::brief_findings::attach(&mut gate_context);
-    let found = collect_violations(
+    let (found, waived_requirements) = collect_violations(
         &repo,
         &gate_context,
         &code_tree,
         release,
-        diff_paths.as_deref(),
+        pull_request.as_ref(),
         change,
     );
     // Advisory mode (0.62): a process problem is a warning until the mode's date; everything else fails as ever.
@@ -466,6 +487,27 @@ pub fn run_check(
         crate::say_raw!(json, "canon gate check: unverifiable — nothing to examine (0 scenarios, 0 subjects, 0 changes, 0 evidence records)\n");
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
+    }
+    let waived_requirements: Vec<GateWaivedRequirement> = waived_requirements
+        .into_iter()
+        .map(|met| GateWaivedRequirement {
+            trigger: met.trigger,
+            change: met.change.as_str().to_string(),
+            role: met.role,
+            rationale: met.rationale,
+        })
+        .collect();
+    if !waived_requirements.is_empty() {
+        let lines: String = waived_requirements
+            .iter()
+            .map(|met| {
+                format!(
+                    "  {}: waived on `{}` by {} — {}\n",
+                    met.trigger, met.change, met.role, met.rationale
+                )
+            })
+            .collect();
+        crate::say_raw!(json, "\nrequirements met by a waiver:\n{lines}");
     }
     if let crate::advisory::Mode::Off { why } = &mode {
         let message = format!("advisory mode is off: {why}");
@@ -795,6 +837,7 @@ pub fn run_check(
             .is_some()
             .then(|| warned.iter().map(violation_row).collect()),
         advisory_mode,
+        waived_requirements,
         advisories,
         alcoa,
     };

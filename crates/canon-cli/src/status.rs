@@ -1390,7 +1390,7 @@ fn advisory_state(
     if let crate::advisory::Mode::On(on) = &mode {
         if on.is_ending(ctx.now) {
             ctx.code_tree = code_tree.get(repo).map(str::to_string);
-            let found = crate::gate::collect_violations(repo, ctx, code_tree, false, None, None);
+            let found = crate::gate::collect_violations(repo, ctx, code_tree, false, None, None).0;
             state.ending = on.ending(
                 ctx.now,
                 found
