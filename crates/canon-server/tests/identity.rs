@@ -198,6 +198,7 @@ impl Setup {
                 "jwksUrl": jwks.unwrap_or_else(|| format!("{}/person/jwks", issuer.url))},
             "approversFile": at("approvers"),
             "githubActions": true,
+            "githubActionsIssuer": format!("{}/ci", issuer.url),
         });
         std::fs::write(at("settings.yaml"), settings.to_string()).expect("the settings");
         Setup { dir, issuer }
@@ -213,11 +214,7 @@ impl Setup {
         command
             .args(arguments)
             .arg("--config")
-            .arg(self.dir.path().join("settings.yaml"))
-            .env(
-                "CANON_SERVER_TEST_OIDC_ISSUER",
-                format!("{}/ci", self.issuer.url),
-            );
+            .arg(self.dir.path().join("settings.yaml"));
         command
     }
 
@@ -373,7 +370,7 @@ fn send(method: &str, url: &str, headers: &[(&str, &str)], body: Option<&Value>)
             .fold(agent.post(url), |request, (name, value)| {
                 request.header(*name, *value)
             })
-            .send(body.map(Value::to_string).unwrap_or_default())
+            .send(body.map_or_default(Value::to_string))
     }
     .unwrap_or_else(|e| panic!("{method} {url}: {e}"));
     let status = response.status().as_u16();
@@ -453,7 +450,7 @@ fn server_web_01_a_host_token_made_while_the_server_runs_reads_and_writes_in_its
     let server = setup.start();
 
     let token = setup.token("host-a", "acme/*", &[]);
-    let answer = server.repos(&token, "reviewer", "findings", None);
+    let answer = server.repos(&token, "reviewer", "status", None);
     assert_eq!(answer.0, 200, "{}", answer.1);
     let (_, digest) = setup.waiting_brief();
     let answer = server.repos(
@@ -471,11 +468,11 @@ fn server_web_02_a_missing_unknown_read_only_or_out_of_scope_token_is_refused() 
     let setup = Setup::new();
     let _fixture = setup.import();
     let server = setup.start();
-    let read = |token: &str| server.repos(token, "reviewer", "findings", None);
+    let read = |token: &str| server.repos(token, "reviewer", "status", None);
     let (before, digest) = setup.waiting_brief();
 
     assert_eq!(reason(&read("canon_unknown")), (401, "INVALID"));
-    let url = format!("{}/repos/{REPOSITORY}/v2/findings", server.base);
+    let url = format!("{}/repos/{REPOSITORY}/v2/status", server.base);
     assert_eq!(reason(&send("GET", &url, &[], None)), (401, "MISSING"));
 
     let elsewhere = setup.token("host-b", "acme/other", &[]);
@@ -630,12 +627,12 @@ fn server_web_05_a_sign_on_token_is_taken_only_under_web_and_only_when_it_verifi
 
     // under /repos/, where no Origin is checked, a person's token is refused however it is sent
     assert_eq!(
-        reason(&server.repos(&token, "orchestrator", "findings", None)),
+        reason(&server.repos(&token, "orchestrator", "status", None)),
         (401, "INVALID")
     );
-    let findings = format!("{}/repos/{REPOSITORY}/v2/findings", server.base);
+    let status = format!("{}/repos/{REPOSITORY}/v2/status", server.base);
     assert_eq!(
-        reason(&send("GET", &findings, &[("X-Id-Token", &token)], None)),
+        reason(&send("GET", &status, &[("X-Id-Token", &token)], None)),
         (401, "MISSING")
     );
 }
@@ -646,7 +643,7 @@ fn server_web_10_a_ci_job_reads_its_own_repository_and_adds_evidence() {
     let fixture = setup.import();
     let server = setup.start();
     let job = setup.issuer.job(REPOSITORY);
-    let answer = server.repos(&job, "implementer", "findings", None);
+    let answer = server.repos(&job, "implementer", "status", None);
     assert_eq!(answer.0, 200, "{}", answer.1);
 
     let report = junit(&["auth.sign-in.01".to_string()]);
@@ -708,12 +705,7 @@ fn server_web_11_a_ci_job_is_refused_elsewhere_and_writes_nothing_else() {
     assert_eq!(code(&answer), (403, "OWNER_DENIED"), "{}", answer.1);
     assert_eq!(setup.waiting_brief().0, before);
     for repository in ["acme/other", "evil/widget"] {
-        let other = server.repos(
-            &setup.issuer.job(repository),
-            "implementer",
-            "findings",
-            None,
-        );
+        let other = server.repos(&setup.issuer.job(repository), "implementer", "status", None);
         assert_eq!(
             code(&other),
             (403, "OWNER_DENIED"),
@@ -840,7 +832,7 @@ fn server_web_16_an_issuer_whose_keys_cannot_be_read_fails_its_own_callers_only(
         let _held = silent.accept().expect("the server asks for the keys");
         let asked = Instant::now();
         for token in [&agent, &job] {
-            let answer = server.repos(token, "reviewer", "findings", None);
+            let answer = server.repos(token, "reviewer", "status", None);
             assert_eq!(answer.0, 200, "{}", answer.1);
         }
         assert!(
@@ -906,7 +898,7 @@ fn server_web_17_a_ci_token_that_does_not_verify_is_refused_without_echoing_a_cl
             "INVALID",
         ),
     ] {
-        let answer = server.repos(&sent, "implementer", "findings", None);
+        let answer = server.repos(&sent, "implementer", "status", None);
         assert_eq!(reason(&answer), (401, expected), "{what}: {}", answer.1);
         assert_eq!(
             answer.1["error"]["code"], "AUTHENTICATION_REQUIRED",
@@ -925,7 +917,7 @@ fn server_web_18_a_revoked_token_is_refused_at_once_with_no_restart() {
     let setup = Setup::new();
     let _fixture = setup.import();
     let server = setup.start();
-    let read = |token: &str| server.repos(token, "reviewer", "findings", None);
+    let read = |token: &str| server.repos(token, "reviewer", "status", None);
     let token = setup.token("host-a", "*", &[]);
     let other = setup.token("host-b", "*", &[]);
     assert_eq!(read(&token).0, 200);
