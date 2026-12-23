@@ -156,6 +156,7 @@ fn sync_inventory(operations: &Operations, repository: &Repository) -> Result<()
         name: SERVER.to_string(),
         repositories: Repositories::All,
         may_approve: false,
+        may_write: true,
     };
     let answer = operations
         .call(Invocation {

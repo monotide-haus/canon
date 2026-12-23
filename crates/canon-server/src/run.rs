@@ -225,6 +225,8 @@ pub struct Caller {
     pub name: String,
     pub repositories: Repositories,
     pub may_approve: bool,
+    /// Whether the token may write: a read-only one changes nothing and uploads nothing.
+    pub may_write: bool,
 }
 
 impl Caller {
@@ -452,6 +454,9 @@ fn permit(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Error> {
         (_, Acting::Person) => return Err(denied("only a signed-on person acts as a person")),
         (_, Acting::Agent { actor, role, .. }) => (actor, role),
     };
+    if facts.writes && !call.caller.may_write {
+        return Err(denied("this token reads only"));
+    }
     if call.caller.kind == Kind::Ci
         && facts.writes
         && !matches!(call.operation, "evidence.add" | "evidence.add-all")
@@ -734,6 +739,7 @@ impl Operations {
             name: "canon-server".to_string(),
             repositories: Repositories::All,
             may_approve: false,
+            may_write: false,
         };
         self.call(Invocation {
             repository,
