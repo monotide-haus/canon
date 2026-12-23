@@ -115,7 +115,7 @@ canon ships a manifest. Whoever runs a server creates the app from it in their o
 - **Tokens:** the server signs in with the app's key and gets installation tokens, which last one hour.
 - **Owners:** an app installed on several accounts must be public on GitHub, so a stranger can install it. The server ignores every installation and webhook of an account that is not in its settings.
 - **Checks:** the server posts the verdict on the head commit after a push and after every record that touches a linked change. A product needs no canon job for the gate. Sending test reports stays with an agent or a CI job.
-- **Webhook:** one public path that takes `POST` only. The signature is checked against the raw body. A delivery is handled once, by its delivery id. The server answers first and works afterwards. GitHub does not resend a lost delivery: the check is then absent, never green, and the next request repairs it.
+- **Webhook:** one public path that takes `POST` only. The signature is checked against the raw body. A delivery is handled once, by its delivery id. The server answers first and works afterwards. GitHub does not resend a lost delivery: the check is then absent, never green. The next request for that pull request repairs it, and so does the server's own reading of the open pull requests, at its start and after half an hour of silence.
 
 Secrets are files. Git gets them from a credential helper. They are never in an argument, a URL, a log or an error.
 
