@@ -201,6 +201,17 @@ fn build_rows() -> Vec<ReportRow> {
     };
     let mut schemas: Vec<ReportRow> = vec![
         entry::<change::ChangeNewReport<'static>>("changes create", "ChangeNewReport"),
+        entry::<crate::change_read::ChangeView>("changes get", "ChangeShowReport"),
+        entry::<crate::change_read::ChangeListReport>("changes list", "ChangeListReport"),
+        entry::<crate::change_read::BriefListReport>("briefs list", "BriefListReport"),
+        entry::<crate::links::LinkReport>("changes link", "ChangeLinkReport"),
+        entry::<crate::links::UnlinkReport>("changes unlink", "ChangeUnlinkReport"),
+        entry::<crate::texts::TextReport>("texts get", "TextGetReport"),
+        entry::<crate::texts::TextListReport>("texts list", "TextListReport"),
+        entry::<crate::texts::TextUpdateReport>("texts update", "TextUpdateReport"),
+        entry::<crate::files::FileReport>("files get", "FileGetReport"),
+        entry::<crate::files::FileListReport>("files list", "FileListReport"),
+        entry::<crate::files::FilePutReport>("files put", "FilePutReport"),
         entry::<crate::change_state::ChangeStateReport>("changes defer", "ChangeDeferReport"),
         entry::<crate::change_state::ChangeStateReport>("changes drop", "ChangeDropReport"),
         entry::<crate::change_state::ChangeStateReport>("changes reopen", "ChangeReopenReport"),
@@ -404,6 +415,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::skills::GuideReport>("skills get", "Guide"),
         entry::<crate::skills::GuideListReport>("skills list", "GuideList"),
         batch_entry::<change::ChangeNewReport<'static>>("changes create", "BatchChangeNewReport"),
+        batch_entry::<crate::links::LinkReport>("changes link", "BatchChangeLinkReport"),
+        batch_entry::<crate::links::UnlinkReport>("changes unlink", "BatchChangeUnlinkReport"),
+        batch_entry::<crate::texts::TextUpdateReport>("texts update", "BatchTextUpdateReport"),
+        batch_entry::<crate::files::FilePutReport>("files put", "BatchFilePutReport"),
         batch_entry::<crate::change_state::ChangeStateReport>(
             "changes defer",
             "BatchChangeDeferReport",
