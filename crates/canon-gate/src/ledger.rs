@@ -209,11 +209,14 @@ impl GateCheck for LedgerCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        // The gate's history rules read the archived evidence too, and under a review round cap the archived reviews: read
+        // The gate's history rules read the archived evidence too, and under a review round cap the archived reviews (and findings, when it has a start time): read
         // first, they are judged here from memory instead of the archive being walked and read a second time.
         ctx.archive();
-        if matches!(crate::review_round_cap::cap(&ctx.policy), Ok(Some(_))) {
+        if let Ok(Some(cap)) = crate::review_round_cap::cap(&ctx.policy) {
             ctx.archived_review_list();
+            if cap.since.is_some() {
+                ctx.archived_finding_list();
+            }
         }
         ctx.every_violation()
             .map(|violation| match violation.class {
@@ -323,6 +326,7 @@ mod tests {
             change_states: Vec::new(),
             scenario_states: Vec::new(),
             set_aside: SetAside::default(),
+            judge_brief_review: None,
             strategy_items: Vec::new(),
             preservation_events: Vec::new(),
             code_tree: None,

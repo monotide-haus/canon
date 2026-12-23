@@ -111,6 +111,23 @@ pub struct Call<'a> {
     pub relay_ref: Option<&'a str>,
 }
 
+/// The value of a decision reference option with a ticket typed `gt-<number>` spelled `GT-<number>`, as records hold it.
+/// Every other value, a malformed ticket included, is as given, so a refusal repeats what the caller typed.
+pub(crate) fn spell_ticket(text: &str) -> String {
+    if let Some(number) = text.strip_prefix("gt-") {
+        let ticket = format!("GT-{number}");
+        if canon_model::is_ticket_reference(&ticket) {
+            return ticket;
+        }
+    }
+    text.to_string()
+}
+
+/// The value parser of `--relay-ref`: trimmed, and a ticket spelled [`spell_ticket`]'s way.
+pub(crate) fn parse_relay_ref(text: &str) -> Result<String, std::convert::Infallible> {
+    Ok(spell_ticket(text.trim()))
+}
+
 /// Build a [`canon_model::QuotedFrom`] from a validated relayed [`Call`].
 pub fn quoted_from_of(call: &Call<'_>) -> Option<canon_model::QuotedFrom> {
     let via = call.via?;
@@ -168,7 +185,7 @@ pub(crate) fn check_relay_ref(call: &Call<'_>) -> Result<(), crate::cli_error::C
         .reason("QUOTE_REQUIRED")
         .field("/relayRef")
         .hint(atip::Hint::text(
-            "pass --relay-ref as `session:<session-id>#<turn>`, `<scheme>:<id>` (e.g. `issue:123`), or an `https://` URL",
+            "pass --relay-ref as `GT-<number>` (a decision ticket), `session:<session-id>#<turn>`, `<scheme>:<id>` (e.g. `issue:123`), or an `https://` URL",
         )));
     };
     if let Err(why) = canon_model::validate_quote_source(raw) {
@@ -179,7 +196,7 @@ pub(crate) fn check_relay_ref(call: &Call<'_>) -> Result<(), crate::cli_error::C
         .reason("QUOTE_INVALID")
         .field("/relayRef")
         .hint(atip::Hint::text(
-            "use `session:<session-id>#<turn>`, `<scheme>:<id>` (lowercase scheme, no whitespace), or an `https://` URL",
+            "use `GT-<number>` (a decision ticket), `session:<session-id>#<turn>`, `<scheme>:<id>` (lowercase scheme, no whitespace), or an `https://` URL",
         )));
     }
     Ok(())
@@ -305,6 +322,43 @@ pub fn authorize(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_relay_ref_ticket_is_trimmed_and_spelled_in_capitals() {
+        for (given, recorded) in [
+            (" gt-1263 ", "GT-1263"),
+            ("GT-1263", "GT-1263"),
+            ("gt-", "gt-"),
+            ("gt-0", "gt-0"),
+            ("gt-012", "gt-012"),
+            ("gt-12x", "gt-12x"),
+            ("Gt-1263", "Gt-1263"),
+            ("issue:gt-1", "issue:gt-1"),
+        ] {
+            assert_eq!(parse_relay_ref(given), Ok(recorded.to_string()), "{given}");
+        }
+    }
+
+    /// Each command that declares `--relay-ref` reads it through [`parse_relay_ref`].
+    #[test]
+    fn every_command_with_relay_ref_takes_a_small_gt_as_the_ticket() {
+        let taken = crate::cli::tests_support::values_of("relay-ref", "gt-1263");
+        assert_eq!(
+            taken,
+            [
+                "briefs approve",
+                "changes defer",
+                "changes drop",
+                "changes reopen",
+                "divergences accept",
+                "migrate",
+                "policy approve",
+                "scenarios retire",
+                "scenarios supersede",
+            ]
+            .map(|command| (command.to_string(), "GT-1263".to_string()))
+        );
+    }
 
     fn relay() -> ApprovalRelay {
         ApprovalRelay {

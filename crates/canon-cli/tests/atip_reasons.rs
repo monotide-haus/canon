@@ -245,6 +245,7 @@ const AUDIT: &[Row] = &[
     ("LEDGER_COMPACT_INCOMPLETE", "REPO_UNAVAILABLE", "wait for the disk, then compact again"),
     ("LEDGER_COMPACT_INCOMPLETE", "WRITE_FAILED", "find why the move stopped, then compact again"),
     ("MIGRATION_CONFLICT", "BACKUP_MISSING", "nothing to restore because progress.db.before does not exist"),
+    ("MIGRATION_CONFLICT", "HISTORY_MISSING", "complete the clone's history, or migrate without git data, then rerun"),
     ("MIGRATION_CONFLICT", "JOURNAL_MISMATCH", "inspect unexpected changes under .canon before retrying"),
     ("MIGRATION_CONFLICT", "MIGRATION_IN_PROGRESS", "resume, publish, or abort the active migration journal"),
     ("MIGRATION_CONFLICT", "NO_ACTIVE_MIGRATION", "nothing to abort because no migration journal is active"),

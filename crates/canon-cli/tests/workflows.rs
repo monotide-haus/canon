@@ -3056,3 +3056,336 @@ levels:
         text(&refused)
     );
 }
+
+// ------------------------------------------------------------------------------------------------ required branches
+
+/// `split@1.0.0`: `plan` splits into the branch `web`, `publish` and the branch `cli`, every step required.
+const SPLIT: &str = "schema: workflow/1
+id: split
+version: 1.0.0
+title: Split
+steps:
+  - {id: plan, title: Plan, evidence: {required: false, kind: path}, next: [web, cli]}
+  - {id: web, title: Web, evidence: {required: false, kind: path}, next: [publish]}
+  - {id: publish, title: Publish, evidence: {required: false, kind: path}, next: []}
+  - {id: cli, title: Command, evidence: {required: false, kind: path}, next: []}
+";
+
+const SPLIT_FILE: &str = "workflows/split/1.0.0.yaml";
+
+/// `fork`: its branch `web` can lead back to it and also has an end of its own.
+const WAY_BACK: &str = "schema: workflow/1
+id: split
+version: 1.0.0
+title: Split
+steps:
+  - {id: start, title: Start, evidence: {required: false, kind: path}, next: [fork]}
+  - {id: fork, title: Fork, evidence: {required: false, kind: path}, next: [web, cli]}
+  - {id: web, title: Web, evidence: {required: false, kind: path}, next: [review]}
+  - {id: review, title: Review, evidence: {required: false, kind: path}, next: [fork, publish]}
+  - {id: publish, title: Publish, evidence: {required: false, kind: path}, next: []}
+  - {id: cli, title: Command, evidence: {required: false, kind: path}, next: []}
+";
+
+/// `fork`: both branches can return to `start`, a step every path to `fork` passes.
+const BOTH_BACK: &str = "schema: workflow/1
+id: split
+version: 1.0.0
+title: Split
+steps:
+  - {id: start, title: Start, evidence: {required: false, kind: path}, next: [fork]}
+  - {id: fork, title: Fork, evidence: {required: false, kind: path}, next: [web, cli]}
+  - {id: web, title: Web, evidence: {required: false, kind: path}, next: [start, publish]}
+  - {id: publish, title: Publish, evidence: {required: false, kind: path}, next: []}
+  - {id: cli, title: Command, evidence: {required: false, kind: path}, next: [start, release]}
+  - {id: release, title: Release, evidence: {required: false, kind: path}, next: []}
+";
+
+/// `check` can return to `draft`, send the work to `fix`, which only leads back, or end at `ship`.
+const REPAIR: &str = "schema: workflow/1
+id: split
+version: 1.0.0
+title: Split
+steps:
+  - {id: draft, title: Draft, evidence: {required: false, kind: path}, next: [check]}
+  - {id: check, title: Check, evidence: {required: false, kind: path}, next: [draft, fix, ship]}
+  - {id: fix, title: Fix, evidence: {required: false, kind: path}, next: [check]}
+  - {id: ship, title: Ship, evidence: {required: false, kind: path}, next: []}
+";
+
+/// The two branches of `plan` meet at `merge`.
+const JOINED: &str = "schema: workflow/1
+id: split
+version: 1.0.0
+title: Split
+steps:
+  - {id: plan, title: Plan, evidence: {required: false, kind: path}, next: [web, cli]}
+  - {id: web, title: Web, evidence: {required: false, kind: path}, next: [merge]}
+  - {id: cli, title: Command, evidence: {required: false, kind: path}, next: [merge]}
+  - {id: merge, title: Merge, evidence: {required: false, kind: path}, next: [ship]}
+  - {id: ship, title: Ship, evidence: {required: false, kind: path}, next: []}
+";
+
+/// [`SPLIT`] with the branch `web` wholly skippable.
+fn web_skippable() -> String {
+    SPLIT
+        .replace("title: Web,", "title: Web, skippable: true,")
+        .replace("title: Publish,", "title: Publish, skippable: true,")
+}
+
+/// `split@1.0.0` of `body` is refused for one thing, at `pointer`, in a message that names every step of `ids`.
+fn assert_branches_refused(body: &str, pointer: &str, ids: &[&str]) {
+    let problems = problems_of(&[(SPLIT_FILE, body)], "");
+    let [(file, at, message)] = problems.as_slice() else {
+        panic!("one problem expected: {problems:?}")
+    };
+    assert_eq!(
+        (file.as_str(), at.as_str()),
+        (SPLIT_FILE, pointer),
+        "{message}"
+    );
+    for id in ids {
+        assert!(message.contains(&format!("`{id}`")), "{id}: {message}");
+    }
+}
+
+/// `split@1.0.0` of `body` is locked by `workflows lock`, and `workflows check` then reports nothing.
+fn assert_locks_clean(body: &str) {
+    let dir = repo();
+    let r = dir.path();
+    write(r, SPLIT_FILE, body);
+    ok(r, &["workflows", "lock"]);
+    let checked = ok(r, &["workflows", "check"]);
+    assert_eq!(checked["data"]["problems"], serde_json::json!([]));
+    assert_eq!(checked["data"]["warnings"], serde_json::json!([]));
+}
+
+/// The (file, pointer) of each problem `workflows check` refuses `r` with; `workflows lock` then changes nothing.
+fn refused_and_not_locked(r: &Path) -> Vec<(String, String)> {
+    let out = run(r, &["workflows", "check"]);
+    assert_eq!(
+        (out.status.code(), refusal(&out).1.as_str()),
+        (Some(1), "WORKFLOW_CHECK_FAILED"),
+        "{}",
+        text(&out)
+    );
+    let problems = json(&out)["data"]["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["file"].as_str().unwrap().to_string(),
+                p["pointer"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let before = state(r);
+    let out = run(r, &["workflows", "lock"]);
+    assert_eq!(
+        (out.status.code(), refusal(&out).1.as_str()),
+        (Some(1), "WORKFLOW_CHECK_FAILED"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(state(r), before);
+    problems
+}
+
+/// Lock `split@1.0.0` of `r` as it stands, as a canon without the branch rule did: `workflows lock` refuses to, so its
+/// line takes the digest `workflows check` reports.
+fn lock_as_it_stands(r: &Path) {
+    let checked = json(&run(r, &["workflows", "check"]));
+    let digest = checked["data"]["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["workflow"] == "split@1.0.0")
+        .unwrap_or_else(|| panic!("no split@1.0.0 in {checked}"))["digest"]
+        .as_str()
+        .unwrap();
+    let path = r.join(".canon/workflows.lock");
+    let mut lock = std::fs::read_to_string(&path).unwrap();
+    lock.push_str(&format!("split@1.0.0 {digest}\n"));
+    std::fs::write(path, lock).unwrap();
+}
+
+/// The one warning `workflows check` of `r` passes with, as (file, pointer, message).
+fn one_branch_warning(r: &Path) -> (String, String, String) {
+    let checked = ok(r, &["workflows", "check"]);
+    assert_eq!(checked["data"]["problems"], serde_json::json!([]));
+    assert_eq!(
+        checked["meta"]["warnings"][0]["code"], "WORKFLOW_BRANCHES_REQUIRED",
+        "{checked}"
+    );
+    let warnings = checked["data"]["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{checked}");
+    let field = |key: &str| warnings[0][key].as_str().unwrap().to_string();
+    (field("file"), field("pointer"), field("message"))
+}
+
+/// workflow.branches.01 (F1, failure path): two separate branches that each hold a required step are refused, the
+/// splitting step, the branches and their required steps named, and `workflows lock` locks nothing.
+#[test]
+fn workflow_branches_01_two_required_branches_are_refused_and_nothing_is_locked() {
+    assert_branches_refused(SPLIT, "/steps/0/next", &["plan", "web", "publish", "cli"]);
+    let dir = repo();
+    let r = dir.path();
+    write(r, SPLIT_FILE, SPLIT);
+    assert_eq!(
+        refused_and_not_locked(r),
+        vec![(SPLIT_FILE.to_string(), "/steps/0/next".to_string())]
+    );
+}
+
+/// workflow.branches.02 (F1, failure path): a way back does not make a branch a loop when it can also end, and two
+/// branches that return to the same earlier step stay separate.
+#[test]
+fn workflow_branches_02_a_way_back_does_not_excuse_a_branch_that_can_end() {
+    assert_branches_refused(
+        WAY_BACK,
+        "/steps/1/next",
+        &["fork", "web", "review", "publish", "cli"],
+    );
+    assert_branches_refused(
+        BOTH_BACK,
+        "/steps/1/next",
+        &["fork", "web", "publish", "cli", "release"],
+    );
+}
+
+/// workflow.branches.03 (F1): one branch wholly skippable passes and locks; one required step left in it is refused.
+#[test]
+fn workflow_branches_03_a_wholly_skippable_branch_passes_and_locks() {
+    assert_locks_clean(&web_skippable());
+    assert_branches_refused(
+        &SPLIT.replace("title: Web,", "title: Web, skippable: true,"),
+        "/steps/0/next",
+        &["plan", "web", "publish", "cli"],
+    );
+}
+
+/// workflow.branches.04 (F1): a way to an earlier step and a required repair step that only leads back are loops and
+/// pass; the repair step given an end of its own is a second branch and is refused.
+#[test]
+fn workflow_branches_04_a_loop_and_a_repair_step_that_only_leads_back_pass() {
+    assert_locks_clean(REPAIR);
+    let ended = REPAIR.replace(
+        "next: [check]}\n  - {id: ship",
+        "next: [check, drop]}\n  - {id: drop, title: Drop, evidence: {required: false, kind: path}, next: []}\n  - {id: ship",
+    );
+    assert_branches_refused(&ended, "/steps/1/next", &["check", "fix", "drop", "ship"]);
+}
+
+/// workflow.branches.05 (F1): required branches that join later are a parallel split and pass; the same branches ending
+/// apart are refused.
+#[test]
+fn workflow_branches_05_required_branches_that_join_later_pass() {
+    assert_locks_clean(JOINED);
+    let apart = JOINED.replace(
+        "title: Command, evidence: {required: false, kind: path}, next: [merge]}",
+        "title: Command, evidence: {required: false, kind: path}, next: [report]}\n  - {id: report, title: Report, evidence: {required: false, kind: path}, next: []}",
+    );
+    assert_branches_refused(
+        &apart,
+        "/steps/0/next",
+        &["plan", "web", "merge", "ship", "cli", "report"],
+    );
+}
+
+/// workflow.branches.06 (F1, failure path): an extending workflow that creates the shape is refused, whether it adds
+/// the branch or only makes a step of an inherited one required.
+#[test]
+fn workflow_branches_06_an_extending_workflow_that_creates_the_shape_is_refused() {
+    const CHILD: &str = "workflows/child/1.0.0.yaml";
+    let added = repo_files("", &[("workflows/org/1.0.0.yaml", ORG)]);
+    let r = added.path();
+    write(
+        r,
+        CHILD,
+        "schema: workflow/1\nid: child\nversion: 1.0.0\ntitle: Child\nextends: org@1.0.0\nsteps:\n  - {id: docs, title: Docs, after: release, requires: [intake], next: [], evidence: {required: false, kind: path}}\n  - {id: intake, override: true, next: [design, docs]}\n",
+    );
+    assert_eq!(
+        refused_and_not_locked(r),
+        vec![(CHILD.to_string(), "/steps/1/next".to_string())]
+    );
+
+    let skippable = web_skippable();
+    let required = repo_files("", &[(SPLIT_FILE, &skippable)]);
+    let r = required.path();
+    write(
+        r,
+        CHILD,
+        "schema: workflow/1\nid: child\nversion: 1.0.0\ntitle: Child\nextends: split@1.0.0\nsteps:\n  - {id: publish, override: true, skippable: false}\n",
+    );
+    assert_eq!(
+        refused_and_not_locked(r),
+        vec![(CHILD.to_string(), "/steps".to_string())]
+    );
+}
+
+/// workflow.branches.07 (F1): an extending workflow that makes its parent's branch skippable passes and locks; only the
+/// locked parent is still reported.
+#[test]
+fn workflow_branches_07_an_extending_workflow_that_makes_a_branch_skippable_passes() {
+    let dir = repo();
+    let r = dir.path();
+    write(r, SPLIT_FILE, SPLIT);
+    lock_as_it_stands(r);
+    write(
+        r,
+        "workflows/child/1.0.0.yaml",
+        "schema: workflow/1\nid: child\nversion: 1.0.0\ntitle: Child\nextends: split@1.0.0\nsteps:\n  - {id: web, override: true, skippable: true}\n  - {id: publish, override: true, skippable: true}\n",
+    );
+    ok(r, &["workflows", "lock"]);
+    let (file, pointer, _) = one_branch_warning(r);
+    assert_eq!(
+        (file.as_str(), pointer.as_str()),
+        (SPLIT_FILE, "/steps/0/next")
+    );
+}
+
+/// workflow.branches.08 (F1): a version already locked in the shape is warned about, naming the same steps, and stays in
+/// use: the check exits 0, a step is recorded, and a corrected new version locks.
+#[test]
+fn workflow_branches_08_a_locked_version_is_warned_about_and_stays_in_use() {
+    let dir = repo();
+    let r = dir.path();
+    write(r, SPLIT_FILE, SPLIT);
+    lock_as_it_stands(r);
+
+    let (file, pointer, message) = one_branch_warning(r);
+    assert_eq!(
+        (file.as_str(), pointer.as_str()),
+        (SPLIT_FILE, "/steps/0/next")
+    );
+    for id in ["plan", "web", "publish", "cli"] {
+        assert!(message.contains(&format!("`{id}`")), "{id}: {message}");
+    }
+    assert_ok(&run(
+        r,
+        &[
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            "split@1.0.0",
+            "--step",
+            "plan",
+        ],
+    ));
+    assert_eq!(
+        statuses(r, "split@1.0.0")[0],
+        ("plan".to_string(), "done".to_string())
+    );
+
+    write(
+        r,
+        "workflows/split/1.1.0.yaml",
+        &web_skippable().replace("version: 1.0.0", "version: 1.1.0"),
+    );
+    ok(r, &["workflows", "lock"]);
+    let lock = std::fs::read_to_string(r.join(".canon/workflows.lock")).unwrap();
+    assert!(lock.contains("\nsplit@1.1.0 sha256:"), "{lock}");
+    assert_eq!(one_branch_warning(r).0, SPLIT_FILE);
+}

@@ -662,6 +662,12 @@ pub fn shipped_among(
         .collect()
 }
 
+/// Whether `canon changes drop` refuses `change` as shipped (`SHIPPED`): it shipped, or the history cannot rule that out
+/// ([`refuse_shipped`] is that refusal, over the same [`ship_state`]).
+pub(crate) fn refused_as_shipped(ctx: &GateContext, change: &ChangeId) -> bool {
+    ship_state(&ctx.ctx.repo, ctx, &subject_versions(ctx), change) != Shipped::No
+}
+
 /// `Err` (`CHANGE_CONFLICT`, reason `SHIPPED`) when `change` shipped or canon cannot tell that it did not.
 fn refuse_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> Result<(), CliError> {
     let id = change.as_str();

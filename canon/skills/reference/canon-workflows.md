@@ -80,7 +80,8 @@ before 0.62 refuses a definition with these keys, so every reader upgrades befor
 ## Commands
 
 - `canon workflows check`: every problem with its file and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then each
-  version's lock state. Reads only.
+  version's lock state. A warning (`data.warnings`, `meta.warnings`) refuses nothing and leaves the exit status as it
+  is. Reads only.
 - `canon workflows lock`: lock the versions not yet locked.
 - `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends` with every
   rule of `roles` and `separate` and the version it comes from.
@@ -152,6 +153,13 @@ the later step. A new `done` needs its verification again and reopens the steps 
   holds none, and what a write replaces or reopens is left out when that write is judged. A write that breaks no rule
   itself succeeds and names the conflicts among the change's older events in `data.conflicts`.
 - `review` and `record` evidence is checked for its form (a ULID; a scenario id, finding id or event id), not looked up.
+- Separate branches cannot each hold a required step: canon asks for every step, so they would not be alternatives. A
+  step with two or more `next` splits into branches; a branch holds every step reached from one `next` without passing
+  the splitting step or an earlier step (one every path from the first step to it passes). A branch that holds a
+  terminal step is judged; one that cannot end is a loop. Two judged branches that share no step and each hold a step
+  that is not `skippable` fail `canon workflows check` and `canon workflows lock`: make a branch skippable, or join the
+  branches. Branches that join later are a parallel split and pass. A version locked as it stands is not refused: it is
+  used as before and `check` warns (`WORKFLOW_BRANCHES_REQUIRED`), so publish a new version file.
 - A scale judgement is the judge's answers: canon checks that they are complete and that the level is at least the one
   they force, not that they are true. A level's `steps` selects by step id in every workflow the change follows (an
   extending workflow's effective steps included), or every step of a workflow whose `labels` match a `labels`

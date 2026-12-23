@@ -181,7 +181,7 @@ pub(crate) static TABLES: Tables = Tables {
         )
         .inside(&["ask", "AskUserQuestion", " chat "])
         .outside(TEXT_OUTSIDE),
-        // 0.58a (F2): where a relayed decision says the human answered (`session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`), no whitespace inside.
+        // 0.58a (F2): where a relayed decision says the human answered (`GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`), no whitespace inside.
         DomainRow::new(
             Scope::Arguments(
                 &[

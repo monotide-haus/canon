@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "MigratePlanR1",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T14:03:50.522704738Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-4-migrate-truth",
+  "code_tree": "2edcd2fb0ebceea09a7369f68bd5760effe2b8ad",
+  "digest": "sha256:553df8d857263c0c8ca8320ed10c3601e661f4baf673e6b9d5294029d0cd492b",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-61-4-migrate-truth/brief.md F1, assumption 3",
+  "kind": "finding",
+  "review_id": "01MAF0XTB4MWYW4SBSDBZT6ADP",
+  "reviewed_sha": "221048476bb5382736fd9f113728975c28fd7b05",
+  "reviewer": "MigratePlanR1",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "An old review whose scenario another reviewer has since reviewed again is owed nothing (the old-review advisory already skips it), yet it still needs history, so it refuses every later run in a shallow clone. Smallest fix: such a review needs no history and stays as it is.",
+  "worktree_dirty": false
+}

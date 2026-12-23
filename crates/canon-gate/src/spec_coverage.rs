@@ -798,6 +798,7 @@ mod tests {
             change_states: Vec::new(),
             scenario_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
+            judge_brief_review: None,
             strategy_items: Vec::new(),
             preservation_events: Vec::new(),
             code_tree: None,

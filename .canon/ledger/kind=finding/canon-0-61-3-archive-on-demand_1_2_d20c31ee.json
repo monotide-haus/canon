@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "sign0613",
+    "role": "reviewer",
+    "session_id": "sign0613-review-20261223"
+  },
+  "at": "2026-12-22T21:49:12.279595440Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-61-3-archive-on-demand",
+  "code_tree": "4a4efbda97e69072475cea8ea55f66c1a57c1286",
+  "digest": "sha256:b46acacd6c8dd4447716e63372629218bd083811942d9f49434352e406438d81",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/archive_on_demand.rs",
+  "introduced_by": "f0e3155f5e0cbcb1358a25326a12c4ba08051322",
+  "kind": "finding",
+  "reviewed_sha": "3e4eaeb42f3abe8767341072573ddbc91773c3e4",
+  "reviewer": "sign0613",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "code",
+  "summary": "P3: only briefs get, briefs check and findings create are held to no archived reads. With the next-step resolution reading the archive, only the findings create test fails; the other commands the brief covers have no test.",
+  "worktree_dirty": false
+}
