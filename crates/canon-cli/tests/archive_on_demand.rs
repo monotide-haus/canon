@@ -264,7 +264,7 @@ fn approve_policy(repo: &Path, more: &[&str]) {
     setup(repo, &args);
 }
 
-/// A brief of [`CHANGE`] that a person can approve.
+/// A brief of [`CHANGE`], its author recorded, that a person can approve.
 fn write_brief(repo: &Path) {
     let dir = repo.join(".canon/changes").join(CHANGE);
     std::fs::create_dir_all(&dir).unwrap();
@@ -280,6 +280,7 @@ fn write_brief(repo: &Path) {
 ## Out of scope\n\nSocial sign-in.\n",
     )
     .unwrap();
+    setup(repo, &["briefs", "attribute", CHANGE]);
 }
 
 #[test]
@@ -443,9 +444,13 @@ fn ledger_unread_03_recovery_and_a_repeated_key_still_find_their_migration_recor
     let dir = repo();
     let r = dir.path();
     approve_policy(r, &["--idempotency-key", "pol-1"]);
+    // Without the kept answer to the first call, the key is found in its migration record alone.
+    std::fs::remove_dir_all(r.join(".canon/migrate/idempotency")).unwrap();
     let again = hermetic::canon()
         .args(["policy", "approve", "--approver", "alice", "--note", "ok"])
         .args(["--idempotency-key", "pol-1"])
+        .env("CANON_ACTOR", "impl-1")
+        .env("CANON_SESSION", "s-impl")
         .current_dir(r)
         .output()
         .expect("spawn canon binary");
