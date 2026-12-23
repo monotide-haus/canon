@@ -3,6 +3,9 @@ kind: feature
 touches: []
 waive:
   - { rule: prose.code-citation, section: detail, reason: "refusal codes the user reads, listed on the User names line" }
+  - { rule: prose.code-citation, section: acceptance, reason: "refusal codes the user reads" }
+  - { rule: prose.code-citation, section: questions, reason: "refusal codes the user reads" }
+  - { rule: prose.length, section: brief, reason: "the refusal tables of the person path and the delegated path are what the approver decides on" }
 ---
 # Findings whose source is gone can be settled
 
@@ -16,7 +19,7 @@ Source: `monotide-haus/canon#330`.
 
 ## Desired outcome
 
-==**A person can settle such findings with a reason: every finding stays as recorded, and its lost reference is counted as settled instead of dangling.**==
+==**A person or a delegated role can settle such findings with a reason: every finding stays as recorded, and its lost reference counts as settled, not dangling.**==
 
 Nothing is settled by upgrading.
 
@@ -26,6 +29,7 @@ Nothing is settled by upgrading.
 - F2: The user approves the list and gives a reason → one settlement per finding is recorded.
 - F3: A reader of `canon status`, `canon query`, `canon findings list` or the gate → sees settled apart from dangling.
 - F4: A lost source returns → the reference resolves again and the settlement has no effect.
+- F5: An owner delegates settling to a role → the role previews, then settles with its own reason.
 
 ## Step detail
 
@@ -47,13 +51,13 @@ Step 2 (failure): Nothing is listed as settleable and nothing is written when:
 
 Step 1: The same call also takes `--commit --plan-digest <digest> --reason "<why>" --approver <name>`. Each settlement holds the finding, its missing references, the reason, the approver, the writer and the time.
 
-Step 2: Settling is a person's decision. An agent role records it only as the person's relayed answer, with the options and the repository setting that other relayed approvals use.
+Step 2: By default a person decides. An agent role records it as the person's relayed answer, with the options and the repository setting that other relayed approvals use, or under a delegation (F5).
 
 Step 3 (failure): ==**The whole call writes nothing**== when:
 
 | Case | Refusal |
 | --- | --- |
-| an agent role without a relayed answer | `ACTOR_DENIED` |
+| an agent role with neither a relayed answer nor `--delegated` | `ACTOR_DENIED` |
 | a missing or blank reason | `FINDING_REASON_REQUIRED` |
 | the list differs from the previewed digest | `FINDING_CONFLICT`, reason `PLAN_STALE` |
 
@@ -73,6 +77,22 @@ Step 1: The reference resolves and is shown as any other. The settlement stays i
 
 Step 2 (failure): A settlement covers only the references it names. Another reference of that finding that goes missing, or a new finding on the same missing source, is dangling.
 
+### F5 Delegated settling
+
+Step 1: The owner adds a `delegation:` entry with `acts: [finding-settle]` and `requires: approver-reading`, and approves the policy. An entry holds one act, so a role may hold one entry per act.
+
+Step 2: The role reads the preview and runs the F2 call with `--delegated` and `--actor <id>` in place of `--approver`. Each settlement names the delegation: the owner, the role, the actor and the policy digest.
+
+Step 3 (failure): The F2 refusals for the reason and the digest apply, and the whole call writes nothing when:
+
+| Case | `DELEGATION_REQUIRED` reason |
+| --- | --- |
+| no entry, an entry for another act only, or the wrong role | `NO_GRANT` |
+| the policy is not approved as it stands | `POLICY_UNAPPROVED` |
+| the actor or the session wrote any version of a listed finding | `SELF_APPROVAL` |
+
+Step 4 (failure): An entry for this act with `kinds`, `untouched`, `when` or `requires: clean-plan-review` gives no authority. `canon status` warns `DELEGATION_INVALID`, and `canon policy approve` refuses the policy with `CONFIG_INVALID`, reason `POLICY`.
+
 ## Acceptance
 
 - F1: with findings on a missing change and on a missing review, the preview lists exactly those and changes no file.
@@ -82,21 +102,26 @@ Step 2 (failure): A settlement covers only the references it names. Another refe
 - F3: with dangling references forbidden, the gate reports them before and not after all are settled.
   - Failure: an open blocker of a subject's change is still reported after it is settled.
 - F4: after the lost change record is restored, its findings are neither settled nor dangling in the counts. A new finding on another missing source is dangling.
+- F5: with the entry approved, the orchestrator settles without a person's answer, and each settlement shows the delegation.
+  - Failure: each case of F5 steps 3 and 4 is refused. A policy with only a `brief-approve` entry gives `NO_GRANT`.
 
 ## Questions and assumptions
 
 All are assumptions.
 
-1. A person decides, because settling silences a check that a person can switch on, and actor names and roles are declared by the caller.
+1. A person decides unless the owner delegates, because actor names and roles are declared by the caller. Delegating is safe to offer: settling deletes no record, and an open blocker still blocks.
 2. The disposition stays: a lost source says nothing about whether the defect was fixed or refuted.
 3. A settlement is a record of its own. An older canon does not read it and keeps counting the reference.
 4. canon cannot tell why a source is missing. A source that exists only on another branch is listed too; the person catches it in the preview.
 5. The reason is one line and applies to every finding of the call. Different causes are settled in separate calls.
+6. The scope keys of an entry limit briefs, and a lost change has none, so canon refuses them here.
+7. No plan review of a settlement exists. The role's reading of the previewed list, its digest and its own reason stand in.
+8. canon knows a finding's writers by actor, and by session only where one was recorded.
+9. Upgrading gives nobody this power: an entry must name the act. An older canon reports such an entry as `DELEGATION_INVALID`, and a separate `brief-approve` entry keeps working.
 
 ## Out of scope
 
 - Dangling references of evidence, subjects and scenario records.
 - Refusing a new finding that names a change with no source, which canon accepts today.
 - Undoing a settlement.
-- Recreating lost changes or reviews.
 - Waivers (`#326`, `#371`).
