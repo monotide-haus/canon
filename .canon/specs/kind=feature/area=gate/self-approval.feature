@@ -55,9 +55,10 @@ Feature: gate self-approval
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-56-self-approval.F2
+  @flow:canon-0-62-brief-contract-digest.F3
   @gate.self-approval.06
-  Scenario: a brief edited after its last author record is refused with UNATTRIBUTED, and canon briefs get shows UNATTRIBUTED with canon briefs attribute as the next step
-    Given an approving plan review of the current digest and a brief edited afterwards without canon briefs attribute
+  Scenario: a brief with a contract section edited after its last author record is refused with UNATTRIBUTED, and canon briefs get shows UNATTRIBUTED with canon briefs attribute as the next step
+    Given an approving plan review of the current digest and a contract section edited afterwards without canon briefs attribute
     When canon briefs approve --delegated runs, and canon briefs get runs
     Then the approval is refused with UNATTRIBUTED before NO_REVIEW is read, and canon briefs get shows UNATTRIBUTED with the next step canon briefs attribute
 

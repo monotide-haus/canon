@@ -35,32 +35,36 @@ Feature: authoring brief check
   # canon: {"schema":1,"at":"2026-10-21T16:40:17Z","actor":{"agent_id":"canon-impl-026"}}
   @subject:authoring-scaffold
   @case:edge
+  @flow:canon-0-62-brief-contract-digest.F5
   @authoring.brief-check.04
-  Scenario: Chinese text is named and gets the structure rules and no prose rules
+  Scenario: Chinese text is named and gets the structure rules and no prose rule but the code citation
     Given a brief written in Chinese, and one of its sections removed
     When canon briefs check runs
-    Then the language is named "zh", detected, and no prose rule reads the text
+    Then the language is named "zh", detected, and no prose rule but prose.code-citation reads the text
     And the structure rules still apply: the missing section is a blocker and the command exits 1
 
   # canon: {"schema":1,"at":"2026-10-21T16:40:17Z","actor":{"agent_id":"canon-impl-026"}}
   @subject:authoring-scaffold
   @case:happy
+  @flow:canon-0-62-brief-contract-digest.F5
   @authoring.brief-check.05
   Scenario: Intent and Questions are judged with the style rules, and the length and key-sentence rules stay on normative sections
     Given a brief whose Intent and Questions hold evaluative, connective and degree words, a code citation, a dated decision note and a long sentence, and an out of scope section with the same
     When canon briefs check runs
     Then Intent and Questions get the phrase rules and the new rules, and a decision note is flagged in Intent but not in a question
-    And no sentence-length, paragraph-length or key-sentence finding is reported for either, and out of scope is not judged
+    And no sentence-length, paragraph-length or key-sentence finding is reported for either, and out of scope is judged only for the code it cites, not even for length
 
   # canon: {"schema":1,"at":"2026-10-21T16:40:17Z","actor":{"agent_id":"canon-impl-026"}}
   @subject:authoring-scaffold
   @case:failure
+  @flow:canon-0-62-brief-contract-digest.F5
   @authoring.brief-check.06
-  Scenario: A code citation is flagged with what it matched, and a Source line is exempt
+  Scenario: A code citation is flagged with what it matched, and only the Source line above the first section is exempt
     Given a brief citing a file with a line, a code identifier in a span, a plain file path, and the same file on a Source line
     When canon briefs check runs
     Then the citations in a sentence are one prose.code-citation finding whose matched field holds what matched
-    And a Source line inside a judged section, a quoted UI label, a command, a slash between words, a product name such as Next.js or iPhone (App.js is a file and is flagged) and a src/dst pair are not flagged
+    And the Source line above the first section is exempt, while a Source or Provenance line inside a section is flagged
+    And a quoted UI label, a command, a slash between words, an iPhone user in a code span, GitHub and a src/dst pair are not flagged, and product names written like files, App.js and Next.js, are
 
   # canon: {"schema":1,"at":"2026-10-21T16:40:17Z","actor":{"agent_id":"canon-impl-026"}}
   @subject:authoring-scaffold
@@ -116,11 +120,12 @@ Feature: authoring brief check
   # canon: {"schema":1,"at":"2026-10-21T16:40:17Z","actor":{"agent_id":"canon-impl-026"}}
   @subject:authoring-scaffold
   @case:happy
+  @flow:canon-0-62-brief-contract-digest.F5
   @authoring.brief-check.12
-  Scenario: A frontmatter waiver clears each new rule in its section and a whole-brief finding with the key brief
-    Given a bad Korean brief and a frontmatter waive entry for each new rule and section it shows, with the key brief for the whole-brief length
+  Scenario: A frontmatter waiver clears each new advisory rule in its section and a whole-brief finding with the key brief
+    Given a bad Korean brief and a frontmatter waive entry for each new rule but prose.code-citation and section it shows, with the key brief for the whole-brief length
     When canon briefs check runs
-    Then every new finding is waived, the output lists each waiver as an advisory, and a waiver for another section clears nothing
+    Then every new finding but the code citations is waived, the output lists each waiver as an advisory, and a waiver for another section clears nothing
     And a waiver with match="<text>" clears only the rule's findings in that section whose matched text (the finding's matched field) or excerpt contains it, never the hint's words (an effective date is waived and the dated decision note beside it stays), one that fits nothing waives nothing, and an entry with an empty reason or match, an unknown rule id or an unknown key is brief.waiver-invalid, while a reason that merely mentions match= is a plain waiver
 
   # canon: {"schema":1,"at":"2026-10-21T16:40:17Z","actor":{"agent_id":"canon-impl-026"}}
@@ -201,13 +206,14 @@ Feature: authoring brief check
   @subject:authoring-scaffold
   @case:happy
   @flow:canon-0-31-brief-format.F2
+  @flow:canon-0-62-brief-contract-digest.F1
   @authoring.brief-check.20
-  Scenario: A frontmatter waiver clears one rule in one section, is listed, and adding one after the approval is a change after the approval
+  Scenario: A frontmatter waiver clears one rule in one section, is listed, and adding one after the approval leaves the approval standing
     Given a brief whose frontmatter waive list holds a rule, a section, a reason and a match
     When canon briefs check runs, and the brief is approved and then a waiver entry is added
     Then the entry clears that rule in that section, or only the findings containing its match, and the output lists the waiver with its rule severity and whether it applied
     And the frontmatter is not prose: no sentence rule, length count or language detection reads it, and the reported lines are the file's real lines
-    And the approval digest covers the frontmatter, so the added entry reads as BRIEF_APPROVAL_STALE
+    And the frontmatter is outside the approved contract, so the brief still reads as approved with the added entry
 
   # canon: {"schema":1,"at":"2026-10-27T12:04:42Z","actor":{"agent_id":"impl-031-bf","role":"implementer","session_id":"bf-2026-10-27"}}
   @subject:authoring-scaffold

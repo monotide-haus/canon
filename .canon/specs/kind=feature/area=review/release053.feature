@@ -61,9 +61,13 @@ Feature: review release053
   @subject:release-053
   @case:happy
   @flow:canon-0-53.F2
+  @flow:canon-0-62-brief-contract-digest.F1
   @review.release053.12
-  Scenario: Adding touches to an old brief changes its digest, the earlier plan review reads NO_REVIEW, and a new review lets the approval through
-    Given a step
+  Scenario: Declaring touches on an old brief keeps its digest and plan review, but the delegation waits for a review that read it
+    Given a delegation with a scope, and a brief that declares no touches, approved by a plan review and refused with SCOPE_UNDECLARED
+    When touches: [] is added to the brief
+    Then its digest is unchanged and the delegated approval is still refused with SCOPE_UNDECLARED
+    And after a new approving plan review the delegated approval goes through
 
   # canon: {"schema":1,"at":"2026-12-08T19:37:08Z","actor":{"agent_id":"Impl053","role":"implementer","session_id":"s-0-53-impl"}}
   @subject:release-053
