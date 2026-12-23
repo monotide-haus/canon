@@ -2412,11 +2412,13 @@ fn workflow_handoff_01_a_receiving_done_with_the_current_handing_event_is_accept
     assert_eq!(body["data"]["event"]["from"], handed.as_str());
 }
 
-/// workflow.handoff.02 (F10, failure path): the receiving step's first `done` without `--from` is refused.
+/// workflow.handoff.02 (F10, failure path): the receiving step's first `done` without `--from` is refused in a change
+/// that follows the handing workflow.
 #[test]
 fn workflow_handoff_02_a_receiving_done_without_from_is_refused() {
     let dir = handoff_repo();
     let r = dir.path();
+    let _ = event_id(&done_in(r, "b", "research@1.0.0", "find", None));
     let before = state(r);
     let out = done_in(r, "b", "build@1.0.0", "take", None);
     assert_eq!(
@@ -3688,4 +3690,706 @@ fn gate_advisory_22_a_skipped_or_unevidenced_step_blocks_again_until_it_is_done(
         assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
         assert_eq!(step_problems(r, "violations", "build"), 0, "{code}");
     }
+}
+
+// ------------------------------------------------------------------------------------------------ demands (0.62.2)
+
+const UI: &str = "schema: workflow/1
+id: ui
+version: 1.0.0
+title: UI
+steps:
+  - {id: shoot, title: Shoot, evidence: {required: false, kind: path}, next: [read]}
+  - {id: read, title: Read, requires: [], evidence: {required: false, kind: path}, next: []}
+";
+
+/// `apps/**` requires `ui@1.0.0`, which the workflow role `lead` may waive.
+const UI_TRIGGER: &str = "  triggers:
+    - id: ui
+      paths: [\"apps/**\"]
+      require_workflows: [\"ui@1.0.0\"]
+      waive_roles: [lead]
+";
+
+/// A committed repository with `delivery@1.0.0`, `ui@1.0.0` and its trigger, and no change.
+fn ui_repo(extra: &str) -> TempDir {
+    let dir = bare();
+    let r = dir.path();
+    append_config(
+        r,
+        &format!("workflows:\n  root: workflows\n{extra}{UI_TRIGGER}"),
+    );
+    write(r, "workflows/delivery/1.0.0.yaml", DELIVERY);
+    write(r, "workflows/ui/1.0.0.yaml", UI);
+    ok(r, &["workflows", "lock"]);
+    commit(r);
+    dir
+}
+
+fn create_change(r: &Path, id: &str) {
+    ok(
+        r,
+        &["changes", "create", "--id", id, "--subject", "s", "--title", id],
+    );
+}
+
+/// Write the brief of `id`, listing `touches`.
+fn write_brief(r: &Path, id: &str, touches: &str) {
+    let frontmatter = format!("---\ntouches: [{touches}]\n---\n");
+    write(
+        r,
+        &format!(".canon/changes/{id}/brief.md"),
+        &brief(&frontmatter),
+    );
+}
+
+fn new_change(r: &Path, id: &str) {
+    create_change(r, id);
+    write_brief(r, id, "");
+}
+
+/// Edit the brief of `id`, so that the next range holds it.
+fn edit_brief(r: &Path, id: &str) {
+    let path = r.join(format!(".canon/changes/{id}/brief.md"));
+    let body = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(path, format!("{body}\nNothing else.\n")).unwrap();
+}
+
+fn head(r: &Path) -> String {
+    let out = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(r)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "{}", text(&out));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// Record `refs/remotes/origin/<HEAD → main>` at the commit checked out.
+fn record_default_branch(r: &Path) {
+    git(r, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(
+        r,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
+}
+
+fn waive(r: &Path, change: &str, trigger: &str, role: &str) -> Output {
+    run(
+        r,
+        &[
+            "workflows",
+            "waive",
+            change,
+            "--trigger",
+            trigger,
+            "--workflow-role",
+            role,
+            "--rationale",
+            "copy only",
+        ],
+    )
+}
+
+fn waive_ui(r: &Path, change: &str) {
+    assert_ok(&waive(r, change, "ui", "lead"));
+}
+
+/// Commit, then `canon gate check --diff <base>..HEAD`.
+fn pr_check(r: &Path, base: &str) -> Output {
+    commit(r);
+    run(r, &["gate", "check", "--diff", &format!("{base}..HEAD")])
+}
+
+/// The workflow violations of a check: (subject, message).
+fn demands(out: &Output) -> Vec<(String, String)> {
+    json(out)["data"]["violations"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{}", text(out)))
+        .iter()
+        .filter_map(|v| {
+            let subject = v["subject"].as_str().unwrap();
+            subject.starts_with("workflow ").then(|| {
+                (
+                    subject.to_string(),
+                    v["message"].as_str().unwrap().to_string(),
+                )
+            })
+        })
+        .collect()
+}
+
+fn subjects(found: &[(String, String)]) -> Vec<&str> {
+    found.iter().map(|(subject, _)| subject.as_str()).collect()
+}
+
+fn all_say(found: &[(String, String)], needle: &str) -> bool {
+    !found.is_empty() && found.iter().all(|(_, message)| message.contains(needle))
+}
+
+/// The changes whose waivers a check names.
+fn waivers_named(out: &Output) -> Vec<String> {
+    json(out)["data"]["waivedRequirements"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|w| w["change"].as_str().unwrap().to_string())
+        .collect()
+}
+
+const UI_STEPS_B: [&str; 2] = ["workflow b:ui@1.0.0:shoot", "workflow b:ui@1.0.0:read"];
+const UI_STEPS_C: [&str; 2] = ["workflow c:ui@1.0.0:shoot", "workflow c:ui@1.0.0:read"];
+
+/// workflow.diff-gate.03 (F1, #381): one waiver, or every step on one change, answers a trigger for the whole pull
+/// request, and the passing answer names the waiver.
+#[test]
+fn workflow_diff_gate_03_one_answer_serves_the_pull_request_and_a_waiver_is_named() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(
+        json(&out)["data"]["waivedRequirements"],
+        serde_json::json!([{"trigger": "ui", "change": "b", "role": "lead", "rationale": "copy only"}])
+    );
+    let plain = hermetic::canon()
+        .args(["gate", "check", "--diff", &format!("{base}..HEAD")])
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    assert!(
+        text(&plain).contains("ui: waived on `b` by lead — copy only"),
+        "{}",
+        text(&plain)
+    );
+
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "b", "ui@1.0.0", step, None));
+    }
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(waivers_named(&out), [""; 0]);
+}
+
+/// workflow.diff-gate.04 (F1, failure path): no answer, or steps split between two changes, is reported.
+#[test]
+fn workflow_diff_gate_04_no_answer_or_a_split_answer_is_reported() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    let out = pr_check(r, &base);
+    let found = demands(&out);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(subjects(&found), [UI_STEPS_B, UI_STEPS_C].concat());
+    assert!(
+        all_say(
+            &found,
+            "one change of this pull request with these steps, or a waiver, answers trigger `ui`"
+        ),
+        "{found:?}"
+    );
+
+    assert_ok(&done_in(r, "b", "ui@1.0.0", "shoot", None));
+    assert_ok(&done_in(r, "c", "ui@1.0.0", "read", None));
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ["workflow b:ui@1.0.0:read", "workflow c:ui@1.0.0:shoot"],
+        "{}",
+        text(&out)
+    );
+}
+
+/// workflow.diff-gate.05 (F1, failure path): the invariant's failure case. A waiver from an earlier slice covers no new
+/// change, and a change whose brief lists the file answers for itself.
+#[test]
+fn workflow_diff_gate_05_an_earlier_waiver_and_a_listed_file_release_nothing() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    new_change(r, "b");
+    waive_ui(r, "b");
+    commit(r);
+    let base = head(r);
+    edit_brief(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    let out = pr_check(r, &base);
+    let found = demands(&out);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(subjects(&found), UI_STEPS_C);
+    assert!(
+        all_say(
+            &found,
+            "the waiver on `b` was recorded before this pull request and covers `b` alone"
+        ),
+        "{found:?}"
+    );
+
+    waive_ui(r, "c");
+    create_change(r, "d");
+    write_brief(r, "d", "apps/view.txt");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ["workflow d:ui@1.0.0:shoot", "workflow d:ui@1.0.0:read"],
+        "{}",
+        text(&out)
+    );
+}
+
+/// workflow.diff-gate.06 (F2): a change that started nothing and lists no required file owes nothing once another change
+/// answered.
+#[test]
+fn workflow_diff_gate_06_an_idle_change_owes_nothing_after_an_answer() {
+    let dir = ui_repo("  required: true\n");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+}
+
+/// workflow.diff-gate.07 (F2, failure path): a change's own unfinished workflow is still reported.
+#[test]
+fn workflow_diff_gate_07_started_work_stays_reported_after_an_answer() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    assert_ok(&done_in(r, "c", WF, "plan", None));
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    let found = demands(&out);
+    assert_eq!(
+        subjects(&found),
+        ["build", "check", "ship"].map(|step| format!("workflow c:{WF}:{step}")),
+        "{}",
+        text(&out)
+    );
+    assert!(
+        found.iter().all(|(_, m)| !m.contains("answers trigger")),
+        "{found:?}"
+    );
+}
+
+/// workflow.diff-gate.08 (F3): what a merge of the default branch brought in is neither reported nor counted.
+#[test]
+fn workflow_diff_gate_08_a_merged_default_branch_is_no_part_of_the_pull_request() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    git(r, &["remote", "add", "origin", "../origin"]);
+    create_change(r, "b");
+    create_change(r, "m");
+    commit(r);
+    let base = head(r);
+    record_default_branch(r);
+    git(r, &["checkout", "-q", "-b", "pr"]);
+    write_brief(r, "b", "");
+    write(r, "apps/view.txt", "view\n");
+    commit(r);
+    git(r, &["checkout", "-q", "main"]);
+    write_brief(r, "m", "");
+    write(r, "apps/other.txt", "other\n");
+    waive_ui(r, "m");
+    commit(r);
+    record_default_branch(r);
+    git(r, &["checkout", "-q", "pr"]);
+    git(r, &["merge", "-q", "--no-edit", "main"]);
+
+    // The waiver the merge brought in answers nothing here.
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), UI_STEPS_B, "{}", text(&out));
+
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(waivers_named(&out), ["b"]);
+}
+
+/// workflow.diff-gate.09 (F3, failure path): a finished change is not asked again; a trigger only finished changes could
+/// answer is reported once.
+#[test]
+fn workflow_diff_gate_09_a_finished_change_is_not_reopened() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    new_change(r, "b");
+    for step in ["plan", "build", "check", "ship"] {
+        assert_ok(&run(
+            r,
+            &[
+                "workflows",
+                "done",
+                "b",
+                "--workflow",
+                WF,
+                "--step",
+                step,
+                "--evidence",
+                "cargo test",
+            ],
+        ));
+    }
+    commit(r);
+    let base = head(r);
+    edit_brief(r, "b");
+    write(r, "apps/view.txt", "view\n");
+    let out = pr_check(r, &base);
+    let found = demands(&out);
+    assert_eq!(subjects(&found), ["workflow trigger:ui"], "{}", text(&out));
+    assert!(
+        all_say(&found, "finished before it and not asked again: `b`"),
+        "{found:?}"
+    );
+
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+}
+
+/// workflow.diff-gate.10 (F3, failure path): with an `origin` whose default branch the clone does not record, one waiver
+/// covers no other change.
+#[test]
+fn workflow_diff_gate_10_without_a_recorded_default_branch_each_change_answers() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    git(r, &["remote", "add", "origin", "../origin"]);
+    let base = head(r);
+    record_default_branch(r);
+    git(r, &["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
+    new_change(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    let found = demands(&out);
+    assert_eq!(subjects(&found), UI_STEPS_C, "{}", text(&out));
+    assert!(all_say(&found, "git remote set-head origin --auto"), "{found:?}");
+
+    git(
+        r,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+}
+
+/// The subject `s` shipped with its change `a`, under the `ui` trigger (and `extra` lines of `workflows`, with `files`).
+fn shipped_ui_repo(extra: &str, files: &[(&str, &str)]) -> TempDir {
+    let mut all = vec![("workflows/ui/1.0.0.yaml", UI)];
+    all.extend_from_slice(files);
+    let dir = ready_to_ship_repo(&format!("{extra}{UI_TRIGGER}"), &all, "");
+    let r = dir.path();
+    for sid in ["cart.add.01", "cart.add.02"] {
+        ok(
+            r,
+            &[
+                "evidence",
+                "add",
+                "--scenario",
+                sid,
+                "--role",
+                "implementer",
+                "--report",
+                "junit:reports/junit.xml",
+            ],
+        );
+        ok(r, &["gate", "promote"]);
+        assert_ok(&run_as(
+            r,
+            "rev-1",
+            "s-rev",
+            &[
+                "reviews",
+                "scenario",
+                sid,
+                "--actor",
+                "rev-1",
+                "--role",
+                "reviewer",
+                "--session",
+                "sess-review",
+                "--original-spec-ref",
+                ".canon/changes/a/brief.md",
+            ],
+        ));
+    }
+    ok(r, &["gate", "promote"]);
+    for st in ["verifying", "shipped"] {
+        ok(r, &["subjects", "move", "s", "--to", st]);
+    }
+    commit(r);
+    dir
+}
+
+/// workflow.diff-gate.11 (F4): a new change under the shipped subject, or the reopened subject, gives a clean check.
+#[test]
+fn workflow_diff_gate_11_a_new_change_or_a_reopened_subject_counts() {
+    let dir = shipped_ui_repo("", &[]);
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "n");
+    ok(r, &["gate", "promote"]);
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "n");
+    let out = pr_check(r, &base);
+    assert!(demands(&out).is_empty(), "{}", text(&out));
+    assert_eq!(waivers_named(&out), ["n"]);
+
+    let dir = shipped_ui_repo("", &[]);
+    let r = dir.path();
+    let base = head(r);
+    ok(
+        r,
+        &[
+            "subjects",
+            "move",
+            "s",
+            "--to",
+            "verifying",
+            "--reason",
+            "a later slice",
+        ],
+    );
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "a");
+    let out = pr_check(r, &base);
+    assert!(demands(&out).is_empty(), "{}", text(&out));
+    assert_eq!(waivers_named(&out), ["a"]);
+}
+
+/// workflow.diff-gate.12 (F4, failure path, #347): a waiver on a change of a shipped subject leaves the trigger
+/// reported, and the report names the change.
+#[test]
+fn workflow_diff_gate_12_a_shipped_subjects_change_is_named_as_not_counted() {
+    let dir = shipped_ui_repo("", &[]);
+    let r = dir.path();
+    let base = head(r);
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "a");
+    let out = pr_check(r, &base);
+    let found = demands(&out);
+    assert_eq!(subjects(&found), ["workflow trigger:ui"], "{}", text(&out));
+    assert!(
+        all_say(&found, "`a` is not counted because its subject `s` is shipped")
+            && all_say(&found, "canon subjects move s --to verifying"),
+        "{found:?}"
+    );
+}
+
+/// workflow.event.07 (F5): a waiver or a scale judgement says at once what it will not do.
+#[test]
+fn workflow_event_07_a_waiver_and_a_judgement_say_what_they_will_not_do() {
+    let dir = shipped_ui_repo("  scale: scale/1.0.0.yaml\n", &[("scale/1.0.0.yaml", SCALE)]);
+    let r = dir.path();
+    assert_ok(&done_in(r, "a", "ui@1.0.0", "shoot", None));
+    let waived = assert_ok(&waive(r, "a", "ui", "lead"));
+    assert_eq!(
+        warned(&waived),
+        [
+            "WORKFLOW_SUBJECT_SHIPPED",
+            "WORKFLOW_WAIVER_COVERS_PULL_REQUEST",
+            "WORKFLOW_WAIVER_KEEPS_STEPS"
+        ]
+    );
+    let judged = assert_ok(&judge(r, "full", &["touches-users=yes"]));
+    assert_eq!(warned(&judged), ["WORKFLOW_SUBJECT_SHIPPED"]);
+}
+
+/// workflow.event.08 (F5, failure path): a refused waiver writes and warns nothing, and a change of an unshipped subject
+/// gets no shipped-subject warning.
+#[test]
+fn workflow_event_08_a_refused_waiver_writes_and_warns_nothing() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    new_change(r, "b");
+    let before = state(r);
+    let refused = waive(r, "b", "ui", "intern");
+    assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
+    assert_eq!(warned(&json(&refused)), [""; 0]);
+    assert_eq!(state(r), before);
+    let waived = assert_ok(&waive(r, "b", "ui", "lead"));
+    assert_eq!(warned(&waived), ["WORKFLOW_WAIVER_COVERS_PULL_REQUEST"]);
+}
+
+/// workflow.handoff.06 (F6, #334): a change outside every handing workflow records the receiving step without `--from`.
+#[test]
+fn workflow_handoff_06_a_change_outside_the_handing_workflow_needs_no_from() {
+    let dir = handoff_repo();
+    let r = dir.path();
+    let body = assert_ok(&done_in(r, "b", "build@1.0.0", "take", None));
+    assert!(body["data"]["event"]["from"].is_null(), "{body}");
+}
+
+/// workflow.handoff.07 (F6, failure path): a change its brief puts in the handing workflow is refused without `--from`,
+/// or with a wrong or outdated one.
+#[test]
+fn workflow_handoff_07_a_following_change_needs_a_current_from() {
+    let dir = handoff_repo();
+    let r = dir.path();
+    write(
+        r,
+        ".canon/changes/b/brief.md",
+        &brief("---\nworkflow: research@1.0.0\nstep: find\n---\n"),
+    );
+    let before = state(r);
+    let out = done_in(r, "b", "build@1.0.0", "take", None);
+    assert_eq!(refusal(&out).2, "WORKFLOW_HANDOFF_MISSING", "{}", text(&out));
+    assert_eq!(state(r), before);
+    let first = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    let second = event_id(&done_in(r, "a", "research@1.0.0", "find", None));
+    assert_stale(r, &first);
+    let note = event_id(&done_in(r, "a", "research@1.0.0", "note", None));
+    let out = done_in(r, "b", "build@1.0.0", "take", Some(&note));
+    assert_eq!(
+        refusal(&out).2,
+        "WORKFLOW_HANDOFF_WRONG_SOURCE",
+        "{}",
+        text(&out)
+    );
+    assert_ok(&done_in(r, "b", "build@1.0.0", "take", Some(&second)));
+}
+
+/// `apps/**` requires the workflows `required`, which `lead` may waive.
+fn trigger_r(required: &str) -> String {
+    format!("  triggers:\n    - id: r\n      paths: [\"apps/**\"]\n      require_workflows: [{required}]\n      waive_roles: [lead]\n")
+}
+
+/// Two workflows whose last step hands to the first step of the other.
+fn mutual(id: &str, other: &str) -> String {
+    format!("schema: workflow/1\nid: {id}\nversion: 1.0.0\ntitle: {id}\nsteps:\n  - {{id: intake, title: Intake, inputs: [report], evidence: {{required: false, kind: path}}, next: [out]}}\n  - {{id: out, title: Out, outputs: [report], handsTo: [{{workflow: {other}@1.0.0, step: intake, output: report}}], evidence: {{required: false, kind: path}}, next: []}}\n")
+}
+
+/// workflow.handoff.08 (F7, #326): a waived handing workflow asks for no `--from` and none of its steps, also when
+/// another followed workflow hands to the step or two hand to each other.
+#[test]
+fn workflow_handoff_08_a_waived_handing_workflow_asks_for_nothing() {
+    let survey = RESEARCH.replace("id: research", "id: survey");
+    let dir = repo_files(
+        &trigger_r("\"research@1.0.0\""),
+        &[
+            ("workflows/research/1.0.0.yaml", RESEARCH),
+            ("workflows/survey/1.0.0.yaml", &survey),
+            ("workflows/build/1.0.0.yaml", BUILD),
+        ],
+    );
+    let r = dir.path();
+    new_change(r, "b");
+    assert_ok(&done_in(r, "b", "survey@1.0.0", "find", None));
+    assert_ok(&waive(r, "b", "r", "lead"));
+    assert_ok(&done_in(r, "b", "build@1.0.0", "take", None));
+    let out = run(r, &["gate", "check", "--change", "b"]);
+    assert!(
+        demands(&out)
+            .iter()
+            .all(|(subject, _)| !subject.contains("research@1.0.0")),
+        "{}",
+        text(&out)
+    );
+
+    let (east, west) = (mutual("east", "west"), mutual("west", "east"));
+    let dir = repo_files(
+        &trigger_r("\"east@1.0.0\", \"west@1.0.0\""),
+        &[
+            ("workflows/east/1.0.0.yaml", &east),
+            ("workflows/west/1.0.0.yaml", &west),
+        ],
+    );
+    let r = dir.path();
+    create_change(r, "b");
+    write_brief(r, "b", "apps/view.txt");
+    for workflow in ["east@1.0.0", "west@1.0.0"] {
+        let out = done_in(r, "b", workflow, "intake", None);
+        assert_eq!(refusal(&out).2, "WORKFLOW_HANDOFF_MISSING", "{}", text(&out));
+    }
+    assert_ok(&waive(r, "b", "r", "lead"));
+    for workflow in ["east@1.0.0", "west@1.0.0"] {
+        assert_ok(&done_in(r, "b", workflow, "intake", None));
+    }
+}
+
+/// workflow.handoff.09 (F7, failure path): a waiver discards no record, and a scale level that also asks for the
+/// workflow keeps `--from` required.
+#[test]
+fn workflow_handoff_09_a_waiver_discards_no_record_and_overrides_no_scale_level() {
+    let scale = SCALE.replace(
+        "    steps: all\n",
+        "    steps: all\n    always: [research@1.0.0]\n",
+    );
+    let trigger = trigger_r("\"research@1.0.0\"");
+    let dir = repo_files(
+        &format!("  scale: scale/1.0.0.yaml\n{trigger}"),
+        &[
+            ("scale/1.0.0.yaml", &scale),
+            ("workflows/research/1.0.0.yaml", RESEARCH),
+            ("workflows/build/1.0.0.yaml", BUILD),
+        ],
+    );
+    let r = dir.path();
+    new_change(r, "b");
+    assert_ok(&run(
+        r,
+        &[
+            "workflows",
+            "judge",
+            "b",
+            "--level",
+            "full",
+            "--answer",
+            "touches-users=yes",
+        ],
+    ));
+    assert_ok(&waive(r, "b", "r", "lead"));
+    let out = done_in(r, "b", "build@1.0.0", "take", None);
+    assert_eq!(refusal(&out).2, "WORKFLOW_HANDOFF_MISSING", "{}", text(&out));
+
+    let dir = repo_files(
+        &trigger,
+        &[
+            ("workflows/research/1.0.0.yaml", RESEARCH),
+            ("workflows/build/1.0.0.yaml", BUILD),
+        ],
+    );
+    let r = dir.path();
+    new_change(r, "b");
+    assert_ok(&done_in(r, "b", "research@1.0.0", "find", None));
+    assert_ok(&waive(r, "b", "r", "lead"));
+    let out = run(r, &["gate", "check", "--change", "b"]);
+    let found: Vec<(String, String)> = demands(&out)
+        .into_iter()
+        .filter(|(subject, _)| subject.contains("research@1.0.0"))
+        .collect();
+    assert_eq!(
+        subjects(&found),
+        ["workflow b:research@1.0.0:note"],
+        "{}",
+        text(&out)
+    );
+    assert!(all_say(&found, "a waiver discards no record"), "{found:?}");
 }
