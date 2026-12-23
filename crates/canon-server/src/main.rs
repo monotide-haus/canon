@@ -1,5 +1,5 @@
-//! `canon-server`, the command line of the server. Every subcommand but `--version` takes `--config <file>`; each prints
-//! one JSON line and exits 2 when it cannot run. `serve` runs until the process ends.
+//! `canon-server`, the command line of the server. Every subcommand but `check` and `--version` takes `--config <file>`;
+//! each prints one JSON line and exits 2 when it cannot run. `serve` runs until the process ends.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -13,7 +13,8 @@ use canon_server::http::Front;
 use canon_server::identity::{self, Identities};
 use canon_server::import::{self, OldHost};
 use canon_server::run::{
-    Acting, Caller, Invocation, Kind, Operations, Output, Repositories, Repository, Web,
+    check_canon, Acting, Caller, Invocation, Kind, Operations, Output, Repositories, Repository,
+    Web, RUN_TIMEOUT,
 };
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
@@ -26,7 +27,7 @@ const USAGE: &str = "usage: canon-server <command> --config <file>, the command 
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
 restore --repository <owner/name> --from <dir>; tokens <create|list|revoke> [--name <host>] \
-[--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; --version";
+[--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
 
 /// The name the server's own calls are recorded under.
 const SERVER: &str = "canon-server";
@@ -143,13 +144,13 @@ fn parts(config: &Config) -> Result<Parts, String> {
 }
 
 fn serve(config: &Config, listen: &str) -> Result<Value, String> {
+    check_canon(&config.canon, RUN_TIMEOUT)?;
     let Parts {
         store,
         code,
         operations,
         github,
     } = parts(config)?;
-    operations.check_canon()?;
     let identities = Arc::new(Identities::new(config));
     let web = config.sign_on.is_some().then(|| {
         Arc::new(Pages::new(
@@ -233,6 +234,11 @@ fn run() -> Result<Value, String> {
     let args = Args::parse()?;
     if matches!(args.command.as_str(), "--version" | "version") {
         return Ok(json!({"version": VERSION}));
+    }
+    // for the build of an image, which has no settings: the canon binary the settings name by default
+    if args.command == "check" {
+        let operations = check_canon(Path::new("canon"), RUN_TIMEOUT)?;
+        return Ok(json!({"version": VERSION, "operations": operations}));
     }
     let config = Config::load(Path::new(args.need("config")?)).map_err(|e| e.to_string())?;
     match args.command.as_str() {

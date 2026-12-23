@@ -1549,20 +1549,43 @@ fn server_front_22_a_canon_with_other_operations_stops_the_server_before_it_list
         .retain(|entry| entry["operation"] != "status");
     let list = moved.fixture.scratch("older").join("list.json");
     fs::write(&list, answer.to_string()).expect("write the list");
-    let older = script(&moved, "older", &format!("cat {}", list.display()));
-    let ended = Command::new(env!("CARGO_BIN_EXE_canon-server"))
-        .args(["serve", "--listen", "127.0.0.1:0", "--config"])
-        .arg(settings_of(&moved, &older))
-        .output()
-        .expect("run serve");
-    assert_eq!(ended.status.code(), Some(2));
-    let report: Value = serde_json::from_slice(&ended.stdout).expect("one JSON line");
-    assert!(
-        report["error"]
-            .as_str()
-            .is_some_and(|error| error.contains("only the server has status")),
-        "{report}"
+    let older = script(&moved, "canon", &format!("cat {}", list.display()));
+    let server = env!("CARGO_BIN_EXE_canon-server");
+    let refused = |ended: std::process::Output| {
+        assert_eq!(ended.status.code(), Some(2));
+        let report: Value = serde_json::from_slice(&ended.stdout).expect("one JSON line");
+        assert!(
+            report["error"]
+                .as_str()
+                .is_some_and(|error| error.contains("only the server has status")),
+            "{report}"
+        );
+    };
+    refused(
+        Command::new(server)
+            .args(["serve", "--listen", "127.0.0.1:0", "--config"])
+            .arg(settings_of(&moved, &older))
+            .output()
+            .expect("run serve"),
     );
+    // `check` takes no settings: it asks the `canon` found on PATH
+    let check = |canon: &Path| {
+        let folder = canon.parent().expect("a folder").to_path_buf();
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let path =
+            std::env::join_paths(std::iter::once(folder).chain(std::env::split_paths(&path)))
+                .expect("a PATH");
+        Command::new(server)
+            .arg("check")
+            .env("PATH", path)
+            .output()
+            .expect("run check")
+    };
+    refused(check(&older));
+    let passed = check(&canon_binary());
+    let report: Value = serde_json::from_slice(&passed.stdout).expect("one JSON line");
+    assert_eq!(passed.status.code(), Some(0), "{report}");
+    assert!(report["data"]["operations"].as_u64().is_some_and(|n| n > 0));
 }
 
 #[test]
