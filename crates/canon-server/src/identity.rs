@@ -2,7 +2,7 @@
 //!
 //! | caller | proof | where | may |
 //! |---|---|---|---|
-//! | agent | a token of its host, stored hashed | `/repos/` | everything but a direct approval |
+//! | agent | a token of its host, stored hashed | `/repos/` | what its scope says, never a direct approval |
 //! | person | the sign-on's ID token, in the header the settings name | `/web/` | read; approve when listed |
 //! | CI | GitHub Actions' identity token | `/repos/` | read, add evidence and ask the gate, for its repository |
 //!
@@ -22,7 +22,7 @@ use crate::oidc::{self, Expected, Keys, Rejected};
 use crate::run::{Caller, Identify, Kind, Repositories};
 
 /// How an agent token begins, which no JWT does.
-const TOKEN_PREFIX: &str = "canon_";
+use crate::run::{Caller, Identify, Kind, Repositories, Repository};
 
 /// Whether `path` is one of the web pages and their calls.
 pub fn is_web(path: &str) -> bool {
@@ -112,6 +112,8 @@ impl Identities {
             name: listed.map_or_else(|| sub.to_string(), |approver| approver.name.clone()),
             repositories: Repositories::All,
             may_approve: listed.is_some(),
+            // the one thing a person writes
+            may_write: listed.is_some(),
         })
     }
 
@@ -160,6 +162,8 @@ impl Identities {
             name: repository.clone(),
             repositories: Repositories::Named(vec![repository]),
             may_approve: false,
+            // its evidence; the front refuses every other write of a CI identity
+            may_write: true,
         })
     }
 
@@ -178,8 +182,13 @@ impl Identities {
         Ok(Caller {
             kind: Kind::Agent,
             name: found.name,
-            repositories: Repositories::All,
+            repositories: if found.repositories == [EVERY] {
+                Repositories::All
+            } else {
+                Repositories::Named(found.repositories)
+            },
             may_approve: false,
+            may_write: !found.read_only,
         })
     }
 }
@@ -202,7 +211,44 @@ impl Identify for Identities {
 struct Token {
     name: String,
     sha256: String,
+    /// `owner/name` and `owner/*`, or `*` alone.
+    repositories: Vec<String>,
+    read_only: bool,
     created_at: String,
+}
+
+/// The scope of a token that reaches every repository.
+const EVERY: &str = "*";
+
+/// The scope `list` names, comma separated: `owner/name`, `owner/*`, or `*` alone, of owners the server serves.
+fn scope(config: &Config, list: &str) -> Result<Vec<String>, String> {
+    let entries: Vec<String> = list
+        .split(',')
+        .map(|entry| entry.trim().to_ascii_lowercase())
+        .filter(|entry| !entry.is_empty())
+        .collect();
+    if entries.is_empty() {
+        return Err("--repositories names none".to_string());
+    }
+    if entries == [EVERY] {
+        return Ok(entries);
+    }
+    for entry in &entries {
+        let Some((owner, name)) = entry
+            .split_once('/')
+            .filter(|(_, name)| *name == EVERY || Repository::parse(entry).is_ok())
+        else {
+            return Err(format!(
+                "`{entry}` is not `owner/name` or `owner/*`; `*` stands alone"
+            ));
+        };
+        if !config.serves(owner) {
+            return Err(format!(
+                "`{owner}` of `{owner}/{name}` is not an owner in the server's settings"
+            ));
+        }
+    }
+    Ok(entries)
 }
 
 fn hashed(token: &str) -> String {
@@ -249,11 +295,18 @@ fn write_tokens(data: &Path, tokens: &[Token]) -> Result<(), String> {
     std::fs::rename(&next, &path).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
-/// `canon-server tokens <create|list|revoke> [--name <host>]`. `create` answers the token, this once.
+/// `canon-server tokens <create|list|revoke> [--name <host>] [--repositories <list>] [--read-only]`. `create` needs a
+/// name and a scope, and answers the token, this once.
 ///
 /// # Errors
-/// An unknown action, a missing or wrong name, or a file that cannot be read or written.
-pub fn tokens_command(config: &Config, action: &str, name: Option<&str>) -> Result<Value, String> {
+/// An unknown action, a missing or wrong name or scope, or a file that cannot be read or written.
+pub fn tokens_command(
+    config: &Config,
+    action: &str,
+    name: Option<&str>,
+    repositories: Option<&str>,
+    read_only: bool,
+) -> Result<Value, String> {
     let named = || match name {
         Some(name) if is_name(name) => Ok(name),
         Some(name) => Err(format!(
@@ -265,12 +318,25 @@ pub fn tokens_command(config: &Config, action: &str, name: Option<&str>) -> Resu
         "list" => {
             let tokens: Vec<Value> = read_tokens(&config.data)?
                 .into_iter()
-                .map(|token| json!({"name": token.name, "createdAt": token.created_at}))
+                .map(|token| {
+                    json!({
+                        "name": token.name,
+                        "repositories": token.repositories,
+                        "readOnly": token.read_only,
+                        "createdAt": token.created_at,
+                    })
+                })
                 .collect();
             Ok(json!({"tokens": tokens}))
         }
         "create" => {
             let name = named()?;
+            let repositories = scope(
+                config,
+                repositories.ok_or(
+                    "tokens create needs --repositories <list>: `owner/name` and `owner/*`, comma separated, or `*`",
+                )?,
+            )?;
             let _lock = lock_tokens(&config.data)?;
             let mut tokens = read_tokens(&config.data)?;
             if tokens.iter().any(|held| held.name == name) {
@@ -289,10 +355,14 @@ pub fn tokens_command(config: &Config, action: &str, name: Option<&str>) -> Resu
             tokens.push(Token {
                 name: name.to_string(),
                 sha256: hashed(&token),
+                repositories: repositories.clone(),
+                read_only,
                 created_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             });
             write_tokens(&config.data, &tokens)?;
-            Ok(json!({"name": name, "token": token}))
+            Ok(
+                json!({"name": name, "repositories": repositories, "readOnly": read_only, "token": token}),
+            )
         }
         "revoke" => {
             let name = named()?;
