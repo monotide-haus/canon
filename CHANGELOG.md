@@ -6,7 +6,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ### Changed
 
-- `canon evidence add`, `add-all` and `audit` store a `--report junit:` file without the `hostname` attribute of its test suites, which names the machine the tests ran on (#411). The digest on the record is of the stored copy, so a report that named its machine gets another digest than before. Reports already stored stay as they are, and a file bound with `--artifact` is stored as it is.
+- `canon evidence add`, `add-all` and `audit` store a `--report junit:` file without the `hostname` attribute of its test suites, which names the machine the tests ran on (#411). The digest on the record is of the stored copy, so a report that named its machine gets another digest than before. Reports already stored stay as they are, and a file bound with `--artifact` is stored as it is: binding the same report both ways warns `REPORT_COPY_NAMES_MACHINE`.
 
 ## 0.62.1 (2026-12-24)
 

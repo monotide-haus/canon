@@ -60166,6 +60166,11 @@
             "meaning": "remote mode: an earlier canon command in this folder was stopped before its records reached the server, so its files were taken back before this command began; files changed by hand stay (the message names the folder that keeps what canon could not attribute)"
           },
           {
+            "code": "REPORT_COPY_NAMES_MACHINE",
+            "fix": "Leave out the --artifact for that file, or keep it when the name may be published.",
+            "meaning": "a `--report` file that is stored without the `hostname` attribute of its suites is bound as an `--artifact` too, whose copy is stored as it is and names the machine"
+          },
+          {
             "code": "RETRIEVE_REGIME_FELL_BACK",
             "fix": "Pass the regime that holds the guidance you want with --regime, or record guidance under the requested regime.",
             "meaning": "`retrieve` served guidance from a regime derived by fallback instead of the one asked for"

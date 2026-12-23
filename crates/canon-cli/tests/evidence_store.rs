@@ -808,4 +808,32 @@ fn a_stored_junit_report_carries_no_hostname_and_verifies() {
         "{}",
         text(&gate)
     );
+    // Recorded again, it is a repeat of the record that stands.
+    let again = attest(repo, &["--report", "junit:reports/junit.xml"]);
+    assert!(text(&again).contains("unchanged"), "{}", text(&again));
+    assert_eq!(committed_records(repo).len(), 1);
+
+    // The file on disk is no copy of what was stored: with the blob lost, both commands say to record again.
+    std::fs::remove_file(blob(repo, stored)).unwrap();
+    for command in [["gate", "check"], ["artifacts", "store"]] {
+        let said = text(&canon(repo, &command));
+        assert!(said.contains("canon evidence add"), "{command:?}: {said}");
+    }
+
+    // Bound as an --artifact too, that copy keeps the name, and the command says so.
+    let both = attest(
+        repo,
+        &[
+            "--report",
+            "junit:reports/junit.xml",
+            "--artifact",
+            "reports/junit.xml",
+        ],
+    );
+    assert!(both.status.success(), "{}", text(&both));
+    assert!(
+        text(&both).contains("with the name of the machine"),
+        "{}",
+        text(&both)
+    );
 }

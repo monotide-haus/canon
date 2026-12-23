@@ -945,6 +945,16 @@ fn check_external_basename_collision(
     Ok(())
 }
 
+/// Says that a report stored without the machine name is also bound as an `--artifact`, whose copy keeps it (#411).
+fn say_named_copy<'f>(report: &ParsedReport, mut artifacts: impl Iterator<Item = &'f BoundFile>) {
+    if report.strips_hostname && artifacts.any(|file| file.resolved == report.resolved) {
+        crate::json_out::warn(
+            "REPORT_COPY_NAMES_MACHINE",
+            format!("warning: `{}` is bound with --artifact too, and that copy is stored as it is, with the name of the machine in it; leave out the --artifact to keep the name out", report.relative),
+        );
+    }
+}
+
 /// Read, hash, and (for reports) match every requested file. Writes
 /// nothing (module doc).
 pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
@@ -1006,6 +1016,7 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
             }
         }
         outcomes.extend(matched.iter().map(|case| case.outcome));
+        say_named_copy(&report, bound.files.iter());
         bound.add_file(report.file());
         bound.attachments.extend(matched.iter().map(|case| {
             report.attachment(
@@ -1129,6 +1140,7 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
         let report = read_report(&repo, *format, path, request.max_bytes)?;
         check_external_basename_collision(&mut seen_external, &report)?;
         if !reports.iter().any(|seen| seen.resolved == report.resolved) {
+            say_named_copy(&report, scoped.iter().map(|(_, _, file)| file));
             reports.push(report);
         }
     }
@@ -2734,8 +2746,8 @@ mod tests {
     /// #411: only the suites' own attribute goes, and every other byte stays, behind a byte order mark too.
     #[test]
     fn a_report_loses_the_hostname_of_its_suites_and_nothing_else() {
-        let report = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites hostname='box' name=\"a hostname='x'\">\n  <testsuite name=\"s\"\n     hostname = \"runner-7\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite hostname=\"empty\"/>\n</testsuites>\n";
-        let kept = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites name=\"a hostname='x'\">\n  <testsuite name=\"s\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite/>\n</testsuites>\n";
+        let report = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites hostname='box' name=\"a hostname='x'\">\n  <testsuite name=\"s\"\n     hostname = \"runner-7\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite hostname=\"empty\"/>\n  <!-- <testsuite hostname=\"c\"> --><testsuite><properties><property name=\"hostname\" value=\"p\"/></properties><system-err><![CDATA[<testsuite hostname=\"d\">]]></system-err></testsuite>\n</testsuites>\n";
+        let kept = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites name=\"a hostname='x'\">\n  <testsuite name=\"s\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite/>\n  <!-- <testsuite hostname=\"c\"> --><testsuite><properties><property name=\"hostname\" value=\"p\"/></properties><system-err><![CDATA[<testsuite hostname=\"d\">]]></system-err></testsuite>\n</testsuites>\n";
         assert_eq!(without_hostname(report), kept);
         assert!(matches!(without_hostname(kept), Cow::Borrowed(_)));
     }

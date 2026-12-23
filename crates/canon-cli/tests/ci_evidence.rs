@@ -1454,3 +1454,34 @@ fn gate_ci_run_12_a_malformed_ci_is_a_malformed_record_and_an_unknown_key_is_rea
         text(&gate)
     );
 }
+
+/// #411: a report that names its machine is stored without the name, under one digest in the attachments and in the
+/// `ci` block, and the store and the gate accept the records.
+#[test]
+fn a_report_naming_its_machine_has_one_digest_through_a_from_ci_batch() {
+    let dir = shop_repo();
+    let repo = dir.path();
+    let report = SUITE.replacen("<testsuite>", "<testsuite hostname=\"runner-7\">", 1);
+    write(repo, REPORT, &report);
+    let stored = format!("{:x}", Sha256::digest(SUITE));
+
+    let out = ci_batch(repo, REPORT, "1", &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    let all = records(repo, None);
+    assert_eq!(all.len(), 3, "{all:?}");
+    for record in &all {
+        assert_eq!(record["ci"]["reports"][0]["sha256"], stored.as_str());
+        for attachment in record["attachments"].as_array().expect("attachments") {
+            assert_eq!(attachment["sha256"], stored.as_str(), "{record}");
+        }
+    }
+    let blobs = repo.join(".canon/artifacts/sha256");
+    assert_eq!(
+        std::fs::read(blobs.join(&stored)).unwrap(),
+        SUITE.as_bytes()
+    );
+    assert!(!blobs.join(sha256_of(repo, REPORT)).exists());
+    ok(repo, &["artifacts", "verify"]);
+    let gate = canon(repo, &["gate", "check"]);
+    assert!(!text(&gate).contains("stale-evidence"), "{}", text(&gate));
+}
