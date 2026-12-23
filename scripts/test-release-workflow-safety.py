@@ -1177,6 +1177,22 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(self.run_refusal("", ""), 0)
 
 
+class SilentSkip(unittest.TestCase):
+    """The job that records a green suite must not be skipped with a job far above it."""
+
+    def test_the_tracked_workflows_pass(self) -> None:
+        for name in ("test.yml", "build-native.yml", "publish.yml", "pr-guard.yml"):
+            self.assertEqual(CHECKER.silent_skip_errors(workflow(name), name), [], name)
+
+    def test_the_suite_job_without_a_status_function_is_named(self) -> None:
+        text = workflow("test.yml")
+        guarded = "    if: ${{ !cancelled() && needs.plan.outputs.suite == 'run' }}\n"
+        self.assertEqual(text.count(guarded), 1)
+        errors = CHECKER.silent_skip_errors(text.replace(guarded, "    if: ${{ needs.plan.outputs.suite == 'run' }}\n"), "test.yml")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("job `suite` waits for", errors[0])
+
+
 class TimeoutTests(unittest.TestCase):
     NAMES = ("build-native.yml", "publish.yml", "test.yml", "pr-guard.yml")
 
