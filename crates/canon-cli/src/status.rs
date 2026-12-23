@@ -1346,8 +1346,13 @@ fn advisory_state(
         if on.is_ending(ctx.now) {
             ctx.code_tree = code_tree.get(repo).map(str::to_string);
             // No record that does not read is a process problem, so the records are not judged: the archive stays closed.
-            let found =
-                crate::gate::collect_violations(repo, ctx, code_tree, &Default::default()).0;
+            let found = crate::gate::collect_violations(
+                repo,
+                ctx,
+                code_tree,
+                &crate::gate::Asked::default(),
+            )
+            .0;
             state.ending = on.ending(
                 ctx.now,
                 found
