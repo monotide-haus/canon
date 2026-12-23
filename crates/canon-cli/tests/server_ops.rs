@@ -229,8 +229,10 @@ fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
     )
     .unwrap();
 
-    let unfinished =
-        brief("A visitor sees the saved cart.").replace("## Out of scope\n\nSocial sign-in.\n", "");
+    let unread = format!(
+        "---\nwaive: [\n---\n{}",
+        brief("A visitor sees the saved cart.")
+    );
     for (id, path, broken) in [
         ("canon.yaml", "canon.yaml", "storage: [\n"),
         (".canon~policy.yaml", ".canon/policy.yaml", "gate: [\n"),
@@ -242,7 +244,7 @@ fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
         (
             BRIEF_ID,
             ".canon/changes/add-login/brief.md",
-            unfinished.as_str(),
+            unread.as_str(),
         ),
         // A new text that does not pass leaves no file behind.
         (
@@ -273,6 +275,28 @@ fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
         "TEXT_NOT_FOUND",
     );
     assert!(!r.join(".canon/specs/loose.feature").exists());
+
+    // A brief with a blocker is a draft: it is saved, and the answer says what to check.
+    let unfinished =
+        brief("A visitor sees the saved cart.").replace("## Out of scope\n\nSocial sign-in.\n", "");
+    let read = string(&ok(r, &["texts", "get", BRIEF_ID])["data"]["sha256"]);
+    let saved = ok(r, &save(BRIEF_ID, &unfinished, &read, "writer-a"));
+    assert_eq!(std::fs::read_to_string(brief_path(r)).unwrap(), unfinished);
+    let warnings = saved["meta"]["warnings"].as_array();
+    let warning = warnings
+        .into_iter()
+        .flatten()
+        .find(|warning| warning["code"] == "BRIEF_SAVED_WITH_BLOCKERS")
+        .unwrap_or_else(|| panic!("no warning: {saved}"));
+    let said = string(&warning["message"]);
+    assert!(
+        said.contains("1 blocker(s)") && said.contains("brief.section-missing"),
+        "{said}"
+    );
+    assert_eq!(
+        saved["meta"]["next"][0]["operation"], "briefs.check",
+        "{saved}"
+    );
 }
 
 #[test]

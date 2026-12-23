@@ -1,6 +1,7 @@
 //! The repository's texts, read and saved whole: briefs, feature files, workflow definitions and settings files. A save names
 //! the sha256 of the text that was read, so the second of two saves from one text is refused and nothing of it is written; a
-//! text that does not pass canon's check of its kind is taken back.
+//! text that does not pass canon's check of its kind is taken back. A brief with blockers is a draft: it is saved and the
+//! answer says so; only a brief that cannot be judged is taken back.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -17,6 +18,9 @@ use crate::cli::text::{TextGetArgs, TextListArgs, TextPutArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
+use crate::next::After;
+use crate::role::Role;
+use crate::status::{NextStep, StepActor};
 
 const CANON_YAML: &str = "canon.yaml";
 const POLICY_YAML: &str = ".canon/policy.yaml";
@@ -385,9 +389,16 @@ pub(crate) fn expects(expected: &str, current: Option<&str>) -> bool {
     }
 }
 
-/// The problems canon's check of `kind` finds in the repository as it is, so that a save is judged by what it adds.
-fn problems(repo: &Path, layout: &Layout, path: &str, kind: TextKind) -> BTreeSet<String> {
+/// The problems canon's check of `kind` finds in the repository as it is, so that a save is judged by what it adds; and,
+/// for a brief, the rule of each blocker `canon briefs check` would fail on, which takes nothing back.
+fn problems(
+    repo: &Path,
+    layout: &Layout,
+    path: &str,
+    kind: TextKind,
+) -> (BTreeSet<String>, Vec<String>) {
     let mut found = BTreeSet::new();
+    let mut blockers = Vec::new();
     match kind {
         TextKind::Feature => {
             for root in &layout.specs {
@@ -475,19 +486,22 @@ fn problems(repo: &Path, layout: &Layout, path: &str, kind: TextKind) -> BTreeSe
                 match crate::brief_check::check_text(repo, change, &file, &text, None)
                     .and_then(|checked| crate::brief_bind::bind(repo, &text).map(|_| checked))
                 {
-                    // What `canon briefs check` fails on. The save records its writer as the author after this
-                    // check, so a text nobody is yet named as writing is not counted against it.
-                    Ok(checked) => found.extend(
-                        checked
-                            .evaluation
-                            .findings
-                            .iter()
-                            .filter(|finding| {
-                                finding.severity == crate::brief_check::Severity::Blocker
-                                    && finding.rule != crate::brief_check::UNATTRIBUTED_RULE
-                            })
-                            .map(|finding| format!("{}: {}", finding.rule, finding.excerpt)),
-                    ),
+                    // The save records its writer as the author after this check, so a text nobody is yet named as
+                    // writing is not counted against it.
+                    Ok(checked) => {
+                        for finding in checked.evaluation.findings {
+                            if finding.severity != crate::brief_check::Severity::Blocker
+                                || finding.rule == crate::brief_check::UNATTRIBUTED_RULE
+                            {
+                                continue;
+                            }
+                            // With a frontmatter that does not read, neither its kind nor its waivers are known.
+                            if finding.rule == "brief.frontmatter-invalid" {
+                                found.insert(format!("{}: {}", finding.rule, finding.excerpt));
+                            }
+                            blockers.push(finding.rule);
+                        }
+                    }
                     Err(e) => {
                         found.insert(e.message().to_string());
                     }
@@ -495,7 +509,7 @@ fn problems(repo: &Path, layout: &Layout, path: &str, kind: TextKind) -> BTreeSe
             }
         }
     }
-    found
+    (found, blockers)
 }
 
 /// Puts `path` back to `previous`, removing a file that was not there.
@@ -509,6 +523,8 @@ fn put_back(file: &Path, previous: Option<&[u8]>) -> std::io::Result<()> {
 struct Saved {
     report: TextPutReport,
     changed: bool,
+    /// The rule of each blocker of a saved brief.
+    blockers: Vec<String>,
 }
 
 fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
@@ -525,9 +541,14 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     };
     // A save repeated after its answer was lost finds its own text there.
     if previous.as_deref() == Some(args.content.as_bytes()) {
+        let blockers = match kind {
+            TextKind::Brief => problems(repo, &Layout::read(repo), &path, kind).1,
+            _ => Vec::new(),
+        };
         return Ok(Saved {
             report: report(current),
             changed: false,
+            blockers,
         });
     }
     if !expects(&args.expected, current.as_deref()) {
@@ -548,7 +569,7 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
         }
     }
     let layout = Layout::read(repo);
-    let before = problems(repo, &layout, &path, kind);
+    let (before, _) = problems(repo, &layout, &path, kind);
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(|e| write_failed(&path, &e))?;
     }
@@ -556,10 +577,8 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
         .map_err(|e| write_failed(&path, &e))?;
     // `canon.yaml` says where the others are, so it is read again after its own save.
     let layout = Layout::read(repo);
-    let new: Vec<String> = problems(repo, &layout, &path, kind)
-        .difference(&before)
-        .cloned()
-        .collect();
+    let (after, blockers) = problems(repo, &layout, &path, kind);
+    let new: Vec<String> = after.difference(&before).cloned().collect();
     if !new.is_empty() {
         put_back(&file, previous.as_deref()).map_err(|e| write_failed(&path, &e))?;
         return Err(crate::cli_error::refused(
@@ -591,6 +610,7 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     Ok(Saved {
         report: report(current),
         changed: true,
+        blockers,
     })
 }
 
@@ -669,6 +689,26 @@ pub(crate) fn run_list(args: &TextListArgs) -> u8 {
     }
 }
 
+/// Warns that the saved brief has blockers, and names the check that reads them as the next step.
+fn draft_warning(path: &str, blockers: &[String]) -> Option<After> {
+    let change = brief_change(path).filter(|_| !blockers.is_empty())?;
+    let rules: BTreeSet<&str> = blockers.iter().map(String::as_str).collect();
+    crate::json_out::warn(
+        "BRIEF_SAVED_WITH_BLOCKERS",
+        format!(
+            "`{path}` is saved as a draft with {} blocker(s) of `canon briefs check`: {}",
+            blockers.len(),
+            rules.into_iter().collect::<Vec<_>>().join(", ")
+        ),
+    );
+    Some(After::fixed(vec![NextStep {
+        command: format!("canon briefs check {change}"),
+        why: "it names each blocker of the draft and how to fix it".to_string(),
+        actor: StepActor::Agent,
+        role: Some(Role::Planner),
+    }]))
+}
+
 pub(crate) fn run_put(args: &TextPutArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
     match put(&repo, args) {
@@ -676,8 +716,14 @@ pub(crate) fn run_put(args: &TextPutArgs) -> u8 {
             if !saved.changed {
                 crate::json_out::mark_unchanged();
             }
+            let next = draft_warning(&saved.report.path, &saved.blockers);
             if args.json {
-                crate::json_out::data("texts put", &saved.report);
+                match &next {
+                    Some(next) => {
+                        crate::json_out::data_with_next("texts put", &saved.report, next);
+                    }
+                    None => crate::json_out::data("texts put", &saved.report),
+                }
             } else {
                 println!(
                     "canon texts put: {} {} (sha256 {})",
@@ -685,6 +731,9 @@ pub(crate) fn run_put(args: &TextPutArgs) -> u8 {
                     if saved.changed { "saved" } else { "unchanged" },
                     saved.report.sha256.get(..8).unwrap_or_default()
                 );
+                for line in next.iter().flat_map(After::lines) {
+                    println!("{line}");
+                }
             }
             0
         }

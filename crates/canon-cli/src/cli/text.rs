@@ -18,7 +18,7 @@ pub enum TextCommand {
     List(TextListArgs),
     /// Save one text whole, if it is still the text you read; a text that does not pass its check is taken back
     #[command(
-        after_help = "Examples:\n  canon texts put canon.yaml --content \"$(cat canon.yaml)\" --expected <sha256 of the text you read>\n\n`--expected` is the `sha256` `texts get` answered, or `none` for a new text. When the text has moved since, nothing is saved\nand the refusal (TEXT_CONFLICT) names the current sha256, writer and time. A published workflow version cannot change.\nSaving a brief records its author (`--actor`, `--session`)."
+        after_help = "Examples:\n  canon texts put canon.yaml --content \"$(cat canon.yaml)\" --expected <sha256 of the text you read>\n\n`--expected` is the `sha256` `texts get` answered, or `none` for a new text. When the text has moved since, nothing is saved\nand the refusal (TEXT_CONFLICT) names the current sha256, writer and time. A published workflow version cannot change.\nSaving a brief records its author (`--actor`, `--session`). A brief with blockers is saved as a draft, and the answer says so."
     )]
     Put(TextPutArgs),
 }
