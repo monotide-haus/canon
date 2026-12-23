@@ -206,7 +206,6 @@ Feature: server front
     Given a repository the server holds
     When a review, a finding or evidence is written without a commit, or with a commit the code host does not have
     Then each is refused, the first as missing its commit and the second as not found
-    And the refusal of a brief review finishes the call and names the default branch's tip to take when only the brief was read
     And nothing is recorded
     And while the code host does not answer, a record naming a commit the server does not have yet is refused as unavailable, with nothing recorded
 
@@ -253,3 +252,15 @@ Feature: server front
     When every operation the server serves is called over HTTP with its schema example, lists also a page at a time and previewed writes also committed
     Then each answer is the one the same command gives in the folder
     And an operation the server does not serve, or whose example it refuses, is named with its reason
+
+  # canon: {"schema":1,"at":"2026-12-23T20:24:06Z","actor":{"agent_id":"builder"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-server.F1
+  @server.front.25
+  Scenario: A review of a brief that names no commit takes the default branch's tip
+    Given a repository the server holds
+    When a brief is reviewed, and a finding of that review recorded, without naming a commit
+    Then both are recorded on the tip of the default branch as the server has it, and each answer names that commit as the default branch's
+    And a named commit wins
+    And a scenario review, and a finding of one, that names no commit is refused as missing its commit, with no offer of the default branch's tip
