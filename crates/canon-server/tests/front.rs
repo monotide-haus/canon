@@ -842,6 +842,7 @@ fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
             let (exit, stdout) = canon_in(
                 &moved.folder(),
                 operation,
+                &[],
                 &moved.main,
                 PLANNER,
                 &local_input,
@@ -1434,6 +1435,7 @@ fn server_front_14_the_gate_answers_who_asks_with_the_verdict_of_the_folder() {
     let (exit, stdout) = canon_in(
         &moved.folder(),
         "gate.check",
+        &[],
         &moved.main,
         LEAD,
         &json!({}),
