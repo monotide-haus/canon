@@ -27,8 +27,6 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("context-packs.verify", "a context pack made by `context-pack add`"),
     ("divergences.accept", "a scenario whose latest evidence is divergent, attested by another actor and session"),
     ("runs.end", "a run opened by `dispatch begin`, whose run id this one closes"),
-    ("files.get", "a file beside add-login's brief (FILE_NOT_FOUND)"),
-    ("files.put", "a file at out/receipt.json for the example to put (FILE_NOT_FOUND)"),
     ("gate.check", "a repo that passes the gate: the scratch repo has unattested scenarios, which exit 1 by contract"),
     ("texts.put", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),
     ("tasks.done", "a plan corpus with the task row"),
