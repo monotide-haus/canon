@@ -65,7 +65,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   await server?.stop(true);
-});
+}, 60_000);
 
 function brief(changeId: string, over: Partial<Brief> = {}): Brief {
   return {

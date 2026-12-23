@@ -260,7 +260,7 @@ afterAll(async () => {
   await browser?.close();
   for (const server of servers) await server.stop(true);
   rmSync(scratch, { recursive: true, force: true });
-});
+}, PAGE_TIMEOUT_MS);
 
 test(
   "report.dashboard.17 six panels show rows and notes from the snapshot, light and dark",
