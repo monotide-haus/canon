@@ -15,7 +15,7 @@ use canon_server::code::{Code, Source, Sources};
 use canon_server::import::{import, Request};
 use canon_server::run::Repository;
 use canon_server::store::Store;
-use fixture::{canon_binary, Fixture, CHANGE, REPOSITORY};
+use fixture::{canon_binary, Fixture, CHANGE, FINDINGS, REPOSITORY};
 use serde_json::Value;
 
 /// `canon-server serve` over the fixture's repository, stopped when it is dropped.
