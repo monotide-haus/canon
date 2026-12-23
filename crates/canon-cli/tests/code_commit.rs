@@ -62,6 +62,7 @@ fn command(repo: &Path, commit: Option<&str>, args: &[&str]) -> Command {
     command
         .args(args)
         .env("CANON_ACTOR", "canon")
+        .env("CANON_SESSION", "sess-server")
         .env_remove("CANON_CODE_COMMIT")
         .env_remove("CANON_RECORDS_REF")
         .current_dir(repo);
