@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use ring::hmac;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::checks::{commit_task, Checks, Task};
 use crate::github::App;
@@ -260,7 +260,7 @@ fn signature(text: &str) -> Option<[u8; 32]> {
     if hex.len() != 2 * bytes.len() {
         return None;
     }
-    for (byte, pair) in bytes.iter_mut().zip(hex.chunks_exact(2)) {
+    for (byte, pair) in bytes.iter_mut().zip(hex.as_chunks::<2>().0) {
         let digit = |at: usize| char::from(pair[at]).to_digit(16);
         *byte = u8::try_from(digit(0)? * 16 + digit(1)?).ok()?;
     }
@@ -287,7 +287,7 @@ impl Hook for Webhook {
             (405, "only POST")
         };
         let key = if status < 400 { "result" } else { "error" };
-        let body: Value = json!({ key: said });
+        let body = json!({ key: said });
         WebResponse {
             status,
             headers: answered,

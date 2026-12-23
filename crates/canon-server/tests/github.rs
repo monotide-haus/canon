@@ -49,7 +49,6 @@ struct Held {
     write_failures: Vec<(u16, Option<u64>)>,
 }
 
-#[derive(Debug)]
 struct Github {
     url: String,
     held: Arc<Mutex<Held>>,
@@ -424,7 +423,7 @@ impl Server {
     /// Wait until the newest check run on `sha` has this conclusion and a title that starts with `title`.
     fn wait_for(&self, sha: &str, conclusion: &str, title: &str) {
         let what = format!("{conclusion} ({title}) on {sha}");
-        self.wait(&what, Duration::from_secs(60), || {
+        self.wait(&what, Duration::from_mins(1), || {
             self.github
                 .check(sha)
                 .is_some_and(|(held, said)| held == conclusion && said.starts_with(title))
@@ -433,7 +432,7 @@ impl Server {
 
     fn agent() -> ureq::Agent {
         ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(60)))
+            .timeout_global(Some(Duration::from_mins(1)))
             .http_status_as_error(false)
             .build()
             .into()
