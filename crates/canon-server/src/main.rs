@@ -110,21 +110,29 @@ struct Parts {
 
 fn parts(config: &Config) -> Result<Parts, String> {
     let store = Arc::new(Store::open(&config.data).map_err(|problem| problem.to_string())?);
-    let code = Arc::new(Code::new(Arc::clone(&store), code::sources(config, None)));
-    let operations = Arc::new(Operations::new(
+    let app = App::new(config, github::system_clock).map(Arc::new);
+    let credentials = app.clone().map(|app| app as Arc<dyn Credentials>);
+    let code = Arc::new(Code::new(
+        Arc::clone(&store),
+        code::sources(config, credentials),
+    ));
+    let mut operations = Operations::new(
         Arc::<Store>::clone(&store),
         Arc::<Code>::clone(&code),
         config.canon.clone(),
         VERSION,
-    ));
-    let mut operations =
-        Operations::new(store.clone(), code.clone(), config.canon.clone(), VERSION);
+    );
     let github = app.map(|app| {
-        let checks = Checks::new(Arc::clone(&app), store.clone(), code.clone(), &config.url);
+        let checks = Checks::new(
+            Arc::clone(&app),
+            Arc::<Store>::clone(&store),
+            Arc::<Code>::clone(&code),
+            &config.url,
+        );
         (app, Arc::new(checks))
     });
     if let Some((_, checks)) = &github {
-        operations = operations.on_write(checks.clone());
+        operations = operations.on_write(Arc::<Checks>::clone(checks));
     }
     Ok(Parts {
         store,

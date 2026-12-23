@@ -337,7 +337,14 @@ impl Server {
             &dir.join("data/repos").join(REPOSITORY),
             &dir.join("data/repos").join(MIRRORED),
         );
-        let made = server.once(&["tokens", "create", "--name", "host-a"]);
+        let made = server.once(&[
+            "tokens",
+            "create",
+            "--name",
+            "host-a",
+            "--repositories",
+            "*",
+        ]);
         server.token = made["data"]["token"].as_str().unwrap().to_string();
         server
     }
