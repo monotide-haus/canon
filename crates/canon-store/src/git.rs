@@ -848,20 +848,15 @@ mod tests {
     }
 
     /// gate.git-env.16 (0.62.3, F4): the lent object directories are on the allow list, so git gets them as the process holds them; the
-    /// temporary index names them itself, and a call can do without them.
+    /// temporary index names them itself.
     #[test]
-    fn gate_git_env_16_the_lent_object_directories_reach_git_unless_a_call_does_without_them() {
+    fn gate_git_env_16_the_lent_object_directories_reach_git() {
         let name = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
         assert!(env_to_remove([name]).is_empty());
         let repo = here();
         assert!(
             !envs(&GitCall::new(&repo).command()).contains_key(name),
             "left as the process holds it"
-        );
-        assert_eq!(
-            envs(&GitCall::new(&repo).without_lent_objects().command()).get(name),
-            Some(&None),
-            "removed from the child"
         );
         // the temporary index names its own directory's objects first and the lent ones after them
         let dir = tempfile::tempdir().expect("a directory");
