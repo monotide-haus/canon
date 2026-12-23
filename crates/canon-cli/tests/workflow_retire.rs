@@ -755,6 +755,8 @@ fn workflow_retire_13_nothing_is_recorded_under_a_retired_version() {
     for args in [built, skipped, verified, finding("1", OLD, "plan").to_vec()] {
         assert_eq!(refused(r, &args), conflict("WORKFLOW_RETIRED"), "{args:?}");
     }
+    let said = message(r, &finding("1", OLD, "plan"));
+    assert!(said.contains(NEW), "the successor is named: {said}");
     let digest = ok(r, &["briefs", "get", "a", "--body"])["data"]["digest"]
         .as_str()
         .unwrap()

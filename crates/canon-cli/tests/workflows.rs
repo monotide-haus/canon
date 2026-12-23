@@ -4212,7 +4212,8 @@ fn workflow_diff_gate_12_a_shipped_subjects_change_is_named_as_not_counted() {
         all_say(
             &found,
             "`a` is not counted because its subject `s` is shipped"
-        ) && all_say(&found, "canon subjects move s --to verifying"),
+        ) && all_say(&found, "canon subjects move s --to verifying")
+            && all_say(&found, "canon changes create"),
         "{found:?}"
     );
 }

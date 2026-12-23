@@ -1190,7 +1190,10 @@ fn authoring_design_pin_13_a_commit_not_found_is_told_to_refresh_and_merge_unmer
     );
     follow(r, &hint, &world.origin());
     let hint = blocked(r);
-    assert!(hint.contains("is not on `origin/main`"), "{hint}");
+    assert!(
+        hint.contains("is not on `origin/main`") && hint.contains("merge the design"),
+        "{hint}"
+    );
     git(&mate, &["checkout", "-q", "main"]);
     git(&mate, &["merge", "-q", "--no-ff", "topic", "-m", "merge"]);
     git(&mate, &["push", "-q", "origin", "main"]);

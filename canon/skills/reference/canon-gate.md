@@ -777,6 +777,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0           # history readers: staleness (none under `staleness.mode: off`), the risk-tier check, remote mode, `canon migrate`, and the code tree
+      # Records where a pull request began, so `canon gate check --diff` asks a triggered workflow once of the whole request (canon-workflows).
+      - run: git remote set-head origin --auto
       # 0. canon on the runner: the npm package carries the binary (`bunx @monotide/canon` works the same).
       - run: npm install --global @monotide/canon
       # 1. The tests write JUnit to a gitignored path (`target/` here), never beside the sources.
