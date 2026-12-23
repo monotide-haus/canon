@@ -1177,6 +1177,78 @@ fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_thos
 }
 
 #[test]
+fn server_store_20_an_import_brings_the_scale_and_the_schemas_the_workflows_name() {
+    let fixture = Fixture::new();
+    let work = fixture.work();
+    let settings = fs::read_to_string(work.join("canon.yaml")).unwrap();
+    let outside = [
+        (
+            "canon.yaml",
+            format!("{settings}\nworkflows:\n  root: process\n  scale: process-scale/1.0.0.yaml\n"),
+        ),
+        (
+            "process/base/1.0.0.yaml",
+            "schema: workflow/1\nid: base\nversion: 1.0.0\ntitle: Base\nsteps:\n  - {id: look, title: Look, evidence: \
+             {required: false, kind: artifact, schema: process-schemas/look.json}, next: []}\n"
+                .to_string(),
+        ),
+        (
+            "process-scale/1.0.0.yaml",
+            "schema: scale/1\nversion: 1.0.0\nlevels:\n  - id: full\n    title: Full\n    criteria:\n      \
+             - {id: ui, text: Touches the page?, yes: true}\n    always: [base@1.0.0]\n    steps: all\n"
+                .to_string(),
+        ),
+        (
+            "process-schemas/look.json",
+            "{\"type\": \"object\"}\n".to_string(),
+        ),
+    ];
+    for (path, text) in &outside {
+        let path = work.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let (code, answer) = canon(
+        &work,
+        &[],
+        "workflows.lock",
+        "orchestrator",
+        "lead",
+        &json!({}),
+    );
+    assert_eq!(code, 0, "{answer}");
+    git(&work, &["add", "-A"]);
+    git(&work, &["commit", "-q", "-m", "canon: workflows"]);
+    let to = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &to, "main"]);
+    let commit = git(&work, &["rev-parse", "HEAD"]);
+
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    import(&store, &code, &widget(), &Request::default()).unwrap();
+    let taken = files(&store.folder(&widget()).unwrap(), |_| true);
+    for (path, text) in &outside {
+        assert_eq!(taken[*path], text.as_bytes(), "{path}");
+    }
+    let judged = json!({"change": CHANGE, "level": "full", "answer": ["ui=yes"]});
+    store
+        .write(
+            &widget(),
+            &commit,
+            &WRITER,
+            "workflows.judge",
+            &[],
+            &mut |folder| {
+                let (code, answer) =
+                    run(folder, "workflows.judge", "orchestrator", "lead", &judged);
+                assert_eq!(code, 0, "{answer}");
+                true
+            },
+        )
+        .unwrap();
+}
+
+#[test]
 fn server_store_18_an_import_that_was_cut_off_can_run_again_and_holds_every_record() {
     let fixture = Fixture::new();
     let dir = fixture.scratch("server");

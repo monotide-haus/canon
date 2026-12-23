@@ -9,7 +9,7 @@
 //!
 //! Nothing is changed where the records come from.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -20,8 +20,8 @@ use crate::code::{self, Code, CredentialFiles, Credentials as _, Failed, Remote,
 use crate::git::Git;
 use crate::run::{Repository, StoreError, Writer};
 use crate::store::{
-    at, commit_tree, differing, entries, history, init, is_left_out, record_places, records_tip,
-    revision, settle, unavailable, Entry, Note, Store, CANON_YAML,
+    at, commit_tree, differing, entries, history, init, inside, is_left_out, record_places,
+    records_tip, revision, settle, unavailable, Entry, Note, Store, CANON_YAML,
 };
 
 /// The file at the top of an old records repository, and the only layout there is.
@@ -98,10 +98,12 @@ pub fn import(
         let commit = clone(folder, &remote, request.commit)?;
         let settings = text(folder, &format!("{commit}:{CANON_YAML}"))?
             .ok_or_else(|| invalid("commit", format!("{commit} has no canon.yaml")))?;
-        let taken = match &request.records {
+        let mut taken = match &request.records {
             None => from_product(folder, &commit, &settings)?,
             Some(old) => from_old_host(folder, &commit, &settings, old)?,
         };
+        let schemas = evidence_schemas(folder, &commit, &settings, &taken.files)?;
+        taken.files.extend(schemas);
         let (files, dropped): (Vec<Entry>, Vec<Entry>) = taken
             .files
             .into_iter()
@@ -194,6 +196,46 @@ fn from_product(folder: &Path, commit: &str, settings: &str) -> Result<Taken, St
         files,
         left: Vec::new(),
     })
+}
+
+/// The schema files that the workflow definitions among `files` name and that are not among them. canon locks their bytes
+/// with the definition, so without them it refuses every workflow command. A name that leads nowhere is left to
+/// `canon workflows check`, which says where it is.
+fn evidence_schemas(
+    folder: &Path,
+    commit: &str,
+    settings: &str,
+    files: &[Entry],
+) -> Result<Vec<Entry>, StoreError> {
+    let settings: serde_yaml::Value = serde_yaml::from_str(settings)
+        .map_err(|cause| invalid(CANON_YAML, format!("is not YAML: {cause}")))?;
+    let Some(root) = settings["workflows"]["root"].as_str().and_then(inside) else {
+        return Ok(Vec::new());
+    };
+    let mut named = BTreeSet::new();
+    for file in files {
+        let path = Path::new(&file.path);
+        if !path.starts_with(&root) || path.extension().is_none_or(|end| end != "yaml") {
+            continue;
+        }
+        let definition = text(folder, &file.blob)?
+            .and_then(|text| serde_yaml::from_str::<serde_yaml::Value>(&text).ok())
+            .unwrap_or_default();
+        for step in definition["steps"].as_sequence().into_iter().flatten() {
+            for evidence in [&step["evidence"], &step["verify"]["evidence"]] {
+                if let Some(schema) = evidence["schema"].as_str().and_then(inside) {
+                    named.insert(schema.to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
+    for file in files {
+        named.remove(&file.path);
+    }
+    if named.is_empty() {
+        return Ok(Vec::new());
+    }
+    entries(folder, commit, &named.into_iter().collect::<Vec<_>>())
 }
 
 /// The settings of a repository in the old remote mode, as the server keeps them: without `remote:`, and with
