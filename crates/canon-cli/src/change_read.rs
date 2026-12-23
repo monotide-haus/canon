@@ -854,16 +854,27 @@ fn part<T>(name: &str, items: Vec<T>, damaged: Vec<String>, lines: &mut Vec<Stri
     Part { state, items }
 }
 
-/// One line per part of the change that is there and cannot be read, the change itself when it is not found; empty when all
-/// of it reads.
-pub fn unreadable(repo: &Path, change: &ChangeId) -> Vec<String> {
-    let read = change_dir(repo, change).and_then(|_| {
-        let mut reader = Reader::open(repo)?;
-        let states = crate::scenario_state::local_states(repo);
-        let scenarios = FlowScenarios::lazy(repo, &states);
-        Ok(reader.view(change, &scenarios).unreadable)
-    });
-    read.unwrap_or_else(|e| vec![e.message().to_string()])
+/// One line per part of `changes` that is there and cannot be read, ``change `<id>`: `` first, a change that is not found
+/// being such a part; empty when all of them read. The repository is read once for all of them.
+pub fn unreadable(repo: &Path, changes: &[ChangeId]) -> Vec<String> {
+    let line = |change: &str, part: &str| format!("change `{change}`: {part}");
+    let mut lines = Vec::new();
+    let mut there = Vec::with_capacity(changes.len());
+    for change in changes {
+        match change_dir(repo, change) {
+            Ok(_) => there.push(change.clone()),
+            Err(e) => lines.push(line(change.as_str(), e.message())),
+        }
+    }
+    match views(repo, &there) {
+        Ok(views) => lines.extend(views.iter().flat_map(|view| {
+            view.unreadable
+                .iter()
+                .map(move |part| line(&view.change, part))
+        })),
+        Err(e) => lines.push(e.message().to_string()),
+    }
+    lines
 }
 
 /// The number of writes on record: the commits of the ref that holds the history of `.canon/`, when a server names one.
