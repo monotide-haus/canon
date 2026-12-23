@@ -8,7 +8,10 @@ test.yml records two results as artifacts, each uploaded only by a job that ends
     corpus-pass-<tree>       job CORPUS_JOB: canon's gate and the tests that read the records or CHANGELOG.md, on this tree
 
     check-test-gate.py plan    --repo O/N --event E [--own-run N]   test.yml `plan`: what this run has to run
-    check-test-gate.py publish --repo O/N                           publish.yml `fetch-build`: may this commit go out
+    check-test-gate.py publish --repo O/N [--trial]                 publish.yml `fetch-build`: may this commit go out
+
+A trial is the server image and chart alone, under a name of its own (`X.Y.Z-trial.N`), to try a server while the records still
+wait for an answer: `publish --trial` needs the suite and not `corpus`, and says so.
 
 `plan` looks for the two results of the commit at hand (scripts/ci_reuse.py says which runs count) and writes the job
 outputs `suite` and `corpus`, each `run` or `reuse`, and `key` and `tree`. A run of the same key that is still going is
@@ -91,11 +94,13 @@ def plan(api: ci_reuse.Api, repo: str, event: str, own_run: str, wanted: str, tr
     return {"suite": "reuse", "corpus": "run", "why": why}
 
 
-def publish(api: ci_reuse.Api, repo: str, wanted: str, tree: str, key_of: ci_reuse.KeyOf, tree_of: ci_reuse.KeyOf, sleep: Callable[[float], None] = time.sleep) -> dict:
-    """Both results, or the first that is missing."""
+def publish(api: ci_reuse.Api, repo: str, wanted: str, tree: str, key_of: ci_reuse.KeyOf, tree_of: ci_reuse.KeyOf, sleep: Callable[[float], None] = time.sleep, trial: bool = False) -> dict:
+    """Both results, or the first that is missing. A `trial` needs the suite alone."""
     suite = ci_reuse.settle(lambda: find_suite(api, repo, wanted, key_of, ci_reuse.utc_now()), lambda: find_running(api, repo, wanted, key_of, ""), WAIT_SECONDS, sleep=sleep)
     if suite["verdict"] != "pass":
         return {**suite, "missing": "suite"}
+    if trial:
+        return {"verdict": "pass", "suite_run": suite["run_id"], "corpus_run": None}
     corpus = find_corpus(api, repo, tree, tree_of, ci_reuse.utc_now())
     if corpus["verdict"] != "pass":
         return {**corpus, "missing": "corpus"}
@@ -109,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     planned.add_argument("--event", required=True, help="the GitHub event name")
     planned.add_argument("--own-run", default="", help="this run's id")
     gate = commands.add_parser("publish", help="fail unless this commit passed everything")
+    gate.add_argument("--trial", action="store_true", help="the server image and chart alone: the suite is enough")
     for command in (planned, gate):
         command.add_argument("--repo", required=True, help="owner/name")
     args = parser.parse_args(argv)
@@ -126,12 +132,17 @@ def main(argv: list[str] | None = None) -> int:
             ci_reuse.append_env_file("GITHUB_OUTPUT", "".join(f"{name}={answer[name]}\n" for name in ("suite", "corpus", "key", "tree")))
             ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", f"Full suite: **{answer['suite']}**, gate and records: **{answer['corpus']}**. {answer['why']}.\n")
             return 0
-        answer = publish(ci_reuse.gh_api, args.repo, wanted, tree, key_of, tree_of)
+        answer = publish(ci_reuse.gh_api, args.repo, wanted, tree, key_of, tree_of, trial=args.trial)
     except ci_reuse.Unreadable as error:
         print(json.dumps({"verdict": "unreadable", "reason": str(error)}))
         print("::error::Release stopped: the test results cannot be read. Rerun this job when the API answers.", file=sys.stderr)
         return 2
     print(json.dumps({**answer, "key": wanted, "tree": tree}, sort_keys=True))
+    if answer["verdict"] == "pass" and args.trial:
+        note = f"Trial: the full suite passed for this code in test.yml run {answer['suite_run']}. The gate and the records were NOT asked."
+        print(f"::warning::{note}")
+        ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", note + "\n")
+        return 0
     if answer["verdict"] == "pass":
         ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", f"The full suite passed for this code in test.yml run {answer['suite_run']}, gate and records for this tree in run {answer['corpus_run']}.\n")
         return 0

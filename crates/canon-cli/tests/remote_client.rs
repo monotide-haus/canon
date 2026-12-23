@@ -851,3 +851,30 @@ fn server_client_10_the_commands_of_the_first_remote_mode_say_what_replaced_them
         assert!(error.contains(new), "remote {old}: {error}");
     }
 }
+
+#[test]
+fn server_client_13_a_canon_yaml_of_the_old_remote_mode_is_refused() {
+    let (home, dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    for settings in [
+        "storage: {mode: remote}\n",
+        "storage: {mode: remote}\nremote: {url: 'https://canon.example.com'}\n",
+    ] {
+        harness::put(dir.path(), "canon.yaml", settings);
+        let before = harness::tree(dir.path());
+        for args in [
+            &["status", "--json"][..],
+            &["gate", "check", "--json"],
+            &[FINDING, &["--json"]].concat(),
+        ] {
+            let out = client(dir.path(), home.path(), args, &[]);
+            assert_eq!(code(&out), (Some(2), "CONFIG_INVALID".into()), "{args:?}");
+            let error = harness::document(&out)["error"].clone();
+            assert_eq!(error["reason"], "STORAGE", "{error}");
+            assert!(error["hint"].to_string().contains("repository"), "{error}");
+        }
+        assert_eq!(
+            harness::changed(&before, &harness::tree(dir.path())),
+            Vec::<std::path::PathBuf>::new()
+        );
+    }
+}

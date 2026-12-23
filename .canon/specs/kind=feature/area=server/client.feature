@@ -148,3 +148,15 @@ Feature: server client
     When a login, a logout or a command on a server runs
     Then it is refused with REMOTE_CREDENTIALS_INVALID, without showing what the file holds
     And the file is as it was
+
+  # canon: {"schema":1,"at":"2026-12-23T16:44:38Z","actor":{"agent_id":"SrvClient","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-63-server.F7
+  @server.client.13
+  Scenario: A canon.yaml that still asks for the old remote mode is refused
+    Given a canon.yaml with storage.mode remote and no copy in the folder
+    When a command that reads or writes records runs
+    Then it is refused with CONFIG_INVALID, which says what to write in place of the old settings
+    And nothing is written in the folder

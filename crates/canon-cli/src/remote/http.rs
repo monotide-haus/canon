@@ -230,6 +230,7 @@ fn unsupported(surface: Option<&str>, version: Option<&str>) -> CliError {
 pub const SERVER_CODES: &[&str] = &[
     "ACTOR_DENIED",
     "AUTHENTICATION_REQUIRED",
+    "CANON_TIMEOUT",
     "COMMIT_NOT_FOUND",
     "COMMIT_REQUIRED",
     "IDEMPOTENCY_KEY_CONFLICT",
@@ -239,7 +240,9 @@ pub const SERVER_CODES: &[&str] = &[
     "OWNER_DENIED",
     "REPOSITORY_NOT_FOUND",
     "ROLE_INVALID",
+    "UPLOAD_NOT_FOUND",
     "UPSTREAM_UNAVAILABLE",
+    "WRITE_UNAVAILABLE",
 ];
 
 /// The error of the envelope `body` of a refusal the server made itself, said by its own code.

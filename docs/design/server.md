@@ -17,7 +17,7 @@ A canon server holds the records of the product repositories it serves. Clients 
 | A records branch per product branch, and `canon remote land` after a merge | links on a change, no landing | a missed landing lost records |
 | Records in a git host beside a thin token server | the server stores and judges records itself | clients no longer speak git, so a git host adds nothing |
 | Exchanging an identity token for a git token | the identity itself is checked on each request | there is no git token to hand out |
-| `docs/remote/install.md` and `docs/remote/worktrees.md` | rewritten for this design | they describe the removed mode |
+| the guides under `docs/remote/` | [rewritten](../remote/README.md) for this design | they described the removed mode |
 
 It replaces the design behind the changes `canon-0-51-remote-mode` and `canon-0-62-remote-any-worktree`. Three earlier decisions stand: the server is something anyone can host, a product repository keeps only `canon.yaml`, and public repositories get an installation of their own. One is narrowed: the `canon.yaml` a product keeps is now only a pointer to the server, because two copies of the settings would disagree.
 
@@ -38,6 +38,7 @@ The server serves canon's own operations, once per repository, under `/repos/{ow
 
 - The arguments `repo`, `as` and `branch` are not offered. File arguments take the name of an upload.
 - The surface is `v2`. A client of another surface is refused with `REMOTE_SERVER_UNSUPPORTED`. Within one surface, a client of another version goes on and prints one line on stderr: `canon 0.63.1, server 0.63.0`.
+- A client that sends `Accept: application/vnd.canon.run+json` gets `{exit, stdout, stderr}` of the run, so that it prints what local mode would print. Any other caller gets the plain answer.
 - JSON holds full ids. Text and web pages show 8 hex characters. Inputs accept them and refuse an ambiguous one with the candidates.
 
 ## Reading a change
@@ -132,13 +133,13 @@ A change also holds files: receipts, images, and what a workflow step names. The
 
 | caller | proof | may |
 |---|---|---|
-| agent | a token per host, stored hashed; actor and role are required | everything but a direct approval; it relays a person's answer |
+| agent | a token per host, stored hashed, made for named repositories, read-only or not; actor and role are required | everything but a direct approval, within the token's repositories; it relays a person's answer |
 | person | the ID token of a single sign-on in front of the server: signature, issuer, audience and expiry are checked on each request | read; approve if their `sub` is on the approvers list |
 | CI | GitHub's identity token | read, add evidence and ask for the gate, for its own repository |
 
 - A click on the approval page is a direct approval in the listed name, bound to the digest the page showed.
 - An approval needs an `Origin` equal to the server's own address. Reads change nothing. An expired token is answered 401, and the page reloads.
-- The header that carries the ID token, the issuer, the audience and the approvers are settings. An e-mail header is only shown, never trusted.
+- The header that carries the ID token, the issuer and the audience are settings. The approvers come only from a file, `name=sub`, that the settings name. An e-mail header is only shown, never trusted.
 - Pages and their calls live under `/web/`, behind the sign-on. `/repos/` has no login page in front.
 - An author does not review their own work: canon refuses the same actor or the same session. Each write also stores the name of its token. With a token shared by a host, a false session can be traced, not prevented.
 
@@ -150,9 +151,9 @@ The folder of a repository is a git folder that has the product's commits, with 
 - **Writes run alone, reads share.** Without a lock on reads, 7 of 60 failed while a write ran.
 - **A write is committed before it is answered.** After a failed or killed write the folder goes back to the last commit; leftovers would keep the gate red.
 - **SQLite was rejected.** canon's checks read these files, so its judge would have to be rewritten. Waits over 2 seconds at the 95th percentile, a second server instance, or questions across repositories would reopen this.
-- **Backup:** a git bundle and a copy of the progress database every hour, to other storage.
+- **Backup:** a git bundle and a copy of the progress database every hour, to other storage. The serving process writes it, because one process owns the folder and its volume can be mounted by one machine only.
 
-The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
+The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_TOKEN_NAME`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`. The token name is the configured name, never the token. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
 
 ## The client
 
@@ -160,7 +161,7 @@ The server and the repository come from `--server` and `--repository`, else from
 
 ## Moving in and out
 
-`canon-server import` takes the settings and records of one commit and the commits those records name, and compares the hash of every file. It refuses a repository the server already has. `canon-server export` gives the folder back for local mode.
+`canon-server import` takes the settings and records of one commit and the commits those records name, and compares the hash of every file. It refuses a repository the server already has. From the old remote mode it takes the records of the git host (`--records`), and refuses while a branch there holds records that never landed, unless each such branch is given up by name (`--leave`). `canon-server export` gives the folder back for local mode.
 
 ## Public repositories
 
