@@ -127,3 +127,5 @@ The consumer spec also expects these:
 - Immediate revocation on a key lock: the server keeps no state and takes no installation events. The relay closes its path, and a token already out ends with its lifetime.
 - A CLI option that reads a JWT. `--from-ci` stays GitHub Actions only.
 - Installation-issued tokens on GitHub Actions runners.
+
+Approved: journey 2026-12-23T01:11:25Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAG6WF2WZBX6D45BJX804Z9V)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAG6WF2WZBX6D45BJX804Z9V) (code tree 3b81b2600c6bc8ff9553eedb205af69936d935bc) (brief sha256:d0e3eabe3d7f88c6458287f26317fd15a98a6f955bbe664eebab92c556326b31)
