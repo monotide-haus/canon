@@ -314,6 +314,6 @@ fn evidence_parses_canon_yaml_no_more_for_more_briefs() {
     approve(r, "cart-share");
     as_0_61_recorded(r);
     let two = add("second run");
-    assert!(two.briefs > one.briefs, "{one:?} {two:?}");
+    assert_eq!((one.approvals.len(), two.approvals.len()), (1, 2));
     assert_eq!(two.configs, one.configs, "{one:?} {two:?}");
 }

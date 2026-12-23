@@ -405,9 +405,6 @@ struct GitMemo {
     base: HashMap<String, Base>,
     shallow: Option<bool>,
     stopped: bool,
-    /// The calls made, for the test that holds their count.
-    #[cfg(test)]
-    calls: Vec<String>,
 }
 
 impl GitMemo {
@@ -455,7 +452,7 @@ impl GitMemo {
             return Probe::Unanswered;
         }
         #[cfg(test)]
-        self.calls.push(args.join(" "));
+        tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
         match GitCall::new(repo).args(args).no_lazy_fetch().run() {
             Ok(_) => Probe::Yes,
             Err(GitError::Exit { code: Some(1), .. }) => Probe::No,
@@ -488,7 +485,7 @@ impl GitMemo {
             return None;
         }
         #[cfg(test)]
-        self.calls.push(args.join(" "));
+        tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
         match GitCall::new(repo).args(args).run() {
             Ok(output) => String::from_utf8(output.stdout).ok(),
             Err(error) => {
@@ -632,29 +629,22 @@ pub fn unresolvable_cells(
     ctx: &GateContext,
     code_tree: impl FnOnce() -> Option<String>,
 ) -> Unresolvable {
-    unresolvable_asking(ctx, code_tree, &mut GitMemo::default())
-}
-
-/// [`unresolvable_cells`] with the questions it asks git in `memo`: the look with the code tree asks none again.
-fn unresolvable_asking(
-    ctx: &GateContext,
-    code_tree: impl FnOnce() -> Option<String>,
-    memo: &mut GitMemo,
-) -> Unresolvable {
     // `off` asks git nothing, here and in `canon gate check` alike.
     if ctx.policy.staleness.mode == StalenessMode::Off {
         return Unresolvable::none();
     }
     let cells = fold_latest_green_cells(ctx);
-    let without = evaluate(ctx, &cells, None, memo).unresolvable;
+    // The look with the code tree asks git nothing this one asked.
+    let mut memo = GitMemo::default();
+    let without = evaluate(ctx, &cells, None, &mut memo).unresolvable;
     if without.is_empty() {
         return without;
     }
     if memo.stopped {
         // A git that ran out of time may answer the second look.
-        *memo = GitMemo::default();
+        memo = GitMemo::default();
     }
-    evaluate(ctx, &cells, code_tree().as_deref(), memo).unresolvable
+    evaluate(ctx, &cells, code_tree().as_deref(), &mut memo).unresolvable
 }
 
 /// The staleness of `cells`, the green ones of `ctx`, as of `code_tree` (the code now, `None` when unknown), and the cells whose
@@ -804,6 +794,11 @@ mod tests {
     use crate::context::GateCtx;
     use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
     use canon_policy::SchemaRegistry;
+
+    thread_local! {
+        /// What this thread asked git, kept outside [`GitMemo`]: a memo thrown away must not take the count with it.
+        pub(super) static ASKED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
 
     fn git(repo: &Path, args: &[&str]) {
         GitCall::new(repo)
@@ -1731,14 +1726,15 @@ mod tests {
         let missing = "3".repeat(40);
         write_green_record(&ledger_root, "s1#1.2", "implementer", &missing, &["src/"]);
         let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
-        let mut memo = GitMemo::default();
-        let found = unresolvable_asking(&ctx, || Some("another tree".to_string()), &mut memo);
+        ASKED.take();
+        let found = unresolvable_cells(&ctx, || Some("another tree".to_string()));
+        let asked = ASKED.take();
         assert_eq!(found.base_missing, 1);
         for base in [sha.as_str(), &missing] {
-            assert!(memo.calls.iter().any(|call| call.contains(base)), "{base}");
+            assert!(asked.iter().any(|call| call.contains(base)), "{base}");
         }
-        let asked: std::collections::BTreeSet<&String> = memo.calls.iter().collect();
-        assert_eq!(asked.len(), memo.calls.len(), "{:?}", memo.calls);
+        let once: std::collections::BTreeSet<&String> = asked.iter().collect();
+        assert_eq!(once.len(), asked.len(), "{asked:?}");
     }
 
     /// A repo of one commit, one green scenario record `gone.leaf.01` of project `root`, and then `behind` commits: the context of it, with an empty corpus.

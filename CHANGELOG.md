@@ -2,11 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.62.3
-
-- A command that writes a record (`findings create`, `evidence add`, `reviews`) asks git for less: whether the code differs from `HEAD`'s is read from the files that are code, without building the tree of `HEAD` (`canon-0-62-2-batch-one-process`, #374). A write of many items reads `HEAD` into one temporary index and asks only what may have changed for each further item. The code trees and `worktreeDirty` are the same as before.
-
-## 0.62.2 (2026-12-25)
+## 0.62.3 (2026-12-25)
 
 canon uses less memory and fewer processes, and a pull request is asked for a workflow once.
 
@@ -18,6 +14,7 @@ canon uses less memory and fewer processes, and a pull request is asked for a wo
 - A waiver, or every required step, recorded by a pull request on one of its changes answers a trigger for the whole pull request. A change whose brief `touches` lists a file of the trigger answers for itself, and a change keeps being asked for what it started. A waiver now speaks for the other changes too; the check names it and its rationale (`data.waivedRequirements`, and in the text).
 - A pull request begins where its branch left `origin`'s default branch, so a later merge of that branch adds nothing to it. In a clone with an `origin` that records no default branch each change answers for itself: run `git remote set-head origin <default-branch>` in such a checkout, CI included. A change finished before the pull request is not asked again.
 - A pull request with no change of its own that passed only on changes a merge brought in now fails.
+- A command that writes a record (`findings create`, `evidence add`, `reviews`) asks git for less: whether the code differs from the last commit is read from the files that are code. A write of many items reads the last commit once and asks only what may have changed for each further item (`canon-0-62-2-batch-one-process`, #374). The code trees and `worktreeDirty` are the same as before.
 
 ### Fixed
 

@@ -244,7 +244,7 @@ pub fn approval_in(
         approval_value(text).map_or_else(|| format_record_display_line(head), str::to_string);
     match head.state {
         canon_model::ChangeDecision::Approved => match head.brief_digest.as_deref() {
-            Some(recorded) => crate::one_answer::approval(repo, head, text, || {
+            Some(recorded) => crate::one_answer::approval(repo, change, &group, text, || {
                 // A record of 0.62 is judged by the sections it read, so `canon.yaml` is read for the others alone;
                 // one that does not parse is the refusal of the command itself.
                 let read = head.brief_read.as_ref();

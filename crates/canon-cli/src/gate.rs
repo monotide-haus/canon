@@ -176,7 +176,7 @@ pub struct GateCheckReport<'a> {
     /// Advisory mode, while it is on (0.62).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub advisory_mode: Option<GateAdvisoryMode>,
-    /// The waivers among the answers to the requirements a `--diff` check met (0.62.2): a waiver speaks for the other
+    /// The waivers among the answers to the requirements a `--diff` check met (0.62.3): a waiver speaks for the other
     /// changes of the pull request.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub waived_requirements: Vec<GateWaivedRequirement>,
@@ -186,7 +186,7 @@ pub struct GateCheckReport<'a> {
 }
 
 impl crate::reports::Report for GateCheckReport<'_> {
-    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.2): the optional `waivedRequirements`.
+    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`.
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 

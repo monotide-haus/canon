@@ -1,6 +1,6 @@
 {
   "name": "canon-monorepo",
-  "version": "0.62.2",
+  "version": "0.62.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,7 +19,7 @@
     "postcss": "^8.5.23",
     "source-map-js": "^1.2.2"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "workspaces": {
     "packages": [
       "packages/*"

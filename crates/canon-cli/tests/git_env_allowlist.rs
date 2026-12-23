@@ -550,7 +550,7 @@ fn gate_git_env_07_core_autocrlf_is_not_pinned_and_a_crlf_file_is_no_change_wher
     assert_ne!(without["code_tree"], clean["code_tree"]);
 }
 
-// ── 0.62.2: the object directories a CI runner lends ──
+// ── 0.62.3: the object directories a CI runner lends ──
 
 const LENT: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 
