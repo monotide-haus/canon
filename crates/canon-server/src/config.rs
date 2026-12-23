@@ -255,6 +255,42 @@ fn approvers(text: &str) -> Result<Vec<Approver>, String> {
     Ok(out)
 }
 
+/// Cuts the trailing `/` of GitHub's addresses; the first key of them or of the app's that is wrong, and what is wrong
+/// with it.
+fn check_github(
+    app: Option<&mut GithubApp>,
+    actions_issuer: &mut String,
+) -> Result<(), (&'static str, &'static str)> {
+    let mut addresses = vec![("githubActionsIssuer", actions_issuer)];
+    if let Some(app) = app {
+        let path = app.webhook_path.as_str();
+        // the front would hand the pages, the operations or the health answer to the webhook
+        if !path.starts_with('/')
+            || identity::is_web(path)
+            || path == "/repos"
+            || path.starts_with("/repos/")
+            || path == "/healthz"
+        {
+            return Err((
+                "githubApp.webhookPath",
+                "is not a path of its own, apart from `/web`, `/repos/` and `/healthz`",
+            ));
+        }
+        addresses.push(("githubApp.apiUrl", &mut app.api_url));
+        addresses.push(("githubApp.gitUrl", &mut app.git_url));
+    }
+    for (field, address) in addresses {
+        if !is_http_url(address) || address.contains(['?', '#']) {
+            return Err((
+                field,
+                "is not an http(s) URL without user information or query",
+            ));
+        }
+        address.truncate(address.trim_end_matches('/').len());
+    }
+    Ok(())
+}
+
 /// The first key of the sign-on settings that is wrong, and what is wrong with it.
 fn check_sign_on(
     sign_on: &SignOn,
@@ -362,35 +398,8 @@ impl Config {
             .github_actions_issuer
             .unwrap_or_else(|| GITHUB_ACTIONS.to_string());
         let mut github_app = file.github_app;
-        let mut addresses = vec![("githubActionsIssuer", &mut actions_issuer)];
-        if let Some(app) = &mut github_app {
-            addresses.push(("githubApp.apiUrl", &mut app.api_url));
-            addresses.push(("githubApp.gitUrl", &mut app.git_url));
-        }
-        for (field, address) in addresses {
-            if !is_http_url(address) || address.contains(['?', '#']) {
-                return Err(invalid(
-                    field,
-                    "is not an http(s) URL without user information or query",
-                ));
-            }
-            address.truncate(address.trim_end_matches('/').len());
-        }
-        if let Some(app) = &github_app {
-            let path = app.webhook_path.as_str();
-            // the front would hand the pages, the operations or the health answer to the webhook
-            if !path.starts_with('/')
-                || identity::is_web(path)
-                || path == "/repos"
-                || path.starts_with("/repos/")
-                || path == "/healthz"
-            {
-                return Err(invalid(
-                    "githubApp.webhookPath",
-                    "is not a path of its own, apart from `/web`, `/repos/` and `/healthz`",
-                ));
-            }
-        }
+        check_github(github_app.as_mut(), &mut actions_issuer)
+            .map_err(|(field, problem)| invalid(field, problem))?;
         if let Some(mirror) = &file.mirror {
             if !is_http_url(&mirror.url) {
                 return Err(invalid(
