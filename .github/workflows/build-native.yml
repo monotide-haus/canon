@@ -183,6 +183,24 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # The pages the canon server serves under /web/, from the same build: one tar for the server image (publish.yml `image`),
+      # with its sha256 pair, named in the run's manifest beside the canon-server binaries.
+      - name: Pack the canon server's web pages
+        run: |
+          set -euo pipefail
+          test -f packages/dashboard/dist-web/web.html
+          mkdir server-web
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C packages/dashboard/dist-web -cf server-web/web.tar .
+          (cd server-web && sha256sum web.tar > web.tar.sha256)
+
+      - name: Upload the canon server's web pages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-server-web
+          path: server-web
+          if-no-files-found: error
+          retention-days: 14
+
   # The man pages are generated from the clap tree (`clap_mangen`, the
   # `man` feature of canon-cli: never built into the shipped binary) and
   # shipped in the @monotide/canon launcher package, which links them
@@ -552,7 +570,7 @@ jobs:
           key: canon-cli-${{ matrix.settings.target }}-cargo-${{ steps.deps.outputs.key }}
 
   # What this run built, written down: the build key of the checked-out ref (equal to the one of the pull request branch's own
-  # commit, or `scope` had refused the run), the sha256 of the four binaries, of the two canon-server binaries and of every man page,
+  # commit, or `scope` had refused the run), the sha256 of the four binaries, of the two canon-server binaries, of the server's web pages and of every man page,
   # attested by this workflow. publish.yml `fetch-build` finds the run of the code it publishes by this artifact's
   # name, and computes the key again from the commit the run names (scripts/release-build.py). It runs only when `build` and `man` all succeeded.
   manifest:

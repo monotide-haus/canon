@@ -89,8 +89,9 @@ flate2 = { workspace = true }
 [dev-dependencies]
 # the old-name scan (tests/old_names.rs)
 regex = "1.13"
-# the stand-in for GitHub of the remote-mode tests (tests/remote_mode.rs): its OIDC issuer signs with a test key
+# signing keys of the tests
 ring.workspace = true
+# the canon server of tests/remote_client.rs
 tiny_http.workspace = true
 tempfile.workspace = true
 zstd = { version = "0.13", default-features = false }

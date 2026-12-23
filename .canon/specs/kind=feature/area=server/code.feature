@@ -1,0 +1,122 @@
+Feature: server code
+  # canon: {"schema":1,"at":"2026-12-23T16:37:44Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+
+  # canon: {"schema":1,"at":"2026-12-23T16:37:44Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F4
+  @server.code.01
+  Scenario: Two commits are judged apart at the same time with no product file on disk
+    Given a server's folder with the records and no product file, and evidence recorded on the first of two pushed commits
+    When the pull request is judged at both commits at the same time
+    Then the first passes and the second fails with stale-evidence, and each answer names its commit
+    And no product file was written
+
+  # canon: {"schema":1,"at":"2026-12-23T16:37:47Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-63-server.F4
+  @server.code.02
+  Scenario: A commit argument that differs from the server's is refused
+    Given a server's folder with two pushed commits
+    When the gate is asked about a commit with --rev
+    Then that commit is judged
+    When --rev names another commit than the environment does
+    Then the check is refused with INPUT_INVALID
+
+  # canon: {"schema":1,"at":"2026-12-23T16:37:51Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-63-server.F4
+  @server.code.03
+  Scenario: A commit the server lacks is unverifiable and a squashed one is judged
+    Given a pull request with a linked change
+    When it is judged at a commit the server does not have
+    Then the verdict is unverifiable, the check fails and the reason names the commit
+    When it is judged at a commit that a squash merge left out of the default branch
+    Then the verdict is pass
+
+  # canon: {"schema":1,"at":"2026-12-23T16:37:54Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-63-server.F4
+  @server.code.04
+  Scenario: Evidence on a commit the server does not have is stale
+    Given evidence whose commit was never pushed
+    When the pull request is judged
+    Then the verdict is fail with stale-evidence for that scenario
+
+  # canon: {"schema":1,"at":"2026-12-23T16:37:57Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F4
+  @server.code.05
+  Scenario: Saved settings are no code and the code tree id is the one of local mode
+    Given evidence recorded in a clone and a server's folder whose canon.yaml was edited afterwards
+    When the pull request is judged at the commit of the evidence
+    Then the verdict is pass
+    And evidence recorded on the server at that commit carries the same commit and code tree id as the clone's
+
+  # canon: {"schema":1,"at":"2026-12-23T16:38:01Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F4
+  @server.code.06
+  Scenario: A cited line is read from the commit under review
+    Given a file whose first line differs between two commits and is not on disk
+    When a finding cites that line at each commit
+    Then each finding quotes the line of its own commit
+
+  # canon: {"schema":1,"at":"2026-12-23T16:38:04Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F4
+  @server.code.07
+  Scenario: Another change's gap does not show on a pull request
+    Given a finished change linked to one pull request and an unfinished change linked to another
+    When the first pull request is judged
+    Then the verdict is pass and nothing of the unfinished change is named
+    When the second pull request is judged
+    Then the verdict is fail and only that change's gap is named
+
+  # canon: {"schema":1,"at":"2026-12-23T16:38:07Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-63-server.F4
+  @server.code.08
+  Scenario: A linked change that cannot be read is unverifiable
+    Given a linked change whose links or whose finding is damaged
+    When the pull request is judged
+    Then the verdict is unverifiable with a reason, and neither pass nor none
+
+  # canon: {"schema":1,"at":"2026-12-23T16:38:10Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F4
+  @server.code.09
+  Scenario: What moved since the approval is named and so is an unlinked change
+    Given an approved change that was linked, and a setting saved after the approval
+    When its pull request is judged
+    Then the answer names the link and the setting with who wrote them
+    When the change is unlinked and the pull request is judged again
+    Then the verdict is none, nothing was judged, and the answer names the unlinked change
+
+  # canon: {"schema":1,"at":"2026-12-23T16:38:13Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-63-server.F4
+  @server.code.10
+  Scenario: The gate in a clone answers as before
+    Given a clone with the product checked out and no commit named
+    When the gate is run without the new arguments
+    Then the answer has no verdict, commit, reasons or pull request member

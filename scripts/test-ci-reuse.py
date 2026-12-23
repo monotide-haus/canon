@@ -77,6 +77,9 @@ class KeyTests(Repo):
     def test_prose_outside_the_binary_is_tested_again_and_not_built_again(self) -> None:
         self.assertEqual(self.same({"docs/a.md": "other", "README.md": "other"}), {"build": True, "suite": False, "tree": False})
 
+    def test_the_operation_list_the_server_embeds_changes_every_key(self) -> None:
+        self.assertEqual(self.same({"docs/cli/canon.cli.json": "{}"}), {"build": False, "suite": False, "tree": False})
+
     def test_what_the_binary_embeds_changes_every_key(self) -> None:
         for name in ("crates/a/src/lib.rs", "canon/skills/SKILL.src.md", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml"):
             with self.subTest(name):

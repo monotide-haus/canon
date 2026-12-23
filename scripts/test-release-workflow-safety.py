@@ -1756,8 +1756,25 @@ class DeployableTests(unittest.TestCase):
         self.assertTrue(any("`chart` has `packages: None`" in error for error in self.errors(publish=text)))
 
     def test_rejects_a_dry_run_that_pushes(self) -> None:
-        text = mutate(workflow("publish.yml"), 'echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)', 'helm push "$PACKAGE" "$REPOSITORY"\n            echo "+ $REPOSITORY/canon-remote:$VERSION (dry-run)')
+        text = mutate(workflow("publish.yml"), 'echo "+ $REPOSITORY/canon-remote:$PUBLISHED (dry-run)', 'helm push "$PACKAGE" "$REPOSITORY"\n            echo "+ $REPOSITORY/canon-remote:$PUBLISHED (dry-run)')
         self.assertTrue(any("`chart` must say `(dry-run)` and push nothing" in error for error in self.errors(publish=text)))
+
+    def test_rejects_an_image_without_canon_or_the_web_pages(self) -> None:
+        job = CHECKER._job_block(workflow("publish.yml"), "image")
+        for name in ("canon-binary-aarch64-unknown-linux-musl", "canon-server-web"):
+            text = mutate(workflow("publish.yml"), job, job.replace(f"name: {name}\n", "name: other\n", 1))
+            self.assertTrue(any(f"`image` does not download `{name}`" in error for error in self.errors(publish=text)), name)
+
+    def test_rejects_an_npm_job_that_a_trial_runs(self) -> None:
+        for name in CHECKER.NPM_JOBS:
+            job = CHECKER._job_block(workflow("publish.yml"), name)
+            text = mutate(workflow("publish.yml"), job, job.replace(f"    if: {CHECKER.NOT_A_TRIAL}\n", "", 1))
+            self.assertTrue(any(f"job `{name}` must have" in error for error in self.errors(publish=text)), name)
+
+    def test_rejects_a_release_candidate_tagged_latest(self) -> None:
+        for guard in ('if [[ "$VERSION" == *-* ]]; then tags', "if true; then tags"):
+            text = mutate(workflow("publish.yml"), 'if [[ "$VERSION" != *-* ]]; then tags', guard)
+            self.assertTrue(any("may name `latest` only behind" in error for error in self.errors(publish=text)), guard)
 
     def test_rejects_an_npm_publish_that_waits_for_the_deployables(self) -> None:
         for job in ("image", "chart"):
@@ -1765,7 +1782,7 @@ class DeployableTests(unittest.TestCase):
             self.assertTrue(any("`publish` must not wait for" in error for error in self.errors(publish=text)), job)
 
     def test_rejects_a_registry_call_that_is_not_retried(self) -> None:
-        for call in ('helm push "$PACKAGE"', 'helm dependency build "$CHART"', '"${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" --push'):
+        for call in ('helm push "$PACKAGE"', '"${build[@]}" --platform linux/amd64,linux/arm64 "${tags[@]}" --push'):
             text = mutate(workflow("publish.yml"), "scripts/retry-transient.sh " + call, call)
             self.assertTrue(any("retry-transient.sh" in error for error in self.errors(publish=text)), call)
 

@@ -2,6 +2,37 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.63.0 (2026-12-25)
+
+canon can work as a server, and a client needs nothing local (`canon-0-63-server`, #412). A review written in an empty folder on one machine is read at once in an empty folder on another: no checkout, no git, no copy to sync. Without a server canon works as before.
+
+This is remote mode made new. The remote mode of 0.51 to 0.62, with a records repository on a git host, branches and landing, is removed.
+
+### Before you upgrade
+
+- **You do not use remote mode:** nothing changes.
+- **You use the old remote mode:** move first, with [Move from the old remote mode](docs/remote/migrate.md). Land the records of open branches with canon 0.62, install the new server beside the old one, and import. The import refuses while a branch holds records that never landed. The old host's repositories are archived, not deleted.
+- A client before 0.63 and a server of 0.63, or the reverse, refuse each other with `REMOTE_SERVER_UNSUPPORTED`.
+
+### Added
+
+- The canon server: the image `ghcr.io/monotide-haus/canon-server`, the chart `canon-remote`, and a setup for one machine to [try it](docs/remote/try.md). It keeps the records of each repository, commits every write before it answers, and backs up every hour.
+- Any command works on a server with `--server` and `--repository`, with `CANON_SERVER` and `CANON_REPOSITORY`, or with a `remote:` pointer in `canon.yaml`. `canon login` and `canon logout` keep the token.
+- `canon changes get` and `canon changes list` answer everything about a change at once: brief, approval, reviews, findings, evidence, files and links. A part that cannot be read says so and is never reported as missing.
+- `canon changes link` and `unlink` put a pull request, branch or commit on a change. `canon gate check --pull-request <n> --rev <commit>` judges the changes linked to it, at that commit.
+- `canon texts` reads and saves briefs, feature files, workflow definitions and settings whole. A save names the text that was read, and is refused when somebody changed it since.
+- `canon files` keeps files with a change, such as design receipts and images.
+- People read and approve briefs on the server's web pages, behind your single sign-on. The approval is in the name of who signed in, and is refused when the brief changed after the page was opened.
+- `canon-server import` and `export` move a repository in and out, and compare every file.
+
+### Removed
+
+- `canon remote …`, and `--branch` on the commands that record or read. Each stops with an error that names what to use now.
+
+### Changed
+
+- The chart `canon-remote` holds the new server only. It refuses to upgrade a release that runs the old git host: install it under a new release name.
+
 ## 0.62.3 (2026-12-25)
 
 canon uses less memory and fewer processes, and a pull request is asked for a workflow once.

@@ -1,9 +1,11 @@
-# The `source` target compiles canon-server from the repository root; cargo reads the workspace's manifests and sources only.
+# The `source` target compiles both binaries and the web pages from the repository root. canon-server compiles in docs/cli.
 .git
 target
 **/node_modules
 **/dist
+**/dist-web
 .canon
-docs
+docs/*
+!docs/cli
 examples
-packages
+deploy

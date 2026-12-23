@@ -1,8 +1,8 @@
 //! Persistent ATIP-0043 1 idempotency-key store (`.canon/migrate/idempotency/`).
 //!
 //! Every operation that accepts `--idempotency-key` (`idempotencyKey`) runs under `PLAN_LOCK`
-//! (`crate::write_lock::hold_for_call`). Before the handler executes (and before any remote copy
-//! sync), [`begin`] checks `.canon/migrate/idempotency/<key_hash>.json`:
+//! (`crate::write_lock::hold_for_call`). Before the handler executes, [`begin`] checks
+//! `.canon/migrate/idempotency/<key_hash>.json`:
 //!
 //! - **Replay** (same scope, same key, same normalized request fingerprint): prints the exact
 //!   first JSON envelope verbatim (or a concise notice in human mode) and exits 0 with zero disk

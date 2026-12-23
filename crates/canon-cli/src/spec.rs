@@ -129,6 +129,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("NAME@VERSION", ValueType::String),
     ("PATH_OR_EFFECT", ValueType::String),
     ("PROJECT_ID", ValueType::String),
+    ("PULL_REQUEST", ValueType::String),
     ("REF", ValueType::String),
     ("REV", ValueType::String),
     ("REVIEW_ID", ValueType::String),

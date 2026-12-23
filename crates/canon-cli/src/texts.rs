@@ -252,7 +252,7 @@ fn named(repo: &Path, id: &str) -> Result<Named, CliError> {
 }
 
 fn read_bytes(repo: &Path, path: &str) -> Result<Option<Vec<u8>>, CliError> {
-    match canon_store::eio::read(&repo.join(path)) {
+    match canon_store::eio::read(repo.join(path)) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(read_failed(path, &e)),
@@ -271,7 +271,7 @@ fn get(repo: &Path, id: &str) -> Result<TextReport, CliError> {
     let bytes = read_bytes(repo, &path)?.ok_or_else(missing)?;
     let sha256 = sha256_hex(&bytes);
     let size = bytes.len() as u64;
-    let body = String::from_utf8(bytes).map_err(|_| {
+    let body = String::from_utf8(bytes).map_err(|_not_utf8| {
         crate::cli_error::failed(
             "TEXT_INVALID",
             format!("`{path}` is there and is not UTF-8 text"),
@@ -435,7 +435,12 @@ fn problems(repo: &Path, layout: &Layout, path: &str, kind: TextKind) -> BTreeSe
             match crate::workflow::define::Definitions::load(repo) {
                 Ok(definitions) => {
                     let report = crate::workflow::commands::check_report(&definitions);
-                    found.extend(report.problems.iter().map(|problem| problem.line()));
+                    found.extend(
+                        report
+                            .problems
+                            .iter()
+                            .map(crate::workflow::define::Problem::line),
+                    );
                     found.extend(
                         report
                             .versions
