@@ -41,7 +41,8 @@ function Briefs() {
     <PageFrame current="briefs">
       <main aria-busy={!loaded || undefined}>
         <Swap
-          className="-m-2 p-2"
+          // Nothing stands below: the box is as tall as the briefs at once, and a link of the list finds its card.
+          fill
           view={!loaded ? "loading" : "data" in loaded ? "ready" : "error"}
         >
           {!loaded ? (

@@ -132,11 +132,16 @@ async function settled(page: Page, status: "ready" | "error" | "no-snapshot"): P
   await still(page);
 }
 
-/** What a change on the page replaced has faded out and is gone. */
+/** What a change on the page replaced has faded out and is gone, and no box glides to a new height. */
 async function still(page: Page): Promise<void> {
-  await page.waitForFunction(() => !document.querySelector("[data-present='false']"), {
-    timeout: 5_000,
-  });
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("[data-present='false']") &&
+      [...document.querySelectorAll("[data-slot='swap']")].every(
+        (box) => box.getAnimations().length === 0,
+      ),
+    { timeout: 5_000 },
+  );
 }
 
 /** Presses one of the page links and waits for the page it loads. */

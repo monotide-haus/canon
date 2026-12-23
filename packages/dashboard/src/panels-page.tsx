@@ -15,8 +15,8 @@ export function PanelsView({ state }: { state: PageState }) {
       <SnapshotBanner state={state} />
       <Swap
         view={state.status === "loading" || state.status === "ready" ? state.status : "none"}
-        // The room keeps the cards' edges inside the box, which clips while its height glides.
-        className="-m-2 p-2"
+        // Nothing stands below: the box is as tall as the panels at once, and a link into them finds its place.
+        fill
       >
         {state.status === "loading" ? <LoadingState /> : null}
         {state.status === "ready" ? (
