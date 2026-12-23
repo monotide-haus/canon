@@ -1,4 +1,4 @@
-import { EmptyState, InlineAlert, Swap } from "@rhodeve/rhei-ui";
+import { EmptyState, GlideHeight, InlineAlert, Presence } from "@rhodeve/rhei-ui";
 import { useEffect, useRef, useState } from "react";
 import { ApproveError, ApproveForm, RequestError } from "./briefs-approve";
 import { BriefCard } from "./briefs-card";
@@ -18,7 +18,7 @@ import {
   type RelayedBrief,
   type ServerError,
 } from "./briefs-render";
-import { Arrivals, Leaving } from "./coming-going";
+import { Arrivals, IN_ONE_CELL, Leaving } from "./coming-going";
 
 // The briefs page: the changes whose brief awaits the human, and the form
 // that records the approval of every selected brief through one `POST
@@ -197,13 +197,21 @@ export function BriefsPage({ data }: { data: BriefsData }) {
           ),
         })}
       </Arrivals>
-      <Swap view={waiting.length === 0 ? "empty" : "waiting"}>
-        {waiting.length === 0 ? (
-          <div className="p-2">
-            <EmptyState title={EMPTY_MESSAGE} />
-          </div>
-        ) : (
-          <>
+      {/* The last briefs leave whole, and the box glides when they are gone. Until then it is off: what is in it glides
+       * by itself. */}
+      <GlideHeight isDisabled={waiting.length > 0}>
+        <div className="grid">
+          <Presence
+            kind="fade"
+            collapse={false}
+            isVisible={waiting.length === 0}
+            className={IN_ONE_CELL}
+          >
+            <div className="p-2">
+              <EmptyState title={EMPTY_MESSAGE} />
+            </div>
+          </Presence>
+          <Presence collapse={false} isVisible={waiting.length > 0} className={IN_ONE_CELL}>
             {/* One brief needs no list. */}
             <Leaving hasLeft={waiting.length < 2}>
               <div className="p-2">
@@ -242,9 +250,9 @@ export function BriefsPage({ data }: { data: BriefsData }) {
                 </div>
               </Leaving>
             ))}
-          </>
-        )}
-      </Swap>
+          </Presence>
+        </div>
+      </GlideHeight>
       <RelayedPanel relayed={data.relayed} />
       <DelegatedPanel delegated={data.delegated} />
     </div>

@@ -1,6 +1,9 @@
 import { GlideHeight, Presence } from "@rhodeve/rhei-ui";
 import type { ReactNode } from "react";
 
+/** For parts that share the one cell of a grid, where one that goes and the next one cross. */
+export const IN_ONE_CELL = "col-start-1 row-start-1 min-w-0";
+
 /**
  * What arrives one after another while the page is open: each opens its own room, and one that goes leaves with its
  * own words. The place of the next one is there before it, which is what makes it an arrival.
@@ -22,9 +25,7 @@ export function Arrivals({
       <Presence
         key={index}
         isVisible={one?.isVisible ?? false}
-        {...(isCrossing
-          ? { kind: "fade", collapse: false, className: "col-start-1 row-start-1 min-w-0" }
-          : {})}
+        {...(isCrossing ? { kind: "fade", collapse: false, className: IN_ONE_CELL } : {})}
       >
         {one?.content}
       </Presence>

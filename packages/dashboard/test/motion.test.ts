@@ -258,6 +258,7 @@ const BRIEFS = {
   cart: "article[data-change='add-cart']",
   search: "article[data-change='add-search']",
   overview: "[data-overview]",
+  waiting: "[data-slot='glide-height']:has(form)",
   form: "form",
   notices: "[data-slot='inline-alert'][role='status']",
   alert: "[role='alert']",
@@ -312,6 +313,9 @@ test(
       expect(gone.filter((one) => one.offered)).toEqual([]);
       expect(last.at(-1)![name]).toEqual([]);
     }
+    // They fade whole: the box that holds them keeps its height until they are gone.
+    const held = last.flatMap((frame) => frame.waiting!.map((one) => one.height));
+    expect(new Set(held).size).toBe(1);
     expect(await page.$eval("main", (main) => main.textContent)).toContain(
       "No brief awaits approval",
     );
@@ -419,15 +423,17 @@ test(
   "report.dashboard.39 a press made while two pages cross reaches its control, with the key held",
   async () => {
     const page = await newPage();
-    for (const press of ["button", "Control", "middle"]) {
+    const targets = {
+      button: "article button[aria-expanded]",
+      checkbox: "article h2 label",
+      Control: "nav[aria-label='Pages'] a[href^='./']",
+      middle: "nav[aria-label='Pages'] a[href^='./']",
+    };
+    for (const [press, target] of Object.entries(targets)) {
       await open(page, "?snapshot=/live-snapshot/");
       // So slow that the pages still cross when the press is made.
       await playAt(page, 0.01);
       await follow(page, "Briefs");
-      const target =
-        press === "button"
-          ? "article button[aria-expanded]"
-          : "nav[aria-label='Pages'] a[href^='./']";
       await page.waitForSelector(target);
       const isCrossing = await page.evaluate(() =>
         document
@@ -442,6 +448,7 @@ test(
       await page.click(target, { button: press === "middle" ? "middle" : "left" });
       if (press === "Control") await page.keyboard.up("Control");
       if (press === "button") await page.waitForSelector(`${target}[aria-expanded='true']`);
+      else if (press === "checkbox") await page.waitForSelector("article input:checked");
       else await opened;
       expect(await page.evaluate(() => location.pathname)).toBe("/briefs.html");
     }

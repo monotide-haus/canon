@@ -426,5 +426,5 @@ Feature: report dashboard
   @report.dashboard.39
   Scenario: A press made while two pages cross reaches its control, with the key held
     Given a page of the dashboard that still crosses with the one before it
-    When the reader presses a button, a link with Ctrl held, or a link with the middle button
-    Then the button does what it does and the link opens in a new tab
+    When the reader presses a button, a checkbox, a link with Ctrl held, or a link with the middle button
+    Then the button and the checkbox do what they do and the link opens in a new tab

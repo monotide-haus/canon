@@ -61,7 +61,9 @@ function pressThrough(crossing: ViewTransition): void {
     const { shiftKey, altKey } = event;
     const [ctrlKey, metaKey] = [event.ctrlKey || isMiddle, event.metaKey || isMiddle];
     const keys = { ctrlKey, metaKey, shiftKey, altKey };
-    control.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...keys }));
+    // A checkbox of the design system takes a click of its own, not one of its label.
+    const taker = control instanceof HTMLLabelElement ? (control.control ?? control) : control;
+    taker.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...keys }));
   };
   addEventListener("pointerdown", press, { signal });
   addEventListener("click", follow, { signal });
