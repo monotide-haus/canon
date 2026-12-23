@@ -4,11 +4,14 @@ touches: []
 ---
 # A reviewed brief is not sent back for code names
 
-Source: monotide-haus/canon#374 and the operator's request to stop re-reviewing approved text.
+Source: the code-citation blocker that the change canon-0-62-brief-contract-digest added.
 
 ## Materials
 
-- The design this builds on, accountable approval: ARCHITECTURE.md#4-every-risky-action-has-accountable-approval
+| sentence of the design (place) | this brief | difference and why |
+|---|---|---|
+| "Approval is a typed `EvidenceApproval` attached to evidence; it records approver, role, and timestamp." ([Accountable approval](ARCHITECTURE.md#4-every-risky-action-has-accountable-approval)) | F3 | A brief's approval is its own record, not one attached to evidence; it keeps who approved and when, as today. |
+| "a field declaration alone MUST NOT be described as enforcement" ([Accountable approval](ARCHITECTURE.md#4-every-risky-action-has-accountable-approval)) | F2, F3 | none: a waiver line clears nothing; the standing review is what lets a reviewed text pass. |
 
 ## Intent
 
