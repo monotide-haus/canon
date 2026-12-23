@@ -10,7 +10,7 @@ use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Barrier};
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -150,7 +150,8 @@ fn half_a_write(folder: &Path) {
 }
 
 #[test]
-fn a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_before() {
+fn server_store_02_a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_before(
+) {
     let moved = moved();
     let (before, gate) = (moved.records(), moved.gate());
     let upload = moved.fixture.scratch("uploads").join("report");
@@ -190,7 +191,7 @@ fn a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_b
 }
 
 #[test]
-fn a_canon_killed_at_any_moment_leaves_nothing() {
+fn server_store_03_a_canon_killed_at_any_moment_leaves_nothing() {
     let moved = moved();
     let (before, gate) = (moved.records(), moved.gate());
     let mut cut_off = 0;
@@ -234,6 +235,21 @@ fn other_process(part: &str, dir: &Path, env: &[(&str, &str)]) -> Output {
         .unwrap()
 }
 
+/// A `PATH` whose `git` runs `first`, lines of shell, before the real one.
+fn with_git(fixture: &Fixture, first: &str) -> String {
+    let path = std::env::var("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let bin = fixture.scratch("bin");
+    let script = format!("#!/bin/sh\n{first}\nexec '{}' \"$@\"\n", real.display());
+    fs::write(bin.join("git"), script).unwrap();
+    let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    fs::set_permissions(bin.join("git"), runs).unwrap();
+    format!("{}:{path}", bin.display())
+}
+
 /// The part a test needs a process of its own for; nothing when the suite runs it.
 #[test]
 fn the_other_process() {
@@ -255,6 +271,12 @@ fn the_other_process() {
                     std::process::abort()
                 },
             );
+            unreachable!("{done:?}");
+        }
+        "imports" => {
+            let host = std::env::var("CANON_STORE_TEST_HOST").unwrap();
+            let code = Code::new(Arc::clone(&store), sources(&host, false));
+            let done = import(&store, &code, &widget(), &Request::default());
             unreachable!("{done:?}");
         }
         "fetches" => {
@@ -287,7 +309,7 @@ fn the_other_process() {
 }
 
 #[test]
-fn a_server_killed_in_a_write_starts_again_as_if_the_write_never_was() {
+fn server_store_04_a_server_killed_in_a_write_starts_again_as_if_the_write_never_was() {
     let moved = moved();
     let (before, gate) = (moved.records(), moved.gate());
     let dir = moved.folder().ancestors().nth(4).unwrap().to_path_buf();
@@ -307,7 +329,7 @@ fn a_server_killed_in_a_write_starts_again_as_if_the_write_never_was() {
 }
 
 #[test]
-fn sixty_reads_during_writes_all_succeed() {
+fn server_store_05_sixty_reads_during_writes_all_succeed() {
     let moved = moved();
     let (code, _, first) = moved.gate();
     let writing = AtomicBool::new(true);
@@ -338,7 +360,7 @@ fn sixty_reads_during_writes_all_succeed() {
 }
 
 #[test]
-fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence() {
+fn server_store_01_a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence() {
     let moved = moved();
     let start = moved.gate().2;
     let upload = moved.fixture.scratch("uploads").join("report");
@@ -359,7 +381,7 @@ fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence
         (
             "reviews.scenario",
             "reviewer",
-            json!({"scenarios": [scenario], "rev": commit, "reviewOutcome": "signed", "originalSpecRef": "brief", "actor": "rev", "session": "rev-1", "idempotencyKey": null}),
+            json!({"scenarios": [scenario], "rev": commit, "reviewOutcome": "signed", "originalSpecRef": "brief", "actor": "rev", "session": "rev-1"}),
         ),
         ("findings.create", "reviewer", finding(2, 1, &commit)),
         (
@@ -370,11 +392,10 @@ fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence
         (
             "changes.create",
             "planner",
-            json!({"id": "next-page", "subject": "sign-in", "title": "The next page", "actor": "plan"}),
+            json!({"id": "next-page", "subject": "sign-in", "title": "The next page", "actor": "impl"}),
         ),
     ];
-    for (at, (operation, role, mut input)) in steps.into_iter().enumerate() {
-        input.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+    for (at, (operation, role, input)) in steps.into_iter().enumerate() {
         let placed = [Placed {
             path: "out/junit.xml".into(),
             source: upload.clone(),
@@ -459,7 +480,7 @@ fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence
 }
 
 #[test]
-fn a_file_of_a_request_cannot_lie_among_the_records_or_outside_the_folder() {
+fn server_store_06_a_file_of_a_request_cannot_lie_among_the_records_or_outside_the_folder() {
     let moved = moved();
     let before = moved.records();
     let source = moved.fixture.scratch("uploads").join("file");
@@ -503,7 +524,7 @@ fn a_file_of_a_request_cannot_lie_among_the_records_or_outside_the_folder() {
 }
 
 #[test]
-fn two_repositories_do_not_wait_for_each_other() {
+fn server_store_07_two_repositories_do_not_wait_for_each_other() {
     let moved = moved();
     let other = Repository::parse("acme/gadget").unwrap();
     let twin = moved.fixture.hosts().join("acme/gadget.git");
@@ -519,34 +540,84 @@ fn two_repositories_do_not_wait_for_each_other() {
         ],
     );
     import(&moved.store, &moved.code, &other, &Request::default()).unwrap();
-    let both = Barrier::new(2);
-    let (send, receive) = mpsc::channel();
+    // each write waits until the other one runs too
+    let (one, from_one) = mpsc::channel();
+    let (two, from_two) = mpsc::channel();
     std::thread::scope(|scope| {
-        for repository in [widget(), other] {
-            let (send, both, moved) = (send.clone(), &both, &moved);
+        for (repository, here, there) in [(widget(), one, from_two), (other, two, from_one)] {
+            let moved = &moved;
             scope.spawn(move || {
-                // each write ends only once the other one runs too
-                let done = moved.store.write(
-                    &repository,
-                    &moved.fixture.main,
-                    &WRITER,
-                    "test",
-                    &[],
-                    &mut |_| {
-                        both.wait();
-                        false
-                    },
-                );
-                send.send(done.is_ok()).unwrap();
+                let mut met = false;
+                moved
+                    .store
+                    .write(
+                        &repository,
+                        &moved.fixture.main,
+                        &WRITER,
+                        "test",
+                        &[],
+                        &mut |_| {
+                            here.send(()).unwrap();
+                            met = there.recv_timeout(Duration::from_secs(20)).is_ok();
+                            false
+                        },
+                    )
+                    .unwrap();
+                assert!(met, "{repository} waited for the other repository");
             });
         }
-        for _ in 0..2 {
-            assert!(
-                receive.recv_timeout(Duration::from_secs(30)).unwrap(),
-                "both writes run at once"
-            );
-        }
     });
+}
+
+#[test]
+fn server_store_17_two_writers_at_once_are_both_kept_and_the_second_is_judged_on_the_first() {
+    let moved = moved();
+    let start = moved.gate().2;
+    // two writers for each finding: whoever comes second is refused, because the first one's record is there
+    let outcomes: Vec<(i32, Value)> = std::thread::scope(|scope| {
+        let writers: Vec<_> = [1, 1, 2, 2]
+            .into_iter()
+            .map(|seq| {
+                let moved = &moved;
+                scope.spawn(move || {
+                    let input = finding(2, seq, &moved.fixture.reviewed);
+                    let mut outcome = (0, Value::Null);
+                    moved
+                        .store
+                        .write(
+                            &widget(),
+                            &moved.fixture.main,
+                            &WRITER,
+                            "findings.create",
+                            &[],
+                            &mut |folder| {
+                                outcome = run(folder, "findings.create", "reviewer", "rev", &input);
+                                outcome.0 == 0
+                            },
+                        )
+                        .unwrap();
+                    outcome
+                })
+            })
+            .collect();
+        writers
+            .into_iter()
+            .map(|writer| writer.join().unwrap())
+            .collect()
+    });
+    let refused: Vec<&Value> = outcomes
+        .iter()
+        .filter(|(code, _)| *code != 0)
+        .map(|(_, answer)| &answer["error"]["code"])
+        .collect();
+    assert_eq!(refused, ["FINDING_EXISTS", "FINDING_EXISTS"]);
+    assert_eq!(moved.gate().2, start + 2);
+    let kept = moved
+        .records()
+        .into_keys()
+        .filter(|path| path.contains("kind=finding/sign-in-page_2_"))
+        .count();
+    assert_eq!(kept, 2);
 }
 
 // ── the product's commits ──
@@ -654,7 +725,7 @@ impl Drop for Host {
 }
 
 #[test]
-fn a_commit_is_fetched_when_it_is_named_and_a_force_push_does_not_remove_it() {
+fn server_store_08_a_commit_is_fetched_when_it_is_named_and_a_force_push_does_not_remove_it() {
     let moved = moved();
     let fixture = &moved.fixture;
     let folder = moved.folder();
@@ -691,7 +762,7 @@ fn a_commit_is_fetched_when_it_is_named_and_a_force_push_does_not_remove_it() {
 }
 
 #[test]
-fn github_can_say_that_a_commit_does_not_exist_and_a_mirror_cannot() {
+fn server_store_09_github_can_say_that_a_commit_does_not_exist_and_a_mirror_cannot() {
     let moved = moved();
     let nowhere = "ab".repeat(20);
     let Found::Unreachable(why) = moved.code.ensure(&widget(), &nowhere).unwrap() else {
@@ -707,7 +778,7 @@ fn github_can_say_that_a_commit_does_not_exist_and_a_mirror_cannot() {
 }
 
 #[test]
-fn with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_one_is_found() {
+fn server_store_10_with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_one_is_found() {
     let moved = moved();
     let new = moved
         .fixture
@@ -735,7 +806,7 @@ fn with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_one_is_found() {
 }
 
 #[test]
-fn the_secret_of_the_mirror_is_in_no_argument_address_setting_log_or_error() {
+fn server_store_11_the_secret_of_the_mirror_is_in_no_argument_address_setting_log_or_error() {
     let fixture = Fixture::new();
     let host = Host::start(fixture.hosts());
     let dir = fixture.scratch("server");
@@ -744,32 +815,20 @@ fn the_secret_of_the_mirror_is_in_no_argument_address_setting_log_or_error() {
     let new = fixture.push_code(&fixture.main, "pub fn a() {}\n", "refs/pull/7/head");
 
     // a git that writes down each command line, its own and those of every process it starts
-    let bin = fixture.scratch("bin");
-    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|dir| dir.join("git"))
-        .find(|git| git.is_file())
-        .unwrap();
     let log = dir.join("git.log");
-    let script = format!(
-        "#!/bin/sh\necho \"argv: $*\" >> '{log}'\nGIT_TRACE='{log}' GIT_TRACE_CURL='{log}' exec '{real}' \"$@\"\n",
-        log = log.display(),
-        real = real.display()
+    let shown = log.display();
+    let path = with_git(
+        &fixture,
+        &format!(
+            "echo \"argv: $*\" >> '{shown}'; export GIT_TRACE='{shown}' GIT_TRACE_CURL='{shown}'"
+        ),
     );
-    fs::write(bin.join("git"), script).unwrap();
-    fs::set_permissions(
-        bin.join("git"),
-        std::os::unix::fs::PermissionsExt::from_mode(0o755),
-    )
-    .unwrap();
-    let mut path = bin.into_os_string();
-    path.push(":");
-    path.push(std::env::var_os("PATH").unwrap());
     let temp = fixture.scratch("temp");
     let ran = other_process(
         "fetches",
         &dir,
         &[
-            ("PATH", path.to_str().unwrap()),
+            ("PATH", &path),
             ("TMPDIR", temp.to_str().unwrap()),
             ("CANON_STORE_TEST_HOST", &host.url),
             ("CANON_STORE_TEST_COMMITS", &new),
@@ -836,7 +895,7 @@ fn committed(work: &Path, commit: &str) -> BTreeMap<String, Vec<u8>> {
 }
 
 #[test]
-fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused() {
+fn server_store_12_import_export_and_restore_give_the_same_bytes() {
     let moved = moved();
     let fixture = &moved.fixture;
     let records = committed(&fixture.work(), &fixture.main);
@@ -852,17 +911,6 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
     // the commit the records name is not on main, and is there all the same
     git(&moved.folder(), &["cat-file", "-e", &fixture.reviewed]);
 
-    let again = import(&moved.store, &moved.code, &widget(), &Request::default());
-    assert!(matches!(again, Err(StoreError::Exists)), "{again:?}");
-    let stranger = Repository::parse("other/widget").unwrap();
-    let refused = import(&moved.store, &moved.code, &stranger, &Request::default());
-    assert!(
-        matches!(refused, Err(StoreError::Invalid { .. })),
-        "{refused:?}"
-    );
-    assert_eq!(moved.store.repositories().unwrap(), [widget()]);
-    assert_eq!(moved.records(), records);
-
     let out = fixture.scratch("out");
     export(&moved.store, &widget(), &out).unwrap();
     assert_eq!(files(&out, |_| true), records);
@@ -873,11 +921,9 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
 
     // a write later: the backup has it, its history and the progress database, and needs no code host
     moved.note(2, 1);
-    let progress = moved.folder().join(".canon/progress.db");
-    if !progress.exists() {
-        fs::write(&progress, "a database").unwrap();
-    }
     let (now, gate) = (moved.records(), moved.gate());
+    let progress = |moved: &Moved| moved.folder().join(".canon/progress.db");
+    fs::write(progress(&moved), "a database").unwrap();
     assert_ne!(now, records);
     let backups = fixture.scratch("backups");
     backup::backup(&moved.store, &backups).unwrap();
@@ -891,11 +937,9 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
         report,
     };
     assert_eq!(restored.records(), now);
+    assert_eq!(fs::read(progress(&restored)).unwrap(), b"a database");
+    fs::remove_file(progress(&restored)).unwrap();
     assert_eq!(restored.gate(), gate);
-    assert_eq!(
-        fs::read(restored.folder().join(".canon/progress.db")).unwrap(),
-        fs::read(&progress).unwrap()
-    );
     assert_eq!(
         restored
             .code
@@ -907,8 +951,6 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
         restored.code.tip(&widget()).unwrap(),
         moved.code.tip(&widget()).unwrap()
     );
-    let twice = backup::restore(&restored.store, &widget(), &backups);
-    assert!(matches!(twice, Err(StoreError::Exists)), "{twice:?}");
     assert_eq!(
         restored.note(2, 2),
         3,
@@ -917,7 +959,29 @@ fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused(
 }
 
 #[test]
-fn a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
+fn server_store_13_a_second_import_and_an_owner_not_in_the_settings_are_refused() {
+    let moved = moved();
+    moved.note(2, 1);
+    let backups = moved.fixture.scratch("backups");
+    backup::backup(&moved.store, &backups).unwrap();
+    let records = moved.records();
+
+    let again = import(&moved.store, &moved.code, &widget(), &Request::default());
+    assert!(matches!(again, Err(StoreError::Exists)), "{again:?}");
+    let restored = backup::restore(&moved.store, &widget(), &backups);
+    assert!(matches!(restored, Err(StoreError::Exists)), "{restored:?}");
+    let stranger = Repository::parse("other/widget").unwrap();
+    let refused = import(&moved.store, &moved.code, &stranger, &Request::default());
+    assert!(
+        matches!(refused, Err(StoreError::Invalid { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(moved.store.repositories().unwrap(), [widget()]);
+    assert_eq!(moved.records(), records);
+}
+
+#[test]
+fn server_store_14_a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
     let moved = moved();
     moved.note(2, 1);
     let backups = moved.fixture.scratch("backups");
@@ -929,11 +993,10 @@ fn a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
         names.sort();
         names
     };
-    let first = backup::backup(&moved.store, &backups).unwrap();
+    backup::backup(&moved.store, &backups).unwrap();
     moved.note(2, 2);
     backup::backup(&moved.store, &backups).unwrap();
     assert_eq!(names(), ["widget"], "a later state takes the place");
-    drop(first);
 
     // the data is lost and the repository imported anew: what was written since the first import is in the old backup only
     let fresh = Arc::new(Store::open(&moved.fixture.scratch("fresh")).unwrap());
@@ -998,7 +1061,7 @@ fn old_host(fixture: &Fixture) -> (PathBuf, String) {
 }
 
 #[test]
-fn an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
+fn server_store_15_an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
     let fixture = Fixture::new();
     let (host, settings) = old_host(&fixture);
     let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
@@ -1031,7 +1094,7 @@ fn an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
         "{refused}"
     );
     assert!(take(&["latr".into()]).is_err(), "a misspelt branch");
-    assert_eq!(store.repositories().unwrap(), []);
+    assert!(store.repositories().unwrap().is_empty());
 
     let report = take(&["later".into()]).unwrap();
     assert_eq!(
@@ -1062,7 +1125,8 @@ fn an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
 }
 
 #[test]
-fn an_import_brings_every_commit_the_records_name_and_lists_those_that_are_nowhere() {
+fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_those_that_are_nowhere()
+{
     let fixture = Fixture::new();
     let work = fixture.work();
     // a finding about a commit that was never pushed
@@ -1095,5 +1159,35 @@ fn an_import_brings_every_commit_the_records_name_and_lists_those_that_are_nowhe
             "--verify",
             &format!("refs/canon/code/{}", fixture.reviewed),
         ],
+    );
+}
+
+#[test]
+fn server_store_18_an_import_that_was_cut_off_can_run_again_and_holds_every_record() {
+    let fixture = Fixture::new();
+    let dir = fixture.scratch("server");
+    // the server dies when the records are in git and none of them is on the disk yet
+    let path = with_git(
+        &fixture,
+        "if [ \"$1\" = read-tree ]; then kill -9 $PPID; exit 1; fi",
+    );
+    let host = format!("file://{}", fixture.hosts().display());
+    let died = other_process(
+        "imports",
+        &dir,
+        &[("PATH", &path), ("CANON_STORE_TEST_HOST", &host)],
+    );
+    assert_eq!(
+        std::os::unix::process::ExitStatusExt::signal(&died.status),
+        Some(9)
+    );
+
+    let store = Arc::new(Store::open(&dir.join("data")).unwrap());
+    assert!(store.repositories().unwrap().is_empty());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    import(&store, &code, &widget(), &Request::default()).unwrap();
+    assert_eq!(
+        files(&store.folder(&widget()).unwrap(), |_| true),
+        committed(&fixture.work(), &fixture.main)
     );
 }
