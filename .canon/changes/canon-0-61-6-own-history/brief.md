@@ -39,3 +39,5 @@ infra
 - The steps a command names after a write.
 - Running a batch in one process.
 - Where the records are stored.
+
+Approved: journey 2026-12-23T00:52:12Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAG5BT8YCW4S5XDQRAD4J9D2)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAG5BT8YCW4S5XDQRAD4J9D2) (code tree 350e5f83154b47c5f47219d3077e1247a00e8520) (brief sha256:72263815542cc463bf10ec204a5215201795b62b3d900243ec5ddf419740f338)
