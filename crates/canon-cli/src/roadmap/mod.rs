@@ -203,6 +203,24 @@ pub(crate) fn resolve_contained_file(repo: &Path, rel: &Path) -> Result<Option<P
     Ok(Some(canon_file))
 }
 
+/// The text of the product file at `rel`: the named commit's on a server ([`crate::git_rev::committed_file`]), else that of
+/// the working tree ([`resolve_contained_file`]). `Ok(None)` when there is none; `Err(message)` for a path that is no file
+/// inside the repository; the inner error when it is there and does not read.
+pub(crate) fn contained_text(
+    repo: &Path,
+    rel: &Path,
+) -> Result<Option<std::io::Result<String>>, String> {
+    let name = normalize_rel_str(rel);
+    let committed = crate::git_rev::committed_file(repo, &name)
+        .map_err(|e| format!("`{name}` cannot be read: {e}"))?;
+    if let Some(bytes) = committed {
+        return Ok(Some(String::from_utf8(bytes).map_err(|e| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, e)
+        })));
+    }
+    Ok(resolve_contained_file(repo, rel)?.map(std::fs::read_to_string))
+}
+
 /// Normalize a repo-relative path to forward slashes without a leading `./`.
 pub(crate) fn normalize_rel_str(path: &Path) -> String {
     let s = path.to_string_lossy().replace('\\', "/");
@@ -317,7 +335,7 @@ pub(crate) fn evaluate(
     let mut violations = Vec::new();
     let roadmap_rel = normalize_rel_str(&cfg.path);
 
-    let (roadmap_health, milestones) = match resolve_contained_file(repo, &cfg.path) {
+    let (roadmap_health, milestones) = match contained_text(repo, &cfg.path) {
         Err(msg) => {
             violations.push(RoadmapViolation {
                 code: "ROADMAP_INVALID_PATH".to_string(),
@@ -338,9 +356,7 @@ pub(crate) fn evaluate(
             }
             (RoadmapHealth::Missing, 0)
         }
-        Ok(Some(canon_path)) => {
-            validate_roadmap_file(repo, ctx, &canon_path, &roadmap_rel, &mut violations)
-        }
+        Ok(Some(read)) => validate_roadmap_file(repo, ctx, read, &roadmap_rel, &mut violations),
     };
 
     let status_health = match &cfg.status_path {
@@ -368,12 +384,12 @@ pub(crate) fn evaluate(
 fn validate_roadmap_file(
     repo: &Path,
     ctx: &GateContext,
-    file_path: &Path,
+    read: std::io::Result<String>,
     rel_label: &str,
     violations: &mut Vec<RoadmapViolation>,
 ) -> (RoadmapHealth, usize) {
     let before = violations.len();
-    let raw = match std::fs::read_to_string(file_path) {
+    let raw = match read {
         Ok(s) => s,
         Err(e) => {
             violations.push(schema_violation(

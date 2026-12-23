@@ -2150,7 +2150,20 @@ fn resolve_file_quote(
             "--file-ref `{raw}` has invalid line range {start}-{end}"
         )));
     }
-    let content = if rev_arg == crate::git_rev::DEFAULT_REV {
+    let committed = if rev_arg == crate::git_rev::DEFAULT_REV {
+        crate::git_rev::committed_file(repo, rel_path)
+            .map_err(|e| unreadable(format!("--file-ref `{raw}` cannot be read: {e}")))?
+    } else {
+        None
+    };
+    let content = if let Some(bytes) = committed {
+        String::from_utf8(bytes).map_err(|e| {
+            unreadable(format!(
+                "--file-ref `{raw}` is not valid UTF-8 at revision `{}`: {e}",
+                reviewed_sha.as_str()
+            ))
+        })?
+    } else if rev_arg == crate::git_rev::DEFAULT_REV {
         let path = repo.join(rel_path);
         std::fs::read_to_string(&path).map_err(|e| {
             unreadable(format!(

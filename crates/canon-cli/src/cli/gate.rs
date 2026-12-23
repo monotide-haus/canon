@@ -19,12 +19,12 @@ pub struct GateCheckArgs {
     /// Additionally engage the release-scoped trust check
     #[arg(long)]
     pub release: bool,
-    /// In remote mode, a GitHub Actions job: a detached HEAD reads the branch from GITHUB_HEAD_REF, then GITHUB_REF_NAME, and on the default branch the gate checks HEAD's land commit
-    #[arg(long)]
-    pub from_ci: bool,
-    /// In remote mode, the product branch whose records to read (default: the branch HEAD is on)
-    #[arg(long, value_name = "REF")]
-    pub branch: Option<String>,
+    /// Judge only the changes linked to this pull request (`canon changes link`) and the policy. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0)
+    #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
+    pub pull_request: Option<u64>,
+    /// The commit whose code is judged, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out. For a pull request its head commit. One that is not in the repository is `unverifiable`
+    #[arg(long, value_name = "REV", value_parser = crate::gate::parse_commit)]
+    pub rev: Option<String>,
     /// Git revision range (`<base>..<head>`) whose changed paths activate `workflows.triggers` before shipping
     #[arg(long, value_name = "REF")]
     pub diff: Option<String>,

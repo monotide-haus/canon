@@ -966,9 +966,19 @@ pub(crate) fn declared_ids(
         let Some(entry) = source.entry() else {
             continue;
         };
-        let Some(handle) = entry.adapter.resolve_source(&PlanSourceConfig {
-            root: Some(source.root.clone()),
-        }) else {
+        // An external plan is a file of the product: on a server it is the named commit's.
+        let committed = source
+            .root
+            .strip_prefix(repo)
+            .ok()
+            .and_then(|root| crate::git_rev::committed_dir(repo, root));
+        let root = committed
+            .as_ref()
+            .map_or_else(|| source.root.clone(), |dir| dir.path().to_path_buf());
+        let Some(handle) = entry
+            .adapter
+            .resolve_source(&PlanSourceConfig { root: Some(root) })
+        else {
             continue;
         };
         let PlanParseOutcome {

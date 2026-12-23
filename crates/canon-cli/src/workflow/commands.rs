@@ -2077,16 +2077,17 @@ pub fn gate_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
 ) -> Vec<canon_gate::Violation> {
-    gate_violations_with_scope(repo, gate_ctx, None, None).0
+    gate_violations_with_scope(repo, gate_ctx, None, &[]).0
 }
 
-/// [`gate_violations`] extended with PR-level `--diff` paths and/or `--change <CHANGE_ID>` scoping (0.59 F4), with the
-/// waivers among the answers to the requirements the diff met.
+/// [`gate_violations`] extended with PR-level `--diff` paths and/or the changes the caller names (0.59 F4: `--change
+/// <CHANGE_ID>`; 0.63: the changes linked to a pull request), with the waivers among the answers to the requirements the
+/// diff met.
 pub fn gate_violations_with_scope(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
     diff: Option<&crate::gate_diff::Diff>,
-    explicit_change: Option<&ChangeId>,
+    explicit: &[ChangeId],
 ) -> (Vec<canon_gate::Violation>, Vec<WaivedRequirement>) {
     let class = canon_gate::FailureClass::MalformedEvidence;
     let records = gate_ctx.records();
@@ -2130,7 +2131,7 @@ pub fn gate_violations_with_scope(
     if config.root.is_none() && config.triggers.is_empty() && named.is_empty() && scales.is_empty()
     {
         let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
-        if let Some(change) = explicit_change {
+        for change in explicit {
             if !change_exists_in_repo(repo, records, change) {
                 out.push(canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
@@ -2168,8 +2169,8 @@ pub fn gate_violations_with_scope(
         // before the events are judged, since a retired version it asks for is read again.
         let mut scoped: BTreeMap<ChangeId, (bool, BTreeSet<String>)> = BTreeMap::new();
         let mut scope_violations: Vec<canon_gate::Violation> = Vec::new();
-        let mut explicit_valid = false;
-        if let Some(change) = explicit_change {
+        let mut explicit_valid = Vec::new();
+        for change in explicit {
             if !change_exists_in_repo(repo, records, change) {
                 scope_violations.push(canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
@@ -2189,7 +2190,7 @@ pub fn gate_violations_with_scope(
                     ),
                 ));
             } else {
-                explicit_valid = true;
+                explicit_valid.push(change.clone());
                 scoped
                     .entry(change.clone())
                     .or_insert_with(|| (true, BTreeSet::new()))
@@ -2197,13 +2198,7 @@ pub fn gate_violations_with_scope(
             }
         }
         let mut demands = diff.map_or_else(DiffDemands::default, |diff| {
-            let named = explicit_change.map(|change| {
-                if explicit_valid {
-                    vec![change.clone()]
-                } else {
-                    Vec::new()
-                }
-            });
+            let named = (!explicit.is_empty()).then_some(explicit_valid);
             diff_demands(repo, gate_ctx, &wf_ctx, diff, named)
         });
         waived = std::mem::take(&mut demands.waived);
