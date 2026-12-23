@@ -32,7 +32,7 @@ In remote mode, upgrade the canon server first. A records repository made before
 
 ### Changed
 
-- An approval and a plan review hold for the brief's contract: its kind and the sections Intent, Desired outcome, User flow, Step detail, Acceptance, Questions and assumptions and Out of scope (for a chore also Category, Invariants and Checks), and any section the repository requires. An edit of the title, the Materials section, another section that is not named here or the `Source:` line above the first section no longer voids anything. A refusal names the sections that changed.
+- An approval and a plan review hold for the brief's contract: its kind and the sections Intent, Desired outcome, User flow, Step detail, Acceptance, Questions and assumptions and Out of scope (for a chore also Category, Invariants and Checks), and any section the repository requires. An edit of the title, the Materials section, the frontmatter other than `kind`, or the one `Source:` line above the first section no longer voids anything. A section canon does not know counts as part of the section above it. A refusal names the sections that changed.
 - `canon briefs check` blocks a draft that cites code in a section of the contract. An approved brief is not blocked.
 - A write no longer stops on a damaged record of another scenario or finding. `canon gate check` still reports it.
 - A blocker of a brief review counts as settled by an older approval only when canon can prove that the change shipped. In a shallow clone it can come back as `open-blocker`, with the command that completes the history.

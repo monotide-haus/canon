@@ -206,6 +206,8 @@ Feature: workflow retire
   Scenario: The records of a retired version hold no role under the newer version's rules
     Given a change where one writer recorded both roles under a version without rules
     And a newer version that keeps the two roles apart
-    When canon gate check --change runs before and after the older version is retired
-    Then it reports the writer's records before, and nothing once two other writers recorded the newer version
+    When that writer records a role of the newer version before the older one is retired
+    Then the call is refused with WORKFLOW_ROLE_SEPARATION
+    When the older version is retired, another writer has recorded one role and that writer records the other
+    Then the call succeeds and canon gate check --change reports nothing for the change
     And a writer who holds one of the roles under the newer version is still refused the other
