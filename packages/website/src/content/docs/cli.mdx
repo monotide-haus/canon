@@ -40,6 +40,8 @@ Commands without a group word.
 | `canon ingest-records` | none | none | write: Import review/divergence/task/handoff records into canon's store and derive verdicts | `canon ingest-records --json` |
 | `canon init` | none | none | write: Set up canon in a repo (canon.yaml, a starter policy, the AGENTS.md block, a plans home) | `canon init --json` |
 | `canon init-check` | none | none | read: Validate an existing canon.yaml instead of writing one | `canon init-check --json` |
+| `canon login` | none | none | write: Keep a token for a canon server, read from stdin | `canon login --server https://canon.example.com --token-stdin --json` |
+| `canon logout` | none | none | write: Forget the token kept for a canon server | `canon logout --server https://canon.example.com --json` |
 | `canon migrate` | none | none | destructive (preview, then `--commit --plan-digest`): Bring a repo from an earlier canon up to date | `canon migrate --json` |
 | `canon migrate-revert` | none | none | destructive (preview, then `--commit --plan-digest`): Undo the last committed migrate (restores what it backed up, undoes its moves) | `canon migrate-revert --json` |
 | `canon purge` | none | `--kind <KIND>`, `--before <TIMESTAMP>` | destructive (preview, then `--commit --plan-digest`): Remove allowlisted records older than a cutoff | `canon purge --kind run --before 2020-01-01T00:00:00Z --json` |
@@ -79,6 +81,7 @@ Check a change's brief (PRD format) and see the next steps; never edits.
 | `canon briefs attribute` | `<id>` | `--actor <ACTOR_ID>` | write: Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors | `canon briefs attribute add-login --actor planner-1 --session 0f3a9c --json` |
 | `canon briefs check` | `<id>` | none | read: Read the brief against the rules | `canon briefs check add-login --json` |
 | `canon briefs get` | `<id>` | none | read: Show where the change stands and the next one to three steps; never edits | `canon briefs get add-login --json` |
+| `canon briefs list` | none | none | read: List every change's brief: waiting, approved or edited since its approval, and its open findings | `canon briefs list --json` |
 {/* canon:generated cli-briefs end */}
 
 ### `canon changes`
@@ -91,7 +94,11 @@ Write a plan change (.canon/changes/&lt;slug&gt;/brief.md) and adopt it into a s
 | `canon changes create` | none | `--id <ID>`, `--subject <SUBJECT_ID>`, `--title <TEXT>`, `--actor <ACTOR_ID>` | write: Write .canon/changes/&lt;slug&gt;/brief.md, import it, and adopt it into a subject | `canon changes create --id add-search --subject demo --title "Add search" --actor planner-1 --session 0f3a9c --json` |
 | `canon changes defer` | `<id>` | `--reason <TEXT>`, `--ref <TEXT>`, `--approver <NAME>` | write: Set an approved change aside for now (a human's decision | `canon changes defer add-login --reason "waiting on the vendor" --ref "chat 2026-11-16" --approver alice --json` |
 | `canon changes drop` | `<id>` | `--reason <TEXT>`, `--ref <TEXT>`, `--approver <NAME>` | write: Give up an approved change for good (a human's decision | `canon changes drop add-login --reason "not building it" --ref "chat 2026-11-16" --approver alice --json` |
+| `canon changes get` | `<id>` | none | read: Read a whole change | `canon changes get add-login --json` |
+| `canon changes link` | `<id>` | `--url <URL>`, `--actor <ACTOR_ID>` | write: Put a pull request, branch or commit URL on a change; adding it again updates it | `canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
+| `canon changes list` | none | none | read: Read changes whole: every one, or those linked to a pull request | `canon changes list --json` |
 | `canon changes reopen` | `<id>` | `--reason <TEXT>`, `--approver <NAME>` | write: Bring a deferred change back (a human's decision); the old approval is void and the brief needs a new one | `canon changes reopen add-login --reason "the vendor answered" --approver alice --json` |
+| `canon changes unlink` | `<id>` | `--url <URL>`, `--actor <ACTOR_ID>` | write: Take a link off a change | `canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
 {/* canon:generated cli-changes end */}
 
 ### `canon context-packs`
@@ -158,6 +165,13 @@ Scaffold a new .feature spec file.
 ### `canon files`
 
 {/* canon:generated cli-files begin */}
+The files a change holds beside its brief.
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon files get` | `<id>` | `--parent <ID>` | read: Read one file a change holds, with its bytes | `canon files get receipt.json --parent add-login --json` |
+| `canon files list` | none | `--parent <ID>` | read: List the files a change holds beside its brief | `canon files list --parent add-login --json` |
+| `canon files put` | `<id>` | `--parent <ID>`, `--file <PATH>` | write: Put a file beside a change's brief | `canon files put receipt.json --parent add-login --file out/receipt.json --json` |
 {/* canon:generated cli-files end */}
 
 ### `canon findings`
@@ -325,6 +339,13 @@ Flip a plan task's checkbox once committed evidence supports it.
 ### `canon texts`
 
 {/* canon:generated cli-texts begin */}
+Read and save the repository's texts: briefs, feature files, workflow definitions and settings files.
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon texts get` | `<id>` | none | read: Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256 | `canon texts get canon.yaml --json` |
+| `canon texts list` | none | none | read: List the texts that can be read and saved, each with its sha256 | `canon texts list --json` |
+| `canon texts put` | `<id>` | `--content <TEXT>`, `--expected <SHA256>`, `--actor <ACTOR_ID>` | write: Save one text whole, if it is still the text you read; a text that does not pass its check is taken back | `canon texts put canon.yaml --content "storage: { mode: local }" --expected none --actor planner-1 --session 0f3a9c --json` |
 {/* canon:generated cli-texts end */}
 
 ### `canon workflows`

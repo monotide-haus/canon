@@ -221,27 +221,48 @@ fn server_ops_01_a_second_save_from_the_same_text_is_refused_and_writes_nothing(
 fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
     let dir = repo();
     let r = dir.path();
-    let before = std::fs::read(r.join("canon.yaml")).unwrap();
-    let read = ok(r, &["texts", "get", "canon.yaml"])["data"].clone();
-    let expected = string(&read["sha256"]);
-    refused(
-        r,
-        &save("canon.yaml", "storage: [\n", &expected, "writer-a"),
-        "TEXT_INVALID",
-    );
-    assert_eq!(std::fs::read(r.join("canon.yaml")).unwrap(), before);
+    let settings = r.join("canon.yaml");
+    let configured = std::fs::read_to_string(&settings).unwrap();
+    std::fs::write(
+        &settings,
+        format!("{configured}\nworkflows:\n  root: workflows\n"),
+    )
+    .unwrap();
 
-    // A new text that does not pass leaves no file behind.
-    let broken = save(
-        ".canon~specs~kind:feature~area:auth~broken.feature",
-        "not gherkin\n",
-        "none",
-        "writer-a",
+    let unread = format!(
+        "---\nwaive: [\n---\n{}",
+        brief("A visitor sees the saved cart.")
     );
-    refused(r, &broken, "TEXT_INVALID");
-    assert!(!r
-        .join(".canon/specs/kind=feature/area=auth/broken.feature")
-        .exists());
+    for (id, path, broken) in [
+        ("canon.yaml", "canon.yaml", "storage: [\n"),
+        (".canon~policy.yaml", ".canon/policy.yaml", "gate: [\n"),
+        (
+            "workflows~delivery~1.0.0.yaml",
+            "workflows/delivery/1.0.0.yaml",
+            "steps: [\n",
+        ),
+        (
+            BRIEF_ID,
+            ".canon/changes/add-login/brief.md",
+            unread.as_str(),
+        ),
+        // A new text that does not pass leaves no file behind.
+        (
+            ".canon~specs~kind:feature~area:auth~broken.feature",
+            ".canon/specs/kind=feature/area=auth/broken.feature",
+            "not gherkin\n",
+        ),
+    ] {
+        let file = r.join(path);
+        let before = std::fs::read(&file).ok();
+        let expected = match before {
+            Some(_) => string(&ok(r, &["texts", "get", id])["data"]["sha256"]),
+            None => "none".to_string(),
+        };
+        refused(r, &save(id, broken, &expected, "writer-a"), "TEXT_INVALID");
+        assert_eq!(std::fs::read(&file).ok(), before, "{path}");
+    }
+
     // A feature file outside the corpus would never be checked: no id names it.
     refused(
         r,
@@ -254,6 +275,28 @@ fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
         "TEXT_NOT_FOUND",
     );
     assert!(!r.join(".canon/specs/loose.feature").exists());
+
+    // A brief with a blocker is a draft: it is saved, and the answer says what to check.
+    let unfinished =
+        brief("A visitor sees the saved cart.").replace("## Out of scope\n\nSocial sign-in.\n", "");
+    let read = string(&ok(r, &["texts", "get", BRIEF_ID])["data"]["sha256"]);
+    let saved = ok(r, &save(BRIEF_ID, &unfinished, &read, "writer-a"));
+    assert_eq!(std::fs::read_to_string(brief_path(r)).unwrap(), unfinished);
+    let warnings = saved["meta"]["warnings"].as_array();
+    let warning = warnings
+        .into_iter()
+        .flatten()
+        .find(|warning| warning["code"] == "BRIEF_SAVED_WITH_BLOCKERS")
+        .unwrap_or_else(|| panic!("no warning: {saved}"));
+    let said = string(&warning["message"]);
+    assert!(
+        said.contains("1 blocker(s)") && said.contains("brief.section-missing"),
+        "{said}"
+    );
+    assert_eq!(
+        saved["meta"]["next"][0]["operation"], "briefs.check",
+        "{saved}"
+    );
 }
 
 #[test]
@@ -314,6 +357,31 @@ fn server_ops_04_a_damaged_record_is_unreadable_and_a_deleted_one_missing() {
     assert_eq!(deleted["complete"], true, "{deleted}");
 
     refused(r, &["changes", "get", "no-such-change"], "CHANGE_NOT_FOUND");
+
+    // A server names the commit: `--rev` may name that one, and no other.
+    let commit = |rev: &str| {
+        let out = Command::new("git")
+            .args(["rev-parse", rev])
+            .current_dir(r)
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "{}", output(&out));
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    let named = commit("HEAD");
+    let out = Command::new("git")
+        .args(["commit", "-q", "--allow-empty", "-m", "y"])
+        .current_dir(r)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "{}", output(&out));
+    let env = [("CANON_CODE_COMMIT", named.as_str())];
+    let at = ok_env(r, &["changes", "get", CHANGE, "--rev", &named], &env);
+    assert_eq!(at["meta"]["x-canon"]["commit"], named.as_str(), "{at}");
+    let tip = commit("HEAD");
+    let (_, other) = run_env(r, &["changes", "get", CHANGE, "--rev", &tip], &env);
+    assert_eq!(other["error"]["code"], "INPUT_INVALID", "{other}");
+    assert_eq!(other["error"]["field"], "/rev", "{other}");
 }
 
 fn link<'a>(verb: &'a str, url: &'a str, actor: &'a str) -> [&'a str; 9] {
@@ -348,6 +416,50 @@ fn server_ops_05_a_link_added_twice_updates_and_a_pull_request_names_its_changes
     assert_eq!(changes[0]["change"], CHANGE);
     ok(r, &link("unlink", PULL_57, "a2"));
     assert_eq!(ok(r, &of_57)["data"]["changes"], serde_json::json!([]));
+
+    // Another repository has a pull request of the same number.
+    let other = "https://github.com/acme/gadget/pull/57";
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "add-logout",
+            "--subject",
+            "s",
+            "--title",
+            "Add logout",
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+        ],
+    );
+    ok(r, &link("link", PULL_57, "a1"));
+    ok(
+        r,
+        &[
+            "changes",
+            "link",
+            "add-logout",
+            "--url",
+            other,
+            "--actor",
+            "a1",
+            "--session",
+            "a1",
+        ],
+    );
+    let error = refused(r, &of_57, "INPUT_INVALID");
+    assert_eq!(error["field"], "/pullRequest", "{error}");
+    let named = ok(r, &["changes", "list", "--pull-request", "acme/widget#57"])["data"].clone();
+    assert_eq!(named["changes"].as_array().unwrap().len(), 1, "{named}");
+    assert_eq!(named["changes"][0]["change"], CHANGE, "{named}");
+    assert_eq!(
+        named["notCounted"],
+        serde_json::json!([{"change": "add-logout", "url": other}])
+    );
 }
 
 #[test]
