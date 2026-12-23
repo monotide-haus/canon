@@ -39,9 +39,10 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
             format!("invalid git revision range `{range}` for --diff"),
         )
         .field("/diff")
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::or(
             "pass a git revision range such as `origin/main..HEAD` or `<base>..<head>`",
-        )));
+            "pass a range of two full commit ids, `<base>..<head>`",
+        ))));
     }
     let trimmed = &*canon_store::code_commit::range(trimmed);
     let (from_fork, unshared) = match begins(repo, trimmed) {
@@ -72,7 +73,7 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
         )
         .field("/diff")
         .hint(atip::Hint::text(
-            "verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`",
+            crate::served::or("verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`", "pass a range of two full commit ids the server holds, `<base>..<head>`"),
         ))
     })?;
     let mut paths = Vec::new();

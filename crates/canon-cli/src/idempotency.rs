@@ -159,7 +159,7 @@ pub fn begin(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> Outcome
                         ),
                     )
                     .hint(atip::Hint::text(
-                        "remove or inspect the corrupt receipt under `.canon/migrate/idempotency/` before retrying",
+                        crate::served::operators("remove or inspect the corrupt receipt under `.canon/migrate/idempotency/` before retrying"),
                     ))
                     .emit(&label, json);
                     return Outcome::Refused(ExitCode::from(code));

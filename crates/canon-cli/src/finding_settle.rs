@@ -456,9 +456,9 @@ fn settle(repo: &Path, call: &SettleCall<'_>, json: bool) -> Result<(), CliError
     store.persist_many(&settlements).map_err(|e| {
         let message = format!("failed to record the settlements: {e}");
         crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message).hint(
-            atip::Hint::text(
+            atip::Hint::text(crate::served::operators(
                 "check that the ledger directory is writable, then run the command again",
-            ),
+            )),
         )
     })?;
     for (_, finding) in &open {

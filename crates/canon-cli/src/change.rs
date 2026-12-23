@@ -258,9 +258,9 @@ pub fn run_new(
             "WRITE_FAILED",
             format!("failed to create `{}`: {e}", display_rel(&dir, &repo)),
         )
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::operators(
             "check that the path is writable and the disk has room, then run the command again",
-        ))
+        )))
         .emit("canon changes create", json);
     }
     drop(staging);
@@ -292,9 +292,10 @@ pub fn run_new(
                     "finish the adoption: run `{repair}`"
                 )))
         } else {
-            crate::cli_error::refused("WRITE_FAILED", message).hint(atip::Hint::text(
+            crate::cli_error::refused("WRITE_FAILED", message)
+                .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
         };
         return error.emit("canon changes create", json);
     }

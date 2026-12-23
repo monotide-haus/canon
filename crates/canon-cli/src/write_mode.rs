@@ -189,7 +189,7 @@ pub fn check_writable(path: &Path) -> std::io::Result<()> {
 pub fn unwritable(path: &Path, cause: &std::io::Error) -> CliError {
     let message = format!("cannot write `{}`: {cause}", path.display());
     match crate::read_cause::of_io(cause) {
-        crate::read_cause::Cause::Denied => crate::cli_error::refused("WRITE_DENIED", message).hint(atip::Hint::text("make the target writable (its permissions, a read-only mount), then run the command again; nothing was changed")),
+        crate::read_cause::Cause::Denied => crate::cli_error::refused("WRITE_DENIED", message).hint(atip::Hint::text(crate::served::operators("make the target writable (its permissions, a read-only mount), then run the command again; nothing was changed"))),
         _ => crate::cli_error::refused("WRITE_INVALID", message).hint(atip::Hint::text("create the missing directory or name a directory that exists, then run the command again; nothing was changed")),
     }
 }

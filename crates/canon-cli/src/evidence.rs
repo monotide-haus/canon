@@ -249,7 +249,12 @@ use serde::Serialize;
 
 /// What `canon evidence add` tells the agent when a brief refuses the
 /// attestation (0.16 M7): the stop belongs at the brief.
-const BRIEF_STOP: &str = "stop and get the human's answer to the brief: nothing is built or attested for a subject before its brief is approved. Show it (`canon briefs get --body`), ask with the harness question tool, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve on `canon dashboard`); never unset your role to run it; to attest anyway, pass --override-reason <text>, which is recorded on the evidence record";
+fn brief_stop() -> String {
+    format!(
+        "stop and get the human's answer to the brief: nothing is built or attested for a subject before its brief is approved. Show it (`canon briefs get --body`), ask with the harness question tool, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve {page}); never unset your role to run it; to attest anyway, pass --override-reason <text>, which is recorded on the evidence record",
+        page = crate::served::approval_place()
+    )
+}
 
 /// The refusal for a note a fabrication-marker scan rejected: one line per
 /// violation, exit 1 like every other gate-red refusal of this command
@@ -398,9 +403,8 @@ impl BriefRefusal {
     }
 
     fn error(&self) -> CliError {
-        crate::cli_error::failed(self.code(), self.violation.line()).hint(atip::Hint::text(
-            crate::served::approval_page(BRIEF_STOP.to_string()),
-        ))
+        crate::cli_error::failed(self.code(), self.violation.line())
+            .hint(atip::Hint::text(brief_stop()))
     }
 }
 
@@ -1133,7 +1137,7 @@ pub fn run_approval_payload(repo: &Path, args: &ApprovalPayloadArgs) -> u8 {
         Ok(binding) => match std::io::stdout().lock().write_all(&binding.pae_bytes) {
             Ok(()) => 0,
             Err(error) => {
-                crate::cli_error::refused("WRITE_FAILED", error.to_string()).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit("canon evidence approval-payload", false)
+                crate::cli_error::refused("WRITE_FAILED", error.to_string()).hint(atip::Hint::text(crate::served::operators("check that the path is writable and the disk has room, then run the command again"))).emit("canon evidence approval-payload", false)
             }
         },
         Err(ApprovalRefusal::Refused(error)) => error.emit("canon evidence approval-payload", args.json),
@@ -2059,7 +2063,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             Err(err) => {
                 return crate::cli_error::refused("WRITE_FAILED", err.to_string())
                     .hint(atip::Hint::text(
-                        "check that the path is writable and the disk has room, then run the command again",
+                        crate::served::operators("check that the path is writable and the disk has room, then run the command again"),
                     ))
                     .emit(&args.full(), args.json);
             }
@@ -2234,9 +2238,7 @@ fn report_brief_refusals(
         } else {
             crate::brief::REQUIRED_CODE
         };
-        return Err(crate::cli_error::failed(code, lines).hint(atip::Hint::text(
-            crate::served::approval_page(BRIEF_STOP.to_string()),
-        )));
+        return Err(crate::cli_error::failed(code, lines).hint(atip::Hint::text(brief_stop())));
     }
     say_override(args, refusals);
     Ok(())
@@ -2367,9 +2369,7 @@ fn all_held(scenarios: &[(&ScenarioId, &[BriefHold])]) -> CliError {
             .map(|(id, hold)| unapproved(id.as_str(), &hold.subject, &hold.brief).line())
             .collect::<Vec<_>>()
             .join("\n");
-        crate::cli_error::failed(code, lines).hint(atip::Hint::text(crate::served::approval_page(
-            BRIEF_STOP.to_string(),
-        )))
+        crate::cli_error::failed(code, lines).hint(atip::Hint::text(brief_stop()))
     };
     let hint = format!(
         "no record of the batch is written; {}",
@@ -3240,7 +3240,7 @@ fn land_batch_inner(
             .and_then(|()| std::fs::metadata(dir))
             .map(|m| !m.permissions().readonly());
         let unwritable = |code: &'static str, message: String| {
-            crate::cli_error::refused(code, message).hint(atip::Hint::text("make the evidence directory writable, then run the command again; nothing was written"))
+            crate::cli_error::refused(code, message).hint(atip::Hint::text(crate::served::operators("make the evidence directory writable, then run the command again; nothing was written")))
         };
         match writable {
             Ok(true) => {}

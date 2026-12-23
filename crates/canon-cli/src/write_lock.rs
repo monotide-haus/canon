@@ -271,7 +271,7 @@ impl Refused {
             Refused::Io(file, cause) => {
                 let message = format!("cannot lock `{}`: {cause}", file.display());
                 match crate::read_cause::of_io(cause) {
-                    crate::read_cause::Cause::Denied => crate::cli_error::refused("WRITE_DENIED", message).hint(atip::Hint::text("make the lock file writable (its permissions, a read-only mount), then run the command again; nothing was changed")),
+                    crate::read_cause::Cause::Denied => crate::cli_error::refused("WRITE_DENIED", message).hint(atip::Hint::text(crate::served::operators("make the lock file writable (its permissions, a read-only mount), then run the command again; nothing was changed"))),
                     crate::read_cause::Cause::Unavailable => crate::cli_error::refused("REPO_LOCK_UNAVAILABLE", message).hint(atip::Hint::text("the system failed the lock in a way a repeat can pass: run the same command again in a moment; nothing was changed")),
                     _ => crate::cli_error::refused("WRITE_INVALID", message).hint(atip::Hint::text("create the missing directory of the lock file, then run the command again; nothing was changed")),
                 }

@@ -338,11 +338,7 @@ pub fn select(command: &str, raw: Option<&str>, hint: Option<&str>) -> Result<()
 
 /// The crate's refusal of a selection, with canon's hint.
 fn refusal(command: &str, error: CliError, hint: Option<&str>) -> CliError {
-    let local = format!("--fields takes a comma list of the paths `canon schema {} --json` declares under outputs[].fields.paths; a path is the record's own key, written as it is", crate::spec::op_id(command));
-    let mut text = crate::served::named(&local, || {
-        "--fields takes a comma list of the paths of the command's output; a path is the record's own key, written as it is".to_string()
-    })
-    .into_owned();
+    let mut text = format!("--fields takes a comma list of the paths `canon schema {} --json` declares under outputs[].fields.paths; a path is the record's own key, written as it is", crate::spec::op_id(command));
     if let Some(hint) = hint {
         text.push_str("; ");
         text.push_str(hint);

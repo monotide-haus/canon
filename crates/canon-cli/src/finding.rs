@@ -1051,9 +1051,9 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             settled.exit_code()
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon findings create", args.json),
     }
 }
@@ -1541,9 +1541,9 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
             settled.exit_code()
         }
         Err(e) => crate::cli_error::refused("WRITE_FAILED", e.to_string())
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
             .emit("canon findings close", args.json),
     }
 }
