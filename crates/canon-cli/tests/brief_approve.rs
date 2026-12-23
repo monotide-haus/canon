@@ -970,3 +970,449 @@ fn brief_contract_25_an_author_record_stands_until_the_contract_changes() {
     edit(repo, "thirty seconds", "sixty seconds");
     assert_eq!(recorded(), true);
 }
+
+// ── what a record of 0.61 costs: the searches of the git history ──
+
+/// A `git` ahead of the real one on `PATH` that notes what each history search and each plain walk is asked.
+#[cfg(unix)]
+struct Watch(TempDir);
+
+#[cfg(unix)]
+impl Watch {
+    fn new() -> Self {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = TempDir::new().unwrap();
+        let path = std::env::var_os("PATH").unwrap();
+        let real = std::env::split_paths(&path)
+            .map(|dir| dir.join("git"))
+            .find(|git| git.is_file())
+            .unwrap();
+        // A search is a `log` limited to briefs. Its range comes on stdin, which goes on to git unchanged.
+        let script = format!(
+            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log '*--stdin*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
+            dir.path().display(),
+            real = real.display()
+        );
+        let shim = dir.path().join("git");
+        std::fs::write(&shim, script).unwrap();
+        std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+        Self(dir)
+    }
+
+    fn run(&self, repo: &Path, args: &[&str]) -> Output {
+        for notes in ["searches", "walks", "range"] {
+            let _ = std::fs::remove_file(self.0.path().join(notes));
+        }
+        let path = std::env::var_os("PATH").unwrap();
+        let mut dirs = vec![self.0.path().to_path_buf()];
+        dirs.extend(std::env::split_paths(&path));
+        hermetic::canon()
+            .args(args)
+            .current_dir(repo)
+            .env("PATH", std::env::join_paths(dirs).unwrap())
+            .output()
+            .expect("spawn canon binary")
+    }
+
+    fn noted(&self, notes: &str) -> usize {
+        std::fs::read_to_string(self.0.path().join(notes))
+            .map_or_default(|text| text.lines().count())
+    }
+
+    /// The briefs of `canon status` in `repo`, by change.
+    fn briefs(&self, repo: &Path) -> std::collections::BTreeMap<String, Value> {
+        let status = json_of(&self.run(repo, &["status", "--json"]));
+        status["data"]["subjects"][0]["briefs"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{status}"))
+            .iter()
+            .map(|brief| (brief["change"].as_str().unwrap().to_string(), brief.clone()))
+            .collect()
+    }
+
+    /// The one brief of `canon status`, and how many searches it took.
+    fn brief(&self, repo: &Path) -> (Value, usize) {
+        let brief = self.briefs(repo)["add-login"].clone();
+        (brief, self.noted("searches"))
+    }
+
+    /// How many commits the last search went through.
+    fn commits_searched(&self, repo: &Path) -> usize {
+        let range = std::fs::File::open(self.0.path().join("range")).unwrap();
+        let out = Command::new("git")
+            .args(["rev-list", "--count", "--stdin"])
+            .current_dir(repo)
+            .stdin(range)
+            .output()
+            .expect("spawn git");
+        stdout(&out).trim().parse().unwrap()
+    }
+}
+
+/// The copies of what a search listed, in the git directory of `repo`.
+#[cfg(unix)]
+fn kept_histories(repo: &Path) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(repo.join(".git"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            let name = path.file_name().unwrap().to_string_lossy();
+            name.starts_with("canon-brief-history")
+        })
+        .collect()
+}
+
+/// A repository whose approval of 0.61 read a text only the branch `draft` holds: `main` has the brief with later Materials.
+/// Gives the commit of `draft` too.
+#[cfg(unix)]
+fn repo_approved_on_a_branch() -> (TempDir, String) {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    std::fs::write(brief_path(repo), en_brief("")).unwrap();
+    commit_all(repo);
+    git(repo, &["switch", "-q", "-c", "draft"]);
+    std::fs::write(brief_path(repo), en_brief(MATERIALS)).unwrap();
+    commit_all(repo);
+    let head = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    git(repo, &["switch", "-q", "main"]);
+    support::seed_approval_of_061(repo, "add-login", &en_brief(MATERIALS), None);
+    std::fs::write(
+        brief_path(repo),
+        en_brief(&MATERIALS.replace("docs/a.md", "docs/b.md")),
+    )
+    .unwrap();
+    commit_all(repo);
+    (dir, stdout(&head).trim().to_string())
+}
+
+/// #401: `canon status` searched the whole history once for each brief edited after its approval of 0.61.
+#[cfg(unix)]
+#[test]
+fn many_edited_briefs_of_061_take_one_search_and_a_later_command_of_any_worktree_none() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    let changes = ["add-login", "add-logout", "add-reset", "add-token"];
+    for change in changes {
+        if change != "add-login" {
+            ok(
+                repo,
+                &[
+                    "changes",
+                    "create",
+                    "--actor",
+                    "test-author",
+                    "--session",
+                    "test-author-session",
+                    "--id",
+                    change,
+                    "--subject",
+                    "demo",
+                    "--title",
+                    "Add it",
+                ],
+            );
+        }
+        let brief = repo.join(format!(".canon/changes/{change}/brief.md"));
+        std::fs::write(&brief, en_brief(MATERIALS)).unwrap();
+        support::seed_approval_of_061(repo, change, &en_brief(MATERIALS), None);
+    }
+    commit_all(repo);
+    let watch = Watch::new();
+    assert_eq!(watch.briefs(repo).len(), changes.len());
+    assert_eq!(watch.noted("searches"), 0, "no brief was edited");
+    assert_eq!(kept_histories(repo), [std::path::PathBuf::new(); 0]);
+
+    for change in changes {
+        let brief = repo.join(format!(".canon/changes/{change}/brief.md"));
+        let edited = if change == "add-token" {
+            en_brief(MATERIALS).replace("thirty seconds", "sixty seconds")
+        } else {
+            en_brief("")
+        };
+        std::fs::write(&brief, edited).unwrap();
+    }
+    let first = watch.briefs(repo);
+    assert_eq!(watch.noted("searches"), 1);
+    for change in ["add-login", "add-logout", "add-reset"] {
+        assert_eq!(first[change]["status"], "approved", "{}", first[change]);
+    }
+    let changed = &first["add-token"];
+    assert_eq!(
+        (&changed["status"], &changed["changedContract"]["sections"]),
+        (&json!("changed"), &json!(["Step detail"])),
+        "{changed}"
+    );
+
+    assert_eq!(watch.briefs(repo), first);
+    assert_eq!(watch.noted("searches"), 0, "the copy answers");
+    let attested = watch.run(repo, &ATTEST);
+    assert!(attested.status.success(), "{}", stderr(&attested));
+    assert_eq!(watch.noted("searches"), 0, "for every command");
+
+    commit_all(repo);
+    let parent = TempDir::new().unwrap();
+    let other = parent.path().join("other");
+    git(
+        repo,
+        &["worktree", "add", "-q", "--detach", other.to_str().unwrap()],
+    );
+    assert_eq!(watch.briefs(&other), first);
+    assert_eq!(watch.commits_searched(&other), 1, "only the new commit");
+    assert_eq!(watch.briefs(repo), first);
+    assert_eq!(watch.noted("searches"), 0, "the copy is shared");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_061_approval_stands_on_a_text_that_only_another_branch_holds() {
+    let (dir, _) = repo_approved_on_a_branch();
+    let repo = dir.path();
+    let watch = Watch::new();
+    let (brief, searches) = watch.brief(repo);
+    assert_eq!((&brief["status"], searches), (&json!("approved"), 1));
+    assert_eq!(watch.brief(repo), (brief, 0));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fetch_that_brings_the_text_of_a_061_approval_is_all_the_next_command_searches() {
+    let (dir, _) = repo_approved_on_a_branch();
+    let origin = dir.path();
+    let parent = TempDir::new().unwrap();
+    git(
+        parent.path(),
+        &[
+            "clone",
+            "-q",
+            "--single-branch",
+            origin.to_str().unwrap(),
+            "clone",
+        ],
+    );
+    let clone = parent.path().join("clone");
+    let watch = Watch::new();
+    let (missed, searches) = watch.brief(&clone);
+    assert_eq!((&missed["status"], searches), (&json!("changed"), 1));
+    assert!(missed["unrecoverable"].is_string(), "{missed}");
+    assert_eq!(watch.brief(&clone), (missed, 0), "a miss is kept too");
+
+    git(
+        &clone,
+        &["fetch", "-q", "origin", "draft:refs/remotes/origin/draft"],
+    );
+    let (brief, searches) = watch.brief(&clone);
+    assert_eq!((&brief["status"], searches), (&json!("approved"), 1));
+    assert_eq!(watch.commits_searched(&clone), 1);
+}
+
+/// A squash merge deletes the branch that held the text. No ref holds it then, whatever an earlier command found.
+#[cfg(unix)]
+#[test]
+fn a_deleted_branch_takes_the_text_of_a_061_approval_with_it_and_brings_it_back() {
+    let (dir, draft) = repo_approved_on_a_branch();
+    let repo = dir.path();
+    let watch = Watch::new();
+    assert_eq!(watch.brief(repo).0["status"], "approved");
+
+    git(repo, &["branch", "-q", "-D", "draft"]);
+    let (gone, searches) = watch.brief(repo);
+    assert!(gone["unrecoverable"].is_string(), "{gone}");
+    assert_eq!((searches, watch.noted("walks")), (0, 1));
+
+    git(repo, &["branch", "draft", &draft]);
+    let (back, searches) = watch.brief(repo);
+    assert_eq!((&back["status"], searches), (&json!("approved"), 1));
+    assert_eq!(watch.commits_searched(repo), 1);
+
+    // The kept copy names a commit that git no longer has.
+    git(repo, &["branch", "-q", "-D", "draft"]);
+    git(repo, &["reflog", "expire", "--expire=now", "--all"]);
+    git(repo, &["gc", "-q", "--prune=now"]);
+    git(repo, &["commit", "-q", "--allow-empty", "-m", "next"]);
+    let (pruned, searches) = watch.brief(repo);
+    assert_eq!((pruned, searches), (gone, 1));
+    assert_eq!(watch.commits_searched(repo), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_damaged_missing_or_unwritable_copy_of_the_history_changes_no_answer() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (dir, _) = repo_approved_on_a_branch();
+    let repo = dir.path();
+    let watch = Watch::new();
+    let (brief, _) = watch.brief(repo);
+    assert_eq!(brief["status"], "approved");
+    let copies = kept_histories(repo);
+    let [copy] = copies.as_slice() else {
+        panic!("{copies:?}");
+    };
+    let whole = std::fs::read(copy).unwrap();
+    // One digit of a blob id: still a copy that parses.
+    let mut flipped = whole.clone();
+    let at = String::from_utf8_lossy(&whole)
+        .find("[\"add-login\",\"")
+        .unwrap()
+        + 14;
+    flipped[at] = if whole[at] == b'0' { b'1' } else { b'0' };
+    for damaged in [&b""[..], &whole[..whole.len() / 2], &flipped] {
+        std::fs::write(copy, damaged).unwrap();
+        assert_eq!(watch.brief(repo), (brief.clone(), 1));
+        assert_eq!(std::fs::read(copy).unwrap(), whole, "written again");
+    }
+    std::fs::remove_file(copy).unwrap();
+    let git_dir = repo.join(".git");
+    std::fs::set_permissions(&git_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let unwritable = watch.brief(repo);
+    std::fs::set_permissions(&git_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(unwritable, (brief, 1));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_061_approval_of_an_archived_change_is_judged_by_the_text_it_had_before_the_archive() {
+    let dir = repo_with_clean_brief();
+    let repo = dir.path();
+    std::fs::write(brief_path(repo), en_brief(MATERIALS)).unwrap();
+    support::seed_approval_of_061(repo, "add-login", &en_brief(MATERIALS), None);
+    commit_all(repo);
+    let archive = repo.join(".canon/changes/archive");
+    std::fs::create_dir_all(&archive).unwrap();
+    std::fs::rename(
+        repo.join(".canon/changes/add-login"),
+        archive.join("add-login"),
+    )
+    .unwrap();
+    std::fs::write(archive.join("add-login/brief.md"), en_brief("")).unwrap();
+    commit_all(repo);
+    let watch = Watch::new();
+    let (brief, searches) = watch.brief(repo);
+    assert_eq!(
+        (&brief["status"], &brief["brief"], searches),
+        (
+            &json!("approved"),
+            &json!(".canon/changes/archive/add-login/brief.md"),
+            1
+        )
+    );
+    assert_eq!(watch.brief(repo), (brief, 0));
+}
+
+/// [`en_brief`] with a section only a `canon.yaml` that requires it makes a part of its own; without, it is text of
+/// `Out of scope`.
+#[cfg(unix)]
+fn brief_with_rollback(step: &str) -> String {
+    en_brief(&format!("## Rollback\n\n{step}\n\n"))
+}
+
+/// A clone of `origin`'s `main` alone, whose approval of 0.61 read `approved`. `main` once required the section Rollback
+/// (`main~1`) and no longer does; its brief changed that section since.
+#[cfg(unix)]
+fn clone_of_main_after(origin: &Path, approved: &str) -> (TempDir, std::path::PathBuf) {
+    require_section(origin, "Rollback");
+    commit_all(origin);
+    git(origin, &["checkout", "-q", "HEAD~1", "--", "canon.yaml"]);
+    support::seed_approval_of_061(origin, "add-login", approved, None);
+    std::fs::write(brief_path(origin), brief_with_rollback("Keep the release.")).unwrap();
+    commit_all(origin);
+    let parent = TempDir::new().unwrap();
+    git(
+        parent.path(),
+        &[
+            "clone",
+            "-q",
+            "--single-branch",
+            origin.to_str().unwrap(),
+            "clone",
+        ],
+    );
+    let clone = parent.path().join("clone");
+    (parent, clone)
+}
+
+#[cfg(unix)]
+const FETCH_DRAFT: [&str; 4] = ["fetch", "-q", "origin", "+draft:refs/remotes/origin/draft"];
+
+/// The sections `canon.yaml` required in the newest commit that lists the text name what changed, and that commit is the
+/// merge: whether it holds a text of its own or the one of its first parent.
+#[cfg(unix)]
+#[test]
+fn a_fetched_merge_judges_a_061_approval_by_the_sections_required_in_the_merge() {
+    for resolved in [None, Some("Revert the release by hand.")] {
+        let dir = repo_with_clean_brief();
+        let origin = dir.path();
+        commit_all(origin);
+        let drafted = brief_with_rollback("Revert the release.");
+        git(origin, &["switch", "-q", "-c", "draft"]);
+        std::fs::write(brief_path(origin), &drafted).unwrap();
+        commit_all(origin);
+        git(origin, &["switch", "-q", "main"]);
+        let approved = resolved.map_or(drafted, brief_with_rollback);
+        let (_parent, clone) = clone_of_main_after(origin, &approved);
+        let watch = Watch::new();
+        assert!(watch.brief(&clone).0["unrecoverable"].is_string());
+
+        git(origin, &["switch", "-q", "draft"]);
+        git(origin, &["merge", "-q", "--no-ff", "--no-commit", "main~1"]);
+        std::fs::write(brief_path(origin), &approved).unwrap();
+        commit_all(origin);
+        git(&clone, &FETCH_DRAFT);
+        let (brief, searches) = watch.brief(&clone);
+        assert_eq!(
+            (&brief["changedContract"]["sections"], searches),
+            (&json!(["Rollback"]), 1),
+            "{resolved:?}: {brief}"
+        );
+    }
+}
+
+/// Two commits hold a text of the approved digest, which leaves out the `Approved:` line. The later one in the history
+/// counts, though its clock was behind and a fetch brought it after the other was kept.
+#[cfg(unix)]
+#[test]
+fn the_newest_commit_of_a_061_approval_is_the_one_history_lists_first_whatever_its_clock_said() {
+    let dir = repo_with_clean_brief();
+    let origin = dir.path();
+    let approved = brief_with_rollback("Revert the release.");
+    commit_all(origin);
+    git(origin, &["switch", "-q", "-c", "draft"]);
+    std::fs::write(brief_path(origin), &approved).unwrap();
+    commit_all(origin);
+    git(origin, &["switch", "-q", "main"]);
+    let (_parent, clone) = clone_of_main_after(origin, &approved);
+    git(&clone, &FETCH_DRAFT);
+    let watch = Watch::new();
+    let (brief, _) = watch.brief(&clone);
+    assert_eq!(
+        brief["changedContract"]["sections"],
+        json!(["Out of scope"]),
+        "{brief}"
+    );
+
+    git(origin, &["switch", "-q", "draft"]);
+    require_section(origin, "Rollback");
+    std::fs::write(
+        brief_path(origin),
+        format!("{approved}Approved: Ana 2026-10-12 — \"go\"\n"),
+    )
+    .unwrap();
+    git(origin, &["add", "-A"]);
+    let out = Command::new("git")
+        .args(["commit", "-q", "-m", "a clock behind"])
+        .env("GIT_COMMITTER_DATE", "2001-01-01T00:00:00Z")
+        .current_dir(origin)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "{}", stderr(&out));
+    git(&clone, &FETCH_DRAFT);
+    let (brief, searches) = watch.brief(&clone);
+    assert_eq!(
+        (&brief["changedContract"]["sections"], searches),
+        (&json!(["Rollback"]), 1),
+        "{brief}"
+    );
+}
