@@ -134,4 +134,4 @@ Step 3: A waiver covers a whole file and names its rule, an open issue and an ex
 - New data, sorting, a theme switch, or any filter besides the "Find a row" field of a table of more than 200 rows.
 - A light landing page, a translated dashboard, `rhei audit`.
 
-Approved: journey 2026-12-23T01:31:04Z (approval) — "clean plan review: round 5 approve, no open blocker (review 01MAG88M60W5V1H266H9PVPVR1)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAG88M60W5V1H266H9PVPVR1) (code tree 7ffc2123cad98f1214cedf6c714fc63d36188cec) (brief sha256:300f2f0d0307a58d28cf51077afb731ed95ddf5ecf539856d4863c16876f88f9)
+Approved: journey 2026-12-23T02:57:59Z (approval) — "clean plan review: round 6 approve, no open blocker (review 01MAGD0MRY3KYE9AGWDDW753JM)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAGD0MRY3KYE9AGWDDW753JM) (code tree b0c1e004c482f6ea0edd9e2275fd72de4232e3eb) (brief sha256:95466dee5df7ebc5259e1b9f9e0b6d73ceedf5ee8a45132f2f75d6b07c3c70c5)
