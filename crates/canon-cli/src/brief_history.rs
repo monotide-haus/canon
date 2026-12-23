@@ -9,10 +9,9 @@
 //! is missing, damaged or cannot be written costs that search and changes nothing. Two commands that write it at once each
 //! leave a whole copy, and the one that stays is brought up to date like any other.
 
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use canon_ingest::contract::{self, Version, WholeFile};
 use canon_model::{paths, ChangeId};
@@ -22,8 +21,9 @@ use sha2::{Digest, Sha256};
 
 use crate::cat_file::CatFile;
 
-/// The histories this process has read, by repository.
-static HISTORIES: Mutex<BTreeMap<PathBuf, Arc<History>>> = Mutex::new(BTreeMap::new());
+/// The histories this process has read, by repository. Each is read outside the lock: a search takes seconds in a large
+/// repository, and the dashboard answers for others meanwhile.
+static HISTORIES: Mutex<BTreeMap<PathBuf, Arc<OnceLock<History>>>> = Mutex::new(BTreeMap::new());
 
 /// Drops the histories read so far. The dashboard outlives a `git fetch`, so it calls this before each page.
 pub fn forget_histories() {
@@ -33,27 +33,34 @@ pub fn forget_histories() {
         .clear();
 }
 
+/// The newest committed version of `change`'s brief, live or archived, that `recorded` is a whole-file digest of.
+pub(crate) fn version(repo: &Path, change: &ChangeId, recorded: &str) -> Option<Arc<Version>> {
+    let history = slot(repo);
+    history
+        .get_or_init(|| History::read(repo))
+        .version(change, recorded)
+}
+
+/// Whether the clone's history is cut short, which is why a version may be missing.
+pub(crate) fn shallow(repo: &Path) -> bool {
+    slot(repo).get_or_init(|| History::read(repo)).shallow
+}
+
+/// Where the history of `repo` is, once it is read.
+fn slot(repo: &Path) -> Arc<OnceLock<History>> {
+    let mut histories = HISTORIES.lock().expect("brief history lock poisoned");
+    Arc::clone(histories.entry(repo.to_path_buf()).or_default())
+}
+
 /// The committed versions of the briefs of one repository.
 #[derive(Debug)]
-pub(crate) struct History {
-    /// Whether the clone's history is cut short, which is why a version may be missing.
-    pub(crate) shallow: bool,
+struct History {
+    shallow: bool,
     index: Index,
     reader: Mutex<Reader>,
 }
 
 impl History {
-    /// The history of `repo`, read at most once per process.
-    pub(crate) fn of(repo: &Path) -> Arc<History> {
-        let mut histories = HISTORIES.lock().expect("brief history lock poisoned");
-        if let Some(known) = histories.get(repo) {
-            return Arc::clone(known);
-        }
-        let read = Arc::new(History::read(repo));
-        histories.insert(repo.to_path_buf(), Arc::clone(&read));
-        read
-    }
-
     /// A git that answers nothing leaves a record unrecoverable, which the refusal says.
     fn read(repo: &Path) -> History {
         let place = Place::of(repo);
@@ -72,14 +79,16 @@ impl History {
         }
     }
 
-    /// The newest committed version of `change`'s brief, live or archived, that `recorded` is a whole-file digest of.
-    pub(crate) fn version(&self, change: &ChangeId, recorded: &str) -> Option<Arc<Version>> {
+    fn version(&self, change: &ChangeId, recorded: &str) -> Option<Arc<Version>> {
         self.reader
             .lock()
             .expect("brief history lock poisoned")
             .version(&self.index, change, recorded)
     }
 }
+
+/// The format of the copy, in its name: a canon that writes another one keeps a copy of its own.
+const FORMAT: u32 = 1;
 
 /// Where the clone keeps the copy, and what cuts its history short.
 struct Place {
@@ -106,7 +115,7 @@ impl Place {
         Some(Place {
             // The ledger of a directory below the top of the work tree has briefs of its own.
             file: common.join(format!(
-                "canon-brief-history-{:.16}",
+                "canon-brief-history-v{FORMAT}-{:.16}",
                 sha256(prefix.as_bytes())
             )),
             shallow: (shallow == "true")
@@ -123,8 +132,6 @@ fn sha256(bytes: &[u8]) -> String {
 #[derive(Debug, Serialize, Deserialize)]
 struct Commit {
     id: String,
-    /// Its time, in seconds: what orders the versions.
-    at: i64,
     /// Those versions, by their place in [`Index::versions`].
     versions: Vec<usize>,
 }
@@ -138,7 +145,7 @@ struct Index {
     shallow: Option<String>,
     /// Each version once, as its change and its blob: a busy repository has it in dozens of merges.
     versions: Vec<(String, String)>,
-    /// The newest first.
+    /// In the order `git log --all` lists them, the newest first.
     commits: Vec<Commit>,
 }
 
@@ -180,22 +187,29 @@ impl Index {
 
     /// The kept index brought to `tips`. `None` when git cannot say.
     fn moved_to(mut self, repo: &Path, tips: &BTreeSet<String>) -> Option<Index> {
-        let gone: BTreeSet<String> = self.tips.difference(tips).cloned().collect();
-        if !gone.is_empty() {
-            // Nothing is lost with a ref that moved forward. These walks have no paths and read no tree, so they cost a
-            // fraction of a search.
-            if let Some(lost) = reached(repo, &gone, tips) {
-                self.commits.retain(|commit| !lost.contains(&commit.id));
-            } else {
-                // git refuses a range that names a commit it has pruned.
-                let held = reached(repo, tips, &BTreeSet::new())?;
-                self.commits.retain(|commit| held.contains(&commit.id));
-                self.tips.retain(|tip| held.contains(tip));
-            }
-        }
+        // Every commit a ref holds now, in the order of a search of everything. A walk without paths reads no tree, so it
+        // costs a fraction of a search.
+        let walk = GitCall::new(repo)
+            .args(["rev-list", "--all"])
+            .tree_listing()
+            .run()
+            .ok()?;
+        let walk = String::from_utf8_lossy(&walk.stdout);
+        let held: HashMap<&str, usize> = walk.lines().zip(0..).collect();
+        // git may have pruned a tip no ref holds, and refuses a range that names it.
+        self.tips.retain(|tip| held.contains_key(tip.as_str()));
         let new: BTreeSet<String> = tips.difference(&self.tips).cloned().collect();
         self.search(repo, &new)?;
-        self.tips.clone_from(tips);
+        self.commits
+            .retain(|commit| held.contains_key(commit.id.as_str()));
+        self.commits
+            .sort_by_key(|commit| held.get(commit.id.as_str()).copied());
+        // A tip that went between the two calls counts as new when it comes back.
+        self.tips = tips
+            .iter()
+            .filter(|tip| held.contains_key(tip.as_str()))
+            .cloned()
+            .collect();
         Some(self)
     }
 
@@ -209,7 +223,6 @@ impl Index {
             "-c",
             "log.diffMerges=separate",
             "log",
-            "--stdin",
             "--full-history",
             "-m",
             "--root",
@@ -218,18 +231,21 @@ impl Index {
             "--no-renames",
             "--no-show-signature",
             "-z",
-            "--format=commit %H %ct",
+            "--format=commit %H",
         ];
-        if !self.tips.is_empty() {
+        let range = range(from, &self.tips);
+        if self.tips.is_empty() {
+            args.push("--all");
+        } else {
             // git leaves out a merge that differs only from a parent outside the range; a search of everything lists it.
-            args.push("--sparse");
+            args.extend(["--stdin", "--sparse"]);
         }
         let live = format!(":(glob){}/*/brief.md", paths::CHANGES_DIR);
         let archived = format!(":(glob){}/archive/*/brief.md", paths::CHANGES_DIR);
         args.extend(["--", live.as_str(), archived.as_str()]);
         let log = GitCall::new(repo)
             .args(args)
-            .stdin(range(from, &self.tips).as_bytes())
+            .stdin(range.as_bytes())
             .tree_listing()
             .run()
             .ok()?;
@@ -243,13 +259,11 @@ impl Index {
         let mut found: Vec<Commit> = Vec::new();
         let mut fields = log.split('\0').map(|field| field.trim_start_matches('\n'));
         while let Some(field) = fields.next() {
-            if let Some(header) = field.strip_prefix("commit ") {
-                let (id, at) = header.split_once(' ')?;
+            if let Some(id) = field.strip_prefix("commit ") {
                 // A merge has a header for each parent it differs from.
                 if found.last().is_none_or(|last| last.id != id) {
                     found.push(Commit {
                         id: id.to_string(),
-                        at: at.parse().ok()?,
                         versions: Vec::new(),
                     });
                 }
@@ -276,13 +290,10 @@ impl Index {
         }
         self.versions = versions;
 
-        // A commit only a dropped tip bounded is listed again.
+        // A commit that only a dropped tip bounded is listed again.
         let known: HashSet<&str> = self.commits.iter().map(|known| known.id.as_str()).collect();
         found.retain(|commit| !commit.versions.is_empty() && !known.contains(commit.id.as_str()));
-        found.append(&mut self.commits);
-        // Commits of one second stay as git listed them, a commit before its parents.
-        found.sort_by_key(|commit| Reverse(commit.at));
-        self.commits = found;
+        self.commits.append(&mut found);
         Some(())
     }
 
@@ -305,7 +316,13 @@ impl Index {
         if sha256(body).as_bytes() != &kept[..end] {
             return None;
         }
-        serde_json::from_slice(body).ok()
+        let index: Index = serde_json::from_slice(body).ok()?;
+        index
+            .commits
+            .iter()
+            .flat_map(|commit| &commit.versions)
+            .all(|place| *place < index.versions.len())
+            .then_some(index)
     }
 
     fn save(&self, file: &Path) -> std::io::Result<()> {
@@ -315,26 +332,6 @@ impl Index {
         kept.extend_from_slice(&body);
         canon_store::atomic::write_atomic(file, &kept)
     }
-}
-
-/// The commits `from` reaches and `not` does not. `None` when git cannot say.
-fn reached(
-    repo: &Path,
-    from: &BTreeSet<String>,
-    not: &BTreeSet<String>,
-) -> Option<HashSet<String>> {
-    let listed = GitCall::new(repo)
-        .args(["rev-list", "--stdin"])
-        .stdin(range(from, not).as_bytes())
-        .tree_listing()
-        .run()
-        .ok()?;
-    Some(
-        String::from_utf8_lossy(&listed.stdout)
-            .lines()
-            .map(str::to_string)
-            .collect(),
-    )
 }
 
 /// The commits `from` reaches and `not` does not, as `--stdin` takes them.

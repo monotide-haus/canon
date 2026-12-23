@@ -989,7 +989,7 @@ impl Watch {
             .unwrap();
         // A search is a `log` limited to briefs. Its range comes on stdin, which goes on to git unchanged.
         let script = format!(
-            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' rev-list --stdin '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log --stdin '*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
+            "#!/bin/sh\nnotes='{}'\ncase \" $* \" in\n  *' log '*brief.md*) echo >> \"$notes/searches\" ;;\n  *' --no-walk'*) ;;\n  *' rev-list --all '*) echo >> \"$notes/walks\" ;;\nesac\ncase \" $* \" in\n  *' log --stdin '*brief.md*) cat > \"$notes/range\"; exec '{real}' \"$@\" < \"$notes/range\" ;;\nesac\nexec '{real}' \"$@\"\n",
             dir.path().display(),
             real = real.display()
         );
@@ -1235,7 +1235,6 @@ fn a_deleted_branch_takes_the_text_of_a_061_approval_with_it_and_brings_it_back(
     git(repo, &["commit", "-q", "--allow-empty", "-m", "next"]);
     let (pruned, searches) = watch.brief(repo);
     assert_eq!((pruned, searches), (gone, 1));
-    assert_eq!(watch.noted("walks"), 2, "git refuses the range first");
     assert_eq!(watch.commits_searched(repo), 1);
 }
 
@@ -1301,4 +1300,131 @@ fn a_061_approval_of_an_archived_change_is_judged_by_the_text_it_had_before_the_
         )
     );
     assert_eq!(watch.brief(repo), (brief, 0));
+}
+
+/// [`en_brief`] with a section only a `canon.yaml` that requires it makes a part of its own; without, it is text of
+/// `Out of scope`.
+#[cfg(unix)]
+fn brief_with_rollback(step: &str) -> String {
+    en_brief(&format!("## Rollback\n\n{step}\n\n"))
+}
+
+/// A clone of `origin`'s `main` alone, whose approval of 0.61 read `approved`. `main` once required the section Rollback
+/// (`main~1`) and no longer does; its brief changed that section since.
+#[cfg(unix)]
+fn clone_of_main_after(origin: &Path, approved: &str) -> (TempDir, std::path::PathBuf) {
+    require_section(origin, "Rollback");
+    commit_all(origin);
+    git(origin, &["checkout", "-q", "HEAD~1", "--", "canon.yaml"]);
+    support::seed_approval_of_061(origin, "add-login", approved, None);
+    std::fs::write(
+        brief_path(origin),
+        brief_with_rollback("Keep the release."),
+    )
+    .unwrap();
+    commit_all(origin);
+    let parent = TempDir::new().unwrap();
+    git(
+        parent.path(),
+        &[
+            "clone",
+            "-q",
+            "--single-branch",
+            origin.to_str().unwrap(),
+            "clone",
+        ],
+    );
+    let clone = parent.path().join("clone");
+    (parent, clone)
+}
+
+#[cfg(unix)]
+const FETCH_DRAFT: [&str; 4] = [
+    "fetch",
+    "-q",
+    "origin",
+    "+draft:refs/remotes/origin/draft",
+];
+
+/// The sections `canon.yaml` required in the newest commit that lists the text name what changed, and that commit is the
+/// merge: whether it holds a text of its own or the one of its first parent.
+#[cfg(unix)]
+#[test]
+fn a_fetched_merge_judges_a_061_approval_by_the_sections_required_in_the_merge() {
+    for resolved in [None, Some("Revert the release by hand.")] {
+        let dir = repo_with_clean_brief();
+        let origin = dir.path();
+        commit_all(origin);
+        let drafted = brief_with_rollback("Revert the release.");
+        git(origin, &["switch", "-q", "-c", "draft"]);
+        std::fs::write(brief_path(origin), &drafted).unwrap();
+        commit_all(origin);
+        git(origin, &["switch", "-q", "main"]);
+        let approved = resolved.map_or(drafted, brief_with_rollback);
+        let (_parent, clone) = clone_of_main_after(origin, &approved);
+        let watch = Watch::new();
+        assert!(watch.brief(&clone).0["unrecoverable"].is_string());
+
+        git(origin, &["switch", "-q", "draft"]);
+        git(
+            origin,
+            &["merge", "-q", "--no-ff", "--no-commit", "main~1"],
+        );
+        std::fs::write(brief_path(origin), &approved).unwrap();
+        commit_all(origin);
+        git(&clone, &FETCH_DRAFT);
+        let (brief, searches) = watch.brief(&clone);
+        assert_eq!(
+            (&brief["changedContract"]["sections"], searches),
+            (&json!(["Rollback"]), 1),
+            "{resolved:?}: {brief}"
+        );
+    }
+}
+
+/// Two commits hold a text of the approved digest, which leaves out the `Approved:` line. The later one in the history
+/// counts, though its clock was behind and a fetch brought it after the other was kept.
+#[cfg(unix)]
+#[test]
+fn the_newest_commit_of_a_061_approval_is_the_one_history_lists_first_whatever_its_clock_said() {
+    let dir = repo_with_clean_brief();
+    let origin = dir.path();
+    let approved = brief_with_rollback("Revert the release.");
+    commit_all(origin);
+    git(origin, &["switch", "-q", "-c", "draft"]);
+    std::fs::write(brief_path(origin), &approved).unwrap();
+    commit_all(origin);
+    git(origin, &["switch", "-q", "main"]);
+    let (_parent, clone) = clone_of_main_after(origin, &approved);
+    git(&clone, &FETCH_DRAFT);
+    let watch = Watch::new();
+    let (brief, _) = watch.brief(&clone);
+    assert_eq!(
+        brief["changedContract"]["sections"],
+        json!(["Out of scope"]),
+        "{brief}"
+    );
+
+    git(origin, &["switch", "-q", "draft"]);
+    require_section(origin, "Rollback");
+    std::fs::write(
+        brief_path(origin),
+        format!("{approved}Approved: Ana 2026-10-12 — \"go\"\n"),
+    )
+    .unwrap();
+    git(origin, &["add", "-A"]);
+    let out = Command::new("git")
+        .args(["commit", "-q", "-m", "a clock behind"])
+        .env("GIT_COMMITTER_DATE", "2001-01-01T00:00:00Z")
+        .current_dir(origin)
+        .output()
+        .expect("spawn git");
+    assert!(out.status.success(), "{}", stderr(&out));
+    git(&clone, &FETCH_DRAFT);
+    let (brief, searches) = watch.brief(&clone);
+    assert_eq!(
+        (&brief["changedContract"]["sections"], searches),
+        (&json!(["Rollback"]), 1),
+        "{brief}"
+    );
 }

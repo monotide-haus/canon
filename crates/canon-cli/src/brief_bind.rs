@@ -10,7 +10,7 @@ use canon_ingest::contract::{self, Standing};
 use canon_model::files::brief::{BriefRead, TouchEntry};
 use canon_model::ChangeId;
 
-use crate::brief_history::History;
+use crate::brief_history;
 use crate::cli_error::CliError;
 
 /// The section titles `repo`'s `canon.yaml` requires of a brief now; none without the file.
@@ -74,7 +74,7 @@ impl Judge {
     /// asked only for a whole-file digest the brief no longer matches.
     pub fn standing(&self, recorded: &str, read: Option<&BriefRead>, text: &str) -> Standing {
         contract::standing(recorded, read, text, &self.required, || {
-            History::of(&self.repo).version(&self.change, recorded)
+            brief_history::version(&self.repo, &self.change, recorded)
         })
     }
 
@@ -124,13 +124,12 @@ impl Judge {
         if contract::matches_whole_file(text, recorded) {
             return Some(Cow::Borrowed(text));
         }
-        History::of(&self.repo)
-            .version(&self.change, recorded)
+        brief_history::version(&self.repo, &self.change, recorded)
             .map(|version| Cow::Owned(version.text.clone()))
     }
 
     /// Whether the repository's history is cut short, which is why a version may be missing.
     pub fn shallow(&self) -> bool {
-        History::of(&self.repo).shallow
+        brief_history::shallow(&self.repo)
     }
 }
