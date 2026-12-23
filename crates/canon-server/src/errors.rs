@@ -1,31 +1,51 @@
-//! The server's error registry: the universal core codes and the five codes of its operations. The CLI says the five by
-//! their names (it does not translate them into `REMOTE_*`), so one repository is never two spellings of one condition.
+//! The codes the server answers itself, before or instead of a run of the binary. canon's own codes come from its
+//! operation list; a code of both has canon's meaning.
 
 use atip::{CodeInfo, Condition, ReasonInfo};
 
 const AUTHENTICATION_REASONS: &[ReasonInfo] = &[
-    ReasonInfo { reason: "EXPIRED", meaning: "the CI identity token is past its `exp`", fix: "Request a new identity token and exchange it again." },
-    ReasonInfo { reason: "INVALID", meaning: "the CI identity token's signature, issuer or audience does not verify, or Forgejo refused the `Forgejo-Token`", fix: "Request a new identity token for this server's URL, or create a new Forgejo token, and try again." },
-    ReasonInfo { reason: "MISSING", meaning: "the request carries neither `Authorization: Bearer` nor `Forgejo-Token`", fix: "Send a CI identity token as `Authorization: Bearer`, or a Forgejo token as `Forgejo-Token`." },
+    ReasonInfo {
+        reason: "EXPIRED",
+        meaning: "the identity token is past its `exp`",
+        fix: "Sign on again, or ask for a new identity token.",
+    },
+    ReasonInfo {
+        reason: "INVALID",
+        meaning: "the token is not one of this server's, or its signature, issuer or audience does not verify",
+        fix: "Send a token this server takes.",
+    },
+    ReasonInfo {
+        reason: "MISSING",
+        meaning: "the request has no credential",
+        fix: "Send the token as `Authorization: Bearer`.",
+    },
 ];
 
-const OWNER_REASONS: &[ReasonInfo] = &[
-    ReasonInfo { reason: "NOT_ALLOWED", meaning: "the owner is not among the owners this server serves, or the identity token names another repository than the one asked for", fix: "Ask the operator to add the owner, or ask for the repository the token names." },
-    ReasonInfo { reason: "NOT_ORG_OWNER", meaning: "the Forgejo user is not in the organization's `Owners` team", fix: "Ask an organization administrator, or have one add you to `Owners`." },
-];
+const OWNER_REASONS: &[ReasonInfo] = &[ReasonInfo {
+    reason: "NOT_ALLOWED",
+    meaning: "the caller is not allowed that repository or that operation",
+    fix: "Ask the server's operator for a token that is.",
+}];
 
-/// Every code the server answers, sorted by code.
+/// Every code the server answers itself, sorted by code.
 pub const CODES: &[CodeInfo] = &[
+    CodeInfo::of("ACTOR_DENIED", Condition::Denied, "the call would record a person's own answer, which an agent only relays or gives under delegation; nothing was written", "Ask the person, then record the answer with `--relayed-via`, or let them answer on the server's web page.", &[]),
     CodeInfo::core("AUTHENTICATION_REQUIRED", "the request's credential is missing or does not verify (HTTP 401); nothing was made", "Send a valid credential as the reason says.", AUTHENTICATION_REASONS),
+    CodeInfo::of("CANON_TIMEOUT", Condition::Timeout, "canon did not answer in the time the server gives one call and was stopped; nothing it began to write was kept", "Repeat the request; report it to the server's operator if it times out again.", &[]),
+    CodeInfo::of("COMMIT_NOT_FOUND", Condition::NotFound, "the code host has no commit of that id; nothing was recorded", "Push the commit, then name its full id.", &[]),
+    CodeInfo::of("COMMIT_REQUIRED", Condition::Required, "the record names the commit it was made on, and the request names none; nothing was recorded", "Pass `--rev` with the full id of the commit (`--resolution-rev` when a finding is closed as fixed).", &[]),
+    CodeInfo::core("IDEMPOTENCY_KEY_CONFLICT", "the idempotency key was used before for another request; nothing was written", "Use a new key for a new request.", &[]),
     CodeInfo::core("INPUT_INVALID", "the request's input breaks the operation's arguments", "Correct the input the error's `field` names.", &[]),
     CodeInfo::core("INPUT_TOO_LARGE", "the request body is larger than the operation takes", "Send a smaller body.", &[]),
     CodeInfo::core("INTERNAL", "the server failed in a way it did not expect", "Report the error to the server's operator.", &[]),
     CodeInfo::core("OPERATION_NOT_FOUND", "the path names no operation of this server", "Use a route of the server's OpenAPI document.", &[]),
     CodeInfo::core("OPERATION_REQUIRED", "the path names no operation", "Name an operation of the server's OpenAPI document.", &[]),
-    CodeInfo::of("OWNER_DENIED", Condition::Denied, "the credential verified but is not allowed for that owner (HTTP 403); nothing was made", "Follow the reason's fix.", OWNER_REASONS),
-    CodeInfo::of("REPOSITORY_CONFLICT", Condition::Conflict, "the records repository already holds records other than its first commit, so `remote enable` does not write over it; nothing was made", "Pick the right repository, or have an organization administrator delete it in Forgejo, then try again.", &[]),
-    CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the server has no records repository of that id; nothing was made", "Run `canon remote enable` first, or name the right repository.", &[]),
-    CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its Forgejo or the CI identity issuer; nothing was made", "Wait for the service to come back, then try again.", &[]),
+    CodeInfo::of("OWNER_DENIED", Condition::Denied, "the credential verified but is not allowed that repository or operation (HTTP 403); nothing was made", "Follow the reason's fix.", OWNER_REASONS),
+    CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the server holds no repository of that name; nothing was made", "Name the right repository, or ask the operator to import it.", &[]),
+    CodeInfo::of("ROLE_INVALID", Condition::Invalid, "the call names no role the server knows; canon takes a call without a role for a person's own, so nothing was run", "Set `CANON_ROLE` to planner, implementer, reviewer or orchestrator.", &[]),
+    CodeInfo::of("UPLOAD_NOT_FOUND", Condition::NotFound, "a file the request names was not uploaded, or its upload expired; nothing was run", "Upload the file again, then repeat the request.", &[]),
+    CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its code host, its records or the identity issuer; nothing was made", "Wait for the service to come back, then try again.", &[]),
+    CodeInfo::of("WRITE_UNAVAILABLE", Condition::Unavailable, "the write stopped part-way and nothing of it was kept", "Repeat the request.", &[]),
 ];
 
 /// The row of `code`.
@@ -49,10 +69,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_registry_holds_the_universal_codes_and_is_sorted() {
-        for code in atip::condition::UNIVERSAL_CODES {
-            assert!(CODES.iter().any(|row| row.code == code), "{code}");
-        }
+    fn the_registry_is_sorted() {
         let names: Vec<&str> = CODES.iter().map(|row| row.code).collect();
         let mut sorted = names.clone();
         sorted.sort_unstable();
