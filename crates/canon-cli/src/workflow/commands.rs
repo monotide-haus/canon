@@ -762,7 +762,7 @@ pub fn valid_waived_triggers(defs: &Definitions, events: &[WorkflowEvent]) -> BT
         .collect()
 }
 
-/// The workflows a waiver released from a change (0.62.2), each with the waived trigger that asked for it: a waived
+/// The workflows a waiver released from a change (0.62.3), each with the waived trigger that asked for it: a waived
 /// trigger names them, and no scale level, brief `workflow:` (`brief`) or unwaived trigger (`forced`) asks for them. A
 /// release discards no record.
 fn released_by_waiver<'a>(
@@ -836,7 +836,7 @@ fn followed_workflows(
     followed
 }
 
-/// What the handover check of a receiving step asks of `change` (0.62.2 F6, F7): the workflows it follows, and the ones
+/// What the handover check of a receiving step asks of `change` (0.62.3 F6, F7): the workflows it follows, and the ones
 /// a waiver released from it. A requirement raised only by a pull request's files is not seen: no range is read here.
 pub(crate) fn handover_workflows(
     repo: &Path,
@@ -1773,7 +1773,7 @@ pub fn ship_violations(
     out
 }
 
-/// A requirement of a pull request that a waiver is among the answers to (0.62.2): a waiver speaks for the other changes
+/// A requirement of a pull request that a waiver is among the answers to (0.62.3): a waiver speaks for the other changes
 /// of the pull request, so a check that passes on it says whose it is.
 #[derive(Debug, Clone)]
 pub struct WaivedRequirement {
@@ -1859,7 +1859,7 @@ fn started(repo: &Path, ctx: &Context<'_>, candidate: &Candidate) -> bool {
         .any(|(trigger, _)| !candidate.waived.contains(&trigger.id))
 }
 
-/// Judge the triggers `diff` fires (0.62.2): each is asked once of the pull request. `named` is the one change `--change`
+/// Judge the triggers `diff` fires (0.62.3): each is asked once of the pull request. `named` is the one change `--change`
 /// judges alone (empty when it cannot be judged).
 ///
 /// A trigger is met when one change answers it, with a waiver or every required step, by a record the pull request adds;

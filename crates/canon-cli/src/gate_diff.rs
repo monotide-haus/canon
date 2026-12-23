@@ -2,7 +2,7 @@
 //!
 //! Kept in its own module so `GATE_DIFF_INVALID` is attributed strictly to `gate check`.
 //!
-//! A pull request begins where its branch left the default branch of `origin` as the clone records it (0.62.2): when that
+//! A pull request begins where its branch left the default branch of `origin` as the clone records it (0.62.3): when that
 //! is later than the start of the range and the range does not already end on the default branch, the range is read from
 //! there, so what a later merge of the default branch brought in is no part of it.
 

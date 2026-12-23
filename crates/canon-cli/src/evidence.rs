@@ -2115,8 +2115,8 @@ fn repeats_of_latest(
     let corpus = crate::retry::RepeatCorpus::read(
         ledger_root,
         Some(&evidence_staging_dir(ledger_root)),
-        RecordKind::Evidence.as_str(),
-        Some(RecordKind::Review.as_str()),
+        RecordKind::Evidence,
+        Some(RecordKind::Review),
     );
     bodies
         .iter()

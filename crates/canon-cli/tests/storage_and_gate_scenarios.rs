@@ -904,12 +904,12 @@ fn tier_storage_16_purge_previews_the_removal_set_then_deletes_exactly_that_set_
     );
 }
 
-/// Previews that run at once leave nothing beside `progress.db`. Two connections of one command that close at the same
-/// moment each see the other, and then neither removes `-wal` and `-shm` (#257).
+/// Previews that run at once leave nothing beside `progress.db` (#257). A handful on the built binary; what makes a file
+/// stay, a second connection, is pinned in `canon-store`'s `sqlite_tier` tests.
 #[test]
 fn tier_storage_16_previews_run_in_parallel_leave_no_file_beside_the_database() {
-    const THREADS: usize = 8;
-    const PREVIEWS: usize = 100;
+    const THREADS: usize = 4;
+    const PREVIEWS: usize = 4;
     let preview_and_look = || {
         let fixture = purge_fixture();
         let sidecars = ["-wal", "-shm"].map(|suffix| {

@@ -226,3 +226,24 @@ Feature: authoring design-pin
     Then the brief stays approved with no blocker, and brief.pins-changed is an advisory that canon status counts and no waiver hides
     And a failing new pin draws its own brief.design-ref advisory and cannot be approved, nor can a citation with no commit of design the default branch lacks
     And approving a passing new pin records it, and after a contract edit a failing pin blocks
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-review-leftovers.F3
+  @authoring.design-pin.22
+  Scenario: A design merged since the last fetch passes after the fetch the refusal names first
+    Given a brief citing a commit that the default branch of origin took since the last fetch
+    When canon briefs check runs and then the commands of its refusal
+    Then the first command named is git fetch origin
+    And the citation passes
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-review-leftovers.F3
+  @authoring.design-pin.23
+  Scenario: Unmerged design stays refused after a fetch
+    Given a brief citing a commit of a branch that is not merged
+    When canon briefs check runs, then the fetch it names, then check again
+    Then the citation is still refused and the refusal says to merge the design first
