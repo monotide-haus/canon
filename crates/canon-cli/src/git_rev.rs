@@ -116,12 +116,18 @@ fn text(out: GitOutput) -> String {
     out.stdout_trimmed()
 }
 
-/// `COMMIT_REQUIRED` unless `repo` is a git work tree.
-fn require_work_tree(repo: &Path) -> Result<(), CliError> {
+/// Where `repo` is in its git work tree: empty at the top, else the directory with a `/` after it. `COMMIT_REQUIRED` when
+/// it is in none.
+fn work_tree_prefix(repo: &Path) -> Result<Vec<u8>, CliError> {
     GitCall::new(repo)
-        .args(["rev-parse", "--is-inside-work-tree"])
+        .args(["rev-parse", "--show-prefix"])
         .run()
-        .map(drop)
+        .map(|out| {
+            out.stdout
+                .strip_suffix(b"\n")
+                .unwrap_or(&out.stdout)
+                .to_vec()
+        })
         .map_err(|e| {
             if e.is_exit() {
                 no_commit("this directory is not a git work tree")
@@ -608,8 +614,6 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
     let converted = converted(&attributes);
     let sizes = scratch.blob_sizes(&entries)?;
 
-    let prefix = on_index(repo, index, &["rev-parse", "--show-prefix"], None)?;
-    let prefix = prefix.strip_suffix(b"\n").unwrap_or(&prefix);
     let mut unproven = Vec::new();
     for (entry, size) in entries.iter().zip(sizes) {
         if entry.plain
@@ -621,7 +625,7 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<(), String> {
         }
         unproven.extend_from_slice(entry.head.as_bytes());
         unproven.push(b'\t');
-        unproven.extend_from_slice(prefix);
+        unproven.extend_from_slice(&scratch.prefix);
         unproven.extend_from_slice(entry.path);
         unproven.push(0);
     }
@@ -659,6 +663,8 @@ struct Scratch {
     repo: PathBuf,
     exclude: Vec<Glob>,
     roots: Vec<String>,
+    /// `repo` as git names it from the top of the work tree: empty, or a directory with its `/`.
+    prefix: Vec<u8>,
     _tmp: TempIndex,
     index: ScratchIndex,
 }
@@ -676,7 +682,7 @@ impl Scratch {
             .map(|glob| Glob::new(glob, Anchor::Anywhere))
             .collect();
         let roots = spec_root_prefixes(repo)?;
-        require_work_tree(repo)?;
+        let prefix = work_tree_prefix(repo)?;
         let tmp = TempIndex::new();
         std::fs::create_dir_all(&tmp.0).map_err(|e| uncomputed(e.to_string()))?;
         let index = ScratchIndex::open(repo, &tmp.0).map_err(|e| uncomputed(why(&e)))?;
@@ -684,6 +690,7 @@ impl Scratch {
             repo: repo.to_path_buf(),
             exclude,
             roots,
+            prefix,
             _tmp: tmp,
             index,
         })
@@ -739,30 +746,49 @@ impl Scratch {
             .collect())
     }
 
-    /// Write the tree of the temporary index after dropping everything that is not code. Returns the tree id and whether
-    /// any code file is left.
+    /// Write the tree of what is code in the temporary index. Returns the tree id and whether any code file is left. The
+    /// entries that stay are written into a new index: git moves every later entry for each one it removes, which costs
+    /// more than all the rest where most of a repository is records.
     fn filtered(&self) -> Result<(String, bool), String> {
         let (repo, index) = (self.repo.as_path(), Some(&self.index));
-        let listing = git(repo, index, &["ls-files", "-z"], None)?.stdout;
-        let mut drop = Vec::new();
-        let mut kept = false;
-        for path in listing.split(|&b| b == 0).filter(|p| !p.is_empty()) {
-            if self.is_code(path) {
+        let whole_tree = ["ls-files", "-s", "-z", "--full-name", "--", ":/"];
+        let listing = git(repo, index, &whole_tree, None)?.stdout;
+        let mut keep = Vec::with_capacity(listing.len());
+        let (mut kept, mut dropped) = (false, false);
+        for record in listing.split_inclusive(|&b| b == 0) {
+            let path = record
+                .iter()
+                .position(|&b| b == b'\t')
+                .map(|tab| {
+                    record[tab + 1..]
+                        .strip_suffix(b"\0")
+                        .unwrap_or(&record[tab + 1..])
+                })
+                .ok_or("the index listing does not read")?;
+            // What lies outside the repository's own directory is no question of its settings.
+            if let Some(own) = path.strip_prefix(self.prefix.as_slice()) {
+                if !self.is_code(own) {
+                    dropped = true;
+                    continue;
+                }
                 kept = true;
-            } else {
-                drop.extend_from_slice(path);
-                drop.push(0);
             }
+            keep.extend_from_slice(record);
         }
-        if !drop.is_empty() {
-            git(
-                repo,
-                index,
-                &["update-index", "--force-remove", "-z", "--stdin"],
-                Some(&drop),
-            )?;
+        if !dropped {
+            return Ok((text(git(repo, index, &["write-tree"], None)?), kept));
         }
-        Ok((text(git(repo, index, &["write-tree"], None)?), kept))
+        std::fs::remove_file(self.index.index_file()).map_err(|e| e.to_string())?;
+        git(
+            repo,
+            index,
+            &["update-index", "-z", "--index-info"],
+            Some(&keep),
+        )?;
+        // Every entry comes from a commit or from `git add`. The new index has no trees that vouch for the objects, and
+        // git would look for each: one that a partial clone lacks is not needed for the id.
+        let tree = git(repo, index, &["write-tree", "--missing-ok"], None)?;
+        Ok((text(tree), kept))
     }
 
     fn read_commit(&self, sha: &str) -> Result<(), String> {
