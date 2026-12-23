@@ -16,7 +16,7 @@ Feature: server web
   @case:failure
   @flow:canon-0-63-server.F1
   @server.web.02
-  Scenario: A missing, unknown, revoked, read-only or out-of-scope token is refused
+  Scenario: A missing, unknown, read-only or out-of-scope token is refused
     Given a running server
     When a request of a repository comes with no token, with one the server never made, with one of another scope or with a read-only one on a write
     Then it is refused with 401 or 403 and nothing is written
