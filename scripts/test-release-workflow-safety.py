@@ -1667,7 +1667,7 @@ class ReuseTests(unittest.TestCase):
             self.assertTrue(self.check(name, swap_steps(workflow(name), job, f"ci_reuse.py unread {kind}", work)), job)
 
     def test_rejects_a_test_after_the_look_or_before_the_watch(self) -> None:
-        for later in ("- name: the tests that run DuckDB with a fresh HOME", "- name: unit tests under three callers", "- name: remote mode against a local Forgejo"):
+        for later in ("- name: the tests that run DuckDB with a fresh HOME", "- name: unit tests under three callers"):
             errors = self.check("test.yml", swap_steps(workflow("test.yml"), "offline", later, "ci_reuse.py unread suite"))
             self.assertTrue(any("where no read is seen" in error for error in errors), later)
         self.assertTrue(self.check("test.yml", swap_steps(workflow("test.yml"), "offline", "- name: the start cost holds", "- name: cargo nextest run --workspace (no network)")))

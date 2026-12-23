@@ -11,6 +11,10 @@ use super::{
 /// The author of a brief (0.56): the actor is one word, since it is compared with the approving actor of a delegated approval.
 const AUTHOR_ACTOR: &str = "The author of the brief is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog), since a delegated approval is refused to the actor of any author record.";
 const AUTHOR_SESSION: &str = "The author's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set), since a delegated approval is refused to the session of any author record; a `--session` that differs from the harness's is refused.";
+/// Who writes a text or a link (0.63).
+const WRITER_ACTOR: &str = "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog).";
+const WRITER_SESSION: &str = "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set).";
+const LINK_URL: &str = "The URL is that of a pull request, a branch or a commit on a code host.";
 /// The item ids below have the reserved shape of `id` (ATIP-0019 8), which no operation narrows: the form an operation reads
 /// beyond it is a validator over `id`, refused as `INPUT_INVALID` with the reason `INVALID_VALUE` (ATIP-0020 1.2).
 const SCENARIO_TAG: &str = "the id is a scenario tag `<area>.<surface>.<nn>` (two `[a-z0-9-]+` words and two or more digits), with at most one leading `@`.";
@@ -331,22 +335,22 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon changes create --id add-login --subject example --title Example --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon changes create --id add-login --subject example --title Example --actor planner"] },
         ]),
-        ("changes link", &[
-            Validator { arguments: &["url"], code: "INPUT_INVALID", description: "`--url` is the URL of a pull request, a branch or a commit.", rejects: &["canon changes link add-login --url https://github.com/acme/widget/issues/3 --actor planner --session s1"] },
-            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon changes link add-login --url https://github.com/acme/widget/pull/57 --session s1 --actor \"a b\""] },
-            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor planner"] },
-        ]),
-        ("changes unlink", &[
-            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --session s1 --actor \"a b\""] },
-            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor planner"] },
-        ]),
-        ("texts update", &[
-            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon texts update canon.yaml --body text --expected none --session s1 --actor \"a b\""] },
-            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon texts update canon.yaml --body text --expected none --actor planner"] },
-        ]),
         ("briefs attribute", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon briefs attribute add-login --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon briefs attribute add-login --actor planner"] },
+        ]),
+        ("changes link", &[
+            Validator { arguments: &["url"], code: "INPUT_INVALID", description: LINK_URL, rejects: &["canon changes link add-login --url https://example.com/x --actor planner --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon changes link add-login --url https://github.com/acme/widget/pull/57 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor planner"] },
+        ]),
+        ("changes unlink", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor planner"] },
+        ]),
+        ("texts put", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon texts put canon.yaml --content x --expected none --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon texts put canon.yaml --content x --expected none --actor planner"] },
         ]),
         ("tasks done", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: TASK_NUMBER, rejects: &["canon tasks done 1.x --parent add-login", "canon tasks done 3..1 --parent add-login"] }]),
         ("scenarios create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: SCENARIO_TAG, rejects: &["canon scenarios create --id auth.login.1 --title Login", "canon scenarios create --id Auth.login.01 --title Login"] }]),

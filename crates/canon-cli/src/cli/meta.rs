@@ -73,7 +73,7 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::Text { action } => match action {
             TextCommand::Get(_) => "texts get",
             TextCommand::List(_) => "texts list",
-            TextCommand::Update(_) => "texts update",
+            TextCommand::Put(_) => "texts put",
         },
         Command::File { action } => match action {
             FileCommand::Get(_) => "files get",

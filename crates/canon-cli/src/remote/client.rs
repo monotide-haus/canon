@@ -126,7 +126,7 @@ fn print(run: &Run) -> Result<ExitCode, CliError> {
         .write_all(run.stderr.as_bytes())
         .and_then(|()| out.write_all(run.stdout.as_bytes()))
         .and_then(|()| out.flush())
-        .map_err(|e| failed("WRITE_FAILED", format!("cannot print the answer: {e}")))?;
+        .map_err(|e| failed("INTERNAL", format!("cannot print the answer: {e}")))?;
     Ok(ExitCode::from(run.exit))
 }
 

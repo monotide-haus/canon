@@ -21,6 +21,10 @@ pub const SITES: &[Site] = &[
     // `changes create`, `briefs attribute` and `briefs approve --delegated` share the session of the caller; each declares the validator on its own `--session`.
     site("authors.rs:resolve_optional_session:INPUT_INVALID#1", Kind::Precondition("an explicit `--session` that differs from the harness's own variable is refused: it depends on the environment, which no catalog example carries")),
     site("authors.rs:resolve_optional_session:INPUT_INVALID#2", Kind::Precondition("the harness's variable holds a value that is no session id: it depends on the environment, which no catalog example carries")),
+    site("links.rs:named:INPUT_INVALID#1", Kind::Validator { command: "changes link", arguments: &["url"] }),
+    site("links.rs:numbered:INPUT_INVALID#1", Kind::Precondition("reads the links of every change: a bare pull request number is refused when links of several repositories carry it")),
+    site("change_read.rs:name_commit:INPUT_INVALID#1", Kind::Undeclared("--rev is compared with the commit a server names in the environment: a check of the environment, not of arguments")),
+    site("remote/http.rs:unsupported:INPUT_INVALID#1", Kind::Other("the list of the codes a canon server answers itself")),
     site("authors.rs:resolve_session:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "session"] }),
     // `changes create` and `briefs attribute` share the check of the author's actor; each declares the validator on its own `--actor`.
     site("authors.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["actor"] }),
@@ -29,9 +33,6 @@ pub const SITES: &[Site] = &[
     site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),
-    site("change_read.rs:name_commit:INPUT_INVALID#1", Kind::Precondition("`--rev` names another commit than `CANON_CODE_COMMIT`: it depends on the environment, which no catalog example carries")),
-    site("links.rs:link:INPUT_INVALID#1", Kind::Validator { command: "changes link", arguments: &["url"] }),
-    site("links.rs:numbered:INPUT_INVALID#1", Kind::Precondition("a bare pull request number that the links of the repository carry for more than one repository: it is read from the links files")),
     site("change.rs:run_new:CHANGE_ARGUMENT_INVALID#1", Kind::Unreachable("the staged brief is canon's own template and no --title (blank, several lines, a markdown heading, a colon, a tab) was found to make the plan adapter reject it; what is left is a failure of the staging directory, not an argument")),
     // change defer / drop / reopen: the human's own words are checked again by the leaf for a call that reaches it another way
     site("change_state.rs:check_call:APPROVAL_INVALID#1", Kind::Domain { command: "changes defer", argument: "approver" }),

@@ -208,7 +208,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::links::UnlinkReport>("changes unlink", "ChangeUnlinkReport"),
         entry::<crate::texts::TextReport>("texts get", "TextGetReport"),
         entry::<crate::texts::TextListReport>("texts list", "TextListReport"),
-        entry::<crate::texts::TextUpdateReport>("texts update", "TextUpdateReport"),
+        entry::<crate::texts::TextPutReport>("texts put", "TextPutReport"),
         entry::<crate::files::FileReport>("files get", "FileGetReport"),
         entry::<crate::files::FileListReport>("files list", "FileListReport"),
         entry::<crate::files::FilePutReport>("files put", "FilePutReport"),
@@ -399,7 +399,7 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<change::ChangeNewReport<'static>>("changes create", "BatchChangeNewReport"),
         batch_entry::<crate::links::LinkReport>("changes link", "BatchChangeLinkReport"),
         batch_entry::<crate::links::UnlinkReport>("changes unlink", "BatchChangeUnlinkReport"),
-        batch_entry::<crate::texts::TextUpdateReport>("texts update", "BatchTextUpdateReport"),
+        batch_entry::<crate::texts::TextPutReport>("texts put", "BatchTextPutReport"),
         batch_entry::<crate::files::FilePutReport>("files put", "BatchFilePutReport"),
         batch_entry::<crate::change_state::ChangeStateReport>(
             "changes defer",

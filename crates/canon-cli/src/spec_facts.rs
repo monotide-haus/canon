@@ -127,7 +127,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("changes unlink").idem(ReplaySafe).out(&[report("ChangeUnlinkReport")]),
     leaf("texts get").out(&[report("TextGetReport")]),
     leaf("texts list").out(&[report("TextListReport")]),
-    leaf("texts update").idem(ReplaySafe).out(&[report("TextUpdateReport")]),
+    leaf("texts put").idem(ReplaySafe).out(&[report("TextPutReport")]),
     leaf("files get").out(&[report("FileGetReport")]),
     leaf("files list").out(&[report("FileListReport")]),
     leaf("files put").idem(ReplaySafe).out(&[report("FilePutReport")]),

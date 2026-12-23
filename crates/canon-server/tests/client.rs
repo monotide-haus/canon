@@ -156,6 +156,8 @@ fn server_client_01_a_review_written_in_one_empty_folder_is_read_in_another_by_t
         "reviews",
         "scenario",
         "auth.sign-in.01",
+        "--actor",
+        "rev",
         "--review-outcome",
         "signed",
         "--original-spec-ref",

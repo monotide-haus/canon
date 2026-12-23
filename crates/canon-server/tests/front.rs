@@ -135,7 +135,9 @@ fn widget() -> Repository {
     Repository::parse(REPOSITORY).expect("the fixture's name")
 }
 
-fn prepare(fixture: &Fixture) -> String {
+/// Adds what the tests need to the fixture's records and returns the new tip of `main`. `reviewing`: the policy also
+/// asks a review of every scenario, so that an open blocker fails the gate.
+fn prepare(fixture: &Fixture, reviewing: bool) -> String {
     let work = fixture.work();
     let settings = work.join("canon.yaml");
     let mut text = fs::read_to_string(&settings).expect("read canon.yaml");
@@ -161,6 +163,17 @@ fn prepare(fixture: &Fixture) -> String {
     )
     .expect("write the brief");
     run("briefs.attribute", "planner", "plan", json!({"id": SECOND}));
+    if reviewing {
+        let policy = work.join(".canon/policy.yaml");
+        let text = fs::read_to_string(&policy).expect("read the policy");
+        let asked = "  require_cases: [failure]\n";
+        assert!(text.contains(asked), "{text}");
+        let text = text.replacen(asked, &format!("{asked}  require_review: {{}}\n"), 1);
+        fs::write(&policy, text).expect("write the policy");
+        let approval =
+            json!({"approver": "sam", "note": "yes", "relayedVia": "chat", "relayRef": "chat:9"});
+        run("policy.approve", "orchestrator", "lead", approval);
+    }
     git(&work, &["add", "-A"]);
     git(&work, &["commit", "-q", "-m", "canon: the next change"]);
     let host = fixture.host().display().to_string();
@@ -169,8 +182,12 @@ fn prepare(fixture: &Fixture) -> String {
 }
 
 fn moved() -> Moved {
+    moved_with(false)
+}
+
+fn moved_with(reviewing: bool) -> Moved {
     let fixture = Fixture::new();
-    let main = prepare(&fixture);
+    let main = prepare(&fixture, reviewing);
     let data = fixture.scratch("data");
     let store = Arc::new(Store::open(&data).expect("open the store"));
     let source = Source {
@@ -357,7 +374,7 @@ impl Server {
         send(self.address, "GET", path, &bearer, b"", None)
     }
 
-    #[allow(clippy::too_many_arguments, reason = "one request has this many parts")]
+    #[expect(clippy::too_many_arguments, reason = "one request has this many parts")]
     fn request(
         &self,
         method: &str,
@@ -449,48 +466,6 @@ impl Moved {
         (kept, head)
     }
 
-    /// `canon <operation>` run in `folder` as the server runs it: the exit code and stdout.
-    fn local(
-        &self,
-        folder: &Path,
-        operation: &str,
-        commit: &str,
-        caller: As,
-        input: &Value,
-        json: bool,
-    ) -> (i32, String) {
-        let mut command = Command::new(canon_binary());
-        command
-            .args(operation.split('.'))
-            .args(["--repo", ".", "--input", "-"])
-            .current_dir(folder)
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-            .env("HOME", std::env::var_os("HOME").unwrap_or_default())
-            .env("CANON_CODE_COMMIT", commit)
-            .env("CANON_RECORDS_REF", RECORDS_REF)
-            .env("CANON_TOKEN_NAME", "agent")
-            .env("CANON_ROLE", caller.role.expect("a role"))
-            .env("CANON_ACTOR", caller.actor.expect("an actor"))
-            .env(
-                "CANON_SESSION",
-                format!("{}-1", caller.actor.expect("an actor")),
-            )
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        if json {
-            command.arg("--json");
-        }
-        let mut child = command.spawn().expect("start canon");
-        serde_json::to_writer(child.stdin.take().expect("a pipe"), input).expect("send the input");
-        let output = child.wait_with_output().expect("wait for canon");
-        (
-            output.status.code().expect("an exit code"),
-            String::from_utf8(output.stdout).expect("UTF-8"),
-        )
-    }
-
     /// A copy of the folder as it is now, for the local run of a write.
     fn copy(&self, name: &str) -> PathBuf {
         let to = self.fixture.scratch("copies").join(name);
@@ -503,6 +478,47 @@ impl Moved {
         assert!(copied.success());
         to
     }
+}
+
+/// `canon <operation>` run in `folder` as the server runs it: the exit code and stdout.
+fn canon_in(
+    folder: &Path,
+    operation: &str,
+    commit: &str,
+    caller: As,
+    input: &Value,
+    json: bool,
+) -> (i32, String) {
+    let mut command = Command::new(canon_binary());
+    command
+        .args(operation.split('.'))
+        .args(["--repo", ".", "--input", "-"])
+        .current_dir(folder)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("HOME", std::env::var_os("HOME").unwrap_or_default())
+        .env("CANON_CODE_COMMIT", commit)
+        .env("CANON_RECORDS_REF", RECORDS_REF)
+        .env("CANON_TOKEN_NAME", "agent")
+        .env("CANON_ROLE", caller.role.expect("a role"))
+        .env("CANON_ACTOR", caller.actor.expect("an actor"))
+        .env(
+            "CANON_SESSION",
+            format!("{}-1", caller.actor.expect("an actor")),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if json {
+        command.arg("--json");
+    }
+    let mut child = command.spawn().expect("start canon");
+    serde_json::to_writer(child.stdin.take().expect("a pipe"), input).expect("send the input");
+    let output = child.wait_with_output().expect("wait for canon");
+    (
+        output.status.code().expect("an exit code"),
+        String::from_utf8(output.stdout).expect("UTF-8"),
+    )
 }
 
 /// `value` without what differs between two runs of one call: times, and the ids made from them.
@@ -578,7 +594,7 @@ fn same_read(
 ) -> Value {
     let over_http = server.read(route, &input, caller);
     let answered = over_http.json();
-    let (_, stdout) = moved.local(
+    let (_, stdout) = canon_in(
         &moved.folder(),
         operation,
         &moved.main,
@@ -596,7 +612,7 @@ fn same_read(
 }
 
 /// The server's answer to a write, held against the same call run in a copy of the folder as it was; the answer.
-#[allow(clippy::too_many_arguments, reason = "one call has this many parts")]
+#[expect(clippy::too_many_arguments, reason = "one call has this many parts")]
 fn same_write(
     moved: &Moved,
     server: &Server,
@@ -614,7 +630,7 @@ fn same_write(
     let before = moved.state();
     let over_http = server.write(route, &input, caller);
     let answered = over_http.json();
-    let (_, stdout) = moved.local(&copy, operation, commit, caller, &local_input, true);
+    let (_, stdout) = canon_in(&copy, operation, commit, caller, &local_input, true);
     let local: Value = serde_json::from_str(&stdout).expect("canon answers JSON");
     assert_eq!(said(&answered), said(&local), "{operation}");
     assert_eq!(answered["ok"], true, "{operation}: {answered}");
@@ -667,9 +683,9 @@ fn server_front_01_each_daily_operation_answers_as_the_same_call_run_in_the_fold
         json!({"id": SECOND}),
         PLANNER,
     );
-    // the commit a brief's review is judged at is the tip: the call names none
+    // a review names the commit its reviewer had
     let review = json!({
-        "change": SECOND, "round": 1, "verdict": "approve", "actor": "rev", "session": "rev-1",
+        "change": SECOND, "round": 1, "verdict": "approve", "rev": main, "actor": "rev", "session": "rev-1",
         "digest": format!("{SECOND}={digest}"),
     });
     same_write(
@@ -753,12 +769,12 @@ fn server_front_01_each_daily_operation_answers_as_the_same_call_run_in_the_fold
         Some("evidence-1"),
         &[(&sha256, "target/junit.xml")],
     );
-    let (_, stdout) = moved.local(
+    let (_, stdout) = canon_in(
         &copy,
         "evidence.add",
         &reviewed,
         IMPLEMENTER,
-        &with(evidence.clone(), "idempotencyKey", json!("evidence-1")),
+        &with(evidence, "idempotencyKey", json!("evidence-1")),
         true,
     );
     let local: Value = serde_json::from_str(&stdout).expect("canon answers JSON");
@@ -813,7 +829,7 @@ fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
                 answered.headers["content-type"],
                 "application/vnd.canon.run+json"
             );
-            let (exit, stdout) = moved.local(
+            let (exit, stdout) = canon_in(
                 &moved.folder(),
                 operation,
                 &moved.main,
@@ -858,7 +874,7 @@ fn server_front_03_a_repeated_key_adds_nothing_and_another_input_under_it_confli
     assert_eq!(again.status, first.status);
     assert_eq!(said(&again.json()), said(&first.json()));
     assert_eq!(moved.state(), kept, "the repeat wrote something");
-    let other = send(&with(found.clone(), "seq", json!(2)));
+    let other = send(&with(found, "seq", json!(2)));
     assert_eq!(other.code(), (409, "IDEMPOTENCY_KEY_CONFLICT".to_string()));
     assert_eq!(moved.state(), kept);
 }
@@ -945,9 +961,9 @@ fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
     );
     assert_eq!(wrong.code(), (422, "INPUT_INVALID".to_string()));
     let uploads = Uploads::new(&moved.data);
-    uploads.sweep(SystemTime::now() + Duration::from_secs(23 * 60 * 60));
+    uploads.sweep(SystemTime::now() + Duration::from_hours(23));
     assert!(uploads.find(&widget(), &sha256).is_some());
-    uploads.sweep(SystemTime::now() + Duration::from_secs(25 * 60 * 60));
+    uploads.sweep(SystemTime::now() + Duration::from_hours(25));
     assert!(uploads.find(&widget(), &sha256).is_none());
     let evidence = json!({
         "scenario": "auth.sign-in.02", "rev": moved.fixture.reviewed, "report": ["junit:target/junit.xml"],
@@ -1068,11 +1084,7 @@ fn server_front_09_role_token_and_scope_are_checked_alike_in_both_forms() {
     ] {
         assert_eq!(server.read("status", &json!({}), as_who).code().1, code);
     }
-    let dropped = server.write(
-        "findings",
-        &with(found.clone(), "as", json!("planner")),
-        REVIEWER,
-    );
+    let dropped = server.write("findings", &with(found, "as", json!("planner")), REVIEWER);
     assert_eq!(dropped.code(), (422, "INPUT_INVALID".to_string()));
     assert_eq!(moved.state(), kept);
 }
@@ -1110,6 +1122,23 @@ fn server_front_20_a_record_about_code_names_a_commit_the_host_has() {
         );
         assert_eq!(moved.state(), kept, "{route} wrote something");
     }
+
+    // while the code host does not answer, a commit the server does not have yet cannot be judged
+    let mut moved = moved;
+    let silent = Source {
+        base: "http://127.0.0.1:9".to_string(),
+        credentials: None,
+        proves_absence: true,
+    };
+    moved.code = Arc::new(Code::new(
+        Arc::clone(&moved.store),
+        BTreeMap::from([("acme".to_string(), silent)]),
+    ));
+    let server = serving(&moved);
+    let finding = fixture::finding(4, 1, &"2".repeat(40));
+    let answered = server.write("findings", &finding, REVIEWER);
+    assert_eq!(answered.code(), (503, "UPSTREAM_UNAVAILABLE".to_string()));
+    assert_eq!(moved.state(), kept, "written without the code host");
 }
 
 #[test]
@@ -1160,14 +1189,19 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     let reviewed = moved.fixture.reviewed.clone();
     let scenario = "auth.sign-in.02";
     let strategy = "01J00000000000000000000000";
+    // a commit of a settle or a retirement names the digest of its preview
+    let digest_of_a_plan = format!("sha256:{}", "0".repeat(64));
     let retire = json!({
         "changes": [SECOND], "workflow": "smoke@1.0.0", "successor": "smoke@2.0.0", "rationale": "moved",
-        "commit": true,
+        "commit": true, "planDigest": digest_of_a_plan,
     });
-    let settle = json!({"change": ["gone-page"], "reason": "gone", "commit": true});
+    let settle = json!({
+        "change": ["gone-page"], "reason": "gone", "commit": true, "planDigest": digest_of_a_plan,
+    });
     let accept = json!({
         "scenarios": [scenario], "reason": "a gap", "tracking": "issue:1", "actor": "lead",
     });
+    // complete calls that carry a person's name, signature or approval: the server refuses each before canon runs
     // calls that carry a person's name, signature or approval: the server refuses each before canon runs
     let answers: Vec<(String, Value)> = vec![
         (
@@ -1208,7 +1242,7 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
         ),
         (
             format!("strategies/{strategy}/promote"),
-            json!({"approval": "approval.json"}),
+            json!({"evaluation": "evaluation.json", "approval": "approval.json"}),
         ),
         (
             format!("strategies/{strategy}/rollback"),
@@ -1216,19 +1250,18 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
         ),
         (
             "evidence/add".into(),
-            json!({"scenario": "auth.sign-in.01", "rev": reviewed, "ref": "ci:9", "approver": "sam"}),
+            json!({
+                "scenario": "auth.sign-in.01", "rev": reviewed, "ref": "ci:9", "class": "review", "approver": "sam",
+                "approvalRole": "human", "signatureFile": "signature", "approvalAt": "2026-01-01T00:00:00Z",
+            }),
         ),
-        (
-            "evidence/add".into(),
-            json!({"scenario": "auth.sign-in.01", "rev": reviewed, "ref": "ci:9", "signatureFile": "signature"}),
-        ),
+    ];
+    // calls canon or the schema of the operation refuses by itself: whatever the answer, nothing is recorded
+    let unnamed: Vec<(String, Value)> = vec![
         (
             "divergences/accept".into(),
             with(accept.clone(), "approver", json!("sam")),
         ),
-    ];
-    // the same commands without a person's name: canon itself must record nothing for an agent's role
-    let unnamed: Vec<(String, Value)> = vec![
         ("briefs/approve".into(), json!({"changes": [SECOND]})),
         ("policy/approve".into(), json!({})),
         ("findings/settle".into(), settle),
@@ -1332,7 +1365,7 @@ fn server_front_14_the_gate_answers_who_asks_with_the_verdict_of_the_folder() {
     let moved = moved();
     let server = serving(&moved);
     let gate = server.read("gate/check", &json!({}), LEAD);
-    let (exit, stdout) = moved.local(
+    let (exit, stdout) = canon_in(
         &moved.folder(),
         "gate.check",
         &moved.main,
@@ -1349,6 +1382,22 @@ fn server_front_14_the_gate_answers_who_asks_with_the_verdict_of_the_folder() {
 fn server_front_15_a_failing_gate_is_never_answered_as_a_pass() {
     let moved = moved();
     let server = serving(&moved);
+    // a scenario nothing proves: the gate of this repository asks evidence for every one
+    let unproven = json!({
+        "id": "auth.sign-in.13", "title": "Nothing proves this one", "subject": "sign-in", "flow": "F1",
+        "case": "failure", "change": CHANGE,
+    });
+    let added = server.write("scenarios", &unproven, PLANNER);
+    assert!(added.status < 300, "{}", added.json());
+    let gate = server.read("gate/check", &json!({}), LEAD);
+    assert_eq!(gate.status, 422, "{}", gate.json());
+    assert_eq!(gate.json()["ok"], false);
+
+    // as the repositories this serves are set: every scenario reviewed, and an open blocker blocks
+    let moved = moved_with(true);
+    let server = serving(&moved);
+    let passing = server.read("gate/check", &json!({}), LEAD);
+    assert_eq!(passing.status, 200, "{}", passing.json());
     let blocker = with(
         with(
             fixture::finding(2, 1, &moved.fixture.reviewed),
@@ -1362,7 +1411,11 @@ fn server_front_15_a_failing_gate_is_never_answered_as_a_pass() {
     assert!(raised.status < 300, "{}", raised.json());
     let gate = server.read("gate/check", &json!({}), LEAD);
     assert_eq!(gate.status, 422, "{}", gate.json());
-    assert_eq!(gate.json()["ok"], false);
+    assert!(
+        gate.json().to_string().contains("open blocker finding"),
+        "{}",
+        gate.json()
+    );
 }
 
 /// A stand-in for canon: a shell script.
@@ -1497,9 +1550,8 @@ impl Drop for Served {
     }
 }
 
-#[test]
-fn server_front_19_the_binary_serves_with_its_own_tokens_and_logs_no_secret() {
-    let moved = moved();
+/// The settings of a `canon-server` over the data of `moved` that runs `canon`.
+fn settings_of(moved: &Moved, canon: &Path) -> PathBuf {
     let scratch = moved.fixture.scratch("settings");
     fs::write(scratch.join("name"), "reader").expect("write the user name");
     fs::write(scratch.join("secret"), "mirror-secret").expect("write the secret");
@@ -1510,12 +1562,73 @@ fn server_front_19_the_binary_serves_with_its_own_tokens_and_logs_no_secret() {
             "url: http://127.0.0.1:1\ndata: {data}\ncanon: {canon}\nowners: [{{name: acme, code: mirror}}]\n\
              mirror: {{url: \"http://127.0.0.1:9\", usernameFile: {name}, tokenFile: {secret}}}\n",
             data = moved.data.display(),
-            canon = canon_binary().display(),
+            canon = canon.display(),
             name = scratch.join("name").display(),
             secret = scratch.join("secret").display(),
         ),
     )
     .expect("write the settings");
+    settings
+}
+
+#[test]
+fn server_front_22_a_canon_with_other_operations_stops_the_server_before_it_listens() {
+    let moved = moved();
+    // what canon says of itself, without one operation
+    let made = Command::new(canon_binary())
+        .args(["schema", "--json"])
+        .output()
+        .expect("ask canon for its operations");
+    let mut answer: Value = serde_json::from_slice(&made.stdout).expect("canon answers JSON");
+    answer["data"]["operations"]
+        .as_array_mut()
+        .expect("the operations")
+        .retain(|entry| entry["operation"] != "status");
+    let list = moved.fixture.scratch("older").join("list.json");
+    fs::write(&list, answer.to_string()).expect("write the list");
+    let older = script(&moved, "canon", &format!("cat {}", list.display()));
+    let server = env!("CARGO_BIN_EXE_canon-server");
+    let refused = |ended: std::process::Output| {
+        assert_eq!(ended.status.code(), Some(2));
+        let report: Value = serde_json::from_slice(&ended.stdout).expect("one JSON line");
+        assert!(
+            report["error"]
+                .as_str()
+                .is_some_and(|error| error.contains("only the server has status")),
+            "{report}"
+        );
+    };
+    refused(
+        Command::new(server)
+            .args(["serve", "--listen", "127.0.0.1:0", "--config"])
+            .arg(settings_of(&moved, &older))
+            .output()
+            .expect("run serve"),
+    );
+    // `check` takes no settings: it asks the `canon` found on PATH
+    let check = |canon: &Path| {
+        let folder = canon.parent().expect("a folder").to_path_buf();
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let path =
+            std::env::join_paths(std::iter::once(folder).chain(std::env::split_paths(&path)))
+                .expect("a PATH");
+        Command::new(server)
+            .arg("check")
+            .env("PATH", path)
+            .output()
+            .expect("run check")
+    };
+    refused(check(&older));
+    let passed = check(&canon_binary());
+    let report: Value = serde_json::from_slice(&passed.stdout).expect("one JSON line");
+    assert_eq!(passed.status.code(), Some(0), "{report}");
+    assert!(report["data"]["operations"].as_u64().is_some_and(|n| n > 0));
+}
+
+#[test]
+fn server_front_19_the_binary_serves_with_its_own_tokens_and_logs_no_secret() {
+    let moved = moved();
+    let settings = settings_of(&moved, &canon_binary());
     let server = Path::new(env!("CARGO_BIN_EXE_canon-server"));
     let made = Command::new(server)
         .args([

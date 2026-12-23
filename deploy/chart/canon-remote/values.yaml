@@ -24,7 +24,7 @@ settings:
     url: https://git.example.com
   # the single sign-on in front of /web/; without it there are no web pages
   # signOn: {header: X-Id-Token, emailHeader: X-Auth-Email, issuer: https://id.example.com, audience: canon}
-  # the GitHub App's webhook path (default /webhooks/github)
+  # the GitHub App's webhook path (default /webhooks/github); `apiUrl` and `gitUrl` are for GitHub Enterprise Server
   # githubApp: {webhookPath: /webhooks/github}
   # accept the identity token of a GitHub Actions job for its own repository
   githubActions: false

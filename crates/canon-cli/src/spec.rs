@@ -243,6 +243,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "subjects move",
     "subjects unadopt",
     "tasks done",
+    "texts put",
     "workflows show",
 ];
 
@@ -260,7 +261,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("changes link", &["id", "url", "actor"]),
     ("changes unlink", &["id", "url", "actor"]),
     ("texts get", &["id"]),
-    ("texts update", &["id", "body", "expected", "actor"]),
+    ("texts put", &["id", "content", "expected", "actor"]),
     ("files get", &["id", "parent"]),
     ("files list", &["parent"]),
     ("files put", &["id", "parent", "file"]),

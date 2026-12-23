@@ -113,4 +113,4 @@ files.list	server.ops.08	server.ops.09
 files.put	server.ops.08	server.ops.09
 texts.get	server.ops.11	server.ops.13
 texts.list	server.ops.11	server.ops.13
-texts.update	server.ops.11	server.ops.01,server.ops.02
+texts.put	server.ops.11	server.ops.01,server.ops.02

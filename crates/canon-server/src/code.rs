@@ -27,8 +27,6 @@ use crate::git::{Git, GitError};
 use crate::run::{Found, Repository, StoreError};
 use crate::store::{at, unavailable, Store};
 
-/// Where GitHub's repositories are.
-const GITHUB: &str = "https://github.com";
 /// How long a fetch for one request may take; with canon's own 60 s a client waits less than two minutes.
 const FETCH: Duration = Duration::from_secs(45);
 /// How long the first fetch of a repository may take.
@@ -109,15 +107,6 @@ impl Credentials for NoApp {
     }
 }
 
-/// Where the repositories read by a GitHub App are; a debug build takes a loopback host from the environment, for the tests.
-fn github() -> String {
-    #[cfg(debug_assertions)]
-    if let Ok(base) = std::env::var("CANON_SERVER_TEST_GITHUB_GIT") {
-        return base;
-    }
-    GITHUB.to_string()
-}
-
 /// The sources the settings name; `app` knows the credentials of the owners whose code a GitHub App reads.
 pub fn sources(config: &Config, app: Option<Arc<dyn Credentials>>) -> Sources {
     let app = app.unwrap_or_else(|| Arc::new(NoApp));
@@ -127,7 +116,7 @@ pub fn sources(config: &Config, app: Option<Arc<dyn Credentials>>) -> Sources {
         .filter_map(|owner| {
             let source = match owner.code {
                 CodeSource::GithubApp => Source {
-                    base: github(),
+                    base: config.github_app.as_ref()?.git_url.clone(),
                     credentials: Some(Arc::clone(&app)),
                     proves_absence: true,
                 },

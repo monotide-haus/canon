@@ -34,7 +34,7 @@ remote:
   repository: acme/widget
 ```
 
-Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts update`. Every canon command run in the checkout now works on the server. Outside a checkout, name both as [Clients and tokens](clients.md) shows.
+Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts put`. Every canon command run in the checkout now works on the server. Outside a checkout, name both as [Clients and tokens](clients.md) shows.
 
 Remove canon's own steps from the product's CI, except those that send test reports. A job that cannot reach the server cannot ask it for the gate; an agent does.
 

@@ -3,25 +3,30 @@
 
 #[path = "support/fixture.rs"]
 mod fixture;
+#[path = "support/git_host.rs"]
+mod git_host;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
 use canon_server::backup;
-use canon_server::code::{Code, CredentialFiles, Source, Sources};
+use canon_server::code::{
+    sources as sources_of, Code, Credential, CredentialFiles, Credentials, Source, Sources,
+};
+use canon_server::config::Config;
 use canon_server::import::{export, import, OldHost, Request};
 use canon_server::run::{
     Code as _, Folder, Found, Placed, Records as _, Repository, StoreError, Writer, RECORDS_REF,
 };
 use canon_server::store::{is_left_out, Store};
 use fixture::{canon, canon_command, files, finding, git, Fixture, REPOSITORY};
+use git_host::Host;
 use serde_json::{json, Value};
 
 const WRITER: Writer<'static> = Writer {
@@ -622,106 +627,11 @@ fn server_store_17_two_writers_at_once_are_both_kept_and_the_second_is_judged_on
 
 // ── the product's commits ──
 
-/// A code host on loopback: git's own HTTP server behind a user name and a password.
-struct Host {
-    server: Arc<tiny_http::Server>,
-    thread: Option<std::thread::JoinHandle<()>>,
-    url: String,
-}
-
 const USER: &str = "reader";
 const SECRET: &str = "s3cr3t-of-the-mirror-77";
 
 fn basic() -> String {
     base64::engine::general_purpose::STANDARD.encode(format!("{USER}:{SECRET}"))
-}
-
-impl Host {
-    fn start(root: PathBuf) -> Host {
-        let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
-        let url = format!("http://{}", server.server_addr().to_ip().unwrap());
-        let serving = Arc::clone(&server);
-        let thread = std::thread::spawn(move || {
-            for request in serving.incoming_requests() {
-                Host::answer(&root, request);
-            }
-        });
-        Host {
-            server,
-            thread: Some(thread),
-            url,
-        }
-    }
-
-    fn answer(root: &Path, mut request: tiny_http::Request) {
-        let header = |name: &'static str| {
-            request
-                .headers()
-                .iter()
-                .find(|header| header.field.equiv(name))
-                .map(|header| header.value.to_string())
-        };
-        if header("Authorization") != Some(format!("Basic {}", basic())) {
-            let challenge =
-                tiny_http::Header::from_bytes("WWW-Authenticate", "Basic realm=\"git\"").unwrap();
-            let response = tiny_http::Response::empty(401).with_header(challenge);
-            request.respond(response).unwrap();
-            return;
-        }
-        let url = request.url().to_string();
-        let (path, query) = url.split_once('?').unwrap_or((&url, ""));
-        let mut cgi = Command::new("git");
-        cgi.arg("http-backend")
-            .env("GIT_PROJECT_ROOT", root)
-            .env("GIT_HTTP_EXPORT_ALL", "1")
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("REMOTE_USER", USER)
-            .env("REQUEST_METHOD", request.method().as_str())
-            .env("PATH_INFO", path)
-            .env("QUERY_STRING", query)
-            .env("CONTENT_TYPE", header("Content-Type").unwrap_or_default())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped());
-        for (name, variable) in [
-            ("Git-Protocol", "GIT_PROTOCOL"),
-            ("Content-Encoding", "HTTP_CONTENT_ENCODING"),
-        ] {
-            if let Some(value) = header(name) {
-                cgi.env(variable, value);
-            }
-        }
-        let mut body = Vec::new();
-        request.as_reader().read_to_end(&mut body).unwrap();
-        cgi.env("CONTENT_LENGTH", body.len().to_string());
-        let mut child = cgi.spawn().unwrap();
-        child.stdin.take().unwrap().write_all(&body).unwrap();
-        let out = child.wait_with_output().unwrap().stdout;
-        let end = out.windows(4).position(|at| at == b"\r\n\r\n").unwrap();
-        let (mut status, mut headers) = (200, Vec::new());
-        for line in String::from_utf8_lossy(&out[..end]).lines() {
-            let (name, value) = line.split_once(": ").unwrap();
-            if name == "Status" {
-                status = value[..3].parse().unwrap();
-            } else {
-                headers.push(tiny_http::Header::from_bytes(name, value).unwrap());
-            }
-        }
-        let mut response = tiny_http::Response::from_data(&out[end + 4..]).with_status_code(status);
-        for header in headers {
-            response.add_header(header);
-        }
-        // git may have closed the connection
-        drop(request.respond(response));
-    }
-}
-
-impl Drop for Host {
-    fn drop(&mut self) {
-        self.server.unblock();
-        if let Some(thread) = self.thread.take() {
-            thread.join().unwrap();
-        }
-    }
 }
 
 #[test]
@@ -808,7 +718,9 @@ fn server_store_10_with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_
 #[test]
 fn server_store_11_the_secret_of_the_mirror_is_in_no_argument_address_setting_log_or_error() {
     let fixture = Fixture::new();
-    let host = Host::start(fixture.hosts());
+    let host = Host::start(fixture.hosts(), |user, secret| {
+        user == USER && secret == SECRET
+    });
     let dir = fixture.scratch("server");
     fs::write(dir.join("username"), format!("{USER}\n")).unwrap();
     fs::write(dir.join("secret"), format!("{SECRET}\n")).unwrap();
@@ -870,6 +782,87 @@ fn server_store_11_the_secret_of_the_mirror_is_in_no_argument_address_setting_lo
         .map(|entry| entry.unwrap().file_name())
         .collect();
     assert!(left.is_empty(), "left in the temporary folder: {left:?}");
+}
+
+/// What a [`listener`] saw: the `Authorization` header of each request, empty for none.
+type Seen = Arc<Mutex<Vec<String>>>;
+
+/// An HTTP server that notes who signs in and answers with `answer`.
+fn listener(
+    answer: impl Fn(&str) -> tiny_http::Response<std::io::Empty> + Send + 'static,
+) -> (Arc<tiny_http::Server>, String, Seen) {
+    let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
+    let url = format!("http://{}", server.server_addr().to_ip().unwrap());
+    let seen = Seen::default();
+    let (serving, noted) = (Arc::clone(&server), Arc::clone(&seen));
+    std::thread::spawn(move || {
+        for request in serving.incoming_requests() {
+            let signed = request
+                .headers()
+                .iter()
+                .find(|header| header.field.equiv("Authorization"))
+                .map_or_else(String::new, |header| header.value.to_string());
+            let response = answer(&signed);
+            noted.lock().unwrap().push(signed);
+            // the client may have gone
+            drop(request.respond(response));
+        }
+    });
+    (server, url, seen)
+}
+
+/// A GitHub App that always gives the same token.
+#[derive(Debug)]
+struct App;
+
+impl Credentials for App {
+    fn credential(&self, _owner: &str) -> Result<Credential, String> {
+        Ok(Credential {
+            username: USER.to_string(),
+            secret: SECRET.to_string(),
+        })
+    }
+}
+
+#[test]
+fn server_store_19_a_credential_goes_to_the_host_of_the_settings_and_not_where_it_redirects() {
+    let moved = moved();
+    let challenge = || {
+        let header =
+            tiny_http::Header::from_bytes("WWW-Authenticate", "Basic realm=\"git\"").unwrap();
+        tiny_http::Response::empty(401).with_header(header)
+    };
+    let (elsewhere, other, asked) = listener(move |_| challenge());
+    let target = format!("{other}/acme/widget.git/info/refs?service=git-upload-pack");
+    let (host, url, signed) = listener(move |signed| {
+        if signed.is_empty() {
+            return challenge();
+        }
+        let to = tiny_http::Header::from_bytes("Location", target.as_str()).unwrap();
+        tiny_http::Response::empty(302).with_header(to)
+    });
+    let settings = format!(
+        "url: https://canon.example.com\ndata: /srv/canon\nowners: [{{name: acme, code: github-app}}]\ngithubApp:\n  gitUrl: {url}\n  appIdFile: /app-id\n  privateKeyFile: /key\n  webhookSecretFile: /secret\n  webhookPath: /webhooks/github\n"
+    );
+    let config = Config::parse(&settings, "server.yaml").unwrap();
+    let code = Code::new(
+        Arc::clone(&moved.store),
+        sources_of(&config, Some(Arc::new(App))),
+    );
+    assert!(matches!(
+        code.refresh(&widget()),
+        Err(StoreError::Unavailable(_))
+    ));
+    for server in [host, elsewhere] {
+        server.unblock();
+    }
+    assert!(signed
+        .lock()
+        .unwrap()
+        .contains(&format!("Basic {}", basic())));
+    let asked = asked.lock().unwrap();
+    assert!(!asked.is_empty(), "the redirect was followed");
+    assert!(asked.iter().all(String::is_empty), "{asked:?}");
 }
 
 // ── in, out and back ──

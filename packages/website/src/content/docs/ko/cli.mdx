@@ -238,26 +238,6 @@ Register and select versioned prompt bundles.
 | `canon prompts get` | `<id>` | none | 읽기: Select a registered prompt bundle version | `canon prompts get reviewer@v1 --json` |
 {/* canon:generated cli-prompts end */}
 
-### `canon remote`
-
-{/* canon:generated cli-remote begin */}
-Remote mode: the records in a records repository of a canon server, `.canon/` its local copy.
-
-| 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
-|---|---|---|---|---|
-| `canon remote archive` | none | `--url <URL>` | 파괴적 (미리보기 후 `--commit --plan-digest`): Make the records repository read-only once the product's default branch is in local mode again | `canon remote archive --url https://canon.example.com --json` |
-| `canon remote check` | none | none | 읽기: Check the server, the layout and surface versions, the records repository, the push and the protection rules | `canon remote check --json` |
-| `canon remote disable` | none | none | 파괴적 (미리보기 후 `--commit --plan-digest`): Move the records back into the product repository: a branch that tracks .canon/ again | `canon remote disable --json` |
-| `canon remote enable` | none | `--url <URL>` | 파괴적 (미리보기 후 `--commit --plan-digest`): Move the records to a canon server | `canon remote enable --url https://canon.example.com --json` |
-| `canon remote exchange` | none | none | 쓰기: Exchange this CI job's identity token for a token narrowed to the records repository | `canon remote exchange --from-ci --json` |
-| `canon remote get` | none | none | 읽기: Show the storage mode, the server, the copy of the records and the credential; sends nothing | `canon remote get --json` |
-| `canon remote land` | none | none | 쓰기: Write the land commit of a product commit of the default branch to the records default branch | `canon remote land --from-ci --json` |
-| `canon remote login` | none | `--url <URL>` | 쓰기: Keep a Forgejo token for a canon server, read from stdin | `canon remote login --url https://canon.example.com --token-stdin --json` |
-| `canon remote logout` | none | `--url <URL>` | 쓰기: Forget the credential kept for a canon server | `canon remote logout --url https://canon.example.com --json` |
-| `canon remote publish` | none | none | 쓰기: Send the drafts of the copy (files changed by hand) as one records commit | `canon remote publish --json` |
-| `canon remote sync` | none | none | 쓰기: Make or update the records branch of the product branch, and put the copy on it | `canon remote sync --json` |
-{/* canon:generated cli-remote end */}
-
 ### `canon report`
 
 {/* canon:generated cli-report begin */}

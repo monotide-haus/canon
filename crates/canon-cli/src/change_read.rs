@@ -54,7 +54,7 @@ pub struct BriefPart {
     pub state: PartState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bytes: Option<u64>,
-    /// The sha256 of the file's bytes: what `texts update --expected` takes.
+    /// The sha256 of the file's bytes: what `texts put --expected` takes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
     /// What an approval binds (`sha256:<hex>`): what `briefs approve --digest` takes.

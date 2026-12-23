@@ -94,7 +94,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     for id in ["login", "logout"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
-    // 0.63 added the reads and writes a canon server runs (`canon-0-63-server`).
+    // 0.63 added what a server's callers read and write: whole changes, links, texts and files.
     for id in [
         "briefs.list",
         "changes.get",
@@ -106,7 +106,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         "files.put",
         "texts.get",
         "texts.list",
-        "texts.update",
+        "texts.put",
     ] {
         assert!(operations.insert(id), "duplicate {id}");
     }

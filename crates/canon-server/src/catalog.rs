@@ -102,6 +102,32 @@ fn name_of(argument: &Value) -> &str {
         .unwrap_or_default()
 }
 
+/// The ids in the `operations` list of a tree answer, as `canon schema --json` gives it.
+pub(crate) fn operation_ids(tree: &Value) -> BTreeSet<&str> {
+    tree["operations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry["operation"].as_str())
+        .collect()
+}
+
+/// The tree answer of the list the server was built with: every operation of canon, served or not.
+///
+/// # Panics
+/// When the operation list the server was built with cannot be read: a bug of the build.
+pub(crate) fn listed_tree() -> Value {
+    let mut spec: Value =
+        serde_json::from_str(SPEC).expect("docs/cli/canon.cli.json is valid JSON");
+    spec["answers"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+        .map(|answer| answer["data"].take())
+        .find(|data| data["kind"] == "tree")
+        .expect("the operation list holds the tree")
+}
+
 /// Drops the arguments the server never takes and makes every path argument text; the names of those that were paths.
 fn adapt_arguments(arguments: &mut Vec<Value>) -> Vec<String> {
     arguments.retain(|argument| !DROPPED_ARGUMENTS.contains(&name_of(argument)));

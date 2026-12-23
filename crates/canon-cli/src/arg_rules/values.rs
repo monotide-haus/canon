@@ -98,7 +98,7 @@ pub(crate) static TABLES: Tables = Tables {
                     "changes create",
                     "changes link",
                     "changes unlink",
-                    "texts update",
+                    "texts put",
                     "policy approve",
                     "migrate",
                     "changes defer",
