@@ -118,6 +118,12 @@ fn delete_sql() -> &'static str {
 /// hanging forever.
 const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// How long a request waits for a tier's one connection: sqlx's own 30 seconds. Code that asks for it while it holds it, in a
+/// transaction, waits for itself; a test build gives up after 2 seconds, so such a place shows at once. Two commands on one file
+/// wait for each other by [`BUSY_TIMEOUT`], which this does not change.
+const ACQUIRE_TIMEOUT: std::time::Duration =
+    std::time::Duration::from_secs(if cfg!(test) { 2 } else { 30 });
+
 /// Create the db file at `path` mode 0600 when it does not exist yet (Unix); sqlx then opens it, and SQLite makes the `-wal` and `-shm`
 /// files with the main file's mode. A file that is already there is left exactly as it is: no chmod, so a command that only reads does not
 /// change metadata and a file owned by someone else still opens. Windows creates the file as before.
@@ -386,6 +392,7 @@ impl SqliteTier {
             // removes `-wal` and `-shm`; and every `:memory:` connection is its own database.
             let pool = sqlx::sqlite::SqlitePoolOptions::new()
                 .max_connections(1)
+                .acquire_timeout(ACQUIRE_TIMEOUT)
                 .connect_with(opts)
                 .await
                 .map_err(|e| unavailable(e.to_string()))?;
@@ -1274,6 +1281,17 @@ mod tests {
             .map(|r| r.get::<String, _>("id"))
             .collect();
         assert_eq!(ids, vec!["rekey-a2".to_string(), "rekey-b".to_string()]);
+    }
+
+    /// #257: with one connection, a transaction that asked the pool for a second would wait for itself. [`ACQUIRE_TIMEOUT`] makes
+    /// that fail here for the removal of kinds, as the tests above do for a batch write and a re-key.
+    #[test]
+    fn delete_rows_of_kinds_finishes_on_the_one_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let tier = SqliteTier::connect(&dir.path().join("progress.db")).unwrap();
+        tier.write(&change(Utc::now(), "one-connection")).unwrap();
+
+        assert_eq!(tier.delete_rows_of_kinds(&["change"]).unwrap(), 1);
     }
 
     /// A read-only open reads the rows and leaves the tree as it found it:
