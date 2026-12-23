@@ -952,7 +952,7 @@ pub fn resolve_with_pending_index(repo: &Path) -> StatusReport {
 
 /// [`resolve_with_pending_index`] for `canon status` itself: it also checks the references of
 /// findings, evidence and subjects against the committed sources ([`crate::references`]) and
-/// counts the records of the archive that do not read, which the commands that only need the
+/// counts the plugin overlays that do not read, which the commands that only need the
 /// next steps do not pay for: neither names a step.
 fn resolve_for_status(repo: &Path) -> StatusReport {
     resolve_with(repo, true, true)
@@ -1025,9 +1025,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     }
     warnings.extend(policy_diagnosis(&ctx.policy));
     warnings.extend(crate::policy_approval::advisory(repo));
-    // The record files that are not counted are said here but counted once the rules below have read the history they
-    // need: the archive's check then answers from the kinds the context holds instead of walking and reading them again.
-    let unread_at = warnings.len();
+    warnings.extend(unread_records(&ctx, whole));
     let corpus: Vec<_> = ctx
         .corpus_violations
         .iter()
@@ -1194,7 +1192,6 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             .iter()
             .map(|s| s.scenario_id.as_str().to_string())
             .collect();
-        warnings.splice(unread_at..unread_at, unread_records(&ctx, whole));
         let mut report = finish(
             repo,
             &ctx.policy,
@@ -1355,7 +1352,6 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     } else {
         None
     };
-    warnings.splice(unread_at..unread_at, unread_records(&ctx, whole));
     let mut report = finish(
         repo,
         &ctx.policy,
@@ -1390,7 +1386,9 @@ fn advisory_state(
     if let crate::advisory::Mode::On(on) = &mode {
         if on.is_ending(ctx.now) {
             ctx.code_tree = code_tree.get(repo).map(str::to_string);
-            let found = crate::gate::collect_violations(repo, ctx, code_tree, false, None, None).0;
+            // No record that does not read is a process problem, so the records are not judged: the archive stays closed.
+            let found =
+                crate::gate::collect_violations(repo, ctx, code_tree, false, None, None, false).0;
             state.ending = on.ending(
                 ctx.now,
                 found
@@ -1403,18 +1401,19 @@ fn advisory_state(
     Some(state)
 }
 
-/// The warnings about record files that are not counted: named by the 0.29 rule, or not readable. `whole` adds those of
-/// the archive and the overlays ([`GateContext::deferred_violations`]).
+/// The warnings about record files that are not counted: named by the 0.29 rule, or not readable. `whole` adds the plugin
+/// overlays. Only the records status reads are counted: no archived or migration record is opened for this, and damage in
+/// one is `canon gate check`'s to report (#374).
 fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warning> {
-    let deferred = if whole {
-        ctx.deferred_violations()
+    let overlays = if whole {
+        ctx.overlay_violations()
     } else {
-        &[]
+        Vec::new()
     };
     let old_layout = ctx
         .violations
         .iter()
-        .chain(deferred)
+        .chain(&overlays)
         .chain(ctx.corpus_violations.iter().map(|(_, v)| v))
         .filter(|v| v.class == canon_model::FailureClass::OldLayout)
         .count();
@@ -1423,7 +1422,7 @@ fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warnin
     let named = ctx
         .violations
         .iter()
-        .chain(deferred)
+        .chain(&overlays)
         .filter(|v| v.class != canon_model::FailureClass::OldLayout)
         .count();
     let old_layout = (old_layout > 0).then(|| {

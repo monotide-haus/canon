@@ -149,6 +149,7 @@ pub struct GateContext {
     pub reviews: Vec<Review>,
     pub findings: Vec<Finding>,
     pub strategy_items: Vec<canon_model::StrategyItem>,
+    /// Read by [`Self::load_to_judge`] only; empty after [`Self::load`].
     pub preservation_events: Vec<canon_model::PreservationEvent>,
     /// The read problems of the ledger's own records. The archive's and the overlays' are
     /// [`GateContext::deferred_violations`]: what reports or fails on every problem reads
@@ -226,6 +227,29 @@ impl GateContext {
         registry: &SchemaRegistry,
         now: DateTime<Utc>,
     ) -> Result<Self, GateContextError> {
+        Self::read(ctx, records, registry, now, false)
+    }
+
+    /// [`Self::load`] with the migration records (`preservation_event`) too, for what judges every record of the ledger:
+    /// `canon gate check` and `canon artifacts prune`. No other command's answer depends on one, and they can be the
+    /// largest records a repository holds, so no other load opens one: [`GateContext::preservation_events`] is then empty
+    /// and nothing is said of a damaged one (#374).
+    pub fn load_to_judge(
+        ctx: GateCtx,
+        registry: &SchemaRegistry,
+        now: DateTime<Utc>,
+    ) -> Result<Self, GateContextError> {
+        let records = Snapshot::new(&ctx.ledger_root);
+        Self::read(ctx, records, registry, now, true)
+    }
+
+    fn read(
+        ctx: GateCtx,
+        records: Snapshot,
+        registry: &SchemaRegistry,
+        now: DateTime<Utc>,
+        judged: bool,
+    ) -> Result<Self, GateContextError> {
         let policy = PolicyResolution::resolve(&ctx.repo, registry);
 
         let read = records.ledger(RecordKind::Evidence)?;
@@ -254,11 +278,15 @@ impl GateContext {
             read_corpus_kind(&records, RecordKind::ScenarioState, &mut corpus_violations)?;
         let strategy_items: Vec<canon_model::StrategyItem> =
             read_corpus_kind(&records, RecordKind::StrategyItem, &mut corpus_violations)?;
-        let preservation_events: Vec<canon_model::PreservationEvent> = read_corpus_kind(
-            &records,
-            RecordKind::PreservationEvent,
-            &mut corpus_violations,
-        )?;
+        let preservation_events: Vec<canon_model::PreservationEvent> = if judged {
+            read_corpus_kind(
+                &records,
+                RecordKind::PreservationEvent,
+                &mut corpus_violations,
+            )?
+        } else {
+            Vec::new()
+        };
         let set_aside = crate::set_aside::SetAside::from_states(&change_states);
 
         // A file named by the 0.29 rule or failing 0.58a strict envelope/digest checks is

@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a29d-47fd-7095-8532-f707a4d47878"
+  },
+  "at": "2026-12-23T14:32:05.303635118Z",
+  "attachments": [
+    {
+      "case": "authoring_brief_check_02_a_configured_language_overrides_and_a_disagreeing_text_is_noted",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "junit-0621-evidence.xml",
+      "sha256": "a287cfad05b3c374471efad695711d176e6eb7ff97b78f773e0c36c03d678b7f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "13757849f5bd24a54ba61c0fdccbdeb6e1ba0a29",
+  "digest": "sha256:e4d1222d0cdf04428caee0443fec3b4103743aa6fd001757ce048a2c367ee091",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast -E <the tests of these scenarios> on 2c6999fb4: 175 tests run: 175 passed, 4455 skipped"
+  },
+  "evidence_sha": "2c6999fb43017ea95f2dbc26089199d42b23fdc0",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 1650,
+  "scenario_id": "authoring.brief-check.02",
+  "schema": 3,
+  "staging_id": "57481959",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
