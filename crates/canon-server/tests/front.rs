@@ -2226,11 +2226,11 @@ impl Example {
     }
 }
 
-/// [`said`], as two runs of `operation` in one folder agree on it: `search` says whether that call built the index, which is
-/// who searched first and not what was found.
+/// [`said`], as two runs of `operation` in one folder agree on it: `search` and `trace` say whether that call built the
+/// index, which is who asked first and not what was found.
 fn compared(operation: &str, envelope: &Value) -> Value {
     let mut compared = said(envelope);
-    if operation == "search" {
+    if ["search", "trace"].contains(&operation) {
         if let Some(index) = compared
             .pointer_mut("/data/index")
             .and_then(Value::as_object_mut)
