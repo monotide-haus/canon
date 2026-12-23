@@ -109,6 +109,23 @@
 //! never collide (`canon evidence add`'s own "not idempotent,
 //! deliberately" contract).
 //!
+//! # What one promotion reads of the committed history (#374)
+//! The archive keeps every superseded version, so promotion opens of it only
+//! what can change its answer, chosen by file name ([`RecordNames`]):
+//!
+//! - **Finding.** Recovery and the one-record-per-key rule ask about the
+//!   candidate's own key, so its versions in the ledger and the archive are all
+//!   that is read.
+//! - **Evidence.** Recovery asks about the candidate's own scenario or task.
+//!   `run_seq` is monotonic per `(role, surface)`, which several scenarios
+//!   share, so the whole ledger is read too: the archive rule keeps the record
+//!   holding a partition's highest `run_seq` in the ledger
+//!   ([`canon_store::archive::superseded`]), so no other scenario's archived
+//!   record can be higher. Where the ledger holds no record of the partition
+//!   that says nothing, and the archived records of the whole surface are read.
+//! - **Divergence.** The whole history: its partition spans scenarios too, and
+//!   the records are few.
+//!
 //! # WHICH kinds are drained is DATA ([`STAGED_KINDS`]), not a match arm
 //! [`promote`] drains every kind registered in [`STAGED_KINDS`], and
 //! branches only on what promotion has to ASSIGN that kind
@@ -164,13 +181,19 @@
 //! only the staged divergences) remain the only commands that drain
 //! everything.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use canon_model::{Divergence, EvidenceRecord, ProjectId, RawRecord, RecordKind, RoleId};
+use canon_model::layout::{split_key, unescape};
+use canon_model::{
+    Divergence, EvidenceRecord, ProjectId, RawRecord, RecordKind, RoleId, ScenarioId,
+};
 use canon_store::fold::fold_latest_by_key;
-use canon_store::git_tier::GitTier;
-use canon_store::partition::{content_digest, expected_relative_path, resolve_partition};
+use canon_store::git_tier::{GitTier, RecordNames};
+use canon_store::partition::{
+    content_digest, expected_relative_path, resolve_name, resolve_partition,
+};
 use canon_store::tier::{RawWrite, StoreError, Tier, TierQuery};
 use chrono::{DateTime, Utc};
 
@@ -410,14 +433,9 @@ pub fn plan_promoted_evidence(
             ),
         )));
     };
-    let mut highest_seq: u64 = 0;
-    for raw in committed.read_history(RecordKind::Evidence)?.records {
-        if let Ok(existing) = serde_json::from_value::<EvidenceRecord>(raw.0) {
-            if partition_key(&existing).as_ref() == Some(&key) {
-                highest_seq = highest_seq.max(existing.run_seq.map_or(0, u64::from));
-            }
-        }
-    }
+    let mut index = EvidenceIndex::read(committed)?;
+    index.cover(&key, &staged)?;
+    let highest_seq = index.next_seq.get(&key).copied().unwrap_or(0);
     let staging_id = staging_candidate_id(&staged);
     let final_body = committed_body(RecordKind::Evidence, &staged, highest_seq + 1, &staging_id)?;
     let target =
@@ -841,17 +859,26 @@ fn promote_verbatim(
     let (staged, malformed) = staged_in_scope(staging, kind, scope)?;
     report.refused.extend(malformed);
 
-    // The committed corpus AS READ — every record here survived the
-    // layout check and `validate_body`, so its content-derived path IS
-    // its actual path and re-deriving one is not a second source of
-    // truth. This index is what replaces `Path::exists` for BOTH
-    // questions below: "did an earlier call already commit this exact
-    // body" and "is this natural key already claimed".
+    // The committed versions of the candidates' own keys AS READ — every
+    // record here survived the layout check and `validate_body`, so its
+    // content-derived path IS its actual path and re-deriving one is not a
+    // second source of truth. This index is what replaces `Path::exists` for
+    // BOTH questions below: "did an earlier call already commit this exact
+    // body" and "is this natural key already claimed". No record of another
+    // key can answer either, so no other is opened (module doc, #374).
+    let mut names: HashSet<String> = HashSet::with_capacity(staged.len());
+    for raw in &staged {
+        names.insert(resolve_name(kind, &raw.0).map_err(StoreError::Layout)?.key);
+    }
     let mut committed_by_path: HashMap<PathBuf, RawRecord> = HashMap::new();
     let mut committed_versions: Vec<(String, PathBuf, RawRecord)> = Vec::new();
     // History, not just the ledger: a retry of a promotion whose commit was since
     // archived must be recognised as already committed (0.23 D2).
-    for raw in committed.read_history(kind)?.records {
+    for raw in committed
+        .read_versions(kind, |key| names.contains(key))?
+        .into_owned()
+        .records
+    {
         let relative = expected_relative_path(kind, &raw.0).map_err(StoreError::Layout)?;
         let natural_key = resolve_partition(kind, &raw.0)
             .map_err(StoreError::Layout)?
@@ -1177,32 +1204,84 @@ fn promote_with_run_seq(
 /// `run_seq` per partition, and every committed attestation by the
 /// `staging_id` it was promoted under.
 ///
-/// `1 + max(run_seq)` per (role, surface), scanning only the committed
-/// tier's own already-landed records (parity.py `_next_run_seq`) —
-/// `next_seq` holds the HIGHEST run_seq assigned so far per key; each
-/// successful promotion bumps it by exactly one, so N candidates for the
-/// same key get N distinct sequential values without re-scanning disk per
-/// candidate. The recovery index reads the archive too: a committed
-/// attestation that a newer version archived is still "already committed"
-/// (0.23 D2).
+/// `1 + max(run_seq)` per (role, surface), over the committed records
+/// (parity.py `_next_run_seq`) — `next_seq` holds the HIGHEST run_seq
+/// assigned so far per key; each successful promotion bumps it by exactly
+/// one, so N candidates for the same key get N distinct sequential values
+/// without re-scanning disk per candidate. The recovery index reads the
+/// archive too: a committed attestation that a newer version archived is
+/// still "already committed" (0.23 D2).
+///
+/// The ledger is read whole; of the archive, the names are listed once and
+/// [`Self::cover`] opens what a candidate stands on (module doc, #374).
 #[derive(Debug)]
 struct EvidenceIndex {
     next_seq: HashMap<(RoleId, String), u64>,
     already_committed: HashMap<String, RecoveredCommit>,
+    archive: RecordNames,
+    /// The scenarios and tasks (`scenario_<id>`, `task_<id>`, as their name
+    /// keys spell them) whose archived records are indexed.
+    subjects: HashSet<String>,
+    /// The partitions whose highest `run_seq` `next_seq` is known to hold.
+    numbered: HashSet<(RoleId, String)>,
 }
 
 impl EvidenceIndex {
-    /// The SAME scan indexes every committed record by the `staging_id` it
-    /// was promoted under (module doc's recovery section), so the
-    /// per-candidate loop can recognize an attestation an interrupted
-    /// earlier call already committed instead of appending it a second
-    /// time. One pass, not two: the recovery index and the partition
-    /// maxima are both facts about the committed corpus.
     fn read(committed: &GitTier) -> Result<Self, StoreError> {
-        let committed_read = committed.read_history_shared(RecordKind::Evidence)?;
-        let mut next_seq: HashMap<(RoleId, String), u64> = HashMap::new();
-        let mut already_committed: HashMap<String, RecoveredCommit> = HashMap::new();
-        for raw in &committed_read.records {
+        let ledger = committed.read_shared(&TierQuery::kind(RecordKind::Evidence))?;
+        let mut index = Self {
+            next_seq: HashMap::new(),
+            already_committed: HashMap::new(),
+            archive: committed.archive_names(RecordKind::Evidence)?,
+            subjects: HashSet::new(),
+            numbered: HashSet::new(),
+        };
+        index.add(&ledger.records)?;
+        // A ledger record that does not read may be the one that holds a
+        // partition's highest number, so nothing is taken from the ledger's
+        // maxima then.
+        if ledger.violations.is_empty() {
+            index.numbered = index.next_seq.keys().cloned().collect();
+        }
+        Ok(index)
+    }
+
+    /// Read what of the archive the staged record `body`, of `partition`,
+    /// stands on: the versions of its own scenario or task, and, when the
+    /// ledger does not answer for the partition, every record that can be of
+    /// it.
+    fn cover(
+        &mut self,
+        partition: &(RoleId, String),
+        body: &serde_json::Value,
+    ) -> Result<(), StoreError> {
+        let key = resolve_name(RecordKind::Evidence, body)
+            .map_err(StoreError::Layout)?
+            .key;
+        let subject = split_key(&key).map_or(key.as_str(), |(_, subject)| subject);
+        if !self.subjects.contains(subject) {
+            let own = self
+                .archive
+                .read(|key| split_key(key).is_some_and(|(_, other)| other == subject))?;
+            self.add(&own.records)?;
+            self.subjects.insert(subject.to_string());
+        }
+        if !self.numbered.contains(partition) {
+            let surface = partition.1.as_str();
+            let near = self.archive.read(|key| may_be_of_surface(key, surface))?;
+            self.add(&near.records)?;
+            self.numbered.insert(partition.clone());
+        }
+        Ok(())
+    }
+
+    /// The SAME pass indexes each committed record's partition maximum and
+    /// the `staging_id` it was promoted under (module doc's recovery
+    /// section), so the per-candidate loop can recognize an attestation an
+    /// interrupted earlier call already committed instead of appending it a
+    /// second time. Adding a record twice changes nothing.
+    fn add(&mut self, records: &[Arc<RawRecord>]) -> Result<(), StoreError> {
+        for raw in records {
             let Ok(record) = <EvidenceRecord as serde::Deserialize>::deserialize(&raw.0) else {
                 continue;
             };
@@ -1212,7 +1291,7 @@ impl EvidenceIndex {
             let Some(seq) = raw.0.get("run_seq").and_then(serde_json::Value::as_u64) else {
                 continue;
             };
-            let slot = next_seq.entry(key).or_insert(0);
+            let slot = self.next_seq.entry(key).or_insert(0);
             *slot = (*slot).max(seq);
 
             let Some(staging_id) = raw
@@ -1227,7 +1306,8 @@ impl EvidenceIndex {
             // recovery existed): the earliest commit is the original, and
             // "earliest" is a total order over the data rather than an
             // artifact of directory-walk order.
-            if already_committed
+            if self
+                .already_committed
                 .get(staging_id)
                 .is_some_and(|existing| existing.run_seq <= seq)
             {
@@ -1235,7 +1315,7 @@ impl EvidenceIndex {
             }
             let target =
                 expected_relative_path(RecordKind::Evidence, &raw.0).map_err(StoreError::Layout)?;
-            already_committed.insert(
+            self.already_committed.insert(
                 staging_id.to_string(),
                 RecoveredCommit {
                     run_seq: seq,
@@ -1243,10 +1323,21 @@ impl EvidenceIndex {
                 },
             );
         }
-        Ok(Self {
-            next_seq,
-            already_committed,
-        })
+        Ok(())
+    }
+}
+
+/// Whether the evidence record named `key` can be of a `run_seq` partition of
+/// `surface`: a record of a scenario of that surface, or a task's record,
+/// whose body may name such a scenario and whose change is its surface when
+/// it names none.
+fn may_be_of_surface(key: &str, surface: &str) -> bool {
+    match split_key(key).and_then(|(_, subject)| split_key(subject)) {
+        Some(("task", _)) => true,
+        Some(("scenario", id)) => unescape(id)
+            .and_then(|id| ScenarioId::parse(id).ok())
+            .is_some_and(|id| id.surface_key() == surface),
+        _ => false,
     }
 }
 
@@ -1296,6 +1387,10 @@ fn promote_evidence_candidates(
             ));
             continue;
         };
+
+        let partition = (role, surface);
+        index.cover(&partition, &raw.0)?;
+        let (role, surface) = partition;
 
         // The identity this candidate would be (or already was) committed
         // under — computed from the STAGED body, the only artifact a retry
@@ -1497,7 +1592,9 @@ fn promote_divergences(
 
     // History, not just the ledger: an archived divergence still owns its
     // `run_seq`, and a retried promotion whose commit was archived since
-    // is still recovered rather than appended again (0.23 D2).
+    // is still recovered rather than appended again (0.23 D2). The whole
+    // history: the `(project_id, role, surface)` partition spans scenarios,
+    // and divergences are few (module doc).
     let committed_read = committed.read_history(RecordKind::Divergence)?;
     let mut next_seq: HashMap<(ProjectId, RoleId, String), u64> = HashMap::new();
     let mut already_committed: HashMap<String, RecoveredCommit> = HashMap::new();
@@ -1627,7 +1724,7 @@ pub fn promote_only(
 
 #[cfg(test)]
 mod tests {
-    use canon_model::{Actor, Envelope, EvidenceVerdict, ScenarioId, Sha};
+    use canon_model::{Actor, Envelope, EvidenceVerdict, Sha};
     use tempfile::TempDir;
 
     use super::*;
@@ -2921,6 +3018,33 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    #[test]
+    fn a_retried_divergence_promote_recognises_an_archived_commit() {
+        let dir = TempDir::new().unwrap();
+        let (staging, committed) = tiers(&dir);
+        let original = staged_divergence("app-a", "world.firstbuy-hotdeal.14", Some("reviewer"), 1);
+        staging.write(&original).unwrap();
+        let first = promote(&staging, &committed, false).unwrap();
+        staging
+            .write(&staged_divergence(
+                "app-a",
+                "world.firstbuy-hotdeal.14",
+                Some("reviewer"),
+                2,
+            ))
+            .unwrap();
+        promote(&staging, &committed, false).unwrap();
+        let held = committed.read(&TierQuery::kind(RecordKind::Divergence));
+        assert_eq!(held.unwrap().records.len(), 1, "the first is archived");
+
+        staging.write(&original).unwrap();
+        let retry = promote(&staging, &committed, false).unwrap();
+        assert!(retry.promoted.is_empty(), "{:?}", retry.promoted);
+        assert_eq!(retry.recovered[0].target, first.promoted[0].target);
+        let history = committed.read_history(RecordKind::Divergence).unwrap();
+        assert_eq!(history.records.len(), 2, "nothing was appended");
     }
 
     /// 0.23 D2: a retry whose original commit was since ARCHIVED (a newer

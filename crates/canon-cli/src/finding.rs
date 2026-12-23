@@ -876,7 +876,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         &ask,
         &args.actor_id,
         "FINDING_ARGUMENT_INVALID",
-        |cap| crate::round_cap::RoundState::read(&ledger_root, cap, promote),
+        |cap| crate::round_cap::RoundState::read(&ledger_root, &args.change_id, cap, promote),
     ) {
         Ok(Some(escalation)) => finding = finding.escalated(escalation),
         Ok(None) => {}
@@ -957,10 +957,12 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // The cap and the backward rule (0.61), after the repeat and the occupied seq; the rounds are read only under a cap.
     // Staged findings count, so a batch is judged in its order.
     let state = match cap {
-        Some(cap) => match crate::round_cap::RoundState::read(&ledger_root, cap, promote) {
-            Ok(state) => Some(state),
-            Err(refusal) => return refusal.emit("canon findings create", args.json),
-        },
+        Some(cap) => {
+            match crate::round_cap::RoundState::read(&ledger_root, &args.change_id, cap, promote) {
+                Ok(state) => Some(state),
+                Err(refusal) => return refusal.emit("canon findings create", args.json),
+            }
+        }
         None => None,
     };
     if let Err(refusal) = crate::round_cap::check(&ask, state.as_ref()) {
@@ -1905,7 +1907,7 @@ fn highest_seq(
 /// Whether a review in the ledger or the archive carries `review_id` in its
 /// body (0.30), and if so whether it is a plan review (0.61, a finding's
 /// stage): `None` when none carries it. The one place `--review` is checked.
-/// The archive is read because the next review of the same scenario (or
+/// The archive is read, when no ledger review carries the id, because the next review of the same scenario (or
 /// plan) by the same reviewer moves the earlier one there, and its id still
 /// names the review a finding came out of. Whether it is a plan review is the
 /// gate's judgement ([`canon_gate::review_round_cap::plan_review_ids`],
@@ -1919,20 +1921,34 @@ fn highest_seq(
 /// it); a store that cannot be read at all is the repository's read error.
 fn review_is_plan(ledger_root: &Path, review_id: ReviewId) -> Result<Option<bool>, CliError> {
     let wanted = review_id.to_string();
-    let history = GitTier::new(ledger_root)
-        .read_history(RecordKind::Review)
-        .map_err(|e| {
-            crate::round_cap::store_unreadable(
-                e,
-                "whether the finding belongs to the plan stage cannot be told, so nothing was written",
-            )
-        })?;
+    let unreadable = |e| {
+        crate::round_cap::store_unreadable(
+            e,
+            "whether the finding belongs to the plan stage cannot be told, so nothing was written",
+        )
+    };
+    let carries = |raw: &RawRecord| {
+        raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
+    };
+    let ledger = GitTier::new(ledger_root);
+    let mut history = ledger
+        .read_shared(&TierQuery::kind(RecordKind::Review))
+        .map_err(unreadable)?;
+    // One run writes one kind of review under its id, so the ledger's carriers answer alone. No name holds a review id:
+    // an id none of them carries is looked for in the whole archive.
+    if !history.records.iter().any(|raw| carries(raw)) {
+        let archived = ledger
+            .archive_names(RecordKind::Review)
+            .and_then(|names| names.read(|_| true))
+            .map_err(unreadable)?;
+        history.records.extend(archived.records);
+        history.violations.extend(archived.violations);
+    }
     let carrying: Vec<&RawRecord> = history
         .records
         .iter()
-        .filter(|raw| {
-            raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
-        })
+        .map(|raw| &**raw)
+        .filter(|raw| carries(raw))
         .collect();
     if carrying.is_empty() {
         return match history.violations.first() {

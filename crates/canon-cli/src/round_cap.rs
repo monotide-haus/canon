@@ -24,9 +24,10 @@ use canon_gate::review_round_cap::{
     highest_round, plan_review_ids, violation_change, CapUnreadable, Limit,
 };
 use canon_gate::{FailureClass, GateContext, ReviewCap, Violation};
+use canon_model::layout::{name, split_key, Component};
 use canon_model::{ChangeId, Escalation, Finding, FindingStage, RecordKind, Review, ReviewId};
-use canon_store::git_tier::GitTier;
-use canon_store::tier::{Tier, TierQuery};
+use canon_store::git_tier::{GitTier, SharedRead};
+use canon_store::tier::TierQuery;
 
 use crate::cli_error::CliError;
 
@@ -179,14 +180,64 @@ pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str)
     }
 }
 
-/// What a change's rounds stand on: every review the ledger and the archive hold, and the findings the staging area and
-/// the ledger hold (the set `canon findings create` reads for the next free seq), staged ones included. A staged finding
-/// that does not read is left out only when the write promotes right after it (`promote_follows`): it is not history, the
-/// gate's promote never commits it, and where that promote refuses the staged set the write stops on its established
-/// refusal (`FINDING_INCOMPLETE`, reason `PROMOTION_INVALID`). When no promote follows (`write.promote: manual`,
-/// `--no-promote`, a plan review), nothing else would judge it before the rounds are, so it is refused like a committed one.
-/// Under a cap with a start time the finding versions a close superseded are read too: a round's time is that of its first
-/// record.
+/// Why a round state that is not whole refuses the write.
+const CONSEQUENCE: &str =
+    "the review rounds of a change are never judged on part of its history, so nothing was written";
+
+fn corrupt(subject: &str, detail: &str) -> CliError {
+    record_corrupt(&format!("{subject}: {detail}; {CONSEQUENCE}"))
+}
+
+/// The reviews of `read`; one that does not read refuses the write.
+fn reviews_of(read: SharedRead) -> Result<Vec<Review>, CliError> {
+    if let Some(violation) = read.violations.first() {
+        return Err(corrupt(&violation.subject, &violation.detail));
+    }
+    read.records
+        .iter()
+        .map(|raw| {
+            <Review as serde::Deserialize>::deserialize(&raw.0).map_err(|e| {
+                corrupt(
+                    "a review record",
+                    &format!("does not read as a review: {e}"),
+                )
+            })
+        })
+        .collect()
+}
+
+/// Add the findings of `read` to `findings`. One that does not read refuses the write when `judged`, and is left out otherwise.
+fn findings_into(
+    findings: &mut Vec<Finding>,
+    read: SharedRead,
+    judged: bool,
+) -> Result<(), CliError> {
+    if let (true, Some(violation)) = (judged, read.violations.first()) {
+        return Err(corrupt(&violation.subject, &violation.detail));
+    }
+    for raw in &read.records {
+        match Finding::from_body(&raw.0) {
+            Ok(finding) => findings.push(finding),
+            Err(violation) if judged => return Err(corrupt(&violation.subject, &violation.detail)),
+            Err(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// What a change's rounds stand on: every review the ledger holds, the change's reviews the archive holds (its plan reviews,
+/// named `change_<id>`), and the findings the staging area and the ledger hold (the set `canon findings create` reads for the
+/// next free seq), staged ones included. A staged finding that does not read is left out only when the write promotes right
+/// after it (`promote_follows`): it is not history, the gate's promote never commits it, and where that promote refuses the
+/// staged set the write stops on its established refusal (`FINDING_INCOMPLETE`, reason `PROMOTION_INVALID`). When no promote
+/// follows (`write.promote: manual`, `--no-promote`, a plan review), nothing else would judge it before the rounds are, so it
+/// is refused like a committed one. Under a cap with a start time the change's finding versions a close superseded are read
+/// too: a round's time is that of its first record.
+///
+/// No other record of the archive can count, so none is opened (#374): a round is counted from a plan review or a finding of
+/// the change ([`highest_round`]), and a scenario review is neither. The one reach outside the change is the stage of a finding
+/// that stores none (written before 0.61): it is `plan` when the review it names is any plan review, so where that review is
+/// among neither the ledger's reviews nor the change's archived ones, the whole archive of reviews is read.
 #[derive(Debug)]
 pub struct RoundState {
     reviews: Vec<Review>,
@@ -195,69 +246,74 @@ pub struct RoundState {
 }
 
 impl RoundState {
-    /// Read the state under `ledger_root`. The rounds are never judged on part of the history: a record the read reports
-    /// as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read (a
+    /// Read the state of `change` under `ledger_root`. The rounds are never judged on part of the history: a record the read
+    /// reports as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read (a
     /// symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
     /// I/O) is the read error of the repository. A staged finding that does not read is skipped when `promote_follows`
     /// (type doc).
     pub fn read(
         ledger_root: &Path,
+        change: &ChangeId,
         cap: ReviewCap,
         promote_follows: bool,
     ) -> Result<Self, CliError> {
-        const CONSEQUENCE: &str =
-            "the review rounds of a change are never judged on part of its history, so nothing was written";
-        let corrupt = |subject: &str, detail: &str| {
-            record_corrupt(&format!("{subject}: {detail}; {CONSEQUENCE}"))
-        };
         let unreadable =
             |error: canon_store::tier::StoreError| store_unreadable(error, CONSEQUENCE);
-        let read = GitTier::new(ledger_root)
-            .read_history(RecordKind::Review)
+        let ledger = GitTier::new(ledger_root);
+        // The archive's records named for this change: `<project>_change_<id>` of a review, `<id>_<round>_<seq>` of a finding.
+        let review_of_change = name(
+            &[Component::Tag("change"), Component::Id(change.to_string())],
+            "",
+        )
+        .key;
+        let finding_of_change = name(&[Component::Id(change.to_string())], "").key;
+
+        let read = ledger
+            .read_shared(&TierQuery::kind(RecordKind::Review))
             .map_err(unreadable)?;
-        if let Some(violation) = read.violations.first() {
-            return Err(corrupt(&violation.subject, &violation.detail));
-        }
-        let mut reviews = Vec::with_capacity(read.records.len());
-        for raw in read.records {
-            match serde_json::from_value::<Review>(raw.0) {
-                Ok(review) => reviews.push(review),
-                Err(e) => {
-                    return Err(corrupt(
-                        "a review record",
-                        &format!("does not read as a review: {e}"),
-                    ))
-                }
-            }
-        }
+        let mut reviews = reviews_of(read)?;
+        let archived_reviews = ledger
+            .archive_names(RecordKind::Review)
+            .map_err(unreadable)?;
+        let read = archived_reviews
+            .read(|key| split_key(key).is_some_and(|(_, rest)| rest == review_of_change))
+            .map_err(unreadable)?;
+        reviews.extend(reviews_of(read)?);
+
         let mut findings = Vec::new();
         let staging = crate::gate::evidence_staging_dir(ledger_root);
-        let superseded = cap
-            .since
-            .and_then(|_| canon_store::archive::archive_root_of(ledger_root));
         for (root, judged) in [
             (staging, !promote_follows),
             (ledger_root.to_path_buf(), true),
-        ]
-        .into_iter()
-        .chain(superseded.map(|root| (root, true)))
-        {
+        ] {
             let read = GitTier::new(root)
-                .read(&TierQuery::kind(RecordKind::Finding))
+                .read_shared(&TierQuery::kind(RecordKind::Finding))
                 .map_err(unreadable)?;
-            if let (true, Some(violation)) = (judged, read.violations.first()) {
-                return Err(corrupt(&violation.subject, &violation.detail));
-            }
-            for raw in read.records {
-                match Finding::from_body(&raw.0) {
-                    Ok(finding) => findings.push(finding),
-                    Err(violation) if judged => {
-                        return Err(corrupt(&violation.subject, &violation.detail))
-                    }
-                    Err(_) => {}
-                }
-            }
+            findings_into(&mut findings, read, judged)?;
         }
+        if cap.since.is_some() {
+            let read = ledger
+                .archive_names(RecordKind::Finding)
+                .map_err(unreadable)?
+                .read(|key| split_key(key).is_some_and(|(id, _)| id == finding_of_change))
+                .map_err(unreadable)?;
+            findings_into(&mut findings, read, true)?;
+        }
+
+        let named_elsewhere = findings.iter().any(|finding| {
+            &finding.change_id == change
+                && finding.stage.is_none()
+                && finding.review_id.is_some_and(|named| {
+                    !reviews.iter().any(|review| review.review_id == Some(named))
+                })
+        });
+        if named_elsewhere {
+            let read = archived_reviews
+                .read(|key| split_key(key).is_none_or(|(_, rest)| rest != review_of_change))
+                .map_err(unreadable)?;
+            reviews.extend(reviews_of(read)?);
+        }
+
         let plan_ids = plan_review_ids(&reviews);
         Ok(Self {
             reviews,

@@ -304,6 +304,8 @@ pub struct Derived {
     pub(crate) verdicts: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     pub(crate) validations: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     archive: OnceLock<Archive>,
+    /// The archived evidence files by name, for a rule that asks about one scenario ([`crate::history::archived_evidence_naming`]).
+    archived_evidence_names: OnceLock<Option<canon_store::git_tier::RecordNames>>,
     archived_reviews: OnceLock<crate::history::Archived<canon_model::Review>>,
     archived_findings: OnceLock<crate::history::Archived<canon_model::Finding>>,
     /// What [`GateContext::judge_brief_review`] said of each blocker closed `fixed` it was asked about, by the finding's
@@ -468,6 +470,19 @@ impl GateContext {
 
     pub(crate) fn archive(&self) -> &Archive {
         self.derived.archive.get_or_init(|| Archive::build(self))
+    }
+
+    /// [`Self::archive`] when a rule has read it already.
+    pub(crate) fn built_archive(&self) -> Option<&Archive> {
+        self.derived.archive.get()
+    }
+
+    /// The names of the archived evidence files, listed once; `None` without an archive or one that cannot be listed.
+    pub(crate) fn archived_evidence_names(&self) -> Option<&canon_store::git_tier::RecordNames> {
+        self.derived
+            .archived_evidence_names
+            .get_or_init(|| crate::history::list_archived_evidence(self))
+            .as_ref()
     }
 
     /// The read problems [`GateContext::load`] leaves unread: the archive's records and the namespaced overlays. The archive

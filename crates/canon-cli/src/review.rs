@@ -1024,7 +1024,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         &ask,
         &args.actor_id,
         "REVIEW_ARGUMENT_INVALID",
-        |cap| crate::round_cap::RoundState::read(&gate_ctx.ledger_root, cap, false),
+        |cap| {
+            crate::round_cap::RoundState::read(&gate_ctx.ledger_root, &checked.change, cap, false)
+        },
     ) {
         Ok(escalation) => escalation,
         Err(error) => return error.emit(COMMAND, args.json),
@@ -1116,10 +1118,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     // stage is the plan reviews and the plan-stage findings together.
     let state = match cap {
         // No finding promote follows a plan review, so a staged finding that does not read refuses it.
-        Some(cap) => match crate::round_cap::RoundState::read(ledger_root, cap, false) {
-            Ok(state) => Some(state),
-            Err(error) => return error.emit(COMMAND, args.json),
-        },
+        Some(cap) => {
+            match crate::round_cap::RoundState::read(ledger_root, ask.change, cap, false) {
+                Ok(state) => Some(state),
+                Err(error) => return error.emit(COMMAND, args.json),
+            }
+        }
         None => None,
     };
     // The backward rule compares the digests as recorded. A review at this round that still stands for the brief holds it
