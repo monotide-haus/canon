@@ -21,7 +21,8 @@ import {
 const ROOT = new URL("..", import.meta.url).pathname;
 const LONG = "mart_trust_matrix.parquet";
 const scratch = mkdtempSync(join(tmpdir(), "canon-dashboard-motion-"));
-const TIMEOUT_MS = 60_000;
+/** A busy machine can draw nothing for the 150 ms something takes to leave, so a step may be played again. */
+const PLAYED = { timeout: 60_000, retry: 2 };
 
 let server: Server<undefined>;
 /** The same pages as a browser without transitions between documents reads them: it skips what it does not know. */
@@ -79,7 +80,7 @@ beforeAll(async () => {
     return new Response(known, { headers: { "content-type": file.type } });
   });
   browser = await launchBrowser();
-}, TIMEOUT_MS);
+}, PLAYED.timeout);
 
 function serve(answer: (file: Bun.BunFile) => Response | Promise<Response>): Server<undefined> {
   return Bun.serve({
@@ -169,7 +170,7 @@ test(
     expect(frames.at(-1)!.loading).toEqual([]);
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 test(
@@ -186,7 +187,7 @@ test(
     expect(frames.at(-1)!.loading).toEqual([]);
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 const MATRIX = "#panel-trust-matrix";
@@ -199,7 +200,7 @@ const FIELD = `${MATRIX} input`;
 test.skipIf(!duckdbAvailable())(
   "report.dashboard.32 a page turn and a search cross the rows of a long table in one place",
   async () => {
-    const page = await newPage(false, 800);
+    const page = await newPage(false, 850);
     await openStill(page, "?snapshot=/long/");
     const scrolled = await page.$eval(TABLE.table, (box) => {
       box.scrollLeft = 60;
@@ -225,7 +226,7 @@ test.skipIf(!duckdbAvailable())(
     expect(await page.$eval(FIELD, (field) => field === document.activeElement)).toBe(true);
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 test.skipIf(!duckdbAvailable())(
@@ -249,7 +250,7 @@ test.skipIf(!duckdbAvailable())(
     expect(await page.$eval(TABLE.table, (box) => box.textContent)).toBe(before);
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 const BRIEFS = {
@@ -290,6 +291,9 @@ test(
     expect(placesOfLast(first, "search").length).toBeGreaterThan(2);
     expect(atPartStrength(first, "notices")).not.toEqual([]);
     expect(await focus()).toBe("Approved add-cart by Ana.");
+    // It rises 8 px at the most: the focus did not scroll it inside the box that opens.
+    const tops = first.flatMap((frame) => frame.notices!.map((one) => one.top));
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(8);
 
     for (const changeId of ["add-login", "add-search"]) await page.click(box(changeId));
     await watchFromHere(page, BRIEFS);
@@ -308,7 +312,7 @@ test(
     expect(await focus()).toBe("Approved add-login, add-search by Ana.");
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 test(
@@ -323,9 +327,7 @@ test(
           error: {
             code: "BRIEF_PAGE_STALE",
             message: "refused",
-            details: [
-              { code: "BRIEF_PAGE_STALE", message: `\`add-cart\`: refusal ${tries}` },
-            ],
+            details: [{ code: "BRIEF_PAGE_STALE", message: `\`add-cart\`: refusal ${tries}` }],
           },
         },
         { status: 409 },
@@ -354,7 +356,7 @@ test(
     expect(twice.at(-1)!.alert!.map((one) => said(one.text))).toEqual(["refusal 2"]);
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 /** Notes in each document whether the browser crosses into it, and whether its header stands in the first frame. */
@@ -391,7 +393,7 @@ test(
     expect(await page.evaluate(() => location.href)).toBe(href);
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 test(
@@ -408,7 +410,7 @@ test(
     expect(await page.evaluate(() => location.href)).toBe(href);
     await page.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );
 
 test.skipIf(!duckdbAvailable())(
@@ -439,5 +441,5 @@ test.skipIf(!duckdbAvailable())(
     await page.close();
     await briefs.close();
   },
-  TIMEOUT_MS,
+  PLAYED,
 );

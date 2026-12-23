@@ -52,8 +52,26 @@ interface ApprovalsData {
   approvals: ApprovalEntry[];
 }
 
+/** The room between an answer and the edge of the window. */
+const EDGE_PX = 24;
+
 /** Why the last request approved nothing. */
 type Problem = { refusal: ApproveFailure } | { reason: string };
+
+/** Moves the focus to an answer that is still opening its room. The page goes to it, and not the box that opens: the
+ * browser would scroll the words inside that one, and they would jump as it grows. */
+function focusInView(answer: HTMLElement | null): void {
+  if (!answer) return;
+  answer.focus({ preventScroll: true });
+  const { top, bottom } = answer.getBoundingClientRect();
+  const past = top < 0 ? top : Math.max(0, bottom - window.innerHeight);
+  if (past === 0) return;
+  const isReduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollBy({
+    top: past + Math.sign(past) * EDGE_PX,
+    behavior: isReduced ? "instant" : "smooth",
+  });
+}
 
 export function BriefsPage({ data }: { data: BriefsData }) {
   const [approved, setApproved] = useState<ReadonlySet<string>>(new Set());
@@ -80,7 +98,7 @@ export function BriefsPage({ data }: { data: BriefsData }) {
     heldFocus.current = false;
     const active = document.activeElement;
     if (!active || active === document.body || active.matches(":disabled, [inert] *"))
-      (isProblemShown ? message : notice).current?.focus();
+      focusInView((isProblemShown ? message : notice).current);
   }, [isBusy, isProblemShown]);
 
   const { briefs } = data;

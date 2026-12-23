@@ -25,15 +25,18 @@ function ErrorBox({ children }: { children: ReactNode }) {
  */
 export function Arrivals({
   count,
+  kind = "rise",
   children,
 }: {
   count: number;
+  /** `fade` around a part that rises by itself, such as `Alert`. */
+  kind?: "rise" | "fade";
   children: (index: number) => { isVisible: boolean; content: ReactNode };
 }) {
   return Array.from({ length: count + 1 }, (_, index) => {
     const one = index < count ? children(index) : null;
     return (
-      <Presence key={index} isVisible={one?.isVisible ?? false}>
+      <Presence key={index} kind={kind} isVisible={one?.isVisible ?? false}>
         {one?.content}
       </Presence>
     );
@@ -167,7 +170,7 @@ export function ApproveForm({
         </div>
       </div>
       {/* What comes here is an alert and announces itself. */}
-      <Arrivals count={messages.length}>
+      <Arrivals count={messages.length} kind="fade">
         {(index) => {
           const isLast = index === messages.length - 1;
           return {
