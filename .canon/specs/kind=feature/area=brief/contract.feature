@@ -445,3 +445,23 @@ Feature: brief contract
     Given a reviewed brief and its digest
     When Materials is added and canon briefs approve --delegated --digest is given that digest
     Then the brief is approved
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:happy
+  @flow:canon-0-62-2-review-leftovers.F5
+  @brief.contract.47
+  Scenario: A replace ref or a graft added or removed searches the history again
+    Given a clone that keeps the list of old brief texts
+    When a replace ref or a graft is added or removed and canon status runs
+    Then the history is searched again and the answer is the one of a fresh search
+
+  # canon: {"schema":1,"at":"2026-12-23T15:37:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-2-review-leftovers.F5
+  @brief.contract.48
+  Scenario: With replace refs and grafts unchanged no search runs
+    Given a clone that keeps the list of old brief texts and whose replace refs and grafts did not change
+    When canon status runs again
+    Then no search of the history runs and the refs are read once
