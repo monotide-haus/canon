@@ -554,17 +554,14 @@ fn ledger_unread_05_a_damaged_archive_fails_gate_and_prune_and_status_says_nothi
     );
 
     // An archived record that cannot be opened at all is the gate check's to report too.
-    #[cfg(unix)]
-    {
-        let record = &archived(r)[1];
-        std::fs::remove_file(record).unwrap();
-        std::os::unix::fs::symlink(r.join("canon.yaml"), record).unwrap();
-        let status = canon(r, &["status"]);
-        let text = String::from_utf8_lossy(&status.stdout);
-        assert!(status.status.success(), "{text}");
-        assert!(!text.contains("LEDGER_"), "{text}");
-        assert!(!canon(r, &["gate", "check"]).status.success());
-    }
+    let record = &archived(r)[1];
+    std::fs::remove_file(record).unwrap();
+    std::os::unix::fs::symlink(r.join("canon.yaml"), record).unwrap();
+    let status = canon(r, &["status"]);
+    let text = String::from_utf8_lossy(&status.stdout);
+    assert!(status.status.success(), "{text}");
+    assert!(!text.contains("LEDGER_"), "{text}");
+    assert!(!canon(r, &["gate", "check"]).status.success());
 
     // A damaged current record is still warned of.
     let current: Vec<PathBuf> = std::fs::read_dir(r.join(".canon/ledger/kind=evidence"))
