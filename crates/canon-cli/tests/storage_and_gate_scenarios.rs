@@ -904,6 +904,47 @@ fn tier_storage_16_purge_previews_the_removal_set_then_deletes_exactly_that_set_
     );
 }
 
+/// Previews that run at once leave nothing beside `progress.db`. Two connections of one command that close at the same
+/// moment each see the other, and then neither removes `-wal` and `-shm` (#257).
+#[test]
+fn tier_storage_16_previews_run_in_parallel_leave_no_file_beside_the_database() {
+    const THREADS: usize = 8;
+    const PREVIEWS: usize = 100;
+    let preview_and_look = || {
+        let fixture = purge_fixture();
+        let sidecars = ["-wal", "-shm"].map(|suffix| {
+            fixture
+                .root
+                .path()
+                .join(format!(".canon/progress.db{suffix}"))
+        });
+        (0..PREVIEWS)
+            .filter(|_| {
+                let preview =
+                    fixture.run_canon(&["purge", "--kind", "run", "--before", "2026-06-01"]);
+                assert_eq!(preview.status.code(), Some(0), "{}", out_text(&preview));
+                // Removing what is there lets the next preview start from a clean directory.
+                sidecars
+                    .each_ref()
+                    .map(|file| std::fs::remove_file(file).is_ok())
+                    .contains(&true)
+            })
+            .count()
+    };
+    let left: usize = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..THREADS)
+            .map(|_| scope.spawn(preview_and_look))
+            .collect();
+        threads.into_iter().map(|t| t.join().unwrap()).sum()
+    });
+    assert_eq!(
+        left,
+        0,
+        "of {} previews, this many left a file",
+        THREADS * PREVIEWS
+    );
+}
+
 #[test]
 fn tier_storage_17_purge_refuses_a_stale_digest_a_kind_outside_its_two_and_a_missing_cutoff_and_deletes_nothing(
 ) {
