@@ -287,17 +287,19 @@ test(
   async () => {
     const page = await open(DOCS);
     await addDisclosure(page);
-    for (const [selector, ways] of [
-      ["#added", ["down", "up"]],
-      [".sidebar-content details", ["up", "down"]],
+    for (const [selector, below, ways] of [
+      ["#added", "#added + *", ["down", "up"]],
+      [".sidebar-content details", ".sidebar-content li:has(> details) + li", ["up", "down"]],
     ] as const)
       for (const way of ways) {
-        const watched = { part: selector, below: `${selector} + *` };
+        const watched = { part: selector, below };
         const frames = await framesOf(page, watched, () => page.click(`${selector} > summary`));
         const all = frames.map((frame) => frame.part![0]!.height);
         expect(new Set(all).size).toBeGreaterThan(2);
         expect(stepsBack(all, way)).toEqual([]);
-        expect(stepsBack(placesOfLast(frames, "below"), way)).toEqual([]);
+        const places = placesOfLast(frames, "below");
+        expect(places.length).toBeGreaterThan(2);
+        expect(stepsBack(places, way)).toEqual([]);
       }
     await page.close();
   },
