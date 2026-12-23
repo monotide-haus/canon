@@ -62,6 +62,10 @@ const TRACE_OPERAND: &str = concat!(
     "*$"
 );
 
+/// `--pull-request`: `<owner>/<name>#<number>`, a URL, or a bare number; the parser checks a URL further.
+const PULL_REQUEST: &str =
+    r"^(([^/#\p{White_Space}]+/[^/#\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\p{White_Space}]+)$";
+
 const NOT_CHANGE_KINDS: &[&str] = &[
     "scenario",
     "scenario_state",
@@ -206,6 +210,9 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["remote login", "remote logout", "remote exchange", "remote enable", "remote archive"], "url"), Domain::matching(SERVER_URL))
             .inside(&["https://canon.example.com", "http://127.0.0.1:8080/", " https://c "])
             .outside(&["canon.example.com", "https://", "https:///x", "ftp://c", ""]),
+        DomainRow::new(Scope::Arguments(&["gate check", "changes list"], "pull-request"), Domain::matching(PULL_REQUEST))
+            .inside(&["57", "acme/widget#57", "https://github.com/acme/widget/pull/57"])
+            .outside(&["", "0", "widget#57", "acme/widget", "acme/widget#0"]),
         DomainRow::new(Scope::Arguments(&["init"], "language"), Domain::matching(LANGUAGE)).inside(&["ko", "en-US", " zh-Hant ", "KO"]).outside(&["", "e", "eng1", "en-", "en--us", "한국어", "en-abcdefghi"]),
         DomainRow::new(Scope::Arguments(&["regime-show"], "role-segment"), Domain::matching(REGIME_SEGMENT)).inside(&["reviewer", " a b ", "/x/"]).outside(&["", "  ", "/", " / "]),
         DomainRow::new(Scope::Arguments(&["regime-show"], "repo-name"), Domain::matching(REGIME_SEGMENT)).inside(&["my-repo", "A B"]).outside(&["", "  ", "//"]),
