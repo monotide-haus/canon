@@ -276,6 +276,10 @@ pub struct BriefRead {
     /// The frontmatter's `touches`; `None` when the brief had no such key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub touches: Option<Vec<TouchEntry>>,
+    /// The pinned design citations read, `path@commit#anchor` sorted: present on an approval and an approving plan
+    /// review of a brief a `pin` was on for (`briefs.require_refs.design.pin`). Outside the contract.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pins: Option<Vec<String>>,
 }
 
 /// The `imports` frontmatter key.

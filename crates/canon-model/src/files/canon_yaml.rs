@@ -348,6 +348,15 @@ pub struct DesignRefs {
     #[schemars(length(min = 1))]
     pub paths: Vec<String>,
     pub anchor: Option<bool>,
+    /// Makes every citation of these files carry a commit of the remote default branch, `path@commit#anchor` (0.62).
+    pub pin: Option<DesignPin>,
+}
+
+/// `briefs.require_refs.design.pin`.
+#[derive(Debug, JsonSchema)]
+pub enum DesignPin {
+    #[serde(rename = "default-branch")]
+    DefaultBranch,
 }
 
 /// `briefs.require_refs.modules`.

@@ -740,6 +740,7 @@ pub fn read_of(text: &str, required: &[String]) -> BriefRead {
         contract: contract(text, required),
         required: required.to_vec(),
         touches: touches_of(&parse(text)),
+        pins: None,
     }
 }
 

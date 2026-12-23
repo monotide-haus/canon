@@ -20,7 +20,9 @@
 //!   rule: `canon migrate` rewrites it, and its waiver comments are not read; once the repo sets
 //!   `briefs.require_refs` (0.56, [`crate::brief_refs`]), a feature brief that does not cite a design
 //!   anchor (`brief.design-ref`), a module of the map (`brief.module-place`) or its imported code
-//!   (`brief.imports`): whole-brief findings, an advisory instead on an approved, unedited brief.
+//!   (`brief.imports`): whole-brief findings, an advisory instead on an approved, unedited brief. With a design `pin`
+//!   (0.62) an approved brief whose pinned citations differ from the approved ones draws the advisory
+//!   `brief.pins-changed`, which no waiver hides.
 //! - **Blockers of a draft (0.62)**: a brief that is neither approved nor shipped cites no code
 //!   (`prose.code-citation`: file names, paths, dotted and snake-case names, names with parentheses, and camel-case
 //!   names in code; canon's own names and those the one `User names:` line lists pass) and keeps every `##` heading
@@ -148,7 +150,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 38] = [
+pub const RULES: [(&str, Severity); 39] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -171,6 +173,7 @@ pub const RULES: [(&str, Severity); 38] = [
     ("brief.stray-heading", Severity::Blocker),
     ("brief.unattributed", Severity::Blocker),
     ("brief.legacy", Severity::Advisory),
+    (crate::brief_refs::PINS_CHANGED_RULE, Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
     ("prose.connective", Severity::Advisory),
     ("prose.contrast", Severity::Advisory),
@@ -279,6 +282,8 @@ pub struct Evaluation {
     /// Whether the brief reads as approved (a digest that matches, or a
     /// pre-0.19 line with none).
     pub approved: bool,
+    /// The pinned design citations read, sorted: `Some` when a design `pin` is on for the brief (0.62).
+    pub pins: Option<Vec<String>>,
 }
 
 impl Evaluation {
@@ -741,20 +746,7 @@ impl Out {
 
     /// A finding of [`crate::brief_refs`]: a blocker, or an advisory for a citation of an approved brief that no longer holds.
     fn push_ref(&mut self, found: RefFinding) {
-        let severity = if found.advisory {
-            Severity::Advisory
-        } else {
-            severity_of(found.rule).expect("every emitted rule is in RULES")
-        };
-        self.findings.push(Finding {
-            rule: found.rule.to_string(),
-            severity,
-            section: None,
-            line: found.line,
-            excerpt: found.excerpt,
-            hint: found.hint,
-            matched: found.matched,
-        });
+        self.findings.push(finding_of(found));
     }
 
     fn push_hit(&mut self, hit: Hit, section: Option<&str>, line: usize, excerpt: String) {
@@ -762,6 +754,23 @@ impl Out {
         if let Some(finding) = self.findings.last_mut() {
             finding.matched = Some(hit.matched);
         }
+    }
+}
+
+fn finding_of(found: RefFinding) -> Finding {
+    let severity = if found.advisory {
+        Severity::Advisory
+    } else {
+        severity_of(found.rule).expect("every emitted rule is in RULES")
+    };
+    Finding {
+        rule: found.rule.to_string(),
+        severity,
+        section: None,
+        line: found.line,
+        excerpt: found.excerpt,
+        hint: found.hint,
+        matched: found.matched,
     }
 }
 
@@ -820,6 +829,7 @@ pub fn evaluate_with_approval(
             open_questions: 0,
             approval,
             approved,
+            pins: None,
         };
     }
     let secs = sections(&brief);
@@ -843,6 +853,7 @@ pub fn evaluate_with_approval(
             open_questions: 0,
             approval,
             approved,
+            pins: None,
         };
     }
 
@@ -881,11 +892,16 @@ pub fn evaluate_with_approval(
         prose(&mut out, section, shipped, scope);
     }
     lengths(&mut out, &judged, resolved);
+    let mut pins = None;
+    let mut pins_changed = None;
     if kind == ChangeKind::Feature {
         if let Some(refs) = refs {
-            for found in refs.check(text, &brief) {
+            let checked = refs.check(text, &brief);
+            for found in checked.findings {
                 out.push_ref(found);
             }
+            pins = checked.pins;
+            pins_changed = checked.changed;
         }
     }
     let required = refs.map_or_default(Refs::required_sections);
@@ -921,6 +937,11 @@ pub fn evaluate_with_approval(
     if !draft {
         findings.retain(|f| !is_draft_rule(&f.rule));
     }
+    // Added after the waivers: none hides it.
+    if let Some(changed) = pins_changed {
+        findings.push(finding_of(changed));
+        findings.sort_by_key(|f| f.line);
+    }
     Evaluation {
         findings,
         waivers,
@@ -930,7 +951,26 @@ pub fn evaluate_with_approval(
         open_questions,
         approval,
         approved,
+        pins,
     }
+}
+
+/// The citations of pinned files in `text` that fail and no waiver clears, judged as on a brief not yet approved, a
+/// citation that names no commit included: what keeps a new approval of an approved brief from being recorded.
+pub(crate) fn failing_pins(repo: &Path, path: &Path, text: &str) -> Result<Vec<Finding>, CliError> {
+    let Some(refs) = Refs::load(repo, path, false)? else {
+        return Ok(Vec::new());
+    };
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let brief = canon_ingest::brief::parse(&text);
+    let found = refs
+        .check(&text, &brief)
+        .findings
+        .into_iter()
+        .filter(|f| f.failed_pin)
+        .map(finding_of)
+        .collect();
+    Ok(apply_waivers(found, brief.frontmatter.as_ref(), false).0)
 }
 
 /// Whether `text` is a chore brief ([`canon_ingest::brief::is_chore`]).
@@ -3306,7 +3346,8 @@ pub fn check_text(
     };
     let approval = crate::brief::approval_in(repo, states, &change, text);
     let approved_head = crate::change_state::approved_head(states, &change);
-    let refs = Refs::load(repo, path, approval.approved())?;
+    let refs = Refs::load(repo, path, approval.approved())?
+        .map(|refs| refs.with_approval(approved_head.as_ref()));
     let mut evaluation = evaluate_with_approval(
         text,
         &resolved,
@@ -3486,7 +3527,9 @@ pub fn status_report(
     } else {
         None
     };
-    let refs = refs_soft(repo, &path, approval.approved());
+    let refs = refs_soft(repo, &path, approval.approved()).map(|refs| {
+        refs.with_approval(crate::change_state::approved_head(&ctx.change_states, change).as_ref())
+    });
     let mut evaluation = evaluate_with_approval(
         &text,
         &language,

@@ -1046,7 +1046,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         },
     )
     .with_review_id(ReviewId::new());
-    review.brief_read = Some(read);
+    // An approving review records the pinned citations it read, beside the touches.
+    let pins = checked
+        .evaluation
+        .pins
+        .filter(|_| args.verdict == canon_model::PlanVerdict::Approve);
+    review.brief_read = Some(canon_model::files::brief::BriefRead { pins, ..read });
     review.reviewer_provider.clone_from(&args.reviewer_provider);
     review.reviewer_model.clone_from(&args.reviewer_model);
     review.reviewer_harness.clone_from(&args.reviewer_harness);
