@@ -1011,20 +1011,22 @@ pub fn attested_briefs<'a>(
                 .cloned()
                 .collect();
             if counted.is_empty() {
-                let first_adopted = std::cell::OnceCell::new();
                 let evidenced = || {
                     scenario.is_some_and(|(project, id)| {
-                        canon_gate::history::evidence_history(ctx)
-                            .iter()
-                            .chain(&ctx.audits)
-                            .any(|r| {
+                        // The adoption first: a subject that never adopted a change has nothing a record could be older
+                        // than, and the archived evidence is not opened for it (#374).
+                        first_adopted_at(ctx, subject).is_some_and(|first| {
+                            let attested_before = |r: &canon_model::EvidenceRecord| {
                                 r.brief_override.is_none()
                                     && r.project_id.as_ref() == Some(project)
                                     && r.scenario_id.as_ref() == Some(id)
-                                    && first_adopted
-                                        .get_or_init(|| first_adopted_at(ctx, subject))
-                                        .is_some_and(|first| r.envelope.at < first)
-                            })
+                                    && r.envelope.at < first
+                            };
+                            ctx.evidence.iter().chain(&ctx.audits).any(attested_before)
+                                || canon_gate::history::archived_evidence_naming(ctx, id)
+                                    .iter()
+                                    .any(attested_before)
+                        })
                     })
                 };
                 let governing = governing(repo, ctx, flow_changes, subject, &changes);

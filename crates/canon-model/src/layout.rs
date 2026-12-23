@@ -190,6 +190,11 @@ pub fn split_stem(stem: &str) -> Option<(&str, &str)> {
     .then_some((key, digest))
 }
 
+/// Split a name key after its first component: no escaped component holds a `_` (R6), so the first `_` ends it.
+pub fn split_key(key: &str) -> Option<(&str, &str)> {
+    key.split_once('_')
+}
+
 fn malformed(subject: &str, detail: impl Into<String>) -> EvidenceViolation {
     EvidenceViolation::new(FailureClass::Malformed, subject, detail)
 }

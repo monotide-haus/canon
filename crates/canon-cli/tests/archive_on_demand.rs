@@ -1,8 +1,9 @@
-//! Which commands open the archive (#374).
+//! Which commands open the archive, and which files of it (#374).
 //!
 //! The archive keeps every superseded version, so in a large repository it is most of the record files. A command that asks
-//! about one change opens none of it; what reports or judges the archive still reads all of it. The commands run in this
-//! process and the record files they read are counted by [`canon_store::git_tier::reads_under`]; no test here looks at a clock.
+//! about one change opens none of it; a write of one record opens the versions of that record; what reports or judges the
+//! archive still reads all of it. The commands run in this process and the record files they read are counted by
+//! [`canon_store::git_tier::reads_under`]; no test here looks at a clock.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
@@ -11,13 +12,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
 
 use canon_model::{
-    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, ProvenanceRef, RecordActivity,
-    RecordKind, Review, RoleId, ScenarioId, SessionId,
+    Actor, ChangeId, Envelope, EvidenceRecord, EvidenceVerdict, Finding, FindingSeverity,
+    PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity, RecordKind, Review,
+    ReviewId, RoleId, ScenarioId, SessionId,
 };
-use canon_store::git_tier::{reads_under, FileStamp, GitTier};
+use canon_store::git_tier::{reads_under, scans_on_this_thread, FileStamp, GitTier};
 use canon_store::tier::Tier as _;
 use chrono::{Duration, Utc};
 use clap::Parser as _;
+use serde_json::Value;
 use tempfile::TempDir;
 
 const CHANGE: &str = "cart-save";
@@ -273,4 +276,597 @@ fn a_damaged_archive_still_fails_the_gate_and_is_counted_by_status() {
         String::from_utf8_lossy(&brief.stdout),
         "a question about one change does not depend on the archive"
     );
+}
+
+/// Two scenarios of one surface whose ids begin alike, and one of another surface.
+const ONE: &str = "cart.save.10";
+const LONGER: &str = "cart.save.100";
+const VIEW: &str = "cart.view.10";
+
+fn attest(repo: &Path, scenario: &str, more: &[&str]) {
+    let mut args = vec![
+        "evidence",
+        "add",
+        "--scenario",
+        scenario,
+        "--role",
+        "implementer",
+        "--actor",
+        "impl-1",
+        "--class",
+        "test-run",
+        "--ref",
+        "cargo test",
+    ];
+    args.extend_from_slice(more);
+    setup(repo, &args);
+}
+
+/// A finding of [`CHANGE`]'s round 1 by `rev-1`.
+fn raise<'a>(seq: &'a str, summary: &'a str) -> [&'a str; 15] {
+    [
+        "findings",
+        "create",
+        "--change",
+        CHANGE,
+        "--severity",
+        "note",
+        "--round",
+        "1",
+        "--seq",
+        seq,
+        "--actor",
+        "rev-1",
+        "--summary",
+        summary,
+        "--promote",
+    ]
+}
+
+/// The three scenarios, each attested three times; findings 1 and 10 of one round, each closed; two reviews of each of the two
+/// `cart.save` scenarios. So the archive holds older versions of every kind a write of one record could open.
+fn history() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    git(r, &["init", "-q", "-b", "main"]);
+    git(r, &["config", "user.name", "t"]);
+    git(r, &["config", "user.email", "t@example.com"]);
+    git(r, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    setup(r, &["init", "--no-harness", "--no-agents-md"]);
+    // The findings' change belongs to another subject than the scenarios: its unapproved brief holds no test result back.
+    for subject in ["shop", "desk"] {
+        setup(
+            r,
+            &[
+                "subjects", "create", "--id", subject, "--domain", "dev", "--title", subject,
+            ],
+        );
+    }
+    setup(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            CHANGE,
+            "--subject",
+            "desk",
+            "--title",
+            "Save a cart",
+        ],
+    );
+    for id in [ONE, LONGER, VIEW] {
+        setup(
+            r,
+            &[
+                "scenarios",
+                "create",
+                "--id",
+                id,
+                "--title",
+                id,
+                "--subject",
+                "shop",
+            ],
+        );
+    }
+    setup(r, &["inventory", "sync"]);
+    for id in [ONE, VIEW, LONGER] {
+        // Three different runs: two equal bodies are one record.
+        for run in ["first", "second", "third"] {
+            attest(r, id, &["--summary", run, "--promote"]);
+        }
+    }
+    for seq in ["1", "10"] {
+        setup(r, &raise(seq, "x"));
+        setup(
+            r,
+            &[
+                "findings",
+                "close",
+                &format!("{CHANGE}_1_{seq}"),
+                "--disposition",
+                "fixed",
+                "--actor",
+                "rev-1",
+                "--promote",
+            ],
+        );
+    }
+    for id in [ONE, LONGER] {
+        // Two different reviews: a repeat of one writes nothing.
+        for spec in ["docs/prd.md", "docs/design.md"] {
+            setup(
+                r,
+                &[
+                    "reviews",
+                    "scenario",
+                    id,
+                    "--role",
+                    "reviewer",
+                    "--actor",
+                    "rev-1",
+                    "--session",
+                    "s-rev",
+                    "--original-spec-ref",
+                    spec,
+                ],
+            );
+        }
+    }
+    dir
+}
+
+/// The record files of `kind` on one side (`ledger` or `archive`) whose name holds `part`.
+fn files(repo: &Path, side: &str, kind: &str, part: &str) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(repo.join(format!(".canon/{side}/kind={kind}"))) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.file_name().unwrap().to_str().unwrap().contains(part))
+        .collect();
+    files.sort();
+    files
+}
+
+/// The archived versions of one scenario's evidence.
+fn versions(repo: &Path, scenario: &str) -> usize {
+    files(
+        repo,
+        "archive",
+        "evidence",
+        &format!("_scenario_{scenario}_"),
+    )
+    .len()
+}
+
+fn body(path: &Path) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// The highest `run_seq` of the evidence of the scenarios whose id starts with `prefix`, on one side.
+fn highest(repo: &Path, side: &str, prefix: &str) -> u64 {
+    files(repo, side, "evidence", &format!("_scenario_{prefix}"))
+        .iter()
+        .map(|path| body(path)["run_seq"].as_u64().unwrap())
+        .max()
+        .unwrap_or(0)
+}
+
+/// The archived evidence, review and finding files `canon <args>` reads: what a write of one of them could have asked. (The
+/// approval a test result needs also reads the subjects' and changes' history.)
+fn record_reads(repo: &Path, args: &[&str]) -> (ExitCode, usize) {
+    let kinds = ["evidence", "review", "finding"]
+        .map(|kind| repo.join(format!(".canon/archive/kind={kind}")));
+    let read = || {
+        kinds
+            .iter()
+            .map(|dir| reads_under(dir).files)
+            .sum::<usize>()
+    };
+    let before = read();
+    let (code, _) = archive_reads(repo, args);
+    (code, read() - before)
+}
+
+/// Move the files to the archive, as a tool that archived without keeping a partition's highest number in the ledger would.
+fn archive_by_hand(repo: &Path, files: Vec<PathBuf>) {
+    for file in files {
+        let kind = file.parent().unwrap().file_name().unwrap();
+        let dir = repo.join(".canon/archive").join(kind);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::rename(&file, dir.join(file.file_name().unwrap())).unwrap();
+    }
+}
+
+#[test]
+fn recording_one_record_opens_the_archived_versions_of_its_own_record_alone() {
+    let dir = history();
+    let r = dir.path();
+    settle(r);
+    let own = versions(r, ONE);
+    assert!(own > 0 && versions(r, LONGER) > 0 && versions(r, VIEW) > 0);
+    assert_eq!(files(r, "archive", "finding", "").len(), 2);
+    assert_eq!(files(r, "archive", "review", "").len(), 2);
+
+    let (code, reads) = record_reads(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            ONE,
+            "--role",
+            "implementer",
+            "--actor",
+            "impl-1",
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test",
+            "--promote",
+        ],
+    );
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(reads, own, "a test result of {ONE}");
+
+    let (code, reads) = record_reads(
+        r,
+        &[
+            "reviews",
+            "scenario",
+            LONGER,
+            "--role",
+            "reviewer",
+            "--actor",
+            "rev-1",
+            "--review-outcome",
+            "indeterminate",
+            "--original-spec-ref",
+            "docs/prd.md",
+        ],
+    );
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(reads, 0, "a review asks nothing of an older one");
+
+    // Finding 1 has one superseded version; finding 10, whose key begins with its key, has one too.
+    let (code, reads) = record_reads(
+        r,
+        &[
+            "findings",
+            "close",
+            "cart-save_1_1",
+            "--disposition",
+            "rejected",
+            "--reason",
+            "not a defect",
+            "--actor",
+            "rev-1",
+            "--promote",
+        ],
+    );
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(reads, 1, "finding 1's own superseded version");
+
+    // Under the default round cap: no plan review of the change, so no archived review can count.
+    let (code, reads) = record_reads(r, &raise("2", "y"));
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(reads, 0, "a new finding has no older version");
+    assert_eq!(files(r, "ledger", "finding", "cart-save_1_2_").len(), 1);
+}
+
+/// A test result of a scenario attested before its subject adopted a change that is not approved yet is taken as before. The
+/// guard finds that older record in the archive by the scenario's name; the next step the command names then asks the same of
+/// every scenario of the subject. Neither opens a record of a scenario outside it.
+#[test]
+fn a_test_result_under_an_unapproved_change_adopted_later_opens_no_other_subjects_records() {
+    let dir = history();
+    let r = dir.path();
+    setup(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "cart-late",
+            "--subject",
+            "shop",
+            "--title",
+            "Share a cart",
+        ],
+    );
+    let other = EvidenceRecord::new(
+        Envelope::current(
+            RecordKind::Evidence,
+            Utc::now() - Duration::seconds(30),
+            Actor::new("impl-1", RoleId::parse("implementer").unwrap()),
+        )
+        .with_activity(RecordActivity::Verification),
+        None,
+        Some(ScenarioId::parse("bill.pay.10").unwrap()),
+        None,
+        EvidenceVerdict::Faithful,
+    )
+    .with_project_id(ProjectId::parse("root").unwrap());
+    GitTier::new(r.join(".canon/ledger")).write(&other).unwrap();
+    // The only proof that the scenario was attested before the adoption is in the archive.
+    archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_cart.save.10_"));
+    archive_by_hand(
+        r,
+        files(r, "ledger", "evidence", "_scenario_cart.save.100_"),
+    );
+    archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_cart.view.10_"));
+    archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_bill.pay.10_"));
+    settle(r);
+    let subject = files(r, "archive", "evidence", "_scenario_cart.").len();
+    assert_eq!(versions(r, "bill.pay.10"), 1);
+    let (code, reads) = record_reads(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            ONE,
+            "--role",
+            "implementer",
+            "--actor",
+            "impl-1",
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test",
+            "--promote",
+        ],
+    );
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(reads, subject, "nothing of bill.pay");
+}
+
+/// `--review` asks which review carries an id; a review the ledger holds answers without the archive.
+#[test]
+fn a_finding_naming_a_current_review_opens_no_archived_record() {
+    let dir = history();
+    let r = dir.path();
+    let named = plan_review(r, "other", 1, -10).to_string();
+    let mut args = raise("2", "y").to_vec();
+    args.extend(["--review", &named]);
+    let (code, reads) = record_reads(r, &args);
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(reads, 0);
+}
+
+#[test]
+fn a_batch_written_at_once_lists_the_archive_once_a_pass_and_opens_its_own_records_alone() {
+    let report = format!(
+        r#"<testsuite><testcase classname="cart" name="{ONE} saves"/><testcase classname="cart" name="{VIEW} shows"/></testsuite>"#
+    );
+    for command in ["add-all", "gate promote"] {
+        let dir = history();
+        let r = dir.path();
+        std::fs::write(r.join("junit.xml"), &report).unwrap();
+        // In-process: a relative path would be resolved against the test's own directory.
+        let junit = format!("junit:{}", r.join("junit.xml").display());
+        let args: &[&str] = if command == "add-all" {
+            &[
+                "evidence",
+                "add-all",
+                "--report",
+                &junit,
+                "--role",
+                "implementer",
+                "--actor",
+                "impl-1",
+                "--promote",
+            ]
+        } else {
+            attest(r, ONE, &["--no-promote"]);
+            attest(r, VIEW, &["--no-promote"]);
+            &["gate", "promote"]
+        };
+        settle(r);
+        let own = versions(r, ONE) + versions(r, VIEW);
+        assert!(versions(r, LONGER) > 0);
+        let archive = r.join(".canon/archive/kind=evidence");
+        let walks = |dir: &Path| scans_on_this_thread().get(dir).copied().unwrap_or(0);
+        let walked = walks(&archive);
+        let before = highest(r, "ledger", "cart.");
+
+        let (code, reads) = record_reads(r, args);
+
+        assert_eq!(code, ExitCode::SUCCESS, "{command}");
+        assert_eq!(reads, own, "{command}");
+        // Never one per item: `gate promote` judges the whole batch before it writes, so it lists once for that and once to write.
+        let listings = if command == "add-all" { 1 } else { 2 };
+        assert_eq!(walks(&archive) - walked, listings, "{command}");
+        assert!(highest(r, "ledger", "cart.") > before, "{command}");
+    }
+}
+
+#[test]
+fn the_next_number_is_right_when_an_archived_record_alone_holds_the_highest() {
+    // The scenario's own: the ledger holds lower numbers of the surface.
+    let dir = history();
+    let r = dir.path();
+    attest(r, ONE, &["--promote"]);
+    let own = highest(r, "ledger", "cart.save.10_");
+    assert!(own > highest(r, "ledger", "cart.save.100_"));
+    archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_cart.save.10_"));
+    attest(r, ONE, &["--promote"]);
+    assert_eq!(highest(r, "ledger", "cart.save.10_"), own + 1);
+
+    // Another scenario's of the same surface: the ledger holds none of the partition.
+    let dir = history();
+    let r = dir.path();
+    let sibling = highest(r, "ledger", "cart.save.100_");
+    assert!(sibling > highest(r, "ledger", "cart.save.10_"));
+    archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_cart.save."));
+    settle(r);
+    let surface = files(r, "archive", "evidence", "_scenario_cart.save.").len();
+    let (code, reads) = record_reads(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            ONE,
+            "--role",
+            "implementer",
+            "--actor",
+            "impl-1",
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test",
+            "--promote",
+        ],
+    );
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(highest(r, "ledger", "cart.save.10_"), sibling + 1);
+    assert_eq!(reads, surface, "that surface's archive and no other's");
+}
+
+#[test]
+fn a_second_finding_under_a_key_held_in_the_archive_alone_is_refused() {
+    let dir = history();
+    let r = dir.path();
+    archive_by_hand(r, files(r, "ledger", "finding", "cart-save_1_1_"));
+    let out = canon(r, &raise("1", "another"));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "{text}");
+    assert!(text.contains("FINDING_INCOMPLETE"), "{text}");
+    assert_eq!(files(r, "ledger", "finding", "cart-save_1_1_").len(), 0);
+}
+
+/// Overwrite the files of the archive with bytes that are no record.
+fn tear(files: &[PathBuf]) {
+    assert!(!files.is_empty());
+    for file in files {
+        std::fs::write(file, "{").unwrap();
+    }
+}
+
+/// Change who wrote each record after it was written: its digest no longer holds.
+fn tamper(files: &[PathBuf]) {
+    assert!(!files.is_empty());
+    for file in files {
+        let text = std::fs::read_to_string(file).unwrap();
+        let changed = text.replace("impl-1", "impl-2").replace("rev-1", "rev-2");
+        assert_ne!(text, changed);
+        std::fs::write(file, changed).unwrap();
+    }
+}
+
+/// A plan review of `change` in the ledger, by `rev-p`; a second one of the same change moves the first to the archive.
+fn plan_review(repo: &Path, change: &str, round: u32, offset: i64) -> ReviewId {
+    let actor = Actor::new("rev-p", RoleId::parse("reviewer").unwrap())
+        .with_session(SessionId::parse("s-plan").unwrap());
+    let id = ReviewId::new();
+    let review = Review::for_plan(
+        Envelope::current(
+            RecordKind::Review,
+            Utc::now() + Duration::seconds(offset),
+            actor,
+        )
+        .with_activity(RecordActivity::PlanReview),
+        ProjectId::parse("demo").unwrap(),
+        ChangeId::parse(change).unwrap(),
+        "rev-p",
+        "0".repeat(40),
+        ProvenanceRef::OriginalSpecRef("docs/prd.md".into()),
+        PlanReview {
+            round,
+            verdict: PlanVerdict::Approve,
+            digest: format!("sha256:{}", "0".repeat(64)),
+            escalation: None,
+        },
+    )
+    .with_review_id(id);
+    GitTier::new(repo.join(".canon/ledger"))
+        .write(&review)
+        .unwrap();
+    id
+}
+
+#[test]
+fn a_damaged_record_of_another_scenario_or_finding_stops_no_write_and_the_gate_reports_it() {
+    let dir = history();
+    let r = dir.path();
+    plan_review(r, "other", 1, -20);
+    plan_review(r, "other", 2, -10);
+    let mut damaged = files(r, "archive", "evidence", "_scenario_cart.save.100_");
+    damaged.extend(files(r, "archive", "finding", "cart-save_1_10_"));
+    tamper(&damaged);
+    let torn = files(r, "archive", "review", "_change_other_");
+    tear(&torn);
+    damaged.extend(torn);
+
+    attest(r, ONE, &["--promote"]);
+    setup(
+        r,
+        &[
+            "findings",
+            "close",
+            "cart-save_1_1",
+            "--disposition",
+            "rejected",
+            "--reason",
+            "not a defect",
+            "--actor",
+            "rev-1",
+            "--promote",
+        ],
+    );
+    setup(r, &raise("2", "y"));
+
+    let gate = canon(r, &["gate", "check"]);
+    let text = String::from_utf8_lossy(&gate.stdout);
+    for file in &damaged {
+        let name = file.file_name().unwrap().to_str().unwrap();
+        assert!(text.contains(name), "{name}: {text}");
+    }
+}
+
+/// The round cap reads the archived plan reviews of the change it judges, and refuses one that does not read.
+#[test]
+fn a_damaged_plan_review_of_the_findings_own_change_refuses_it() {
+    let dir = history();
+    let r = dir.path();
+    plan_review(r, CHANGE, 1, -20);
+    plan_review(r, CHANGE, 1, -10);
+    tear(&files(r, "archive", "review", "_change_cart-save_"));
+    let out = canon(r, &raise("2", "y"));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "{text}");
+    assert!(text.contains("RECORD_CORRUPT"), "{text}");
+}
+
+/// A finding written before 0.61 stores no stage: it is a plan finding when the review it names is a plan review, also one
+/// of another change that the archive alone holds. Counted as a code round 3, it would make round 1 backward.
+#[test]
+fn a_finding_with_no_stage_that_names_another_changes_archived_plan_review_counts_as_a_plan_round()
+{
+    let dir = history();
+    let r = dir.path();
+    let named = plan_review(r, "other", 1, -20);
+    plan_review(r, "other", 2, -10);
+    let old = Finding::new(
+        Envelope::current(
+            RecordKind::Finding,
+            Utc::now(),
+            Actor::new("rev-1", RoleId::parse("reviewer").unwrap())
+                .with_session(SessionId::parse("s-rev").unwrap()),
+        )
+        .with_activity(RecordActivity::FindingRaised),
+        ChangeId::parse(CHANGE).unwrap(),
+        3,
+        1,
+        FindingSeverity::Note,
+        "rev-1",
+        "from before stages",
+    )
+    .raised_in_review(named);
+    GitTier::new(r.join(".canon/ledger")).write(&old).unwrap();
+
+    setup(r, &raise("2", "y"));
 }
