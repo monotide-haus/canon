@@ -38,8 +38,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ci_reuse  # noqa: E402
 from ci_reuse import Unreadable, reject  # noqa: E402
 
-# 2 (0.51): the manifest names the canon-server binaries too (`servers`). 3: it names the build key (`key`), not the tree.
-SCHEMA = 3
+# 2 (0.51): the manifest names the canon-server binaries too (`servers`). 3: it names the build key (`key`), not the tree. 4 (0.63): `servers` holds the web pages.
+SCHEMA = 4
 MANIFEST_FILE = "build-manifest.json"
 MANIFEST_ARTIFACT = "build-manifest-"
 CLAIM_ARTIFACT = "build-claim-"
@@ -53,10 +53,12 @@ TARGETS = {
     "aarch64-unknown-linux-musl": "canon",
     "x86_64-pc-windows-msvc": "canon.exe",
 }
-# target -> the canon-server binary's file name in its `canon-server-<target>` artifact: the server image is Linux only.
+# target -> the file name in its `canon-server-<target>` artifact: the server image is Linux only. `web` is no target: it is
+# the server's web pages, one tar for both.
 SERVER_TARGETS = {
     "x86_64-unknown-linux-musl": "canon-server",
     "aarch64-unknown-linux-musl": "canon-server",
+    "web": "web.tar",
 }
 # manifest key, artifact prefix, target -> file name: every binary the manifest names.
 GROUPS = (("binaries", "canon-binary-", TARGETS), ("servers", "canon-server-", SERVER_TARGETS))

@@ -65,6 +65,10 @@ pub const V51: &str = "0.51.0";
 pub const V54: &str = "0.54.0";
 /// The plan dialect 0.54 removed: the `old` of its [`Kind::Value`] row, refused in `canon.yaml` and in `canon ingest-plans --dialect`.
 pub const PLAN_DIALECT: &str = "openspec";
+/// The release in which canon became a client of a canon server and its first remote mode ended (`canon-0-63-server`).
+pub const V63: &str = "0.63.0";
+/// The decision of the 0.63 rows.
+const SERVER: &str = "a command works on a canon server without a copy (canon-0-63-server)";
 /// The decision of the 0.49 rows.
 const ATIP2: &str = "an operation of atip/2 (canon-0-49-atip-2)";
 
@@ -100,8 +104,10 @@ pub const fn releases(since: &str) -> (&'static str, &'static str) {
         ("0.48.1", "0.49.0")
     } else if is(since, V51) {
         ("0.50.0", "0.51.0")
-    } else {
+    } else if is(since, V54) {
         ("0.53.0", "0.54.0")
+    } else {
+        ("0.62.3", "0.63.0")
     }
 }
 
@@ -134,6 +140,20 @@ const fn option49(
         note,
         rule: ATIP2,
         since: V49,
+        operand: false,
+    }
+}
+
+/// A command of the first remote mode, which 0.63 removed.
+const fn remote(old: &'static str, new: &'static str, note: &'static str) -> Row {
+    Row {
+        kind: Kind::Command,
+        old,
+        scope: &[],
+        new,
+        note,
+        rule: SERVER,
+        since: V63,
         operand: false,
     }
 }
@@ -241,6 +261,58 @@ const REVIEWER: &[&str] = &[
 const SKILLS: &[&str] = &["skills-install", "skills-check", "skills-doctor"];
 const HARNESS_COMMANDS: &[&str] = &["init", "skills-install", "skills-check", "skills-doctor"];
 const DESTRUCTIVE: &[&str] = &["ledger compact", "migrate", "purge"];
+
+/// The commands that took the branch of the first remote mode.
+const REMOTE_BRANCH: &[&str] = &[
+    "artifacts store",
+    "briefs approve",
+    "briefs attribute",
+    "briefs get",
+    "changes create",
+    "changes defer",
+    "changes drop",
+    "changes reopen",
+    "context-packs create",
+    "divergences accept",
+    "divergences add",
+    "divergences defer",
+    "divergences resolve",
+    "evidence add",
+    "evidence add-all",
+    "evidence audit",
+    "features create",
+    "findings close",
+    "findings create",
+    "findings settle",
+    "gate check",
+    "gate install-hooks",
+    "gate promote",
+    "ingest-plans",
+    "ingest-records",
+    "plugins sync",
+    "policy approve",
+    "prompts create",
+    "reviews brief",
+    "reviews change",
+    "reviews scenario",
+    "scenarios create",
+    "scenarios retire",
+    "scenarios supersede",
+    "status",
+    "strategies promote",
+    "strategies rollback",
+    "subjects adopt",
+    "subjects create",
+    "subjects move",
+    "subjects unadopt",
+    "tasks done",
+    "workflows done",
+    "workflows judge",
+    "workflows retire",
+    "workflows skip",
+    "workflows verify",
+    "workflows waive",
+];
 
 /// Every removed spelling, in the order of the table's 0.27 → 0.28 sections.
 /// `new` is a spelling (a command path with its option names), never a command
@@ -405,6 +477,28 @@ pub const ROWS: &[Row] = &[
     option49("--timeout", &["gate install-hooks"], "--hook-timeout", ""),
     option49("--round", &["findings close"], "findings close", "the finding is one operand, `<change>_<round>_<seq>`"),
     option49("--seq", &["findings close"], "findings close", "the finding is one operand, `<change>_<round>_<seq>`"),
+    // ── 0.63: the first remote mode ──
+    remote("remote archive", NONE, "whoever runs the canon server decides what becomes of a repository"),
+    remote("remote check", "status", "it answers from the server, or says why it cannot"),
+    remote("remote disable", NONE, "`canon-server export` gives a repository's folder back for local mode"),
+    remote("remote enable", NONE, "`canon-server import` takes a repository in, and a `remote:` block with `url` and `repository` in canon.yaml points at it"),
+    remote("remote exchange", "login", "CI keeps a token of the server like everyone else"),
+    remote("remote get", "status", "there is no copy; canon.yaml's `remote:` block names the server"),
+    remote("remote land", NONE, "records live on the server and need no landing"),
+    remote("remote login", "login", "`--url` is `--server`"),
+    remote("remote logout", "logout", "`--url` is `--server`"),
+    remote("remote publish", NONE, "a write is on the server when its command has answered"),
+    remote("remote sync", "status", "there is no copy to sync: every command answers from the server"),
+    Row {
+        kind: Kind::Option,
+        old: "--branch",
+        scope: REMOTE_BRANCH,
+        new: NONE,
+        note: "records belong to no branch of the product repository",
+        rule: SERVER,
+        since: V63,
+        operand: false,
+    },
     // ── 0.54: a plan dialect ──
     Row {
         kind: Kind::Value,

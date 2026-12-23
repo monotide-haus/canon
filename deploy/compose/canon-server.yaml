@@ -1,11 +1,12 @@
-# The canon server's settings (docs/remote/install.md). The same keys as the chart's `canonServer.config`.
-url: https://canon.example.com            # where CI and developers reach the canon server; the audience of CI identity tokens
-forgejo:
-  url: http://forgejo:3000                # where the server reaches Forgejo
-  adminTokenFile: /var/lib/canon/canon-server/admin-token   # written by `prepare`, read by every other subcommand
-  ciAccount: canon-ci                     # pull requests' CI writes its records branch as this account
-  landAccount: canon-land                 # the one account that appends to a records default branch
-owners: [acme]                            # the organizations served, each a Forgejo organization of the same name
-ci: [{kind: github-actions}]
-tokenTtl: 1h
-enableTokenTtl: 10m
+# The canon server's settings for deploy/compose. Every key is in docs/remote/settings.md.
+url: http://localhost:8080
+data: /var/lib/canon
+backup: {dir: /var/backup/canon}
+# your GitHub account or organisation, in place of `acme`
+owners:
+  - {name: acme, code: mirror}
+# a mirror is any git host that serves <url>/<owner>/<name>.git; GitHub itself will do
+mirror:
+  url: https://github.com
+  usernameFile: /run/secrets/code-username
+  tokenFile: /run/secrets/code-token

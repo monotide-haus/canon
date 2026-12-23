@@ -1,6 +1,7 @@
 target/
 node_modules/
 dist/
+dist-web/
 # Prebuilt native binaries staged into platform packages at publish time
 # (populated by .github/workflows/build-native.yml / publish.yml, never
 # committed).

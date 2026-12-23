@@ -1,62 +1,94 @@
-//! `canon-server serve | prepare | check | sweep | backup`, each with `--config <file>`. Every subcommand prints one
-//! JSON line; `check` exits 1 when a check fails, every subcommand exits 2 when it cannot run.
+//! `canon-server`, the command line of the server. Every subcommand but `--version` takes `--config <file>`; each prints
+//! one JSON line and exits 2 when it cannot run. `serve` runs until the process ends.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
-use canon_server::catalog::Served;
+use canon_server::code::{self, Code, CredentialFiles};
 use canon_server::config::Config;
-use canon_server::service::Service;
-use serde_json::json;
+use canon_server::http::Front;
+use canon_server::identity::{self, Identities};
+use canon_server::import::{self, OldHost};
+use canon_server::run::{
+    Acting, Caller, Invocation, Kind, Operations, Output, Repositories, Repository, Web,
+};
+use canon_server::store::Store;
+use canon_server::uploads::Uploads;
+use canon_server::web::Pages;
+use canon_server::{backup, VERSION};
+use serde_json::{json, Map, Value};
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+const USAGE: &str = "usage: canon-server <command> --config <file>, the command one of: serve [--listen <host:port>]; \
+import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
+--records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
+restore --repository <owner/name> --from <dir>; tokens <create|list|revoke> [--name <host>] \
+[--repositories <owner/name,owner/*|*>] [--read-only]; --version";
 
-const USAGE: &str = "usage: canon-server <serve|prepare|check|sweep|backup> --config <file> \
-[serve: --listen <host:port>] [prepare: --admin-user <name> --admin-password-file <file>] [backup: --out <dir>]";
+/// The name the server's own calls are recorded under.
+const SERVER: &str = "canon-server";
 
 struct Args {
     command: String,
+    /// The word after the command that is no option: the action of `tokens`.
+    action: Option<String>,
     options: Vec<(String, String)>,
 }
 
 impl Args {
     fn parse() -> Result<Args, String> {
-        let mut raw = std::env::args().skip(1);
+        let mut raw = std::env::args().skip(1).peekable();
         let command = raw.next().ok_or(USAGE)?;
+        let action = raw.next_if(|word| !word.starts_with("--"));
         let mut options = Vec::new();
         while let Some(name) = raw.next() {
             let name = name
                 .strip_prefix("--")
                 .ok_or_else(|| format!("{name} is not an option; {USAGE}"))?
                 .to_string();
-            let value = raw
-                .next()
-                .ok_or_else(|| format!("--{name} takes a value"))?;
+            // the one option without a value
+            let value = if name == "read-only" {
+                String::new()
+            } else {
+                raw.next()
+                    .ok_or_else(|| format!("--{name} takes a value"))?
+            };
             options.push((name, value));
         }
-        Ok(Args { command, options })
+        Ok(Args {
+            command,
+            action,
+            options,
+        })
     }
 
-    fn get(&self, name: &str) -> Option<&str> {
+    fn get<'a>(&'a self, name: &'a str) -> Option<&'a str> {
+        self.all(name).next()
+    }
+
+    fn all<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> {
         self.options
             .iter()
-            .find(|(held, _)| held == name)
+            .filter(move |(held, _)| held == name)
             .map(|(_, value)| value.as_str())
     }
 
-    fn need(&self, name: &str) -> Result<&str, String> {
+    fn need<'a>(&'a self, name: &'a str) -> Result<&'a str, String> {
         self.get(name)
             .ok_or_else(|| format!("{} needs --{name}; {USAGE}", self.command))
     }
-}
 
-fn service(config: Config) -> Service {
-    Service::new(config, VERSION)
+    fn repository(&self) -> Result<Repository, String> {
+        Repository::parse(self.need("repository")?).map_err(|problem| problem.to_string())
+    }
 }
 
 fn main() -> ExitCode {
     match run() {
-        Ok(code) => code,
+        Ok(report) => {
+            println!("{}", json!({"ok": true, "data": report}));
+            ExitCode::SUCCESS
+        }
         Err(problem) => {
             println!("{}", json!({"ok": false, "error": problem}));
             ExitCode::from(2)
@@ -64,47 +96,169 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<ExitCode, String> {
+/// The parts of the server over one data folder.
+struct Parts {
+    store: Arc<Store>,
+    code: Arc<Code>,
+    operations: Arc<Operations>,
+}
+
+fn parts(config: &Config) -> Result<Parts, String> {
+    let store = Arc::new(Store::open(&config.data).map_err(|problem| problem.to_string())?);
+    let code = Arc::new(Code::new(Arc::clone(&store), code::sources(config, None)));
+    let operations = Arc::new(Operations::new(
+        Arc::<Store>::clone(&store),
+        Arc::<Code>::clone(&code),
+        config.canon.clone(),
+        VERSION,
+    ));
+    Ok(Parts {
+        store,
+        code,
+        operations,
+    })
+}
+
+fn serve(config: &Config, listen: &str) -> Result<Value, String> {
+    let Parts {
+        store,
+        code,
+        operations,
+    } = parts(config)?;
+    let identities = Arc::new(Identities::new(config));
+    let web = config.sign_on.is_some().then(|| {
+        Arc::new(Pages::new(
+            config,
+            Arc::clone(&identities),
+            Arc::clone(&operations),
+        )) as Arc<dyn Web>
+    });
+    let front = Arc::new(Front::new(
+        operations,
+        identities,
+        web,
+        Uploads::new(&config.data),
+        &config.url,
+    ));
+    let server = tiny_http::Server::http(listen)
+        .map_err(|problem| format!("cannot listen on {listen}: {problem}"))?;
+    std::thread::spawn(move || code.keep_fresh());
+    if let Some(out) = config.backup.clone() {
+        std::thread::spawn(move || backup::hourly(&store, &out));
+    }
+    // the address bound, which is not `listen` when that asks for any port
+    let bound = server
+        .server_addr()
+        .to_ip()
+        .map_or_else(|| listen.to_string(), |address| address.to_string());
+    eprintln!(
+        "{}",
+        json!({"event": "serve", "listen": bound, "version": VERSION})
+    );
+    canon_server::http::serve(&front, &server);
+    Err("the server stopped taking requests".to_string())
+}
+
+/// The scenario index of an imported repository is made once, so that no later read makes it and counts as a write.
+fn sync_inventory(operations: &Operations, repository: &Repository) -> Result<(), String> {
+    let server = Caller {
+        kind: Kind::Agent,
+        name: SERVER.to_string(),
+        repositories: Repositories::All,
+        may_approve: false,
+        may_write: true,
+    };
+    let answer = operations
+        .call(Invocation {
+            repository,
+            operation: "inventory.sync",
+            input: Map::new(),
+            commit: None,
+            caller: &server,
+            acting: Acting::Agent {
+                actor: Some(SERVER),
+                session: None,
+                role: Some("orchestrator"),
+            },
+            key: None,
+            files: Vec::new(),
+            output: Output::Json,
+        })
+        .map_err(|refusal| refusal.message().to_string())?;
+    if answer.run.exit == 0 {
+        Ok(())
+    } else {
+        Err(format!(
+            "imported, but `inventory sync` failed: {}",
+            answer.run.stdout
+        ))
+    }
+}
+
+fn run() -> Result<Value, String> {
     let args = Args::parse()?;
     if matches!(args.command.as_str(), "--version" | "version") {
-        println!("{}", json!({"ok": true, "version": VERSION}));
-        return Ok(ExitCode::SUCCESS);
+        return Ok(json!({"version": VERSION}));
     }
-    let config = Config::load(&PathBuf::from(args.need("config")?)).map_err(|e| e.to_string())?;
-    let now = chrono::Utc::now().timestamp();
-    let report = match args.command.as_str() {
-        "serve" => {
-            let listen = args.get("listen").unwrap_or("0.0.0.0:8080").to_string();
-            let service = service(config);
-            return canon_server::http::serve(&service, &Served::new(VERSION), &listen)
-                .map(|()| ExitCode::SUCCESS);
+    let config = Config::load(Path::new(args.need("config")?)).map_err(|e| e.to_string())?;
+    match args.command.as_str() {
+        "serve" => serve(&config, args.get("listen").unwrap_or("0.0.0.0:8080")),
+        "tokens" => {
+            let action = args.action.as_deref().ok_or(USAGE)?;
+            identity::tokens_command(
+                &config,
+                action,
+                args.get("name"),
+                args.get("repositories"),
+                args.get("read-only").is_some(),
+            )
         }
-        "prepare" => {
-            let user = args.need("admin-user")?;
-            let file = args.need("admin-password-file")?;
-            let password =
-                std::fs::read_to_string(file).map_err(|e| format!("cannot read {file}: {e}"))?;
-            canon_server::prepare::prepare(&config, user, password.trim())?
+        "import" => {
+            let repository = args.repository()?;
+            let parts = parts(&config)?;
+            let leave: Vec<String> = args.all("leave").map(str::to_string).collect();
+            let credentials = match (
+                args.get("records-username-file"),
+                args.get("records-token-file"),
+            ) {
+                (Some(username), Some(secret)) => Some(CredentialFiles {
+                    username: PathBuf::from(username),
+                    secret: PathBuf::from(secret),
+                }),
+                (None, None) => None,
+                _ => {
+                    return Err(
+                        "--records-username-file and --records-token-file go together".into(),
+                    )
+                }
+            };
+            let request = import::Request {
+                commit: args.get("commit"),
+                records: args.get("records").map(|url| OldHost {
+                    url,
+                    credentials,
+                    leave: &leave,
+                }),
+            };
+            let report = import::import(&parts.store, &parts.code, &repository, &request)
+                .map_err(|problem| problem.to_string())?;
+            sync_inventory(&parts.operations, &repository)?;
+            Ok(report)
         }
-        "check" => {
-            let outcomes = canon_server::check::check(&service(config))?;
-            let ok = outcomes.iter().all(|outcome| outcome.ok);
-            println!(
-                "{}",
-                json!({"ok": ok, "checks": outcomes.iter().map(canon_server::check::Outcome::value).collect::<Vec<_>>()})
-            );
-            return Ok(if ok {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            });
+        "export" => {
+            let repository = args.repository()?;
+            let out = Path::new(args.need("out")?);
+            import::export(&parts(&config)?.store, &repository, out)
+                .map_err(|problem| problem.to_string())
         }
-        "sweep" => json!({"deleted": service(config).sweep(now).map_err(|e| e.to_string())?}),
-        "backup" => {
-            canon_server::backup::backup(&service(config), &PathBuf::from(args.need("out")?))?
+        "backup" => backup::backup(&parts(&config)?.store, Path::new(args.need("out")?))
+            .map_err(|problem| problem.to_string()),
+        "restore" => {
+            let repository = args.repository()?;
+            let from = Path::new(args.need("from")?);
+            backup::restore(&parts(&config)?.store, &repository, from)
+                .map_err(|problem| problem.to_string())
         }
-        other => return Err(format!("{other} is not a subcommand; {USAGE}")),
-    };
-    println!("{}", json!({"ok": true, "data": report}));
-    Ok(ExitCode::SUCCESS)
+        other => Err(format!("{other} is not a subcommand; {USAGE}")),
+    }
 }

@@ -19,23 +19,25 @@ The canonical list of these record kinds is `docs/cli/canon.cli.json`.
 
 ```yaml
 storage:
-  mode: local        # local (default), or remote after `canon remote enable`
+  mode: local        # local, the only value
   attachments: git   # git (default) or lfs
 ```
 
-`canon init` writes the block. Both fields take a closed set of values: `mode` is `local` or `remote`, `attachments` is `git` or `lfs`. Any other value, any other key under `storage:`, and `mode: remote` without the `remote:` block that `canon remote enable` writes are refused with `CONFIG_INVALID`, reason `STORAGE`, and the field names the key.
+`canon init` writes the block. Both fields take a closed set of values: `mode` is `local`, `attachments` is `git` or `lfs`. Any other value and any other key under `storage:` are refused with `CONFIG_INVALID`, reason `STORAGE`, and the field names the key.
 
-## Remote mode: the records branch a command works for
+## On a canon server
 
-In remote mode the records are in a records repository, one records branch for each product branch, and `.canon/` is this worktree's copy. A record made in any worktree of a clone reaches the branch it is about; nobody commits it to the product.
+A command works on a repository of a canon server instead of the files here when both are named. No checkout and no git are needed, and nothing is written in the folder you run it in.
 
-- **A write** (a review, an approval, evidence, a workflow step) takes `--branch <product branch>`. Without it canon uses the checked-out branch when it fits, else the only branch that fits. A branch fits when it is neither the default nor a reserved branch, when it has the unmerged records of the change you name (if any branch has), and, for a scenario review, a chore review or evidence, when it has the judged commit and the default branch does not. The success answer names the branch and the commit in `meta.x-canon.remote`.
-- **No branch, or several**: `REMOTE_BRANCH_REQUIRED`, nothing recorded. The message lists the candidates and `meta.next` holds the command for each. `REMOTE_BRANCH_DENIED` with reason `CODE_MISSING` names the commit to check out before you judge.
-- **A new subject, change or scenario** needs a checked-out or a named branch.
-- **Reading**: `canon status`, `canon gate check` and `canon briefs get` take `--branch` too. `canon status` lists the other branches with unmerged records and their changes in `storage.unmerged`.
-- **Another write landed first**: when it was about the same change or subject, canon runs your command again on the new records; it may get another step number, or be refused with a reason. Otherwise your records are sent as they are. `REMOTE_PUSH_INCOMPLETE` with reason `UNCONFIRMED` means the result is unknown: run the same command again, it adds nothing twice.
-- **The server is down**: every write and its preview, `canon gate check` and `canon briefs get` refuse with `REMOTE_UNAVAILABLE`. Other reads answer from the copy with the warning `REMOTE_STALE`.
-- **A hand edit** (a brief, a spec) goes to the server with `canon remote publish`, which refuses with `REMOTE_DRAFT_CONFLICT` when someone changed the same file since.
+- **Naming them**: `--server <URL>` and `--repository <owner>/<name>` on any command, else `CANON_SERVER` and `CANON_REPOSITORY`, else the `remote:` block of the nearest `canon.yaml`, which holds `url` and `repository` and nothing else. canon never guesses them from git. One without the other is `REMOTE_SETTINGS_REQUIRED`.
+- **The token**: `canon login --server <URL> --token-stdin < token.txt` keeps one per server, readable by you alone; `canon logout` forgets it. A missing or wrong one is `AUTHENTICATION_REQUIRED`.
+- **The answer** is the one the command gives in local mode: same text, same JSON, same exit status. Files you name are sent with the command.
+- **The commit you judged**: a review, finding or evidence names it by its full id, because the server does not see your working tree. Push the commit first.
+- **A text** (a brief, a feature file, `canon.yaml`, the policy): `canon texts get <id>`, then `canon texts update <id> --body … --expected <the sha256 you read>`. `TEXT_CONFLICT` means somebody saved it since: read it again and make your change on the new text.
+- **A pull request**: `canon changes link <change> --url <pull request>`, then `canon gate check --pull-request <n> --rev <its head commit>`. `unverifiable` is not a pass; `none` means that no change is linked.
+- **No answer**: every command, reads too, fails with `REMOTE_UNAVAILABLE`; there is no copy. Run the same command again: a write the server already recorded is answered, not repeated.
+- **A folder with the copy of the old remote mode** (`storage.mode: remote`, `.canon/.git`) is `REMOTE_COPY_CONFLICT`, and nothing in it is touched, because it may hold records that never reached a server. The hint says how to bring them in.
+- `init`, `login`, `logout`, `schema`, `completion` and the `skills` commands always work on this machine. `REMOTE_OPERATION_UNSUPPORTED` names a command the server does not run.
 
 ## An old canon.yaml is refused, and `canon migrate` fixes it
 

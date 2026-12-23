@@ -21,8 +21,7 @@
 //!   and `storage:` is written where `tiers:` was ([`crate::migrate_storage`]); what that drops from a Postgres or S3 setting
 //!   is warned about (`STORAGE_ROWS_NOT_CARRIED`), and a setting whose records would be left where nothing reads them is refused.
 //! - **Progress store** ([`crate::migrate_progress`], 0.51): the progress database moves from its pre-0.51 name to
-//!   `.canon/progress.db` and canon's `.gitignore` line for it is replaced. It runs before every other step. In remote
-//!   mode it is the only step `canon migrate` runs, and only while the old file is there.
+//!   `.canon/progress.db` and canon's `.gitignore` line for it is replaced. It runs before every other step.
 //! - **Retired kinds.** The files under `kind=session/` and `kind=event/` (ledger, archive, `_staging`) and the rows of those
 //!   two kinds in `.canon/progress.db` are deleted ([`crate::migrate_retired`], 0.49): the preview lists each file and counts the
 //!   rows per kind, the plan digest covers both, and a repo without them has nothing to do for this step.
@@ -343,23 +342,11 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         return code;
     }
     let git = in_git_work_tree(&repo);
-    // 0.51 F9: the progress database's move is planned first. In remote mode, once the progress
-    // database has its 0.51 name, check whether 0.58b format migration is needed.
-    let remote = canon_store::storage::StorageConfig::from_yaml(&text)
-        .is_ok_and(|config| config.is_remote());
-    let progress = match migrate_progress::plan(&repo, remote) {
+    // 0.51 F9: the progress database's move is planned first.
+    let progress = match migrate_progress::plan(&repo) {
         Ok(progress) => progress,
         Err(e) => return e.emit("canon migrate", json),
     };
-    if remote {
-        if progress.is_empty() {
-            if let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json) {
-                return code;
-            }
-        }
-        let second_run = !progress.is_empty() && second_run_follows(&repo);
-        return run_remote(&repo, &progress, mode, log, second_run, json);
-    }
     // 0.46 `storage-local-mode`: the removed placement keys go and `storage:` is written; every later step reads that text.
     let step = match migrate_storage::plan(&text) {
         Ok(step) => step,
@@ -858,89 +845,6 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         second_run,
         json,
     )
-}
-
-/// `canon migrate` in remote mode (0.51 F3, F9): the records are commits of the records repository, so the only step is
-/// the move of the progress database, which is a file of the work folder and never a record. Without the old file there is
-/// nothing it does there (`REMOTE_OPERATION_UNSUPPORTED`). No snapshot is taken and no `.gitignore` is touched.
-fn run_remote(
-    repo: &Path,
-    progress: &migrate_progress::Step,
-    mode: &Mode,
-    mut log: crate::json_out::Log,
-    second_run: bool,
-    json: bool,
-) -> u8 {
-    if progress.is_empty() {
-        return crate::cli_error::refused("REMOTE_OPERATION_UNSUPPORTED", "`canon migrate` rewrites `.canon/` as a whole, and in remote mode the records are commits of the records repository; the progress database has its 0.51 name already, so there is nothing to do here")
-            .hint(atip::Hint::text("nothing to do: the records repository is migrated by the canon that writes it"))
-            .emit("canon migrate", json);
-    }
-    for line in progress.lines() {
-        log.line(line);
-    }
-    let listed = progress.effects();
-    let reads = safety::Reads::new()
-        .path(repo, "canon.yaml")
-        .effect_paths(repo, &listed);
-    let safe_plan = match safety::Plan::new("migrate", listed, reads) {
-        Ok(plan) => plan,
-        Err(e) => return e.emit("canon migrate", json),
-    };
-    let commit = match safe_plan.gate(mode) {
-        Ok(commit) => commit,
-        Err(e) => return e.emit("canon migrate", json),
-    };
-    if !commit {
-        if second_run {
-            log.line(second_run_line());
-        }
-        log.line(safe_plan.commit_hint());
-        let report = MigrateReport {
-            steps: log.into_lines(),
-            backup_dir: None,
-            index_records_written: None,
-            index: None,
-            left_reviews: Vec::new(),
-            plan: safe_plan.preview(),
-        };
-        if json {
-            crate::json_out::data_with_next(
-                "migrate",
-                &report,
-                &safe_plan.next_step(
-                    "the plan only lists what would change; applying it takes its planDigest",
-                ),
-            );
-        }
-        return 0;
-    }
-    let committed = safe_plan.committed();
-    if let Err(e) = progress.apply(repo) {
-        return e.emit("canon migrate", json);
-    }
-    if let Some(line) = progress.done_line() {
-        log.line(line);
-    }
-    if second_run {
-        log.line(second_run_line());
-    }
-    if json {
-        let report = MigrateReport {
-            steps: log.into_lines(),
-            backup_dir: None,
-            index_records_written: None,
-            index: None,
-            left_reviews: Vec::new(),
-            plan: committed,
-        };
-        if second_run {
-            crate::json_out::data_with_next("migrate", &report, &second_run_next());
-        } else {
-            crate::json_out::data("migrate", &report);
-        }
-    }
-    0
 }
 
 /// Whether a second `canon migrate` follows this one for the ledger (0.60.1 #314): `.canon/format` does not read the

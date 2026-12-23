@@ -18,7 +18,7 @@ let copy: string;
 
 beforeEach(() => {
   copy = mkdtempSync(join(tmpdir(), "canon-dashboard-design-"));
-  for (const part of ["src", "index.html", "briefs.html"]) {
+  for (const part of ["src", "index.html", "briefs.html", "web.html"]) {
     cpSync(join(dashboard, part), join(copy, part), { recursive: true });
   }
 });
@@ -41,6 +41,7 @@ function lintCopy() {
     "src",
     "index.html",
     "briefs.html",
+    "web.html",
   ]);
 }
 
@@ -94,6 +95,7 @@ test(
 
 test("report.dashboard.18 the build output holds no font file, and a planted one fails the check", () => {
   expect(fontFiles(join(dashboard, "dist"))).toEqual([]);
+  expect(fontFiles(join(dashboard, "dist-web"))).toEqual([]);
 
   mkdirSync(join(copy, "dist/assets"), { recursive: true });
   const planted = ["a.otf", "a.ttf", "a.woff", "a.woff2"].map((name) => join("assets", name));

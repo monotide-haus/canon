@@ -1,7 +1,7 @@
 //! The fixture `atip check` reads for canon (0.34, `canon-0-34-atip-check-1-1` F6; 0.33 `canon-0-33-atip-check`; 0.36 `canon-0-36-atip-dep`; 0.49 `canon-0-49-atip-2`).
 //!
 //! `tests/atip/canon.fixture.json` is the fixture the checker (`@monotide/atip-check` 0.10.1) reads for canon: `prepare` makes a git repository with one commit, a strict policy with no review round cap (a cap refuses
-//! the upper bound of `round` at `/round`, which `L1.domains` sends), and the files the dashboard and the artifact store need; `env` selects the canon server of the `remote-fake` build (`CANON_REMOTE=fake`), which the previews and commits of the remote moves reach; `setup` is `init`, two subjects (so a listing has a second page) and what the findings, scenarios and divergences of the
+//! the upper bound of `round` at `/round`, which `L1.domains` sends), and the files the dashboard and the artifact store need; `setup` is `init`, two subjects (so a listing has a second page) and what the findings, scenarios and divergences of the
 //! entries need, each a request `{operation, arguments}`; `probe` is `status`; `registry` is `"from-schema"` (the checker reads canon's own registry, so no copy of it can drift);
 //! `operations` holds, per operation id, the requests the checks send (`ok`, `paged`, `preview`, `missingValue`, `fields`, `domainRejects`, `allowedEffects`, `batchFailsAt`).
 //! The fixture is written by hand; this test holds it to the catalog it is a fixture for.
@@ -208,8 +208,7 @@ fn atip_check_39_the_canon_fixture_is_a_fixture_for_the_catalog() {
             "timeoutSeconds"
         ]
     );
-    // the remote moves run against the canon server in the process of the `remote-fake` build (src/remote/fake.rs)
-    assert_eq!(fixture["env"], json!({"CANON_REMOTE": "fake"}));
+    assert_eq!(fixture["env"], json!({}));
     // The calls the L0 and L1 checks need: a page and a next step, and a refusal of a missing value.
     assert!(fixture["operations"]["query"]["ok"]
         .as_array()

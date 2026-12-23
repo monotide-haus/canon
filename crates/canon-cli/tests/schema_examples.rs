@@ -40,15 +40,6 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("reviews.change", "a chore change: the scratch repo's add-login is a feature, and a feature is reviewed per scenario"),
     ("workflows.retire", "a newer locked version of the workflow: the scratch repo has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
     ("scenarios.supersede", "an existing active replacement scenario: the scratch repo leaves `auth.login.02` free for `scenarios create`, so superseding with `--by auth.login.02` is refused (SCENARIO_NOT_FOUND)"),
-    // remote mode (0.51): tests/remote_mode.rs runs each against a local Forgejo and the canon server
-    ("remote.archive", "a canon server, and a product repository with an `origin` whose default branch left remote mode"),
-    ("remote.check", "a repository in remote mode and its canon server"),
-    ("remote.disable", "a repository in remote mode and its canon server"),
-    ("remote.enable", "a canon server and a product repository with an `origin` on GitHub"),
-    ("remote.exchange", "a repository in remote mode, its canon server and a CI job's identity"),
-    ("remote.land", "a repository in remote mode, its canon server and a CI job's identity"),
-    ("remote.publish", "a repository in remote mode on a product branch, and its canon server"),
-    ("remote.sync", "a repository in remote mode on a product branch, and its canon server"),
 ];
 
 /// Examples that are not run at all.

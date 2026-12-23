@@ -1581,14 +1581,6 @@ pub fn run_revert(
     let refused = |code: &'static str, message: String| {
         crate::cli_error::refused(code, message).hint(atip::Hint::text("run `canon migrate-revert` in a repo `canon migrate --commit` ran in, or name its backup with `--backup .canon/migrate-backup/<timestamp>`")).emit("canon migrate-revert", json)
     };
-    // Remote mode has nowhere to go down to: canon 0.50 cannot open a remote-mode repository, and `canon remote disable` is
-    // the way back to local mode (0.51 F9).
-    if crate::stores::read_storage(&repo.join("canon.yaml")).is_ok_and(|config| config.is_remote())
-    {
-        return crate::cli_error::refused("REMOTE_OPERATION_UNSUPPORTED", "`canon migrate-revert` restores `.canon/` as a whole, and in remote mode the records are commits of the records repository; nothing was changed")
-            .hint(atip::Hint::text("run `canon remote disable` to move the records back to this repository first"))
-            .emit("canon migrate-revert", json);
-    }
     // both progress database names: refused by name before anything else is read, as every opener of the file does
     if canon_store::storage::progress_db_state(&repo) == canon_store::storage::ProgressDbState::Both
     {
