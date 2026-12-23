@@ -81,6 +81,9 @@ pub fn import(
     repository: &Repository,
     request: &Request<'_>,
 ) -> Result<Value, StoreError> {
+    if let Some(old) = &request.records {
+        check_address(old.url)?;
+    }
     if code.source(repository).is_none() {
         return Err(invalid(
             "repository",
@@ -217,6 +220,18 @@ fn server_settings(settings: &str) -> Result<String, StoreError> {
         ));
     }
     Ok(out)
+}
+
+/// Refuse an address that is none, or that has a user name or secret in it: it would be on a command line and in errors.
+fn check_address(url: &str) -> Result<(), StoreError> {
+    let problem = match url.split_once("://") {
+        None => "is not an address such as `https://git.example.com/acme/widget.git`",
+        Some((_, rest)) if rest.split('/').next().unwrap_or_default().contains('@') => {
+            "has a user name or a secret in it; give them as files, with --records-username-file and --records-token-file"
+        }
+        Some(_) => return Ok(()),
+    };
+    Err(invalid("records", problem))
 }
 
 fn from_old_host(
@@ -585,6 +600,18 @@ pub(crate) fn copy_progress(from: &Path, to: &Path) -> Result<bool, StoreError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_secret_in_the_address_of_the_old_host_is_refused_and_not_repeated() {
+        check_address("https://git.example.com/acme/widget.git").unwrap();
+        for url in [
+            "https://reader:s3cret@git.example.com/a.git",
+            "--upload-pack=x",
+        ] {
+            let refused = check_address(url).unwrap_err().to_string();
+            assert!(!refused.contains("s3cret"), "{refused}");
+        }
+    }
 
     #[test]
     fn the_settings_of_the_old_remote_mode_lose_the_pointer_and_nothing_else() {
