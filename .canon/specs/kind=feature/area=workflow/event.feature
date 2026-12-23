@@ -65,3 +65,23 @@ Feature: workflow event
     When canon workflows status, canon status and canon subjects get run
     Then workflows status lists the event and the tag
     And the JSON of status and subjects get carries each step of the workflow with its state, and the event and tag counts
+
+  # canon: {"schema":1,"at":"2026-12-23T13:58:34Z","actor":{"agent_id":"canon-owner-per-soo","role":"implementer"}}
+  @subject:workflows
+  @case:happy
+  @flow:canon-0-62-2-workflow-demands.F5
+  @workflow.event.07
+  Scenario: A waiver or a scale judgement says at once what it will not do
+    Given a change of a shipped subject with a recorded step of a required workflow
+    When a permitted role waives the trigger or the scale level is judged
+    Then the record is written with warnings that say when it counts, that a waiver answers for the whole pull request, and that started workflows stay asked
+
+  # canon: {"schema":1,"at":"2026-12-23T13:58:35Z","actor":{"agent_id":"canon-owner-per-soo","role":"implementer"}}
+  @subject:workflows
+  @case:failure
+  @flow:canon-0-62-2-workflow-demands.F5
+  @workflow.event.08
+  Scenario: A refused waiver writes and warns nothing, and an unshipped change gets no shipped-subject warning
+    Given a change of a subject that is not shipped
+    When a waiver is refused, or a waiver is recorded
+    Then a refused waiver writes and warns nothing, and no shipped-subject warning is given
