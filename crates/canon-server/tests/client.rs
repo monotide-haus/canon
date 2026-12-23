@@ -15,7 +15,7 @@ use canon_server::code::{Code, Source, Sources};
 use canon_server::import::{import, Request};
 use canon_server::run::Repository;
 use canon_server::store::Store;
-use fixture::{canon_binary, Fixture, CHANGE, REPOSITORY};
+use fixture::{canon_binary, Fixture, CHANGE, FINDINGS, REPOSITORY};
 use serde_json::Value;
 
 /// `canon-server serve` over the fixture's repository, stopped when it is dropped.
@@ -215,4 +215,36 @@ fn server_client_01_a_review_written_in_one_empty_folder_is_read_in_another_by_t
         "{}",
         said(&gone)
     );
+}
+
+/// What canon takes as an option only travels in the request's query: a list's `--limit`, `--cursor` and `--all`, and a
+/// destructive command's `--commit --plan-digest`.
+#[test]
+fn server_front_23_the_client_pages_a_list_and_commits_a_previewed_command() {
+    let server = start();
+    let dir = server.folder("pages");
+    server.login(&dir);
+    let answered = |args: &[&str]| -> Value {
+        let out = server.canon(&dir, LEAD, args);
+        assert!(out.status.success(), "{args:?}: {}", said(&out));
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let list = ["findings", "list", "--change", CHANGE, "--json"];
+    let first = answered(&[&list[..], &["--limit=1"]].concat());
+    let cursor = first["meta"]["page"]["nextCursor"].as_str().unwrap();
+    let cursor = format!("--cursor={cursor}");
+    let second = answered(&[&list[..], &["--limit=1", &cursor]].concat());
+    assert_ne!(second["data"]["items"], first["data"]["items"]);
+    let all = answered(&[&list[..], &["--all"]].concat());
+    assert_eq!(
+        all["data"]["items"].as_array().map(Vec::len),
+        Some(FINDINGS)
+    );
+
+    let preview = answered(&["ledger", "compact", "--json"]);
+    assert_eq!(preview["data"]["committed"], false, "{preview}");
+    let digest = preview["data"]["planDigest"].as_str().unwrap();
+    let commit = ["ledger", "compact", "--commit", "--plan-digest", digest];
+    let committed = answered(&[&commit[..], &["--json"]].concat());
+    assert_eq!(committed["data"]["committed"], true, "{committed}");
 }
