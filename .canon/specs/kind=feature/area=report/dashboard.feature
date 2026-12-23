@@ -45,11 +45,12 @@ Feature: report dashboard
   # canon: {"schema":1,"at":"2026-10-21T11:57:34Z","actor":{"agent_id":"canon-impl-025"}}
   @subject:report-generation
   @case:happy
+  @flow:canon-0-62-brief-contract-digest.F1
   @report.dashboard.05
   Scenario: The briefs page lists the live briefs that await approval, read by the checker's own parser
     Given a repository with live changes whose briefs are approved, unapproved, and archived
     When GET /api/briefs is requested
-    Then it lists only the live unapproved briefs, each with its subjects, raw text, the sha256 of the file's bytes, its sections and flow steps read by canon briefs check's own parser (found by their English headings, so a Korean-prose brief reads the same, and a shipped Korean heading is flagged old-format), and its findings with an approvable flag
+    Then it lists only the live unapproved briefs, each with its subjects, raw text, the sha256 digest of its contract, its sections and flow steps read by canon briefs check's own parser (found by their English headings, so a Korean-prose brief reads the same, and a shipped Korean heading is flagged old-format), and its findings with an approvable flag
 
   # canon: {"schema":1,"at":"2026-10-21T11:57:34Z","actor":{"agent_id":"canon-impl-025"}}
   @subject:report-generation
@@ -64,9 +65,10 @@ Feature: report dashboard
   # canon: {"schema":1,"at":"2026-10-21T11:57:34Z","actor":{"agent_id":"canon-impl-025"}}
   @subject:report-generation
   @case:failure
+  @flow:canon-0-62-brief-contract-digest.F2
   @report.dashboard.07
-  Scenario: A brief that changed since the page loaded is refused and left as it is
-    Given a briefs page that loaded a brief and a brief file edited afterwards
+  Scenario: A brief whose contract changed since the page loaded is refused and left as it is
+    Given a briefs page that loaded a brief and a brief file edited in a contract section afterwards
     When the page posts the approval with the sha256 it loaded
     Then the server answers 409 BRIEF_PAGE_STALE
     And the brief file and the policy approval are untouched
@@ -136,9 +138,10 @@ Feature: report dashboard
   @subject:report-generation
   @case:failure
   @flow:canon-0-31-loop.F2
+  @flow:canon-0-62-brief-contract-digest.F2
   @report.dashboard.14
-  Scenario: A selected brief edited after the page read it refuses the whole request and names it
-    Given a briefs page that read three briefs and one of them edited afterwards
+  Scenario: A selected brief whose contract changed after the page read it refuses the whole request and names it
+    Given a briefs page that read three briefs and one of them edited in a contract section afterwards
     When the page's request approves all three
     Then the server answers 409 BRIEF_PAGE_STALE, the refused brief's own code, with no error.details (one stale brief is the refusal itself; details is for several causes) and no data
     And none of the three briefs and no policy approval changed, and the refusal names the refused brief

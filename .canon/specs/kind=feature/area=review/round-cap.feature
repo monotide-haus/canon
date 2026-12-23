@@ -35,9 +35,10 @@ Feature: review round-cap
   @subject:review-attestation
   @case:failure
   @flow:canon-0-61-review-round-cap.F2
+  @flow:canon-0-62-brief-contract-digest.F3
   @review.round-cap.04
   Scenario: Over-cap and backward plan rounds and unneeded or malformed escalations are refused
-    Given a repository with cap 3 and a change whose brief was edited after a round-2 plan review
+    Given a repository with cap 3 and a change whose brief had a contract section edited after a round-2 plan review
     When canon reviews brief records round 4 without escalation, round 1 or 2 on the new digest, round 3 with an escalation, an escalation without a cap, and the escalation "x"
     Then the commands refuse with REVIEW_ROUND_CONFLICT OVER_CAP exit 2, BACKWARD, REVIEW_ARGUMENT_INVALID ESCALATION_UNNEEDED twice and ESCALATION_SHAPE, and nothing is written
 
@@ -150,10 +151,11 @@ Feature: review round-cap
   @subject:review-attestation
   @case:edge
   @flow:canon-0-61-4-review-cap-since.F2
+  @flow:canon-0-62-brief-contract-digest.F3
   @review.round-cap.15
   Scenario: The delegation hint and canon context follow the start time
     Given a delegated brief approval, a cap of 3 and a plan stage that reached round 5 before the start time
-    When the brief changes and `canon briefs get` runs, at round 6 and again at round 7
+    When the brief's contract changes and `canon briefs get` runs, at round 6 and again at round 7
     Then the hint asks for round 6 without an escalation and for round 7 with one
     And `canon context` shows the start time beside the cap
 

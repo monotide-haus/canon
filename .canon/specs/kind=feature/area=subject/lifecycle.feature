@@ -434,10 +434,11 @@ Feature: subject lifecycle
   @subject:subject-lifecycle
   @case:failure
   @flow:canon-0-31-loop.F3
+  @flow:canon-0-62-brief-contract-digest.F2
   @subject.lifecycle.43
-  Scenario: An approved tagged change edited afterwards, with or without its tags removed, still refuses reopen
+  Scenario: An approved tagged change whose contract was edited afterwards, with or without its tags removed, still refuses reopen
     Given a shipped subject adopting two approved tagged changes
-    When the brief of one is edited after its approval, and then its scenarios' tags are removed too
+    When a contract section of one's brief is edited after its approval, and then its scenarios' tags are removed too
     Then reopen refuses naming that change's brief.md as changed since its approval, BRIEF_APPROVAL_STALE
     And the other approved change is not named, and approving the edited brief again lets the reopen go through
 
@@ -445,10 +446,11 @@ Feature: subject lifecycle
   @subject:subject-lifecycle
   @case:failure
   @flow:canon-0-31-loop.F3
+  @flow:canon-0-62-brief-contract-digest.F2
   @subject.lifecycle.44
-  Scenario: An approved feature brief no scenario tags, edited afterwards, refuses ship and is named
+  Scenario: An approved feature brief no scenario tags, its contract edited afterwards, refuses ship and is named
     Given a verifying subject adopting an approved feature change no scenario is tagged for and an approved tagged change
-    When the untagged change's brief is edited after its approval and the subject ships
+    When a contract section of the untagged change's brief is edited after its approval and the subject ships
     Then shipping exits 2 naming that change's brief.md with BRIEF_APPROVAL_STALE, and not the other change's
     And status lists that change's brief as changed with reason approved, and approving it again lets the subject ship
 

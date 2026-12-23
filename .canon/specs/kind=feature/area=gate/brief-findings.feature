@@ -17,10 +17,11 @@ Feature: gate brief-findings
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-61-4-brief-findings.F1
+  @flow:canon-0-62-brief-contract-digest.F3
   @gate.brief-findings.02
   Scenario: A fixed brief with no author record of its current text is attributed before it is reviewed
     Given a shipped subject with two evidenced and reviewed scenarios, and a new change whose brief review raised a blocker
-    And the blocker is closed `fixed` and the brief was then edited without being attributed
+    And the blocker is closed `fixed` and a contract section of the brief was then edited without being attributed
     When `canon gate check` and `canon status` run
     Then both name `canon briefs attribute` before the round 2 `canon reviews brief`
 
@@ -142,12 +143,13 @@ Feature: gate brief-findings
   @subject:gate-trust-spine
   @case:failure
   @flow:canon-0-61-4-brief-findings.F2
+  @flow:canon-0-62-brief-contract-digest.F2
   @gate.brief-findings.13
-  Scenario: Before the change ships, a brief edit after the approve brings the report back until a new approve
+  Scenario: Before the change ships, a contract edit after the approve brings the report back until a new approve
     Given a shipped subject with two evidenced and reviewed scenarios, and a new change whose brief review raised a blocker
     And the brief was fixed and attributed and the blocker closed `fixed`
     And the brief was approved by an independent reviewer in round 2 and by the owner
-    When the brief is edited and attributed
+    When a contract section of the brief is edited and attributed
     Then the blocker is reported again, asking for round 3
     And an independent round 3 approve of the new text settles it
 
@@ -221,3 +223,15 @@ Feature: gate brief-findings
     And new evidence for both scenarios settled it
     When a later review says `revise`, the brief is edited without attribution, and the author record and the named review become unreadable
     Then `canon gate check` reports no open blocker after any of these
+
+  # canon: {"schema":1,"at":"2026-12-23T04:25:21Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:gate-trust-spine
+  @case:failure
+  @flow:canon-0-62-brief-contract-digest.F2
+  @gate.brief-findings.20
+  Scenario: Only a contract edit reopens a settled brief finding and the approval
+    Given a brief blocker settled by an approving review, and the brief approved by the owner
+    When the title is changed and a Materials section added
+    Then the finding stays settled and the brief stays approved
+    And after Out of scope is changed the gate waits for a round 3 review and canon briefs get names Out of scope
+    And with that text restored both stand again
