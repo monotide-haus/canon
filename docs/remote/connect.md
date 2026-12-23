@@ -18,7 +18,10 @@ The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflo
 |---|---|
 | `files` | how many files were taken |
 | `notTaken` | files left out, such as local databases |
+| `otherBranches` | branches with files under `.canon/` that the imported commit and its history lack: how many, and the changes they belong to |
 | `missingCommits` | commits a record names and the code host no longer has; evidence for them does not count |
+
+An import never adds to a repository the server has. If `otherBranches` names a branch you need, merge it into the default branch, [move the imported repository aside](backup.md#bring-a-repository-back) and import again, before anybody writes to the server.
 
 It refuses a repository the server already has, and an owner that is not in the settings. It also refuses a commit whose feature files `canon inventory sync` refuses, and names each problem. A refused import leaves nothing behind.
 

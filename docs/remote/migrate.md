@@ -38,7 +38,7 @@ kubectl -n canon exec deploy/canon-server -- rm /tmp/old-username /tmp/old-token
 
 While a branch holds records the default branch does not, the import is refused, takes nothing, and lists each such branch with its number of records. Land it, or give it up by name with `--leave <branch>`; the option can be repeated. The branch stays on the old host either way.
 
-The answer lists `files`, `leftBranches` and `missingCommits`. Compare `files` with the old repository before you go on.
+The answer lists `files`, `leftBranches` and `missingCommits`. Compare `files` with the old repository before you go on. `otherBranches` names the branches of the product repository that still hold records from before the old remote mode; the import does not take those either.
 
 ## 4. Point the product at the server
 
