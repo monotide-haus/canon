@@ -1,0 +1,526 @@
+//! 0.63 `canon-0-63-server`, the operations a canon server runs, through the real binary in a local folder: the one read of a
+//! change, saving a text against the hash that was read, a change's links and files, and a person's approval of the text they
+//! read.
+//!
+//! Each test is named by the scenario it proves (`.canon/specs/kind=feature/area=server/ops.feature`): `server_ops_01_…`
+//! proves `server.ops.01`.
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+use tempfile::TempDir;
+
+const CHANGE: &str = "add-login";
+const BRIEF_ID: &str = ".canon~changes~add-login~brief.md";
+const PULL_57: &str = "https://github.com/acme/widget/pull/57";
+
+fn brief(outcome: &str) -> String {
+    format!(
+        "# Change\n\n\
+## Intent\n\nChange\n\nVisitors lose their cart when they switch devices.\n\n\
+## Desired outcome\n\n{outcome} ==**The cart follows the account.**==\n\n\
+## User flow\n\n1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==\n\n\
+## Step detail\n\n### F1 Submit\n\nThe server issues the session. ==**The password is never logged.**==\n\n\
+## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
+## Questions and assumptions\n\nNone.\n\n\
+## Out of scope\n\nSocial sign-in.\n"
+    )
+}
+
+fn output(o: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
+}
+
+/// `canon <args> --json` in `repo`; `env` is what a server sets for one caller.
+fn command(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
+    let mut command = hermetic::canon();
+    command
+        .args(args)
+        .arg("--json")
+        .env_remove("CANON_TOKEN_NAME")
+        .env_remove("CANON_CODE_COMMIT")
+        .env_remove("CANON_RECORDS_REF")
+        .envs(env.iter().copied())
+        .current_dir(repo);
+    command
+}
+
+fn run_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> (Option<i32>, Value) {
+    let out = command(repo, args, env).output().expect("spawn canon");
+    let body = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{args:?}: not JSON ({e}): {}", output(&out)));
+    (out.status.code(), body)
+}
+
+/// The answer of a call that succeeds.
+fn ok_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> Value {
+    let (exit, body) = run_env(repo, args, env);
+    assert_eq!(exit, Some(0), "{args:?}: {body}");
+    body
+}
+
+fn ok(repo: &Path, args: &[&str]) -> Value {
+    ok_env(repo, args, &[])
+}
+
+/// The `error` of a call that is refused with `code`.
+fn refused(repo: &Path, args: &[&str], code: &str) -> Value {
+    let (exit, body) = run_env(repo, args, &[]);
+    assert_eq!(body["error"]["code"], code, "{args:?}: {body}");
+    assert_ne!(exit, Some(0), "{args:?}: {body}");
+    body["error"].clone()
+}
+
+fn string(value: &Value) -> String {
+    value
+        .as_str()
+        .unwrap_or_else(|| panic!("not a string: {value}"))
+        .to_string()
+}
+
+fn brief_path(repo: &Path) -> PathBuf {
+    repo.join(format!(".canon/changes/{CHANGE}/brief.md"))
+}
+
+/// A repository with one change whose brief passes its check, attributed to `a1` in session `s1`.
+fn repo() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@example.com"],
+        &["config", "commit.gpgsign", "false"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(r)
+            .output()
+            .expect("spawn git");
+        assert!(out.status.success(), "git {args:?}: {}", output(&out));
+    }
+    let out = hermetic::canon()
+        .args(["init", "--no-harness", "--no-agents-md"])
+        .current_dir(r)
+        .output()
+        .expect("spawn canon");
+    assert!(out.status.success(), "{}", output(&out));
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "s", "--domain", "dev", "--title", "S",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            CHANGE,
+            "--subject",
+            "s",
+            "--title",
+            "Add login",
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+        ],
+    );
+    std::fs::write(brief_path(r), brief("A visitor sees the saved cart.")).unwrap();
+    ok(
+        r,
+        &[
+            "briefs",
+            "attribute",
+            CHANGE,
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+        ],
+    );
+    dir
+}
+
+fn view(repo: &Path) -> Value {
+    ok(repo, &["changes", "get", CHANGE])["data"].clone()
+}
+
+fn save<'a>(id: &'a str, body: &'a str, expected: &'a str, actor: &'a str) -> [&'a str; 11] {
+    [
+        "texts",
+        "update",
+        id,
+        "--body",
+        body,
+        "--expected",
+        expected,
+        "--actor",
+        actor,
+        "--session",
+        actor,
+    ]
+}
+
+fn approval_digest(repo: &Path) -> String {
+    format!(
+        "{CHANGE}={}",
+        string(&view(repo)["brief"]["approvalDigest"])
+    )
+}
+
+fn approve<'a>(digest: &'a str) -> [&'a str; 9] {
+    [
+        "briefs",
+        "approve",
+        CHANGE,
+        "--approver",
+        "alice",
+        "--note",
+        "approved as read",
+        "--digest",
+        digest,
+    ]
+}
+
+#[test]
+fn server_ops_01_a_second_save_from_the_same_text_is_refused_and_writes_nothing() {
+    let dir = repo();
+    let r = dir.path();
+    let read = ok(r, &["texts", "get", BRIEF_ID])["data"].clone();
+    let expected = string(&read["sha256"]);
+    let first = brief("A visitor finds the saved cart.");
+    let saved = ok(r, &save(BRIEF_ID, &first, &expected, "writer-a"))["data"].clone();
+
+    let second = brief("A visitor keeps the saved cart.");
+    let error = refused(
+        r,
+        &save(BRIEF_ID, &second, &expected, "writer-b"),
+        "TEXT_CONFLICT",
+    );
+    assert_eq!(error["expected"], serde_json::json!([saved["sha256"]]));
+    let current = &error["x-canon"]["current"];
+    assert_eq!(current["sha256"], saved["sha256"], "{error}");
+    assert_eq!(current["actor"], "writer-a", "{error}");
+    assert!(current["at"].is_string(), "{error}");
+    assert_eq!(std::fs::read_to_string(brief_path(r)).unwrap(), first);
+}
+
+#[test]
+fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
+    let dir = repo();
+    let r = dir.path();
+    let before = std::fs::read(r.join("canon.yaml")).unwrap();
+    let read = ok(r, &["texts", "get", "canon.yaml"])["data"].clone();
+    let expected = string(&read["sha256"]);
+    refused(
+        r,
+        &save("canon.yaml", "storage: [\n", &expected, "writer-a"),
+        "TEXT_INVALID",
+    );
+    assert_eq!(std::fs::read(r.join("canon.yaml")).unwrap(), before);
+
+    // A new text that does not pass leaves no file behind.
+    refused(
+        r,
+        &save(
+            ".canon~specs~broken.feature",
+            "not gherkin\n",
+            "none",
+            "writer-a",
+        ),
+        "TEXT_INVALID",
+    );
+    assert!(!r.join(".canon/specs/broken.feature").exists());
+}
+
+#[test]
+fn server_ops_03_an_approval_of_an_old_digest_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    let old = approval_digest(r);
+    let read = ok(r, &["texts", "get", BRIEF_ID])["data"].clone();
+    ok(
+        r,
+        &save(
+            BRIEF_ID,
+            &brief("A visitor finds the cart of every device."),
+            &string(&read["sha256"]),
+            "writer-a",
+        ),
+    );
+    let error = refused(r, &approve(&old), "BRIEF_PAGE_STALE");
+    assert_eq!(error["field"], "/digest", "{error}");
+    assert_eq!(view(r)["approval"]["state"], "missing");
+}
+
+/// The one file of the ledger directory of `kind`.
+fn record_of(repo: &Path, kind: &str) -> PathBuf {
+    let dir = repo.join(format!(".canon/ledger/kind={kind}"));
+    let files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "json"))
+        .collect();
+    assert_eq!(files.len(), 1, "{files:?}");
+    files[0].clone()
+}
+
+#[test]
+fn server_ops_04_a_damaged_record_is_unreadable_and_a_deleted_one_missing() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &approve(&approval_digest(r)));
+    let whole = view(r);
+    assert_eq!(whole["complete"], true, "{whole}");
+    assert_eq!(whole["approval"]["state"], "present", "{whole}");
+    assert_eq!(whole["findings"]["state"], "missing", "{whole}");
+
+    let record = record_of(r, "change_state");
+    std::fs::write(&record, "{").unwrap();
+    let damaged = view(r);
+    assert_eq!(damaged["approval"]["state"], "unreadable", "{damaged}");
+    assert_eq!(damaged["complete"], false, "{damaged}");
+    let listed = ok(r, &["changes", "list"])["data"].clone();
+    assert_eq!(listed["complete"], false, "{listed}");
+    let rows = ok(r, &["briefs", "list"])["data"].clone();
+    assert_eq!(rows["complete"], false, "{rows}");
+
+    std::fs::remove_file(&record).unwrap();
+    let deleted = view(r);
+    assert_eq!(deleted["approval"]["state"], "missing", "{deleted}");
+    assert_eq!(deleted["complete"], true, "{deleted}");
+
+    refused(r, &["changes", "get", "no-such-change"], "CHANGE_NOT_FOUND");
+}
+
+fn link<'a>(verb: &'a str, url: &'a str, actor: &'a str) -> [&'a str; 9] {
+    [
+        "changes",
+        verb,
+        CHANGE,
+        "--url",
+        url,
+        "--actor",
+        actor,
+        "--session",
+        actor,
+    ]
+}
+
+#[test]
+fn server_ops_05_a_link_added_twice_updates_and_a_pull_request_names_its_changes() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &link("link", PULL_57, "a1"));
+    let again = ok(r, &link("link", PULL_57, "a1"));
+    assert_eq!(again["data"]["unchanged"], true, "{again}");
+    ok(r, &link("link", PULL_57, "a2"));
+    let links = view(r)["links"].clone();
+    assert_eq!(links["items"].as_array().unwrap().len(), 1, "{links}");
+    assert_eq!(links["items"][0]["actor"], "a2", "{links}");
+
+    let of_57 = ["changes", "list", "--pull-request", "57"];
+    let changes = ok(r, &of_57)["data"]["changes"].clone();
+    assert_eq!(changes.as_array().unwrap().len(), 1, "{changes}");
+    assert_eq!(changes[0]["change"], CHANGE);
+    ok(r, &link("unlink", PULL_57, "a2"));
+    assert_eq!(ok(r, &of_57)["data"]["changes"], serde_json::json!([]));
+}
+
+#[test]
+fn server_ops_06_what_was_written_since_the_approval_is_named_with_actor_and_token() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &approve(&approval_digest(r)));
+    assert_eq!(view(r)["movedSinceApproval"], serde_json::json!([]));
+
+    let settings = ok(r, &["texts", "get", "canon.yaml"])["data"].clone();
+    let longer = format!("{}# a note\n", string(&settings["body"]));
+    ok_env(
+        r,
+        &save("canon.yaml", &longer, &string(&settings["sha256"]), "a2"),
+        &[("CANON_TOKEN_NAME", "host-b")],
+    );
+    ok(r, &link("link", PULL_57, "a3"));
+    let moved = view(r)["movedSinceApproval"].clone();
+    assert_eq!(moved.as_array().unwrap().len(), 2, "{moved}");
+    assert_eq!(moved[0]["kind"], "settings", "{moved}");
+    assert_eq!(moved[0]["target"], "canon.yaml", "{moved}");
+    assert_eq!(moved[0]["actor"], "a2", "{moved}");
+    assert_eq!(moved[0]["token"], "host-b", "{moved}");
+    assert!(moved[0]["at"].is_string(), "{moved}");
+    assert_eq!(moved[1]["kind"], "link", "{moved}");
+    assert!(moved[1].get("token").is_none(), "{moved}");
+}
+
+#[test]
+fn server_ops_07_a_shown_brief_counts_only_for_the_token_and_session_it_was_shown_to() {
+    let dir = repo();
+    let r = dir.path();
+    let caller = |token: &'static str, session: &'static str| {
+        [("CANON_TOKEN_NAME", token), ("CANON_SESSION", session)]
+    };
+    ok_env(
+        r,
+        &["briefs", "get", CHANGE, "--body"],
+        &caller("host-a", "sa"),
+    );
+    let relayed = [
+        "briefs",
+        "approve",
+        CHANGE,
+        "--approver",
+        "alice",
+        "--note",
+        "yes",
+        "--relayed-via",
+        "ask",
+        "--relay-ref",
+        "issue:1",
+        "--as",
+        "implementer",
+        "--actor",
+        "impl",
+    ];
+    for other in [caller("host-b", "sa"), caller("host-a", "sb")] {
+        let (_, body) = run_env(r, &relayed, &other);
+        assert_eq!(body["error"]["code"], "INPUT_INVALID", "{body}");
+        assert_eq!(body["error"]["field"], "/digest", "{body}");
+    }
+    ok_env(r, &relayed, &caller("host-a", "sa"));
+}
+
+/// `files put` of `source` as `id`, expecting a new file.
+fn put<'a>(id: &'a str, source: &'a str) -> [&'a str; 9] {
+    [
+        "files",
+        "put",
+        id,
+        "--parent",
+        CHANGE,
+        "--file",
+        source,
+        "--expected",
+        "none",
+    ]
+}
+
+/// A file outside the repository holding `bytes`.
+fn outside(bytes: &[u8]) -> (TempDir, String) {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("receipt.json");
+    std::fs::write(&file, bytes).unwrap();
+    let path = file.to_str().unwrap().to_string();
+    (dir, path)
+}
+
+#[test]
+fn server_ops_08_a_change_holds_files_beside_its_brief() {
+    let dir = repo();
+    let r = dir.path();
+    let (_outside, source) = outside(b"{\"ok\":true}");
+    ok(r, &put("design~receipt.json", &source));
+    let listed = ok(r, &["files", "list", "--parent", CHANGE])["data"]["files"].clone();
+    assert_eq!(listed[0]["name"], "design/receipt.json", "{listed}");
+    assert_eq!(view(r)["files"]["items"], listed);
+    let got = ok(
+        r,
+        &["files", "get", "design~receipt.json", "--parent", CHANGE],
+    )["data"]
+        .clone();
+    assert_eq!(got["content"], "eyJvayI6dHJ1ZX0=", "{got}");
+}
+
+#[test]
+fn server_ops_09_a_file_canon_writes_or_one_that_moved_is_not_written() {
+    let dir = repo();
+    let r = dir.path();
+    let (_outside, source) = outside(b"{\"ok\":true}");
+    ok(r, &put("design~receipt.json", &source));
+    std::fs::write(&source, b"{\"ok\":false}").unwrap();
+    refused(r, &put("design~receipt.json", &source), "FILE_CONFLICT");
+    let brief_before = std::fs::read(brief_path(r)).unwrap();
+    refused(r, &put("brief.md", &source), "FILE_INVALID");
+    refused(r, &put("..~..~canon.yaml", &source), "FILE_INVALID");
+    assert_eq!(std::fs::read(brief_path(r)).unwrap(), brief_before);
+    refused(
+        r,
+        &["files", "list", "--parent", "no-such-change"],
+        "CHANGE_NOT_FOUND",
+    );
+}
+
+#[test]
+fn server_ops_10_a_person_approves_the_text_read_by_its_digest() {
+    let dir = repo();
+    let r = dir.path();
+    ok(r, &approve(&approval_digest(r)));
+    let after = view(r);
+    assert_eq!(after["status"], "approved", "{after}");
+    assert_eq!(after["approval"]["approver"], "alice", "{after}");
+    assert_eq!(after["approval"]["current"], true, "{after}");
+    let rows = ok(r, &["briefs", "list"])["data"].clone();
+    assert_eq!(rows["briefs"][0]["status"], "approved", "{rows}");
+}
+
+#[test]
+fn server_ops_11_a_text_saved_against_the_hash_read_is_saved_once() {
+    let dir = repo();
+    let r = dir.path();
+    let expected = string(&ok(r, &["texts", "get", BRIEF_ID])["data"]["sha256"]);
+    let new = brief("A visitor finds the saved cart.");
+    ok(r, &save(BRIEF_ID, &new, &expected, "writer-a"));
+    // The same save again, as after a lost answer, adds nothing.
+    let again = ok(r, &save(BRIEF_ID, &new, &expected, "writer-a"));
+    assert_eq!(again["data"]["unchanged"], true, "{again}");
+    assert_eq!(std::fs::read_to_string(brief_path(r)).unwrap(), new);
+
+    // Every listed id reads the text the list names.
+    let listed = ok(r, &["texts", "list", "--all"])["data"]["texts"].clone();
+    for text in listed.as_array().unwrap() {
+        let id = string(&text["id"]);
+        assert_eq!(
+            ok(r, &["texts", "get", &id])["data"]["sha256"],
+            text["sha256"]
+        );
+    }
+}
+
+#[test]
+fn server_ops_12_a_link_that_names_nothing_linkable_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    refused(
+        r,
+        &link("link", "https://github.com/acme/widget/issues/3", "a1"),
+        "INPUT_INVALID",
+    );
+    assert_eq!(view(r)["links"]["state"], "missing");
+    let mut unlink = link("unlink", PULL_57, "a1");
+    unlink[2] = "no-such-change";
+    refused(r, &unlink, "CHANGE_NOT_FOUND");
+}
+
+#[test]
+fn server_ops_13_a_text_that_does_not_exist_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    refused(
+        r,
+        &["texts", "get", ".canon~changes~no-such-change~brief.md"],
+        "TEXT_NOT_FOUND",
+    );
+    refused(r, &["texts", "list", "--cursor", "zz"], "CURSOR_INVALID");
+}
