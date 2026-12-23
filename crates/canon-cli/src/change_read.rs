@@ -28,7 +28,7 @@ use crate::context::resolve_repo_root;
 use crate::dashboard_briefs::BriefFinding;
 use crate::files::FileEntry;
 use crate::json_out::Report;
-use crate::links::Link;
+use crate::links::{Link, NotCounted};
 
 /// Whether a part of a change could be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -147,6 +147,9 @@ pub struct ChangeListReport {
     /// False when any change is incomplete.
     pub complete: bool,
     pub changes: Vec<ChangeView>,
+    /// The links with the asked pull request's number that are of another repository.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_counted: Vec<NotCounted>,
 }
 
 impl Report for ChangeListReport {}
@@ -252,7 +255,7 @@ fn not_found(change: &ChangeId) -> CliError {
 
 /// Every change of the repository that has a directory, sorted.
 fn change_ids(repo: &Path) -> Result<Vec<ChangeId>, CliError> {
-    let entries = match canon_store::eio::read_dir(&repo.join(paths::CHANGES_DIR)) {
+    let entries = match canon_store::eio::read_dir(repo.join(paths::CHANGES_DIR)) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(read_failed(paths::CHANGES_DIR, &e)),
@@ -955,32 +958,40 @@ pub(crate) fn run_get(args: &ChangeGetArgs) -> u8 {
 pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
     let listed = name_commit(args.rev.as_deref())
-        .and_then(|()| match args.pull_request {
-            Some(number) => crate::links::for_pull_request(&repo, number),
-            None => change_ids(&repo),
+        .and_then(|()| match &args.pull_request {
+            Some(asked) => crate::links::for_pull_request(&repo, asked)
+                .map(|linked| (linked.changes, linked.not_counted)),
+            None => change_ids(&repo).map(|changes| (changes, Vec::new())),
         })
-        .and_then(|changes| {
-            crate::paging::paginate(
+        .and_then(|(changes, not_counted)| {
+            let (changes, page) = crate::paging::paginate(
                 "changes list",
                 changes,
                 |change| change.as_str().to_string(),
                 &args.page.page(),
-            )
-        })
-        .and_then(|(changes, page)| Ok((views(&repo, &changes)?, page)));
+            )?;
+            Ok((views(&repo, &changes)?, page, not_counted))
+        });
     match listed {
-        Ok((changes, page)) => {
+        Ok((changes, page, not_counted)) => {
             if args.json {
                 let mut meta = about(&repo);
                 meta["page"] = json!(page);
                 let report = ChangeListReport {
                     complete: changes.iter().all(|change| change.complete),
                     changes,
+                    not_counted,
                 };
                 crate::json_out::data_with_meta("changes list", &report, meta);
             } else {
                 for view in &changes {
                     human(view);
+                }
+                for link in &not_counted {
+                    println!(
+                        "not counted, another repository: {} {}",
+                        link.change, link.url
+                    );
                 }
                 if let Some(line) = page.human_line() {
                     println!("{line}");

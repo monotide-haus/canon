@@ -71,7 +71,7 @@ reopen a shipped subject use `canon subjects move --to verifying`.")]
     Get(ChangeGetArgs),
     /// Read changes whole: every one, or those linked to a pull request
     #[command(
-        after_help = "Examples:\n  canon changes list --json\n  canon changes list --pull-request 57 --rev 4f2a91c0 --json"
+        after_help = "Examples:\n  canon changes list --json\n  canon changes list --pull-request acme/widget#57 --rev 4f2a91c0d3b5e6a7f8091a2b3c4d5e6f70819203 --json"
     )]
     List(ChangeListArgs),
     /// Put a pull request, branch or commit URL on a change; adding it again updates it
@@ -104,9 +104,9 @@ pub struct ChangeGetArgs {
 /// The flags of `changes list`.
 #[derive(Debug, Args)]
 pub struct ChangeListArgs {
-    /// Only the changes linked to this pull request
-    #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
-    pub pull_request: Option<u64>,
+    /// Only the changes linked to this pull request: `<owner>/<name>#<number>`, its URL, or a bare number (refused when pull requests of more than one repository are linked under it). Links with that number in another repository are listed as not counted
+    #[arg(long, value_name = "PULL_REQUEST", value_parser = crate::links::parse_pull_request)]
+    pub pull_request: Option<crate::links::PullRequestRef>,
     /// The commit whose code freshness is judged for, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out
     #[arg(long, value_name = "SHA", value_parser = crate::gate::parse_commit)]
     pub rev: Option<String>,

@@ -112,3 +112,14 @@ workflows.status	workflow.event.06	workflow.event.03
 workflows.verify	workflow.verify.01	workflow.verify.02,workflow.verify.03
 workflows.waive	workflow.trigger.01	workflow.trigger.02
 roadmap.check	roadmap.check.01,roadmap.status-freshness.01	roadmap.check.02,roadmap.status-freshness.02
+briefs-list	server.ops.10	server.ops.04
+changes-get	server.ops.06	server.ops.04
+changes-link	server.ops.05	server.ops.12
+changes-list	server.ops.05	server.ops.04
+changes-unlink	server.ops.05	server.ops.12
+files-get	server.ops.08	server.ops.09
+files-list	server.ops.08	server.ops.09
+files-put	server.ops.08	server.ops.09
+texts-get	server.ops.11	server.ops.13
+texts-list	server.ops.11	server.ops.13
+texts-update	server.ops.11	server.ops.01,server.ops.02
