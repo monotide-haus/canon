@@ -274,8 +274,7 @@ mod tests {
         assert!(evidence.paths.iter().any(|name| name == "artifact"));
         let paths = served.catalog.openapi()["paths"]
             .as_object()
-            .map(|paths| paths.keys().cloned().collect::<Vec<_>>())
-            .unwrap_or_default();
+            .map_or_default(|paths| paths.keys().cloned().collect::<Vec<_>>());
         assert!(
             paths.iter().any(|path| path == "/v2/reviews/scenario"),
             "{paths:?}"
