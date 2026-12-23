@@ -2370,3 +2370,93 @@ fn remote_release051_21_disable_and_archive_refuse_a_stale_copy_open_records_an_
         text(&missing)
     );
 }
+
+/// `remote.ci-jwt.07`: a token exchanged for a caller's own JWT, stored with `remote login`, runs a records write, and
+/// with the land value a land.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_07_a_stored_token_runs_a_records_write_and_with_the_land_value_a_land() {
+    let (mut product, _) = Product::in_remote_mode();
+    let key = remote_env::SigningKey::es256("es-1");
+    let issuer = remote_env::Issuer::start(&[&key]);
+    product.remote.set_ci(&[
+        "{kind: github-actions}".to_string(),
+        remote_env::jwt_entry(remote_env::ISSUER, &issuer.jwks_url(), "ES256"),
+    ]);
+    // a caller's own settings directory holding nothing but the token `remote login` stores
+    let caller = |name: &str, purpose: &str, account: &str| -> Vec<(String, String)> {
+        let mut claims = remote_env::claims(OWNER);
+        claims["purpose"] = json!(purpose);
+        let bearer = format!("Bearer {}", key.sign(&claims));
+        let (status, answer) = product.remote.call(
+            "POST",
+            "/tokens",
+            &[("Authorization", &bearer)],
+            Some(&json!({"repository": "acme:widget"})),
+        );
+        assert_eq!(status, 201, "{answer}");
+        assert_eq!(answer["data"]["account"], account, "{answer}");
+        let env = vec![(
+            "XDG_CONFIG_HOME".to_string(),
+            product.home.path().join(name).display().to_string(),
+        )];
+        let stored = product.canon_in(
+            &product.work,
+            &[
+                "remote",
+                "login",
+                "--url",
+                &product.remote.server_url,
+                "--token-stdin",
+                "--json",
+            ],
+            &env,
+            answer["data"]["token"].as_str(),
+        );
+        assert!(stored.status.success(), "{}", text(&stored));
+        env
+    };
+
+    let work = caller("unit-config", "work", CI_ACCOUNT);
+    product.git(&product.work, &["checkout", "-q", "-b", "unit", "main"]);
+    product.product_change("unit.txt", "work of the unit");
+    let written = product.canon_in(
+        &product.work,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "cart.add.02",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test unit",
+            "--role",
+            "implementer",
+            "--json",
+        ],
+        &work,
+        None,
+    );
+    assert!(written.status.success(), "{}", text(&written));
+    product.git(&product.work, &["checkout", "-q", "main"]);
+    let merged = product.merge("unit");
+
+    let lander = caller("merge-config", "merge", LAND_ACCOUNT);
+    let ci = product.ci_clone("merge-unit", &merged);
+    let landed = product.canon_in(
+        &ci,
+        &["remote", "land", "--branch", "unit", "--json"],
+        &lander,
+        None,
+    );
+    assert!(landed.status.success(), "{}", text(&landed));
+    assert_eq!(
+        envelope(&landed)["data"]["shape"],
+        "merge",
+        "{}",
+        text(&landed)
+    );
+}

@@ -2,14 +2,16 @@
 //! then the `atip` framing, the validation of the input document and the operation.
 
 use std::io::Read as _;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use atip::http::{self, Access, Deployment, Framed, Head, Refusal, Response};
 use atip::{Envelope, Meta};
 use serde_json::{json, Map, Value};
 
 use crate::catalog::{Served, TOOL};
+use crate::config::Config;
 use crate::errors::error;
-use crate::oidc::{self, Rejected};
+use crate::oidc::{self, Identity, Rejected};
 use crate::service::{Caller, Service};
 
 /// The header an organization administrator's Forgejo token travels in.
@@ -32,6 +34,13 @@ impl Incoming {
             .find(|(held, _)| held.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_str())
     }
+
+    /// The identity token of `Authorization: Bearer`.
+    fn bearer(&self) -> Option<&str> {
+        self.header("Authorization")
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .map(str::trim)
+    }
 }
 
 /// The operations a request without a credential reaches; every other one needs one.
@@ -42,18 +51,16 @@ fn open(id: &str) -> bool {
 /// The caller of `incoming`: `None` without a credential, else a verified CI identity or a Forgejo token, or the `401`/`503`
 /// of a CI identity that does not verify.
 fn caller(service: &Service, incoming: &Incoming, now: i64) -> Result<Option<Caller>, Refusal> {
-    if let Some(bearer) = incoming
-        .header("Authorization")
-        .and_then(|value| value.strip_prefix("Bearer "))
-    {
-        if !service.config.github_actions {
+    if let Some(bearer) = incoming.bearer() {
+        if !service.config.github_actions && service.config.jwt.is_empty() {
             return Err(Refusal::unauthenticated(
                 "INVALID",
                 "this server takes no CI identity token",
             ));
         }
-        return match oidc::verify(bearer.trim(), &service.config.url, now) {
-            Ok(claims) => Ok(Some(Caller::Ci(claims))),
+        return match oidc::verify(bearer, &service.config, now) {
+            Ok(Identity::Actions(claims)) => Ok(Some(Caller::Ci(claims))),
+            Ok(Identity::Jwt(claims)) => Ok(Some(Caller::Jwt(claims))),
             Err(Rejected::Expired) => Err(Refusal::unauthenticated(
                 "EXPIRED",
                 "the CI identity token has expired",
@@ -105,10 +112,13 @@ fn run(
                 ),
                 Err(failure) => (String::new(), failure.code().to_string()),
             };
-            eprintln!(
-                "{}",
-                json!({"event": "tokens.create", "caller": caller.shown(), "repository": repository, "account": account, "result": outcome})
-            );
+            let mut line = json!({"event": "tokens.create", "caller": caller.shown(), "repository": repository, "account": account, "result": outcome});
+            if let Caller::Jwt(identity) = caller {
+                line["issuer"] = json!(identity.issuer);
+                line["subject"] = json!(identity.subject);
+                line["organization"] = json!(identity.organization);
+            }
+            eprintln!("{line}");
             result
         }
         _ => Err(error(
@@ -118,15 +128,46 @@ fn run(
     }
 }
 
-/// The answer to `incoming` at the time `now` (unix seconds).
-pub fn answer(service: &Service, served: &Served, incoming: &Incoming, now: i64) -> Response {
-    let deployment = Deployment {
+fn deployment(service: &Service) -> Deployment<'_> {
+    Deployment {
         base: &service.config.url,
         challenge: "Bearer realm=\"canon\"",
         invalid_challenge: "Bearer realm=\"canon\", error=\"invalid_token\"",
         max_age: 300,
         private: false,
-    };
+    }
+}
+
+/// The most requests with an identity token of one issuer that are answered at once: each may wait 10 s for that issuer's
+/// keys, and a request without a valid signature starts one.
+const MAX_IN_FLIGHT: usize = 32;
+
+/// The lane of a request that is answered off the serving thread: with `jwt` entries, every request with an identity token,
+/// by its issuer (the entry's place; one past the last for the others), so that an issuer whose keys do not come delays
+/// no other caller. `None`: the serving thread answers, one request at a time.
+fn lane(config: &Config, incoming: &Incoming) -> Option<usize> {
+    if config.jwt.is_empty() {
+        return None;
+    }
+    let bearer = incoming.bearer()?;
+    Some(oidc::entry_of(bearer, &config.jwt).map_or(config.jwt.len(), |(place, _)| place))
+}
+
+fn reply(request: tiny_http::Request, response: Response) {
+    let mut reply =
+        tiny_http::Response::from_string(response.body).with_status_code(response.status);
+    for (name, value) in &response.headers {
+        if let Ok(header) = tiny_http::Header::from_bytes(name.as_bytes(), value.as_bytes()) {
+            reply.add_header(header);
+        }
+    }
+    // A client that went away is no reason to stop serving the next one.
+    let _ = request.respond(reply);
+}
+
+/// The answer to `incoming` at the time `now` (unix seconds).
+pub fn answer(service: &Service, served: &Served, incoming: &Incoming, now: i64) -> Response {
+    let deployment = deployment(service);
     let catalog = &served.catalog;
     let caller = match caller(service, incoming, now) {
         Ok(caller) => caller,
@@ -194,49 +235,71 @@ pub fn serve(service: &Service, served: &Served, listen: &str) -> Result<(), Str
         "{}",
         json!({"event": "serve", "listen": listen, "version": service.version})
     );
-    for mut request in server.incoming_requests() {
-        let mut incoming = Incoming {
-            method: request.method().as_str().to_string(),
-            target: request.url().to_string(),
-            headers: request
-                .headers()
+    // one count per `jwt` entry, and one for the other issuers
+    let lanes: Vec<AtomicUsize> = (0..=service.config.jwt.len())
+        .map(|_| AtomicUsize::new(0))
+        .collect();
+    std::thread::scope(|scope| {
+        for mut request in server.incoming_requests() {
+            let mut incoming = Incoming {
+                method: request.method().as_str().to_string(),
+                target: request.url().to_string(),
+                headers: request
+                    .headers()
+                    .iter()
+                    .map(|header| {
+                        (
+                            header.field.as_str().as_str().to_string(),
+                            header.value.as_str().to_string(),
+                        )
+                    })
+                    .collect(),
+                body: Vec::new(),
+            };
+            // the framing refuses a body past `input.maxBytes`; one byte more shows it is past
+            let limit = served
+                .operations
                 .iter()
-                .map(|header| {
-                    (
-                        header.field.as_str().as_str().to_string(),
-                        header.value.as_str().to_string(),
-                    )
-                })
-                .collect(),
-            body: Vec::new(),
-        };
-        // the framing refuses a body past `input.maxBytes`; one byte more shows it is past
-        let limit = served
-            .operations
-            .iter()
-            .map(|operation| operation.doc.input.max_bytes)
-            .max()
-            .unwrap_or(0)
-            .saturating_add(1);
-        if request
-            .as_reader()
-            .take(limit)
-            .read_to_end(&mut incoming.body)
-            .is_err()
-        {
-            continue;
-        }
-        let now = chrono::Utc::now().timestamp();
-        let response = answer(service, served, &incoming, now);
-        let mut reply =
-            tiny_http::Response::from_string(response.body).with_status_code(response.status);
-        for (name, value) in &response.headers {
-            if let Ok(header) = tiny_http::Header::from_bytes(name.as_bytes(), value.as_bytes()) {
-                reply.add_header(header);
+                .map(|operation| operation.doc.input.max_bytes)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1);
+            if request
+                .as_reader()
+                .take(limit)
+                .read_to_end(&mut incoming.body)
+                .is_err()
+            {
+                continue;
+            }
+            let now = chrono::Utc::now().timestamp();
+            let Some(place) = lane(&service.config, &incoming) else {
+                reply(request, answer(service, served, &incoming, now));
+                continue;
+            };
+            let in_flight = &lanes[place];
+            if in_flight.fetch_add(1, Ordering::AcqRel) >= MAX_IN_FLIGHT {
+                in_flight.fetch_sub(1, Ordering::AcqRel);
+                let busy = Refusal::of_error(error(
+                    "UPSTREAM_UNAVAILABLE",
+                    "too many requests wait for the keys of this identity token's issuer",
+                ));
+                reply(request, busy.respond(&served.catalog, &deployment(service)));
+                continue;
+            }
+            let spawned = std::thread::Builder::new().spawn_scoped(scope, move || {
+                reply(request, answer(service, served, &incoming, now));
+                in_flight.fetch_sub(1, Ordering::AcqRel);
+            });
+            if let Err(problem) = spawned {
+                // the request is dropped with the closure, which answers it 500
+                in_flight.fetch_sub(1, Ordering::AcqRel);
+                eprintln!(
+                    "{}",
+                    json!({"event": "serve", "error": format!("cannot start a thread: {problem}")})
+                );
             }
         }
-        // A client that went away is no reason to stop serving the next one.
-        let _ = request.respond(reply);
-    }
+    });
     Ok(())
 }

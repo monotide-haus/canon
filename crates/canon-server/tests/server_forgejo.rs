@@ -8,7 +8,10 @@ mod remote_env;
 use std::path::Path;
 use std::process::Command;
 
-use remote_env::{Job, Remote, ADMIN, ALICE, BOB, CI_ACCOUNT, LAND_ACCOUNT, OTHER_OWNER, OWNER};
+use remote_env::{
+    claims, jwt_entry, Issuer, Job, Remote, SigningKey, ADMIN, ALICE, BOB, CI_ACCOUNT, ISSUER,
+    LAND_ACCOUNT, OTHER_OWNER, OWNER,
+};
 use serde_json::{json, Value};
 
 const SERVER: &str = env!("CARGO_BIN_EXE_canon-server");
@@ -745,4 +748,498 @@ fn remote_release0522_04_with_forgejo_down_the_probe_passes_and_server_get_is_up
         (503, Some("UPSTREAM_UNAVAILABLE")),
         "{answer}"
     );
+}
+
+// ── `remote.ci-jwt`: the `jwt` entries of `ci` ──
+
+const GITHUB: &str = "{kind: github-actions}";
+
+/// Make the records repository `acme:<name>` as `remote enable` does, with alice's token.
+fn enable(remote: &Remote, alice: &str, name: &str) {
+    let (status, answer) = token_create(
+        remote,
+        &[("Forgejo-Token", alice)],
+        &json!({"repository": format!("acme:{name}"), "defaultBranch": "main"}),
+    );
+    assert_eq!(status, 201, "{answer}");
+}
+
+/// A server that takes GitHub Actions and [`ISSUER`] (ES256 and RS256), with `acme:widget` enabled.
+fn start_jwt(keys: &[&SigningKey]) -> (Remote, Issuer, String) {
+    let mut remote = start();
+    let issuer = Issuer::start(keys);
+    remote.set_ci(&[
+        GITHUB.to_string(),
+        jwt_entry(ISSUER, &issuer.jwks_url(), "ES256, RS256"),
+    ]);
+    let alice = remote.user_token(ALICE, &["read:user", "write:repository"]);
+    enable(&remote, &alice, "widget");
+    (remote, issuer, alice)
+}
+
+fn exchange(remote: &Remote, jwt: &str, repository: &str) -> (u16, Value) {
+    let bearer = format!("Bearer {jwt}");
+    token_create(
+        remote,
+        &[("Authorization", &bearer)],
+        &json!({"repository": repository}),
+    )
+}
+
+/// The exchanged token of a 201 answer and its account.
+fn issued(answer: &(u16, Value)) -> (String, String) {
+    assert_eq!(answer.0, 201, "{}", answer.1);
+    let text = |name: &str| {
+        answer.1["data"][name]
+            .as_str()
+            .expect("a member of the token")
+            .to_string()
+    };
+    (text("token"), text("account"))
+}
+
+/// `claims(OWNER)` with `name` set to `value`, or removed for `None`.
+fn changed(name: &str, value: Option<Value>) -> Value {
+    let mut claims = claims(OWNER);
+    let object = claims.as_object_mut().expect("claims are an object");
+    match value {
+        Some(value) => object.insert(name.to_string(), value),
+        None => object.remove(name),
+    };
+    claims
+}
+
+/// The token names of the two accounts: a refusal adds none.
+fn held_tokens(remote: &Remote) -> (Vec<String>, Vec<String>) {
+    (
+        names(remote, &format!("/users/{CI_ACCOUNT}/tokens"), "name"),
+        names(remote, &format!("/users/{LAND_ACCOUNT}/tokens"), "name"),
+    )
+}
+
+/// F1 step 2 and 3: a good entry passes the check as its seventh result; a bad one stops the server, naming the key.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_03_a_good_entry_passes_the_check_and_a_bad_one_stops_the_server() {
+    let mut remote = start();
+    let key = SigningKey::es256("es-1");
+    let issuer = Issuer::start(&[&key]);
+    remote.set_ci(&[
+        GITHUB.to_string(),
+        jwt_entry(ISSUER, &issuer.jwks_url(), "ES256"),
+    ]);
+    let check = remote.server_command(&["check"]);
+    let report: Value = serde_json::from_slice(&check.stdout).expect("check prints JSON");
+    assert!(check.status.success(), "{report}");
+    let checks = report["checks"].as_array().expect("checks");
+    let found: Vec<&str> = checks
+        .iter()
+        .filter_map(|check| check["name"].as_str())
+        .collect();
+    let mut expected = canon_server::check::NAMES.to_vec();
+    expected.push(canon_server::check::JWT_ISSUER);
+    assert_eq!(found, expected, "{report}");
+    assert!(checks.iter().all(|check| check["ok"] == true), "{report}");
+
+    let text = std::fs::read_to_string(&remote.config).expect("the server settings");
+    std::fs::write(&remote.config, text.replace("audience: canon-server, ", ""))
+        .expect("write the server settings");
+    let refused = remote.server_command(&["serve"]);
+    assert_eq!(refused.status.code(), Some(2));
+    let said = String::from_utf8_lossy(&refused.stdout);
+    assert!(said.contains("ci[1].audience"), "{said}");
+}
+
+/// F1 step 4: a closed address, a 404 and an empty key set each fail their result and the command, with the cause.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_04_the_check_names_a_closed_address_a_404_and_an_empty_key_set() {
+    let mut remote = start();
+    let empty = Issuer::start(&[]);
+    let closed = format!("http://127.0.0.1:{}/jwks.json", remote_env::free_port());
+    let missing = format!("{}/nothing", empty.url);
+    let cases = [
+        ("closed.example", closed, "refused"),
+        ("missing.example", missing, "answered 404"),
+        ("empty.example", empty.jwks_url(), "no signing key"),
+    ];
+    let entries: Vec<String> = cases
+        .iter()
+        .map(|(issuer, url, _)| jwt_entry(issuer, url, "ES256"))
+        .collect();
+    remote.set_ci(&entries);
+    let check = remote.server_command(&["check"]);
+    let report: Value = serde_json::from_slice(&check.stdout).expect("check prints JSON");
+    assert_eq!(check.status.code(), Some(1), "{report}");
+    let results: Vec<&Value> = report["checks"]
+        .as_array()
+        .expect("checks")
+        .iter()
+        .filter(|check| check["name"] == canon_server::check::JWT_ISSUER)
+        .collect();
+    assert_eq!(results.len(), cases.len(), "{report}");
+    for (result, (issuer, url, cause)) in results.iter().zip(&cases) {
+        let detail = result["detail"].as_str().expect("a detail");
+        assert_eq!(result["ok"], false, "{report}");
+        assert!(
+            detail.contains(issuer) && detail.contains(url.as_str()) && detail.contains(cause),
+            "{issuer}: {detail}"
+        );
+    }
+}
+
+/// F2: ES256 and RS256 tokens each push a records branch of the named repository and of no other; the same JWT reads its
+/// organization's repositories.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_05_es256_and_rs256_tokens_each_push_a_branch_of_the_named_repository_only() {
+    let (es, rs) = (SigningKey::es256("es-1"), SigningKey::rs256("rs-1"));
+    let (remote, _issuer, alice) = start_jwt(&[&es, &rs]);
+    enable(&remote, &alice, "gadget");
+    for (key, branch) in [(&es, "work-es"), (&rs, "work-rs")] {
+        // the organization is compared ignoring case
+        let jwt = key.sign(&claims("ACME"));
+        let answer = exchange(&remote, &jwt, "acme:widget");
+        let (token, account) = issued(&answer);
+        assert_eq!(account, CI_ACCOUNT, "{}", answer.1);
+        assert_eq!(answer.1["data"]["repository"], "acme:widget");
+        assert!(answer.1["data"]["expiresAt"].is_string(), "{}", answer.1);
+        let (ok, why) = push(&remote, OWNER, "widget", &account, &token, branch);
+        assert!(ok, "{branch}: {why}");
+        let (ok, _) = push(&remote, OWNER, "gadget", &account, &token, branch);
+        assert!(!ok, "the token of acme:widget pushed to acme:gadget");
+
+        let bearer = format!("Bearer {jwt}");
+        for name in ["widget", "gadget"] {
+            let (status, answer) = remote.call(
+                "GET",
+                &format!("/repositories/acme:{name}"),
+                &[("Authorization", &bearer)],
+                None,
+            );
+            assert_eq!(status, 200, "{answer}");
+        }
+    }
+}
+
+/// F2 step 4: only the land value gets the land account, which appends to the records default branch.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_06_only_the_land_value_appends_to_the_default_branch() {
+    let key = SigningKey::es256("es-1");
+    let (remote, _issuer, _) = start_jwt(&[&key]);
+    for (purpose, expected) in [
+        (Some(json!("merge")), LAND_ACCOUNT),
+        (Some(json!("work")), CI_ACCOUNT),
+        (Some(json!("Merge")), CI_ACCOUNT),
+        (Some(json!(["merge"])), CI_ACCOUNT),
+        (None, CI_ACCOUNT),
+    ] {
+        let jwt = key.sign(&changed("purpose", purpose.clone()));
+        let (token, account) = issued(&exchange(&remote, &jwt, "acme:widget"));
+        assert_eq!(account, expected, "{purpose:?}");
+        let (ok, why) = push(&remote, OWNER, "widget", &account, &token, "main");
+        assert_eq!(ok, expected == LAND_ACCOUNT, "{purpose:?}: {why}");
+    }
+}
+
+/// F2 step 8: a key added to the JWKS is accepted at the next exchange and a removed one refused, with no restart.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_08_after_a_key_swap_the_new_key_is_accepted_and_the_old_refused() {
+    let (old, new) = (SigningKey::es256("es-1"), SigningKey::es256("es-2"));
+    let (remote, issuer, _) = start_jwt(&[&old]);
+    issued(&exchange(&remote, &old.sign(&claims(OWNER)), "acme:widget"));
+    let (status, _) = exchange(&remote, &new.sign(&claims(OWNER)), "acme:widget");
+    assert_eq!(status, 401, "the new key is not served yet");
+    issuer.publish(&[&new]);
+    issued(&exchange(&remote, &new.sign(&claims(OWNER)), "acme:widget"));
+    let (status, answer) = exchange(&remote, &old.sign(&claims(OWNER)), "acme:widget");
+    assert_eq!(
+        (status, code(&answer)),
+        (401, ("AUTHENTICATION_REQUIRED", Some("INVALID"))),
+        "{answer}"
+    );
+}
+
+/// F2 step 7: the log line names issuer, subject, organization, repository, account and result, and no token.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_09_the_log_line_of_an_exchange_names_the_caller_and_holds_no_token() {
+    let key = SigningKey::es256("es-1");
+    let (remote, _issuer, _) = start_jwt(&[&key]);
+    let jwt = key.sign(&claims(OWNER));
+    let (token, _) = issued(&exchange(&remote, &jwt, "acme:widget"));
+    let line = remote.exchanges().pop().expect("a log line");
+    for (name, value) in [
+        ("issuer", ISSUER),
+        ("subject", "unit-1"),
+        ("organization", OWNER),
+        ("repository", "acme:widget"),
+        ("account", CI_ACCOUNT),
+        ("result", "ok"),
+    ] {
+        assert_eq!(line[name], value, "{line}");
+    }
+    let log = std::fs::read_to_string(&remote.server_log).expect("the server log");
+    let signature = jwt.rsplit('.').next().expect("a signature");
+    assert!(!log.contains(&token) && !log.contains(signature), "{log}");
+}
+
+/// F3 step 1: each token the server cannot accept answers its code and reason, and Forgejo holds no new token.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_10_every_unacceptable_token_answers_its_code_and_makes_nothing() {
+    let (es, rs) = (SigningKey::es256("es-1"), SigningKey::rs256("rs-1"));
+    // another pair under the published key id
+    let wrong = SigningKey::es256("es-1");
+    let (mut remote, issuer, _) = start_jwt(&[&es, &rs]);
+    remote.set_ci(&[
+        GITHUB.to_string(),
+        jwt_entry(ISSUER, &issuer.jwks_url(), "ES256, RS256"),
+        jwt_entry("es-only.example", &issuer.jwks_url(), "ES256"),
+    ]);
+    let before = held_tokens(&remote);
+    let now = chrono::Utc::now().timestamp();
+    let good = claims(OWNER);
+    let header = |alg: &str| json!({"alg": alg, "typ": "JWT", "kid": "es-1"});
+    let unsigned = |token: String| {
+        let (signed, _) = token.rsplit_once('.').expect("a signature");
+        format!("{signed}.")
+    };
+    let cases = [
+        (
+            "expired",
+            es.sign(&changed("exp", Some(json!(now - 1)))),
+            "EXPIRED",
+        ),
+        (
+            "wrong audience",
+            es.sign(&changed("aud", Some(json!("someone-else")))),
+            "INVALID",
+        ),
+        (
+            "a list without the audience",
+            es.sign(&changed("aud", Some(json!(["a", "b"])))),
+            "INVALID",
+        ),
+        (
+            "unknown issuer",
+            es.sign(&changed("iss", Some(json!("stranger.example")))),
+            "INVALID",
+        ),
+        (
+            "alg none",
+            unsigned(es.sign_as(&header("none"), &good)),
+            "INVALID",
+        ),
+        (
+            "a symmetric alg",
+            es.sign_as(&header("HS256"), &good),
+            "INVALID",
+        ),
+        (
+            "an alg the entry does not allow",
+            rs.sign(&changed("iss", Some(json!("es-only.example")))),
+            "INVALID",
+        ),
+        (
+            "an alg that is not the key's",
+            es.sign_as(&header("RS256"), &good),
+            "INVALID",
+        ),
+        (
+            "no kid",
+            es.sign_as(&json!({"alg": "ES256"}), &good),
+            "INVALID",
+        ),
+        (
+            "unknown kid",
+            es.sign_as(&json!({"alg": "ES256", "kid": "es-9"}), &good),
+            "INVALID",
+        ),
+        (
+            "a critical extension",
+            es.sign_as(
+                &json!({"alg": "ES256", "kid": "es-1", "crit": ["x"], "x": 1}),
+                &good,
+            ),
+            "INVALID",
+        ),
+        ("wrong key", wrong.sign(&good), "INVALID"),
+        (
+            "not yet valid",
+            es.sign(&changed("nbf", Some(json!(now + 30)))),
+            "INVALID",
+        ),
+        ("no exp", es.sign(&changed("exp", None)), "INVALID"),
+        (
+            "no organization claim",
+            es.sign(&changed("org", None)),
+            "INVALID",
+        ),
+        (
+            "an organization that is a number",
+            es.sign(&changed("org", Some(json!(7)))),
+            "INVALID",
+        ),
+        (
+            "an organization that is no name",
+            es.sign(&changed("org", Some(json!("acme/widget")))),
+            "INVALID",
+        ),
+    ];
+    for (case, jwt, reason) in cases {
+        let (status, answer) = exchange(&remote, &jwt, "acme:widget");
+        assert_eq!(
+            (status, code(&answer)),
+            (401, ("AUTHENTICATION_REQUIRED", Some(reason))),
+            "{case}: {answer}"
+        );
+        let said = answer.to_string();
+        let body = jwt.split('.').nth(1).expect("claims");
+        assert!(!said.contains(body), "{case}: {said}");
+    }
+    // a list that holds the audience is accepted
+    let listed = es.sign(&changed("aud", Some(json!(["a", "canon-server"]))));
+    assert_eq!(held_tokens(&remote), before, "a refusal made a token");
+    issued(&exchange(&remote, &listed, "acme:widget"));
+
+    // without GitHub Actions, any other issuer is unknown
+    remote.set_ci(&[jwt_entry(ISSUER, &issuer.jwks_url(), "ES256")]);
+    let stranger = es.sign(&changed("iss", Some(json!("stranger.example"))));
+    let (status, answer) = exchange(&remote, &stranger, "acme:widget");
+    assert_eq!(
+        (status, code(&answer)),
+        (401, ("AUTHENTICATION_REQUIRED", Some("INVALID"))),
+        "{answer}"
+    );
+}
+
+/// F3 step 1 and 2: the organization comes from the claim alone, only a repository `enable` made is found, and a JWT never
+/// makes, archives or changes a repository.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_11_another_organization_or_an_unenabled_repository_is_refused_and_nothing_is_made()
+{
+    let key = SigningKey::es256("es-1");
+    let (remote, _issuer, _) = start_jwt(&[&key]);
+    for (org, name) in [(OWNER, "plain"), (OTHER_OWNER, "widget")] {
+        let (status, body) = remote.admin(
+            "POST",
+            &format!("/orgs/{org}/repos"),
+            Some(&json!({"name": name, "auto_init": true, "private": true})),
+        );
+        assert_eq!(status, 201, "{body}");
+    }
+    let before = held_tokens(&remote);
+    for (claimed, repository) in [
+        // not in owners
+        (OTHER_OWNER, "other:widget"),
+        ("zeta-org", "acme:widget"),
+        // not the requested one
+        (OTHER_OWNER, "acme:widget"),
+        (OWNER, "other:widget"),
+    ] {
+        let (status, answer) = exchange(&remote, &key.sign(&claims(claimed)), repository);
+        assert_eq!(
+            (status, code(&answer)),
+            (403, ("OWNER_DENIED", Some("NOT_ALLOWED"))),
+            "{claimed} asks {repository}: {answer}"
+        );
+        assert!(!answer.to_string().contains("zeta"), "{answer}");
+    }
+    let jwt = key.sign(&claims(OWNER));
+    let bearer = format!("Bearer {jwt}");
+    for repository in ["acme:plain", "acme:fresh"] {
+        let (status, answer) = token_create(
+            &remote,
+            &[("Authorization", &bearer)],
+            &json!({"repository": repository, "defaultBranch": "main"}),
+        );
+        assert_eq!(
+            (status, code(&answer)),
+            (404, ("REPOSITORY_NOT_FOUND", None)),
+            "{repository}: {answer}"
+        );
+    }
+    assert!(remote.records_repo(OWNER, "fresh").is_none());
+    assert_eq!(remote.branches(OWNER, "plain"), ["main"]);
+    let (status, answer) = remote.call(
+        "POST",
+        "/repositories/acme:widget/archive",
+        &[("Authorization", &bearer)],
+        None,
+    );
+    assert_eq!(
+        (status, code(&answer)),
+        (401, ("AUTHENTICATION_REQUIRED", Some("INVALID"))),
+        "{answer}"
+    );
+    let repo = remote.records_repo(OWNER, "widget").expect("widget");
+    assert_eq!(repo["archived"], false, "{repo}");
+    assert_eq!(held_tokens(&remote), before, "a refusal made a token");
+}
+
+/// F3: while one issuer's address hangs, a GitHub Actions job and a caller of another issuer get their tokens without
+/// waiting for it; a hanging or closed address is `UPSTREAM_UNAVAILABLE`, and the answer does not name it.
+#[test]
+#[ignore = "runs a local Forgejo 17; CI's remote step runs it with --ignored"]
+fn remote_ci_jwt_12_a_hanging_or_closed_key_address_delays_no_other_caller() {
+    let key = SigningKey::es256("es-1");
+    let (mut remote, issuer, _) = start_jwt(&[&key]);
+    // accepts a connection and never answers it
+    let hanging = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let stalled = format!(
+        "http://{}/jwks.json",
+        hanging.local_addr().expect("an address")
+    );
+    let closed = format!("http://127.0.0.1:{}/jwks.json", remote_env::free_port());
+    remote.set_ci(&[
+        GITHUB.to_string(),
+        jwt_entry(ISSUER, &issuer.jwks_url(), "ES256"),
+        jwt_entry("stalled.example", &stalled, "ES256"),
+        jwt_entry("closed.example", &closed, "ES256"),
+    ]);
+    let before = held_tokens(&remote);
+    let of = |name: &str| key.sign(&changed("iss", Some(json!(name))));
+    let unavailable = |status: u16, answer: &Value| {
+        assert_eq!(
+            (status, code(answer)),
+            (503, ("UPSTREAM_UNAVAILABLE", None)),
+            "{answer}"
+        );
+        assert!(!answer.to_string().contains("jwks.json"), "{answer}");
+    };
+    let (status, answer) = exchange(&remote, &of("closed.example"), "acme:widget");
+    unavailable(status, &answer);
+    assert_eq!(held_tokens(&remote), before);
+
+    let url = format!("{}/v1/tokens", remote.server_url);
+    let bearer = format!("Bearer {}", of("stalled.example"));
+    let waiting = std::thread::spawn(move || {
+        remote_env::http(
+            "POST",
+            &url,
+            &[("Authorization", &bearer)],
+            Some(&json!({"repository": "acme:widget"})),
+        )
+    });
+    // the server is reading the stalled address once it has connected
+    let _held = hanging.accept().expect("the server connects");
+    let start = std::time::Instant::now();
+    issued(&exchange(&remote, &key.sign(&claims(OWNER)), "acme:widget"));
+    let identity = remote.github.identity(
+        &ci_job("acme/widget", "refs/heads/main", "push"),
+        &remote.server_url,
+    );
+    let (_, account) = issued(&exchange(&remote, &identity, "acme:widget"));
+    assert_eq!(account, LAND_ACCOUNT);
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(5) && !waiting.is_finished(),
+        "the other callers waited for the stalled issuer: {:?}",
+        start.elapsed()
+    );
+    let (status, answer) = waiting.join().expect("the stalled caller");
+    unavailable(status, &answer);
 }

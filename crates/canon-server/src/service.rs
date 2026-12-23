@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::config::Config;
 use crate::errors::error;
 use crate::forgejo::{Auth, Forgejo, ForgejoError, Rule};
-use crate::oidc::Claims;
+use crate::oidc::{Claims, JwtClaims};
 
 /// The scope every token the server makes carries.
 const TOKEN_SCOPE: &str = "write:repository";
@@ -17,6 +17,8 @@ const TOKEN_SCOPE: &str = "write:repository";
 pub enum Caller {
     /// A CI job: the claims of its identity token.
     Ci(Claims),
+    /// A caller with a token of a `jwt` entry: it speaks for the organization the token names.
+    Jwt(JwtClaims),
     /// A Forgejo token. Whose it is, and what it may read, is asked of Forgejo when an operation needs it: a token of
     /// `write:repository` alone reads its repositories and not its user (Forgejo's `/user` takes `read:user`).
     Forgejo { token: String },
@@ -27,6 +29,7 @@ impl Caller {
     pub fn shown(&self) -> String {
         match self {
             Caller::Ci(claims) => format!("ci:{}@{}", claims.repository, claims.git_ref),
+            Caller::Jwt(_) => "jwt".to_string(),
             Caller::Forgejo { .. } => "forgejo-token".to_string(),
         }
     }
@@ -138,6 +141,32 @@ impl Service {
         }
     }
 
+    /// The organization a `jwt` caller speaks for is the one asked for, and one this server serves. The message never
+    /// holds the claim.
+    fn spoken_for(&self, identity: &JwtClaims, owner: &str) -> Result<(), atip::Error> {
+        if !identity.organization.eq_ignore_ascii_case(owner) {
+            return Err(error(
+                "OWNER_DENIED",
+                format!("the identity token names another organization than {owner}"),
+            )
+            .reason("NOT_ALLOWED"));
+        }
+        self.served(owner)
+    }
+
+    /// The `repositories.get` answer of a records repository `remote enable` made: its layout file and both rules are
+    /// there. A repository of the same name without them is none.
+    fn enabled(&self, owner: &str, name: &str) -> Result<Value, atip::Error> {
+        let repo = self.describe(owner, name)?;
+        if repo["layout"] == u64::from(remote::LAYOUT)
+            && repo["protections"] == json!({"default": true, "progress": true})
+        {
+            Ok(repo)
+        } else {
+            Err(not_found(&remote::repository_id(owner, name)))
+        }
+    }
+
     /// The login of the Forgejo user whose token `token` is.
     ///
     /// # Errors
@@ -156,17 +185,21 @@ impl Service {
         }
     }
 
-    /// `repositories.get` of `id` for `caller`: a Forgejo token that reads the repository, or the CI identity of its
-    /// product repository.
+    /// `repositories.get` of `id` for `caller`: a Forgejo token that reads the repository, the CI identity of its
+    /// product repository, or a `jwt` caller of its organization.
     ///
     /// # Errors
     /// `OWNER_DENIED` for an owner the server does not serve or another repository's CI, `AUTHENTICATION_REQUIRED`,
     /// `REPOSITORY_NOT_FOUND` (also for a repository the token may not read), `UPSTREAM_UNAVAILABLE`.
     pub fn repository(&self, caller: &Caller, id: &str) -> Result<Value, atip::Error> {
         let (owner, name) = split(id)?;
-        self.served(owner)?;
         match caller {
+            Caller::Jwt(identity) => {
+                self.spoken_for(identity, owner)?;
+                return self.enabled(owner, name);
+            }
             Caller::Ci(claims) => {
+                self.served(owner)?;
                 let named = claims.repository.to_ascii_lowercase();
                 if named != format!("{owner}/{name}") {
                     return Err(error(
@@ -177,6 +210,7 @@ impl Service {
                 }
             }
             Caller::Forgejo { token } => {
+                self.served(owner)?;
                 let path = format!("/repos/{owner}/{name}");
                 let (status, _) = self
                     .forgejo
@@ -366,6 +400,17 @@ impl Service {
                 let lands =
                     claims.git_ref == format!("refs/heads/{branch}") && claims.event_name == "push";
                 let account = if lands {
+                    &self.config.land_account
+                } else {
+                    &self.config.ci_account
+                };
+                self.issue(account, owner, name, self.config.token_ttl, now)
+            }
+            // never makes, archives or changes a repository
+            Caller::Jwt(identity) => {
+                self.spoken_for(identity, owner)?;
+                self.enabled(owner, name)?;
+                let account = if identity.lands {
                     &self.config.land_account
                 } else {
                     &self.config.ci_account

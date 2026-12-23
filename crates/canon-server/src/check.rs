@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::config::JwtIssuer;
 use crate::git;
+use crate::oidc;
 use crate::service::Service;
 
 /// One check: its name, whether it held, and what was seen.
@@ -24,6 +26,9 @@ impl Outcome {
         json!({"name": self.name, "ok": self.ok, "detail": self.detail})
     }
 }
+
+/// The check of one `jwt` entry of `ci`, after the six.
+pub const JWT_ISSUER: &str = "jwt_issuer_keys";
 
 /// The six checks, in the brief's order.
 pub const NAMES: [&str; 6] = [
@@ -82,7 +87,28 @@ fn token_of(issued: &Value) -> (String, String) {
     )
 }
 
-/// Run the six checks against the Forgejo of `service`.
+/// One result per `jwt` entry: whether its address serves a key that fits it. A wrong issuer or audience shows only at
+/// the first exchange.
+pub fn issuers(entries: &[JwtIssuer]) -> Vec<Outcome> {
+    entries
+        .iter()
+        .map(|entry| {
+            let found = oidc::probe(entry);
+            Outcome {
+                name: JWT_ISSUER,
+                ok: found.is_ok(),
+                detail: format!(
+                    "issuer {} at {}: {}",
+                    entry.issuer,
+                    entry.jwks_url,
+                    found.unwrap_or_else(|cause| cause)
+                ),
+            }
+        })
+        .collect()
+}
+
+/// Run the six checks against the Forgejo of `service`, then [`issuers`].
 ///
 /// # Errors
 /// When the scratch organization or its tokens cannot be made at all.
@@ -104,8 +130,9 @@ pub fn check(service: &Service) -> Result<Vec<Outcome>, String> {
     };
     let result = run(service, &org, &admin_token, &scratch.dir);
     let cleanup = service.forgejo.delete_org(&org).map_err(|e| e.to_string());
-    let outcomes = result?;
+    let mut outcomes = result?;
     cleanup?;
+    outcomes.extend(issuers(&service.config.jwt));
     Ok(outcomes)
 }
 

@@ -43,7 +43,7 @@ subcommand (`--config <file>`):
 | `forgejo.ciAccount` | the account a pull request's CI writes its records branch as |
 | `forgejo.landAccount` | the one account that appends to a records default branch (`canon remote land`) |
 | `owners` | the organizations served |
-| `ci` | `[{kind: github-actions}]`: the CI whose identity tokens are exchanged |
+| `ci` | the list of whose identity tokens are exchanged: `{kind: github-actions}`, and [`jwt` issuers](#a-jwt-issuer-of-your-own) of your own |
 | `tokenTtl` | how long an exchanged token lives (default `1h`) |
 | `enableTokenTtl` | how long the token of `remote enable` lives (default `10m`) |
 
@@ -113,6 +113,92 @@ Organization administrators are members of the organization's `Owners` team.
 
 CI needs no stored token. A GitHub Actions job with `permissions: id-token: write` runs `canon remote exchange --from-ci` first.
 The canon server gives a pull request's job the CI account's token, and a push to the default branch the land account's token.
+
+## A JWT issuer of your own
+
+A caller outside GitHub Actions, such as the jobs of your own runner, can exchange a JWT it already holds for a short-lived
+token of one records repository, so it needs no stored secret. Name the issuer once, in the `ci` list:
+
+```yaml
+ci:
+  - {kind: github-actions}
+  - kind: jwt
+    issuer: runner.example                  # the token's `iss`
+    audience: canon-server                  # the token's `aud`, or one of them
+    jwksUrl: http://id.internal/jwks.json   # where the public keys are
+    algorithms: [ES256]                     # from RS256, ES256
+    organizationClaim: org                  # the claim naming the organization
+    land: {claim: purpose, value: merge}    # who may land
+```
+
+| key | meaning |
+|---|---|
+| `issuer` | the token's `iss`, compared exactly; any non-empty string other than GitHub Actions' issuer |
+| `audience` | the token's `aud` must be it, or a list that holds it |
+| `jwksUrl` | the `http` or `https` address of the public keys (a JWKS), without user information |
+| `algorithms` | the signature algorithms accepted, one or more of `RS256` (keys of 2048 bits or more) and `ES256` |
+| `organizationClaim` | the claim that names the organization |
+| `land` | optional: a token whose claim `claim` is the string `value` gets the land account; without `land`, none does |
+
+Every key except `land` is required. The server does not start on a missing, empty, unknown or invalid value, on two entries
+of one issuer, or on GitHub Actions' issuer; the message names the entry and key (`ci[1].audience`).
+
+**Whom you trust.** Every listed issuer is trusted for every organization in `owners`, and decides who gets a token: a JWT
+reaches every records repository of the organization it names, and one with the land value appends to the default branch of
+any of them. If you serve organizations that do not trust one issuer, run a second canon server.
+
+**The key address.** The server reads the keys from `jwksUrl` at each exchange, without issuer discovery, and waits at most
+10 seconds; it follows no redirect. A key you add is accepted and a key you remove is refused at the next exchange, with no
+restart. A plain `http` address is allowed inside your installation, but whoever controls the network path to it can supply
+keys of their own, and with them get tokens: secure that path, or use `https`.
+
+`canon-server check` adds one result, `jwt_issuer_keys`, per `jwt` entry after its six: it passes when the address serves a
+signing key with a key id that fits an allowed algorithm. A wrong `issuer` or `audience` shows only at the first exchange.
+
+### The token
+
+The JWT's header names its key (`kid`). Its claims hold `iss`, `aud`, `exp` in whole seconds, the organization claim, and
+optionally `nbf` (no clock skew is allowed for it) and `sub` (written to the log). A header with `crit` is refused.
+
+### The exchange
+
+The caller asks for `<organization>:<name>`, a records repository `canon remote enable` made:
+
+```sh
+curl -sS https://canon.example.com/v1/tokens \
+  -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' \
+  -d '{"repository": "acme:widget"}'
+```
+
+The answer is the one a GitHub Actions job gets: `data.token` belongs to the land account or the CI account (`data.account`)
+and lasts `tokenTtl`, even past the JWT's `exp`. The CI account writes records branches only; the land account also appends
+to the records default branch. A JWT can be exchanged again until it expires, each time for a new token. Removing a key stops
+new exchanges and does not revoke tokens already issued.
+
+Store the token and use canon as usual:
+
+```sh
+printf '%s' "$TOKEN" | canon remote login --url https://canon.example.com --token-stdin
+canon remote land --branch <the merged branch>   # with a land token
+```
+
+The caller must reach Forgejo, and the organization must be the product repository's owner. `remote login` keeps no expiry,
+so exchange again after `tokenTtl`. `--from-ci` stays for GitHub Actions only.
+
+### Refusals
+
+A refusal makes nothing. A JWT never makes, archives or changes a repository.
+
+| code (reason) | when |
+|---|---|
+| `AUTHENTICATION_REQUIRED` (`EXPIRED`) | `exp` has passed |
+| `AUTHENTICATION_REQUIRED` (`INVALID`) | wrong audience, unknown issuer, algorithm not allowed, no `kid` or an unknown one, bad signature, not yet valid, no `exp`, organization claim missing or not a name |
+| `OWNER_DENIED` (`NOT_ALLOWED`) | the organization is not in `owners`, or is not the one asked for |
+| `REPOSITORY_NOT_FOUND` | no records repository of that name in the organization |
+| `UPSTREAM_UNAVAILABLE` | the `jwksUrl` cannot be read (the server's log names the address and cause), or 32 requests of the issuer already wait |
+
+With `github-actions` also listed, a token of an issuer you did not name is judged as a GitHub Actions token and gets that
+answer. The log line of each exchange holds the issuer, subject, organization, repository, account and result, never a token.
 
 ## Moving a repository
 
