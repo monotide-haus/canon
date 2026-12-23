@@ -38,7 +38,8 @@ canon prints digests of 71 characters, commit ids of 40 and record ids of 26. A 
 ### F3 Finding
 
 - A command takes the long value, or 8 or more digits of the short number.
-- That holds for a digest given to approve or review and for a plan digest.
+- That holds for a digest given to approve or review. It is looked for among the texts canon knows for that brief: what the work tree was shown, the committed versions and the text now. Two of them with the same eight are refused as several, so a text made to share its head cannot pass for the one that was read.
+- A plan digest stays whole: a preview writes nothing, so there is nothing to find it in. canon keeps printing the exact command to paste.
 - It holds for a review, run or event id, and for a context pack or strategy id.
 - The long id given as before keeps working.
 
