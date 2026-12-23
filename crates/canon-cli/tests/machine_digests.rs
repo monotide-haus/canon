@@ -216,7 +216,7 @@ fn approved(repo: &Path, change: &str) -> bool {
 
 /// The reviews recorded in `repo`, of any brief.
 fn reviews(repo: &Path) -> usize {
-    std::fs::read_dir(repo.join(".canon/ledger/kind=review")).map_or(0, |records| records.count())
+    std::fs::read_dir(repo.join(".canon/ledger/kind=review")).map_or(0, Iterator::count)
 }
 
 /// The digest `approve` or `review` recorded.
