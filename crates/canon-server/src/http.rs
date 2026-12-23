@@ -1,305 +1,684 @@
-//! The server's HTTP front: the credential of a request (step 1 of ATIP-0038 Table T10, the deployment's own concern),
-//! then the `atip` framing, the validation of the input document and the operation.
+//! The server's HTTP front. Every request is answered on a thread of its own:
+//!
+//! - `/healthz`: the server listens. No credential, no repository, no lock.
+//! - `/web/...`: the pages ([`Web`]).
+//! - `/repos/<owner>/<name>/uploads/<sha256>`: the bytes of a file ([`Uploads`]).
+//! - `/repos/<owner>/<name>/v2/...`: canon's operations as `atip` serves them on HTTP, and their OpenAPI document. A
+//!   request that accepts [`RUN_JSON`] is answered with what the binary printed and its exit status, so that the canon
+//!   client says what local canon says; any other with canon's envelope, as ATIP-0014 maps it to HTTP.
+//!
+//! One line of JSON per request goes to stderr: the method, the path without its query, the status, the time, the name of
+//! the caller's token, the repository and the operation. No header, body or query is logged.
 
-use std::io::Read as _;
+use std::io::Read;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant, SystemTime};
 
-use atip::http::{self, Access, Deployment, Framed, Head, Refusal, Response};
-use atip::{Envelope, Meta};
+use atip::http::{self, Access, Deployment, Framed, Head, Refusal, Response, Target};
+use atip::outcome::{condition_status, BODY_TIMEOUT, FRAMING_REASONS};
+use atip::{Catalog, Condition};
+use canon_model::server::{
+    ACTOR_HEADER, FILE_HEADER, OUTPUT_HEADER, ROLE_HEADER, RUN_JSON, SESSION_HEADER, SURFACE,
+    SURFACE_HEADER, UPLOAD_MAX_BYTES, VERSION_HEADER,
+};
 use serde_json::{json, Map, Value};
 
-use crate::catalog::{Served, TOOL};
-use crate::config::Config;
 use crate::errors::error;
-use crate::oidc::{self, Identity, Rejected};
-use crate::service::{Caller, Service};
+use crate::run::{
+    Acting, Answer, Caller, Hook, Identify, Invocation, Kind, Operations, Output, Placed,
+    Repository, Web, WebResponse,
+};
+use crate::uploads::{is_sha256, Uploads};
+use crate::VERSION;
 
-/// The header an organization administrator's Forgejo token travels in.
-pub const FORGEJO_TOKEN: &str = "Forgejo-Token";
+/// The most requests answered at once; one more is told to come again.
+const MAX_IN_FLIGHT: usize = 64;
 
-/// One request as the server read it.
-#[derive(Debug, Clone, Default)]
-pub struct Incoming {
-    pub method: String,
-    /// The path and query string.
-    pub target: String,
-    pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
+/// The largest body the web pages take.
+const WEB_MAX_BYTES: u64 = 1024 * 1024;
+
+/// How often old uploads are removed.
+const SWEEP_EVERY: Duration = Duration::from_secs(60 * 60);
+
+/// The path that says the server listens.
+const HEALTH: &str = "/healthz";
+
+/// What the front answers with.
+pub struct Front {
+    operations: Arc<Operations>,
+    identify: Arc<dyn Identify>,
+    web: Option<Arc<dyn Web>>,
+    webhook: Option<Arc<dyn Hook>>,
+    uploads: Uploads,
+    /// The server's public address, without a trailing `/`.
+    url: String,
+    openapi: OnceLock<Value>,
 }
 
-impl Incoming {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(held, _)| held.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value.as_str())
+impl std::fmt::Debug for Front {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Front")
+            .field("url", &self.url)
+            .field("web", &self.web.is_some())
+            .field("webhook", &self.webhook.is_some())
+            .finish_non_exhaustive()
     }
-
-    /// The identity token of `Authorization: Bearer`.
-    fn bearer(&self) -> Option<&str> {
-        self.header("Authorization")
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .map(str::trim)
-    }
 }
 
-/// The operations a request without a credential reaches; every other one needs one.
-fn open(id: &str) -> bool {
-    matches!(id, "server.get" | "schema")
+struct Reply {
+    status: u16,
+    headers: Vec<(&'static str, String)>,
+    body: Vec<u8>,
 }
 
-/// The caller of `incoming`: `None` without a credential, else a verified CI identity or a Forgejo token, or the `401`/`503`
-/// of a CI identity that does not verify.
-fn caller(service: &Service, incoming: &Incoming, now: i64) -> Result<Option<Caller>, Refusal> {
-    if let Some(bearer) = incoming.bearer() {
-        if !service.config.github_actions && service.config.jwt.is_empty() {
-            return Err(Refusal::unauthenticated(
-                "INVALID",
-                "this server takes no CI identity token",
-            ));
+impl From<WebResponse> for Reply {
+    fn from(response: WebResponse) -> Reply {
+        Reply {
+            status: response.status,
+            headers: response.headers,
+            body: response.body,
         }
-        return match oidc::verify(bearer, &service.config, now) {
-            Ok(Identity::Actions(claims)) => Ok(Some(Caller::Ci(claims))),
-            Ok(Identity::Jwt(claims)) => Ok(Some(Caller::Jwt(claims))),
-            Err(Rejected::Expired) => Err(Refusal::unauthenticated(
-                "EXPIRED",
-                "the CI identity token has expired",
-            )),
-            Err(Rejected::Invalid(why)) => Err(Refusal::unauthenticated(
-                "INVALID",
-                format!("the CI identity token does not verify: {why}"),
-            )),
-            Err(Rejected::Unavailable(why)) => Err(Refusal::of_error(error(
-                "UPSTREAM_UNAVAILABLE",
-                format!("the CI identity issuer is unavailable: {why}"),
-            ))),
+    }
+}
+
+impl From<Response> for Reply {
+    fn from(response: Response) -> Reply {
+        Reply {
+            status: response.status,
+            headers: response.headers,
+            body: response.body.into_bytes(),
+        }
+    }
+}
+
+impl Reply {
+    fn json(status: u16, content_type: &str, body: &Value) -> Reply {
+        Reply {
+            status,
+            headers: vec![
+                ("Content-Type", content_type.to_string()),
+                ("Cache-Control", "no-store".to_string()),
+            ],
+            body: atip::envelope::line(body).into_bytes(),
+        }
+    }
+}
+
+/// What the log line says beside the request and its status.
+#[derive(Default)]
+struct Noted {
+    caller: Option<String>,
+    repository: Option<Repository>,
+    operation: Option<String>,
+}
+
+fn header<'h>(headers: &'h [(String, String)], name: &str) -> Option<&'h str> {
+    headers
+        .iter()
+        .find(|(held, _)| held.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.as_str())
+}
+
+/// A header of percent-encoded UTF-8, as the client sends the actor, the session and the role.
+fn decoded(headers: &[(String, String)], name: &str) -> Result<Option<String>, atip::Error> {
+    header(headers, name)
+        .map(|value| {
+            http::percent_decode(value.trim()).ok_or_else(|| {
+                error("INPUT_INVALID", format!("{name} is percent-encoded UTF-8"))
+                    .reason("SYNTAX")
+                    .field("")
+            })
+        })
+        .transpose()
+}
+
+/// Reads at most `limit` bytes of the body, and one more to show that it is longer.
+fn body_of(request: &mut tiny_http::Request, limit: u64) -> Result<Vec<u8>, atip::Error> {
+    let mut body = Vec::new();
+    request
+        .as_reader()
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut body)
+        .map_err(|_| {
+            error("INPUT_INVALID", "the body did not arrive whole")
+                .reason("SYNTAX")
+                .field("")
+        })?;
+    Ok(body)
+}
+
+fn declares_more_than(request: &tiny_http::Request, limit: u64) -> bool {
+    request
+        .body_length()
+        .is_some_and(|length| u64::try_from(length).map_or(true, |length| length > limit))
+}
+
+fn too_large(limit: u64) -> atip::Error {
+    error("INPUT_TOO_LARGE", format!("the body is over {limit} bytes"))
+        .reason("TOO_MANY_BYTES")
+        .field("")
+}
+
+/// The HTTP status of canon's failure `failure` (ATIP-0014 Table T3), read from the envelope's `error`.
+fn failure_status(catalog: &Catalog, failure: &Value) -> u16 {
+    let code = failure["code"].as_str().unwrap_or_default();
+    if code == "AUTHENTICATION_REQUIRED" {
+        return 401;
+    }
+    if code == "INPUT_INVALID" {
+        return match failure["reason"].as_str() {
+            Some(reason) if FRAMING_REASONS.contains(&reason) => 400,
+            Some(BODY_TIMEOUT) => 408,
+            _ => 422,
         };
     }
-    // A Forgejo token is asked of Forgejo by the operation that needs it (`Service::login_of`, `Service::repository`).
-    Ok(incoming.header(FORGEJO_TOKEN).map(|token| Caller::Forgejo {
-        token: token.trim().to_string(),
-    }))
+    let verdict = code == "UNVERIFIABLE"
+        || catalog
+            .error_entry(code)
+            .is_some_and(|entry| entry["verdict"] == true);
+    if verdict {
+        return 422;
+    }
+    match atip::condition_of(code) {
+        Some(Condition::Expired) if failure["field"] == "/id" => 410,
+        Some(condition) => condition_status(condition),
+        None => 500,
+    }
 }
 
-fn run(
-    service: &Service,
-    caller: Option<&Caller>,
-    id: &str,
-    arguments: &Map<String, Value>,
-    now: i64,
-) -> Result<Value, atip::Error> {
-    let text = |name: &str| arguments.get(name).and_then(Value::as_str);
-    match (id, caller) {
-        ("server.get", _) => service.server(),
-        ("repositories.get", Some(caller)) => {
-            service.repository(caller, text("id").unwrap_or_default())
-        }
-        ("repositories.archive", Some(Caller::Forgejo { token })) => {
-            service.archive(token, text("id").unwrap_or_default())
-        }
-        ("repositories.archive", _) => Err(error(
-            "AUTHENTICATION_REQUIRED",
-            "archiving takes an organization administrator's Forgejo-Token",
-        )
-        .reason("INVALID")),
-        ("tokens.create", Some(caller)) => {
-            let repository = text("repository").unwrap_or_default();
-            let result = service.exchange(caller, repository, text("defaultBranch"), now);
-            let (account, outcome) = match &result {
-                Ok(token) => (
-                    token["account"].as_str().unwrap_or_default().to_string(),
-                    "ok".to_string(),
+/// canon's envelope as the HTTP binding answers it, with the revision and the commit under `meta.x-canon`.
+fn envelope_reply(
+    catalog: &Catalog,
+    base: &str,
+    call: &http::Call<'_>,
+    dry: bool,
+    answer: &Answer,
+) -> Result<Reply, atip::Error> {
+    let mut envelope = answer.document()?;
+    let meta = &mut envelope["meta"];
+    if !meta["x-canon"].is_object() {
+        meta["x-canon"] = json!({});
+    }
+    meta["x-canon"]["revision"] = json!(answer.revision);
+    meta["x-canon"]["commit"] = json!(answer.commit);
+    let mut reply = if envelope["ok"] == true {
+        let mut reply = Reply::json(200, http::JSON, &envelope);
+        let (collection, verb) = atip::id::split(call.id());
+        if let (false, "create", Some(collection), Some(item)) =
+            (dry, verb, collection, envelope["data"]["id"].as_str())
+        {
+            reply.status = 201;
+            reply.headers.push((
+                "Location",
+                format!(
+                    "{base}/{}/{collection}/{}",
+                    catalog.surface(),
+                    atip::step::encode_segment(item)
                 ),
-                Err(failure) => (String::new(), failure.code().to_string()),
-            };
-            let mut line = json!({"event": "tokens.create", "caller": caller.shown(), "repository": repository, "account": account, "result": outcome});
-            if let Caller::Jwt(identity) = caller {
-                line["issuer"] = json!(identity.issuer);
-                line["subject"] = json!(identity.subject);
-                line["organization"] = json!(identity.organization);
+            ));
+        }
+        reply
+    } else {
+        let status = failure_status(catalog, &envelope["error"]);
+        let code = envelope["error"]["code"].as_str().unwrap_or_default();
+        let mut problem = Map::new();
+        problem.insert(
+            "type".into(),
+            json!(format!("{base}/{}/schema/errors/{code}", catalog.surface())),
+        );
+        problem.insert(
+            "title".into(),
+            catalog
+                .error_entry(code)
+                .map_or_else(|| json!(code), |entry| entry["meaning"].clone()),
+        );
+        problem.insert("status".into(), json!(status));
+        problem.insert("detail".into(), envelope["error"]["message"].clone());
+        let retry = envelope["error"]["retryAfter"].as_u64();
+        if let Value::Object(members) = envelope {
+            problem.extend(members);
+        }
+        let mut reply = Reply::json(status, http::PROBLEM_JSON, &Value::Object(problem));
+        if let Some(seconds) = retry.filter(|_| matches!(status, 429 | 503 | 504)) {
+            reply.headers.push(("Retry-After", seconds.to_string()));
+        }
+        reply
+    };
+    if call.accept_query {
+        reply.headers.push(("Accept-Query", http::JSON.to_string()));
+    }
+    Ok(reply)
+}
+
+impl Front {
+    /// The front of a server reachable at `url`, whose uploads are kept in `uploads`.
+    pub fn new(
+        operations: Arc<Operations>,
+        identify: Arc<dyn Identify>,
+        web: Option<Arc<dyn Web>>,
+        uploads: Uploads,
+        url: &str,
+    ) -> Front {
+        Front {
+            operations,
+            identify,
+            web,
+            webhook: None,
+            uploads,
+            url: url.trim_end_matches('/').to_string(),
+            openapi: OnceLock::new(),
+        }
+    }
+
+    /// The same, handing the webhook's path to `webhook`.
+    #[must_use]
+    pub fn with_webhook(mut self, webhook: Arc<dyn Hook>) -> Front {
+        self.webhook = Some(webhook);
+        self
+    }
+
+    fn deployment<'a>(base: &'a str) -> Deployment<'a> {
+        Deployment {
+            base,
+            challenge: "Bearer realm=\"canon\"",
+            invalid_challenge: "Bearer realm=\"canon\", error=\"invalid_token\"",
+            max_age: 300,
+            private: true,
+        }
+    }
+
+    /// The problem answer of a refusal of the server's own.
+    fn refuse(&self, base: &str, operation: Option<&str>, failure: atip::Error) -> Reply {
+        let mut refusal = Refusal::of_error(failure);
+        if let Some(operation) = operation {
+            refusal = refusal.on(operation, false);
+        }
+        refusal
+            .respond(&self.operations.served().catalog, &Self::deployment(base))
+            .into()
+    }
+
+    fn not_found(&self) -> Reply {
+        self.refuse(
+            &self.url,
+            None,
+            error("OPERATION_NOT_FOUND", "no route matches this path"),
+        )
+    }
+
+    fn web(&self, request: &mut tiny_http::Request, headers: &[(String, String)]) -> Reply {
+        let Some(web) = &self.web else {
+            return self.not_found();
+        };
+        if declares_more_than(request, WEB_MAX_BYTES) {
+            return self.refuse(&self.url, None, too_large(WEB_MAX_BYTES));
+        }
+        let body = match body_of(request, WEB_MAX_BYTES) {
+            Ok(body) if u64::try_from(body.len()).is_ok_and(|length| length <= WEB_MAX_BYTES) => {
+                body
             }
-            eprintln!("{line}");
-            result
+            Ok(_) => return self.refuse(&self.url, None, too_large(WEB_MAX_BYTES)),
+            Err(failure) => return self.refuse(&self.url, None, failure),
+        };
+        web.handle(request.method().as_str(), request.url(), headers, &body)
+            .into()
+    }
+
+    /// The repository of the path, when the server holds it and the caller reaches it.
+    fn repository(
+        &self,
+        owner: &str,
+        name: &str,
+        caller: &Caller,
+    ) -> Result<Repository, atip::Error> {
+        let unknown = || error("REPOSITORY_NOT_FOUND", "the server has no such repository");
+        let repository = Repository::parse(&format!("{owner}/{name}")).map_err(|_| unknown())?;
+        if !caller.may(&repository) {
+            return Err(
+                error("OWNER_DENIED", "the caller is not allowed this repository")
+                    .reason("NOT_ALLOWED"),
+            );
         }
-        _ => Err(error(
-            "INTERNAL",
-            format!("{id} reached the server without a caller"),
-        )),
+        if self.operations.repositories()?.contains(&repository) {
+            Ok(repository)
+        } else {
+            Err(unknown())
+        }
+    }
+
+    fn upload(
+        &self,
+        request: &mut tiny_http::Request,
+        base: &str,
+        repository: &Repository,
+        sha256: &str,
+    ) -> Reply {
+        if request.method().as_str() != "PUT" {
+            let mut reply = self.refuse(
+                base,
+                None,
+                error("INPUT_INVALID", "an upload is sent with PUT")
+                    .reason("SYNTAX")
+                    .field(""),
+            );
+            reply.status = 405;
+            reply.headers.push(("Allow", "PUT".to_string()));
+            return reply;
+        }
+        if declares_more_than(request, UPLOAD_MAX_BYTES) {
+            return self.refuse(base, None, too_large(UPLOAD_MAX_BYTES));
+        }
+        match self.uploads.put(repository, sha256, request.as_reader()) {
+            Ok(new) => Reply::json(
+                if new { 201 } else { 200 },
+                http::JSON,
+                &json!({"ok": true, "data": {"sha256": sha256}}),
+            ),
+            Err(failure) => self.refuse(base, None, failure),
+        }
+    }
+
+    /// The files the request names, each an upload of this repository.
+    fn files(
+        &self,
+        repository: &Repository,
+        headers: &[(String, String)],
+    ) -> Result<Vec<Placed>, atip::Error> {
+        headers
+            .iter()
+            .filter(|(name, _)| name.eq_ignore_ascii_case(FILE_HEADER))
+            .map(|(_, value)| {
+                let (sha256, path) = value
+                    .trim()
+                    .split_once(' ')
+                    .filter(|(sha256, _)| is_sha256(sha256))
+                    .and_then(|(sha256, path)| Some((sha256, http::percent_decode(path)?)))
+                    .ok_or_else(|| {
+                        error(
+                            "INPUT_INVALID",
+                            "Canon-File is `<sha256> <percent-encoded relative path>`",
+                        )
+                        .reason("SYNTAX")
+                        .field("")
+                    })?;
+                let source = self.uploads.find(repository, sha256).ok_or_else(|| {
+                    error(
+                        "UPLOAD_NOT_FOUND",
+                        format!("no upload {sha256}: send the file again"),
+                    )
+                })?;
+                Ok(Placed { path, source })
+            })
+            .collect()
+    }
+
+    fn discovery(&self, base: &str, target: &Target<'_>, head: &Head<'_>) -> Reply {
+        let catalog = &self.operations.served().catalog;
+        if *target != Target::OpenApi {
+            return http::discovery(catalog, &Self::deployment(base), target, head).into();
+        }
+        let mut document = self.openapi.get_or_init(|| catalog.openapi()).clone();
+        document["servers"] = json!([{"url": base}]);
+        Reply::json(200, http::JSON, &document)
+    }
+
+    /// One request under `/repos/<owner>/<name>/v2`.
+    fn operate(
+        &self,
+        request: &mut tiny_http::Request,
+        headers: &[(String, String)],
+        (prefix, base): (&str, &str),
+        repository: &Repository,
+        caller: &Caller,
+        noted: &mut Noted,
+    ) -> Reply {
+        let catalog = &self.operations.served().catalog;
+        let method = request.method().as_str().to_string();
+        let target = request.url().to_string();
+        let mut head = Head::new(&method, &target);
+        head.content_type = header(headers, "Content-Type");
+        head.content_length = request
+            .body_length()
+            .and_then(|length| u64::try_from(length).ok());
+        head.transfer_encoding = header(headers, "Transfer-Encoding").is_some();
+        head.idempotency_key = header(headers, "Idempotency-Key");
+        head.if_none_match = header(headers, "If-None-Match");
+        // every route under `/repos/` needs the caller identified above
+        let access = Access {
+            caller: true,
+            open: &|_| false,
+        };
+        let framed = match http::frame(catalog, prefix, &head, access) {
+            Ok(Framed::Call(call)) => call,
+            Ok(Framed::Options {
+                allow,
+                accept_query,
+            }) => return http::options(catalog, base, &allow, accept_query).into(),
+            Ok(Framed::Discovery(target)) => return self.discovery(base, &target, &head),
+            Err(refusal) => return refusal.respond(catalog, &Self::deployment(base)).into(),
+        };
+        let id = framed.id();
+        noted.operation = Some(id.to_string());
+        let body = if framed.has_body {
+            match body_of(request, framed.max_bytes()) {
+                Ok(body) => body,
+                Err(failure) => return self.refuse(base, Some(id), failure),
+            }
+        } else {
+            Vec::new()
+        };
+        let mut document = match framed.assemble(catalog, &body) {
+            Ok(document) => document,
+            Err(refusal) => return refusal.respond(catalog, &Self::deployment(base)).into(),
+        };
+        let key = match document.remove("idempotencyKey") {
+            Some(Value::String(key)) => Some(key),
+            _ => None,
+        };
+        let run_form = header(headers, "Accept").is_some_and(|accept| accept.contains(RUN_JSON));
+        let output = if run_form && header(headers, OUTPUT_HEADER) == Some("text") {
+            Output::Text
+        } else {
+            Output::Json
+        };
+        let dry = document.get("dryRun") == Some(&Value::Bool(true));
+        let answered = (|| {
+            let actor = decoded(headers, ACTOR_HEADER)?;
+            let session = decoded(headers, SESSION_HEADER)?;
+            let role = decoded(headers, ROLE_HEADER)?;
+            let files = self.files(repository, headers)?;
+            self.operations.call(Invocation {
+                repository,
+                operation: id,
+                input: document,
+                commit: None,
+                caller,
+                acting: Acting::Agent {
+                    actor: actor.as_deref(),
+                    session: session.as_deref(),
+                    role: role.as_deref(),
+                },
+                key: key.as_deref(),
+                files,
+                output,
+            })
+        })();
+        let replied = answered.and_then(|answer| {
+            if run_form {
+                let run = serde_json::to_value(&answer.run)
+                    .map_err(|_| error("INTERNAL", "the answer does not serialize"))?;
+                Ok(Reply::json(200, RUN_JSON, &run))
+            } else {
+                envelope_reply(catalog, base, &framed, dry, &answer)
+            }
+        });
+        replied.unwrap_or_else(|failure| self.refuse(base, Some(id), failure))
+    }
+
+    fn route(
+        &self,
+        request: &mut tiny_http::Request,
+        headers: &[(String, String)],
+        noted: &mut Noted,
+    ) -> Reply {
+        let target = request.url().to_string();
+        let path = target
+            .split_once('?')
+            .map_or(target.as_str(), |(path, _)| path);
+        // the webhook reads its own body and checks its own sender
+        if let Some(webhook) = self.webhook.as_ref().filter(|hook| hook.path() == path) {
+            let length = request
+                .body_length()
+                .and_then(|length| u64::try_from(length).ok());
+            let method = request.method().as_str().to_string();
+            return webhook
+                .answer(&method, headers, length, request.as_reader())
+                .into();
+        }
+        if path == "/web" || path.starts_with("/web/") {
+            return self.web(request, headers);
+        }
+        let Some((owner, name, rest)) = path.strip_prefix("/repos/").and_then(|rest| {
+            let mut parts = rest.splitn(3, '/');
+            Some((
+                parts.next()?,
+                parts.next()?,
+                parts.next().unwrap_or_default(),
+            ))
+        }) else {
+            return self.not_found();
+        };
+        let prefix = format!("/repos/{owner}/{name}");
+        let base = format!("{}{prefix}", self.url);
+        let caller = match self.identify.identify(path, headers) {
+            Ok(caller) => caller,
+            Err(failure) => return self.refuse(&base, None, failure),
+        };
+        noted.caller = Some(caller.name.clone());
+        // a sign-on token is for the web pages: under `/repos/` it would act without a role
+        if caller.kind == Kind::Person {
+            return self.refuse(
+                &base,
+                None,
+                error(
+                    "OWNER_DENIED",
+                    "a person's sign-on is taken by the web pages only",
+                )
+                .reason("NOT_ALLOWED"),
+            );
+        }
+        let repository = match self.repository(owner, name, &caller) {
+            Ok(repository) => repository,
+            Err(failure) => return self.refuse(&base, None, failure),
+        };
+        noted.repository = Some(repository.clone());
+        match rest.strip_prefix("uploads/") {
+            Some(_) if !caller.may_write => self.refuse(
+                &base,
+                None,
+                error("OWNER_DENIED", "this token reads only").reason("NOT_ALLOWED"),
+            ),
+            Some(sha256) => self.upload(request, &base, &repository, sha256),
+            None => self.operate(
+                request,
+                headers,
+                (&prefix, &base),
+                &repository,
+                &caller,
+                noted,
+            ),
+        }
+    }
+
+    /// Answers one request and logs it.
+    fn handle(&self, mut request: tiny_http::Request) {
+        let started = Instant::now();
+        let headers: Vec<(String, String)> = request
+            .headers()
+            .iter()
+            .map(|header| {
+                (
+                    header.field.as_str().as_str().to_string(),
+                    header.value.as_str().to_string(),
+                )
+            })
+            .collect();
+        let mut noted = Noted::default();
+        let reply = self.route(&mut request, &headers, &mut noted);
+        finish(request, reply, started, &noted);
     }
 }
 
-fn deployment(service: &Service) -> Deployment<'_> {
-    Deployment {
-        base: &service.config.url,
-        challenge: "Bearer realm=\"canon\"",
-        invalid_challenge: "Bearer realm=\"canon\", error=\"invalid_token\"",
-        max_age: 300,
-        private: false,
-    }
-}
-
-/// The most requests with an identity token of one issuer that are answered at once: each may wait 10 s for that issuer's
-/// keys, and a request without a valid signature starts one.
-const MAX_IN_FLIGHT: usize = 32;
-
-/// The lane of a request that is answered off the serving thread: with `jwt` entries, every request with an identity token,
-/// by its issuer (the entry's place; one past the last for the others), so that an issuer whose keys do not come delays
-/// no other caller. `None`: the serving thread answers, one request at a time.
-fn lane(config: &Config, incoming: &Incoming) -> Option<usize> {
-    if config.jwt.is_empty() {
-        return None;
-    }
-    let bearer = incoming.bearer()?;
-    Some(oidc::entry_of(bearer, &config.jwt).map_or(config.jwt.len(), |(place, _)| place))
-}
-
-fn reply(request: tiny_http::Request, response: Response) {
-    let mut reply =
-        tiny_http::Response::from_string(response.body).with_status_code(response.status);
-    for (name, value) in &response.headers {
-        if let Ok(header) = tiny_http::Header::from_bytes(name.as_bytes(), value.as_bytes()) {
-            reply.add_header(header);
-        }
-    }
-    // A client that went away is no reason to stop serving the next one.
-    let _ = request.respond(reply);
-}
-
-/// The answer to `incoming` at the time `now` (unix seconds).
-pub fn answer(service: &Service, served: &Served, incoming: &Incoming, now: i64) -> Response {
-    let deployment = deployment(service);
-    let catalog = &served.catalog;
-    let caller = match caller(service, incoming, now) {
-        Ok(caller) => caller,
-        Err(refusal) => return refusal.respond(catalog, &deployment),
-    };
-    let mut head = Head::new(&incoming.method, &incoming.target);
-    head.content_type = incoming.header("Content-Type");
-    head.content_length = incoming
-        .header("Content-Length")
-        .and_then(|value| value.trim().parse().ok());
-    head.transfer_encoding = incoming.header("Transfer-Encoding").is_some();
-    head.idempotency_key = incoming.header("Idempotency-Key");
-    head.if_none_match = incoming.header("If-None-Match");
-    let access = Access {
-        caller: caller.is_some(),
-        open: &open,
-    };
-    let call = match http::frame(catalog, "", &head, access) {
-        Ok(Framed::Call(call)) => call,
-        Ok(Framed::Options {
-            allow,
-            accept_query,
-        }) => return http::options(catalog, &service.config.url, &allow, accept_query),
-        Ok(Framed::Discovery(target)) => {
-            return http::discovery(catalog, &deployment, &target, &head)
-        }
-        Err(refusal) => return refusal.respond(catalog, &deployment),
-    };
-    let document = match call.assemble(catalog, &incoming.body) {
-        Ok(document) => document,
-        Err(refusal) => return refusal.respond(catalog, &deployment),
-    };
-    let id = call.id().to_string();
-    let request = match atip::input::document(&served.spec(&id), &document) {
-        Ok(request) => request,
-        Err(refusal) => {
-            return Refusal::of_error(refusal)
-                .on(&id, call.accept_query)
-                .respond(catalog, &deployment)
-        }
-    };
-    let meta = Meta::new(TOOL, &service.version, catalog.schema_version(&id)).operation(&id);
-    let envelope: Envelope = match run(service, caller.as_ref(), &id, &request.arguments, now) {
-        Ok(data) => Envelope::success(data, meta),
-        Err(failure) => Envelope::failure(failure, meta),
-    };
-    http::respond(
-        catalog,
-        &deployment,
-        &call,
-        &head,
-        &request.arguments,
-        &envelope,
-    )
-}
-
-/// Serve on `listen` (`host:port`) until the process ends.
-///
-/// # Errors
-/// When the address cannot be bound.
-pub fn serve(service: &Service, served: &Served, listen: &str) -> Result<(), String> {
-    let server =
-        tiny_http::Server::http(listen).map_err(|e| format!("cannot listen on {listen}: {e}"))?;
+fn finish(request: tiny_http::Request, reply: Reply, started: Instant, noted: &Noted) {
+    let path = request.url().split('?').next().unwrap_or_default();
     eprintln!(
         "{}",
-        json!({"event": "serve", "listen": listen, "version": service.version})
+        json!({
+            "event": "request",
+            "method": request.method().as_str(),
+            "path": path,
+            "status": reply.status,
+            "ms": u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            "caller": noted.caller,
+            "repository": noted.repository.as_ref().map(Repository::to_string),
+            "operation": noted.operation,
+        })
     );
-    // one count per `jwt` entry, and one for the other issuers
-    let lanes: Vec<AtomicUsize> = (0..=service.config.jwt.len())
-        .map(|_| AtomicUsize::new(0))
-        .collect();
-    std::thread::scope(|scope| {
-        for mut request in server.incoming_requests() {
-            let mut incoming = Incoming {
-                method: request.method().as_str().to_string(),
-                target: request.url().to_string(),
-                headers: request
-                    .headers()
-                    .iter()
-                    .map(|header| {
-                        (
-                            header.field.as_str().as_str().to_string(),
-                            header.value.as_str().to_string(),
-                        )
-                    })
-                    .collect(),
-                body: Vec::new(),
-            };
-            // the framing refuses a body past `input.maxBytes`; one byte more shows it is past
-            let limit = served
-                .operations
-                .iter()
-                .map(|operation| operation.doc.input.max_bytes)
-                .max()
-                .unwrap_or(0)
-                .saturating_add(1);
-            if request
-                .as_reader()
-                .take(limit)
-                .read_to_end(&mut incoming.body)
-                .is_err()
-            {
-                continue;
-            }
-            let now = chrono::Utc::now().timestamp();
-            let Some(place) = lane(&service.config, &incoming) else {
-                reply(request, answer(service, served, &incoming, now));
-                continue;
-            };
-            let in_flight = &lanes[place];
-            if in_flight.fetch_add(1, Ordering::AcqRel) >= MAX_IN_FLIGHT {
-                in_flight.fetch_sub(1, Ordering::AcqRel);
-                let busy = Refusal::of_error(error(
-                    "UPSTREAM_UNAVAILABLE",
-                    "too many requests wait for the keys of this identity token's issuer",
-                ));
-                reply(request, busy.respond(&served.catalog, &deployment(service)));
-                continue;
-            }
-            let spawned = std::thread::Builder::new().spawn_scoped(scope, move || {
-                reply(request, answer(service, served, &incoming, now));
-                in_flight.fetch_sub(1, Ordering::AcqRel);
-            });
-            if let Err(problem) = spawned {
-                // the request is dropped with the closure, which answers it 500
-                in_flight.fetch_sub(1, Ordering::AcqRel);
-                eprintln!(
-                    "{}",
-                    json!({"event": "serve", "error": format!("cannot start a thread: {problem}")})
-                );
-            }
+    let mut response = tiny_http::Response::from_data(reply.body).with_status_code(reply.status);
+    let about = [(VERSION_HEADER, VERSION), (SURFACE_HEADER, SURFACE)];
+    let headers = reply
+        .headers
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .chain(about);
+    for (name, value) in headers {
+        if let Ok(header) = tiny_http::Header::from_bytes(name.as_bytes(), value.as_bytes()) {
+            response.add_header(header);
         }
+    }
+    // a client that went away is no reason to stop serving the others
+    let _ = request.respond(response);
+}
+
+/// Serves `server` until the process ends.
+pub fn serve(front: &Arc<Front>, server: &tiny_http::Server) {
+    let sweeping = Arc::clone(front);
+    std::thread::spawn(move || loop {
+        sweeping.uploads.sweep(SystemTime::now());
+        std::thread::sleep(SWEEP_EVERY);
     });
-    Ok(())
+    let in_flight = Arc::new(AtomicUsize::new(0));
+    for request in server.incoming_requests() {
+        let health = request.url() == HEALTH;
+        if health || in_flight.load(Ordering::Acquire) >= MAX_IN_FLIGHT {
+            let reply = if health {
+                Reply::json(200, http::JSON, &json!({"ok": true, "version": VERSION}))
+            } else {
+                front.refuse(
+                    &front.url,
+                    None,
+                    error(
+                        "UPSTREAM_UNAVAILABLE",
+                        "the server answers as many requests as it can",
+                    )
+                    .retry_after(5),
+                )
+            };
+            finish(request, reply, Instant::now(), &Noted::default());
+            continue;
+        }
+        in_flight.fetch_add(1, Ordering::AcqRel);
+        let front = Arc::clone(front);
+        let count = Arc::clone(&in_flight);
+        let spawned = std::thread::Builder::new().spawn(move || {
+            front.handle(request);
+            count.fetch_sub(1, Ordering::AcqRel);
+        });
+        if let Err(problem) = spawned {
+            // the request went with the closure, which answers it 500
+            in_flight.fetch_sub(1, Ordering::AcqRel);
+            crate::run::log_problem("a thread does not start", &problem);
+        }
+    }
 }
