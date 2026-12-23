@@ -52,7 +52,7 @@ pub(crate) fn token_name() -> Option<String> {
 
 /// Every write on record, oldest first. A line that does not read is `RECORD_CORRUPT`: the record is never read in part.
 pub(crate) fn read(repo: &Path) -> Result<Vec<Write>, CliError> {
-    let text = match canon_store::eio::read_to_string(&repo.join(FILE)) {
+    let text = match canon_store::eio::read_to_string(repo.join(FILE)) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(read_failed(FILE, &e)),

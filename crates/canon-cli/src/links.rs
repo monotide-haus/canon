@@ -109,7 +109,7 @@ fn file_of(repo: &Path, change: &str) -> PathBuf {
 /// The links of `change`; `None` when it has no links file. An `Err` says why the file that is there does not read.
 pub(crate) fn load(repo: &Path, change: &str) -> Result<Option<Vec<Link>>, String> {
     let named = || format!("{}/{change}/{FILE}", paths::CHANGES_DIR);
-    let text = match canon_store::eio::read_to_string(&file_of(repo, change)) {
+    let text = match canon_store::eio::read_to_string(file_of(repo, change)) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(format!("{}: {e}", named())),
