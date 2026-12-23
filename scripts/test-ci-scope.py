@@ -199,6 +199,11 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertTrue(got["website_changed"])
         self.assertFalse(got["dashboard_changed"])
 
+    def test_bun_settings_run_the_dashboard_and_website_tests(self) -> None:
+        got = self.decide(["bunfig.toml"])
+        self.assertTrue(got["dashboard_changed"])
+        self.assertTrue(got["website_changed"])
+
     def test_platformer_only_change_selects_platformer_and_audit(self) -> None:
         got = self.decide(["examples/platformer/src/main.ts"])
         self.assertFalse(got["rust_changed"])

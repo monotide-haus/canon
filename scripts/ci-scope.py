@@ -91,6 +91,7 @@ DASHBOARD_PATHS = (
     "scripts/design-lint.mjs",
     "package.json",
     "bun.lock",
+    "bunfig.toml",
     ".github/workflows/test.yml",
 )
 
@@ -99,6 +100,7 @@ WEBSITE_PATHS = (
     "scripts/design-lint.mjs",
     "package.json",
     "bun.lock",
+    "bunfig.toml",
     ".github/workflows/test.yml",
 )
 
