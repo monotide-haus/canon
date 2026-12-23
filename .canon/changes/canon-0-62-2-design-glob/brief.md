@@ -50,3 +50,5 @@ A repository can require every feature brief to link a design file, and lists th
 ## Materials
 
 - [Every completion has evidence](ARCHITECTURE.md#3-every-completion-has-evidence): a missing link stays visible, with its cause.
+
+Approved: journey 2026-12-23T15:06:27Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHP6BYV4PSASWZ5G6VR8NP0)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHP6BYV4PSASWZ5G6VR8NP0) (code tree 0c9ba444e211467b0f1b5f9fdfdc3661b169d54c) (brief sha256:bfde68fb151b9ca8e01b889accda8ab172dae9b17f8a37dc758769a14c71e6c9)
