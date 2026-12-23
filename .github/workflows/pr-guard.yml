@@ -45,8 +45,11 @@ jobs:
           python3 scripts/test-release-build.py
           python3 scripts/test-retry-transient.py
           python3 scripts/test-pr-aggregate.py
-          python3 scripts/test-release-workflow-safety.py
           python3 -m unittest evals/dogfood/test_trace_check.py
+
+      # A step of its own, so the run says what these tests cost.
+      - name: Run the release workflow safety tests
+        run: python3 scripts/test-release-workflow-safety.py
 
   man-check:
     name: Man-page generator builds (cargo check)
