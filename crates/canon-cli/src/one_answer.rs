@@ -6,15 +6,34 @@
 //! is held here.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use canon_model::{ChangeId, ChangeState};
 use serde_yaml::Value;
+use sha2::{Digest as _, Sha256};
+
+use crate::brief::Approval;
 
 #[derive(Debug, Default)]
 struct Held {
     /// The document of each repository's `canon.yaml`; `None` for one that gave none.
     configs: Vec<(PathBuf, Option<Rc<Value>>)>,
+    approvals: HashMap<Judged, Approval>,
+}
+
+/// What the judgement of an approval depends on besides `canon.yaml` and the committed texts, neither of which moves while
+/// an answer is made.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct Judged {
+    repo: PathBuf,
+    change: ChangeId,
+    /// The sha256 of the brief's text.
+    text: [u8; 32],
+    /// The digest the approval recorded, and when.
+    recorded: Option<String>,
+    at: chrono::DateTime<chrono::Utc>,
 }
 
 thread_local! {
@@ -54,6 +73,45 @@ pub(crate) fn config(repo: &Path) -> Option<Rc<Value>> {
         held.configs.push((repo.to_path_buf(), read.clone()));
         read
     })
+}
+
+/// What `judge` says of the approval `head` for the brief `text`, asked once for each approval and text of an answer.
+pub(crate) fn approval(
+    repo: &Path,
+    head: &ChangeState,
+    text: &str,
+    judge: impl FnOnce() -> Approval,
+) -> Approval {
+    let judge = || {
+        crate::work_count::add(|work| {
+            *work
+                .approvals
+                .entry(head.change_id.as_str().to_string())
+                .or_default() += 1;
+        });
+        judge()
+    };
+    if HELD.with_borrow(Option::is_none) {
+        return judge();
+    }
+    let key = Judged {
+        repo: repo.to_path_buf(),
+        change: head.change_id.clone(),
+        text: Sha256::digest(text).into(),
+        recorded: head.brief_digest.clone(),
+        at: head.envelope.at,
+    };
+    if let Some(known) = HELD.with_borrow(|held| held.as_ref()?.approvals.get(&key).cloned()) {
+        return known;
+    }
+    // Judging reads `canon.yaml` through this module, so nothing is borrowed meanwhile.
+    let approval = judge();
+    HELD.with_borrow_mut(|held| {
+        if let Some(held) = held {
+            held.approvals.insert(key, approval.clone());
+        }
+    });
+    approval
 }
 
 /// The text of a `canon.yaml` as a document.

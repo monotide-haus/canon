@@ -202,3 +202,34 @@ fn the_next_status_reads_canon_yaml_again() {
     std::fs::write(r.join("canon.yaml"), config).unwrap();
     assert_eq!(rules(&status(r).0), before);
 }
+
+/// Each approval is judged once, however many parts of a status ask about it.
+#[test]
+fn an_approval_is_judged_once() {
+    let dir = repo();
+    let r = dir.path();
+    approve(r, "cart-save");
+    approve(r, "cart-share");
+    let (_, done) = status(r);
+    assert_eq!(
+        done.approvals.into_iter().collect::<Vec<_>>(),
+        [("cart-save".to_string(), 1), ("cart-share".to_string(), 1)]
+    );
+}
+
+/// The next status in the same process judges the brief, and the approval, that are there now.
+#[test]
+fn the_next_status_judges_the_brief_as_it_is_then() {
+    let dir = repo();
+    let r = dir.path();
+    let says = |change: &str| brief_of(&status(r).0, change)["status"].clone();
+    assert_eq!(says("cart-share"), "unapproved");
+    approve(r, "cart-share");
+    assert_eq!(says("cart-share"), "approved");
+    let path = brief_path(r, "cart-share");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace("sees the saved cart", "sees no cart")).unwrap();
+    assert_eq!(says("cart-share"), "changed");
+    std::fs::write(&path, text).unwrap();
+    assert_eq!(says("cart-share"), "approved");
+}

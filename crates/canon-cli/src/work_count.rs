@@ -2,6 +2,7 @@
 //! test says nothing on a busy machine.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 /// What this thread has worked out so far.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -12,6 +13,8 @@ pub struct Work {
     pub governed: usize,
     /// Parses of a `canon.yaml` for what it says about briefs ([`crate::one_answer::parse_config`]).
     pub configs: usize,
+    /// Judgements of a recorded approval against the brief's text, by change ([`crate::brief::approval_in`]).
+    pub approvals: BTreeMap<String, usize>,
 }
 
 thread_local! {
@@ -25,6 +28,12 @@ impl Work {
         self.briefs -= before.briefs;
         self.governed -= before.governed;
         self.configs -= before.configs;
+        for (change, count) in &before.approvals {
+            if let Some(now) = self.approvals.get_mut(change) {
+                *now -= count;
+            }
+        }
+        self.approvals.retain(|_, count| *count > 0);
         self
     }
 }
