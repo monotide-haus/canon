@@ -29,7 +29,7 @@ const OWNER_REASONS: &[ReasonInfo] = &[ReasonInfo {
 
 /// Every code the server answers itself, sorted by code.
 pub const CODES: &[CodeInfo] = &[
-    CodeInfo::of("ACTOR_DENIED", Condition::Denied, "the call would record a person's own answer, which an agent only relays or gives under delegation; nothing was written", "Ask the person, then record the answer with `--relayed-via`, or let them answer on the server's web page.", &[]),
+    CodeInfo::of("ACTOR_DENIED", Condition::Denied, "the call would record a person's own answer, which an agent only relays or gives under delegation; nothing was written", "Ask the person, and only on their explicit answer repeat the call with `--relayed-via <the question tool>`, `--relay-ref <where they answered>` and their name as `--approver`; a brief they can also approve on the server's web page. A signed approval is not taken here.", &[]),
     CodeInfo::core("AUTHENTICATION_REQUIRED", "the request's credential is missing or does not verify (HTTP 401); nothing was made", "Send a valid credential as the reason says.", AUTHENTICATION_REASONS),
     CodeInfo::of("CANON_TIMEOUT", Condition::Timeout, "canon did not answer in the time the server gives one call and was stopped; nothing it began to write was kept", "Repeat the request; report it to the server's operator if it times out again.", &[]),
     CodeInfo::of("COMMIT_NOT_FOUND", Condition::NotFound, "the code host has no commit of that id; nothing was recorded", "Push the commit, then name its full id.", &[]),
@@ -61,7 +61,14 @@ pub fn row(code: &str) -> &'static CodeInfo {
 
 /// An error of `code` with `message`.
 pub fn error(code: &str, message: impl Into<String>) -> atip::Error {
-    atip::Error::new(row(code), message)
+    let row = row(code);
+    let refusal = atip::Error::new(row, message);
+    // the person has another way to answer: the refusal says which
+    if code == "ACTOR_DENIED" {
+        refusal.hint(atip::Hint::text(row.fix))
+    } else {
+        refusal
+    }
 }
 
 #[cfg(test)]
