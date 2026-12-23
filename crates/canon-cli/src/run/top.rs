@@ -405,8 +405,8 @@ pub(crate) fn run_retrieve(
                 E::NoScope => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field("/regime").expected(["--regime", "--domain"]).hint(atip::Hint::text("canon retrieve --for-role <ROLE> --domain <DOMAIN>")),
                 E::ScopeConflict => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field(if domain.is_none() { "/subject" } else { "/regime" }).expected(["--regime", "--domain"]).hint(atip::Hint::text("pass --regime or --domain, not both")),
                 E::SubjectWithoutDomain => crate::cli_error::refused("INPUT_INVALID", e.to_string()).reason("VALIDATOR").field("/subject").hint(atip::Hint::text("add --domain <DOMAIN>, or drop --subject")),
-                E::RoleRegimeMismatch { .. } => crate::cli_error::refused("INPUT_INVALID", "the role segment of --regime is not the role --for-role names").reason("VALIDATOR").field("/regime").hint(atip::Hint::text("pass the same role to --for-role and --regime (`canon regime-show` prints a valid key)")),
-                E::DerivationFailed { .. } => crate::cli_error::refused("RETRIEVE_INVALID", e.to_string()).hint(atip::Hint::text("check --domain and --subject (`canon regime-show` prints a valid key) and that the repo directory has a usable name")),
+                E::RoleRegimeMismatch { .. } => crate::cli_error::refused("INPUT_INVALID", "the role segment of --regime is not the role --for-role names").reason("VALIDATOR").field("/regime").hint(atip::Hint::text(crate::served::or("pass the same role to --for-role and --regime (`canon regime-show` prints a valid key)", "pass the same role to --for-role and --regime"))),
+                E::DerivationFailed { .. } => crate::cli_error::refused("RETRIEVE_INVALID", e.to_string()).hint(atip::Hint::text(crate::served::or("check --domain and --subject (`canon regime-show` prints a valid key) and that the repo directory has a usable name", "check --domain and --subject; if both are right, whoever runs the server checks the name of its repository directory"))),
             };
             ExitCode::from(error.emit("canon retrieve", json))
         }
