@@ -72,3 +72,5 @@ canon prints digests of 71 characters, commit ids of 40 and record ids of 26. A 
 ## Materials
 
 - [Every risky action has accountable approval](ARCHITECTURE.md#4-every-risky-action-has-accountable-approval): an approval still binds to the whole text that was read.
+
+Approved: journey 2026-12-23T16:04:15Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAHSZYDJ9ZV1A3TJQWH6QRZC)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHSZYDJ9ZV1A3TJQWH6QRZC) (code tree 0f8ce1a12f1d6299f8e59958f8f9d0e7a8a9ffce) (brief sha256:e1da4b92484cd9864a906a8797be0365801a3dbfcfd5b716f4b84d4f2d3a1433)
