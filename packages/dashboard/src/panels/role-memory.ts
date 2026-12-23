@@ -1,5 +1,4 @@
-import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { renderTable, type ColumnDef } from "../render-table";
+import type { ColumnDef, Panel } from "../render-table";
 
 // Panel 3: per-`(role, regime_key)` strategy counts — thin SELECT over
 // the `mart_role_memory` view (`crates/canon-store/sql/views.sql`).
@@ -63,11 +62,11 @@ export const COLUMNS: ColumnDef[] = [
   { key: "latest_recorded_at", label: "Latest recorded at" },
 ];
 
-export async function renderRoleMemory(
-  conn: AsyncDuckDBConnection,
-  container: HTMLElement,
-): Promise<void> {
-  const result = await conn.query(QUERY);
-  const rows = result.toArray().map((row) => row.toJSON() as Record<string, unknown>);
-  renderTable(container, COLUMNS, rows, NOTE);
-}
+export const ROLE_MEMORY: Panel = {
+  id: "role-memory",
+  title: "Role Memory",
+  source: "mart_role_memory",
+  query: QUERY,
+  columns: COLUMNS,
+  note: NOTE,
+};

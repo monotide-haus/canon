@@ -73,6 +73,7 @@ ATIP_EXTRA_PATHS = (
 )
 
 LAUNCHER_PATHS = (
+    "scripts/design-lint.mjs",
     "packages/cli/",
     "packages/dashboard/",
     "packages/website/",
@@ -87,6 +88,7 @@ LAUNCHER_PATHS = (
 
 DASHBOARD_PATHS = (
     "packages/dashboard/",
+    "scripts/design-lint.mjs",
     "package.json",
     "bun.lock",
     ".github/workflows/test.yml",
@@ -94,6 +96,7 @@ DASHBOARD_PATHS = (
 
 WEBSITE_PATHS = (
     "packages/website/",
+    "scripts/design-lint.mjs",
     "package.json",
     "bun.lock",
     ".github/workflows/test.yml",

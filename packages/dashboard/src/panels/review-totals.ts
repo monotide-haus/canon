@@ -1,5 +1,4 @@
-import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { renderTable, type ColumnDef } from "../render-table";
+import type { ColumnDef, Panel } from "../render-table";
 import { FIX_OF_FIX_MEANING } from "./review-rounds";
 
 // Panel 9 (s43 `findings-are-records`, round 5): per-change review
@@ -129,11 +128,11 @@ export const COLUMNS: ColumnDef[] = [
   },
 ];
 
-export async function renderReviewTotals(
-  conn: AsyncDuckDBConnection,
-  container: HTMLElement,
-): Promise<void> {
-  const result = await conn.query(QUERY);
-  const rows = result.toArray().map((row) => row.toJSON() as Record<string, unknown>);
-  renderTable(container, COLUMNS, rows, NOTE);
-}
+export const REVIEW_TOTALS: Panel = {
+  id: "review-totals",
+  title: "Review Totals",
+  source: "mart_review_totals",
+  query: QUERY,
+  columns: COLUMNS,
+  note: NOTE,
+};

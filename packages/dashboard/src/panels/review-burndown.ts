@@ -1,5 +1,4 @@
-import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { renderTable, type ColumnDef } from "../render-table";
+import type { ColumnDef, Panel } from "../render-table";
 
 // Panel 5: review-feedback burn-down over time — thin SELECT over the
 // `mart_review_burndown` view (`crates/canon-store/sql/views.sql`).
@@ -61,11 +60,11 @@ export const COLUMNS: ColumnDef[] = [
   },
 ];
 
-export async function renderReviewBurndown(
-  conn: AsyncDuckDBConnection,
-  container: HTMLElement,
-): Promise<void> {
-  const result = await conn.query(QUERY);
-  const rows = result.toArray().map((row) => row.toJSON() as Record<string, unknown>);
-  renderTable(container, COLUMNS, rows, NOTE);
-}
+export const REVIEW_BURNDOWN: Panel = {
+  id: "review-burndown",
+  title: "Review Burn-down",
+  source: "mart_review_burndown",
+  query: QUERY,
+  columns: COLUMNS,
+  note: NOTE,
+};

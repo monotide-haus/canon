@@ -21,9 +21,13 @@ afterEach(() => rmSync(copy, { recursive: true, force: true }));
 const LINT_TIMEOUT_MS = 60_000;
 
 function check() {
-  const run = spawnSync("node", [join(website, "scripts", "design-lint.mjs"), copy], {
-    encoding: "utf8",
-  });
+  const run = spawnSync(
+    "node",
+    [join(website, "../../scripts/design-lint.mjs"), copy, "src", "astro.config.mjs"],
+    {
+      encoding: "utf8",
+    },
+  );
   return { status: run.status, out: run.stdout };
 }
 

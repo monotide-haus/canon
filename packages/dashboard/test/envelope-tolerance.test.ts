@@ -1,21 +1,17 @@
-import { expect, test } from "bun:test";
-import {
-  approvedChanges,
-  approveFailure,
-  refusedIds,
-  renderApproveError,
-  renderBrief,
-  type Brief,
-  type BriefHandlers,
-} from "../src/briefs-render";
-import { toHtml } from "../src/vnode";
+import "./dom";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, expect, test } from "bun:test";
+import { createElement } from "react";
+import { ApproveError } from "../src/briefs-approve";
+import { BriefCard } from "../src/briefs-card";
+import { approvedChanges, approveFailure, refusedIds, type Brief } from "../src/briefs-render";
 
 // atip/1 15.6: a caller ignores the members it does not know, in every object, and does not reject a
 // document for an enum string it does not know: it leaves out that item and reads the rest. canon 0.34 adds
 // `meta.contractVersion`, `error.reason` and new registries, and a later canon will add more: the dashboard
 // reads what it understands and shows the rest as it is, never throwing.
 
-const handlers: BriefHandlers = { onChange: () => {}, onApprove: () => {} };
+afterEach(cleanup);
 
 const failure = {
   ok: false,
@@ -56,9 +52,9 @@ test("a failure with members it does not know is read: code, message, hint and e
   expect(read.message).toBe("refused");
   expect(read.hint).toBe("run it again");
   expect(refusedIds(read)).toEqual(["add-login"]);
-  const html = toHtml(renderApproveError(read, null));
-  expect(html).toContain("BRIEF_CHECK_FAILED: blockers");
-  expect(html).toContain("run it again");
+  const { container } = render(createElement(ApproveError, { failure: read }));
+  expect(container.textContent).toContain("BRIEF_CHECK_FAILED: blockers");
+  expect(container.textContent).toContain("run it again");
 });
 
 test("a failure with no hint and a reason it does not know still reads", () => {
@@ -138,9 +134,17 @@ function brief(over: Partial<Brief> = {}): Brief {
 }
 
 test("a brief with a finding severity and a section role it does not know renders every item", () => {
-  const html = toHtml(renderBrief(brief(), handlers));
-  expect(html).toContain("brief.from-a-later-canon");
-  expect(html).toContain("catastrophic");
-  expect(html).toContain("Appendix");
-  expect(html).toContain("Intent");
+  const { container } = render(
+    createElement(BriefCard, {
+      brief: brief(),
+      isSelected: false,
+      isRefused: false,
+      onSelectionChange: () => {},
+    }),
+  );
+  const shown = container.textContent!.replaceAll("\u2060", "");
+  expect(shown).toContain("brief.from-a-later-canon");
+  expect(shown).toContain("catastrophic");
+  expect(shown).toContain("Appendix");
+  expect(shown).toContain("Intent");
 });

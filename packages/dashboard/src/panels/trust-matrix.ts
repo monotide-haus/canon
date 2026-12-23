@@ -1,5 +1,4 @@
-import type { AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
-import { renderTable, type ColumnDef } from "../render-table";
+import type { ColumnDef, Panel } from "../render-table";
 
 // Panel 1: change/task trust matrix — thin SELECT over mart_trust_matrix
 // (crates/canon-store/sql/views.sql). No mart re-derivation:
@@ -34,11 +33,10 @@ const COLUMNS: ColumnDef[] = [
   { key: "latest_at", label: "Latest at" },
 ];
 
-export async function renderTrustMatrix(
-  conn: AsyncDuckDBConnection,
-  container: HTMLElement,
-): Promise<void> {
-  const result = await conn.query(QUERY);
-  const rows = result.toArray().map((row) => row.toJSON() as Record<string, unknown>);
-  renderTable(container, COLUMNS, rows);
-}
+export const TRUST_MATRIX: Panel = {
+  id: "trust-matrix",
+  title: "Change / Task Trust Matrix",
+  source: "mart_trust_matrix",
+  query: QUERY,
+  columns: COLUMNS,
+};

@@ -167,3 +167,103 @@ Feature: report dashboard
     When the dashboard briefs page is read
     Then each section has the key and role its English heading names and the flow steps are read, a Korean-prose brief reads the same
     And the old-format brief carries brief.old-format and cannot be approved from the page
+
+  # canon: {"schema":1,"at":"2026-12-22T23:30:22Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-on-rhei-ui.F1
+  @report.dashboard.17
+  Scenario: The panels page shows six tables with their notes from the snapshot
+    Given a dashboard build and a snapshot with its provenance
+    When the panels page is opened in a light and in a dark browser
+    Then the banner states the snapshot's time, commit and digest, and cannot be dismissed
+    And the six panels show every row of their marts in the queried order, an empty value as -, a true or false as yes or no
+    And each annotated column keeps its explanation on the header, and each note stands under its table word for word
+
+  # canon: {"schema":1,"at":"2026-12-22T23:30:40Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-on-rhei-ui.F1
+  @report.dashboard.18
+  Scenario: A Korean browser changes no word, nothing leaves the app, and a font file fails the build check
+    Given a browser set to Korean whose every host but the dashboard's is unreachable
+    When the panels page has loaded
+    Then every word of the page is English and no request was made to another host
+    And a woff, woff2, ttf or otf file in the build output fails the check
+
+  # canon: {"schema":1,"at":"2026-12-22T23:30:59Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-on-rhei-ui.F2
+  @report.dashboard.19
+  Scenario: Panels, Briefs and Panels again ends on the live snapshot
+    Given canon dashboard serving a repository with a live snapshot
+    When the reader follows Briefs and then Panels
+    Then each link loads an ordinary page at today's address, and the panels page reads /live-snapshot/
+    And the briefs page requests no DuckDB file
+
+  # canon: {"schema":1,"at":"2026-12-22T23:31:20Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-on-rhei-ui.F3
+  @report.dashboard.20
+  Scenario: Two briefs are approved from the page with one name and one answer
+    Given a briefs page with three waiting briefs, two of them approvable
+    When the approver selects the two, writes a name and an answer once and presses Approve
+    Then one request carries the name, the answer and each selected brief's change id and sha256
+    And the two briefs leave the list, a notice names them, and the total counts what is left
+
+  # canon: {"schema":1,"at":"2026-12-22T23:31:44Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-on-rhei-ui.F3
+  @report.dashboard.21
+  Scenario: Markup in a brief is text, and Approve waits for a selection, a name and an answer
+    Given a waiting brief whose text, headings and findings hold a script element
+    When the briefs page draws it
+    Then the markup is shown as text and no element or script comes of it
+    And Approve stays off until a brief is selected and the name and the answer both hold something
+    And a refused approval names each refused brief and leaves the list as it was
+
+  # canon: {"schema":1,"at":"2026-12-22T23:32:33Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:edge
+  @flow:ui-on-rhei-ui.F4
+  @report.dashboard.22
+  Scenario: A repository without a snapshot sees the reason and the fix, and no panel
+    Given a dashboard whose status says there is no snapshot, with a reason and a fix
+    When the panels page is opened
+    Then the banner shows the reason and the fix, and no panel is drawn and no snapshot is loaded
+
+  # canon: {"schema":1,"at":"2026-12-22T23:32:54Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-on-rhei-ui.F4
+  @report.dashboard.23
+  Scenario: A snapshot that cannot load says why and leaves no half-filled panel
+    Given a snapshot whose manifest, file or query fails
+    When the panels page loads it
+    Then the banner says that the snapshot failed to load and why
+    And no panel is drawn, not even the ones that had been read
+
+  # canon: {"schema":1,"at":"2026-12-22T23:33:17Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-on-rhei-ui.F6
+  @report.dashboard.24
+  Scenario: The dashboard has no colour of its own, and a new one fails the check
+    Given the dashboard's sources on rhei-ui's colour roles
+    When the dashboard's check runs
+    Then the colour rules report 0 findings and the check exits 0
+    And a planted colour literal fails it with the file, the line and the rule, while a planted dash only warns
+
+  # canon: {"schema":1,"at":"2026-12-22T23:35:43Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:failure
+  @flow:ui-on-rhei-ui.F2
+  @report.dashboard.25
+  Scenario: From Briefs, Panels in a repository without a snapshot shows why, never the demo data
+    Given canon dashboard serving a repository whose snapshot is not available
+    When the reader opens Briefs and follows Panels
+    Then the panels page shows the reason and the fix
+    And neither the live snapshot nor the demo fixture is requested
