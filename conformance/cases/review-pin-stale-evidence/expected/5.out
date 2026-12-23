@@ -1,7 +1,7 @@
 canon gate check: 1 violation(s)
 
 unreviewed-promotion (1):
-  unreviewed-promotion cart.add.01 — stale review by `reviewer-2`: its evidence changed (the latest evidence says a different verdict or names different checks than the review saw) since the review; a review counts only while what it saw is current — review it again (`canon reviews scenario`, or `canon reviews change` for a chore)
+  unreviewed-promotion cart.add.01 — stale review by `reviewer-2`: its evidence changed (the latest evidence says a different verdict or names different checks than the review saw) since the review; a review counts only while what it saw is current — review it again (`canon reviews scenario`)
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 
