@@ -124,3 +124,5 @@ Step 3 (failure): When the browser refuses the clipboard, the button stays as it
 
 - Any new colour, word, control or layout.
 - Motion that plays on its own, on the first drawing of a page or while scrolling. The landing page keeps the one it has.
+
+Approved: journey 2026-12-23T07:50:33Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAGY0YQ46MRD397S1MY93SX0)" (delegated to orchestrator orchestrator-1 under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAGY0YQ46MRD397S1MY93SX0) (code tree f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa) (brief sha256:5e3c6c1e887ee105c14c3ee44b7fcee8f646bc530db557f75d372902874a6349)
