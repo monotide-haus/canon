@@ -1015,7 +1015,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(named) => named,
         Err(error) => return error.emit(COMMAND, args.json),
     };
-    if named != now {
+    if !named.eq_ignore_ascii_case(&now) {
         return crate::cli_error::refused("RELAY_DIGEST_STALE", format!("{} is {now} now, but the reviewer read {digest}; a plan review binds to the brief as it was read, so nothing was recorded", checked.brief))
             .field("/digest").hint(atip::Hint::text(format!("run `canon briefs get {0} --body` again, read the brief as it is, and record the review again", args.change.as_str())))
             .emit(COMMAND, args.json);
