@@ -331,6 +331,19 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon changes create --id add-login --subject example --title Example --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon changes create --id add-login --subject example --title Example --actor planner"] },
         ]),
+        ("changes link", &[
+            Validator { arguments: &["url"], code: "INPUT_INVALID", description: "`--url` is the URL of a pull request, a branch or a commit.", rejects: &["canon changes link add-login --url https://github.com/acme/widget/issues/3 --actor planner --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon changes link add-login --url https://github.com/acme/widget/pull/57 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor planner"] },
+        ]),
+        ("changes unlink", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor planner"] },
+        ]),
+        ("texts update", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon texts update canon.yaml --body text --expected none --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon texts update canon.yaml --body text --expected none --actor planner"] },
+        ]),
         ("briefs attribute", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: AUTHOR_ACTOR, rejects: &["canon briefs attribute add-login --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: AUTHOR_SESSION, rejects: &["canon briefs attribute add-login --actor planner"] },

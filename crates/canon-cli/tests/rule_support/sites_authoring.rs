@@ -29,6 +29,9 @@ pub const SITES: &[Site] = &[
     site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),
+    site("change_read.rs:name_commit:INPUT_INVALID#1", Kind::Precondition("`--rev` names another commit than `CANON_CODE_COMMIT`: it depends on the environment, which no catalog example carries")),
+    site("links.rs:link:INPUT_INVALID#1", Kind::Validator { command: "changes link", arguments: &["url"] }),
+    site("links.rs:numbered:INPUT_INVALID#1", Kind::Precondition("a bare pull request number that the links of the repository carry for more than one repository: it is read from the links files")),
     site("change.rs:run_new:CHANGE_ARGUMENT_INVALID#1", Kind::Unreachable("the staged brief is canon's own template and no --title (blank, several lines, a markdown heading, a colon, a tab) was found to make the plan adapter reject it; what is left is a failure of the staging directory, not an argument")),
     // change defer / drop / reopen: the human's own words are checked again by the leaf for a call that reaches it another way
     site("change_state.rs:check_call:APPROVAL_INVALID#1", Kind::Domain { command: "changes defer", argument: "approver" }),

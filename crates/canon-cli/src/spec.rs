@@ -135,7 +135,6 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("RUN_ID", ValueType::String),
     ("SCENARIO_ID", ValueType::String),
     ("SESSION_ID", ValueType::String),
-    ("SHA", ValueType::String),
     ("SHA256", ValueType::String),
     ("SUBJECT_ID", ValueType::String),
     ("TASK_ID", ValueType::String),

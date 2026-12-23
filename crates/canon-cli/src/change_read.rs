@@ -27,7 +27,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::dashboard_briefs::BriefFinding;
 use crate::files::FileEntry;
-use crate::json_out::Report;
+use crate::json_out::{LedgerRecord, Report};
 use crate::links::{Link, NotCounted};
 
 /// Whether a part of a change could be read.
@@ -109,7 +109,7 @@ pub struct RecordItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub freshness: Option<Freshness>,
     /// The record as the ledger holds it.
-    pub record: Value,
+    pub record: LedgerRecord,
 }
 
 /// A whole change.
@@ -290,7 +290,7 @@ impl<T> Stored<T> {
             sha256: self.sha256.clone(),
             commit: commit.map(str::to_string),
             freshness,
-            record: self.body.clone(),
+            record: LedgerRecord(self.body.clone()),
         }
     }
 }

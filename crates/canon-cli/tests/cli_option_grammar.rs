@@ -36,6 +36,7 @@ const PLACEHOLDERS: &[&str] = &[
     "FIELDS", // D1
     "REV",
     "REF",
+    "PULL_REQUEST",
     "DIGEST",
     "PLAN_DIGEST",
     "LIST",
@@ -115,7 +116,8 @@ const REPEATABLE_DIFFERS: &[&str] = &["scenario", "kind", "ref", "digest", "chan
 /// the plan review's `approve|revise`, where `evidence add --verdict` is the evidence's `faithful|not-applicable|divergent`. The leaf keeps the
 /// value name (`VERDICT`) and is left out of the shared value set. `--digest` (`brief approve` repeats it, once per change; `review brief`
 /// takes the one) is in [`REPEATABLE_DIFFERS`].
-const OWN_MEANING: &[(&str, &str)] = &[("verdict", "reviews brief")];
+/// `texts update --body` (0.63) is the whole new text, the `body` of the server's `texts.update`, where `briefs get --body` is a switch.
+const OWN_MEANING: &[(&str, &str)] = &[("verdict", "reviews brief"), ("body", "texts update")];
 
 fn all_options() -> Vec<(String, &'static Value)> {
     let mut out = Vec::new();
@@ -350,7 +352,8 @@ fn no_valued_option_is_a_verb_and_no_leaf_is_update_or_delete() {
     for doc in rule_support::docs() {
         let path = doc["command"].as_str().expect("a command").to_string();
         let last = path.rsplit(' ').next().unwrap();
-        if ["update", "delete"].contains(&last) {
+        // `texts update` (0.63) is the server design's `texts.update`: it replaces a text whole.
+        if ["update", "delete"].contains(&last) && path != "texts update" {
             problems.push(format!("`{path}`: D1 does not use `{last}`"));
         }
     }
