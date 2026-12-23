@@ -846,7 +846,7 @@ fn check_evidence(
     Err(super::define::refusal("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", format!("--evidence `{value}` does not fit evidence kind `{kind}` of step `{step_id}`: it must be {form}")).field("/evidence").hint(atip::Hint::text(format!("pass --evidence as {form}"))))
 }
 
-/// What a `waive` or a `judge` will not do (0.62.2 F5), as warnings. `events` are the change's, before this one.
+/// What a `waive` or a `judge` will not do (0.62.3 F5), as warnings. `events` are the change's, before this one.
 fn notices(
     repo: &Path,
     ctx: &Context<'_>,
@@ -961,7 +961,7 @@ fn check_handoff(
     });
     let Some(from) = from else {
         if first_done {
-            // Asked of a change that follows a handing workflow, and never once a waiver released one (0.62.2 F6, F7).
+            // Asked of a change that follows a handing workflow, and never once a waiver released one (0.62.3 F6, F7).
             let (followed, released) = super::commands::handover_workflows(repo, ctx, change)?;
             let asked: Vec<&(String, String)> = senders
                 .iter()

@@ -41,7 +41,7 @@ const MIB: usize = 1024 * 1024;
 /// How often a running call looks at the clock and at the child.
 const POLL: Duration = Duration::from_millis(2);
 
-/// The object directories a CI runner lends to a checkout (0.62.2, #313).
+/// The object directories a CI runner lends to a checkout (0.62.3, #313).
 const LENT_OBJECTS: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 
 /// The `GIT_*` names that reach a git child, one by one. Every other `GIT_*` of the process environment is removed
@@ -655,7 +655,7 @@ mod tests {
     ];
 
     /// gate.git-boundary.01 (0.39, kept in 0.40): the names 0.39 removed are still removed, and the command fixes the rest. Of those thirteen,
-    /// 0.62.2 lets the lent object directories through (gate.git-env.16).
+    /// 0.62.3 lets the lent object directories through (gate.git-env.16).
     #[test]
     fn gate_git_boundary_01_the_command_clears_the_repository_variables_and_fixes_the_rest() {
         let repo = here();
@@ -860,7 +860,7 @@ mod tests {
         );
     }
 
-    /// gate.git-env.16 (0.62.2, F4): the lent object directories are on the allow list, so git gets them as the process holds them; the
+    /// gate.git-env.16 (0.62.3, F4): the lent object directories are on the allow list, so git gets them as the process holds them; the
     /// temporary index names them itself, and a call can do without them.
     #[test]
     fn gate_git_env_16_the_lent_object_directories_reach_git_unless_a_call_does_without_them() {

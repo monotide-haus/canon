@@ -21610,7 +21610,7 @@
                 "type": "array"
               },
               "waivedRequirements": {
-                "description": "The waivers among the answers to the requirements a `--diff` check met (0.62.2): a waiver speaks for the other\nchanges of the pull request.",
+                "description": "The waivers among the answers to the requirements a `--diff` check met (0.62.3): a waiver speaks for the other\nchanges of the pull request.",
                 "items": {
                   "$ref": "#/schemas/GateWaivedRequirement"
                 },
@@ -60386,7 +60386,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.62.2"
+    "version": "0.62.3"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",
