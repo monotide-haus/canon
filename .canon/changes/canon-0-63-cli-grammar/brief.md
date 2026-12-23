@@ -56,3 +56,5 @@ Every command of canon that reads one item by its id is called `get`, except one
 ## Materials
 
 - [Change discipline](ARCHITECTURE.md#change-discipline): the sources, the guides and the generated tables change together, and historical records stay.
+
+Approved: journey 2026-12-23T15:52:26Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAHR8QWPSQ9KCAKHYH9ASD32)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAHR8QWPSQ9KCAKHYH9ASD32) (code tree 7461f529ce7f450a8995ff58777aed37a96e3f0f) (brief sha256:937c42082e2441f79f81147f96423c5db825525b74d88906babe74d601f43d4f)
