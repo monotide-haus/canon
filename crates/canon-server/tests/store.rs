@@ -1,0 +1,1099 @@
+//! The store: what a write that failed or was cut off leaves (nothing), reads beside writes, the product's commits and the
+//! secret that fetches them, and moving a repository in, out and back from a backup. Loopback and local files only.
+
+#[path = "support/fixture.rs"]
+mod fixture;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{Read as _, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Barrier};
+use std::time::Duration;
+
+use base64::Engine as _;
+use canon_server::backup;
+use canon_server::code::{Code, CredentialFiles, Source, Sources};
+use canon_server::import::{export, import, OldHost, Request};
+use canon_server::run::{
+    Code as _, Folder, Found, Placed, Records as _, Repository, StoreError, Writer, RECORDS_REF,
+};
+use canon_server::store::{is_left_out, Store};
+use fixture::{canon, canon_command, files, finding, git, Fixture, REPOSITORY};
+use serde_json::{json, Value};
+
+const WRITER: Writer<'static> = Writer {
+    token: "host-a",
+    actor: "rev",
+    session: "rev-1",
+};
+
+fn widget() -> Repository {
+    Repository::parse(REPOSITORY).unwrap()
+}
+
+/// The code of `acme` below `base`, read without signing in.
+fn sources(base: &str, proves_absence: bool) -> Sources {
+    let source = Source {
+        base: base.to_string(),
+        credentials: None,
+        proves_absence,
+    };
+    BTreeMap::from([("acme".to_string(), source)])
+}
+
+fn local(fixture: &Fixture, proves_absence: bool) -> Sources {
+    sources(
+        &format!("file://{}", fixture.hosts().display()),
+        proves_absence,
+    )
+}
+
+/// The fixture moved into a store of its own.
+struct Moved {
+    fixture: Arc<Fixture>,
+    store: Arc<Store>,
+    code: Code,
+    report: Value,
+}
+
+fn moved() -> Moved {
+    let fixture = Fixture::new();
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let report = import(&store, &code, &widget(), &Request::default()).unwrap();
+    Moved {
+        fixture: Arc::new(fixture),
+        store,
+        code,
+        report,
+    }
+}
+
+/// `operation` in the folder as the server runs it.
+fn run(
+    folder: &Folder<'_>,
+    operation: &str,
+    role: &str,
+    actor: &str,
+    input: &Value,
+) -> (i32, Value) {
+    let env = [
+        ("CANON_CODE_COMMIT", folder.commit),
+        ("CANON_RECORDS_REF", RECORDS_REF),
+    ];
+    canon(folder.path, &env, operation, role, actor, input)
+}
+
+impl Moved {
+    fn folder(&self) -> PathBuf {
+        self.store.folder(&widget()).unwrap()
+    }
+
+    fn records(&self) -> BTreeMap<String, Vec<u8>> {
+        files(&self.folder(), |path| !is_left_out(path))
+    }
+
+    /// The gate's exit code and what it found.
+    fn gate(&self) -> (i32, Value, u64) {
+        let mut answer = (0, Value::Null);
+        let revision = self
+            .store
+            .read(&widget(), &self.fixture.main, &mut |folder| {
+                answer = run(folder, "gate.check", "orchestrator", "lead", &json!({}));
+            })
+            .unwrap();
+        let (code, answer) = answer;
+        assert!(answer["error"].is_null() || code == 1, "{answer}");
+        (code, answer["data"].clone(), revision)
+    }
+
+    /// One finding, written as the server writes it: the revision.
+    fn note(&self, round: usize, seq: usize) -> u64 {
+        let input = finding(round, seq, &self.fixture.reviewed);
+        self.store
+            .write(
+                &widget(),
+                &self.fixture.main,
+                &WRITER,
+                "findings.create",
+                &[],
+                &mut |folder| {
+                    let (code, answer) = run(folder, "findings.create", "reviewer", "rev", &input);
+                    assert_eq!(code, 0, "{answer}");
+                    true
+                },
+            )
+            .unwrap()
+    }
+}
+
+/// What a killed canon leaves: a half-written temporary file, a record it had written already, one it had removed.
+fn half_a_write(folder: &Path) {
+    let findings = folder.join(".canon/ledger/kind=finding");
+    fs::write(findings.join("new_2_1_0.json.tmp.77.18a"), "{\"schema\":").unwrap();
+    fs::write(findings.join("new_2_2_0.json"), "{\"schema\":").unwrap();
+    let record = fs::read_dir(&findings)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("sign-in")
+        })
+        .unwrap();
+    fs::remove_file(record).unwrap();
+    fs::write(folder.join("canon.yaml"), "specs: [").unwrap();
+}
+
+#[test]
+fn a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_before() {
+    let moved = moved();
+    let (before, gate) = (moved.records(), moved.gate());
+    let upload = moved.fixture.scratch("uploads").join("report");
+    fs::write(&upload, "<testsuites/>").unwrap();
+    let placed = [Placed {
+        path: "target/out/junit.xml".into(),
+        source: upload,
+    }];
+    let input = finding(2, 1, &moved.fixture.reviewed);
+    let revision = moved
+        .store
+        .write(
+            &widget(),
+            &moved.fixture.main,
+            &WRITER,
+            "findings.create",
+            &placed,
+            &mut |folder| {
+                assert!(folder.path.join("target/out/junit.xml").is_file());
+                // the record is written, and then the run fails
+                assert_eq!(
+                    run(folder, "findings.create", "reviewer", "rev", &input).0,
+                    0
+                );
+                half_a_write(folder.path);
+                false
+            },
+        )
+        .unwrap();
+    assert_eq!(revision, gate.2);
+    assert_eq!(moved.records(), before);
+    assert!(!moved.folder().join("target").exists());
+    assert_eq!(moved.gate(), gate);
+
+    // the same write again: the key it used is free, the record is there once
+    assert_eq!(moved.note(2, 1), gate.2 + 1);
+}
+
+#[test]
+fn a_canon_killed_at_any_moment_leaves_nothing() {
+    let moved = moved();
+    let (before, gate) = (moved.records(), moved.gate());
+    let mut cut_off = 0;
+    for millis in [0, 5, 10, 20, 30, 45, 60, 80, 110, 150] {
+        moved
+            .store
+            .write(
+                &widget(),
+                &moved.fixture.main,
+                &WRITER,
+                "findings.create",
+                &[],
+                &mut |folder| {
+                    let mut canon =
+                        canon_command(folder.path, "findings.create", "reviewer", "rev")
+                            .spawn()
+                            .unwrap();
+                    let input = finding(2, 1, &moved.fixture.reviewed);
+                    serde_json::to_writer(canon.stdin.take().unwrap(), &input).unwrap();
+                    std::thread::sleep(Duration::from_millis(millis));
+                    canon.kill().unwrap();
+                    cut_off += i32::from(!canon.wait().unwrap().success());
+                    false
+                },
+            )
+            .unwrap();
+        assert_eq!(moved.records(), before, "killed after {millis} ms");
+    }
+    assert!(cut_off > 0, "no canon was cut off");
+    assert_eq!(moved.gate(), gate);
+}
+
+/// This test binary again, as another process that runs [`the_other_process`] in the part `part`.
+fn other_process(part: &str, dir: &Path, env: &[(&str, &str)]) -> Output {
+    Command::new(std::env::current_exe().unwrap())
+        .args(["the_other_process", "--exact", "--nocapture"])
+        .env("CANON_STORE_TEST_PART", part)
+        .env("CANON_STORE_TEST_DIR", dir)
+        .envs(env.iter().copied())
+        .output()
+        .unwrap()
+}
+
+/// The part a test needs a process of its own for; nothing when the suite runs it.
+#[test]
+fn the_other_process() {
+    let Ok(part) = std::env::var("CANON_STORE_TEST_PART") else {
+        return;
+    };
+    let dir = PathBuf::from(std::env::var_os("CANON_STORE_TEST_DIR").unwrap());
+    let store = Arc::new(Store::open(&dir.join("data")).unwrap());
+    match part.as_str() {
+        "dies-in-a-write" => {
+            let done = store.write(
+                &widget(),
+                "",
+                &WRITER,
+                "findings.create",
+                &[],
+                &mut |folder| {
+                    half_a_write(folder.path);
+                    std::process::abort()
+                },
+            );
+            unreachable!("{done:?}");
+        }
+        "fetches" => {
+            let var = |name: &str| std::env::var(name).unwrap();
+            let source = Source {
+                base: var("CANON_STORE_TEST_HOST"),
+                credentials: Some(Arc::new(CredentialFiles {
+                    username: dir.join("username"),
+                    secret: dir.join("secret"),
+                })),
+                proves_absence: false,
+            };
+            let code = Code::new(
+                Arc::clone(&store),
+                BTreeMap::from([("acme".to_string(), source)]),
+            );
+            println!(
+                "import: {:?}",
+                import(&store, &code, &widget(), &Request::default()).map_err(|e| e.to_string())
+            );
+            for sha in var("CANON_STORE_TEST_COMMITS").split(',') {
+                println!("ensure: {:?}", code.ensure(&widget(), sha));
+            }
+            fs::write(dir.join("secret"), "wrong-secret-9f1c\n").unwrap();
+            println!("refused: {:?}", code.ensure(&widget(), &"ab".repeat(20)));
+            println!("refused: {:?}", code.refresh(&widget()));
+        }
+        other => panic!("{other} is no part"),
+    }
+}
+
+#[test]
+fn a_server_killed_in_a_write_starts_again_as_if_the_write_never_was() {
+    let moved = moved();
+    let (before, gate) = (moved.records(), moved.gate());
+    let dir = moved.folder().ancestors().nth(4).unwrap().to_path_buf();
+    let died = other_process("dies-in-a-write", &dir, &[]);
+    assert!(!died.status.success());
+    assert_ne!(moved.records(), before, "the write was under way");
+
+    // a request that comes before any restart is not answered from the half-written folder either
+    assert_eq!(moved.gate(), gate);
+    assert_eq!(moved.records(), before);
+
+    let died = other_process("dies-in-a-write", &dir, &[]);
+    assert!(!died.status.success());
+    let restarted = Store::open(&dir.join("data")).unwrap();
+    assert_eq!(moved.records(), before);
+    assert_eq!(restarted.repositories().unwrap(), [widget()]);
+}
+
+#[test]
+fn sixty_reads_during_writes_all_succeed() {
+    let moved = moved();
+    let (code, _, first) = moved.gate();
+    let writing = AtomicBool::new(true);
+    std::thread::scope(|scope| {
+        let readers: Vec<_> = (0..6)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut during = 0;
+                    for _ in 0..10 {
+                        during += u32::from(writing.load(Ordering::Relaxed));
+                        let (now, found, _) = moved.gate();
+                        assert_eq!(now, code, "{found}");
+                    }
+                    during
+                })
+            })
+            .collect();
+        for seq in 1..=12 {
+            assert_eq!(moved.note(2, seq), first + seq as u64);
+        }
+        writing.store(false, Ordering::Relaxed);
+        let during: u32 = readers
+            .into_iter()
+            .map(|reader| reader.join().unwrap())
+            .sum();
+        assert!(during > 0, "no read ran beside a write");
+    });
+}
+
+#[test]
+fn a_write_is_one_commit_that_names_its_writer_and_leaves_no_file_out_in_silence() {
+    let moved = moved();
+    let start = moved.gate().2;
+    let upload = moved.fixture.scratch("uploads").join("report");
+    let scenario = "auth.sign-in.13".to_string();
+    fs::write(&upload, fixture::junit(std::slice::from_ref(&scenario))).unwrap();
+    let commit = moved.fixture.reviewed.clone();
+    let steps = [
+        (
+            "scenarios.create",
+            "planner",
+            json!({"id": scenario, "title": "One more case", "subject": "sign-in", "case": "failure", "flow": "F1", "change": fixture::CHANGE}),
+        ),
+        (
+            "evidence.add",
+            "implementer",
+            json!({"scenario": scenario, "rev": commit, "report": ["junit:out/junit.xml"], "ref": "ci:2"}),
+        ),
+        (
+            "reviews.scenario",
+            "reviewer",
+            json!({"scenarios": [scenario], "rev": commit, "reviewOutcome": "signed", "originalSpecRef": "brief", "actor": "rev", "session": "rev-1", "idempotencyKey": null}),
+        ),
+        ("findings.create", "reviewer", finding(2, 1, &commit)),
+        (
+            "findings.close",
+            "implementer",
+            json!({"id": "sign-in-page_2_1", "disposition": "fixed", "resolutionRev": commit, "actor": "impl"}),
+        ),
+        (
+            "changes.create",
+            "planner",
+            json!({"id": "next-page", "subject": "sign-in", "title": "The next page", "actor": "plan"}),
+        ),
+    ];
+    for (at, (operation, role, mut input)) in steps.into_iter().enumerate() {
+        input.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+        let placed = [Placed {
+            path: "out/junit.xml".into(),
+            source: upload.clone(),
+        }];
+        let files = if operation == "evidence.add" {
+            &placed[..]
+        } else {
+            &[]
+        };
+        let actor = if role == "reviewer" { "rev" } else { "impl" };
+        let writer = Writer {
+            token: "host-a",
+            actor,
+            session: "s-1",
+        };
+        let revision = moved
+            .store
+            .write(
+                &widget(),
+                &commit,
+                &writer,
+                operation,
+                files,
+                &mut |folder| {
+                    let (code, answer) = run(folder, operation, role, actor, &input);
+                    assert_eq!(code, 0, "{operation}: {answer}");
+                    true
+                },
+            )
+            .unwrap();
+        assert_eq!(revision, start + at as u64 + 1, "{operation}");
+    }
+    // reads that keep something of their own
+    for (operation, input) in [
+        ("query", json!({"kind": "review"})),
+        ("search", json!({"text": "page"})),
+        ("status", json!({})),
+    ] {
+        moved
+            .store
+            .read(&widget(), &commit, &mut |folder| {
+                let (code, answer) = run(folder, operation, "reviewer", "rev", &input);
+                assert_eq!(code, 0, "{operation}: {answer}");
+            })
+            .unwrap();
+    }
+
+    let folder = moved.folder();
+    let held: Vec<String> = git(&folder, &["ls-tree", "-r", "--name-only", RECORDS_REF])
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let there = files(&folder, |_| true);
+    let lost: Vec<&String> = there
+        .keys()
+        .filter(|path| !held.contains(path) && !is_left_out(path))
+        .collect();
+    assert!(
+        lost.is_empty(),
+        "neither in the history nor on the list of what is left out: {lost:?}"
+    );
+    assert!(!folder.join("out").exists());
+    let last = git(
+        &folder,
+        &["log", "-1", "--format=%an|%cn|%s|%b", RECORDS_REF],
+    );
+    assert!(last.starts_with("impl|host-a|changes.create|"), "{last}");
+    assert!(
+        last.contains(&format!("Canon-Code: {commit}")) && last.contains("Canon-Session: s-1"),
+        "{last}"
+    );
+    // the history stands on the product commit it was imported from
+    git(
+        &folder,
+        &[
+            "merge-base",
+            "--is-ancestor",
+            &moved.fixture.main,
+            RECORDS_REF,
+        ],
+    );
+}
+
+#[test]
+fn a_file_of_a_request_cannot_lie_among_the_records_or_outside_the_folder() {
+    let moved = moved();
+    let before = moved.records();
+    let source = moved.fixture.scratch("uploads").join("file");
+    fs::write(&source, "x").unwrap();
+    for path in [
+        "../out.xml",
+        "/tmp/out.xml",
+        "",
+        "canon.yaml",
+        ".canon/ledger/kind=review/x.json",
+        ".git/hooks/pre-commit",
+        "a/../../out.xml",
+    ] {
+        let placed = [
+            Placed {
+                path: "ok/first.xml".into(),
+                source: source.clone(),
+            },
+            Placed {
+                path: path.into(),
+                source: source.clone(),
+            },
+        ];
+        let refused = moved
+            .store
+            .write(
+                &widget(),
+                &moved.fixture.main,
+                &WRITER,
+                "evidence.add",
+                &placed,
+                &mut |_| panic!("the run must not start"),
+            )
+            .unwrap_err();
+        assert!(
+            matches!(refused, StoreError::Invalid { .. }),
+            "{path}: {refused}"
+        );
+        assert_eq!(files(&moved.folder(), |path| !is_left_out(path)), before);
+    }
+}
+
+#[test]
+fn two_repositories_do_not_wait_for_each_other() {
+    let moved = moved();
+    let other = Repository::parse("acme/gadget").unwrap();
+    let twin = moved.fixture.hosts().join("acme/gadget.git");
+    let from = moved.fixture.host().display().to_string();
+    git(
+        &moved.fixture.hosts(),
+        &[
+            "clone",
+            "-q",
+            "--mirror",
+            &from,
+            &twin.display().to_string(),
+        ],
+    );
+    import(&moved.store, &moved.code, &other, &Request::default()).unwrap();
+    let both = Barrier::new(2);
+    let (send, receive) = mpsc::channel();
+    std::thread::scope(|scope| {
+        for repository in [widget(), other] {
+            let (send, both, moved) = (send.clone(), &both, &moved);
+            scope.spawn(move || {
+                // each write ends only once the other one runs too
+                let done = moved.store.write(
+                    &repository,
+                    &moved.fixture.main,
+                    &WRITER,
+                    "test",
+                    &[],
+                    &mut |_| {
+                        both.wait();
+                        false
+                    },
+                );
+                send.send(done.is_ok()).unwrap();
+            });
+        }
+        for _ in 0..2 {
+            assert!(
+                receive.recv_timeout(Duration::from_secs(30)).unwrap(),
+                "both writes run at once"
+            );
+        }
+    });
+}
+
+// ── the product's commits ──
+
+/// A code host on loopback: git's own HTTP server behind a user name and a password.
+struct Host {
+    server: Arc<tiny_http::Server>,
+    thread: Option<std::thread::JoinHandle<()>>,
+    url: String,
+}
+
+const USER: &str = "reader";
+const SECRET: &str = "s3cr3t-of-the-mirror-77";
+
+fn basic() -> String {
+    base64::engine::general_purpose::STANDARD.encode(format!("{USER}:{SECRET}"))
+}
+
+impl Host {
+    fn start(root: PathBuf) -> Host {
+        let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
+        let url = format!("http://{}", server.server_addr().to_ip().unwrap());
+        let serving = Arc::clone(&server);
+        let thread = std::thread::spawn(move || {
+            for request in serving.incoming_requests() {
+                Host::answer(&root, request);
+            }
+        });
+        Host {
+            server,
+            thread: Some(thread),
+            url,
+        }
+    }
+
+    fn answer(root: &Path, mut request: tiny_http::Request) {
+        let header = |name: &'static str| {
+            request
+                .headers()
+                .iter()
+                .find(|header| header.field.equiv(name))
+                .map(|header| header.value.to_string())
+        };
+        if header("Authorization") != Some(format!("Basic {}", basic())) {
+            let challenge =
+                tiny_http::Header::from_bytes("WWW-Authenticate", "Basic realm=\"git\"").unwrap();
+            let response = tiny_http::Response::empty(401).with_header(challenge);
+            request.respond(response).unwrap();
+            return;
+        }
+        let url = request.url().to_string();
+        let (path, query) = url.split_once('?').unwrap_or((&url, ""));
+        let mut cgi = Command::new("git");
+        cgi.arg("http-backend")
+            .env("GIT_PROJECT_ROOT", root)
+            .env("GIT_HTTP_EXPORT_ALL", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("REMOTE_USER", USER)
+            .env("REQUEST_METHOD", request.method().as_str())
+            .env("PATH_INFO", path)
+            .env("QUERY_STRING", query)
+            .env("CONTENT_TYPE", header("Content-Type").unwrap_or_default())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped());
+        for (name, variable) in [
+            ("Git-Protocol", "GIT_PROTOCOL"),
+            ("Content-Encoding", "HTTP_CONTENT_ENCODING"),
+        ] {
+            if let Some(value) = header(name) {
+                cgi.env(variable, value);
+            }
+        }
+        let mut body = Vec::new();
+        request.as_reader().read_to_end(&mut body).unwrap();
+        cgi.env("CONTENT_LENGTH", body.len().to_string());
+        let mut child = cgi.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(&body).unwrap();
+        let out = child.wait_with_output().unwrap().stdout;
+        let end = out.windows(4).position(|at| at == b"\r\n\r\n").unwrap();
+        let (mut status, mut headers) = (200, Vec::new());
+        for line in String::from_utf8_lossy(&out[..end]).lines() {
+            let (name, value) = line.split_once(": ").unwrap();
+            if name == "Status" {
+                status = value[..3].parse().unwrap();
+            } else {
+                headers.push(tiny_http::Header::from_bytes(name, value).unwrap());
+            }
+        }
+        let mut response = tiny_http::Response::from_data(&out[end + 4..]).with_status_code(status);
+        for header in headers {
+            response.add_header(header);
+        }
+        // git may have closed the connection
+        drop(request.respond(response));
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        self.server.unblock();
+        if let Some(thread) = self.thread.take() {
+            thread.join().unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_commit_is_fetched_when_it_is_named_and_a_force_push_does_not_remove_it() {
+    let moved = moved();
+    let fixture = &moved.fixture;
+    let folder = moved.folder();
+    let known = |sha: &str| {
+        Command::new("git")
+            .current_dir(&folder)
+            .args(["cat-file", "-e", sha])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+    };
+    assert_eq!(
+        moved.code.tip(&widget()).unwrap().as_deref(),
+        Some(fixture.main.as_str())
+    );
+    let first = fixture.push_code(&fixture.main, "pub fn a() {}\n", "refs/pull/2/head");
+    assert!(!known(&first));
+    assert_eq!(moved.code.ensure(&widget(), &first).unwrap(), Found::Found);
+    // the pull request is pushed over, and a commit no ref holds any more is still found by its name
+    let second = fixture.push_code(&fixture.main, "pub fn b() {}\n", "refs/pull/2/head");
+    fixture.push_code(&fixture.main, "pub fn c() {}\n", "refs/pull/2/head");
+    assert_eq!(moved.code.ensure(&widget(), &second).unwrap(), Found::Found);
+    git(&folder, &["reflog", "expire", "--expire=now", "--all"]);
+    git(&folder, &["gc", "-q", "--prune=now"]);
+    assert!(known(&first) && known(&second));
+
+    let tip = fixture.push_code(&fixture.main, "pub fn d() {}\n", "refs/heads/main");
+    moved.code.refresh(&widget()).unwrap();
+    assert_eq!(
+        moved.code.tip(&widget()).unwrap().as_deref(),
+        Some(tip.as_str())
+    );
+}
+
+#[test]
+fn github_can_say_that_a_commit_does_not_exist_and_a_mirror_cannot() {
+    let moved = moved();
+    let nowhere = "ab".repeat(20);
+    let Found::Unreachable(why) = moved.code.ensure(&widget(), &nowhere).unwrap() else {
+        panic!("a mirror may lag")
+    };
+    assert!(why.contains("may lag"), "{why}");
+    let github = Code::new(Arc::clone(&moved.store), local(&moved.fixture, true));
+    assert_eq!(github.ensure(&widget(), &nowhere).unwrap(), Found::NotThere);
+    assert_eq!(github.ensure(&widget(), "main").unwrap(), Found::NotThere);
+    // a tree is there and is no commit
+    let tree = git(&moved.folder(), &["rev-parse", "HEAD^{tree}"]);
+    assert_eq!(github.ensure(&widget(), &tree).unwrap(), Found::NotThere);
+}
+
+#[test]
+fn with_the_mirror_down_a_new_commit_is_unreachable_and_a_known_one_is_found() {
+    let moved = moved();
+    let new = moved
+        .fixture
+        .push_code(&moved.fixture.main, "pub fn a() {}\n", "refs/heads/next");
+    let closed = {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", port.local_addr().unwrap())
+    };
+    for proves_absence in [false, true] {
+        let down = Code::new(Arc::clone(&moved.store), sources(&closed, proves_absence));
+        assert!(matches!(
+            down.ensure(&widget(), &new).unwrap(),
+            Found::Unreachable(_)
+        ));
+        assert_eq!(
+            down.ensure(&widget(), &moved.fixture.reviewed).unwrap(),
+            Found::Found
+        );
+        assert!(matches!(
+            down.refresh(&widget()),
+            Err(StoreError::Unavailable(_))
+        ));
+    }
+    assert_eq!(moved.code.ensure(&widget(), &new).unwrap(), Found::Found);
+}
+
+#[test]
+fn the_secret_of_the_mirror_is_in_no_argument_address_setting_log_or_error() {
+    let fixture = Fixture::new();
+    let host = Host::start(fixture.hosts());
+    let dir = fixture.scratch("server");
+    fs::write(dir.join("username"), format!("{USER}\n")).unwrap();
+    fs::write(dir.join("secret"), format!("{SECRET}\n")).unwrap();
+    let new = fixture.push_code(&fixture.main, "pub fn a() {}\n", "refs/pull/7/head");
+
+    // a git that writes down each command line, its own and those of every process it starts
+    let bin = fixture.scratch("bin");
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let log = dir.join("git.log");
+    let script = format!(
+        "#!/bin/sh\necho \"argv: $*\" >> '{log}'\nGIT_TRACE='{log}' GIT_TRACE_CURL='{log}' exec '{real}' \"$@\"\n",
+        log = log.display(),
+        real = real.display()
+    );
+    fs::write(bin.join("git"), script).unwrap();
+    fs::set_permissions(
+        bin.join("git"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    let mut path = bin.into_os_string();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap());
+    let temp = fixture.scratch("temp");
+    let ran = other_process(
+        "fetches",
+        &dir,
+        &[
+            ("PATH", path.to_str().unwrap()),
+            ("TMPDIR", temp.to_str().unwrap()),
+            ("CANON_STORE_TEST_HOST", &host.url),
+            ("CANON_STORE_TEST_COMMITS", &new),
+        ],
+    );
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert!(ran.status.success(), "{said}");
+    assert!(said.contains("import: Ok"), "{said}");
+    assert!(said.contains("ensure: Ok(Found)"), "{said}");
+    assert_eq!(said.matches("refused: Ok(Unreachable").count(), 1, "{said}");
+    assert_eq!(
+        said.matches("refused: Err(Unavailable").count(),
+        1,
+        "{said}"
+    );
+
+    let logged = fs::read_to_string(&log).unwrap();
+    assert!(
+        logged.contains("argv: fetch") && logged.contains("remote-http"),
+        "the log holds the command lines:\n{logged}"
+    );
+    let folder = dir.join("data").join("repos").join(REPOSITORY);
+    let config = fs::read_to_string(folder.join(".git/config")).unwrap();
+    for secret in [SECRET, &basic(), "wrong-secret-9f1c"] {
+        for (place, text) in [
+            ("the command lines", &logged),
+            ("the answers and the log", &said),
+            ("the settings", &config),
+        ] {
+            assert!(!text.contains(secret), "{place} hold {secret}:\n{text}");
+        }
+    }
+    let left: Vec<_> = fs::read_dir(&temp)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert!(left.is_empty(), "left in the temporary folder: {left:?}");
+}
+
+// ── in, out and back ──
+
+/// The settings and records of the commit `commit` in the checkout `work`.
+fn committed(work: &Path, commit: &str) -> BTreeMap<String, Vec<u8>> {
+    let names = git(
+        work,
+        &[
+            "ls-tree",
+            "-r",
+            "--name-only",
+            commit,
+            "--",
+            "canon.yaml",
+            ".canon",
+        ],
+    );
+    names
+        .lines()
+        .map(|name| (name.to_string(), fs::read(work.join(name)).unwrap()))
+        .collect()
+}
+
+#[test]
+fn import_export_and_restore_give_the_same_bytes_and_a_second_import_is_refused() {
+    let moved = moved();
+    let fixture = &moved.fixture;
+    let records = committed(&fixture.work(), &fixture.main);
+    assert!(
+        (60..=80).contains(&records.len()),
+        "about 70 files: {}",
+        records.len()
+    );
+    assert_eq!(moved.records(), records);
+    assert_eq!(moved.report["files"], records.len());
+    assert_eq!(moved.report["revision"], 1);
+    assert_eq!(moved.report["missingCommits"], json!([]));
+    // the commit the records name is not on main, and is there all the same
+    git(&moved.folder(), &["cat-file", "-e", &fixture.reviewed]);
+
+    let again = import(&moved.store, &moved.code, &widget(), &Request::default());
+    assert!(matches!(again, Err(StoreError::Exists)), "{again:?}");
+    let stranger = Repository::parse("other/widget").unwrap();
+    let refused = import(&moved.store, &moved.code, &stranger, &Request::default());
+    assert!(
+        matches!(refused, Err(StoreError::Invalid { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(moved.store.repositories().unwrap(), [widget()]);
+    assert_eq!(moved.records(), records);
+
+    let out = fixture.scratch("out");
+    export(&moved.store, &widget(), &out).unwrap();
+    assert_eq!(files(&out, |_| true), records);
+    assert!(
+        export(&moved.store, &widget(), &out).is_err(),
+        "the folder is not empty"
+    );
+
+    // a write later: the backup has it, its history and the progress database, and needs no code host
+    moved.note(2, 1);
+    let progress = moved.folder().join(".canon/progress.db");
+    if !progress.exists() {
+        fs::write(&progress, "a database").unwrap();
+    }
+    let (now, gate) = (moved.records(), moved.gate());
+    assert_ne!(now, records);
+    let backups = fixture.scratch("backups");
+    backup::backup(&moved.store, &backups).unwrap();
+    let empty = Arc::new(Store::open(&fixture.scratch("after")).unwrap());
+    let report = backup::restore(&empty, &widget(), &backups).unwrap();
+    assert_eq!(report["revision"], 2);
+    let restored = Moved {
+        code: Code::new(Arc::clone(&empty), Sources::new()),
+        store: empty,
+        fixture: Arc::clone(&moved.fixture),
+        report,
+    };
+    assert_eq!(restored.records(), now);
+    assert_eq!(restored.gate(), gate);
+    assert_eq!(
+        fs::read(restored.folder().join(".canon/progress.db")).unwrap(),
+        fs::read(&progress).unwrap()
+    );
+    assert_eq!(
+        restored
+            .code
+            .ensure(&widget(), &restored.fixture.reviewed)
+            .unwrap(),
+        Found::Found
+    );
+    assert_eq!(
+        restored.code.tip(&widget()).unwrap(),
+        moved.code.tip(&widget()).unwrap()
+    );
+    let twice = backup::restore(&restored.store, &widget(), &backups);
+    assert!(matches!(twice, Err(StoreError::Exists)), "{twice:?}");
+    assert_eq!(
+        restored.note(2, 2),
+        3,
+        "the restored repository takes writes"
+    );
+}
+
+#[test]
+fn a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
+    let moved = moved();
+    moved.note(2, 1);
+    let backups = moved.fixture.scratch("backups");
+    let names = || {
+        let mut names: Vec<String> = fs::read_dir(backups.join("acme"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let first = backup::backup(&moved.store, &backups).unwrap();
+    moved.note(2, 2);
+    backup::backup(&moved.store, &backups).unwrap();
+    assert_eq!(names(), ["widget"], "a later state takes the place");
+    drop(first);
+
+    // the data is lost and the repository imported anew: what was written since the first import is in the old backup only
+    let fresh = Arc::new(Store::open(&moved.fixture.scratch("fresh")).unwrap());
+    let code = Code::new(Arc::clone(&fresh), local(&moved.fixture, false));
+    import(&fresh, &code, &widget(), &Request::default()).unwrap();
+    backup::backup(&fresh, &backups).unwrap();
+    let names = names();
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert!(
+        names[0] == "widget" && names[1].starts_with("widget@"),
+        "{names:?}"
+    );
+}
+
+/// The records of the fixture as the old remote mode kept them: a repository whose top is `.canon/`, and the product with a
+/// pointer in canon.yaml. The branch `later` has two findings that never landed, `landed` was merged.
+fn old_host(fixture: &Fixture) -> (PathBuf, String) {
+    let host = fixture.scratch("old-host");
+    git(&host, &["init", "-q", "--initial-branch=main", "."]);
+    let work = fixture.work();
+    for (path, bytes) in committed(&work, &fixture.main) {
+        if let Some(inside) = path.strip_prefix(".canon/") {
+            let to = host.join(inside);
+            fs::create_dir_all(to.parent().unwrap()).unwrap();
+            fs::write(to, bytes).unwrap();
+        }
+    }
+    fs::write(host.join("canon-layout.json"), "{\"layout\": 1}\n").unwrap();
+    let commit = |message: &str| {
+        git(&host, &["add", "-A", "-f"]);
+        git(&host, &["commit", "-q", "-m", message]);
+    };
+    commit("canon: enable");
+    for (branch, count) in [("landed", 1), ("later", 2)] {
+        git(&host, &["switch", "-q", "-c", branch, "main"]);
+        for n in 1..=count {
+            let record = host.join(format!("ledger/kind=finding/{branch}_9_{n}.json"));
+            fs::write(record, "{}\n").unwrap();
+        }
+        commit("canon: write");
+        git(&host, &["switch", "-q", "main"]);
+    }
+    git(
+        &host,
+        &["merge", "-q", "--no-ff", "-m", "canon: land", "landed"],
+    );
+
+    git(&work, &["rm", "-r", "-q", "--cached", ".canon"]);
+    let settings = fs::read_to_string(work.join("canon.yaml")).unwrap();
+    let remote = settings.replace("mode: local", "mode: remote");
+    assert_ne!(remote, settings);
+    fs::write(
+        work.join("canon.yaml"),
+        format!("{remote}remote:\n  url: https://canon.example.com\n"),
+    )
+    .unwrap();
+    git(&work, &["add", "canon.yaml"]);
+    git(&work, &["commit", "-q", "-m", "canon: remote mode"]);
+    let to = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &to, "main"]);
+    (host, settings)
+}
+
+#[test]
+fn an_import_from_the_old_git_host_names_the_branches_it_would_leave_behind() {
+    let fixture = Fixture::new();
+    let (host, settings) = old_host(&fixture);
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let url = format!("file://{}", host.display());
+    let take = |leave: &[String]| {
+        let records = OldHost {
+            url: &url,
+            credentials: None,
+            leave,
+        };
+        import(
+            &store,
+            &code,
+            &widget(),
+            &Request {
+                commit: None,
+                records: Some(records),
+            },
+        )
+    };
+    let from_product = import(&store, &code, &widget(), &Request::default()).unwrap_err();
+    assert!(
+        from_product.to_string().contains("--records"),
+        "{from_product}"
+    );
+    let refused = take(&[]).unwrap_err().to_string();
+    assert!(
+        refused.contains("later (2 records, 2 files)") && !refused.contains("landed (1"),
+        "{refused}"
+    );
+    assert!(take(&["latr".into()]).is_err(), "a misspelt branch");
+    assert_eq!(store.repositories().unwrap(), []);
+
+    let report = take(&["later".into()]).unwrap();
+    assert_eq!(
+        report["leftBranches"],
+        json!(["later (2 records, 2 files)"])
+    );
+    let folder = store.folder(&widget()).unwrap();
+    let entry = git(&folder, &["log", "-1", "--format=%B", RECORDS_REF]);
+    assert!(
+        entry.contains("Canon-Left-Branch: later (2 records, 2 files)"),
+        "{entry}"
+    );
+    let taken = files(&folder, |_| true);
+    assert_eq!(taken["canon.yaml"], settings.as_bytes());
+    let findings = |name: &str| taken.contains_key(&format!(".canon/ledger/kind=finding/{name}"));
+    assert!(findings("landed_9_1.json") && !findings("later_9_1.json"));
+    assert!(!taken.contains_key(".canon/canon-layout.json"));
+    assert_eq!(
+        git(&folder, &["for-each-ref", "refs/canon/old"]),
+        "",
+        "nothing of the old host's branches stays"
+    );
+    // the old host is as it was
+    assert_eq!(
+        git(&host, &["branch", "--format=%(refname:short)"]),
+        "landed\nlater\nmain"
+    );
+}
+
+#[test]
+fn an_import_brings_every_commit_the_records_name_and_lists_those_that_are_nowhere() {
+    let fixture = Fixture::new();
+    let work = fixture.work();
+    // a finding about a commit that was never pushed
+    let lost = "cd".repeat(20);
+    let finding = fs::read_dir(work.join(".canon/ledger/kind=finding"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut record: Value = serde_json::from_slice(&fs::read(&finding).unwrap()).unwrap();
+    record["reviewed_sha"] = json!(lost);
+    fs::write(&finding, record.to_string()).unwrap();
+    git(&work, &["commit", "-q", "-a", "-m", "canon: one more"]);
+    let to = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &to, "main"]);
+    // the reviewed commit is on no branch and no pull request any more
+    git(&fixture.host(), &["update-ref", "-d", "refs/pull/1/head"]);
+
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let report = import(&store, &code, &widget(), &Request::default()).unwrap();
+    let missing = report["missingCommits"].as_array().unwrap();
+    assert_eq!(missing.len(), 1, "{report}");
+    assert_eq!(missing[0]["commit"], json!(lost));
+    git(
+        &store.folder(&widget()).unwrap(),
+        &[
+            "rev-parse",
+            "--verify",
+            &format!("refs/canon/code/{}", fixture.reviewed),
+        ],
+    );
+}

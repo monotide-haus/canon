@@ -1,45 +1,48 @@
-//! The canon server's settings file (YAML), one file for the chart and the compose setup:
+//! The server's settings file (YAML), one file for the chart and the compose setup:
 //!
 //! ```yaml
-//! url: https://canon.example.com          # the server's outside address; the audience of CI identity tokens
-//! forgejo:
-//!   url: http://forgejo:3000              # where the server reaches Forgejo
-//!   adminTokenFile: /var/lib/canon/admin-token
-//!   ciAccount: canon-ci
-//!   landAccount: canon-land
-//! owners: [acme]                          # the owners served, each a Forgejo organization of the same name
-//! ci:                                     # whose identity tokens are exchanged
-//!   - {kind: github-actions}
-//!   - kind: jwt                           # an issuer of your own; every key except `land` is required
-//!     issuer: runner.example              # the token's `iss`
-//!     audience: canon-server              # the token's `aud`, or one of them
-//!     jwksUrl: http://id.internal/jwks.json
-//!     algorithms: [ES256]                 # from RS256, ES256
-//!     organizationClaim: org              # the claim naming the organization
-//!     land: {claim: purpose, value: merge}
-//! tokenTtl: 1h
-//! enableTokenTtl: 10m
+//! url: https://canon.example.com   # the server's own address: the `Origin` of an approval, the audience of CI tokens
+//! data: /var/lib/canon             # repository folders, uploads, agent tokens
+//! canon: canon                     # the canon binary (default `canon`, found on PATH)
+//! web: /usr/share/canon/web        # the built web pages (this is the default)
+//! backup: {dir: /var/backup/canon} # hourly bundles; absent: none
+//! owners:                          # the owners served, each with its code source
+//!   - {name: acme, code: github-app}
+//!   - {name: widgets, code: mirror}
+//! githubApp:                       # with an owner on `github-app`
+//!   appIdFile: /etc/canon/github/app-id
+//!   privateKeyFile: /etc/canon/github/private-key.pem
+//!   webhookSecretFile: /etc/canon/github/webhook-secret
+//!   webhookPath: /webhooks/github   # the default
+//! mirror:                          # with an owner on `mirror`
+//!   url: https://git.example.com
+//!   usernameFile: /etc/canon/mirror/username
+//!   tokenFile: /etc/canon/mirror/token
+//! signOn:                          # the single sign-on in front of `/web/`; absent: no web pages
+//!   header: X-Id-Token             # the request header that carries the ID token
+//!   emailHeader: X-Auth-Email      # shown on the page, never trusted
+//!   issuer: https://id.example.com
+//!   audience: canon
+//!   jwksUrl: https://id.example.com/jwks.json   # default: found from the issuer's discovery document
+//! approversFile: /etc/canon/approvers           # who may approve: `name=sub`, comma or newline separated
+//! githubActions: true              # accept GitHub Actions' identity token for the job's own repository
 //! ```
-//!
-//! Sign-in sources and quotas are Forgejo's own settings, not this file's.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use serde::Deserialize;
-use serde_yaml::{Mapping, Value};
 
-use crate::oidc;
+use crate::{identity, oidc};
 
 /// Why the settings file cannot be used.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
-    #[error("cannot read {path}: {source}")]
+    #[error("cannot read the settings file {path}: {source}")]
     Read {
         path: String,
         source: std::io::Error,
     },
-    #[error("{path} is not a valid settings file: {source}")]
+    #[error("{path} is not a settings file: {source}")]
     Parse {
         path: String,
         source: serde_yaml::Error,
@@ -52,238 +55,96 @@ pub enum ConfigError {
     },
 }
 
-/// A signature algorithm a `jwt` entry may allow.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Algorithm {
-    Rs256,
-    Es256,
+/// Where an owner's code comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CodeSource {
+    GithubApp,
+    Mirror,
 }
 
-impl Algorithm {
-    /// The algorithm's `alg` name.
-    pub fn name(self) -> &'static str {
-        match self {
-            Algorithm::Rs256 => "RS256",
-            Algorithm::Es256 => "ES256",
-        }
-    }
-
-    /// The algorithm of the `alg` name `name`; `None` for every other one, `none` and the symmetric ones included.
-    pub fn named(name: &str) -> Option<Algorithm> {
-        match name {
-            "RS256" => Some(Algorithm::Rs256),
-            "ES256" => Some(Algorithm::Es256),
-            _ => None,
-        }
-    }
+/// One owner the server serves. The name is lowercase.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Owner {
+    pub name: String,
+    pub code: CodeSource,
 }
 
-/// The claim and value whose token gets the land account.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LandClaim {
-    pub claim: String,
-    pub value: String,
+/// The GitHub App of this installation.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GithubApp {
+    pub app_id_file: PathBuf,
+    pub private_key_file: PathBuf,
+    pub webhook_secret_file: PathBuf,
+    #[serde(default = "webhook_path")]
+    pub webhook_path: String,
 }
 
-/// A `jwt` entry of `ci`: an issuer the operator named. It may speak for every owner of `owners`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JwtIssuer {
-    /// The token's `iss`, compared exactly.
+fn webhook_path() -> String {
+    "/webhooks/github".to_string()
+}
+
+/// The git mirror code is fetched from.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Mirror {
+    pub url: String,
+    pub username_file: PathBuf,
+    pub token_file: PathBuf,
+}
+
+/// The single sign-on in front of the web pages.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SignOn {
+    /// The request header that carries the ID token.
+    pub header: String,
+    /// The request header with the person's e-mail address, shown and never trusted.
+    #[serde(default)]
+    pub email_header: Option<String>,
     pub issuer: String,
     pub audience: String,
-    /// Where the public keys are read, at each exchange.
-    pub jwks_url: String,
-    pub algorithms: Vec<Algorithm>,
-    pub organization_claim: String,
-    pub land: Option<LandClaim>,
+    #[serde(default)]
+    pub jwks_url: Option<String>,
 }
 
-/// Whether `name` is a Forgejo user or organization name.
-pub(crate) fn is_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-}
-
-/// The key of a `ci` entry that is wrong, and what is wrong with it.
-type Bad = (String, String);
-
-fn bad(key: impl Into<String>, problem: impl Into<String>) -> Bad {
-    (key.into(), problem.into())
-}
-
-/// Every key of `mapping`, which `at` names, is one of `allowed`.
-fn only(mapping: &Mapping, at: &str, allowed: &[&str]) -> Result<(), Bad> {
-    for key in mapping.keys() {
-        let name = key.as_str();
-        if !name.is_some_and(|name| allowed.contains(&name)) {
-            let name = name.map_or_else(|| format!("{key:?}"), str::to_string);
-            return Err(bad(format!("{at}.{name}"), "is not a known key"));
-        }
-    }
-    Ok(())
-}
-
-/// The non-empty string at `key` of `mapping`, which `at` names.
-fn text(mapping: &Mapping, at: &str, key: &str) -> Result<String, Bad> {
-    let problem = match mapping.get(key) {
-        None => "is missing",
-        Some(value) => match value.as_str() {
-            Some(text) if !text.trim().is_empty() => return Ok(text.to_string()),
-            Some(_) => "is empty",
-            None => "is not a string",
-        },
-    };
-    Err(bad(format!("{at}.{key}"), problem))
-}
-
-fn jwt_issuer(entry: &Mapping, at: &str) -> Result<JwtIssuer, Bad> {
-    only(
-        entry,
-        at,
-        &[
-            "kind",
-            "issuer",
-            "audience",
-            "jwksUrl",
-            "algorithms",
-            "organizationClaim",
-            "land",
-        ],
-    )?;
-    let issuer = text(entry, at, "issuer")?;
-    if [oidc::GITHUB_ISSUER, oidc::issuer().as_str()]
-        .iter()
-        .any(|github| same_issuer(github, &issuer))
-    {
-        return Err(bad(
-            format!("{at}.issuer"),
-            "is GitHub Actions' issuer: use `kind: github-actions`",
-        ));
-    }
-    let audience = text(entry, at, "audience")?;
-    let jwks_url = text(entry, at, "jwksUrl")?;
-    // the address is shown in the check and the log, so it carries no credential
-    let authority = jwks_url
-        .split_once("://")
-        .map_or("", |(_, rest)| rest.split('/').next().unwrap_or_default());
-    if !is_http_url(&jwks_url) || authority.contains('@') || jwks_url.contains(char::is_whitespace)
-    {
-        return Err(bad(
-            format!("{at}.jwksUrl"),
-            "is not an http(s) URL without user information",
-        ));
-    }
-    let invalid_algorithms = || {
-        bad(
-            format!("{at}.algorithms"),
-            "is not a list of one or more of RS256, ES256",
-        )
-    };
-    let algorithms = match entry.get("algorithms") {
-        None => return Err(bad(format!("{at}.algorithms"), "is missing")),
-        Some(value) => value
-            .as_sequence()
-            .filter(|list| !list.is_empty())
-            .ok_or_else(invalid_algorithms)?
-            .iter()
-            .map(|name| {
-                name.as_str()
-                    .and_then(Algorithm::named)
-                    .ok_or_else(invalid_algorithms)
-            })
-            .collect::<Result<Vec<_>, _>>()?,
-    };
-    let organization_claim = text(entry, at, "organizationClaim")?;
-    let land = match entry.get("land") {
-        None => None,
-        Some(value) => {
-            let at = format!("{at}.land");
-            let land = value
-                .as_mapping()
-                .ok_or_else(|| bad(at.as_str(), "is not `{claim: <name>, value: <text>}`"))?;
-            only(land, &at, &["claim", "value"])?;
-            Some(LandClaim {
-                claim: text(land, &at, "claim")?,
-                value: text(land, &at, "value")?,
-            })
-        }
-    };
-    Ok(JwtIssuer {
-        issuer,
-        audience,
-        jwks_url,
-        algorithms,
-        organization_claim,
-        land,
-    })
-}
-
-fn same_issuer(left: &str, right: &str) -> bool {
-    left.trim_end_matches('/')
-        .eq_ignore_ascii_case(right.trim_end_matches('/'))
-}
-
-/// The `ci` list: whether it takes GitHub Actions, and its `jwt` entries.
-fn ci(entries: &[Value]) -> Result<(bool, Vec<JwtIssuer>), Bad> {
-    let mut github_actions = false;
-    let mut issuers: Vec<JwtIssuer> = Vec::new();
-    for (index, entry) in entries.iter().enumerate() {
-        let at = format!("ci[{index}]");
-        let entry = entry
-            .as_mapping()
-            .ok_or_else(|| bad(at.as_str(), "is not a mapping with a `kind`"))?;
-        match text(entry, &at, "kind")?.as_str() {
-            "github-actions" => {
-                only(entry, &at, &["kind"])?;
-                github_actions = true;
-            }
-            "jwt" => {
-                let issuer = jwt_issuer(entry, &at)?;
-                if issuers
-                    .iter()
-                    .any(|held| same_issuer(&held.issuer, &issuer.issuer))
-                {
-                    return Err(bad(
-                        format!("{at}.issuer"),
-                        "is the issuer of an earlier entry too",
-                    ));
-                }
-                issuers.push(issuer);
-            }
-            _ => {
-                return Err(bad(
-                    format!("{at}.kind"),
-                    "is not `github-actions` or `jwt`",
-                ))
-            }
-        }
-    }
-    Ok((github_actions, issuers))
+/// One person who may approve: the name an approval records, and the `sub` of the sign-on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Approver {
+    pub name: String,
+    pub sub: String,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ForgejoFile {
-    url: String,
-    admin_token_file: PathBuf,
-    ci_account: String,
-    land_account: String,
+#[serde(deny_unknown_fields)]
+struct Backup {
+    dir: PathBuf,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct File {
     url: String,
-    forgejo: ForgejoFile,
-    owners: Vec<String>,
+    data: PathBuf,
     #[serde(default)]
-    ci: Vec<Value>,
+    canon: Option<PathBuf>,
     #[serde(default)]
-    token_ttl: Option<String>,
+    web: Option<PathBuf>,
     #[serde(default)]
-    enable_token_ttl: Option<String>,
+    backup: Option<Backup>,
+    owners: Vec<Owner>,
+    #[serde(default)]
+    github_app: Option<GithubApp>,
+    #[serde(default)]
+    mirror: Option<Mirror>,
+    #[serde(default)]
+    sign_on: Option<SignOn>,
+    #[serde(default)]
+    approvers_file: Option<PathBuf>,
+    #[serde(default)]
+    github_actions: bool,
 }
 
 /// The server's settings, resolved.
@@ -291,46 +152,126 @@ struct File {
 pub struct Config {
     /// The outside address, without a trailing `/`.
     pub url: String,
-    /// Where the server reaches Forgejo, without a trailing `/`.
-    pub forgejo_url: String,
-    pub admin_token_file: PathBuf,
-    pub ci_account: String,
-    pub land_account: String,
-    /// Lowercase owners, each a Forgejo organization.
-    pub owners: Vec<String>,
+    pub data: PathBuf,
+    /// The canon binary.
+    pub canon: PathBuf,
+    /// The directory of the built web pages.
+    pub web: PathBuf,
+    pub backup: Option<PathBuf>,
+    pub owners: Vec<Owner>,
+    pub github_app: Option<GithubApp>,
+    pub mirror: Option<Mirror>,
+    pub sign_on: Option<SignOn>,
+    /// Who may approve on the web; empty without a sign-on.
+    pub approvers: Vec<Approver>,
     pub github_actions: bool,
-    /// The `jwt` entries of `ci`, in their order.
-    pub jwt: Vec<JwtIssuer>,
-    pub token_ttl: Duration,
-    pub enable_token_ttl: Duration,
 }
 
-/// `30s`, `10m`, `1h`, `2d`: a positive whole number and a unit.
-pub fn parse_duration(text: &str) -> Option<Duration> {
-    let text = text.trim();
-    let unit = text.chars().last()?;
-    let number: u64 = text[..text.len() - unit.len_utf8()]
-        .parse()
-        .ok()
-        .filter(|n| *n > 0)?;
-    let seconds = match unit {
-        's' => number,
-        'm' => number.checked_mul(60)?,
-        'h' => number.checked_mul(3600)?,
-        'd' => number.checked_mul(86_400)?,
-        _ => return None,
-    };
-    Some(Duration::from_secs(seconds))
+/// Where the image puts the web pages.
+const WEB: &str = "/usr/share/canon/web";
+
+/// Whether `name` is an owner or repository name as GitHub allows it.
+pub(crate) fn is_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
+/// An `http(s)` URL with a host and no user information, so it can be shown and logged.
 fn is_http_url(text: &str) -> bool {
     text.strip_prefix("https://")
         .or_else(|| text.strip_prefix("http://"))
-        .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
+        .is_some_and(|rest| {
+            let authority = rest.split('/').next().unwrap_or_default();
+            !authority.is_empty() && !authority.contains('@') && !rest.contains(char::is_whitespace)
+        })
+}
+
+fn is_header_name(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// The entries of an approvers file, `name=sub`, comma or newline separated. A problem names the entry by its position
+/// and never shows it: the file is a secret of the deployment.
+fn approvers(text: &str) -> Result<Vec<Approver>, String> {
+    let mut out: Vec<Approver> = Vec::new();
+    let entries = text
+        .split([',', '\n'])
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty());
+    for (index, entry) in entries.enumerate() {
+        let position = index + 1;
+        let Some((name, sub)) = entry
+            .split_once('=')
+            .map(|(name, sub)| (name.trim(), sub.trim()))
+            .filter(|(name, sub)| !name.is_empty() && !sub.is_empty())
+        else {
+            return Err(format!("entry {position} is not `name=sub`"));
+        };
+        if name.chars().any(char::is_control) {
+            return Err(format!(
+                "entry {position} has a control character in its name"
+            ));
+        }
+        if out.iter().any(|held| held.sub == sub) {
+            return Err(format!(
+                "entry {position} repeats the sub of an earlier entry"
+            ));
+        }
+        out.push(Approver {
+            name: name.to_string(),
+            sub: sub.to_string(),
+        });
+    }
+    if out.is_empty() {
+        return Err("names no one".to_string());
+    }
+    Ok(out)
+}
+
+/// The first key of the sign-on settings that is wrong, and what is wrong with it.
+fn check_sign_on(sign_on: &SignOn) -> Result<(), (&'static str, &'static str)> {
+    if !is_header_name(&sign_on.header) {
+        return Err(("signOn.header", "is not a header name"));
+    }
+    if sign_on
+        .email_header
+        .as_deref()
+        .is_some_and(|name| !is_header_name(name))
+    {
+        return Err(("signOn.emailHeader", "is not a header name"));
+    }
+    if sign_on.issuer.trim().is_empty() {
+        return Err(("signOn.issuer", "is empty"));
+    }
+    // a token of GitHub Actions must never pass for a person's, nor a person's for a job's
+    if sign_on.issuer.trim_end_matches('/') == oidc::issuer() {
+        return Err(("signOn.issuer", "is GitHub Actions' issuer"));
+    }
+    if sign_on.audience.trim().is_empty() {
+        return Err(("signOn.audience", "is empty"));
+    }
+    if sign_on
+        .jwks_url
+        .as_deref()
+        .is_some_and(|url| !is_http_url(url))
+    {
+        return Err((
+            "signOn.jwksUrl",
+            "is not an http(s) URL without user information",
+        ));
+    }
+    Ok(())
 }
 
 impl Config {
     /// Read the settings file at `path`.
+    ///
+    /// # Errors
+    /// The file, or the approvers file it names, cannot be read or is wrong.
     pub fn load(path: &Path) -> Result<Config, ConfigError> {
         let shown = path.display().to_string();
         let text = std::fs::read_to_string(path).map_err(|source| ConfigError::Read {
@@ -341,6 +282,9 @@ impl Config {
     }
 
     /// Read a settings text; `path` names it in an error.
+    ///
+    /// # Errors
+    /// The text, or the approvers file it names, cannot be read or is wrong.
     pub fn parse(text: &str, path: &str) -> Result<Config, ConfigError> {
         let file: File = serde_yaml::from_str(text).map_err(|source| ConfigError::Parse {
             path: path.to_string(),
@@ -354,78 +298,103 @@ impl Config {
         if !is_http_url(&file.url) {
             return Err(invalid("url", "is not an http(s) URL"));
         }
-        if !is_http_url(&file.forgejo.url) {
-            return Err(invalid("forgejo.url", "is not an http(s) URL"));
+        if file.data.as_os_str().is_empty() {
+            return Err(invalid("data", "is empty"));
         }
-        if !is_name(&file.forgejo.ci_account) {
-            return Err(invalid("forgejo.ciAccount", "is not a Forgejo user name"));
+        let mut owners = file.owners;
+        if owners.is_empty() {
+            return Err(invalid("owners", "names no owner"));
         }
-        if !is_name(&file.forgejo.land_account)
-            || file.forgejo.land_account == file.forgejo.ci_account
-        {
-            return Err(invalid(
-                "forgejo.landAccount",
-                "is not a Forgejo user name other than forgejo.ciAccount",
-            ));
+        for owner in &mut owners {
+            owner.name.make_ascii_lowercase();
         }
-        if file.owners.is_empty() || !file.owners.iter().all(|owner| is_name(owner)) {
-            return Err(invalid(
-                "owners",
-                "is not a list of one or more Forgejo organization names",
-            ));
+        for (index, owner) in owners.iter().enumerate() {
+            let field = format!("owners[{index}]");
+            if !is_name(&owner.name) {
+                return Err(invalid(&field, "has a name that is not an owner's name"));
+            }
+            if owners[..index].iter().any(|held| held.name == owner.name) {
+                return Err(invalid(&field, "names an owner a second time"));
+            }
+            match owner.code {
+                CodeSource::GithubApp if file.github_app.is_none() => {
+                    return Err(invalid(
+                        &field,
+                        "takes code from the app, and `githubApp` is missing",
+                    ));
+                }
+                CodeSource::Mirror if file.mirror.is_none() => {
+                    return Err(invalid(
+                        &field,
+                        "takes code from the mirror, and `mirror` is missing",
+                    ));
+                }
+                CodeSource::GithubApp | CodeSource::Mirror => {}
+            }
         }
-        let (github_actions, jwt) =
-            ci(&file.ci).map_err(|(field, problem)| invalid(&field, &problem))?;
-        let ttl = |field: &str, given: Option<String>, default: Duration| match given {
-            None => Ok(default),
-            Some(text) => parse_duration(&text)
-                .ok_or_else(|| invalid(field, "is not a duration such as 10m or 1h")),
+        if let Some(app) = &file.github_app {
+            let path = app.webhook_path.as_str();
+            // the front would hand the pages, the operations or the health answer to the webhook
+            if !path.starts_with('/')
+                || identity::is_web(path)
+                || path == "/repos"
+                || path.starts_with("/repos/")
+                || path == "/healthz"
+            {
+                return Err(invalid(
+                    "githubApp.webhookPath",
+                    "is not a path of its own, apart from `/web`, `/repos/` and `/healthz`",
+                ));
+            }
+        }
+        if let Some(mirror) = &file.mirror {
+            if !is_http_url(&mirror.url) {
+                return Err(invalid(
+                    "mirror.url",
+                    "is not an http(s) URL without user information",
+                ));
+            }
+        }
+        let approvers = match (&file.sign_on, &file.approvers_file) {
+            (None, None) => Vec::new(),
+            (None, Some(_)) => return Err(invalid("approversFile", "needs `signOn`")),
+            (Some(_), None) => return Err(invalid("approversFile", "is missing")),
+            (Some(sign_on), Some(file)) => {
+                check_sign_on(sign_on).map_err(|(field, problem)| invalid(field, problem))?;
+                let text = std::fs::read_to_string(file).map_err(|source| ConfigError::Read {
+                    path: file.display().to_string(),
+                    source,
+                })?;
+                approvers(&text).map_err(|problem| invalid("approversFile", &problem))?
+            }
         };
+        let mut url = file.url;
+        url.truncate(url.trim_end_matches('/').len());
         Ok(Config {
-            url: file.url.trim_end_matches('/').to_string(),
-            forgejo_url: file.forgejo.url.trim_end_matches('/').to_string(),
-            admin_token_file: file.forgejo.admin_token_file,
-            ci_account: file.forgejo.ci_account,
-            land_account: file.forgejo.land_account,
-            owners: file
-                .owners
-                .iter()
-                .map(|owner| owner.to_ascii_lowercase())
-                .collect(),
-            github_actions,
-            jwt,
-            token_ttl: ttl("tokenTtl", file.token_ttl, Duration::from_secs(3600))?,
-            enable_token_ttl: ttl(
-                "enableTokenTtl",
-                file.enable_token_ttl,
-                Duration::from_secs(600),
-            )?,
+            url,
+            data: file.data,
+            canon: file.canon.unwrap_or_else(|| PathBuf::from("canon")),
+            web: file.web.unwrap_or_else(|| PathBuf::from(WEB)),
+            backup: file.backup.map(|backup| backup.dir),
+            owners,
+            github_app: file.github_app,
+            mirror: file.mirror,
+            sign_on: file.sign_on,
+            approvers,
+            github_actions: file.github_actions,
         })
     }
 
-    /// The admin token `prepare` wrote, trimmed.
-    pub fn admin_token(&self) -> Result<String, String> {
-        let text = std::fs::read_to_string(&self.admin_token_file).map_err(|e| {
-            format!(
-                "cannot read the admin token file {}: {e}",
-                self.admin_token_file.display()
-            )
-        })?;
-        let token = text.trim().to_string();
-        if token.is_empty() {
-            return Err(format!(
-                "the admin token file {} is empty; run `canon-server prepare`",
-                self.admin_token_file.display()
-            ));
-        }
-        Ok(token)
+    /// The settings of `owner`, when the server serves it.
+    pub fn owner(&self, owner: &str) -> Option<&Owner> {
+        self.owners
+            .iter()
+            .find(|held| held.name.eq_ignore_ascii_case(owner))
     }
 
     /// Whether the server serves `owner`.
     pub fn serves(&self, owner: &str) -> bool {
-        self.owners
-            .iter()
-            .any(|served| served.eq_ignore_ascii_case(owner))
+        self.owner(owner).is_some()
     }
 }
 
@@ -433,168 +402,52 @@ impl Config {
 mod tests {
     use super::*;
 
-    const GOOD: &str = "url: https://canon.example.com/\nforgejo:\n  url: http://forgejo:3000\n  adminTokenFile: /t\n  ciAccount: canon-ci\n  landAccount: canon-land\nowners: [Acme]\nci: [{kind: github-actions}]\n";
+    const GOOD: &str = "url: https://canon.example.com/\ndata: /d\nmirror: {url: https://git.example.com, usernameFile: /u, tokenFile: /t}\nowners: [{name: Acme, code: mirror}]\n";
+
+    fn field(text: &str) -> String {
+        match Config::parse(text, "c.yaml") {
+            Err(ConfigError::Invalid { field, .. }) => field,
+            other => panic!("{text}: {other:?}"),
+        }
+    }
 
     #[test]
-    fn the_defaults_are_an_hour_and_ten_minutes_and_owners_are_lowercase() {
+    fn owners_are_lowercase_and_the_address_has_no_trailing_slash() {
         let config = Config::parse(GOOD, "c.yaml").unwrap();
-        assert_eq!(
-            (config.token_ttl, config.enable_token_ttl),
-            (Duration::from_secs(3600), Duration::from_secs(600))
-        );
         assert_eq!(config.url, "https://canon.example.com");
-        assert!(config.serves("acme") && config.github_actions);
-    }
-
-    const JWT: &str = "  - kind: jwt\n    issuer: runner.example\n    audience: canon-server\n    jwksUrl: http://id.internal/jwks.json\n    algorithms: [ES256]\n    organizationClaim: org\n    land: {claim: purpose, value: merge}\n";
-
-    fn with_ci(entries: &str) -> String {
-        GOOD.replace(
-            "ci: [{kind: github-actions}]\n",
-            &format!("ci:\n  - {{kind: github-actions}}\n{entries}"),
-        )
+        assert!(config.serves("acme"));
+        assert_eq!(config.canon, PathBuf::from("canon"));
     }
 
     #[test]
-    fn remote_ci_jwt_01_a_jwt_entry_is_read_beside_github_actions_and_land_is_optional() {
-        let config = Config::parse(&with_ci(JWT), "c.yaml").unwrap();
-        assert!(config.github_actions);
+    fn an_owner_needs_the_settings_of_its_code_source() {
         assert_eq!(
-            config.jwt,
-            [JwtIssuer {
-                issuer: "runner.example".into(),
-                audience: "canon-server".into(),
-                jwks_url: "http://id.internal/jwks.json".into(),
-                algorithms: vec![Algorithm::Es256],
-                organization_claim: "org".into(),
-                land: Some(LandClaim {
-                    claim: "purpose".into(),
-                    value: "merge".into()
-                }),
-            }]
+            field(&GOOD.replace("code: mirror", "code: github-app")),
+            "owners[0]"
         );
-        let without = JWT.replace("    land: {claim: purpose, value: merge}\n", "");
-        let config = Config::parse(&with_ci(&without), "c.yaml").unwrap();
-        assert_eq!(config.jwt[0].land, None);
-        // the issuer is only compared, never fetched: any non-empty string
-        let url = JWT.replace("runner.example", "http://runner.example");
-        let config = Config::parse(&with_ci(&url), "c.yaml").unwrap();
-        assert_eq!(config.jwt[0].issuer, "http://runner.example");
-        let github = Config::parse(GOOD, "c.yaml").unwrap();
-        assert!(github.github_actions && github.jwt.is_empty());
+        assert_eq!(
+            field(&GOOD.replace(
+                "mirror: {url: https://git.example.com, usernameFile: /u, tokenFile: /t}\n",
+                ""
+            )),
+            "owners[0]"
+        );
     }
 
     #[test]
-    fn remote_ci_jwt_02_a_bad_entry_stops_the_server_naming_the_entry_and_key() {
-        let changed = |from: &str, to: &str| with_ci(&JWT.replace(from, to));
-        for (text, field) in [
-            (changed("    issuer: runner.example\n", ""), "ci[1].issuer"),
-            (changed("runner.example", "''"), "ci[1].issuer"),
+    fn an_approvers_file_names_every_entry_and_never_shows_one() {
+        let read = |text: &str| approvers(text).map(|list| list.len());
+        assert_eq!(read("Ana=sub-1\nBo Lee=sub=2,\n"), Ok(2));
+        for (text, expected) in [
+            ("", "names no one"),
+            ("Ana=secret-1,secret-2", "entry 2 is not `name=sub`"),
+            ("=secret-1", "entry 1 is not `name=sub`"),
             (
-                changed(
-                    "runner.example",
-                    "https://token.actions.githubusercontent.com/",
-                ),
-                "ci[1].issuer",
-            ),
-            (
-                changed("    audience: canon-server\n", ""),
-                "ci[1].audience",
-            ),
-            (changed("canon-server", "[a]"), "ci[1].audience"),
-            (
-                changed("    jwksUrl: http://id.internal/jwks.json\n", ""),
-                "ci[1].jwksUrl",
-            ),
-            (
-                changed("http://id.internal/jwks.json", "id.internal"),
-                "ci[1].jwksUrl",
-            ),
-            (changed("http://id.", "http://user:pw@id."), "ci[1].jwksUrl"),
-            (changed("    algorithms: [ES256]\n", ""), "ci[1].algorithms"),
-            (changed("[ES256]", "[]"), "ci[1].algorithms"),
-            (changed("[ES256]", "[HS256]"), "ci[1].algorithms"),
-            (changed("[ES256]", "[ES256, none]"), "ci[1].algorithms"),
-            (
-                changed("    organizationClaim: org\n", ""),
-                "ci[1].organizationClaim",
-            ),
-            (changed("value: merge", "value: ''"), "ci[1].land.value"),
-            (changed("claim: purpose, ", ""), "ci[1].land.claim"),
-            (
-                changed("value: merge", "value: merge, more: 1"),
-                "ci[1].land.more",
-            ),
-            (
-                changed("    land:", "    owners: [acme]\n    land:"),
-                "ci[1].owners",
-            ),
-            (changed("kind: jwt", "kind: oidc"), "ci[1].kind"),
-            (with_ci(&format!("{JWT}{JWT}")), "ci[2].issuer"),
-            (
-                with_ci("  - {kind: github-actions, issuer: x}\n"),
-                "ci[1].issuer",
-            ),
-            (GOOD.replace("owners: [Acme]", "owners: []"), "owners"),
-        ] {
-            match Config::parse(&text, "c.yaml") {
-                Err(error @ ConfigError::Invalid { .. }) => {
-                    let shown = error.to_string();
-                    assert!(
-                        shown.contains(&format!("`{field}`")),
-                        "{field}: {shown}\n{text}"
-                    );
-                }
-                other => panic!("{field}: {other:?}\n{text}"),
-            }
-        }
-    }
-
-    #[test]
-    fn remote_ci_jwt_14_the_server_guide_s_entry_is_one_the_server_takes() {
-        let guide = include_str!("../../../docs/remote/install.md");
-        let block = guide
-            .split("```yaml\n")
-            .skip(1)
-            .filter_map(|rest| rest.split("```").next())
-            .find(|block| block.contains("kind: jwt"))
-            .expect("the guide shows a `jwt` entry");
-        let config = Config::parse(
-            &GOOD.replace("ci: [{kind: github-actions}]\n", block),
-            "c.yaml",
-        )
-        .unwrap_or_else(|problem| panic!("{problem}"));
-        assert!(config.github_actions && config.jwt.len() == 1);
-    }
-
-    #[test]
-    fn a_bad_value_names_its_key() {
-        for (text, field) in [
-            (
-                GOOD.replace("tokenTtl", "x")
-                    .replace("ci: [", "tokenTtl: soon\nci: ["),
-                "tokenTtl",
-            ),
-            (
-                GOOD.replace("landAccount: canon-land", "landAccount: canon-ci"),
-                "forgejo.landAccount",
-            ),
-            (GOOD.replace("owners: [Acme]", "owners: []"), "owners"),
-            (
-                GOOD.replace("url: https://canon.example.com/", "url: canon"),
-                "url",
+                "Ana=secret-1\nBo=secret-1",
+                "entry 2 repeats the sub of an earlier entry",
             ),
         ] {
-            match Config::parse(&text, "c.yaml") {
-                Err(ConfigError::Invalid { field: found, .. }) => {
-                    assert_eq!(found, field, "{text}");
-                }
-                other => panic!("{text}: {other:?}"),
-            }
+            assert_eq!(read(text), Err(expected.to_string()), "{text}");
         }
-        assert!(matches!(
-            Config::parse(&format!("{GOOD}quota: 3\n"), "c.yaml"),
-            Err(ConfigError::Parse { .. })
-        ));
     }
 }
