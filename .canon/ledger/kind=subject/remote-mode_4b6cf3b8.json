@@ -1,0 +1,22 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2026-12-23T16:10:47.717023516Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-51-remote-mode",
+    "canon-0-62-remote-any-worktree",
+    "canon-0-63-server"
+  ],
+  "digest": "sha256:e44f5908399e3da14b179766196d95f735744d2b54b6853fb918439ee7acea2f",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "remote-mode",
+  "summary": "기록을 사본이 아니라 서버의 Forgejo 저장소에 두는 opt-in 저장 방식",
+  "title": "canon 원격 모드"
+}
