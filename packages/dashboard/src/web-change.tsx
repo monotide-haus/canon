@@ -35,10 +35,10 @@ import {
   day,
   evidenceResult,
   evidenceSummary,
-  findingsText,
   FRESHNESS_WORDS,
   moment,
   openFindings,
+  openText,
   reviewText,
   SEVERITY_WORDS,
   short,
@@ -112,13 +112,16 @@ function Folded({ summary, children }: { summary: string; children: ReactNode })
 
 function Brief({ change }: { change: ChangeView }) {
   const { brief } = change;
+  if (brief.state === "missing")
+    return <p className="text-muted-foreground">There is no brief here yet.</p>;
   if (brief.state !== "present")
     return (
-      <p className="text-muted-foreground">
-        {brief.state === "missing"
-          ? "There is no brief here yet."
-          : "The brief cannot be read now."}
-      </p>
+      <Notice
+        tone="error"
+        message="The brief cannot be read now."
+        next={{ label: "Reload", onPress: reload }}
+        variant="outline"
+      />
     );
   // canon's own approval line is what the approval box says; only the raw brief keeps it
   const record = approvalLine(brief.body ?? "");
@@ -420,7 +423,7 @@ export function ChangePage({
         {open.length > 0 ? (
           <a className={`text-xs ${TEXT_LINK}`} href="#findings">
             {approved ? "Approved with " : ""}
-            {findingsText(open, "open finding")}
+            {openText(open)}
           </a>
         ) : null}
       </header>
@@ -448,6 +451,7 @@ export function ChangePage({
               mayApprove={me.mayApprove}
               approvers={me.approvers}
               held={held}
+              open={open.length > 0 ? openText(open) : undefined}
               name={me.name}
               digest={change.brief.approvalDigest}
               list={{ href: repositoryHref(repository), label: "All briefs" }}

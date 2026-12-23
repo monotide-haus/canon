@@ -219,6 +219,10 @@ test("server.web.03 the click sends the digest the page showed, and the page the
   };
   const page = await open();
   expect(await approvalButtons(page)).toEqual(["Approve brief"]);
+  await says(
+    page,
+    `Approving as Ana (${DIGEST.slice(7, 15)}), with 1 open finding. Work on it can start.`,
+  );
   await page.locator("[data-approval] button").click();
   await says(page, "Approved by Ana");
   await says(page, "All briefs");
@@ -229,7 +233,9 @@ test("server.web.03 the click sends the digest the page showed, and the page the
   expect(await shows(page, "(brief sha256:")).toBe(false);
   const raw = '[data-part="Brief"]';
   expect(await page.$eval(`${raw} pre`, (one) => one.textContent)).toContain("(brief sha256:");
-  await page.locator(`${raw} button`).click();
+  // opened by keyboard
+  await page.focus(`${raw} button`);
+  await page.keyboard.press("Enter");
   await page.waitForSelector(`${raw} button[aria-expanded="true"]`, { timeout: 5_000 });
   await page.waitForSelector(`${raw} pre`, { visible: true, timeout: 5_000 });
   await page.close();
@@ -255,6 +261,47 @@ test("server.web.03 a click that gets no answer does not say that nothing was ap
   await page.locator("[data-approval] button").click();
   await says(page, "It is not known whether your approval was recorded.");
   expect(await shows(page, "Nothing was approved")).toBe(false);
+  expect(await approvalButtons(page)).toEqual(["Reload"]);
+  await page.close();
+}, 30_000);
+
+test("server.web.04 a press the server does not take says why under Details, and does not blame a wrong address on the person", async () => {
+  const cases = [
+    {
+      code: "ORIGIN_MISMATCH",
+      status: 403,
+      why: "the approval came from http://10.0.0.9, and this server is set up for https://canon.example.com",
+      says: "this address is not the one the server is set up for. Tell whoever runs it.",
+      buttons: ["Details"],
+    },
+    {
+      code: "GATE_BLOCKED",
+      status: 409,
+      why: "the brief has a problem canon names here",
+      says: "Nothing was approved. Reload the page, then approve again.",
+      buttons: ["Reload", "Details"],
+    },
+  ];
+  for (const { code, status, why, says: line, buttons } of cases) {
+    api.approve = () => Response.json({ ok: false, error: { code, message: why } }, { status });
+    const page = await open(375);
+    await page.locator("[data-approval] button").click();
+    await says(page, line);
+    expect(await shows(page, "you may not approve")).toBe(false);
+    expect(await approvalButtons(page)).toEqual(buttons);
+    expect(await shows(page, why)).toBe(false);
+    await page.locator('[data-approval] button[aria-expanded="false"]').click();
+    await says(page, why);
+    await page.close();
+  }
+}, 30_000);
+
+test("a brief that cannot be read is offered a reload where it stands", async () => {
+  api.change.brief = { state: "unreadable", blockers: [], sections: [] };
+  api.change.complete = false;
+  const page = await open();
+  await says(page, "The brief cannot be read now.");
+  await says(page, "Part of this brief cannot be read.");
   expect(await approvalButtons(page)).toEqual(["Reload"]);
   await page.close();
 }, 30_000);
@@ -334,7 +381,9 @@ test("server.web.06 the list counts what waits and goes page by page, what waits
     briefs: Array.from({ length: 27 }, (_, index) => ({
       change: `change-${String(index).padStart(2, "0")}`,
       status: index < 4 ? "approved" : "waiting",
-      openFindings: 0,
+      openFindings: index === 4 ? 2 : 0,
+      openBlockers: 0,
+      openShouldFix: index === 4 ? 1 : 0,
     })),
   };
   const rows = (page: Page) =>
@@ -342,6 +391,9 @@ test("server.web.06 the list counts what waits and goes page by page, what waits
   const first = await open(375, LIST);
   await says(first, "23 briefs waiting for you");
   await says(first, "of 27");
+  // the heading says what these wait for, so their rows do not say it again
+  await says(first, "2 open findings, 1 marked Should fix");
+  expect(await shows(first, "Waiting for approval")).toBe(false);
   expect(await rows(first)).toHaveLength(20);
   expect((await rows(first))[0]).toBe("change-04");
   await first.close();

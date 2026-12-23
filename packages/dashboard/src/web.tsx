@@ -100,8 +100,17 @@ function Frame({
   );
 }
 
-/** The shape of the page that is coming, so that its content arrives where it is held. */
+/**
+ * The shape of the page that is coming, so that its content arrives where it is held. Drawn only for a wait of a
+ * second or more: a page that comes sooner is not flashed through.
+ */
 function Loading({ route }: { route: Route }) {
+  const [isLong, setLong] = useState(false);
+  useEffect(() => {
+    const wait = setTimeout(() => setLong(true), 1000);
+    return () => clearTimeout(wait);
+  }, []);
+  if (!isLong) return null;
   return (
     <div role="status" aria-label="Loading" className="flex flex-col gap-4">
       <Skeleton className="h-7 w-2/3" />

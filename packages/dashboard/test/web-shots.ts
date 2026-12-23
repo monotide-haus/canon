@@ -189,11 +189,58 @@ async function take(state: string, run: () => Promise<void>): Promise<void> {
 const says = (page: Page, words: string) =>
   page.waitForFunction((words) => document.body.innerText.includes(words), {}, words);
 
+/** Where the approval box stands and how tall it is, on the phone and on a wide window. */
+async function places(page: Page): Promise<string> {
+  const found: string[] = [];
+  for (const width of WIDTHS) {
+    await size(page, width);
+    const place = await page.$eval("#approval", (one) => {
+      const box = one.getBoundingClientRect();
+      return `${Math.round(box.top + window.scrollY)}+${Math.round(box.height)}`;
+    });
+    found.push(`${width}: ${place}`);
+  }
+  await size(page, PHONE);
+  return found.join(", ");
+}
+
+/** Adds to what is wrong when the approval box is not where and as tall as it was at `before`. */
+async function unmoved(page: Page, before: string, state: string): Promise<void> {
+  const after = await places(page);
+  if (after !== before)
+    problems.push(`${state}: the approval box moved or changed height, ${before} -> ${after}`);
+}
+
 /** The press that the box answers with `words`, pictured as `state`. */
 async function pressed(page: Page, words: string, state: string): Promise<void> {
+  const before = await places(page);
   await page.locator(BUTTON).click();
   await says(page, words);
+  await unmoved(page, before, state);
   await shoot(page, state);
+}
+
+/** A change page behind an address of its own before the server, `posted` answering what is pressed there. */
+async function behind(
+  posted: (request: Request, address: string) => Response | Promise<Response>,
+  run: (page: Page) => Promise<void>,
+): Promise<void> {
+  const front = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(request) {
+      const { pathname, search } = new URL(request.url);
+      const address = `${scene.url}${pathname}${search}`;
+      if (request.method === "POST") return posted(request, address);
+      return fetch(address, { headers: request.headers });
+    },
+  });
+  try {
+    const origin = `http://127.0.0.1:${front.port}`;
+    await run(await open(scene.approver, changePath("shared-calendar"), { origin }));
+  } finally {
+    await front.stop(true);
+  }
 }
 
 async function editBrief(change: string): Promise<void> {
@@ -232,6 +279,8 @@ const LONG_LIST = {
     title: `Change number ${index + 1}`,
     status: index < 27 ? "waiting" : "approved",
     openFindings: index % 7 === 3 ? 2 : 0,
+    openBlockers: 0,
+    openShouldFix: index % 7 === 3 ? 1 : 0,
     ...(index < 27 ? {} : { approver: "Ana", at: "2026-12-20T09:00:00Z" }),
   })),
 };
@@ -252,7 +301,9 @@ async function takeList(state: string, briefs: unknown, path = ""): Promise<void
 
 try {
   await take("list", async () => {
-    await shoot(await open(scene.approver, `/web/${REPOSITORY}`), "list");
+    const page = await open(scene.approver, `/web/${REPOSITORY}`);
+    await says(page, "2 open findings, 1 marked Should fix");
+    await shoot(page, "list");
   });
   await takeList("list-long", LONG_LIST);
   await takeList("list-long-page-2", LONG_LIST, "?page=2");
@@ -284,24 +335,31 @@ try {
   });
 
   // the sign-on in front of the server sends the press to its own page instead of answering 401
-  await take("redirected-sign-on-after-click", async () => {
-    const front = Bun.serve({
-      port: 0,
-      hostname: "127.0.0.1",
-      fetch(request) {
-        const { pathname, search } = new URL(request.url);
-        if (request.method === "POST") return Response.redirect("http://sign-on.invalid/", 302);
-        return fetch(`${scene.url}${pathname}${search}`, { headers: request.headers });
+  await take("redirected-sign-on-after-click", () =>
+    behind(
+      () => Response.redirect("http://sign-on.invalid/", 302),
+      (page) => pressed(page, "You were signed out.", "redirected-sign-on-after-click"),
+    ),
+  );
+
+  // the server is reached by another address than the one its settings name
+  await take("wrong-address-after-click", () =>
+    behind(
+      async (request, address) =>
+        fetch(address, {
+          method: "POST",
+          headers: request.headers,
+          body: await request.arrayBuffer(),
+        }),
+      async (page) => {
+        await pressed(page, "this address is not the one", "wrong-address-after-click");
+        await page.locator('[data-approval] button[aria-expanded="false"]').click();
+        await says(page, `set up for ${scene.url}`);
+        await Bun.sleep(300);
+        await shoot(page, "wrong-address-details");
       },
-    });
-    try {
-      const origin = `http://127.0.0.1:${front.port}`;
-      const page = await open(scene.approver, changePath("shared-calendar"), { origin });
-      await pressed(page, "You were signed out.", "redirected-sign-on-after-click");
-    } finally {
-      await front.stop(true);
-    }
-  });
+    ),
+  );
 
   await take("no-answer-after-click", async () => {
     const page = await open(scene.approver, changePath("shared-calendar"));
@@ -359,28 +417,11 @@ try {
     if (during !== before)
       problems.push(`after-click: the button moved or changed size, ${before} -> ${during}`);
     await shoot(page, "after-click");
-    // where the box stands and how tall it is, on the phone and on a wide window: above it nothing may move
-    const places = async () => {
-      const found: string[] = [];
-      for (const width of WIDTHS) {
-        await size(page, width);
-        const place = await page.$eval("#approval", (one) => {
-          const box = one.getBoundingClientRect();
-          return `${Math.round(box.top + window.scrollY)}+${Math.round(box.height)}`;
-        });
-        found.push(`${width}: ${place}`);
-      }
-      await size(page, PHONE);
-      return found.join(", ");
-    };
-    const waiting = await places();
+    // above the approval nothing may move, and the box keeps its height
+    const waiting = await places(page);
     released.resolve();
     await says(page, "Approved by Ana");
-    const approved = await places();
-    if (approved !== waiting)
-      problems.push(
-        `approved: the approval box moved or changed height, ${waiting} -> ${approved}`,
-      );
+    await unmoved(page, waiting, "approved");
     if (await page.evaluate(() => document.body.innerText.includes("(brief sha256:")))
       problems.push("approved: canon's approval line stands in the brief");
     await shoot(page, "approved");
@@ -388,6 +429,8 @@ try {
     await page.locator(`${raw} button`).click();
     await page.waitForSelector(`${raw} button[aria-expanded="true"]`, { timeout: 5_000 });
     await page.waitForSelector(`${raw} pre`, { visible: true, timeout: 5_000 });
+    await Bun.sleep(300);
+    await shoot(page, "raw-brief");
   });
 
   await take("open-read-approve", async () => {

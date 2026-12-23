@@ -10,7 +10,7 @@ use canon_gate::GateContext;
 use canon_model::layout::{split_stem, unescape};
 use canon_model::{
     paths, ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
-    Review,
+    FindingSeverity, Review,
 };
 use canon_store::code_commit;
 use canon_store::git::GitCall;
@@ -187,6 +187,10 @@ pub struct BriefRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval_digest: Option<String>,
     pub open_findings: u64,
+    /// The open ones that are blockers.
+    pub open_blockers: u64,
+    /// The open ones that should be fixed.
+    pub open_should_fix: u64,
 }
 
 /// The `briefs list` report.
@@ -822,11 +826,18 @@ impl<'a> Reader<'a> {
             }
             Err(_) => (BriefStatus::Unreadable, None, None, false),
         };
-        let open_findings = self
-            .findings_of(change)
-            .iter()
-            .filter(|stored| stored.record.disposition() == FindingDisposition::Open)
-            .count() as u64;
+        let (mut open_findings, mut open_blockers, mut open_should_fix) = (0, 0, 0);
+        for stored in self.findings_of(change) {
+            if stored.record.disposition() != FindingDisposition::Open {
+                continue;
+            }
+            open_findings += 1;
+            match stored.record.severity {
+                FindingSeverity::Blocker => open_blockers += 1,
+                FindingSeverity::ShouldFix => open_should_fix += 1,
+                FindingSeverity::Note => {}
+            }
+        }
         let row = BriefRow {
             id: change.as_str().to_string(),
             change: change.as_str().to_string(),
@@ -836,6 +847,8 @@ impl<'a> Reader<'a> {
             at: head.map(|head| head.envelope.at.to_rfc3339()),
             approval_digest: digest,
             open_findings,
+            open_blockers,
+            open_should_fix,
         };
         (row, complete)
     }
