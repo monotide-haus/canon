@@ -990,3 +990,33 @@ fn a_server_words_what_the_format_check_finds() {
         assert!(!said.contains("git history"), "{args:?}: {said}");
     }
 }
+
+/// A server names a spec root on a layout canon no longer reads by its key in canon.yaml: its caller has no folder to look
+/// for it in, and no `canon migrate`.
+#[test]
+fn a_server_names_the_spec_root_it_cannot_read_by_its_key() {
+    let dir = repo();
+    let r = dir.path();
+    let old = r.join(".canon/specs/features/kind=feature/area=auth/login.feature");
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::write(&old, "Feature: auth login\n").unwrap();
+
+    let check = ["gate", "check"];
+    let found = |env: &[(&str, &str)]| {
+        let (_, answer) = run_env(r, &check, env);
+        answer["data"]["violations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|violation| violation["subject"] == "root")
+            .map(|violation| violation["message"].to_string())
+            .collect::<String>()
+    };
+    let here = found(&[]);
+    assert!(here.contains("canon migrate"), "{here}");
+    let there = found(&[("CANON_SERVED", "1")]);
+    assert!(there.contains("spec root `root` of canon.yaml"), "{there}");
+    for folder in ["canon migrate", ".canon/specs"] {
+        assert!(!there.contains(folder), "{folder}: {there}");
+    }
+}
