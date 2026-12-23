@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use canon_model::family::FamilyKind;
 use canon_model::{paths, ChangeId};
 use canon_store::git::GitCall;
 use schemars::JsonSchema;
@@ -161,7 +162,14 @@ impl Layout {
             path.strip_prefix(root)
                 .is_some_and(|rest| rest.starts_with('/'))
         };
-        if path.ends_with(".feature") && self.specs.iter().any(|root| under(root)) {
+        // The feature files canon reads and checks are those of a spec root's corpus, `<root>/kind=feature/`.
+        let corpus = FamilyKind::Feature.layout_descriptor().corpus_dir();
+        if path.ends_with(".feature")
+            && self
+                .specs
+                .iter()
+                .any(|root| Path::new(path).starts_with(Path::new(root).join(&corpus)))
+        {
             return Some(TextKind::Feature);
         }
         let definition = [".yaml", ".yml", ".json"]

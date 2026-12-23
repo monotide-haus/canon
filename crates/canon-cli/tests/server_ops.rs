@@ -232,17 +232,28 @@ fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
     assert_eq!(std::fs::read(r.join("canon.yaml")).unwrap(), before);
 
     // A new text that does not pass leaves no file behind.
+    let broken = save(
+        ".canon~specs~kind:feature~area:auth~broken.feature",
+        "not gherkin\n",
+        "none",
+        "writer-a",
+    );
+    refused(r, &broken, "TEXT_INVALID");
+    assert!(!r
+        .join(".canon/specs/kind=feature/area=auth/broken.feature")
+        .exists());
+    // A feature file outside the corpus would never be checked: no id names it.
     refused(
         r,
         &save(
-            ".canon~specs~broken.feature",
+            ".canon~specs~loose.feature",
             "not gherkin\n",
             "none",
             "writer-a",
         ),
-        "TEXT_INVALID",
+        "TEXT_NOT_FOUND",
     );
-    assert!(!r.join(".canon/specs/broken.feature").exists());
+    assert!(!r.join(".canon/specs/loose.feature").exists());
 }
 
 #[test]
@@ -397,7 +408,8 @@ fn server_ops_07_a_shown_brief_counts_only_for_the_token_and_session_it_was_show
     for other in [caller("host-b", "sa"), caller("host-a", "sb")] {
         let (_, body) = run_env(r, &relayed, &other);
         assert_eq!(body["error"]["code"], "INPUT_INVALID", "{body}");
-        assert_eq!(body["error"]["field"], "/digest", "{body}");
+        // No digest was given, so the refusal points at what made one necessary.
+        assert_eq!(body["error"]["field"], "/relayedVia", "{body}");
     }
     ok_env(r, &relayed, &caller("host-a", "sa"));
 }
