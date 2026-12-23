@@ -9,4 +9,6 @@ pub const SAMPLES: &[(&str, &str, &str)] = &[
     ),
     // A value inside the domain: a call that breaks a relation must break only that (the domains answer before the constraints).
     ("init", "language", "ko"),
+    ("gate check", "pull-request", "7"),
+    ("changes list", "pull-request", "7"),
 ];

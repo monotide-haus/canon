@@ -9,6 +9,7 @@ mod harness;
 mod hermetic;
 
 use std::collections::{BTreeMap, HashMap};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::Path;
 use std::process::Output;
 use std::sync::{Arc, Mutex};
@@ -23,8 +24,6 @@ const REPOSITORY: &str = "acme/widget";
 /// What a test makes the server do, and what it saw.
 #[derive(Debug, Default)]
 struct Script {
-    /// Answers to lose: the operation runs and the connection ends without an answer.
-    lose: usize,
     /// The surface the server says it speaks, in place of its own.
     surface: Option<&'static str>,
     /// The `Idempotency-Key` of each operation that arrived, `None` for none.
@@ -242,16 +241,8 @@ impl Double {
         std::thread::spawn(move || {
             for mut request in listener.incoming_requests() {
                 let (status, body) = front.answer(&mut request);
-                let mut script = front.script.lock().unwrap();
-                let run = status == 200;
-                if run && script.lose > 0 {
-                    script.lose -= 1;
-                    // the connection ends where an answer would begin
-                    drop(request.into_writer());
-                    continue;
-                }
-                let surface = script.surface.unwrap_or(server::SURFACE);
-                drop(script);
+                let surface = front.script.lock().unwrap().surface;
+                let surface = surface.unwrap_or(server::SURFACE);
                 let mut response =
                     tiny_http::Response::from_string(body.to_string()).with_status_code(status);
                 for (name, value) in [
@@ -295,15 +286,65 @@ impl Double {
 
     /// The same command in local mode, in the served folder.
     fn local(&self, args: &[&str]) -> Output {
+        self.local_in(&self.folder, args)
+    }
+
+    fn local_in(&self, folder: &Path, args: &[&str]) -> Output {
         hermetic::canon()
             .args(args)
             .args(["--repo", "."])
-            .current_dir(&self.folder)
+            .current_dir(folder)
             .env("HOME", self.home.path())
             .env("CANON_ACTOR", "alice")
             .env("CANON_SESSION", "alice-session")
             .output()
             .expect("run canon")
+    }
+}
+
+/// The address of a network in front of the server at `url` that breaks its first `answers` connections where the answer
+/// would begin: the server did its work and the client never hears of it.
+fn losing(url: &str, mut answers: usize) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let to = url.trim_start_matches("http://").to_string();
+    std::thread::spawn(move || {
+        for client in listener.incoming() {
+            let client = client.expect("a connection");
+            let server = TcpStream::connect(&to).expect("the server listens");
+            let lost = answers > 0;
+            answers = answers.saturating_sub(1);
+            let (mut asks, mut asked) = (client.try_clone().unwrap(), server.try_clone().unwrap());
+            // either side may end the connection first
+            std::thread::spawn(move || {
+                let _ = std::io::copy(&mut asks, &mut asked);
+            });
+            std::thread::spawn(move || {
+                let _ = if lost {
+                    server.peek(&mut [0]).map(|_| 0)
+                } else {
+                    std::io::copy(&mut &server, &mut &client)
+                };
+                let _ = client.shutdown(Shutdown::Both);
+                let _ = server.shutdown(Shutdown::Both);
+            });
+        }
+    });
+    address
+}
+
+/// `theirs` printed and ended as `ours`.
+fn assert_same(theirs: &Output, ours: &Output, args: &[&str]) {
+    assert_eq!(theirs.status.code(), ours.status.code(), "{args:?}");
+    for (theirs, ours) in [
+        (&theirs.stdout, &ours.stdout),
+        (&theirs.stderr, &ours.stderr),
+    ] {
+        assert_eq!(
+            String::from_utf8_lossy(theirs),
+            String::from_utf8_lossy(ours),
+            "{args:?}"
+        );
     }
 }
 
@@ -413,6 +454,19 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
     let server = Double::start();
     server.login();
     let elsewhere = TempDir::new().unwrap();
+
+    // A read that finds the scenario index behind its feature files brings it up to date and says so, once for each folder:
+    // the server's folder and a copy of it start from the same state.
+    let (_copy, copy) = harness::copy_of(&server.folder);
+    let read = &["subjects", "get", "demo"][..];
+    let theirs = server.canon(elsewhere.path(), read);
+    assert!(
+        String::from_utf8_lossy(&theirs.stderr).contains("refreshed the scenario index"),
+        "{}",
+        said(&theirs)
+    );
+    assert_same(&theirs, &server.local_in(&copy, read), read);
+
     for args in [
         &["changes", "list"][..],
         &["findings", "list", "--change", "add-login"],
@@ -438,18 +492,8 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
             } else {
                 args.to_vec()
             };
-            let (theirs, ours) = (server.canon(elsewhere.path(), &args), server.local(&args));
-            assert_eq!(theirs.status.code(), ours.status.code(), "{args:?}");
-            for (theirs, ours) in [
-                (&theirs.stdout, &ours.stdout),
-                (&theirs.stderr, &ours.stderr),
-            ] {
-                assert_eq!(
-                    String::from_utf8_lossy(theirs),
-                    String::from_utf8_lossy(ours),
-                    "{args:?}"
-                );
-            }
+            let theirs = server.canon(elsewhere.path(), &args);
+            assert_same(&theirs, &server.local(&args), &args);
         }
     }
 }
@@ -475,10 +519,10 @@ const FINDING: &[&str] = &[
 /// run once more after that answer it is a write of its own, which canon judges as in local mode.
 #[test]
 fn server_client_03_a_command_repeated_after_a_lost_answer_adds_nothing() {
-    let server = Double::start();
+    let mut server = Double::start();
+    server.url = losing(&server.url, 3);
     server.login();
     let dir = TempDir::new().unwrap();
-    server.script.lock().unwrap().lose = 3;
     let args = [FINDING, &["--json"]].concat();
     let lost = server.canon(dir.path(), &args);
     assert_eq!(code(&lost), (Some(2), "REMOTE_UNAVAILABLE".into()));

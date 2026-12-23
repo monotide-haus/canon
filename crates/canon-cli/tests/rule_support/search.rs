@@ -254,7 +254,6 @@ pub fn sample(doc: &Value, example: &[String], argument: &Value) -> String {
         "ACTOR_ID" => "alice",
         "N" => "2",
         "REV" => "HEAD",
-        "PULL_REQUEST" => "57",
         "FORMAT:PATH" => "junit:report.xml",
         "NAME@VERSION" => "reviewer@v1",
         "PATH_OR_EFFECT" => "effect:cache",

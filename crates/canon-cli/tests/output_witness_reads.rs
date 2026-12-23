@@ -262,6 +262,11 @@ fn every_batch_leaf_answers_a_one_element_batch_with_its_batch_report() {
             "reviews change" => request["change"] = "tidy".into(),
             "runs end" => request["id"] = built.argv[2].clone().into(),
             "scenarios create" => request["id"] = "auth.login.03".into(),
+            "texts put" => {
+                let text = std::fs::read_to_string(built.dir.join("canon.yaml")).unwrap();
+                request["expected"] = canon_cli::brief_approve::sha256_hex(text.as_bytes()).into();
+                request["content"] = format!("{text}\n# saved in a batch\n").into();
+            }
             _ => {}
         }
         let batch = vec![request];
