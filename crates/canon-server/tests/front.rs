@@ -1173,7 +1173,8 @@ fn server_front_25_a_review_of_a_brief_that_names_no_commit_takes_the_default_br
         &main[..8]
     );
     let change = format!("changes/{SECOND}");
-    let shown = server.read(&format!("briefs/{SECOND}"), &json!({}), REVIEWER);
+    let asked = json!({"body": true});
+    let shown = server.read(&format!("briefs/{SECOND}"), &asked, REVIEWER);
     let digest = shown.json()["data"]["digest"].clone();
     let digest = format!("{SECOND}={}", digest.as_str().expect("a digest"));
     let review = |round: u32, verdict: &str| {
@@ -1258,8 +1259,9 @@ fn server_front_25_a_review_of_a_brief_that_names_no_commit_takes_the_default_br
     let kept = moved.state();
     let of_code = kept
         .0
-        .values()
-        .filter_map(|bytes| serde_json::from_slice::<Value>(bytes).ok())
+        .iter()
+        .filter(|(path, _)| path.contains("kind=review/"))
+        .filter_map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).ok())
         .find(|record| record["review_id"].is_string() && record["plan"].is_null())
         .expect("the fixture reviews its scenarios");
     let scenario_review = json!({
@@ -2281,7 +2283,20 @@ fn example_call(
         example.input.insert("idempotencyKey".into(), key.into());
     }
     let (_, local) = example.in_folder(folder, operation, options, &moved.main);
-    let problem = (said(&answered) != said(&local)).then(|| {
+    // `search` says whether that call built the index: who searched first in the shared folder, not what was found
+    let compared = |envelope: &Value| {
+        let mut compared = said(envelope);
+        if operation == "search" {
+            if let Some(index) = compared
+                .pointer_mut("/data/index")
+                .and_then(Value::as_object_mut)
+            {
+                index.remove("rebuilt");
+            }
+        }
+        compared
+    };
+    let problem = (compared(&answered) != compared(&local)).then(|| {
         format!("{operation}{query}: over HTTP {status} {answered}\n  in the folder {local}")
     });
     (answered, problem)
