@@ -8,6 +8,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 - A delegated approval waits for every open blocker of every plan review of the change, also of one that read an older text of the brief, and of an archived one (`canon-0-63-1-open-blockers`, #370). It counted only the reviews of the text as it is now. Fix what each names and close it (`canon findings close <id> --disposition fixed`, which the author may do for its own brief, as before), or a reviewer closes it as rejected. A person's approval is not held.
 - A context pack reads the git objects a checkout borrows in `GIT_ALTERNATE_OBJECT_DIRECTORIES`, and names in `repo.unread` (and in the text answer) each changed file git could not read, with git's message less machine paths and secrets (`canon-0-63-1-pack-says-unread`, #409). Such a tree is not recorded as clean; the pack is made and a run starts. The state digest of a tree with uncommitted changes differs once from an earlier release's. 0.62 reports a pack that carries `repo.unread` as changed.
+- `evidence add-all` lists in `unnamed` (and the ten furthest behind in the text answer) the scenarios of the project that hold evidence and that no case of its reports named, each with how many commits HEAD is past its latest evidence; retired and superseded scenarios are left out, and git is asked once (`canon-0-63-1-unnamed-scenarios`, #222). Nothing new is refused.
 
 ## 0.62.3 (2026-12-24)
 

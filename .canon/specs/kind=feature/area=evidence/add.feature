@@ -906,3 +906,63 @@ Feature: evidence add
     Then the skip code is BRIEF_APPROVAL_STALE, BRIEF_APPROVAL_REQUIRED and BRIEF_MIGRATION_REQUIRED, and --override-reason does not waive the last
     And the BRIEF_APPROVAL_STALE skip names the section that changed
     And once the brief is approved the same batch records the skipped scenarios, the others are unchanged and briefSkipped is empty
+
+  # canon: {"schema":1,"at":"2026-12-23T17:46:17Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-unnamed-scenarios.F1
+  @evidence.add.132
+  Scenario: A run lists the scenarios it did not reach
+    Given scenarios with evidence recorded one commit ago
+    When a run's report names only one of them
+    Then the others are listed with their distance, and a scenario with no evidence is not
+
+  # canon: {"schema":1,"at":"2026-12-23T17:46:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-unnamed-scenarios.F1
+  @evidence.add.133
+  Scenario: A run that reaches every scenario lists none
+    Given scenarios with evidence recorded one commit ago
+    When a run's report names all of them
+    Then the list is empty and the text answer has no line for it
+
+  # canon: {"schema":1,"at":"2026-12-23T17:46:24Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:edge
+  @flow:canon-0-63-1-unnamed-scenarios.F1
+  @evidence.add.134
+  Scenario: The furthest behind comes first
+    Given two scenarios whose latest evidence is two commits and one commit old
+    When a run names neither
+    Then the older one is listed first
+
+  # canon: {"schema":1,"at":"2026-12-23T17:46:28Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-unnamed-scenarios.F2
+  @evidence.add.135
+  Scenario: A named scenario leaves the list
+    Given scenarios with evidence recorded one commit ago, one of which a run did not name
+    When a test carries its id and the run is recorded
+    Then it is not listed
+
+  # canon: {"schema":1,"at":"2026-12-23T17:46:31Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-unnamed-scenarios.F2
+  @evidence.add.136
+  Scenario: A scenario recorded by hand stays listed
+    Given scenarios with evidence recorded one commit ago
+    When one is recorded with evidence add and a run does not name it
+    Then it is listed with a distance of zero
+
+  # canon: {"schema":1,"at":"2026-12-23T17:46:35Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-unnamed-scenarios.F1
+  @evidence.add.137
+  Scenario: A retired scenario is not listed
+    Given scenarios with evidence recorded one commit ago, one of which is retired
+    When a run names neither it nor another
+    Then only the other is listed

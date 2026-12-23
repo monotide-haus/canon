@@ -13675,7 +13675,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAddReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           },
           {
             "batch": true,
@@ -13912,6 +13912,16 @@
                   "$ref": "#/schemas/StaleReview"
                 },
                 "type": "array"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -14084,6 +14094,16 @@
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -14480,6 +14500,27 @@
               "reviewer",
               "scenarioId",
               "repin"
+            ],
+            "type": "object"
+          },
+          "UnnamedScenario": {
+            "description": "A scenario with evidence that no case of the reports of `evidence add-all` named.",
+            "properties": {
+              "commitsBehind": {
+                "description": "How many commits HEAD has that the commit of its latest evidence does not; absent when git cannot say.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId"
             ],
             "type": "object"
           }
@@ -14889,7 +14930,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAddReport",
-            "schemaVersion": "1.3",
+            "schemaVersion": "1.4",
             "when": "evidence is recorded without a promotion failure"
           },
           {
@@ -15061,6 +15102,16 @@
                   "$ref": "#/schemas/StaleReview"
                 },
                 "type": "array"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -15252,6 +15303,16 @@
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -15673,6 +15734,27 @@
               "reviewer",
               "scenarioId",
               "repin"
+            ],
+            "type": "object"
+          },
+          "UnnamedScenario": {
+            "description": "A scenario with evidence that no case of the reports of `evidence add-all` named.",
+            "properties": {
+              "commitsBehind": {
+                "description": "How many commits HEAD has that the commit of its latest evidence does not; absent when git cannot say.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId"
             ],
             "type": "object"
           }
@@ -16526,7 +16608,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAuditReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           },
           {
             "batch": true,
@@ -16778,6 +16860,16 @@
                   "$ref": "#/schemas/StaleReview"
                 },
                 "type": "array"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -16856,6 +16948,16 @@
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -17201,6 +17303,27 @@
               "reviewer",
               "scenarioId",
               "repin"
+            ],
+            "type": "object"
+          },
+          "UnnamedScenario": {
+            "description": "A scenario with evidence that no case of the reports of `evidence add-all` named.",
+            "properties": {
+              "commitsBehind": {
+                "description": "How many commits HEAD has that the commit of its latest evidence does not; absent when git cannot say.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId"
             ],
             "type": "object"
           }
