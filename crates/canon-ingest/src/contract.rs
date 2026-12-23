@@ -22,7 +22,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use canon_model::files::brief::{
-    BriefContract, BriefRead, Kind, SectionDef, TouchEntry, CHORE_SECTIONS, FEATURE_SECTIONS,
+    BriefContract, BriefRead, Kind, SectionDef, Touch, TouchEntry, CHORE_SECTIONS, FEATURE_SECTIONS,
     MATERIALS,
 };
 use schemars::JsonSchema;
@@ -655,10 +655,25 @@ pub struct ContractChanges {
     pub kind: bool,
     /// The sections edited, added or removed, in a brief's order.
     pub sections: Vec<String>,
+    /// The risks marked in `touches` after a delegated approval that its delegation keeps for a person (0.62.2).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub touches: Vec<Touch>,
+}
+
+impl ContractChanges {
+    /// Whether the scope a person agreed to is among what changed (0.62.2): the kind, User flow or Out of scope. A brief
+    /// bound whole does not tell its scope from the rest, so any edit of one is.
+    pub fn scope(&self) -> bool {
+        self.kind
+            || self
+                .sections
+                .iter()
+                .any(|name| matches!(name.as_str(), "User flow" | "Out of scope" | WHOLE))
+    }
 }
 
 impl fmt::Display for ContractChanges {
-    /// `the kind, Intent, Out of scope`.
+    /// `the kind, Intent, Out of scope, touches (deletion)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut separator = "";
         for name in self
@@ -669,6 +684,10 @@ impl fmt::Display for ContractChanges {
         {
             write!(f, "{separator}{name}")?;
             separator = ", ";
+        }
+        if !self.touches.is_empty() {
+            let marked: Vec<&str> = self.touches.iter().map(|touch| touch.as_str()).collect();
+            write!(f, "{separator}touches ({})", marked.join(", "))?;
         }
         Ok(())
     }
@@ -694,6 +713,7 @@ pub fn changes(before: &BriefContract, after: &BriefContract) -> ContractChanges
     ContractChanges {
         kind: before.kind != after.kind,
         sections,
+        touches: Vec::new(),
     }
 }
 
@@ -1241,7 +1261,8 @@ mod tests {
             standing(&whole_file(FEATURE), None, &changed, &[], history),
             Standing::Changed(ContractChanges {
                 kind: false,
-                sections: vec!["Desired outcome".to_string()]
+                sections: vec!["Desired outcome".to_string()],
+                touches: Vec::new(),
             })
         );
     }
@@ -1269,7 +1290,8 @@ mod tests {
             standing(&recorded, Some(&read), &edited, &[], || None),
             Standing::Changed(ContractChanges {
                 kind: false,
-                sections: vec!["Rollback".to_string()]
+                sections: vec!["Rollback".to_string()],
+                touches: Vec::new(),
             })
         );
     }

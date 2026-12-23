@@ -30,7 +30,9 @@ fn brief_codecite_16_approved_committed_briefs_get_no_draft_blocker() {
             read += 1;
             let language = resolve(None, &prose_tally(&text));
             let report =
-                evaluate_with_approval(&text, &language, None, None, Some(approval), &|| false);
+                evaluate_with_approval(&text, &language, None, None, Some(approval), true, &|| {
+                    false
+                });
             wrong.extend(
                 report
                     .findings

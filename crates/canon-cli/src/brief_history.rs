@@ -46,6 +46,14 @@ pub(crate) fn shallow(repo: &Path) -> bool {
     slot(repo).get_or_init(|| History::read(repo)).shallow
 }
 
+/// Whether git could not read the history, or a version of `change`'s brief in it: then a version [`version`] does not
+/// find may well be there.
+pub(crate) fn unread(repo: &Path, change: &ChangeId) -> bool {
+    slot(repo)
+        .get_or_init(|| History::read(repo))
+        .unread(change)
+}
+
 /// Where the history of `repo` is, once it is read.
 fn slot(repo: &Path) -> Arc<OnceLock<History>> {
     let mut histories = HISTORIES.lock().expect("brief history lock poisoned");
@@ -56,6 +64,8 @@ fn slot(repo: &Path) -> Arc<OnceLock<History>> {
 #[derive(Debug)]
 struct History {
     shallow: bool,
+    /// git gave no answer about a repository that is there.
+    failed: bool,
     index: Index,
     reader: Mutex<Reader>,
 }
@@ -64,17 +74,20 @@ impl History {
     /// A git that answers nothing leaves a record unrecoverable, which the refusal says.
     fn read(repo: &Path) -> History {
         let place = Place::of(repo);
+        let index = place
+            .as_ref()
+            .and_then(|place| Index::current(repo, place));
         History {
             shallow: place.as_ref().is_some_and(|place| place.shallow.is_some()),
-            index: place
-                .and_then(|place| Index::current(repo, &place))
-                .unwrap_or_default(),
+            failed: index.is_none() && repo.ancestors().any(|dir| dir.join(".git").exists()),
+            index: index.unwrap_or_default(),
             reader: Mutex::new(Reader {
                 repo: repo.to_path_buf(),
                 objects: None,
                 committed: BTreeMap::new(),
                 digests: BTreeMap::new(),
                 found: BTreeMap::new(),
+                unread: BTreeSet::new(),
             }),
         }
     }
@@ -84,6 +97,15 @@ impl History {
             .lock()
             .expect("brief history lock poisoned")
             .version(&self.index, change, recorded)
+    }
+
+    fn unread(&self, change: &ChangeId) -> bool {
+        self.failed
+            || self
+                .reader
+                .lock()
+                .expect("brief history lock poisoned")
+                .unread(change)
     }
 }
 
@@ -367,6 +389,8 @@ struct Reader {
     /// The whole-file digests of each version read; `None` for one that is not a text.
     digests: BTreeMap<String, Option<WholeFile>>,
     found: BTreeMap<(ChangeId, String), Option<Arc<Version>>>,
+    /// The versions git did not give.
+    unread: BTreeSet<String>,
 }
 
 impl Reader {
@@ -410,7 +434,20 @@ impl Reader {
     }
 
     fn text(&mut self, blob: &str) -> Option<String> {
-        String::from_utf8(self.object(blob)?).ok()
+        let Some(bytes) = self.object(blob) else {
+            self.unread.insert(blob.to_string());
+            return None;
+        };
+        String::from_utf8(bytes).ok()
+    }
+
+    /// Whether a version of `change`'s brief is among those git did not give.
+    fn unread(&self, change: &ChangeId) -> bool {
+        self.committed.get(change).is_some_and(|versions| {
+            versions
+                .iter()
+                .any(|(_, blob)| self.unread.contains(blob))
+        })
     }
 
     /// The sections the `canon.yaml` of `commit` requires; none without a file that parses.
