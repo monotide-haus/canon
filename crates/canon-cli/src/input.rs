@@ -89,12 +89,13 @@ impl<R: Serialize + JsonSchema> Report for BatchReport<R> {
 
 /// Whether a leaf takes a batch: every writing leaf with an enveloped report.
 /// The destructive leaves, `workflows retire` and `findings settle` bind one plan (O16), `dashboard` serves until it is
-/// stopped, and a `remote` leaf is one exchange with the canon server or the records repository about the repository as a
-/// whole (`login` reads its token on stdin).
+/// stopped, `login` reads its token on stdin, and `logout` names one server.
 pub fn batch_supported(path: &str) -> bool {
     crate::schema::meta_for(path).is_some_and(|m| m.effect == crate::schema::Effect::Write)
-        && !matches!(path, "dashboard" | "workflows retire" | "findings settle")
-        && !path.starts_with("remote ")
+        && !matches!(
+            path,
+            "dashboard" | "findings settle" | "login" | "logout" | "workflows retire"
+        )
 }
 
 /// Whether `arg` reads an integer (its value parser is one of Rust's integer types).

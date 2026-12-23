@@ -10,8 +10,6 @@
 //!   step (`STORAGE_UNAVAILABLE`) and nothing moves. Then the file is renamed and the `.gitignore` line replaced, every
 //!   other byte kept. A `.gitignore` without the old line gets the new one from the scaffold step of `canon migrate`, so
 //!   the two are never both written. A second run has nothing to do.
-//! - **Remote mode.** The product `.gitignore` already ignores `.canon/` as a whole and the copy's `.gitignore` is a
-//!   record file of the records repository, so the step only moves the file: no `.gitignore` is touched (round-3 F3).
 //! - **Revert.** The progress database is not part of the snapshot `canon migrate-revert` restores (rows written after the
 //!   migrate must not be lost). The run keeps a checkpointed copy of the file as it was before every step ([`backup`])
 //!   and, when the backup is sealed after the last step, the fingerprint of the file as the migrate left it ([`seal`]).
