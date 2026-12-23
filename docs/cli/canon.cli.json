@@ -555,7 +555,7 @@
             "effect": "write",
             "on": "collection",
             "operation": "briefs.approve",
-            "summary": "Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
+            "summary": "Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
           },
           {
             "effect": "write",
@@ -2848,7 +2848,7 @@
             "when": "--input is an array or NDJSON"
           }
         ],
-        "summary": "Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy",
+        "summary": "Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy",
         "validators": [
           {
             "arguments": [
@@ -3951,7 +3951,7 @@
                 "type": "string"
               },
               "digest": {
-                "description": "The brief's approval digest the record carries.",
+                "description": "The digest of the brief's contract.",
                 "type": "string"
               },
               "id": {
@@ -3959,7 +3959,7 @@
                 "type": "string"
               },
               "recorded": {
-                "description": "Whether this call appended a record (`false`: the last record already carries the digest).",
+                "description": "Whether this call appended a record (`false`: the last record still stands).",
                 "type": "boolean"
               },
               "session": {
@@ -4048,7 +4048,7 @@
                 "type": "string"
               },
               "digest": {
-                "description": "The brief's approval digest the record carries.",
+                "description": "The digest of the brief's contract.",
                 "type": "string"
               },
               "id": {
@@ -4061,7 +4061,7 @@
                 "type": "integer"
               },
               "recorded": {
-                "description": "Whether this call appended a record (`false`: the last record already carries the digest).",
+                "description": "Whether this call appended a record (`false`: the last record still stands).",
                 "type": "boolean"
               },
               "session": {
@@ -4582,7 +4582,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/BriefShowReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           }
         ],
         "summary": "Show where the change stands and the next one to three steps; never edits",
@@ -4712,6 +4712,17 @@
               "change": {
                 "type": "string"
               },
+              "changedContract": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ContractChanges"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set when the brief's contract changed after its approval: the kind and the sections that differ (0.62)."
+              },
               "counts": {
                 "$ref": "#/schemas/Counts"
               },
@@ -4752,6 +4763,13 @@
               },
               "state": {
                 "type": "string"
+              },
+              "unrecoverable": {
+                "description": "Set instead when the approval is a record of canon 0.61 whose text cannot be recovered.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -4764,6 +4782,27 @@
               "next"
             ],
             "title": "BriefShowReport",
+            "type": "object"
+          },
+          "ContractChanges": {
+            "description": "What of a brief's contract differs from the contract a record read.",
+            "properties": {
+              "kind": {
+                "description": "The brief went from feature to chore, or back.",
+                "type": "boolean"
+              },
+              "sections": {
+                "description": "The sections edited, added or removed, in a brief's order.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "sections"
+            ],
             "type": "object"
           },
           "Counts": {
@@ -26754,6 +26793,7 @@
                 "body",
                 "brief_digest",
                 "brief_override",
+                "brief_read",
                 "case",
                 "chain_id",
                 "change_id",
@@ -27178,6 +27218,9 @@
               },
               "brief_override": {
                 "description": "a member of the records of: evidence"
+              },
+              "brief_read": {
+                "description": "a member of the records of: review, change_state"
               },
               "case": {
                 "description": "a member of the records of: scenario"
@@ -37840,7 +37883,7 @@
             "oneOf": [
               {
                 "const": "approved",
-                "description": "An `Approved:` line binds the brief's text (or predates digests).",
+                "description": "An `Approved:` line binds the brief's contract (or predates digests).",
                 "type": "string"
               },
               {
@@ -37883,6 +37926,17 @@
                   "null"
                 ]
               },
+              "changedContract": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ContractChanges"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What of the brief's contract differs from what its approval read (0.62). Set for a `changed` brief; absent when\na record of 0.61 cannot say ([`Self::unrecoverable`])."
+              },
               "delegation": {
                 "anyOf": [
                   {
@@ -37919,7 +37973,7 @@
                 ]
               },
               "legacyApproval": {
-                "description": "The approval line has no digest (pre-0.19): approved, but status\nadvises re-approving it so it binds to the brief's text.",
+                "description": "The approval line has no digest (pre-0.19): approved, but status\nadvises re-approving it so it binds to the brief's contract.",
                 "type": "boolean"
               },
               "reason": {
@@ -37971,11 +38025,18 @@
               },
               "status": {
                 "$ref": "#/schemas/BriefState",
-                "description": "`approved`, `unapproved` or `changed` (edited after its approval)."
+                "description": "`approved`, `unapproved` or `changed` (its contract was edited after its approval)."
               },
               "treeUnchanged": {
                 "description": "An approved chore whose approval recorded the code tree that is the\ncurrent code tree (0.37): it asks for no evidence, only its\nchange-level review. Set by `canon status` for a chore entry.",
                 "type": "boolean"
+              },
+              "unrecoverable": {
+                "description": "Why a `changed` brief names no section: the text its record of 0.61 read is not in the history, and what brings\nit back.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "workflow": {
                 "anyOf": [
@@ -37999,6 +38060,27 @@
           "ChangeId": {
             "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
             "type": "string"
+          },
+          "ContractChanges": {
+            "description": "What of a brief's contract differs from the contract a record read.",
+            "properties": {
+              "kind": {
+                "description": "The brief went from feature to chore, or back.",
+                "type": "boolean"
+              },
+              "sections": {
+                "description": "The sections edited, added or removed, in a brief's order.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "sections"
+            ],
+            "type": "object"
           },
           "CopyState": {
             "description": "The state of the local copy.",
@@ -45486,7 +45568,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowDoneReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -45732,6 +45814,57 @@
             ],
             "type": "string"
           },
+          "RoleConflict": {
+            "description": "Records of one change in which one actor or session holds two roles a version keeps apart.",
+            "properties": {
+              "command": {
+                "description": "The command that replaces `event`, with the writer to fill in.",
+                "type": "string"
+              },
+              "definedIn": {
+                "description": "The workflow version that keeps them apart.",
+                "type": "string"
+              },
+              "event": {
+                "description": "The event to record again from another actor and session, which removes the conflict.",
+                "type": "string"
+              },
+              "message": {
+                "description": "The conflict in words.",
+                "type": "string"
+              },
+              "reopens": {
+                "description": "The steps the replacement reopens.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "separate": {
+                "description": "The roles kept apart.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "with": {
+                "description": "The events it is in conflict with.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "event",
+              "with",
+              "separate",
+              "definedIn",
+              "command",
+              "message"
+            ],
+            "type": "object"
+          },
           "RoleId": {
             "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
             "type": "string"
@@ -45826,6 +45959,13 @@
           "WorkflowDoneReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
               },
@@ -45833,6 +45973,13 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -46046,8 +46193,22 @@
           "WorkflowEventReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -46226,7 +46387,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowJudgeReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -46465,6 +46626,57 @@
             ],
             "type": "string"
           },
+          "RoleConflict": {
+            "description": "Records of one change in which one actor or session holds two roles a version keeps apart.",
+            "properties": {
+              "command": {
+                "description": "The command that replaces `event`, with the writer to fill in.",
+                "type": "string"
+              },
+              "definedIn": {
+                "description": "The workflow version that keeps them apart.",
+                "type": "string"
+              },
+              "event": {
+                "description": "The event to record again from another actor and session, which removes the conflict.",
+                "type": "string"
+              },
+              "message": {
+                "description": "The conflict in words.",
+                "type": "string"
+              },
+              "reopens": {
+                "description": "The steps the replacement reopens.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "separate": {
+                "description": "The roles kept apart.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "with": {
+                "description": "The events it is in conflict with.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "event",
+              "with",
+              "separate",
+              "definedIn",
+              "command",
+              "message"
+            ],
+            "type": "object"
+          },
           "RoleId": {
             "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
             "type": "string"
@@ -46738,8 +46950,22 @@
           "WorkflowEventReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -46761,6 +46987,13 @@
           "WorkflowJudgeReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
               },
@@ -46768,6 +47001,13 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -47179,7 +47419,8 @@
         "operation": "workflows.show",
         "outputs": [
           {
-            "schemaRef": "#/schemas/WorkflowShowReport"
+            "schemaRef": "#/schemas/WorkflowShowReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)",
@@ -47310,6 +47551,59 @@
               }
             ],
             "description": "One workflow role name, or a non-empty list of them."
+          },
+          "RoleRule": {
+            "description": "One entry of `roles`: what a writer of a workflow role declares, as one version writes it.",
+            "properties": {
+              "actor": {
+                "description": "The regular expressions one of which matches the whole actor id; absent: any actor.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "as": {
+                "description": "The canon roles a writer may declare; absent: any, or none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "definedIn": {
+                "description": "The workflow version the rule comes from.",
+                "type": "string"
+              },
+              "role": {
+                "description": "The workflow role the rule is about.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "role",
+              "definedIn"
+            ],
+            "type": "object"
+          },
+          "SeparateGroup": {
+            "description": "One group of `separate`, as one version writes it.",
+            "properties": {
+              "definedIn": {
+                "description": "The workflow version the group comes from.",
+                "type": "string"
+              },
+              "roles": {
+                "description": "The workflow roles no actor or session may hold two of in one change.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "roles",
+              "definedIn"
+            ],
+            "type": "object"
           },
           "Step": {
             "description": "One step of a workflow's effective definition, every default applied.",
@@ -47640,6 +47934,20 @@
                 "description": "`locked`, `unlocked` or `changed`.",
                 "type": "string"
               },
+              "roles": {
+                "description": "With `--effective`, who may write the workflow roles: the rules of every version of `chain`, each with the version\nit comes from.",
+                "items": {
+                  "$ref": "#/schemas/RoleRule"
+                },
+                "type": "array"
+              },
+              "separate": {
+                "description": "With `--effective`, the groups of workflow roles no actor or session may hold two of in one change, likewise.",
+                "items": {
+                  "$ref": "#/schemas/SeparateGroup"
+                },
+                "type": "array"
+              },
               "steps": {
                 "description": "With `--effective`, the effective steps, every default and composition applied.",
                 "items": {
@@ -47836,7 +48144,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowSkipReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -48075,6 +48383,57 @@
               "scenario_state"
             ],
             "type": "string"
+          },
+          "RoleConflict": {
+            "description": "Records of one change in which one actor or session holds two roles a version keeps apart.",
+            "properties": {
+              "command": {
+                "description": "The command that replaces `event`, with the writer to fill in.",
+                "type": "string"
+              },
+              "definedIn": {
+                "description": "The workflow version that keeps them apart.",
+                "type": "string"
+              },
+              "event": {
+                "description": "The event to record again from another actor and session, which removes the conflict.",
+                "type": "string"
+              },
+              "message": {
+                "description": "The conflict in words.",
+                "type": "string"
+              },
+              "reopens": {
+                "description": "The steps the replacement reopens.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "separate": {
+                "description": "The roles kept apart.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "with": {
+                "description": "The events it is in conflict with.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "event",
+              "with",
+              "separate",
+              "definedIn",
+              "command",
+              "message"
+            ],
+            "type": "object"
           },
           "RoleId": {
             "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
@@ -48349,8 +48708,22 @@
           "WorkflowEventReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -48372,6 +48745,13 @@
           "WorkflowSkipReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
               },
@@ -48379,6 +48759,13 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -49216,7 +49603,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowVerifyReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -49470,6 +49857,57 @@
             ],
             "type": "string"
           },
+          "RoleConflict": {
+            "description": "Records of one change in which one actor or session holds two roles a version keeps apart.",
+            "properties": {
+              "command": {
+                "description": "The command that replaces `event`, with the writer to fill in.",
+                "type": "string"
+              },
+              "definedIn": {
+                "description": "The workflow version that keeps them apart.",
+                "type": "string"
+              },
+              "event": {
+                "description": "The event to record again from another actor and session, which removes the conflict.",
+                "type": "string"
+              },
+              "message": {
+                "description": "The conflict in words.",
+                "type": "string"
+              },
+              "reopens": {
+                "description": "The steps the replacement reopens.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "separate": {
+                "description": "The roles kept apart.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "with": {
+                "description": "The events it is in conflict with.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "event",
+              "with",
+              "separate",
+              "definedIn",
+              "command",
+              "message"
+            ],
+            "type": "object"
+          },
           "RoleId": {
             "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
             "type": "string"
@@ -49743,8 +50181,22 @@
           "WorkflowEventReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -49766,6 +50218,13 @@
           "WorkflowVerifyReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
               },
@@ -49773,6 +50232,13 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -49976,7 +50442,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowWaiveReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -50219,6 +50685,57 @@
             ],
             "type": "string"
           },
+          "RoleConflict": {
+            "description": "Records of one change in which one actor or session holds two roles a version keeps apart.",
+            "properties": {
+              "command": {
+                "description": "The command that replaces `event`, with the writer to fill in.",
+                "type": "string"
+              },
+              "definedIn": {
+                "description": "The workflow version that keeps them apart.",
+                "type": "string"
+              },
+              "event": {
+                "description": "The event to record again from another actor and session, which removes the conflict.",
+                "type": "string"
+              },
+              "message": {
+                "description": "The conflict in words.",
+                "type": "string"
+              },
+              "reopens": {
+                "description": "The steps the replacement reopens.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "separate": {
+                "description": "The roles kept apart.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "with": {
+                "description": "The events it is in conflict with.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "event",
+              "with",
+              "separate",
+              "definedIn",
+              "command",
+              "message"
+            ],
+            "type": "object"
+          },
           "RoleId": {
             "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
             "type": "string"
@@ -50492,8 +51009,22 @@
           "WorkflowEventReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -50515,6 +51046,13 @@
           "WorkflowWaiveReport": {
             "description": "`canon workflows done|skip|judge|verify`: the event written.",
             "properties": {
+              "conflicts": {
+                "description": "The change's older records in which one actor or session holds two roles a version keeps apart.",
+                "items": {
+                  "$ref": "#/schemas/RoleConflict"
+                },
+                "type": "array"
+              },
               "event": {
                 "$ref": "#/schemas/WorkflowEvent"
               },
@@ -50522,6 +51060,13 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "reopened": {
+                "description": "The steps a `done` reopened, in a change with an event under a version that has `roles` or `separate`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "step": {
                 "anyOf": [
@@ -50598,7 +51143,7 @@
             "effect": "write",
             "on": "collection",
             "operation": "briefs.approve",
-            "summary": "Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
+            "summary": "Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy"
           },
           {
             "effect": "write",
@@ -51542,8 +52087,8 @@
           },
           {
             "code": "BRIEF_APPROVAL_STALE",
-            "fix": "Review the edited brief and have the human run `canon briefs approve` again.",
-            "meaning": "the brief was edited after the human approved it, so it reads as not approved until approved again",
+            "fix": "Read the changed sections in the refusal or `canon briefs get <change>`, then restore their text, or have the human review the brief and run `canon briefs approve` again.",
+            "meaning": "a contract section of the brief, or its kind, changed after the human approved it, so it reads as not approved until approved again; an edit outside the contract (Materials, the title) keeps the approval",
             "refused": true,
             "retryable": false
           },
@@ -51993,8 +52538,8 @@
                 "reason": "SCOPE_KINDS"
               },
               {
-                "fix": "Write `touches` in the brief's frontmatter, a list of `deletion`, `contact`, `hands`, `money` (`[]` for none); the brief changes, so an independent reviewer records the plan review of the new text again.",
-                "meaning": "the role's entry has `untouched` and the brief declares no `touches` in its frontmatter (no key declares nothing, and `touches: []` declares none of the four)",
+                "fix": "Write `touches` in the brief's frontmatter, a list of `deletion`, `contact`, `hands`, `money` (`[]` for none). `touches` is outside the contract, so a plan review stands, but one that read no `touches` does not take the declaration: an independent reviewer records a new plan review. Once the brief has been approved, only a new approval takes it, so a human approves it (`canon briefs approve --approver <name> --note <words>`).",
+                "meaning": "the role's entry has `untouched` and the brief declares no `touches` in its frontmatter (no key declares nothing, and `touches: []` declares none of the four), or its approval or approving plan review read none and `[]` was added since",
                 "reason": "SCOPE_UNDECLARED"
               },
               {
@@ -54244,13 +54789,18 @@
           },
           {
             "code": "WORKFLOW_ROLE_DENIED",
-            "fix": "Read the reason: pass --workflow-role with one of the names the step lists, or have another session and actor with the verifier role run `canon workflows verify`.",
-            "meaning": "`workflows done` or `workflows verify` names no `--workflow-role`, or one outside the step's `role` or `verify.role` list (reason `WORKFLOW_ROLE_MISMATCH`), or a verification comes from the session or actor that recorded the step done (reason `WORKFLOW_SELF_VERIFY`); nothing was written",
+            "fix": "Read the reason: pass --workflow-role with one of the names the step lists, have another session and actor with the verifier role run `canon workflows verify`, or have a writer the version's `roles` and `separate` allow run the command the message shows.",
+            "meaning": "`workflows done` or `workflows verify` names no `--workflow-role`, or one outside the step's `role` or `verify.role` list (reason `WORKFLOW_ROLE_MISMATCH`), or a verification comes from the session or actor that recorded the step done (reason `WORKFLOW_SELF_VERIFY`), or the writer does not fit the version's rule for the role it names (reason `WORKFLOW_WRITER_MISMATCH`) or already holds a role the version keeps apart from it (reason `WORKFLOW_ROLE_SEPARATION`); nothing was written",
             "reasons": [
               {
                 "fix": "Pass --workflow-role with one of the names the step or trigger lists.",
                 "meaning": "`--workflow-role` is missing or outside the step's `role` list (`workflows done`), its `verify.role` list (`workflows verify`), or the trigger's `waive_roles` list (`workflows waive`)",
                 "reason": "WORKFLOW_ROLE_MISMATCH"
+              },
+              {
+                "fix": "Have an actor and a session that hold no other role of the group run the command the message shows.",
+                "meaning": "the writer's actor or session already holds, in a record that settles a step of the change now, another role of a `separate` group that holds the named `--workflow-role`",
+                "reason": "WORKFLOW_ROLE_SEPARATION"
               },
               {
                 "fix": "Have another session and actor with the verifier role run `canon workflows verify`.",
@@ -54266,6 +54816,11 @@
                 "fix": "Have a separate session with the verifier role run `canon workflows verify`.",
                 "meaning": "under `verify.mode: all` with `independent: true`, another role already recorded a passing verification from the same session",
                 "reason": "WORKFLOW_VERIFY_SESSION_COLLISION"
+              },
+              {
+                "fix": "Have a writer the rule allows run the command the message shows, with its own --as, --actor and --session.",
+                "meaning": "the writer's canon role or actor id does not fit the rule the workflow version, or one it extends, has for the named `--workflow-role` under `roles`",
+                "reason": "WORKFLOW_WRITER_MISMATCH"
               }
             ],
             "refused": true,

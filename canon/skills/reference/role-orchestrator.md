@@ -59,7 +59,7 @@ usage: canon artifacts verify
 canon artifacts verify --json
 ```
 ```text
-# Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers
+# Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers
 usage: canon briefs approve [<CHANGE_ID>]* (--approver <NAME> | --delegated) (--note <TEXT> | --delegated) [--relayed-via <NAME>] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID>] [--digest <DIGEST>]* [--session <SESSION_ID>] [--idempotency-key <KEY>]
 ```
 ```bash

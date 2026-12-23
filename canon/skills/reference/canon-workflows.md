@@ -181,7 +181,9 @@ The document:
 | `extends` | string or null | no | The one workflow this one builds on (`<id>@<version>`): its effective steps are the parent's, then this file's entries applied in order. |
 | `id` | string | yes | Kebab-case, at most 60 characters, equal to the directory name. |
 | `labels` | map of string | no | Free key/value pairs (`scope: house`, `role: canon-owner`) canon stores and a scale level selects by; canon gives them no meaning. |
+| `roles` | map of `WriterRule` | no | Who may write each workflow role, by role name: a `done` or `verify` that names the role must fit its rule. With `extends`, the rules of every version of the chain hold together. |
 | `schema` | `WorkflowFormat` | yes | Always `workflow/1`. |
+| `separate` | list of `RoleGroup` | no | Groups of workflow roles: no actor or session may hold two roles of a group in one change. With `extends`, the groups of every version of the chain add up. |
 | `steps` | list of `StepEntry` | yes | The steps in canonical order, never sorted. In a workflow with `extends`, the entries that add, override or remove steps of the parent. |
 | `title` | string | yes | The workflow's name for people. |
 | `version` | string | yes | Semver, equal to the file name without `.yaml`. |
@@ -202,6 +204,8 @@ The document:
 | `output` | string | yes | One of this step's `outputs`. |
 | `step` | string | yes | The receiving step. |
 | `workflow` | string | yes | The receiving workflow version, `<id>@<version>`. |
+
+`RoleGroup`: list of `RoleName` — Two or more workflow roles kept apart in a change.
 
 `RoleName`: string — One workflow role name in a list.
 
@@ -240,6 +244,17 @@ The document:
 | `role` | `RoleNames` | yes | The workflow role (one name or a list) that verifies: the `--workflow-role` of `canon workflows verify` must name it. |
 
 `WorkflowFormat`: `workflow/1` — The `schema` value of a workflow file.
+
+`WriterRule`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `actor` | `WriterValues` or null | no | Regular expressions, each matched against the whole actor id (`--actor`). |
+| `as` | `WriterValues` or null | no | The canon roles (`--as`, `CANON_ROLE`) a writer may declare: `planner`, `implementer`, `reviewer`, `orchestrator`. |
+
+`WriterValue`: string — One value of a writer rule in a list.
+
+`WriterValues`: string or list of `WriterValue` — One value of a writer rule, or a non-empty list of them.
 <!-- canon:generated format-workflow end -->
 
 ## scale/1

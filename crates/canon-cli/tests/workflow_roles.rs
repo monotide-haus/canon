@@ -500,7 +500,7 @@ fn workflow_roles_03_an_override_cannot_rename_a_ruled_role() {
 fn workflow_roles_04_a_step_dropped_and_added_again_keeps_the_parents_rule() {
     let again = |role: &str| {
         format!(
-            "\n  - {{id: ship, title: Ship, requires: [build], {role}evidence: {{required: false, kind: path}}, next: []}}\n  - {{id: build, override: true, next: [ship, accept]}}"
+            "\n  - {{id: ship, title: Ship, skippable: true, requires: [build], {role}evidence: {{required: false, kind: path}}, next: []}}\n  - {{id: build, override: true, next: [ship, accept]}}"
         )
     };
     const DROP: &str = "\n  - {id: ship, remove: true}";

@@ -79,7 +79,7 @@ Check a change's brief (PRD format) and see the next steps; never edits.
 
 | 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
 |---|---|---|---|---|
-| `canon briefs approve` | `<change-id>` (optional) (repeatable) | one of `--approver` or `--delegated`, one of `--note` or `--delegated` | 쓰기: Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers | `canon briefs approve add-search --approver alice --note "approved as written" --json` |
+| `canon briefs approve` | `<change-id>` (optional) (repeatable) | one of `--approver` or `--delegated`, one of `--note` or `--delegated` | 쓰기: Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers | `canon briefs approve add-search --approver alice --note "approved as written" --json` |
 | `canon briefs attribute` | `<id>` | `--actor <ACTOR_ID>` | 쓰기: Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors | `canon briefs attribute add-login --actor planner-1 --session 0f3a9c --json` |
 | `canon briefs check` | `<id>` | none | 읽기: Read the brief against the rules | `canon briefs check add-login --json` |
 | `canon briefs get` | `<id>` | none | 읽기: Show where the change stands and the next one to three steps; never edits | `canon briefs get add-login --json` |

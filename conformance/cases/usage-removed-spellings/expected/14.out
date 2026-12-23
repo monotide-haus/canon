@@ -1,6 +1,6 @@
 Agents: "canon schema --json" describes every operation; "canon skills list" lists the guides and "canon skills get <ID>" shows one.
 
-Record the human's approval of the brief, bound to its text; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy
+Record the human's approval of the brief, bound to its contract sections; refused while `briefs check` has blockers. With --delegated, the approval the owner delegated in the policy
 
 Usage: canon briefs approve [OPTIONS] [CHANGE_ID]...
 
