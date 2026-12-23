@@ -536,7 +536,7 @@ fn masked(value: &Value) -> Value {
     }
 }
 
-/// Every word that holds a time (`2026-12-24T…`), a ULID or a digest, replaced.
+/// Every word that holds a time (`2026-12-24T…`), a ULID, a digest or the made name of a record file, replaced.
 fn masked_text(text: &str) -> String {
     let word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+');
     let volatile = |found: &str| {
@@ -556,7 +556,11 @@ fn masked_text(text: &str) -> String {
         let digest = found
             .split([':', '.', '-'])
             .any(|part| part.len() == 64 && part.bytes().all(|b| b.is_ascii_hexdigit()));
-        time || ulid || digest
+        // `<name>_<8 hex>.json`: `_` ends a word, so the suffix stands alone
+        let record = found
+            .strip_suffix(".json")
+            .is_some_and(|made| made.len() == 8 && made.bytes().all(|b| b.is_ascii_hexdigit()));
+        time || ulid || digest || record
     };
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -1189,20 +1193,18 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     let reviewed = moved.fixture.reviewed.clone();
     let scenario = "auth.sign-in.02";
     let strategy = "01J00000000000000000000000";
-    // a commit of a settle or a retirement names the digest of its preview
-    let digest_of_a_plan = format!("sha256:{}", "0".repeat(64));
+    // a commit of a settle or a retirement names the digest of its preview; on HTTP both travel in the query
+    let of_a_plan = format!("commit=true&planDigest=sha256:{}", "0".repeat(64));
+    let settle_route = format!("findings/settle?{of_a_plan}");
+    let retire_route = format!("workflows/retire?{of_a_plan}");
     let retire = json!({
         "changes": [SECOND], "workflow": "smoke@1.0.0", "successor": "smoke@2.0.0", "rationale": "moved",
-        "commit": true, "planDigest": digest_of_a_plan,
     });
-    let settle = json!({
-        "change": ["gone-page"], "reason": "gone", "commit": true, "planDigest": digest_of_a_plan,
-    });
+    let settle = json!({"change": ["gone-page"], "reason": "gone"});
     let accept = json!({
         "scenarios": [scenario], "reason": "a gap", "tracking": "issue:1", "actor": "lead",
     });
     // complete calls that carry a person's name, signature or approval: the server refuses each before canon runs
-    // calls that carry a person's name, signature or approval: the server refuses each before canon runs
     let answers: Vec<(String, Value)> = vec![
         (
             "briefs/approve".into(),
@@ -1233,11 +1235,11 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
             json!({"approver": "sam", "reason": "again"}),
         ),
         (
-            "findings/settle".into(),
+            settle_route.clone(),
             with(settle.clone(), "approver", json!("sam")),
         ),
         (
-            "workflows/retire".into(),
+            retire_route.clone(),
             with(retire.clone(), "approver", json!("sam")),
         ),
         (
@@ -1264,8 +1266,8 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
         ),
         ("briefs/approve".into(), json!({"changes": [SECOND]})),
         ("policy/approve".into(), json!({})),
-        ("findings/settle".into(), settle),
-        ("workflows/retire".into(), retire),
+        (settle_route, settle),
+        (retire_route, retire),
         ("divergences/accept".into(), accept),
         (format!("strategies/{strategy}/promote"), json!({})),
     ];
