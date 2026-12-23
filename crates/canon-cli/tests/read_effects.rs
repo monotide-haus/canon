@@ -39,6 +39,8 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
     // Scratch directories in the system temp dir, removed on exit: nothing under the repo.
     ("selftest", &[]),
     ("report check", &[]),
+    // The shown digest goes in the git directory: nothing in the work tree.
+    ("briefs get", &[]),
 ];
 
 /// Invocations beyond each leaf's schema example that reach a different read

@@ -92,7 +92,7 @@ pub const META: &[CommandMeta] = &[
     row("artifacts prune", Destructive, &[O]),
     row("artifacts verify", Read, &[O]),
     row("briefs approve", Write, &[P, O]).note("--delegated approves under the policy's delegation: it writes only the brief, never the policy approval; a refused call writes nothing"),
-    row("briefs get", Read, &[P, R]),
+    row("briefs get", Read, &[P, R]).note("`--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing in the work tree changes, and a refused call writes nothing"),
     row("briefs check", Read, &[P, R]),
     row("briefs attribute", Write, &[P]).note("appends an author record only when the brief's approval digest differs from the last record's; a refused call writes nothing"),
     row("changes create", Write, &[P]),

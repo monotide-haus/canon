@@ -164,7 +164,7 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    Claude Code는 `AskUserQuestion`, 없으면 대화)로 그 언어로 묻습니다. 명시적인 승인만
    승인으로 세고, 질문이나 조건이 붙은 답은 수정 요청입니다. 사람이 승인하면 에이전트가
    `canon briefs approve add-login --approver <human> --note "<their words>" --relayed-via <질문 도구>
-   --relay-ref <출처> --digest add-login=<보여 준 다이제스트>`로 답을 기록하며, 이 명령이 brief의 계약 섹션(작업을 정하는 섹션)에 묶이고
+   --relay-ref <출처>`로 답을 기록합니다. 방금 보여 준 본문이 그대로 쓰이므로 다이제스트를 옮겨 적지 않습니다. 이 명령이 brief의 계약 섹션(작업을 정하는 섹션)에 묶이고
    대리 표시가 붙은 `Approved:` 줄과 정책 승인을 함께 씁니다. `canon.yaml`의
    `approval: { relay: deny }`는 이를 거부하고, 사람이 명령을 직접 칩니다. 승인한 뒤 brief를 고쳐도 승인은 유지되고, canon은 고친 섹션을 경고로 알립니다.
    사람이 직접 승인한 brief의 사용자 흐름, 범위 밖, 종류를 고쳤을 때만 다시 묻습니다. 각 시나리오는 자신이 증명하는 단계를 가리키고

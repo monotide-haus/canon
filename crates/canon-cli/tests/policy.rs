@@ -206,7 +206,9 @@ fn gate_check_and_status_advise_until_the_current_policy_is_approved() {
         if let Some(code) = expect {
             assert_eq!(policy_codes, [code], "status --json: {doc}");
             for warning in doc["data"]["warnings"].as_array().unwrap() {
+                // The text answer shows the digests short.
                 let line = format!("warning: {}", warning.as_str().unwrap());
+                let line = canon_cli::short::text(&line).into_owned();
                 assert!(
                     stdout(&status).lines().any(|l| l == line),
                     "--json carries the same warning as the text: {}",
@@ -253,10 +255,10 @@ fn gate_check_and_status_advise_until_the_current_policy_is_approved() {
     let gate = stdout(&run_canon(&["gate", "check"], repo));
     let changed = gate
         .lines()
-        .find(|line| line.contains(&current_digest))
+        .find(|line| line.contains(canon_cli::short::of_hash(&current_digest)))
         .expect("the changed-policy violation names the current digest");
     assert!(
-        changed.contains(&approved_digest),
+        changed.contains(canon_cli::short::of_hash(&approved_digest)),
         "and the approved one: {changed}"
     );
     assert_ne!(approved_digest, current_digest);

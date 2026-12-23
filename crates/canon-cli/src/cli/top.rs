@@ -207,7 +207,7 @@ pub struct SearchArgs {
 
 #[derive(Debug, Args)]
 pub struct TraceArgs {
-    /// A review id (26 characters), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)
+    /// A review id (26 characters, or 8 or more digits of its short number), a commit sha (7 to 40 hex digits, the first characters are enough) or a finding key (`<change>_<round>_<seq>`, as `canon query --kind finding` shows it)
     #[arg(value_name = "TRACE_ID")]
     pub trace: String,
     #[command(flatten)]

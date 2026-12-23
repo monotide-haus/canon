@@ -197,10 +197,8 @@ fn subject_lifecycle_48_brief_show_body_prints_the_bytes_and_the_digest_an_appro
         ),
         "the brief's bytes, then the digest line"
     );
-    assert!(
-        digest.starts_with("sha256:") && digest.len() == "sha256:".len() + 64,
-        "{digest}"
-    );
+    // The text answer shows its short number (0.62.3); `--json` holds the whole digest.
+    assert_eq!(digest.len(), 8, "{digest}");
     assert_eq!(
         std::fs::read(brief_path(r, "a")).unwrap(),
         before,
@@ -209,7 +207,11 @@ fn subject_lifecycle_48_brief_show_body_prints_the_bytes_and_the_digest_an_appro
 
     let doc = json(&ok(r, &["briefs", "get", "a", "--body", "--json"]));
     assert_eq!(doc["data"]["body"].as_str().unwrap().as_bytes(), &*before);
-    assert_eq!(doc["data"]["digest"], digest.as_str());
+    let whole = doc["data"]["digest"].as_str().unwrap().to_string();
+    assert!(
+        whole.starts_with(&format!("sha256:{digest}")) && whole.len() == "sha256:".len() + 64,
+        "{whole}"
+    );
     assert_eq!(doc["data"]["change"], "a");
 
     ok(
@@ -225,17 +227,14 @@ fn subject_lifecycle_48_brief_show_body_prints_the_bytes_and_the_digest_an_appro
         ],
     );
     assert!(
-        approved_line(r, "a").ends_with(&format!("(brief {digest})")),
+        approved_line(r, "a").ends_with(&format!("(brief {whole})")),
         "the approval records the shown digest: {}",
         approved_line(r, "a")
     );
     // A brief whose file has no final newline gets one before the digest line.
     std::fs::write(brief_path(r, "b"), brief().trim_end()).unwrap();
     let plain = String::from_utf8(ok(r, &["briefs", "get", "b", "--body"]).stdout).unwrap();
-    assert!(
-        plain.contains("Social sign-in.\ndigest: sha256:"),
-        "{plain}"
-    );
+    assert!(plain.contains("Social sign-in.\ndigest: "), "{plain}");
     let shown = plain
         .lines()
         .last()
@@ -256,7 +255,7 @@ fn subject_lifecycle_48_brief_show_body_prints_the_bytes_and_the_digest_an_appro
         ],
     );
     assert!(
-        approved_line(r, "b").ends_with(&format!("(brief {shown})")),
+        approved_line(r, "b").contains(&format!("(brief sha256:{shown}")),
         "{}",
         approved_line(r, "b")
     );
@@ -439,7 +438,8 @@ fn subject_lifecycle_53_a_relayed_approval_with_a_wrong_or_missing_digest_writes
     let missing = call(&["b"], &[&a]);
     assert_eq!(missing.status.code(), Some(2), "{}", text(&missing));
     assert_eq!(code(&missing), "INPUT_INVALID");
-    let none = call(&["a"], &[]);
+    // `b` was never shown: with no digest of it there is none to take (0.62.3).
+    let none = call(&["b"], &[]);
     assert_eq!(
         (none.status.code(), code(&none).as_str()),
         (Some(2), "INPUT_INVALID")
@@ -651,7 +651,7 @@ fn subject_lifecycle_55_an_agent_role_without_the_relay_option_is_human_only_and
                 assert!(
                     hint.contains("canon briefs get")
                         && hint.contains("--body")
-                        && hint.contains("--digest a="),
+                        && !hint.contains("--digest"),
                     "{hint}"
                 );
             }

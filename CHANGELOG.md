@@ -4,7 +4,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.62.3 (2026-12-24)
 
-canon uses less memory and fewer processes, and a pull request is asked for a workflow once.
+canon uses less memory and fewer processes, its text shows short numbers, and a pull request is asked for a workflow once.
 
 - `canon gate check` holds each archived record once (`canon-0-62-2-fewer-reads`, #374), and a write of many items reads the records once (`canon-0-62-2-batch-one-process`, #374).
 - `canon gate check --diff` asks for a required workflow once per pull request, and only of a change that can take it (`canon-0-62-2-workflow-demands`, #381, #347, #334, #326).
@@ -18,6 +18,9 @@ canon uses less memory and fewer processes, and a pull request is asked for a wo
 - A pull request with no change of its own that passed only on changes a merge brought in now fails.
 - A command that writes a record (`findings create`, `evidence add`, `reviews`) asks git for less: whether the code differs from the last commit is read from the files that are code. A write of many items reads the last commit once and asks only what may have changed for each further item (`canon-0-62-2-batch-one-process`, #374). The code trees and `worktreeDirty` are the same as before. A batch of 21 findings takes 6.1 to 6.4 seconds in canon's own repository, down from 40 to 42 with the last commit read for each item, and 3.0 to 4.9 seconds in another large one, down from 13.9 to 15.
 - A brief that names code is stopped where it is reviewed: `canon reviews brief --verdict approve` refuses a draft with a `prose.code-citation` finding or a waiver of that rule, and `--verdict revise` records as before. `canon briefs approve`, by a person, relayed or delegated, passes over both with the warning `BRIEF_CITATION_REVIEWED` when the newest plan review by someone who wrote no version of the brief approves its contract as it is now, so a brief reviewed before this version needs no edit and no second review (`canon-0-62-3-reviewed-briefs`). Without such a review both block as before.
+- `canon briefs approve --relayed-via` and `canon reviews brief` no longer need `--digest` (`canon-0-62-2-machine-digests`). `canon briefs get <change> --body` notes which text it showed to which session, and the next call takes it: the same text is recorded as before, a changed one is refused. A review takes only the text its own session was shown. A relayed approval from a session that was shown none takes the text of the work tree when it was shown only one. `--digest` stays for a text shown on another host, and takes a digest by its first eight or more hex digits where the text it begins was shown here or is committed, and begins no other such text. Both answers name the brief's title beside the digest.
+- The notes are kept in the git directory of the work tree and are never tracked. Outside git, or where they cannot be written, canon asks for the digest as before.
+- Text answers show short values (`canon-0-62-3-short-numbers`): a commit or digest as its first 8 hex digits without `sha256:`, a review, run, event or strategy id as the first 8 hex of the SHA-256 of the id. Every command that names one of these takes 8 or more of those digits and records the long value; a number that names several is refused with the candidates. A short `--digest` counts only for a text shown here or committed, so outside git the `digest:` line of `canon briefs get --body` holds the whole digest. Records and `--json` keep the long values, and a plan digest, a command for git and a value pasted into a file stay whole.
 
 ### Fixed
 

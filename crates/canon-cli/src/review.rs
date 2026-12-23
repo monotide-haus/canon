@@ -574,7 +574,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         if let Some((workflow, step)) = &tag {
             review = review.with_workflow_tag(workflow, step);
         }
-        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), &digest.as_str()[..12]);
+        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), digest.as_str());
         review.pins = Some(ReviewPins {
             scenario_digest: digest,
             scenario_digest_scope: PinnedSpec::Brief,
@@ -614,7 +614,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
                 PinnedSpec::File => "source digest",
                 PinnedSpec::Brief => "brief digest",
             },
-            &pins.scenario_digest.as_str()[..12],
+            pins.scenario_digest.as_str(),
             pins.checks.as_ref().map_or(0, Vec::len)
         );
         review.pins = Some(pins);
@@ -855,8 +855,8 @@ pub struct PlanArgs {
     pub actor_id: String,
     pub round: u32,
     pub verdict: canon_model::PlanVerdict,
-    /// `--digest`, as given: `<change>=sha256:<hex>`.
-    pub digest: String,
+    /// `--digest`, as given: `<change>=sha256:<hex>`; absent, the noted text stands (0.62.3).
+    pub digest: Option<String>,
     /// `--escalation` (0.61): the human's decision an over-cap round rests on, stored only when it lifts the round.
     pub escalation: Option<String>,
     pub session_id: Option<SessionId>,
@@ -883,16 +883,22 @@ pub struct ReviewBriefReport {
     pub verdict: &'static str,
     /// The brief digest the review binds (`sha256:<hex>`).
     pub digest: String,
+    /// The brief's title (its `# ` heading), named beside that digest (0.62.3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
-impl crate::reports::Report for ReviewBriefReport {}
+impl crate::reports::Report for ReviewBriefReport {
+    /// 1.1: `title` (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// The digest `--digest` names for `change`: `<change>=sha256:<digest>`, the change the operand's. Whether the digest is the brief's now is the next check's
 /// (`RELAY_DIGEST_STALE`), as for a relayed approval.
 pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, CliError> {
     let digest = given
         .split_once('=')
-        .filter(|(named, digest)| *named == change.as_str() && digest.starts_with("sha256:"))
+        .filter(|(named, digest)| *named == change.as_str() && crate::short::is_digest(digest))
         .map(|(_, digest)| digest.to_string());
     digest.ok_or_else(|| {
         crate::cli_error::refused(
@@ -903,6 +909,27 @@ pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, C
         .field("/digest")
         .hint(atip::Hint::text(
             "copy the `digest:` line `canon briefs get <change> --body` printed, after `<change>=`",
+        ))
+    })
+}
+
+/// The digest a plan review that names none binds (0.62.3): the text `briefs get --body` showed the reviewing session.
+/// What another session was shown is not the reviewer's reading, so without one the call asks for `--digest`, as it
+/// always did.
+fn noted_digest(
+    repo: &Path,
+    change: &ChangeId,
+    session: Option<&SessionId>,
+) -> Result<String, CliError> {
+    crate::shown::own_brief(repo, change.as_str(), session.map(SessionId::as_str)).ok_or_else(|| {
+        crate::cli_error::refused(
+            "INPUT_INVALID",
+            "digest is required: canon noted no text of this brief as shown to the reviewing session",
+        )
+        .reason("MISSING_ARGUMENT")
+        .field("/digest")
+        .hint(atip::Hint::text(
+            "run `canon briefs get <change> --body` in the reviewing session and read it (with CANON_SESSION=<its session> when you pass --session), or pass --digest <change>=<the digest it printed>",
         ))
     })
 }
@@ -919,8 +946,12 @@ pub(crate) fn check_escalation(escalation: Option<&str>) -> Result<(), CliError>
 /// A repeat of the latest plan review by this reviewer is `unchanged`. Returns the process exit code.
 pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     const COMMAND: &str = "canon reviews brief";
-    let digest = match plan_digest_of(&args.change, &args.digest) {
-        Ok(digest) => digest,
+    let given = args.digest.as_deref();
+    let given = match given
+        .map(|given| plan_digest_of(&args.change, given))
+        .transpose()
+    {
+        Ok(given) => given,
         Err(error) => return error.emit(COMMAND, args.json),
     };
     // The session is the reviewer's own (0.57): `--session`, else `CANON_SESSION`, else the harness's, so a delegated approval can compare it
@@ -933,6 +964,10 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Err(error) => return error.emit(COMMAND, args.json),
     };
     let repo = resolve_repo_root(repo);
+    let digest = match given.map_or_else(|| noted_digest(&repo, &args.change, Some(&session)), Ok) {
+        Ok(digest) => digest,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     // The review round cap (0.61): read before any state, and refused when it cannot be read. An escalation the cap does
     // not call for is refused here, from the policy and the arguments alone, so a repeat never hides it.
     let cap = match crate::round_cap::read_cap(&repo).and_then(|cap| {
@@ -974,9 +1009,13 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(bound) => bound,
         Err(error) => return error.emit(COMMAND, args.json),
     };
-    if !digest.eq_ignore_ascii_case(&now) {
+    let named = match crate::shown::named(&repo, args.change.as_str(), &path, &digest, &now) {
+        Ok(named) => named,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
+    if !named.eq_ignore_ascii_case(&now) {
         return crate::cli_error::refused("RELAY_DIGEST_STALE", format!("{} is {now} now, but the reviewer read {digest}; a plan review binds to the brief as it was read, so nothing was recorded", checked.brief))
-            .field("/digest").hint(atip::Hint::text(format!("run `canon briefs get {0} --body` again, read the brief as it is, and record the review with the digest it prints", args.change.as_str())))
+            .field("/digest").hint(atip::Hint::text(format!("run `canon briefs get {0} --body` again, read the brief as it is, and record the review again", args.change.as_str())))
             .emit(COMMAND, args.json);
     }
     // What is stored, reported and compared later is the digest as the brief hashes now, never the caller's spelling of it.
@@ -1089,6 +1128,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         None,
     );
     let scope = crate::next::Scope::Change(checked.change.as_str().to_string());
+    let title = crate::brief_approve::brief_title(&text);
     let report = |entry: ReviewEntry, review_id: Option<String>| ReviewBriefReport {
         report: ReviewReport {
             outcome: "signed",
@@ -1099,6 +1139,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         round: args.round,
         verdict: args.verdict.as_str(),
         digest: digest.clone(),
+        title: title.clone(),
     };
     // An approving review lets the approval of its text by the names in it (0.62.3), so a new one is recorded over none.
     // One already recorded stands: a repeat of it writes nothing and is not refused.
@@ -1191,14 +1232,15 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let review_id = review.review_id.map(|id| id.to_string());
     crate::say!(
         args.json,
-        "{COMMAND}: wrote {} ({}) — {}; plan review round {} {} of {} at {digest}; review id {}",
+        "{COMMAND}: wrote {} ({}) — {}; plan review round {} {} of {} at {digest}; review id {}{}",
         receipt.location,
         if receipt.deduped { "deduped" } else { "new" },
         crate::write_mode::DIRECT,
         args.round,
         args.verdict.as_str(),
         checked.change.as_str(),
-        review_id.as_deref().unwrap_or_default()
+        review_id.as_deref().unwrap_or_default(),
+        crate::brief_approve::titled(title.as_deref())
     );
     let entry = ReviewEntry {
         location: Some(receipt.location),
