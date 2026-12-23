@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "01a2a1d8-abe9-7043-b4e9-779fc6ecd222"
+  },
+  "at": "2026-12-23T07:48:44.716195998Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa",
+  "digest": "sha256:b0339276dfc5d91a3a1196f7347f45b9305a4efeb7e5ea71cd5f256e2a1baffd",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAGXZ4KB7SAC3BDWF4YGETPN",
+  "reviewed_sha": "2d14a2b516a37ef078c36d1e81daacfcf60a99dd",
+  "reviewer": "brief-reviewer-1",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2, assumption 4 against Acceptance: the clear button of Find a row shows and hides in one frame inside the part, and the brief leaves that to the design system, while the acceptance asks that no recording of any step shows such a change, F2 typed search included. Say that this is excepted until the release that fixes it, or that the change waits for it. Code: rhei-ui 8.3.0 src/components/Inputs.tsx:421",
+  "worktree_dirty": false
+}

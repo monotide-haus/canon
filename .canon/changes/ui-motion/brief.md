@@ -57,7 +57,7 @@ Step 3 (failure): When the snapshot cannot be read, or there is none, the loadin
 
 ### F2 Long tables
 
-Step 1: A page turn fades the old rows out and the new rows in at the same place. A last page with fewer rows glides the table's height, and the page controls with it.
+Step 1: A page turn fades the old rows out and the new rows in at the same place. A last page with fewer rows glides the table's height, and the page controls with it. A table scrolled sideways stays where it was scrolled.
 
 Step 2: While the reader types in "Find a row", the rows change the same way, and only when the rows found differ. The columns take their new widths inside that fade. The field keeps the focus and every typed letter.
 
@@ -117,7 +117,7 @@ Step 3 (failure): When the browser refuses the clipboard, the button stays as it
 1. Assumption: the light and dark switch stays a change in one frame. Nothing appears or leaves there, and fading every colour of a long page costs frames.
 2. Assumption: a column's explanation and "Raw brief" already open and close with the design system's own motion. They are only checked.
 3. Assumption: a text that is counted anew, such as the number of selected briefs, changes in place as text. The line that says what Approve still needs comes and goes, so it fades.
-4. Assumption: what a design system part does by itself, such as the button that clears a search field, is changed there. It is reported, and the dashboard carries no copy of the part.
+4. Assumption: what a design system part does by itself, such as the button that clears a search field, is changed there. It is reported, the dashboard carries no copy of the part, and the acceptance above does not count it until a release has it.
 5. Assumption: what the keyboard's focus brings into view, such as a folded table's column heads or a link that skips to the content, is shown at once. A focus that fades in cannot be followed.
 
 ## Out of scope

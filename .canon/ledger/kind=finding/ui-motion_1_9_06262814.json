@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "brief-reviewer-1",
+    "role": "reviewer",
+    "session_id": "01a2a1d8-abe9-7043-b4e9-779fc6ecd222"
+  },
+  "at": "2026-12-23T07:48:29.014812322Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "ui-motion",
+  "code_tree": "f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa",
+  "digest": "sha256:a0188e05bd32450aad192065dc8697737b5a2be0f8b942d82caafc497e132abf",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "f31d2ffc7c67988eeb0cb540403fc9f1d6f2d3aa",
+  "resolution_sha": "2d14a2b516a37ef078c36d1e81daacfcf60a99dd",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAGXPAHVK4W6EKCFMS6D2T92",
+  "reviewed_sha": "aa23eefd0c157d8506a3c98e6227f293e2a25bcd",
+  "reviewer": "brief-reviewer-1",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2, Step detail and Acceptance: no line checks the bold promise that what leaves takes no press or focus and is not read; F1 Step 2 (panels met once) and F3 Step 4 (the message leaves with its words) have no check either. Focus moves today only when the active element is gone or disabled, which a leaving copy is not. Code: packages/dashboard/src/briefs-page.tsx:74-80",
+  "worktree_dirty": false
+}
