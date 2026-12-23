@@ -198,3 +198,14 @@ Feature: server store
     Given settings that name the address of the code host
     When that host sends the server on to another host
     Then the credential goes to the first host only
+
+  # canon: {"schema":1,"at":"2026-12-23T18:44:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-server.F6
+  @server.store.20
+  Scenario: An import brings the scale and the schemas the workflows name
+    Given a repository whose scale file and evidence schema lie outside the workflow folder and outside .canon
+    When it is imported
+    Then the server has both files with the same bytes
+    And a change of it is judged on the server

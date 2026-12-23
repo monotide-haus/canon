@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "oxlint --deny-warnings packages/cli packages/dashboard packages/website/src/content.config.ts packages/website/src/components/scheme-class.js scripts/design-lint.mjs packages/website/test packages/website/astro.config.mjs",
-    "fmt:check": "oxfmt --check packages/cli/src packages/cli/test packages/cli/scripts packages/cli/bin.js packages/dashboard/src packages/dashboard/test packages/dashboard/scripts packages/dashboard/vite.config.ts packages/website/src/content.config.ts packages/website/src/components/scheme-class.js scripts/design-lint.mjs packages/website/test packages/website/astro.config.mjs",
-    "fmt": "oxfmt packages/cli/src packages/cli/test packages/cli/scripts packages/cli/bin.js packages/dashboard/src packages/dashboard/test packages/dashboard/scripts packages/dashboard/vite.config.ts packages/website/src/content.config.ts packages/website/src/components/scheme-class.js scripts/design-lint.mjs packages/website/test packages/website/astro.config.mjs"
+    "lint": "oxlint --deny-warnings packages/cli packages/dashboard packages/website/src/content.config.ts packages/website/src/components/scheme-class.js packages/website/src/components/docs-motion.js packages/website/src/components/press-through.js scripts/design-lint.mjs packages/website/test packages/website/astro.config.mjs",
+    "fmt:check": "oxfmt --check packages/cli/src packages/cli/test packages/cli/scripts packages/cli/bin.js packages/dashboard/src packages/dashboard/test packages/dashboard/scripts packages/dashboard/vite.config.ts packages/website/src/content.config.ts packages/website/src/components/scheme-class.js packages/website/src/components/docs-motion.js packages/website/src/components/press-through.js scripts/design-lint.mjs packages/website/test packages/website/astro.config.mjs",
+    "fmt": "oxfmt packages/cli/src packages/cli/test packages/cli/scripts packages/cli/bin.js packages/dashboard/src packages/dashboard/test packages/dashboard/scripts packages/dashboard/vite.config.ts packages/website/src/content.config.ts packages/website/src/components/scheme-class.js packages/website/src/components/docs-motion.js packages/website/src/components/press-through.js scripts/design-lint.mjs packages/website/test packages/website/astro.config.mjs"
   },
   "devDependencies": {
     "oxfmt": "^0.83.0",

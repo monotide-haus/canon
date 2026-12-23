@@ -128,7 +128,7 @@ pub struct GateViolation<'a> {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -543,6 +543,7 @@ pub fn run_check(
     if let Err(refusal) = crate::change_read::name_commit(rev) {
         return refusal.emit("canon gate check", json);
     }
+    let _one_answer = crate::one_answer::hold();
     crate::legacy::announce(&repo);
     let asked_for = match pull_request {
         None => None,
@@ -962,6 +963,21 @@ pub fn run_check(
             crate::say_raw!(json, "\nadvisory: {}\n", message);
             advisories.push(advisory("unjudged_workflows", message, named));
         }
+    }
+    // An approved brief edited since (0.62.2): the approval holds, and the check says what changed. A pull request hears it
+    // of its own changes only.
+    let mut carried = crate::brief::carried_in(&repo, &gate_context);
+    carried.retain(|carried| ours(&carried.note.subject));
+    if !carried.is_empty() {
+        crate::brief::say_carried("canon gate check", &carried);
+        advisories.push(advisory(
+            "approval_carried",
+            format!(
+                "{} approved brief(s) edited since their approval — not failing the gate",
+                carried.len()
+            ),
+            carried.into_iter().map(|carried| carried.line).collect(),
+        ));
     }
     let overrides = if scope.is_none() {
         crate::brief::override_lines(&gate_context)

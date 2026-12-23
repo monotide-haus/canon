@@ -7,7 +7,7 @@
 //! [`Operations::call`] is the one way an operation runs, for `/repos/` and for the web pages: it decides who may make the
 //! call, takes the repository's lock and runs the `canon` binary in its folder with an emptied environment.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt;
 use std::io::{Read, Write as _};
@@ -1152,17 +1152,30 @@ impl Operations {
         )
     }
 
-    /// Runs `canon <operation words> --repo . --input -` in the folder.
+    /// Runs `canon <operation words> <options> --repo . --input -` in the folder.
     fn spawn(&self, folder: &Folder<'_>, call: &Invocation<'_>) -> Ran {
         let broken = |what: &str, problem: &dyn fmt::Display| {
             log_problem(what, problem);
             error("INTERNAL", "canon could not run; nothing was written")
         };
-        let document = serde_json::to_vec(&call.input)
+        // canon takes a control argument as an option alone and refuses it in a document
+        let mut controls = Map::new();
+        let mut document = BTreeMap::new();
+        for (name, value) in &call.input {
+            if atip::step::is_control(name) {
+                controls.insert(name.clone(), value.clone());
+            } else {
+                document.insert(name, value);
+            }
+        }
+        let document = serde_json::to_vec(&document)
             .map_err(|problem| broken("the input does not serialize", &problem))?;
+        // the words and the options, each value in one `--name=value`, without the `--json` that ends them
+        let mut words = atip::Step::new(call.operation, controls).to_argv();
+        words.pop();
         let mut command = canon_command(&self.canon, &self.environment);
         command
-            .args(call.operation.split('.'))
+            .args(words)
             .args(["--repo", ".", "--input", "-"])
             .current_dir(folder.path)
             .env("CANON_CODE_COMMIT", folder.commit)

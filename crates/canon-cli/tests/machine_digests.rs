@@ -3,6 +3,9 @@
 //! what it showed, and `briefs approve --relayed-via` and `reviews brief` take it when they name no digest. The tests read
 //! machine fields only, never the wording of a message or a hint.
 //!
+//! The short numbers of `canon-0-62-3-short-numbers` (`subject.short-number.01-10`, a happy and a failure case per flow
+//! step) are tested here too: a text answer shows eight digits, a command takes them back, and `--json` keeps the long value.
+//!
 //! Tests are named by scenario id (`subject_machine_digest_01_…` proves `subject.machine-digest.01`).
 
 #[path = "support/hermetic.rs"]
@@ -11,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
+use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
 fn git(repo: &Path, args: &[&str]) -> String {
@@ -431,4 +435,266 @@ fn subject_machine_digest_08_a_prefix_that_is_not_the_read_brief_is_refused() {
     );
     assert!(!approved(r, "a"));
     assert_eq!(reviews(r), 0);
+}
+
+/// The text answer of `canon <args>` in `session`, which succeeds.
+fn said(repo: &Path, session: &str, args: &[&str]) -> String {
+    let out = canon(repo, Some(session), args);
+    assert!(out.status.success(), "{}", text(&out));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// The short number of the id `id`: the first eight hex digits of its SHA-256.
+fn short(id: &str) -> String {
+    format!("{:x}", Sha256::digest(id))[..8].to_string()
+}
+
+/// A plan review of `a` by a reviewer that read it: its long id.
+fn reviewed(repo: &Path) -> String {
+    show(repo, Some("rev"), "a");
+    done(&review(repo, "rev", "a", None))["reviewId"]
+        .as_str()
+        .expect("a review id")
+        .to_string()
+}
+
+/// `findings create` of a note on the review `of`.
+fn finding(repo: &Path, of: &str) -> Output {
+    canon(
+        repo,
+        Some("rev"),
+        &[
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "note",
+            "--actor",
+            "reviewer-1",
+            "--summary",
+            "a note",
+            "--review",
+            of,
+            "--json",
+        ],
+    )
+}
+
+/// Every record file under `.canon` of a finding, as one text.
+fn findings_on_disk(repo: &Path) -> String {
+    let mut all = String::new();
+    let mut dirs = vec![repo.join(".canon")];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.to_string_lossy().contains("kind=finding") {
+                all.push_str(&std::fs::read_to_string(path).unwrap());
+            }
+        }
+    }
+    all
+}
+
+/// The arguments of a plan review of `a`, for a text answer.
+const REVIEW_A: &[&str] = &[
+    "reviews",
+    "brief",
+    "a",
+    "--actor",
+    "reviewer-1",
+    "--round",
+    "1",
+    "--verdict",
+    "approve",
+];
+
+/// Two ids whose SHA-256 both begin 74626748 and differ at the ninth digit.
+const TWINS: [&str; 2] = ["01YWY9WHKZ9WVWXRX99TF6QPXP", "01Q39K1VK454DYPPH6V5YRWG60"];
+
+/// The `digest:` line of `briefs get a --body` in `session`, and the whole answer.
+fn body(repo: &Path, session: &str) -> (String, String) {
+    let body = said(repo, session, &["briefs", "get", "a", "--body"]);
+    let digest = body
+        .lines()
+        .last()
+        .and_then(|line| line.strip_prefix("digest: "))
+        .expect("the digest line")
+        .to_string();
+    (digest, body)
+}
+
+/// subject.short-number.01 (F1): the `digest:` line of `briefs get --body` is eight hex digits and goes back in as it
+/// stands, and the whole digest is recorded.
+#[test]
+fn subject_short_number_01_a_digest_is_shown_in_eight_digits_and_taken_back() {
+    let dir = repo();
+    let r = dir.path();
+    let (digest, _) = body(r, "s1");
+    assert_eq!(digest.len(), 8, "{digest}");
+    let whole = recorded(&approve(r, Some("s9"), "a", Some(&digest)));
+    assert!(
+        whole.starts_with(&format!("sha256:{digest}")) && whole.len() == "sha256:".len() + 64,
+        "{whole}"
+    );
+}
+
+/// subject.short-number.02 (F1, failure): a file's text is shown as it stands, with the whole digest of its `Approved:`
+/// line; and where no note can be kept, the digest line is whole too, since eight digits would find nothing.
+#[test]
+fn subject_short_number_02_a_files_text_is_shown_as_it_stands() {
+    let dir = repo();
+    let r = dir.path();
+    let shown = show(r, Some("s1"), "a");
+    done(&approve(r, Some("s1"), "a", None));
+    let (digest, body) = body(r, "s1");
+    assert_eq!(digest.len(), 8, "{digest}");
+    assert!(body.contains(&format!("(brief {shown})")), "{body}");
+
+    let dir = repo();
+    let r = dir.path();
+    std::fs::write(r.join(".git/canon"), "a file where the notes would go").unwrap();
+    let (digest, _) = self::body(r, "s1");
+    assert_eq!(digest.len(), "sha256:".len() + 64, "{digest}");
+    done(&approve(r, Some("s9"), "a", Some(&digest)));
+}
+
+/// subject.short-number.03 (F2): a text answer shows a review id as its short number.
+#[test]
+fn subject_short_number_03_a_record_id_is_shown_as_its_short_number() {
+    let dir = repo();
+    let r = dir.path();
+    show(r, Some("rev"), "a");
+    let answer = said(r, "rev", REVIEW_A);
+    let long = done(&review(r, "rev", "a", None))["reviewId"]
+        .as_str()
+        .expect("a review id")
+        .to_string();
+    assert!(answer.contains(&short(&long)), "{answer}");
+    assert!(!answer.contains(&long), "{answer}");
+}
+
+/// subject.short-number.04 (F2, failure): the change's slug, a name, is shown whole. That a session id is shown whole
+/// is the unit test of `short`.
+#[test]
+fn subject_short_number_04_a_name_is_shown_whole() {
+    let dir = repo();
+    let r = dir.path();
+    show(r, Some("rev"), "a");
+    let answer = said(r, "rev", REVIEW_A);
+    assert!(answer.contains(".canon/changes/a/brief.md"), "{answer}");
+}
+
+/// subject.short-number.05 (F3): a command given the short number records the long id, the long id still works, and a
+/// plan digest, which there is nothing to find in, is shown whole.
+#[test]
+fn subject_short_number_05_a_short_number_is_taken_and_the_long_id_recorded() {
+    let dir = repo();
+    let r = dir.path();
+    let long = reviewed(r);
+    done(&finding(r, &short(&long)));
+    let written = findings_on_disk(r);
+    assert!(written.contains(&long), "{written}");
+    assert!(
+        !written.contains(&format!("\"{}\"", short(&long))),
+        "{written}"
+    );
+
+    let dir = repo();
+    let r = dir.path();
+    let long = reviewed(r);
+    done(&finding(r, &long));
+
+    // A blob no record binds: there is something to preview.
+    let store = r.join(".canon/artifacts/sha256");
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::write(store.join(format!("{:x}", Sha256::digest(b"one"))), b"one").unwrap();
+    let preview = said(r, "s1", &["artifacts", "prune"]);
+    let plan = preview
+        .split("planDigest sha256:")
+        .nth(1)
+        .and_then(|rest| rest.split(';').next())
+        .expect("a plan digest");
+    assert_eq!(plan.len(), 64, "{preview}");
+}
+
+/// subject.short-number.06 (F3, failure): a number that names nothing is refused and nothing is written.
+#[test]
+fn subject_short_number_06_a_number_that_names_nothing_is_refused() {
+    let dir = repo();
+    let r = dir.path();
+    reviewed(r);
+    refused(&finding(r, "00000000"), "INPUT_INVALID", Some("/review"));
+    assert_eq!(findings_on_disk(r), "");
+}
+
+/// subject.short-number.07 (F4): the longer number of one of two records that begin alike names it.
+#[test]
+fn subject_short_number_07_a_longer_number_names_one_of_two() {
+    let dir = repo();
+    let r = dir.path();
+    std::fs::write(r.join(".canon/twins"), TWINS.join("\n")).unwrap();
+    let nine = format!("{:x}", Sha256::digest(TWINS[0]))[..9].to_string();
+    let out = finding(r, &nine);
+    // It is no review: the command's own answer names the one id it found.
+    refused(&out, "FINDING_REVIEW_NOT_FOUND", Some("/review"));
+    let message = json(&out)["error"]["message"].to_string();
+    assert!(message.contains(TWINS[0]), "{message}");
+}
+
+/// subject.short-number.08 (F4, failure): a number two records share lists both, longer until they differ, and nothing
+/// is written.
+#[test]
+fn subject_short_number_08_a_number_that_names_two_records_chooses_neither() {
+    let dir = repo();
+    let r = dir.path();
+    std::fs::write(r.join(".canon/twins"), TWINS.join("\n")).unwrap();
+    let out = finding(r, "74626748");
+    refused(&out, "INPUT_INVALID", Some("/review"));
+    let listed = json(&out)["error"]["expected"].to_string();
+    assert!(
+        listed.contains("746267489") && listed.contains("746267485"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(findings_on_disk(r), "");
+}
+
+/// subject.short-number.09 (F5): `--json` and the record keep the long values.
+#[test]
+fn subject_short_number_09_json_and_records_keep_the_long_values() {
+    let dir = repo();
+    let r = dir.path();
+    let digest = show(r, Some("rev"), "a");
+    assert_eq!(digest.len(), "sha256:".len() + 64);
+    let data = done(&review(r, "rev", "a", None));
+    assert_eq!(data["digest"], digest.as_str());
+    let id = data["reviewId"].as_str().expect("a review id");
+    assert_eq!(id.len(), 26, "{data}");
+    let written: String = std::fs::read_dir(r.join(".canon/ledger/kind=review"))
+        .unwrap()
+        .map(|record| std::fs::read_to_string(record.unwrap().path()).unwrap())
+        .collect();
+    assert!(written.contains(id), "{written}");
+    assert!(written.contains(&digest["sha256:".len()..]), "{written}");
+}
+
+/// subject.short-number.10 (F5, failure): the same answers in text show none of the long values.
+#[test]
+fn subject_short_number_10_a_text_answer_shows_no_long_value() {
+    let dir = repo();
+    let r = dir.path();
+    let digest = show(r, Some("rev"), "a");
+    let hex = &digest["sha256:".len()..];
+    let answer = said(r, "rev", REVIEW_A);
+    let (_, body) = body(r, "rev");
+    for text in [answer, body] {
+        assert!(!text.contains(hex), "{text}");
+    }
 }

@@ -574,7 +574,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         if let Some((workflow, step)) = &tag {
             review = review.with_workflow_tag(workflow, step);
         }
-        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), &digest.as_str()[..12]);
+        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), digest.as_str());
         review.pins = Some(ReviewPins {
             scenario_digest: digest,
             scenario_digest_scope: PinnedSpec::Brief,
@@ -614,7 +614,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
                 PinnedSpec::File => "source digest",
                 PinnedSpec::Brief => "brief digest",
             },
-            &pins.scenario_digest.as_str()[..12],
+            pins.scenario_digest.as_str(),
             pins.checks.as_ref().map_or(0, Vec::len)
         );
         review.pins = Some(pins);
@@ -900,7 +900,7 @@ impl crate::reports::Report for ReviewBriefReport {
 pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, CliError> {
     let digest = given
         .split_once('=')
-        .filter(|(named, digest)| *named == change.as_str() && digest.starts_with("sha256:"))
+        .filter(|(named, digest)| *named == change.as_str() && crate::short::is_digest(digest))
         .map(|(_, digest)| digest.to_string());
     digest.ok_or_else(|| {
         crate::cli_error::refused(
@@ -1145,6 +1145,23 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         digest: digest.clone(),
         title: title.clone(),
     };
+    // An approving review lets the approval of its text by the names in it (0.62.3), so a new one is recorded over none.
+    // One already recorded stands: a repeat of it writes nothing and is not refused.
+    if repeat.is_none() && args.verdict == canon_model::PlanVerdict::Approve {
+        let named = checked
+            .evaluation
+            .findings
+            .iter()
+            .filter(|finding| crate::brief_check::names_code(finding))
+            .map(|finding| format!("{} line {}", finding.rule, finding.line))
+            .collect::<Vec<_>>();
+        if !named.is_empty() {
+            return crate::cli_error::refused("BRIEF_INVALID", format!("{} names code, so no approving review of it is recorded: {}; take each name out of the text or list it on the `User names:` line of a contract section, and remove a `waive` of `prose.code-citation`; a review with `--verdict revise` is recorded as the brief stands", checked.brief, named.join(", ")))
+                .reason("BLOCKERS")
+                .hint(atip::Hint::text("run `canon briefs check` to read the findings; the author edits the brief and runs `canon briefs attribute`, or the reviewer records `--verdict revise`"))
+                .emit(COMMAND, args.json);
+        }
+    }
     if let Some(existing) = repeat {
         let stored_id = stored_review_id(ledger_root, &existing);
         crate::say!(

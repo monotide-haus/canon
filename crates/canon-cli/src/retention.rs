@@ -930,7 +930,7 @@ pub fn run_export(args: crate::cli::top::ExportArgs) -> u8 {
             #[cfg(not(unix))]
             fs::write(path, &encoded)?;
         } else if !json_output {
-            println!("{}", String::from_utf8_lossy(&encoded));
+            std::println!("{}", String::from_utf8_lossy(&encoded));
         }
         append_access_audit(
             repo,

@@ -7,5 +7,5 @@ Feature: Website generated reference pages
   @website.generated.01
   Scenario: A generated reference page that differs from the generator is rejected
     Given a generated CLI reference page of the website
-    When its generated block differs from what the command spec renders
+    When the usage, an operand, an option, the effect word or an example of a command row differs from what the command spec renders
     Then the documentation test fails and names the page

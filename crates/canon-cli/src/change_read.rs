@@ -655,7 +655,7 @@ impl<'a> Reader<'a> {
             at: head.as_ref().map(|head| head.envelope.at.to_rfc3339()),
             digest: head.as_ref().and_then(|head| head.brief_digest.clone()),
             relay: head.and_then(|head| head.relay),
-            current: approval.is_some_and(crate::brief::Approval::approved),
+            current: approval.is_some_and(crate::brief::Approval::covers_text),
         }
     }
 

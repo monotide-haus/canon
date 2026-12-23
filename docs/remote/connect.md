@@ -12,7 +12,7 @@ Merge or finish open work on `.canon/` first: the import takes one commit, by de
 canon-server import --config /etc/canon/canon-server.yaml --repository acme/widget
 ```
 
-The server fetches the code, takes `canon.yaml`, `.canon/` and the spec and workflow folders the settings name, and compares the hash of every file. Read these parts of the answer:
+The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflow folders and the scale file the settings name, and the evidence schemas the workflows name, and compares the hash of every file. Read these parts of the answer:
 
 | field | meaning |
 |---|---|
@@ -53,4 +53,4 @@ The gate judges the changes linked to that pull request, at that commit. With no
 canon-server export --config /etc/canon/canon-server.yaml --repository acme/widget --out /tmp/widget
 ```
 
-`--out` names a new or empty folder. It gets `canon.yaml`, `.canon/` and the spec and workflow folders. Copy them into the product repository in place of the pointer, and canon works locally again. The server keeps its copy.
+`--out` names a new or empty folder. It gets everything the import takes. Copy it into the product repository in place of the pointer, and canon works locally again. The server keeps its copy.

@@ -360,7 +360,7 @@ Panels clip their contents (`overflow: hidden`) so row hovers and the first head
 The primary action: the install command printed as a terminal line inside a panel field.
 - **Shape:** the hero-field radius on the field and the button; the field is a two-column grid (command, then Copy) with a 1px vertical divider owned by the field.
 - **Field:** Card ground, a 1px Border edge, Text in Geist Mono with a `$ ` prompt that is hidden from assistive tech. The command scrolls horizontally rather than wrapping.
-- **Copy button:** Mona Sans 500 with a stroked copy icon on a Secondary fill with a Control Edge and a 1px outer ring of Ground; hover lightens the fill and edge (160ms ease-out). On copy the label reads the localized "Copied", the text and border turn Passed Green, and a live region announces it; it resets after 1.6s.
+- **Copy button:** Mona Sans 500 with a stroked copy icon on a Secondary fill with a Control Edge and a 1px outer ring of Ground; hover lightens the fill and edge (150ms ease-out). On copy the label cross-fades to the localized "Copied" (both words share one cell, so the width holds), the text and border turn Passed Green, and a live region announces it; it resets after 1.6s.
 - **Stacked:** 60px tall field, 40px button; at 560px and below the label is visually hidden and the icon remains.
 
 ### PR Panel
@@ -416,7 +416,8 @@ The docs index as a repository file list.
 - **Do** pair every state colour with its word or a distinct icon shape (The Word Beside the Colour Rule).
 - **Do** keep the comparison a real `<table>` in a labelled scroll region with a sticky first column at every width.
 - **Do** express first-viewport sizes in `--u` units so the composition scales as one frame down to 1100px, and stack at 1099px and below.
-- **Do** keep motion to the one orchestrated sequence (checks resolve on 300ms steps with a 520ms ease-out-expo pop, the gate log arrives, the badge pulses once) and only under `prefers-reduced-motion: no-preference`; every word is visible from the first frame.
+- **Do** keep motion that plays on its own to the one orchestrated sequence (checks resolve on 300ms steps with a 520ms ease-out-expo pop, the gate log arrives, the badge pulses once) and only under `prefers-reduced-motion: no-preference`; every word is visible from the first frame.
+- **Do** move what a reader opens, closes or changes by the design system's motion (`src/styles/motion.css`): it arrives in 250ms, leaves in 150ms and glides in 300ms; with reduced motion it only fades (150ms).
 - **Do** colour with rhei-ui roles, and map any new Starlight name in `starlight.css`; `bun run check` fails on a colour literal.
 
 ### Don't:

@@ -120,13 +120,13 @@ pub struct WorkflowDoneArgs {
     /// The step of the workflow
     #[arg(long, value_name = "STEP_ID")]
     pub step: String,
-    /// The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required
+    /// The step's evidence, of its evidence kind: a relative path (path), a command line (command), a review id (review), a scenario, finding or workflow event id (record), a review or event id also as 8 or more digits of its short number, or a value of the pattern canon.yaml declares for the kind; required when the step's evidence is required
     #[arg(long, value_name = "TEXT")]
     pub evidence: Option<String>,
     /// The workflow role you act as (a name of the step's `role` list); required when the step names a role
     #[arg(long, value_name = "NAME")]
     pub workflow_role: Option<String>,
-    /// The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`)
+    /// The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`); its id, or 8 or more digits of its short number
     #[arg(long, value_name = "EVENT_ID")]
     pub from: Option<String>,
     #[command(flatten)]

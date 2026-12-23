@@ -122,6 +122,9 @@ pub enum LanguageError {
 /// (a missing `canon.yaml` sets none). `Err` names a `canon.yaml` that
 /// cannot be read or parsed, or a `language:` that is not a tag.
 pub fn declared(repo: &Path) -> Result<Option<Language>, LanguageError> {
+    if let Some(doc) = crate::one_answer::config(repo) {
+        return declared_in(&doc);
+    }
     let path = repo.join("canon.yaml");
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -133,7 +136,10 @@ pub fn declared(repo: &Path) -> Result<Option<Language>, LanguageError> {
 
 /// [`declared`] over the text of a `canon.yaml`.
 pub fn declared_from_yaml(text: &str) -> Result<Option<Language>, LanguageError> {
-    let doc: serde_yaml::Value = serde_yaml::from_str(text).map_err(LanguageError::Parse)?;
+    declared_in(&crate::one_answer::parse_config(text).map_err(LanguageError::Parse)?)
+}
+
+fn declared_in(doc: &serde_yaml::Value) -> Result<Option<Language>, LanguageError> {
     match doc.get("language") {
         None | Some(serde_yaml::Value::Null) => Ok(None),
         Some(serde_yaml::Value::String(tag)) => {

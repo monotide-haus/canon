@@ -50,7 +50,7 @@ test("website.scheme.01: a later switch moves the theme's values with it", () =>
 test("website.scheme.01: a built docs page sets the class in its head, after Starlight has named the scheme", () => {
   const html = readFileSync(new URL("../dist/cli/index.html", import.meta.url), "utf8");
   const head = html.slice(0, html.indexOf("</head>"));
-  const scripts = [...head.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+  const scripts = [...head.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)];
   const starlight = scripts.findIndex((found) =>
     found[2]!.includes("document.documentElement.dataset.theme ="),
   );

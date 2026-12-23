@@ -811,7 +811,7 @@ impl Unmet {
             "NO_GRANT" => format!("the owner delegates the approval in {} (`delegation:`) and approves the policy with `canon policy approve`; until then a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or you relay their answer", crate::served::place("`.canon/policy.yaml`", canon_model::paths::POLICY_FILE)),
             "SCOPE_KINDS" => format!("a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry{} and approves the policy again (`canon policy approve`)", crate::served::within(canon_model::paths::POLICY_FILE)),
             "SCOPE_UNDECLARED" => format!("write `touches` in the brief's frontmatter{} (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none of them); `touches` is outside the contract, so a plan review of the brief stands, but one that read no `touches` does not accept the declaration: an independent reviewer records a new plan review. Once the brief has been approved, only a new approval accepts it: a human approves it (`canon briefs approve --approver <name> --note <words>`)", crate::served::in_brief(id)),
-            "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human".to_string(),
+            "SCOPE_UNTOUCHED" => "a human approves this brief (`canon briefs approve --approver <name> --note <words>`): it declares something the delegation leaves to a human, or changes the scope a human approved (restoring that text clears it too)".to_string(),
             "SCOPE_WHEN" => format!("a human approves the brief (`canon briefs approve --approver <name> --note <words>`), or the owner edits `when` of the entry{} and approves the policy again (`canon policy approve`)", crate::served::within(canon_model::paths::POLICY_FILE)),
             "POLICY_UNAPPROVED" => "a human reads `delegation:` and runs `canon policy approve --approver <human>`; an entry has no authority while the policy is not the approved one".to_string(),
             "NO_REVIEW" => format!("an independent reviewer reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`"),
@@ -894,6 +894,33 @@ pub(crate) fn review_standing(judge: &Judge, review: &Review, text: &str) -> Bri
         .map_or(BriefStanding::Unrecoverable, |plan| {
             judge.standing(&plan.digest, review.brief_read.as_ref(), text)
         })
+}
+
+/// What the standing approving review of the brief `text` read (0.62.3): `None` without one. It is the newest plan review of
+/// `change` by a reviewer who wrote no version of the brief, an approve of the contract the brief has now. The answer says
+/// where that contract lies in `text`: a section `canon.yaml` requires only since is not in it.
+pub(crate) fn reviewed(
+    ctx: &GateContext,
+    change: &ChangeId,
+    text: &str,
+) -> Option<contract::Layout> {
+    let authors = crate::authors::read(&ctx.ctx.repo, change);
+    if authors.read_error.is_some() || authors.bad_line.is_some() {
+        return None;
+    }
+    let newest = plan_reviews(&ctx.reviews, change)
+        .into_iter()
+        .rfind(|review| crate::authors::of_reviewer(&authors.list, review).is_none())?;
+    let plan = newest
+        .plan
+        .as_ref()
+        .filter(|plan| plan.verdict == PlanVerdict::Approve)?;
+    let sections = Judge::new(&ctx.ctx.repo, change).ok()?.reviewed_sections(
+        &plan.digest,
+        newest.brief_read.as_ref(),
+        text,
+    )?;
+    Some(contract::layout(text, &sections))
 }
 
 /// The order of plan reviews: by round, then by the time they were recorded.
@@ -1172,6 +1199,39 @@ pub fn check(
     if let Some(unmet) = out_of_scope(ctx, grant, change, Some(brief)) {
         return Err(unmet);
     }
+    // A risk marked after a delegated approval that kept it for a person is a person's to answer, also once the policy
+    // delegates it: the approval that would clear it cannot be another delegated one.
+    let marked = crate::change_state::approved_head(&ctx.change_states, change)
+        .and_then(|head| {
+            let delegation = crate::brief::delegation_from_record(&head, None)?;
+            Some(kept_for_a_person(
+                &ctx.ctx.repo,
+                &brief.judge,
+                &head,
+                &delegation,
+                &brief.text,
+            ))
+        })
+        .unwrap_or_default();
+    if !marked.is_empty() {
+        let marked: Vec<&str> = marked.iter().map(|touch| touch.as_str()).collect();
+        return Err(Unmet::new("SCOPE_UNTOUCHED", None, format!("`touches` of `{change}` was marked [{}] after a delegated approval that kept it for a person: a person answers the brief", marked.join(", "))));
+    }
+    let states: Vec<&ChangeState> = ctx
+        .change_states
+        .iter()
+        .filter(|state| &state.change_id == change)
+        .collect();
+    let differs = match crate::brief::persons_scope(&ctx.ctx.repo, change, &states, &brief.text) {
+        crate::brief::PersonsScope::Kept => None,
+        crate::brief::PersonsScope::Changed(since) => Some(format!("changed ({since})")),
+        crate::brief::PersonsScope::Unread => {
+            Some("cannot be compared, because git or canon.yaml could not be read".to_string())
+        }
+    };
+    if let Some(differs) = differs {
+        return Err(Unmet::new("SCOPE_UNTOUCHED", None, format!("the scope of `{change}` that a person approved {differs}: a person answers the brief, or the approved text is restored")));
+    }
     if !standing.in_force() {
         return Err(Unmet::new("POLICY_UNAPPROVED", None, format!("{} is not the approved policy (it was never approved, or changed since), so its `{KEY}:` gives no authority", paths::POLICY_FILE)));
     }
@@ -1323,6 +1383,8 @@ pub struct Granted {
     pub delegation: ApprovalDelegation,
     /// [`Met::concerns`], said as warnings once the approval stands.
     pub concerns: Vec<String>,
+    /// The risks the entry keeps for a person: what a later mark in the brief is held to (0.62.2).
+    pub untouched: Vec<Touch>,
 }
 
 /// [`check`] for `canon briefs approve --delegated` as `role` and `who`, with the `note` the call gave: what the `Approved:` line
@@ -1386,6 +1448,7 @@ pub fn evaluate(
             review_id: met.review.map(|review| review.review_id),
         },
         concerns: met.concerns,
+        untouched: grant.scope.untouched.clone().unwrap_or_default(),
     })
 }
 
@@ -1517,6 +1580,69 @@ fn risks<'a>(entries: impl IntoIterator<Item = &'a TouchEntry>) -> Vec<Touch> {
             TouchEntry::Path(_) => None,
         })
         .collect()
+}
+
+/// The risks the brief `text` marks in `touches` that its delegated approval `head` did not read and that its delegation
+/// kept for a person when it was given (0.62.2). A later edit of the policy takes none away: the approval records them, and
+/// for one that does not (canon before 0.62.2) they are those of the policy it was given under, or every risk once that
+/// policy is no longer the one in the repository. A `touches` that does not parse counts as marking every risk.
+pub(crate) fn kept_for_a_person(
+    repo: &Path,
+    judge: &Judge,
+    head: &ChangeState,
+    delegation: &ApprovalDelegation,
+    text: &str,
+) -> Vec<Touch> {
+    let brief = canon_ingest::brief::parse(text);
+    let mut marked = if canon_ingest::brief::touches_unread(&brief, text) {
+        Touch::ALL.to_vec()
+    } else {
+        risks(&contract::touches_of(&brief).unwrap_or_default())
+    };
+    if marked.is_empty() {
+        return marked;
+    }
+    let approved = head
+        .brief_digest
+        .as_deref()
+        .and_then(|recorded| judge.touches_read(recorded, head.brief_read.as_ref(), text))
+        .flatten()
+        .unwrap_or_default();
+    marked.retain(|touch| !approved.contains(&TouchEntry::Risk(*touch)));
+    if marked.is_empty() {
+        return marked;
+    }
+    let kept = head.untouched.clone().unwrap_or_else(|| {
+        std::fs::read(repo.join(paths::POLICY_FILE))
+            .ok()
+            .filter(|bytes| policy_approval::policy_digest(bytes) == delegation.policy_digest)
+            .and_then(|_| {
+                let grant = read(repo).grants.into_iter().find(|grant| {
+                    grant.act == Act::BriefApprove && grant.to.as_str() == delegation.role
+                })?;
+                Some(grant.scope.untouched.unwrap_or_default())
+            })
+            .unwrap_or_else(|| Touch::ALL.to_vec())
+    });
+    marked.retain(|touch| kept.contains(touch));
+    marked
+}
+
+/// Why the brief of `change` at `brief`, approved under `delegation` and edited since, is outside that role's entry now;
+/// `None` while it is inside.
+pub(crate) fn outside(
+    ctx: &GateContext,
+    delegation: &ApprovalDelegation,
+    change: &ChangeId,
+    brief: &str,
+) -> Option<String> {
+    let declared = read(&ctx.ctx.repo);
+    let grant = declared
+        .grants
+        .iter()
+        .find(|grant| grant.act == Act::BriefApprove && grant.to.as_str() == delegation.role)?;
+    let facts = facts_of(ctx, change, brief)?;
+    out_of_scope(ctx, grant, change, Some(&facts)).map(|unmet| unmet.message)
 }
 
 /// What was read of a brief that holds its `touches` ([`held_touches`]).

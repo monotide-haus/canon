@@ -439,8 +439,20 @@ fn place(folder: &Path, files: &[Placed]) -> Result<Placement, StoreError> {
 
 pub(crate) const CANON_YAML: &str = "canon.yaml";
 
-/// Where the settings `canon_yaml` keep records: `canon.yaml`, `.canon`, and each spec root and the workflow folder that is
-/// outside `.canon`.
+/// `path` as git names it, when it is a place inside the repository.
+pub(crate) fn inside(path: &str) -> Option<PathBuf> {
+    let clean: PathBuf = Path::new(path)
+        .components()
+        .filter(|part| *part != Component::CurDir)
+        .collect();
+    let plain = clean
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)));
+    (plain && !clean.as_os_str().is_empty() && !clean.starts_with(".git")).then_some(clean)
+}
+
+/// Where the settings `canon_yaml` keep records: `canon.yaml`, `.canon`, and each spec root, the workflow folder and the
+/// scale file that is outside `.canon`.
 pub(crate) fn record_places(canon_yaml: &str) -> Result<Vec<String>, StoreError> {
     let invalid = |problem: String| StoreError::Invalid {
         what: CANON_YAML.to_string(),
@@ -453,21 +465,15 @@ pub(crate) fn record_places(canon_yaml: &str) -> Result<Vec<String>, StoreError>
         .into_iter()
         .flatten()
         .filter_map(|root| root["root"].as_str())
-        .chain(settings["workflows"]["root"].as_str());
+        .chain(settings["workflows"]["root"].as_str())
+        .chain(settings["workflows"]["scale"].as_str());
     let mut places = vec![CANON_YAML.to_string(), paths::CANON_DIR.to_string()];
     for root in named {
-        let clean: PathBuf = Path::new(root)
-            .components()
-            .filter(|part| *part != Component::CurDir)
-            .collect();
-        let inside = clean
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)));
-        if !inside || clean.as_os_str().is_empty() || clean.starts_with(".git") {
-            return Err(invalid(format!(
-                "names `{root}` as a folder of records, which is not a folder inside the repository"
-            )));
-        }
+        let clean = inside(root).ok_or_else(|| {
+            invalid(format!(
+                "names `{root}` as a place of records, which is not inside the repository"
+            ))
+        })?;
         if !clean.starts_with(paths::CANON_DIR) {
             places.push(clean.to_string_lossy().into_owned());
         }

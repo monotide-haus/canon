@@ -49,7 +49,7 @@ pub struct DispatchBeginArgs {
     /// Plan task this run serves (<change_id>#<n>); validated against the plan corpus
     #[arg(long = "task", value_parser = crate::dispatch::parse_task_id, value_name = "TASK_ID")]
     pub task_id: Option<TaskId>,
-    /// RunId (ULID) of the run that dispatched this one
+    /// RunId (ULID) of the run that dispatched this one, or 8 or more digits of its short number
     #[arg(long = "parent-run", value_parser = crate::dispatch::parse_run_id, value_name = "RUN_ID")]
     pub parent_run_id: Option<RunId>,
     #[command(flatten)]
@@ -60,7 +60,7 @@ pub struct DispatchBeginArgs {
 
 #[derive(Debug, Args)]
 pub struct DispatchEndArgs {
-    /// The RunId (ULID) minted by `canon runs create`
+    /// The RunId (ULID) minted by `canon runs create`, or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID", value_parser = crate::dispatch::parse_run_id)]
     pub run_id: RunId,
     /// Terminal outcome: succeeded or failed

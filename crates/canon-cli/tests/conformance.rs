@@ -158,7 +158,7 @@ fn base_env(home: &Path) -> BTreeMap<String, String> {
 // 1. The canonicalized temp repo path (macOS: `/private/var/...`) -> `<repo>`.
 // 2. The temp repo path as created (macOS: `/var/...`) -> `<repo>`.
 // 3. RFC3339 timestamps -> `<ts>`.
-// 4. ULIDs -> `<ulid>`.
+// 4. ULIDs -> `<ulid>`; then the short number of every ULID written under the repo's `.canon/` -> `<short>`.
 // 5. 12-hex record digests in ledger record paths
 //    (`kind=<kind>/<components>_<8 hex>.json`) ->
 //    `_<digest8>.json`.
@@ -598,8 +598,18 @@ fn run_case(case: &Case, bless: bool) -> Result<(), String> {
         )]
         let stderr = String::from_utf8(output.stderr)
             .map_err(|_| format!("step {n}: stderr is not UTF-8"))?;
-        let stdout = normalize(&stdout, &repo_paths);
-        let stderr = normalize(&stderr, &repo_paths);
+        // What a text answer shows of an id (ATIP-0056) is as random as the id.
+        let shorts: Vec<String> = canon_cli::short::ids_under(&repo.join(".canon"))
+            .iter()
+            .map(|id| canon_cli::short::of_id(id)[..8].to_string())
+            .collect();
+        let hide = |text: String| {
+            shorts
+                .iter()
+                .fold(text, |text, short| text.replace(short.as_str(), "<short>"))
+        };
+        let stdout = hide(normalize(&stdout, &repo_paths));
+        let stderr = hide(normalize(&stderr, &repo_paths));
         let invocation = format!("canon {}", step.args.join(" "));
 
         match output.status.code() {

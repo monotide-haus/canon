@@ -931,6 +931,8 @@ fn resolve_for_status(repo: &Path) -> StatusReport {
 }
 
 fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
+    // The report reads the repository and writes nothing.
+    let _one_answer = crate::one_answer::hold();
     let registry = SchemaRegistry::load();
     let mut warnings = Vec::new();
     let mut next = Vec::new();
@@ -2833,6 +2835,7 @@ pub fn render(report: &StatusReport) -> String {
                         "      brief{of}: approved in {path} — {approval}\n      advisory: that approval has no digest, so it does not follow the brief's text; to bind it, {}",
                         brief.record_digest_hint()
                     ),
+                    (Some(approval), Some(path), _) if brief.carried => writeln!(out, "      brief{of}: approved in {path} — {approval}\n      advisory: {}", brief.holds()),
                     (Some(approval), Some(path), _) => writeln!(out, "      brief{of}: approved in {path} — {approval}"),
                     (None, Some(_), _) => writeln!(out, "      brief{of}: not approved ({})", brief.unanswered()),
                     (_, None, Some(change)) => writeln!(out, "      brief{of}: not approved (change `{change}` has no brief; advisory, nothing to approve yet)"),

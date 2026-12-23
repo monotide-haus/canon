@@ -1,4 +1,4 @@
-import { AlertBanner, Button, DescriptionList, InlineCode } from "@rhodeve/rhei-ui";
+import { AlertBanner, Button, DescriptionList, InlineCode, Swap } from "@rhodeve/rhei-ui";
 import type { PageState } from "./boot";
 
 // Freshness banner (task 5.4): surfaces manifest.json's own provenance
@@ -7,16 +7,25 @@ import type { PageState } from "./boot";
 // checkout — the banner states that scoping directly rather than
 // implying the numbers are current.
 //
-// It can be neither dismissed nor collapsed. Each state is a node of its
-// own (`key`), so a failure is inserted as a new alert and announced, and
-// the provenance is not an alert.
+// It can be neither dismissed nor collapsed. The states replace one another
+// in place: each is a node of its own from the first frame of the change, so
+// a failure is inserted as a new alert and announced, and the provenance is
+// not an alert.
 export function SnapshotBanner({ state }: { state: PageState }) {
+  return (
+    <Swap view={state.status}>
+      <Banner state={state} />
+    </Swap>
+  );
+}
+
+function Banner({ state }: { state: PageState }) {
   switch (state.status) {
     case "loading":
-      return <AlertBanner key="loading">Loading snapshot…</AlertBanner>;
+      return <AlertBanner>Loading snapshot…</AlertBanner>;
     case "ready":
       return (
-        <AlertBanner key="ready">
+        <AlertBanner>
           <div className="flex flex-col gap-2">
             <p>
               Numbers below match canon report for the snapshot recorded at the timestamp below —
@@ -37,7 +46,7 @@ export function SnapshotBanner({ state }: { state: PageState }) {
       );
     case "error":
       return (
-        <AlertBanner key="error" tone="destructive">
+        <AlertBanner tone="destructive">
           {/* The part mutes its body: the ink is set here, or the button reads as one that cannot be pressed. */}
           <div className="flex flex-col items-start gap-2 text-foreground wrap-anywhere">
             <p>Failed to load snapshot: {state.message}</p>
@@ -57,7 +66,7 @@ export function SnapshotBanner({ state }: { state: PageState }) {
     // and the fix, in place of panels.
     case "no-snapshot":
       return (
-        <AlertBanner key="no-snapshot" tone="destructive" title="No snapshot to show.">
+        <AlertBanner tone="destructive" title="No snapshot to show.">
           <div className="flex flex-col gap-2 text-foreground wrap-anywhere">
             <p>{state.reason ?? "The repo's snapshot is not available."}</p>
             <p>{state.fix}</p>

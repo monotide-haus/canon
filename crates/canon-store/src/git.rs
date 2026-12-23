@@ -876,6 +876,21 @@ mod tests {
             Some(&None),
             "removed from the child"
         );
+        // the temporary index names its own directory's objects first and the lent ones after them
+        let dir = tempfile::tempdir().expect("a directory");
+        let lent = dir.path().join("lent");
+        std::fs::create_dir(&lent).expect("a lent store");
+        std::env::set_var(name, &lent);
+        let opened = ScratchIndex::open(&repo, dir.path());
+        std::env::remove_var(name);
+        let scratch = opened.expect("a temporary index");
+        let named = envs(&GitCall::new(&repo).scratch(&scratch).command())[name]
+            .clone()
+            .expect("named");
+        let entries: Vec<PathBuf> = std::env::split_paths(&named).collect();
+        assert!(entries.len() > 1, "{entries:?}");
+        assert!(entries[0].ends_with("objects"), "{entries:?}");
+        assert_eq!(entries.last(), Some(&lent), "{entries:?}");
     }
 
     #[test]

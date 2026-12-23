@@ -461,7 +461,7 @@ covered for the ship guard and stays listed as `accepted-divergence` in
 
 When `canon status` or `canon briefs get <slug>` names a plan review (the owner delegated the approval of briefs), you read the
 brief as an independent reviewer, in a session of your own, never the planner's or the orchestrator's. Read it with
-`canon briefs get <slug> --body`, which prints the text and, last, `digest: sha256:<hex>`, and record the verdict: it binds to the
+`canon briefs get <slug> --body`, which prints the text and, last, `digest: <8 hex digits>`, and record the verdict: it binds to the
 text your session was just shown, so there is no digest to copy (`--digest` is for a text shown on another host):
 
 ```bash
