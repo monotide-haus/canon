@@ -22,7 +22,8 @@ use serde_json::{json, Map, Value};
 const USAGE: &str = "usage: canon-server <command> --config <file>, the command one of: serve [--listen <host:port>]; \
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
-restore --repository <owner/name> --from <dir>; tokens <create|list|revoke> [--name <host>]; --version";
+restore --repository <owner/name> --from <dir>; tokens <create|list|revoke> [--name <host>] \
+[--repositories <owner/name,owner/*|*>] [--read-only]; --version";
 
 /// The name the server's own calls are recorded under.
 const SERVER: &str = "canon-server";
@@ -45,9 +46,13 @@ impl Args {
                 .strip_prefix("--")
                 .ok_or_else(|| format!("{name} is not an option; {USAGE}"))?
                 .to_string();
-            let value = raw
-                .next()
-                .ok_or_else(|| format!("--{name} takes a value"))?;
+            // the one option without a value
+            let value = if name == "read-only" {
+                String::new()
+            } else {
+                raw.next()
+                    .ok_or_else(|| format!("--{name} takes a value"))?
+            };
             options.push((name, value));
         }
         Ok(Args {
@@ -141,9 +146,14 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
     if let Some(out) = config.backup.clone() {
         std::thread::spawn(move || backup::hourly(&store, &out));
     }
+    // the address bound, which is not `listen` when that asks for any port
+    let bound = server
+        .server_addr()
+        .to_ip()
+        .map_or_else(|| listen.to_string(), |address| address.to_string());
     eprintln!(
         "{}",
-        json!({"event": "serve", "listen": listen, "version": VERSION})
+        json!({"event": "serve", "listen": bound, "version": VERSION})
     );
     canon_server::http::serve(&front, &server);
     Err("the server stopped taking requests".to_string())
@@ -156,6 +166,7 @@ fn sync_inventory(operations: &Operations, repository: &Repository) -> Result<()
         name: SERVER.to_string(),
         repositories: Repositories::All,
         may_approve: false,
+        may_write: true,
     };
     let answer = operations
         .call(Invocation {
@@ -194,7 +205,13 @@ fn run() -> Result<Value, String> {
         "serve" => serve(&config, args.get("listen").unwrap_or("0.0.0.0:8080")),
         "tokens" => {
             let action = args.action.as_deref().ok_or(USAGE)?;
-            identity::tokens_command(&config, action, args.get("name"))
+            identity::tokens_command(
+                &config,
+                action,
+                args.get("name"),
+                args.get("repositories"),
+                args.get("read-only").is_some(),
+            )
         }
         "import" => {
             let repository = args.repository()?;

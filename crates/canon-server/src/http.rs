@@ -574,6 +574,11 @@ impl Front {
         };
         noted.repository = Some(repository.clone());
         match rest.strip_prefix("uploads/") {
+            Some(_) if !caller.may_write => self.refuse(
+                &base,
+                None,
+                error("OWNER_DENIED", "this token reads only").reason("NOT_ALLOWED"),
+            ),
             Some(sha256) => self.upload(request, &base, &repository, sha256),
             None => self.operate(
                 request,
