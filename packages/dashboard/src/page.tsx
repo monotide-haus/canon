@@ -39,25 +39,35 @@ export function PageFrame({ current, children }: { current: PageName; children: 
 }
 
 /** While two pages cross, a press lands on the browser's picture of them and not on the page. No press waits for a
- * motion here: it ends the crossing, and goes on to what stands under it, with the keys held (Ctrl opens a new tab). */
+ * motion here: it ends the crossing, and goes on to what stands under it, with the keys held. Ctrl or the middle
+ * button opens a link in a new tab, and a press let go somewhere else is taken back. */
 function pressThrough(crossing: ViewTransition): void {
   const listening = new AbortController();
   const { signal } = listening;
-  let isPressed = false;
-  const press = () => {
-    isPressed = true;
+  let pressed: PointerEvent | undefined;
+  const under = ({ clientX, clientY }: MouseEvent) =>
+    document.elementFromPoint(clientX, clientY)?.closest("a, button, label, summary");
+  const press = (event: PointerEvent) => {
+    pressed = event;
     crossing.skipTransition();
   };
-  const click = (event: MouseEvent) => {
+  const follow = (event: MouseEvent) => {
     listening.abort();
-    if (event.target !== document.documentElement) return;
-    const under = document.elementFromPoint(event.clientX, event.clientY);
-    under?.closest("a, button, label, summary")?.dispatchEvent(new MouseEvent("click", event));
+    if (!pressed || event.target !== document.documentElement) return;
+    const control = under(event);
+    if (!control || control !== under(pressed)) return;
+    const isMiddle = event.button === 1;
+    if (event.button !== 0 && !(isMiddle && control.matches("a"))) return;
+    const { shiftKey, altKey } = event;
+    const [ctrlKey, metaKey] = [event.ctrlKey || isMiddle, event.metaKey || isMiddle];
+    const keys = { ctrlKey, metaKey, shiftKey, altKey };
+    control.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...keys }));
   };
   addEventListener("pointerdown", press, { signal });
-  addEventListener("click", click, { signal });
+  addEventListener("click", follow, { signal });
+  addEventListener("auxclick", follow, { signal });
   void crossing.finished.finally(() => {
-    if (!isPressed) listening.abort();
+    if (!pressed) listening.abort();
   });
 }
 

@@ -290,6 +290,11 @@ test(
     expect(leaving.filter((one) => one.offered)).toEqual([]);
     expect(first.at(-1)!.cart).toEqual([]);
     expect(placesOfLast(first, "search").length).toBeGreaterThan(2);
+    // The room of the card goes only when the card is gone: until then the last one stands as far below it as before.
+    const between = first.flatMap(({ cart, search }) =>
+      cart!.length > 0 ? [search![0]!.top - cart![0]!.top] : [],
+    );
+    expect(Math.max(...between) - Math.min(...between)).toBeLessThanOrEqual(1);
     expect(atPartStrength(first, "notices")).not.toEqual([]);
     expect(await focus()).toBe("Approved add-cart by Ana.");
     // It rises 8 px at the most: the focus did not scroll it inside the box that opens.
@@ -355,6 +360,10 @@ test(
     expect([...words.values()].map((all) => [...all])).toEqual([["refusal 1"], ["refusal 2"]]);
     expect(new Set(atPartStrength(twice, "alert").map((one) => one.id)).size).toBe(2);
     expect(twice.at(-1)!.alert!.map((one) => said(one.text))).toEqual(["refusal 2"]);
+    // While the first message still shows, what stands below the form does not come up over it.
+    const [start] = twice.map((frame) => frame.search![0]!.top);
+    const under = twice.filter((frame) => frame.alert!.some((one) => /refusal 1/.test(one.text)));
+    expect(under.filter((frame) => frame.search![0]!.top < start! - 1)).toEqual([]);
     await page.close();
   },
   PLAYED,
@@ -395,6 +404,48 @@ test(
     expect(await page.evaluate(() => location.href)).toBe(href);
     await page.waitForSelector("body[data-status='ready']", { timeout: 20_000 });
     await page.close();
+  },
+  PLAYED,
+);
+
+/** How fast a page plays its motion: 1 is as it is. */
+async function playAt(page: Page, playbackRate: number): Promise<void> {
+  const session = await page.createCDPSession();
+  await session.send("Animation.enable");
+  await session.send("Animation.setPlaybackRate", { playbackRate });
+}
+
+test(
+  "report.dashboard.39 a press made while two pages cross reaches its control, with the key held",
+  async () => {
+    const page = await newPage();
+    for (const press of ["button", "Control", "middle"]) {
+      await open(page, "?snapshot=/live-snapshot/");
+      // So slow that the pages still cross when the press is made.
+      await playAt(page, 0.01);
+      await follow(page, "Briefs");
+      const target =
+        press === "button"
+          ? "article button[aria-expanded]"
+          : "nav[aria-label='Pages'] a[href^='./']";
+      await page.waitForSelector(target);
+      const isCrossing = await page.evaluate(() =>
+        document
+          .getAnimations()
+          .some(({ effect }) =>
+            (effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition"),
+          ),
+      );
+      expect(isCrossing).toBe(true);
+      const opened = new Promise((resolve) => browser.once("targetcreated", resolve));
+      if (press === "Control") await page.keyboard.down("Control");
+      await page.click(target, { button: press === "middle" ? "middle" : "left" });
+      if (press === "Control") await page.keyboard.up("Control");
+      if (press === "button") await page.waitForSelector(`${target}[aria-expanded='true']`);
+      else await opened;
+      expect(await page.evaluate(() => location.pathname)).toBe("/briefs.html");
+    }
+    for (const other of (await browser.pages()).slice(1)) await other.close();
   },
   PLAYED,
 );

@@ -1,6 +1,6 @@
-import { EmptyState, InlineAlert, Presence, Swap } from "@rhodeve/rhei-ui";
+import { EmptyState, InlineAlert, Swap } from "@rhodeve/rhei-ui";
 import { useEffect, useRef, useState } from "react";
-import { ApproveError, ApproveForm, Arrivals, RequestError } from "./briefs-approve";
+import { ApproveError, ApproveForm, RequestError } from "./briefs-approve";
 import { BriefCard } from "./briefs-card";
 import { BriefList } from "./briefs-list";
 import { DelegatedPanel, RelayedPanel } from "./briefs-panels";
@@ -18,6 +18,7 @@ import {
   type RelayedBrief,
   type ServerError,
 } from "./briefs-render";
+import { Arrivals, Leaving } from "./coming-going";
 
 // The briefs page: the changes whose brief awaits the human, and the form
 // that records the approval of every selected brief through one `POST
@@ -204,11 +205,11 @@ export function BriefsPage({ data }: { data: BriefsData }) {
         ) : (
           <>
             {/* One brief needs no list. */}
-            <Presence isVisible={waiting.length > 1}>
+            <Leaving hasLeft={waiting.length < 2}>
               <div className="p-2">
                 <BriefList briefs={briefs} approved={approved} refused={refused} />
               </div>
-            </Presence>
+            </Leaving>
             <p className="p-2 text-xs text-muted-foreground">{advisoryTotal(waiting)}</p>
             <ApproveForm
               selected={picked.length}
@@ -229,7 +230,7 @@ export function BriefsPage({ data }: { data: BriefsData }) {
               isMessageShown={isProblemShown}
             />
             {briefs.map((brief) => (
-              <Presence key={brief.changeId} isVisible={!approved.has(brief.changeId)}>
+              <Leaving key={brief.changeId} hasLeft={approved.has(brief.changeId)}>
                 <div className="p-2">
                   <BriefCard
                     brief={brief}
@@ -239,7 +240,7 @@ export function BriefsPage({ data }: { data: BriefsData }) {
                     onSelectionChange={(isSelected) => select(brief.changeId, isSelected)}
                   />
                 </div>
-              </Presence>
+              </Leaving>
             ))}
           </>
         )}

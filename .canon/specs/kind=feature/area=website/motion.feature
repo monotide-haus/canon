@@ -84,3 +84,42 @@ Feature: website motion
     Given a page that is still crossing with the one before it
     When a press reaches the page and not the browser's picture of it
     Then the control is not pressed again
+
+  # canon: {"schema":1,"at":"2026-12-23T12:19:52Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F5
+  @website.motion.10
+  Scenario: The search window, its results and its height come and go in motion
+    Given a docs page
+    When the reader opens the search, looks for a word, and presses outside the window
+    Then the window and the results pass through part strength, and the window glides to its height
+    And the window that leaves keeps that height until it is gone
+
+  # canon: {"schema":1,"at":"2026-12-23T12:19:55Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:failure
+  @flow:ui-motion.F5
+  @website.motion.11
+  Scenario: A result that takes over a second arrives once, and one that is shown stays
+    Given a connection on which results take from nothing to over two seconds
+    When the reader looks for a word
+    Then each result fades in once when it is there
+    And none that is shown grows fainter
+
+  # canon: {"schema":1,"at":"2026-12-23T12:19:58Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F5
+  @website.motion.12
+  Scenario: The phone menu and the list of the page's headings fade in and out
+    Given a docs page on a phone
+    When the reader opens and closes the menu and the "On this page" list
+    Then each passes through part strength on both ways
+
+  # canon: {"schema":1,"at":"2026-12-23T12:20:02Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @case:happy
+  @flow:ui-motion.F6
+  @website.motion.13
+  Scenario: The check log glides open and closed, and the copy button's two words cross in its one width
+    Given the landing page in English and in Korean
+    When the visitor closes and opens the check log and copies the command
+    Then the log passes through heights in between on both ways
+    And both words pass through part strength in a button that keeps its width

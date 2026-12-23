@@ -25,6 +25,7 @@ if (root) {
   let fade; // the copy's way out
   let glide; // the window's way to its new height
   let timer = 0;
+  let late = false; // some results took over a second: the rest are shown one by one as they come
 
   const key = (row) => {
     if (row.matches(".pagefind-ui__message")) return "message";
@@ -39,7 +40,7 @@ if (root) {
     const top = (node) => node.getBoundingClientRect().top - origin;
     // A result that has been shown stays in place while more are loading (motion.css).
     for (const result of area?.querySelectorAll(".pagefind-ui__result") ?? []) {
-      result.dataset.shown = "";
+      if (!result.querySelector(".pagefind-ui__loading")) result.dataset.shown = "";
     }
     return {
       height,
@@ -158,13 +159,16 @@ if (root) {
       !!area &&
       (!area.querySelector(".pagefind-ui__results") ||
         !!area.querySelector(".pagefind-ui__loading"));
-    if (!pending) {
+    // Something left: this is another search.
+    if (!pending || gone.length) late = false;
+    if (!pending || late) {
       settle(false);
     } else {
       // What was shown stays until everything new is here, for a second at the most.
       dialog.style.height = `${shown.height}px`;
       root.setAttribute("data-loading", "");
       timer ||= setTimeout(() => {
+        late = true;
         settle(false);
         changes.takeRecords();
       }, 1000);
@@ -182,9 +186,12 @@ if (root) {
     changes.disconnect();
     clearTimeout(timer);
     timer = 0;
+    late = false;
     held = undefined;
     fade?.cancel();
     glide?.cancel();
+    fade = undefined;
+    glide = undefined;
     root.removeAttribute("data-pending");
     root.removeAttribute("data-loading");
     root.style.minHeight = "";
@@ -202,9 +209,10 @@ if (root) {
       changes.disconnect();
       clearTimeout(timer);
       // Escape empties the field as it closes the window. The window leaves as it stood: what that
-      // emptying set in motion is held at its start, and cleared once the window's own exit is over.
+      // emptying has just set in motion is held at its start, and cleared once the window's own exit is
+      // over. What was in motion before goes on, and what is over is not begun again.
       for (const animation of [fade, glide]) {
-        if (!animation) continue;
+        if (!animation?.pending) continue;
         animation.pause();
         animation.currentTime = 0;
       }

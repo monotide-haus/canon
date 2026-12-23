@@ -418,3 +418,13 @@ Feature: report dashboard
     When the snapshot loads, a long table turns its page and a brief is approved
     Then what arrives and what leaves passes through part strength
     And what stays is in its old or its new place in every frame, never between them
+
+  # canon: {"schema":1,"at":"2026-12-23T12:19:48Z","actor":{"agent_id":"implementer-1","role":"implementer","session_id":"canon-motion"}}
+  @subject:report-generation
+  @case:edge
+  @flow:ui-motion.F4
+  @report.dashboard.39
+  Scenario: A press made while two pages cross reaches its control, with the key held
+    Given a page of the dashboard that still crosses with the one before it
+    When the reader presses a button, a link with Ctrl held, or a link with the middle button
+    Then the button does what it does and the link opens in a new tab

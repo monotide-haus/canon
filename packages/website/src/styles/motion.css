@@ -350,7 +350,12 @@ site-search dialog[open]::backdrop {
   }
 }
 
-/* While results load, those not yet shown take no room, so nothing stands half drawn. */
+/* A result takes no room before it is read, so nothing stands half drawn. */
+#starlight__search .pagefind-ui__result:has(.pagefind-ui__loading) {
+  display: none;
+}
+
+/* While results load, those read but not yet shown wait for the others. */
 #starlight__search[data-loading]
   > .pagefind-ui:not([data-leaving])
   .pagefind-ui__result:not([data-shown]) {

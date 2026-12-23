@@ -320,7 +320,7 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
   const { page, faults } = await open("ready");
   await page.setViewport({ width: 1440, height: 900 });
 
-  const rows = "[data-overview] li";
+  const rows = "[data-overview] li:not([aria-hidden])";
   expect(await textOf(page, "[data-overview] p")).toEqual(["3 of 4 briefs can be approved"]);
   expect(await textOf(page, rows)).toEqual([
     "add-cart can be approved",
@@ -365,7 +365,7 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
   await page.waitForFunction(
     () =>
       document.querySelectorAll("article").length === 3 &&
-      document.querySelectorAll("[data-overview] li").length === 3,
+      document.querySelectorAll("[data-overview] li:not([aria-hidden])").length === 3,
   );
   expect(await textOf(page, "[data-overview] p")).toEqual(["2 of 3 briefs can be approved"]);
   expect(await textOf(page, rows)).toEqual([

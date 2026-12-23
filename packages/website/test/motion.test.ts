@@ -210,7 +210,7 @@ describe("the built site", () => {
     });
     const press = (target: object, ctrlKey = false) => {
       listeners.pointerdown({});
-      listeners.click({ target, ctrlKey, stopPropagation: () => done.push("stop") });
+      listeners.click({ button: 0, target, ctrlKey, stopPropagation: () => done.push("stop") });
     };
     return { root, done, press };
   }
