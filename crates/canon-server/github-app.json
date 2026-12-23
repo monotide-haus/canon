@@ -1,12 +1,12 @@
 {
-  "name": "CANON_APP_NAME",
+  "name": "<name>",
   "description": "Reads code and pull requests for a canon server and posts its verdict as a check.",
-  "url": "CANON_URL",
+  "url": "<url>",
   "hook_attributes": {
-    "url": "CANON_WEBHOOK_URL",
+    "url": "<webhook>",
     "active": true
   },
-  "redirect_url": "CANON_URL/web/",
+  "redirect_url": "<url>/web/",
   "public": true,
   "default_permissions": {
     "metadata": "read",
