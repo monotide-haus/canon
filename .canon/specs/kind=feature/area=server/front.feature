@@ -229,3 +229,4 @@ Feature: server front
     Given a canon binary whose operations are not the server's
     When the server is started
     Then it stops before it listens, naming both versions and what each side alone has
+    And the check that needs no settings refuses it the same way, and passes the canon it was built with
