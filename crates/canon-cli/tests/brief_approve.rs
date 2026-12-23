@@ -1282,7 +1282,7 @@ fn many_edited_briefs_of_061_take_one_search_and_a_later_command_of_any_worktree
     let changed = &first["add-token"];
     assert_eq!(
         (&changed["status"], &changed["changedContract"]["sections"]),
-        (&json!("changed"), &json!(["Step detail"])),
+        (&json!("approved"), &json!(["Step detail"])),
         "{changed}"
     );
 
@@ -1335,7 +1335,7 @@ fn a_fetch_that_brings_the_text_of_a_061_approval_is_all_the_next_command_search
     let clone = parent.path().join("clone");
     let watch = Watch::new();
     let (missed, searches) = watch.brief(&clone);
-    assert_eq!((&missed["status"], searches), (&json!("changed"), 1));
+    assert_eq!((&missed["status"], searches), (&json!("approved"), 1));
     assert!(missed["unrecoverable"].is_string(), "{missed}");
     assert_eq!(watch.brief(&clone), (missed, 0), "a miss is kept too");
 
@@ -1345,6 +1345,7 @@ fn a_fetch_that_brings_the_text_of_a_061_approval_is_all_the_next_command_search
     );
     let (brief, searches) = watch.brief(&clone);
     assert_eq!((&brief["status"], searches), (&json!("approved"), 1));
+    assert!(brief["unrecoverable"].is_null(), "{brief}");
     assert_eq!(watch.commits_searched(&clone), 1);
 }
 
