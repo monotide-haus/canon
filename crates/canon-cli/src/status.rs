@@ -254,7 +254,7 @@ impl Report for StatusReport {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusStorage {
-    /// `local`: in the folder the command runs in, which on a canon server is the server's own.
+    /// `local` (in the product repository) or `remote` (on a canon server).
     pub mode: &'static str,
 }
 
