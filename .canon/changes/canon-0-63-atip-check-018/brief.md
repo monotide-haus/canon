@@ -44,14 +44,15 @@ canon's CI judges its command line with atip-check 0.10.1. Contract 2.1, which c
 - canon writes a key's receipt only after the call succeeded, under the write lock, so a refused call leaves its key free. A dry run takes no key. No destructive command takes one.
 - A call that failed halfway or was killed leaves no receipt, and running it again is safe. `briefs approve`, `policy approve` and a signed `strategies promote` or `rollback` note their writes before the first one. So does `evidence add` with a signed risk approval. The next call of the same operation finishes or drops what was noted, and answers `unchanged` where it is done.
 - An unsigned `evidence add` writes its record in one rename and does not write the same record twice; the files it binds are stored by their content.
-- One thing the retry does not finish: an `evidence add` killed after staging its record leaves it staged. The retry answers `unchanged`, and `canon gate promote` moves the record to the ledger.
-- Nothing changes for a caller here. The checker's fixture gains the keyed batches it sends twice.
+- An `evidence add` or `add-all` asked to commit and killed after staging is finished by running it again. The record moves to the ledger, once. This alone changes for a caller.
+- The checker's fixture gains the keyed batches it sends twice.
 
 ### F3 Nothing to check
 
 - `gate check` and `format` over nothing already fail as `UNVERIFIABLE`; the checker's fixture now asks them.
-- `workflows check` in a repository with no workflow keeps answering ok, and so does `roadmap check` where `canon.yaml` has no `roadmap:`: both are optional to configure. The checker's fixture names the two in its notes, with this reason.
-- ==**A roadmap that `canon.yaml` configures and whose file is missing no longer answers ok.**== Today `roadmap check` reports it as missing and still answers ok, unless `roadmap.require_present` or `--strict`. Now it fails, exit 1, and `gate check` carries the same finding. `require_present` then decides for the status file only.
+- `workflows check` with no workflow keeps answering ok, and so does `roadmap check` without a `roadmap:`: both are optional. The checker's fixture notes name the two, with this reason.
+- ==**A roadmap that `canon.yaml` configures and whose file is missing no longer answers ok to `roadmap check`.**== Today it still does, unless `roadmap.require_present` or `--strict`. Now it fails, exit 1.
+- `gate check` gets no new way to fail. It passes as before and names the missing roadmap as an advisory; with `roadmap.require_present` it still fails.
 
 ### F4 No silent exemption
 
@@ -61,14 +62,14 @@ canon's CI judges its command line with atip-check 0.10.1. Contract 2.1, which c
 ## Acceptance
 
 - F1: ==**each case of the table, and `-abc`, `-f=v` and an operand too many, is refused as written, without the value in the answer.**== Failure: a switch given twice is not refused.
-- F2: a commit refused for a stale digest leaves its key usable; a keyed `briefs approve` stopped after its first write is finished by the same call. Failure: the key of a call that succeeded answers that call again and writes nothing.
-- F3: `gate check` over an empty repository is `UNVERIFIABLE`; with `roadmap:` configured and no file, `roadmap check` fails for the missing file and `gate check` names it. Failure: without `roadmap:`, `roadmap check` answers ok, and a repository with records and no violation is clean.
+- F2: a commit refused for a stale digest leaves its key usable. A keyed `briefs approve` stopped after its first write is finished by the same call. So is an `evidence add --promote` stopped after staging. Failure: without promotion asked for, the record stays staged.
+- F3: `gate check` over an empty repository is `UNVERIFIABLE`. A configured roadmap with no file fails `roadmap check`; `gate check` passes and names it. Failure: without `roadmap:`, `roadmap check` answers ok.
 - F4: `atip check --level L2 --deep` with 0.18.0 passes. Failure: a rule it could not judge for want of a fixture entry fails the run.
 
 ## Questions and assumptions
 
 - Decision: the refusals follow the contract even where canon's own reason said more; `field` is `""` because the fault is the command line's.
-- Decision: `require_present: false` no longer excuses a missing roadmap file; the key stays for the status file, so a `canon.yaml` that sets it still reads.
+- Decision: `roadmap check` asks about the roadmap, so a configured one with no file fails it. The gate turns no repository red for it unless `require_present` asks for that.
 - Assumption: no caller branches on `CONSTRAINT` for a repeated option.
 
 ## Out of scope
