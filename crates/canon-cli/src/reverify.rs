@@ -772,10 +772,23 @@ pub fn chore_violations(
     code_tree: &CodeTreeMemo,
     subject: &Subject,
 ) -> Vec<Violation> {
+    violations_by_chore(repo, ctx, code_tree, subject)
+        .into_iter()
+        .map(|(_, violation)| violation)
+        .collect()
+}
+
+/// [`chore_violations`], each with the chore change that asks for it.
+pub fn violations_by_chore(
+    repo: &Path,
+    ctx: &GateContext,
+    code_tree: &CodeTreeMemo,
+    subject: &Subject,
+) -> Vec<(Option<ChangeId>, Violation)> {
     let reviews = chore_review_gaps(repo, ctx, code_tree, subject)
         .into_iter()
         .map(|(change, why)| {
-            Violation::new(
+            let violation = Violation::new(
                 FailureClass::UnreviewedPromotion,
                 subject.subject_id.as_str(),
                 format!(
@@ -784,12 +797,13 @@ pub fn chore_violations(
                     chore_review_remedy(&change)
                 ),
             )
-            .process()
+            .process();
+            (Some(change), violation)
         });
     chore_gaps(repo, ctx, code_tree, subject)
         .into_iter()
         .map(|gap| {
-            Violation::new(
+            let violation = Violation::new(
                 FailureClass::UncoveredCell,
                 subject.subject_id.as_str(),
                 format!(
@@ -802,7 +816,8 @@ pub fn chore_violations(
                     gap.remedy()
                 ),
             )
-            .process()
+            .process();
+            (gap.chore, violation)
         })
         .chain(reviews)
         .collect()

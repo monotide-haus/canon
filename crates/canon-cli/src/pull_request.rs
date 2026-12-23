@@ -1,0 +1,404 @@
+//! What `canon gate check --pull-request <N>` judges (0.63): the changes linked to a pull request (`canon changes link`)
+//! and the rules of the repository, and nothing else, so an unfinished change elsewhere cannot turn it red.
+//!
+//! Every check runs as it does for the whole repository; [`Scope::judges`] then keeps the violations that belong here:
+//!
+//! - of a linked change: its workflow steps, its findings and review rounds, its tasks, the chore approvals it holds, and
+//!   the subjects it belongs to;
+//! - of a scenario a `@flow:` tag gives to a linked change, or that no tag gives to any change and whose subject a linked
+//!   change belongs to;
+//! - of the policy, the settings and the workflow definitions, whoever wrote them;
+//! - of a record that does not read, unless its file name says it belongs to another change. Whether such a record is one
+//!   of a linked change is not known, so the check is unverifiable then ([`is_unread`]).
+//!
+//! What names none of these is kept: a new kind of violation blocks until someone says whose it is.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use canon_gate::{GateContext, Violation};
+use canon_model::{ChangeId, ScenarioId};
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::brief_check::FlowChangesIndex;
+use crate::cli_error::CliError;
+use crate::write_log::{Kind, Write};
+
+/// What the check of a pull request or of a named commit came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Verdict {
+    /// The commit and the records could be read, and nothing is held against them.
+    Pass,
+    /// They could be read, and something is.
+    Fail,
+    /// They could not be read, so nothing is said of them; the check fails.
+    Unverifiable,
+    /// No change is linked to the pull request: nothing was judged, and nothing is blocked.
+    None,
+}
+
+impl Verdict {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Fail => "fail",
+            Self::Unverifiable => "unverifiable",
+            Self::None => "none",
+        }
+    }
+}
+
+/// A setting, a text or a link that was written after the approval of a change of the pull request.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Moved {
+    /// The change whose approval it is later than.
+    pub approval_of: String,
+    pub write: Write,
+}
+
+impl Moved {
+    fn line(&self) -> String {
+        let what = match self.write.kind {
+            Kind::Settings => "settings",
+            Kind::Text => "text",
+            Kind::Link => "linked",
+            Kind::Unlink => "unlinked",
+        };
+        format!(
+            "{}: {what} {} by {} at {}",
+            self.approval_of,
+            self.write.target,
+            self.write.actor,
+            self.write
+                .at
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+        )
+    }
+}
+
+/// A pull request as the links of the changes know it.
+#[derive(Debug)]
+pub struct PullRequest {
+    pub number: u64,
+    /// The changes linked to it now.
+    pub changes: Vec<ChangeId>,
+    /// The changes that were linked to it once.
+    pub unlinked: Vec<ChangeId>,
+    pub moved: Vec<Moved>,
+}
+
+impl PullRequest {
+    /// # Errors
+    /// What the links or the log of writes refuse with when one is there and cannot be read.
+    pub fn read(repo: &Path, number: u64) -> Result<Self, CliError> {
+        let changes = crate::links::for_pull_request(repo, number)?;
+        let unlinked = crate::links::unlinked_from(repo, number)?;
+        let mut moved = Vec::new();
+        for (change, linked) in changes
+            .iter()
+            .map(|change| (change, true))
+            .chain(unlinked.iter().map(|change| (change, false)))
+        {
+            moved.extend(
+                crate::write_log::since_approval(repo, change)?
+                    .into_iter()
+                    // Of a change that is not judged here only its leaving matters.
+                    .filter(|write| linked || write.kind == Kind::Unlink)
+                    .map(|write| Moved {
+                        approval_of: change.as_str().to_string(),
+                        write,
+                    }),
+            );
+        }
+        Ok(Self {
+            number,
+            changes,
+            unlinked,
+            moved,
+        })
+    }
+
+    /// The pull request when its links cannot be read.
+    pub fn unread(number: u64) -> Self {
+        Self {
+            number,
+            changes: Vec::new(),
+            unlinked: Vec::new(),
+            moved: Vec::new(),
+        }
+    }
+
+    /// The parts of the linked changes that are there and cannot be read, one line each.
+    pub fn unreadable(&self, repo: &Path) -> Vec<String> {
+        self.changes
+            .iter()
+            .flat_map(|change| {
+                crate::change_read::unreadable(repo, change)
+                    .into_iter()
+                    .map(move |part| format!("change `{}`: {part}", change.as_str()))
+            })
+            .collect()
+    }
+
+    /// What the text answer says before the verdict: the changes judged, the ones that were taken off, and what moved
+    /// since the approvals.
+    pub fn text(&self) -> String {
+        let mut out = format!("pull request {}: ", self.number);
+        if self.changes.is_empty() {
+            out.push_str("no change is linked to it, so nothing was judged\n");
+        } else {
+            out.push_str(&format!(
+                "judging {} linked change(s): {}\n",
+                self.changes.len(),
+                named(&self.changes)
+            ));
+        }
+        if !self.unlinked.is_empty() {
+            out.push_str(&format!(
+                "  linked before and not any more: {}\n",
+                named(&self.unlinked)
+            ));
+        }
+        if !self.moved.is_empty() {
+            out.push_str("  changed since the approval:\n");
+            for moved in &self.moved {
+                out.push_str(&format!("    {}\n", moved.line()));
+            }
+        }
+        out
+    }
+}
+
+fn named(changes: &[ChangeId]) -> String {
+    changes
+        .iter()
+        .map(|change| format!("`{}`", change.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Which violations belong to a set of changes (module doc).
+#[derive(Debug)]
+pub struct Scope {
+    changes: BTreeSet<ChangeId>,
+    /// The subjects the changes belong to, closed ones among the changes included.
+    subjects: BTreeSet<String>,
+    scenarios: BTreeSet<String>,
+    /// The `<area>.<surface>` of each of those scenarios.
+    surfaces: BTreeSet<String>,
+    /// Everything of the kind the repository knows: what is known and not above belongs to someone else.
+    known_changes: BTreeSet<String>,
+    known_subjects: BTreeSet<String>,
+}
+
+impl Scope {
+    pub fn of(repo: &Path, ctx: &GateContext, changes: &[ChangeId]) -> Self {
+        let changes: BTreeSet<ChangeId> = changes.iter().cloned().collect();
+        let latest = canon_gate::spec_coverage::latest_subjects(ctx);
+        let subjects: BTreeSet<String> = latest
+            .iter()
+            .filter(|subject| {
+                canon_gate::spec_coverage::adopted_change_ids(ctx, subject)
+                    .iter()
+                    .any(|change| changes.contains(change))
+            })
+            .map(|subject| subject.subject_id.as_str().to_string())
+            .collect();
+        let flows = FlowChangesIndex::lazy();
+        let mut scenarios = BTreeSet::new();
+        let mut surfaces = BTreeSet::new();
+        for scenario in canon_gate::spec_coverage::latest_scenarios(ctx) {
+            let id = &scenario.scenario_id;
+            let made_by = flows.changes_of(repo, &scenario.project_id, id);
+            let ours = if made_by.is_empty() {
+                scenario
+                    .subject_id
+                    .as_ref()
+                    .is_some_and(|subject| subjects.contains(subject.as_str()))
+            } else {
+                made_by.iter().any(|change| changes.contains(change))
+            };
+            if ours {
+                scenarios.insert(id.as_str().to_string());
+                surfaces.insert(format!("{}.{}", id.area(), id.surface()));
+            }
+        }
+        let known_changes = ctx
+            .changes
+            .iter()
+            .map(|change| change.change_id.as_str().to_string())
+            .chain(brief_slugs(repo))
+            .collect();
+        Self {
+            changes,
+            subjects,
+            scenarios,
+            surfaces,
+            known_changes,
+            known_subjects: latest
+                .iter()
+                .map(|subject| subject.subject_id.as_str().to_string())
+                .collect(),
+        }
+    }
+
+    /// Whether `violation` is one of the changes judged here or of the rules every change is judged by.
+    pub fn judges(&self, violation: &Violation) -> bool {
+        self.holds(&violation.subject)
+    }
+
+    pub fn holds_change(&self, change: &ChangeId) -> bool {
+        self.changes.contains(change)
+    }
+
+    /// Whether what a violation or an advisory names as its subject belongs here.
+    pub fn holds(&self, subject: &str) -> bool {
+        // `workflow <change>:…` and `workflow_event <change>#<seq>`; `workflow <name>@<version>` and `workflow <file>`
+        // are definitions, which are rules.
+        let of_workflow = ["workflow ", "workflow_event "]
+            .iter()
+            .find_map(|prefix| subject.strip_prefix(prefix));
+        if let Some(named) = of_workflow {
+            let head = named.split([':', '#']).next().unwrap_or(named);
+            return !self.of_another_change(head);
+        }
+        if is_record(subject) {
+            return !self.record_of_another(subject);
+        }
+        // `<change>#<round>.<seq>`, `<change>#<stage>.<round>` and the task `<change>#<n>`.
+        if let Some((head, _)) = subject.split_once('#') {
+            return ChangeId::parse(head).map_or(true, |change| self.changes.contains(&change));
+        }
+        if ScenarioId::parse(subject).is_ok() {
+            return self.scenarios.contains(subject);
+        }
+        if self.known_subjects.contains(subject) {
+            return self.subjects.contains(subject);
+        }
+        if self.of_another_change(subject) {
+            return false;
+        }
+        // `<area>.<surface>`, unless it is a section of the policy (`experimental.evidence_binding`).
+        match subject.split_once('.') {
+            Some((area, _)) if area != "experimental" => self.surfaces.contains(subject),
+            _ => true,
+        }
+    }
+
+    fn of_another_change(&self, name: &str) -> bool {
+        self.known_changes.contains(name)
+            && !self.changes.iter().any(|change| change.as_str() == name)
+    }
+
+    /// Whether the name of a record's file says it is of another change or of a scenario that is not judged here:
+    /// `kind=<kind>/<key>_<digest>.json`, the parts of the key joined by `_`.
+    fn record_of_another(&self, path: &str) -> bool {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let stem = name.strip_suffix(".json").unwrap_or(name);
+        let mut foreign = false;
+        for part in stem.split('_') {
+            let ours = self.changes.iter().any(|change| change.as_str() == part)
+                || self.scenarios.contains(part)
+                || self.subjects.contains(part);
+            if ours {
+                return false;
+            }
+            foreign |= self.known_changes.contains(part)
+                || self.known_subjects.contains(part)
+                || ScenarioId::parse(part).is_ok();
+        }
+        foreign
+    }
+}
+
+/// The names of the change directories, live and archived.
+fn brief_slugs(repo: &Path) -> impl Iterator<Item = String> {
+    let live = repo.join(canon_model::paths::CHANGES_DIR);
+    let archived = live.join("archive");
+    [live, archived]
+        .into_iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .filter_map(Result::ok)
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name != "archive")
+}
+
+/// Whether a violation's subject is the file of a record.
+fn is_record(subject: &str) -> bool {
+    subject.contains("kind=") || subject.ends_with(".json")
+}
+
+/// Whether `violation` says that something could not be read, so that the check can say neither pass nor fail: a record
+/// that does not read, or a commit git gave no answer about ([`canon_gate::staleness::GIT_UNAVAILABLE`]).
+pub fn is_unread(violation: &Violation) -> bool {
+    is_record(&violation.subject)
+        || violation.reason.as_deref() == Some(canon_gate::staleness::GIT_UNAVAILABLE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scope() -> Scope {
+        let set = |names: &[&str]| names.iter().map(ToString::to_string).collect();
+        Scope {
+            changes: BTreeSet::from([ChangeId::parse("ours").unwrap()]),
+            subjects: set(&["shared"]),
+            scenarios: set(&["cart.add.01"]),
+            surfaces: set(&["cart.add"]),
+            known_changes: set(&["ours", "theirs"]),
+            known_subjects: set(&["shared", "elsewhere"]),
+        }
+    }
+
+    #[test]
+    fn what_a_linked_change_holds_and_the_rules_are_judged() {
+        for subject in [
+            "cart.add.01",
+            "cart.add",
+            "ours#1.2",
+            "ours#code.4",
+            "workflow ours:build:test",
+            "workflow_event ours#3",
+            "shared",
+            "policy",
+            "staleness",
+            "experimental.evidence_binding",
+            "workflow release@1.2.0",
+            "workflow .canon/workflows/release.yaml",
+            "workflows",
+            "something new",
+            "kind=evidence/cart.add.01_0a1b2c3d.json",
+            "kind=review/unknown-key_0a1b2c3d.json",
+        ] {
+            assert!(scope().holds(subject), "{subject}");
+        }
+    }
+
+    #[test]
+    fn what_another_change_holds_is_not_judged() {
+        for subject in [
+            "cart.remove.01",
+            "cart.remove",
+            "theirs#1.2",
+            "unheard-of#1.2",
+            "workflow theirs:build:test",
+            "workflow_event theirs#3",
+            "theirs",
+            "elsewhere",
+            "kind=evidence/cart.remove.01_0a1b2c3d.json",
+            "kind=review/canon_change_theirs_0a1b2c3d.json",
+        ] {
+            assert!(!scope().holds(subject), "{subject}");
+        }
+    }
+
+    #[test]
+    fn a_record_of_both_a_linked_and_another_change_is_judged() {
+        assert!(scope().holds("kind=finding/theirs_ours_0a1b2c3d.json"));
+    }
+}
