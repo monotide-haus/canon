@@ -4,7 +4,8 @@
 #   scripts/server-image-smoke.sh --image IMAGE --version X.Y.Z [--settings FILE]
 #
 # Both binaries have the version, git is there, the user is not root, the web pages are there; then the server runs with a
-# read-only root, no capabilities, a tmpfs and an empty volume, and `/healthz` answers with the version. FILE replaces the
+# read-only root, no capabilities, a tmpfs and an empty volume, and `/healthz` answers with the version although the code host
+# in the settings does not exist. FILE replaces the
 # settings of this script, with the same paths. Exit 0 when all of it holds, 1 on the first that does not. Needs docker.
 set -euo pipefail
 
