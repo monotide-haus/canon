@@ -1,0 +1,56 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a311-9548-7015-8e8a-89cf52a9cac4"
+  },
+  "at": "2026-12-23T18:24:07.992271903Z",
+  "attachments": [
+    {
+      "case": "canonical_legacy_codex_migration_keeps_files_the_lock_does_not_prove",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "4bbd21d413d5e7eec8d0f49a4e3c3bcc72da589fe8cd51d5cb03741a62b6dd20"
+    },
+    {
+      "case": "canonical_legacy_codex_migration_keeps_user_files_and_is_idempotent",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "4bbd21d413d5e7eec8d0f49a4e3c3bcc72da589fe8cd51d5cb03741a62b6dd20"
+    },
+    {
+      "case": "canonical_legacy_codex_migration_never_deletes_through_a_symlinked_legacy_dir",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "4bbd21d413d5e7eec8d0f49a4e3c3bcc72da589fe8cd51d5cb03741a62b6dd20"
+    },
+    {
+      "case": "canonical_legacy_codex_migration_removes_emptied_skills_dir_but_keeps_codex_root",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "4bbd21d413d5e7eec8d0f49a4e3c3bcc72da589fe8cd51d5cb03741a62b6dd20"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:810a8900d0ddf3a2147ca3e9a51ee5a606661e9cf58fa7e4f8bbf4426cf859fa",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios>, and bun test -t report.dashboard.12, on 4cce28de3: 284 tests run: 284 passed, 4451 skipped"
+  },
+  "evidence_sha": "4cce28de3939201a9ebcdebd1a36d7d381c94a43",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 2058,
+  "scenario_id": "skills.install.09",
+  "schema": 3,
+  "staging_id": "44a8ca5c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a311-9548-7015-8e8a-89cf52a9cac4"
+  },
+  "at": "2026-12-23T18:35:33.444396940Z",
+  "attachments": [
+    {
+      "case": "tier_local_01_the_storage_block_takes_the_place_of_tiers",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "08456c283a8779ed1fe9f62359580f974c1ab4cfc6826668c2be100ee5d827bd"
+    },
+    {
+      "case": "tier_local_01_a_removed_key_is_refused_and_canon_migrate_rewrites_it",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "08456c283a8779ed1fe9f62359580f974c1ab4cfc6826668c2be100ee5d827bd"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:fbf64db3376f88aafd01e50cc5b0b7db1bb0f760fe2b1e33d8a1f8e9a4f7dc20",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios>, and bun test -t report.dashboard.12, on 4cce28de3: 70 tests run: 70 passed, 4665 skipped"
+  },
+  "evidence_sha": "4cce28de3939201a9ebcdebd1a36d7d381c94a43",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 250,
+  "scenario_id": "tier.local.01",
+  "schema": 3,
+  "staging_id": "063e8e5d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

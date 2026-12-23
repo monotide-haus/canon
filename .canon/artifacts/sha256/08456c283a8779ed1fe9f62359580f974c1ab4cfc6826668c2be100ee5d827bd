@@ -1,0 +1,106 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="71" skipped="0" failures="0" errors="0" uuid="01e365c1-0efc-4a7b-8772-6f901080dc3d" timestamp="2026-12-23T18:33:49.145+00:00" time="15.845">
+    <testsuite name="canon-cli" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="legacy::tests::tier_durability_07_migrate_failures_keep_their_cause" classname="canon-cli" timestamp="2026-12-23T18:33:49.149+00:00" time="0.020" />
+        <testcase name="retention::tests::tier_durability_10_an_unopenable_audit_file_is_an_error" classname="canon-cli" timestamp="2026-12-23T18:33:49.149+00:00" time="0.023" />
+        <testcase name="retention::tests::tier_durability_08_an_audit_line_and_its_newline_leave_in_one_write_call" classname="canon-cli" timestamp="2026-12-23T18:33:49.149+00:00" time="0.025" />
+        <testcase name="retention::tests::tier_durability_09_two_audit_lines_stay_two_lines_in_the_file" classname="canon-cli" timestamp="2026-12-23T18:33:49.149+00:00" time="0.026" />
+        <testcase name="retention::tests::tier_durability_10_the_audit_file_is_created_restrictively" classname="canon-cli" timestamp="2026-12-23T18:33:49.170+00:00" time="0.010" />
+    </testsuite>
+    <testsuite name="canon-cli::atip_incomplete" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="atip_midway_10_the_io_failure_codes_keep_their_names_exits_and_retryability" classname="canon-cli::atip_incomplete" timestamp="2026-12-23T18:33:49.173+00:00" time="0.007" />
+        <testcase name="atip_midway_13_an_io_failure_code_that_moves_or_is_absorbed_fails_the_check" classname="canon-cli::atip_incomplete" timestamp="2026-12-23T18:33:49.175+00:00" time="0.008" />
+    </testsuite>
+    <testsuite name="canon-cli::ledger_migrate" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="ledger_migrate_05_an_interrupted_promote_in_staging_refuses_the_plan" classname="canon-cli::ledger_migrate" timestamp="2026-12-23T18:33:49.180+00:00" time="0.386" />
+        <testcase name="ledger_migrate_08_another_digest_is_refused_plan_changed" classname="canon-cli::ledger_migrate" timestamp="2026-12-23T18:33:49.184+00:00" time="0.539" />
+        <testcase name="ledger_migrate_06_commit_renames_with_git_and_rewrites_evidence_canon_yaml_and_gitignore" classname="canon-cli::ledger_migrate" timestamp="2026-12-23T18:33:49.180+00:00" time="0.667" />
+        <testcase name="ledger_migrate_04_preview_lists_everything_and_writes_nothing" classname="canon-cli::ledger_migrate" timestamp="2026-12-23T18:33:49.175+00:00" time="0.747" />
+        <testcase name="ledger_migrate_10_sqlite_rows_take_their_0_30_keys" classname="canon-cli::ledger_migrate" timestamp="2026-12-23T18:33:49.723+00:00" time="0.848" />
+        <testcase name="ledger_migrate_09_revert_restores_the_tree_the_sqlite_file_and_the_index" classname="canon-cli::ledger_migrate" timestamp="2026-12-23T18:33:49.567+00:00" time="1.156" />
+    </testsuite>
+    <testsuite name="canon-cli::ledger_naming" tests="10" skipped="0" errors="0" failures="0">
+        <testcase name="ledger_naming_01_every_kind_is_stored_under_the_one_name_rule" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:49.847+00:00" time="0.033" />
+        <testcase name="ledger_naming_01_sqlite_rows_carry_the_same_key" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:49.881+00:00" time="0.018" />
+        <testcase name="ledger_naming_02_project_leads_tags_say_which_key_and_a_review_name_has_no_pin" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:49.899+00:00" time="0.021" />
+        <testcase name="ledger_naming_04_escaping_is_only_in_the_name" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:49.922+00:00" time="0.449" />
+        <testcase name="ledger_naming_03_integers_are_plain_and_order_comes_from_the_body" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:49.920+00:00" time="0.456" />
+        <testcase name="ledger_naming_05_a_long_name_hashes_its_free_text_component" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:50.371+00:00" time="0.010" />
+        <testcase name="ledger_naming_06_a_git_key_conflict_refuses_the_batch_and_leaves_nothing" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:50.376+00:00" time="0.010" />
+        <testcase name="ledger_naming_09_an_archive_with_other_bytes_refuses_the_ledger_write" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:50.387+00:00" time="0.013" />
+        <testcase name="ledger_naming_08_sqlite_key_conflict_rolls_the_batch_back" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:50.381+00:00" time="0.025" />
+        <testcase name="ledger_naming_11_effect_and_manifest_ids_follow_the_new_rule" classname="canon-cli::ledger_naming" timestamp="2026-12-23T18:33:50.400+00:00" time="0.309" />
+    </testsuite>
+    <testsuite name="canon-cli::migrate" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="tier_durability_07_a_canon_yaml_that_cannot_be_replaced_stops_the_migrate_incomplete_and_the_next_run_finishes" classname="canon-cli::migrate" timestamp="2026-12-23T18:33:50.406+00:00" time="0.796" />
+    </testsuite>
+    <testsuite name="canon-cli::report" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="tier_retired_13_snapshot_writes_nine_parquet_files_and_a_manifest_under_the_given_dir" classname="canon-cli::report" timestamp="2026-12-23T18:33:50.723+00:00" time="0.488" />
+        <testcase name="tier_retired_14_a_0_38_report_with_the_session_costs_section_is_drift_until_it_is_rebuilt" classname="canon-cli::report" timestamp="2026-12-23T18:33:51.202+00:00" time="1.909" />
+    </testsuite>
+    <testsuite name="canon-cli::session_kinds_removal" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="tier_retired_06_a_0_29_named_file_under_kind_session_does_not_make_migrate_refuse" classname="canon-cli::session_kinds_removal" timestamp="2026-12-23T18:33:51.212+00:00" time="0.498" />
+        <testcase name="tier_retired_08_purge_of_another_kind_is_refused_and_deletes_nothing" classname="canon-cli::session_kinds_removal" timestamp="2026-12-23T18:33:51.710+00:00" time="0.750" />
+        <testcase name="tier_retired_15_a_kind_session_directory_in_the_ledger_breaks_no_command_and_is_left_alone" classname="canon-cli::session_kinds_removal" timestamp="2026-12-23T18:33:51.741+00:00" time="1.471" />
+        <testcase name="tier_retired_20_unreadable_bodies_in_the_retired_directories_change_nothing_and_under_a_live_kind_are_named" classname="canon-cli::session_kinds_removal" timestamp="2026-12-23T18:33:51.807+00:00" time="3.338" />
+    </testsuite>
+    <testsuite name="canon-cli::migrate_retired_kinds" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="tier_retired_21_migrate_deletes_the_retired_kinds_and_a_second_run_has_nothing_to_do" classname="canon-cli::migrate_retired_kinds" timestamp="2026-12-23T18:33:50.571+00:00" time="1.169" />
+        <testcase name="tier_retired_22_a_change_after_the_preview_makes_the_commit_stale_and_deletes_nothing" classname="canon-cli::migrate_retired_kinds" timestamp="2026-12-23T18:33:50.710+00:00" time="1.096" />
+    </testsuite>
+    <testsuite name="canon-cli::storage_and_gate_scenarios" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="tier_storage_12_ledger_compact_previews_the_superseded_versions_then_moves_them_on_the_previewed_digest" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-23T18:33:52.461+00:00" time="1.756" />
+        <testcase name="tier_storage_13_ledger_compact_refuses_a_plan_that_changed_a_commit_without_a_digest_and_a_ledger_with_no_archive" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-23T18:33:53.111+00:00" time="1.534" />
+        <testcase name="tier_storage_14_export_prints_a_redacted_retention_manifest_and_writes_it_to_a_private_file_on_request" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-23T18:33:53.212+00:00" time="1.568" />
+        <testcase name="tier_storage_16_purge_previews_the_removal_set_then_deletes_exactly_that_set_on_the_previewed_digest" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-23T18:33:54.645+00:00" time="0.317" />
+        <testcase name="tier_storage_15_export_refuses_sensitive_records_without_policy_permission_an_unknown_kind_and_an_unreadable_bound" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-23T18:33:54.218+00:00" time="0.838" />
+        <testcase name="tier_storage_17_purge_refuses_a_stale_digest_a_kind_outside_its_two_and_a_missing_cutoff_and_deletes_nothing" classname="canon-cli::storage_and_gate_scenarios" timestamp="2026-12-23T18:33:54.781+00:00" time="0.540" />
+    </testsuite>
+    <testsuite name="canon-cli::tier_local_build" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="tier_local_13_the_lock_file_holds_no_object_store_or_postgres_client" classname="canon-cli::tier_local_build" timestamp="2026-12-23T18:33:54.963+00:00" time="0.008" />
+        <testcase name="tier_local_14_ci_has_no_live_tier_or_network_job" classname="canon-cli::tier_local_build" timestamp="2026-12-23T18:33:54.971+00:00" time="0.008" />
+    </testsuite>
+    <testsuite name="canon-cli::tier_local_storage" tests="11" skipped="0" errors="0" failures="0">
+        <testcase name="tier_local_01_the_storage_block_takes_the_place_of_tiers" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:33:55.321+00:00" time="0.488" />
+        <testcase name="tier_local_02_a_stale_plan_and_an_unsafe_file_write_nothing" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:33:55.809+00:00" time="1.304" />
+        <testcase name="tier_local_05_init_writes_the_storage_block_and_the_records_land_where_the_table_says" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:33:57.922+00:00" time="1.460" />
+        <testcase name="tier_local_04_a_setting_that_would_strand_records_is_refused_with_the_entry_as_the_field" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:33:57.666+00:00" time="2.499" />
+        <testcase name="tier_local_06_an_unusable_storage_setting_or_progress_store_is_refused" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:33:59.382+00:00" time="1.681" />
+        <testcase name="tier_local_08_a_corrupt_progress_database_only_stops_queries_that_need_it" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:34:01.064+00:00" time="0.820" />
+        <testcase name="tier_local_03_remote_settings_are_applied_with_a_warning_for_the_rows_that_are_not_carried" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:33:57.113+00:00" time="5.311" />
+        <testcase name="tier_local_12_the_declarations_lack_the_removed_codes" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:34:02.424+00:00" time="0.770" />
+        <testcase name="tier_local_07_local_reads_and_run_purge_use_the_expected_stores" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:34:00.165+00:00" time="3.102" />
+        <testcase name="tier_local_11_the_removed_commands_are_usage_errors_and_leave_the_schema" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:34:01.884+00:00" time="1.803" />
+        <testcase name="tier_local_01_a_removed_key_is_refused_and_canon_migrate_rewrites_it" classname="canon-cli::tier_local_storage" timestamp="2026-12-23T18:33:55.145+00:00" time="9.846" />
+    </testsuite>
+    <testsuite name="canon-cli::tier_local_lfs" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="tier_local_09_lfs_attachments_get_the_filter_file_and_a_pointer_is_bytes_not_received" classname="canon-cli::tier_local_lfs" timestamp="2026-12-23T18:33:54.980+00:00" time="2.685" />
+        <testcase name="tier_local_10_without_git_lfs_every_attachment_writer_refuses_and_writes_nothing" classname="canon-cli::tier_local_lfs" timestamp="2026-12-23T18:33:55.055+00:00" time="2.866" />
+    </testsuite>
+    <testsuite name="canon-gate" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="artifact_store::tests::tier_durability_03_publishing_two_blobs_syncs_the_store_directory_once_after_both_renames_and_an_existing_blob_syncs_nothing" classname="canon-gate" timestamp="2026-12-23T18:34:03.267+00:00" time="0.023" />
+        <testcase name="artifact_store::tests::tier_durability_04_a_store_directory_that_cannot_be_synced_removes_the_placed_blobs_and_fails_skipped_as_root" classname="canon-gate" timestamp="2026-12-23T18:34:03.290+00:00" time="0.010" />
+        <testcase name="artifact_store::tests::tier_durability_release_01_a_debug_build_traces_two_renames_then_one_directory_sync" classname="canon-gate" timestamp="2026-12-23T18:34:03.301+00:00" time="0.009" />
+    </testsuite>
+    <testsuite name="canon-model" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="schema_export::tests::tier_retired_12_emits_exactly_one_schema_per_record_kind" classname="canon-model" timestamp="2026-12-23T18:34:03.311+00:00" time="0.026" />
+    </testsuite>
+    <testsuite name="canon-store" tests="12" skipped="0" errors="0" failures="0">
+        <testcase name="atomic::tests::tier_durability_01_one_write_syncs_the_file_then_renames_then_syncs_the_parent_directory" classname="canon-store" timestamp="2026-12-23T18:34:03.338+00:00" time="0.015" />
+        <testcase name="atomic::tests::tier_durability_02_a_path_with_no_parent_is_invalid_input" classname="canon-store" timestamp="2026-12-23T18:34:03.353+00:00" time="0.008" />
+        <testcase name="atomic::tests::tier_durability_02_a_refused_path_records_no_sync" classname="canon-store" timestamp="2026-12-23T18:34:03.356+00:00" time="0.006" />
+        <testcase name="atomic::tests::tier_durability_release_01_a_debug_build_traces_file_sync_then_rename_then_directory_sync" classname="canon-store" timestamp="2026-12-23T18:34:03.362+00:00" time="0.007" />
+        <testcase name="atomic::tests::tier_durability_05_an_unreadable_parent_fails_the_directory_sync_naming_the_directory_skipped_as_root" classname="canon-store" timestamp="2026-12-23T18:34:03.361+00:00" time="0.008" />
+        <testcase name="atomic::tests::tier_durability_release_02_every_trace_call_in_the_writers_stands_under_cfg_debug_assertions" classname="canon-store" timestamp="2026-12-23T18:34:03.369+00:00" time="0.007" />
+        <testcase name="fold::tests::an_equal_at_tie_goes_to_the_greater_schema_even_when_the_lower_schema_has_the_greater_digest" classname="canon-store" timestamp="2026-12-23T18:34:03.370+00:00" time="0.011" />
+        <testcase name="fold::tests::latest_at_wins_per_key" classname="canon-store" timestamp="2026-12-23T18:34:03.377+00:00" time="0.006" />
+        <testcase name="sqlite_tier::tests::tier_durability_12_a_plain_begin_that_reads_first_fails_with_database_is_locked_when_a_writer_gets_in" classname="canon-store" timestamp="2026-12-23T18:34:03.383+00:00" time="0.026" />
+        <testcase name="sqlite_tier::tests::tier_durability_11_rekey_takes_the_write_lock_first_so_a_writer_in_the_gap_cannot_make_it_fail" classname="canon-store" timestamp="2026-12-23T18:34:03.381+00:00" time="0.032" />
+        <testcase name="sqlite_tier::tests::tier_durability_13_a_new_progress_db_and_its_sidecars_are_owner_only" classname="canon-store" timestamp="2026-12-23T18:34:03.409+00:00" time="0.019" />
+        <testcase name="sqlite_tier::tests::tier_durability_14_an_existing_progress_db_keeps_its_mode" classname="canon-store" timestamp="2026-12-23T18:34:03.414+00:00" time="0.021" />
+    </testsuite>
+    <testsuite name="canon-cli::write_durability" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="tier_durability_06_no_source_outside_canon_store_keeps_a_private_temp_and_rename_write" classname="canon-cli::write_durability" timestamp="2026-12-23T18:34:03.194+00:00" time="0.161" />
+    </testsuite>
+<testsuite name="packages/dashboard" tests="1" failures="0" errors="0"><testcase name="report.dashboard.12: the page total counts advisories across briefs and says when there are none" classname="" time="0.110625" file="test/briefs-render.test.ts" line="604" assertions="4" />
+    </testsuite></testsuites>

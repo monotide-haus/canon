@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a311-9548-7015-8e8a-89cf52a9cac4"
+  },
+  "at": "2026-12-23T18:35:33.444396940Z",
+  "attachments": [
+    {
+      "case": "atip_midway_10_the_io_failure_codes_keep_their_names_exits_and_retryability",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "08456c283a8779ed1fe9f62359580f974c1ab4cfc6826668c2be100ee5d827bd"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:c21e1d03b60c0cbc58bb6e51dd4610894f71279185f227977bbdd89fd543a2a4",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios>, and bun test -t report.dashboard.12, on 4cce28de3: 70 tests run: 70 passed, 4665 skipped"
+  },
+  "evidence_sha": "4cce28de3939201a9ebcdebd1a36d7d381c94a43",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 725,
+  "scenario_id": "atip.midway.10",
+  "schema": 3,
+  "staging_id": "ed151f2f",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

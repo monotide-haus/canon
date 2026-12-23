@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="18" skipped="0" failures="0" errors="0" uuid="3aa98045-7464-446e-bcfd-f9e03996a2d0" timestamp="2026-12-23T18:06:53.887+00:00" time="79.108">
+    <testsuite name="canon-cli" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="divergence::tests::a_refused_candidate_consumes_no_run_seq" classname="canon-cli" timestamp="2026-12-23T18:06:56.430+00:00" time="0.445" />
+        <testcase name="divergence::tests::status_reflects_a_resolved_divergence" classname="canon-cli" timestamp="2026-12-23T18:06:56.786+00:00" time="0.239" />
+        <testcase name="inventory::tests::unknown_namespace_is_counted_once_per_scenario_and_namespace" classname="canon-cli" timestamp="2026-12-23T18:06:57.466+00:00" time="0.160" />
+        </testsuite>
+    <testsuite name="canon-cli::brief_approve" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="approving_binds_the_brief_and_any_later_edit_is_refused_until_reapproved" classname="canon-cli::brief_approve" timestamp="2026-12-23T18:06:59.646+00:00" time="1.447" />
+    </testsuite>
+    <testsuite name="canon-cli::guide" tests="4" skipped="0" errors="0" failures="0">
+        <testcase name="skills_show_full_appends_every_reference_and_is_a_no_op_elsewhere" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.663+00:00" time="0.162" />
+        <testcase name="skills_show_prints_the_embedded_guide_bytes_without_a_repo" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.943+00:00" time="0.163" />
+        <testcase name="skills_show_ignores_the_declared_role" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.826+00:00" time="0.385" />
+        <testcase name="skills_show_json_carries_name_text_guides_and_the_version_under_x_canon" classname="canon-cli::guide" timestamp="2026-12-23T18:07:08.882+00:00" time="0.349" />
+    </testsuite>
+    <testsuite name="canon-cli::policy" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="a_repo_without_a_policy_gets_no_approval_advisory" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.137+00:00" time="0.178" />
+        <testcase name="approve_refuses_a_repo_with_no_policy" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.290+00:00" time="0.086" />
+        <testcase name="approve_refuses_an_empty_approver" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.299+00:00" time="0.253" />
+        <testcase name="the_approval_file_is_never_ignored" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.376+00:00" time="0.204" />
+        <testcase name="approve_records_the_policy_digest_the_approver_the_time_and_the_note" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.282+00:00" time="0.385" />
+        <testcase name="gate_check_and_status_advise_until_the_current_policy_is_approved" classname="canon-cli::policy" timestamp="2026-12-23T18:07:16.316+00:00" time="1.261" />
+    </testsuite>
+    <testsuite name="canon-cli::read_effects" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="stale_index_a_recording_command_refreshes_it" classname="canon-cli::read_effects" timestamp="2026-12-23T18:07:17.398+00:00" time="1.227" />
+        <testcase name="stale_index_status_and_gate_check_grade_a_stale_index_as_a_sync_would_leave_it_without_writing_it" classname="canon-cli::read_effects" timestamp="2026-12-23T18:07:17.452+00:00" time="4.076" />
+        </testsuite>
+    <testsuite name="canon-plugin" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="overlay::tests::undeclared_field_is_rejected" classname="canon-plugin" timestamp="2026-12-23T18:08:01.756+00:00" time="0.008" />
+        </testsuite>
+    <testsuite name="canon-vocab" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="manifest::loader::tests::load_plugin_dir_reads_directives_and_enums" classname="canon-vocab" timestamp="2026-12-23T18:08:11.302+00:00" time="0.008" />
+        </testsuite>
+    </testsuites>

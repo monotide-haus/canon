@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-owner-per-soo",
+    "role": "implementer",
+    "session_id": "01a2a311-9548-7015-8e8a-89cf52a9cac4"
+  },
+  "at": "2026-12-23T18:20:34.134875896Z",
+  "attachments": [
+    {
+      "case": "gate_git_env_19_a_large_lent_store_changes_no_answer_of_a_repository_that_holds_everything",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0623.xml",
+      "sha256": "4bbd21d413d5e7eec8d0f49a4e3c3bcc72da589fe8cd51d5cb03741a62b6dd20"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "05669522f712d8252a7b23b4250ee75ef1ceb6b7",
+  "digest": "sha256:e063545f8a2532316b3fb9e5daa590b4d0004f1c9190a30306306c60c04a84b2",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios>, and bun test -t report.dashboard.12, on 4cce28de3: 284 tests run: 284 passed, 4451 skipped"
+  },
+  "evidence_sha": "4cce28de3939201a9ebcdebd1a36d7d381c94a43",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 230,
+  "scenario_id": "gate.git-env.19",
+  "schema": 3,
+  "staging_id": "cff09897",
+  "verification": "faithful",
+  "worktree_dirty": false
+}
