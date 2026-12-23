@@ -500,7 +500,11 @@ impl Server {
     }
 
     fn link(&self, operation: &str, number: u64) {
-        let url = format!("https://github.com/{REPOSITORY}/pull/{number}");
+        self.link_to(operation, REPOSITORY, number);
+    }
+
+    fn link_to(&self, operation: &str, repository: &str, number: u64) {
+        let url = format!("https://github.com/{repository}/pull/{number}");
         let input = json!({"id": CHANGE, "url": url});
         self.act(REPOSITORY, operation, "implementer", "impl", input);
     }
@@ -834,4 +838,17 @@ fn server_github_07_the_manifest_names_the_address_the_server_takes_deliveries_a
     // the webhook itself answers there: only it asks for a signature
     let answer = Server::agent().post(address).send_empty().unwrap();
     assert_eq!(answer.status().as_u16(), 401);
+}
+
+#[test]
+fn server_github_10_a_link_to_another_repository_is_named_and_does_not_count() {
+    let server = Server::started();
+    let head = server.fixture.reviewed.clone();
+    server.wait_for(&head, "success", "Nothing judged: no change");
+    server.link_to("changes.link", "acme/former", 1);
+    server.wait_for(&head, "success", "Nothing judged: the links are of another");
+    let held = server.github.held();
+    let summary = held.runs[0]["output"]["summary"].as_str().unwrap();
+    let named = format!("{CHANGE}: acme/former#1");
+    assert!(summary.contains(&named), "{summary}");
 }

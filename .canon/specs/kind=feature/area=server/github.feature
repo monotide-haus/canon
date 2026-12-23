@@ -98,3 +98,14 @@ Feature: server github
     When its access to GitHub is about to end after an hour
     Then the new pull request gets its check, and no call to GitHub was made with an ended access
     And no secret is in the server's log, its data folder or a git setting
+
+  # canon: {"schema":1,"at":"2026-12-23T16:46:33Z","actor":{"agent_id":"srv-github","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F4
+  @server.github.10
+  Scenario: A link to another repository is named and does not count
+    Given an open pull request, and a change whose link names the same number in another repository, as after a rename
+    When the check is posted
+    Then its title says that nothing was judged because the links are of another repository
+    And its summary names the change and that repository
