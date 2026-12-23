@@ -141,6 +141,19 @@ function isDisabled(page: Page): Promise<boolean> {
   return page.$eval(BUTTON, (button) => (button as HTMLButtonElement).disabled);
 }
 
+/** What the button says it waits for: the line it names with `aria-describedby`, or `null` when it names none. */
+function stillNeeded(page: Page): Promise<string | null> {
+  return page.$eval(BUTTON, (button) => {
+    const id = button.getAttribute("aria-describedby");
+    return id ? document.getElementById(id)!.textContent : null;
+  });
+}
+
+/** How far down the document an element starts. */
+function top(page: Page, selector: string): Promise<number> {
+  return page.$eval(selector, (node) => node.getBoundingClientRect().top + window.scrollY);
+}
+
 /** What holds the focus: the element's tag and text. */
 function focused(page: Page): Promise<{ tag: string; text: string }> {
   return page.evaluate(() => ({
@@ -214,8 +227,20 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
   await page.type("input[name='note']", "Go.");
   expect(await textOf(page, "form [role='status']")).toContain("2 selected");
 
+  const cardTop = await top(page, "article");
   await page.click(BUTTON);
   await page.waitForSelector(`${BUTTON}[aria-disabled='true']`);
+  // What was sent cannot be changed while it is sent; nothing moves and the focus stays on the button.
+  expect(
+    await page.$$eval("article input[type='checkbox'], form input", (inputs) =>
+      inputs.map((input) => {
+        const { type, disabled, readOnly } = input as HTMLInputElement;
+        return type === "checkbox" ? disabled : readOnly;
+      }),
+    ),
+  ).toEqual([true, true, true, true, true]);
+  expect((await focused(page)).tag).toBe("BUTTON");
+  expect(await top(page, "article")).toBe(cardTop);
   // Pending: neither another press nor Enter sends a second request.
   await page.click(BUTTON);
   await page.keyboard.press("Enter");
@@ -238,6 +263,9 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
   expect(await textOf(page, "[data-slot='inline-alert'][role='status']")).toEqual([
     "Approved add-cart, add-login by Ana.",
   ]);
+  // One brief is left, which needs no list.
+  expect(await page.$$("[data-overview]")).toEqual([]);
+  expect(await stillNeeded(page)).toBe("Still needed: a brief");
   expect(await textOf(page, "main p")).toContain("No advisories in the listed briefs.");
   expect(await textOf(page, "form [role='status']")).toContain("None selected");
   expect(await page.evaluate(FIELD_VALUES)).toEqual(["Ana", "Go."]);
@@ -257,6 +285,102 @@ test("report.dashboard.20: two briefs are approved with one name and one answer,
   expect(await textOf(page, "main")).toEqual([expect.stringContaining("No brief awaits approval")]);
   expect(await focused(page)).toEqual({ tag: "DIV", text: "Approved add-search by Ana." });
   expect(await textOf(page, "section h2")).toEqual(["Approved through an agent"]);
+  expect(faults).toEqual([]);
+  await page.close();
+}, 60_000);
+
+test("report.dashboard.28: the list at the top says which briefs can be approved, leads to each, and follows the page", async () => {
+  const long = (changeId: string, over: Partial<Brief> = {}): Brief =>
+    brief(changeId, {
+      sections: [
+        {
+          key: "intent",
+          role: "context",
+          heading: "Intent",
+          line: 3,
+          body: Array.from({ length: 20 }, () => [`What ${changeId} changes.`, ""]).flat(),
+          steps: [],
+        },
+      ],
+      ...over,
+    });
+  const briefs = [
+    long("add-cart"),
+    long("add-login", {
+      approvable: false,
+      findings: [
+        {
+          severity: "blocker",
+          rule: "brief.placeholder",
+          line: 7,
+          message: "TODO",
+          hint: "write it",
+          section: "intent",
+          blocksApproval: true,
+        },
+      ],
+      counts: { blockers: 1, advisories: 0 },
+    }),
+    long("add-search"),
+    long("add-sync"),
+  ];
+  api = {
+    list: () =>
+      Response.json({ ok: true, data: { briefs, relayed: [], delegated: [], unreadable: [] } }),
+    approve: () =>
+      Response.json({
+        ok: true,
+        data: {
+          approvedBy: "Ana",
+          policyApproved: false,
+          approvals: [{ change: "add-cart", outcome: "written" }],
+        },
+      }),
+  };
+  const { page, faults } = await open("ready");
+  await page.setViewport({ width: 1440, height: 900 });
+
+  const rows = "[data-overview] li";
+  expect(await textOf(page, "[data-overview] p")).toEqual(["3 of 4 briefs can be approved"]);
+  expect(await textOf(page, rows)).toEqual([
+    "add-cart",
+    "add-loginNot approvable yet: 1 blocker to clear in the brief.",
+    "add-search",
+    "add-sync",
+  ]);
+  expect(
+    await page.$$eval(rows, (items) =>
+      items.map((item) => item.querySelector("svg")!.classList.contains("lucide-lock")),
+    ),
+  ).toEqual([false, true, false, false]);
+  // The form is still on the first screen.
+  expect(await page.$eval(BUTTON, (b) => b.getBoundingClientRect().bottom)).toBeLessThan(900);
+
+  // A link brings its card into view, with its top clear of the edge, and puts the focus on its title.
+  const inView = (changeId: string) =>
+    page.$eval(`article[data-change="${changeId}"]`, (card) => {
+      const { top } = card.getBoundingClientRect();
+      return top > 0 && top < 100;
+    });
+  await page.click(`${rows}[data-change="add-search"] a`);
+  expect(await inView("add-search")).toBe(true);
+  expect(await focused(page)).toEqual({ tag: "H2", text: "add-search" });
+  await page.focus(`${rows}[data-change="add-login"] a`);
+  await page.keyboard.press("Enter");
+  expect(await inView("add-login")).toBe(true);
+  expect(await focused(page)).toEqual({ tag: "H2", text: "add-login" });
+
+  await page.click(box("add-cart"));
+  await page.type("input[name='by']", "Ana");
+  await page.type("input[name='note']", "Go.");
+  await page.click(BUTTON);
+  await page.waitForFunction(() => document.querySelectorAll("article").length === 3);
+  expect(await textOf(page, "[data-overview] p")).toEqual(["2 of 3 briefs can be approved"]);
+  expect(await textOf(page, rows)).toEqual([
+    "add-loginNot approvable yet: 1 blocker to clear in the brief.",
+    "add-search",
+    "add-sync",
+  ]);
   expect(faults).toEqual([]);
   await page.close();
 }, 60_000);
@@ -326,14 +450,21 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
   expect(card).toContain(IMAGE);
 
   expect(await isDisabled(page)).toBe(true);
+  expect(await stillNeeded(page)).toBe("Still needed: a brief");
   await page.click(box("add-script"));
   expect(await isDisabled(page)).toBe(true);
+  expect(await stillNeeded(page)).toBe("Still needed: your name, your answer");
+  const cardTop = await top(page, "article");
   await page.type("input[name='by']", "Ana");
   expect(await isDisabled(page)).toBe(true);
+  expect(await stillNeeded(page)).toBe("Still needed: your answer");
   await page.type("input[name='note']", "  ");
   expect(await isDisabled(page)).toBe(true);
   await page.type("input[name='note']", "Go.");
   expect(await isDisabled(page)).toBe(false);
+  expect(await stillNeeded(page)).toBeNull();
+  // The line keeps its room, so nothing moved while typing.
+  expect(await top(page, "article")).toBe(cardTop);
   expect(requests).toBe(0);
 
   await page.click(BUTTON);
@@ -353,6 +484,7 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
   ).toEqual(["alert"]);
   // The refused card says so beside its title, and only that one.
   expect(await textOf(page, "article h2")).toEqual(["add-scriptRefused", "add-login"]);
+  expect(await textOf(page, "[data-overview] li")).toEqual(["add-scriptRefused", "add-login"]);
   expect(
     await page.$$eval("article", (cards) =>
       cards.map((one) => [one.dataset.change, one.dataset.refused !== undefined]),

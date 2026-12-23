@@ -138,6 +138,7 @@ test("a brief with a finding severity and a section role it does not know render
     createElement(BriefCard, {
       brief: brief(),
       isSelected: false,
+      isBusy: false,
       isRefused: false,
       onSelectionChange: () => {},
     }),

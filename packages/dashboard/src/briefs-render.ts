@@ -181,6 +181,27 @@ export function approveDisabled(
   return selected === 0 || busy || by.trim() === "" || note.trim() === "";
 }
 
+/** What Approve still waits for, as the line beside it says it; empty when it waits for nothing. */
+export function stillNeededText(selected: number, by: string, note: string): string {
+  const missing =
+    selected === 0
+      ? ["a brief"]
+      : [by.trim() === "" && "your name", note.trim() === "" && "your answer"].filter(Boolean);
+  return missing.length ? `Still needed: ${missing.join(", ")}` : "";
+}
+
+/** Why a brief cannot be approved, in the words its card and the list at the top both use; empty when nothing blocks it. */
+export function blockedText(brief: Pick<Brief, "findings">): string {
+  const blocking = brief.findings.filter((f) => f.blocksApproval).length;
+  if (blocking === 0) return "";
+  return `Not approvable yet: ${blocking} blocker${blocking === 1 ? "" : "s"} to clear in the brief.`;
+}
+
+/** The line over the list of waiting briefs. */
+export function approvableText(briefs: Pick<Brief, "approvable">[]): string {
+  return `${briefs.filter((b) => b.approvable).length} of ${briefs.length} briefs can be approved`;
+}
+
 /** "None selected" / "1 selected" / "3 selected". */
 export function selectionText(count: number): string {
   return count === 0 ? "None selected" : `${count} selected`;

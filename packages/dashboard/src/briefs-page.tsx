@@ -2,6 +2,7 @@ import { EmptyState, InlineAlert } from "@rhodeve/rhei-ui";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ApproveError, ApproveForm, RequestError } from "./briefs-approve";
 import { BriefCard } from "./briefs-card";
+import { BriefList } from "./briefs-list";
 import { DelegatedPanel, RelayedPanel } from "./briefs-panels";
 import {
   advisoryTotal,
@@ -158,6 +159,7 @@ export function BriefsPage({ data }: { data: BriefsData }) {
         <EmptyState title={EMPTY_MESSAGE} />
       ) : (
         <>
+          <BriefList briefs={briefs} refused={refused} />
           <p className="text-xs text-muted-foreground">{advisoryTotal(briefs)}</p>
           <ApproveForm
             selected={picked.length}
@@ -181,6 +183,7 @@ export function BriefsPage({ data }: { data: BriefsData }) {
               key={brief.changeId}
               brief={brief}
               isSelected={selected.has(brief.changeId)}
+              isBusy={isBusy}
               isRefused={refused.has(brief.changeId)}
               onSelectionChange={(isSelected) => select(brief.changeId, isSelected)}
             />

@@ -1,4 +1,4 @@
-import { AlertBanner, DescriptionList } from "@rhodeve/rhei-ui";
+import { AlertBanner, Button, DescriptionList } from "@rhodeve/rhei-ui";
 import type { PageState } from "./boot";
 
 // Freshness banner (task 5.4): surfaces manifest.json's own provenance
@@ -38,7 +38,13 @@ export function SnapshotBanner({ state }: { state: PageState }) {
     case "error":
       return (
         <AlertBanner key="error" tone="destructive">
-          <p className="text-foreground wrap-anywhere">Failed to load snapshot: {state.message}</p>
+          {/* The part mutes its body: the ink is set here, or the button reads as one that cannot be pressed. */}
+          <div className="flex flex-col items-start gap-2 text-foreground wrap-anywhere">
+            <p>Failed to load snapshot: {state.message}</p>
+            <Button variant="outline" size="sm" onPress={() => window.location.reload()}>
+              Reload the page
+            </Button>
+          </div>
         </AlertBanner>
       );
     // The repo has no snapshot (`canon dashboard`'s /api/status says so): why,

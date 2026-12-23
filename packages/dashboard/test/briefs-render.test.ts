@@ -19,6 +19,7 @@ import {
   refusedIds,
   relayText,
   selectionText,
+  stillNeededText,
   type ApproveFailure,
   type Brief,
 } from "../src/briefs-render";
@@ -39,6 +40,7 @@ function card(of: Brief): HTMLElement {
     createElement(BriefCard, {
       brief: of,
       isSelected: false,
+      isBusy: false,
       isRefused: false,
       onSelectionChange: () => {},
     }),
@@ -326,6 +328,10 @@ test("report.dashboard.13: Approve waits for a selection, the name and the answe
   expect(approveDisabled(2, "Ana", "  ", false)).toBe(true);
   expect(approveDisabled(2, "Ana", "Go.", true)).toBe(true);
   expect(approveDisabled(2, "Ana", "Go.", false)).toBe(false);
+  // The line beside the button names the same things.
+  expect(stillNeededText(0, "", "")).toBe("Still needed: a brief");
+  expect(stillNeededText(2, "  ", "Go.")).toBe("Still needed: your name");
+  expect(stillNeededText(2, "Ana", "Go.")).toBe("");
 });
 
 test("report.dashboard.13: the request carries the name and answer once and each selected brief's change id and sha256", () => {

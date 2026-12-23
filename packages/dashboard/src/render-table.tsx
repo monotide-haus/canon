@@ -1,7 +1,7 @@
 // Presentation shared by all six dashboard panels: a rhei-ui `DataTable`
-// built from column defs + row objects, plus the two annotation
-// affordances a web surface has and the markdown report does not: a
-// per-column tooltip and a short note under the table. Carries no query
+// built from column defs + row objects, plus the two annotations a web
+// surface has and the markdown report does not: what a column counts (on
+// its head and in a list under the table) and a short note. Carries no query
 // or aggregation logic of its own (design.md: panels are thin
 // SELECT/filter over the snapshot; this module only turns already-
 // queried rows into markup).
@@ -16,7 +16,12 @@
 // asserts more than the mart computes is the defect class this release
 // line has repeatedly shipped.
 import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
   DataTable,
+  DescriptionList,
+  DisclosureChevron,
   InlineCode,
   Pagination,
   SearchField,
@@ -136,24 +141,20 @@ function headLabel(column: ColumnDef, rows: readonly Row[]): ReactNode {
   );
 }
 
-/** A label with the statement of what its column computes, where it has one. */
-function explained(column: ColumnDef, label: ReactNode) {
-  return column.description ? (
-    <span
-      title={column.description}
-      className="cursor-help underline decoration-dotted underline-offset-4"
-    >
-      {label}
-    </span>
-  ) : (
-    label
-  );
-}
-
 function tableColumn(panel: Panel, column: ColumnDef, rows: readonly Row[]): DataTableColumn<Row> {
+  const head = headLabel(column, rows);
   return {
     id: column.key,
-    header: explained(column, headLabel(column, rows)),
+    header: column.description ? (
+      <span
+        title={column.description}
+        className="cursor-help underline decoration-dotted underline-offset-4"
+      >
+        {head}
+      </span>
+    ) : (
+      head
+    ),
     // As wide as its widest value or head line, so nothing is cut: a wide table scrolls.
     width: "max-content",
     align: isNumeric(rows, column.key) ? "end" : "start",
@@ -168,7 +169,7 @@ function tableColumn(panel: Panel, column: ColumnDef, rows: readonly Row[]): Dat
           secondaryLabel: false,
           secondary: (row) => (
             <span>
-              <span className="font-sans">{explained(column, column.label)}</span>{" "}
+              <span className="font-sans">{column.label}</span>{" "}
               <span className="inline-block text-foreground">
                 {cellContent(column, row[column.key])}
               </span>
@@ -208,7 +209,9 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
   const table = (
     <DataTable
       aria-label={panel.title}
-      className="tabular-nums"
+      // Folded to the name alone the part keeps its head for a screen reader only, yet the arrow keys reach it: while
+      // the focus is there it is drawn.
+      className="tabular-nums [&_thead.sr-only:focus-within]:not-sr-only"
       columns={columns}
       rows={paged ? found.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS) : found}
       getRowId={rowId}
@@ -219,7 +222,7 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
   if (!paged) return table;
   return (
     <>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-0">
         <SearchField
           label="Find a row"
           className="w-full max-w-xs"
@@ -244,32 +247,55 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
   );
 }
 
-/** A panel's table and note. */
+/**
+ * Splits prose on backtick-delimited spans, so a sentence the markdown report prints can be pasted here and still
+ * render its identifiers as code rather than as stray backticks.
+ */
+function withCode(text: string) {
+  return text.split("`").map((part, index) =>
+    index % 2 === 1 ? (
+      // `InlineCode` holds a word of up to 24 characters on one line, which at 200 % text is wider than a phone: here
+      // such a word may break, so the page never scrolls sideways.
+      <InlineCode key={index} className="*:wrap-anywhere *:whitespace-normal">
+        {part}
+      </InlineCode>
+    ) : (
+      part
+    ),
+  );
+}
+
+/** What each explained column counts, for a reader who cannot hover its head: a tap or the keyboard opens it. */
+function ColumnMeanings({ panel }: { panel: Panel }) {
+  const items = panel.columns.flatMap((column) =>
+    column.description ? { label: column.label, value: withCode(column.description) } : [],
+  );
+  if (items.length === 0) return null;
+  return (
+    <Collapsible>
+      <Button slot="trigger" variant="ghost" size="sm" className="-ms-2">
+        What the columns count
+        <DisclosureChevron className="size-3" />
+      </Button>
+      <CollapsibleContent>
+        <DescriptionList layout="stacked" items={items} className="pt-2 text-xs/5" />
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** A panel's table, what its columns count, and its note. */
 export function renderTable(panel: Panel, rows: readonly Row[]) {
   return (
     <>
       <PanelTable panel={panel} rows={rows} />
+      <ColumnMeanings panel={panel} />
       {/* The note describes the METRIC, not the data, so an empty snapshot
           still gets it — otherwise the one reader most likely to misread a
           column ("why is this zero?") is the one who never sees the caveat.
           It sits outside the table's own scroller: it stays put and wraps. */}
       {panel.note ? (
-        <p className="panel-note text-xs/5 text-muted-foreground">
-          {/* Splits a note on backtick-delimited spans so the same sentence
-              the markdown report prints can be pasted here and still render
-              its identifiers as code rather than as stray backticks. */}
-          {panel.note.split("`").map((part, index) =>
-            index % 2 === 1 ? (
-              // `InlineCode` holds a word of up to 24 characters on one line, which at 200 % text is wider than a
-              // phone: here such a word may break, so the page never scrolls sideways.
-              <InlineCode key={index} className="*:wrap-anywhere *:whitespace-normal">
-                {part}
-              </InlineCode>
-            ) : (
-              part
-            ),
-          )}
-        </p>
+        <p className="panel-note text-xs/5 text-muted-foreground">{withCode(panel.note)}</p>
       ) : null}
     </>
   );

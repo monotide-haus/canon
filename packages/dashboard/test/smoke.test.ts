@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Server } from "bun";
-import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import puppeteer, { type Browser, type KeyInput, type Page } from "puppeteer-core";
 import { PANELS } from "../src/panels";
 import type { SnapshotManifest } from "../src/snapshot";
 import type { SnapshotStatus } from "../src/status";
@@ -404,8 +404,9 @@ test(
               : {
                   label: column.label,
                   value: cells[at],
-                  hint: column.description ?? null,
-                  underline: column.description ? "dotted" : null,
+                  // Nothing opens on a folded label, so it has no cue that something would.
+                  hint: null,
+                  underline: null,
                   lines: 1,
                   past: false,
                 },
@@ -445,6 +446,94 @@ test(
     );
     expect(await fits()).toEqual({ pageOverflow: 0, scrolling: 0 });
     expect((await readPanels(page)).flatMap((panel) => panel.cut)).toEqual([]);
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.29 on a phone what the columns count opens by tap and by keyboard",
+  async () => {
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 390, height: 844, hasTouch: true });
+    await page.goto(dashboard.url);
+    await settled(page, "ready");
+
+    const explained = PANELS.flatMap((panel) => {
+      const items = panel.columns.flatMap((column) =>
+        // A span in backticks reads as code, as in the notes; the words are the same.
+        column.description ? [[column.label, column.description.replaceAll("`", "")]] : [],
+      );
+      return items.length > 0 ? { id: `panel-${panel.id}`, items } : [];
+    });
+    expect(explained.length).toBeGreaterThan(0);
+    /** Each panel that has the button: whether it is open, and the labels and explanations it shows. */
+    const lists = () =>
+      page.$$eval("main > section", (sections) =>
+        sections.flatMap((section) => {
+          const button = [...section.querySelectorAll("button")].find(
+            (found) => found.textContent === "What the columns count",
+          );
+          if (!button) return [];
+          return {
+            id: section.id,
+            open: button.getAttribute("aria-expanded"),
+            items: [...section.querySelectorAll("dl > div")]
+              .filter((row) => row.checkVisibility())
+              .map((row) => [
+                row.querySelector("dt")!.textContent,
+                // `InlineCode` ends each span of code in a word joiner, which is not part of the sentence.
+                row.querySelector("dd")!.textContent!.replaceAll("\u2060", ""),
+              ]),
+          };
+        }),
+      );
+    const closed = explained.map(({ id }) => ({ id, open: "false", items: [] }));
+    const open = explained.map(({ id, items }) => ({ id, open: "true", items }));
+    // The page does not scroll sideways, and no explanation reaches past its card.
+    const overflow = () =>
+      page.evaluate(() => ({
+        page: document.documentElement.scrollWidth - window.innerWidth,
+        pastCard: [...document.querySelectorAll("main > section dl *")].filter((box) => {
+          const edge = box.closest("section")!.getBoundingClientRect().right;
+          return [...box.getClientRects()].some((rect) => rect.right > edge);
+        }).length,
+      }));
+    const tapAll = async () => {
+      for (const button of await page.$$("main > section button[aria-expanded]")) {
+        await button.tap();
+      }
+    };
+
+    expect(await lists()).toEqual(closed);
+    await tapAll();
+    expect(await lists()).toEqual(open);
+    expect(await overflow()).toEqual({ page: 0, pastCard: 0 });
+
+    await page.reload();
+    await settled(page, "ready");
+    for (let presses = 0, pressed = 0; pressed < explained.length; presses++) {
+      expect(presses).toBeLessThan(60);
+      await page.keyboard.press("Tab");
+      const onButton = await page.evaluate(
+        () => document.activeElement?.textContent === "What the columns count",
+      );
+      if (!onButton) continue;
+      await page.keyboard.press("Enter");
+      pressed++;
+    }
+    expect(await lists()).toEqual(open);
+
+    // Open, with text twice the size, nothing scrolls sideways.
+    const devtools = await page.createCDPSession();
+    await devtools.send("Page.enable");
+    await devtools.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+    await page.reload();
+    await settled(page, "ready");
+    await tapAll();
+    expect(await lists()).toEqual(open);
+    expect(await overflow()).toEqual({ page: 0, pastCard: 0 });
     await page.close();
   },
   PAGE_TIMEOUT_MS,
@@ -578,6 +667,71 @@ test.skipIf(!duckdbAvailable())(
 );
 
 test.skipIf(!duckdbAvailable())(
+  "report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight",
+  async () => {
+    writeLongMatrix();
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    const matrix = "#panel-trust-matrix";
+    // Down the page of 25 rows, up again and on into the column head, back, and to both ends.
+    const walk: { keys: string[]; row: number }[] = [
+      ...Array.from({ length: 24 }, (_, at) => ({ keys: ["ArrowDown"], row: at + 1 })),
+      ...Array.from({ length: 24 }, (_, at) => ({ keys: ["ArrowUp"], row: 23 - at })),
+      { keys: ["ArrowUp"], row: -1 },
+      { keys: ["ArrowDown"], row: 0 },
+      { keys: ["Control", "End"], row: 24 },
+      { keys: ["Control", "Home"], row: 0 },
+    ];
+    const widths = [1440, 820, 390];
+    const walked: { width: number; rows: number[]; outOfSight: string[] }[] = [];
+    for (const width of widths) {
+      await page.setViewport({ width, height: 844 });
+      await page.goto(`${dashboard.url}?snapshot=/long/`);
+      await settled(page, "ready");
+      await page.focus(`${matrix} input`);
+      // Into the table, on its first row, and from the row onto its first cell.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("ArrowRight");
+
+      const rows: number[] = [];
+      const outOfSight: string[] = [];
+      for (const { keys } of walk) {
+        const key = keys.at(-1) as KeyInput;
+        if (keys.length > 1) await page.keyboard.down("Control");
+        await page.keyboard.press(key);
+        if (keys.length > 1) await page.keyboard.up("Control");
+        const seen = await page.evaluate(async () => {
+          await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+          const focused = document.activeElement as HTMLElement;
+          const box = focused.getBoundingClientRect();
+          // In the window, and on top there at its middle and its upper edge: not under the head, and not drawn for
+          // a screen reader alone.
+          const onTop = (y: number) =>
+            focused.contains(document.elementFromPoint(box.left + box.width / 2, y));
+          const row = focused.closest("tr")!;
+          return {
+            row: [...row.closest("table")!.querySelectorAll("tbody tr")].indexOf(row),
+            inSight:
+              box.top >= 0 &&
+              box.bottom <= window.innerHeight &&
+              onTop(box.top + box.height / 2) &&
+              onTop(box.top + 2),
+          };
+        });
+        rows.push(seen.row);
+        if (!seen.inSight) outOfSight.push(`${rows.length}: ${keys.join("+")} to row ${seen.row}`);
+      }
+      walked.push({ width, rows, outOfSight });
+    }
+    expect(walked).toEqual(
+      widths.map((width) => ({ width, rows: walk.map((step) => step.row), outOfSight: [] })),
+    );
+    await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test.skipIf(!duckdbAvailable())(
   "report.dashboard.17 a panel with no row keeps its column heads and says so",
   async () => {
     writeEmptyTables();
@@ -694,6 +848,7 @@ test(
     expect(alert).toContain(NO_SNAPSHOT.reason!);
     expect(alert).toContain(NO_SNAPSHOT.fix!);
     expect(await panelCount(page)).toBe(0);
+    expect(await page.$$("[role='alert'] button")).toHaveLength(0);
     expect(dashboard.requested.filter((path) => /snapshot|parquet|\.wasm/.test(path))).toEqual([]);
     await page.close();
   },
@@ -719,6 +874,16 @@ test(
       expect(alert).toContain(why);
       expect(await panelCount(page)).toBe(0);
     }
+
+    // The banner offers a way on: the page reads the snapshot again.
+    const reads = () =>
+      dashboard.requested.filter((path) => path === "/short/manifest.json").length;
+    const before = reads();
+    const button = await page.$("[role='alert'] button");
+    expect(await button!.evaluate((found) => found.textContent)).toBe("Reload the page");
+    await Promise.all([page.waitForNavigation(), button!.click()]);
+    await settled(page, "error");
+    expect(reads()).toBe(before + 1);
     await page.close();
   },
   PAGE_TIMEOUT_MS,

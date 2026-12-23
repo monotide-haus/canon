@@ -17,6 +17,7 @@ import { useId } from "react";
 import { BriefSection } from "./briefs-body";
 import {
   advisoryText,
+  blockedText,
   groupAdvisories,
   languageText,
   relayText,
@@ -112,21 +113,43 @@ function RawBrief({ text, lang }: { text: string; lang: string }) {
   );
 }
 
+/** The id of a card's title, where the list at the top leads. */
+export function briefTitleId(changeId: string): string {
+  return `brief-${changeId}`;
+}
+
+export function RefusedBadge() {
+  return (
+    <Badge variant="soft" tone="destructive">
+      <CircleAlert aria-hidden="true" data-icon="inline-start" />
+      Refused
+    </Badge>
+  );
+}
+
 export interface BriefCardProps {
   brief: Brief;
   isSelected: boolean;
+  /** An approval is being sent: what is selected cannot be changed. */
+  isBusy: boolean;
   /** A refused approval named this brief. */
   isRefused: boolean;
   onSelectionChange: (isSelected: boolean) => void;
 }
 
 /** One brief waiting for the human's answer. */
-export function BriefCard({ brief, isSelected, isRefused, onSelectionChange }: BriefCardProps) {
+export function BriefCard({
+  brief,
+  isSelected,
+  isBusy,
+  isRefused,
+  onSelectionChange,
+}: BriefCardProps) {
   const titleId = useId();
   const reasonId = useId();
   const { blockers, advisories } = brief.counts;
-  const blocking = brief.findings.filter((f) => f.blocksApproval).length;
-  const BlockerMark = blocking > 0 ? OctagonX : TriangleAlert;
+  const blocked = blockedText(brief);
+  const BlockerMark = blocked ? OctagonX : TriangleAlert;
   return (
     <article
       aria-labelledby={titleId}
@@ -135,12 +158,17 @@ export function BriefCard({ brief, isSelected, isRefused, onSelectionChange }: B
     >
       <Card className={isRefused ? "ring-destructive dark:ring-destructive" : undefined}>
         <CardHeader>
-          <h2 className="flex items-center gap-2">
+          {/* The margin keeps the card's top in view when the list leads here. */}
+          <h2
+            id={briefTitleId(brief.changeId)}
+            tabIndex={-1}
+            className="flex scroll-mt-6 items-center gap-2 rounded-md"
+          >
             <Checkbox
               aria-label={`Select ${brief.changeId}`}
-              aria-describedby={blocking > 0 ? reasonId : undefined}
+              aria-describedby={blocked ? reasonId : undefined}
               isSelected={isSelected}
-              isDisabled={!brief.approvable}
+              isDisabled={!brief.approvable || isBusy}
               onChange={onSelectionChange}
               className={cn(
                 "min-w-0 text-base/6 font-semibold data-[disabled]:text-foreground",
@@ -155,17 +183,12 @@ export function BriefCard({ brief, isSelected, isRefused, onSelectionChange }: B
                 {brief.changeId}
               </span>
             </Checkbox>
-            {isRefused ? (
-              <Badge variant="soft" tone="destructive">
-                <CircleAlert aria-hidden="true" data-icon="inline-start" />
-                Refused
-              </Badge>
-            ) : null}
+            {isRefused ? <RefusedBadge /> : null}
           </h2>
-          {blocking > 0 ? (
+          {blocked ? (
             <p id={reasonId} className="flex items-start gap-2 text-destructive">
               <OctagonX aria-hidden="true" className={MARK} />
-              <span>{`Not approvable yet: ${blocking} blocker${blocking === 1 ? "" : "s"} to clear in the brief.`}</span>
+              <span>{blocked}</span>
             </p>
           ) : null}
           <CardDescription className="wrap-anywhere">

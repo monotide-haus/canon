@@ -1,7 +1,12 @@
 import { Alert, AlertDescription, Button, TextField } from "@rhodeve/rhei-ui";
 import { CircleAlert } from "lucide-react";
-import type { ReactNode, Ref } from "react";
-import { approveDisabled, selectionText, type ApproveFailure } from "./briefs-render";
+import { useId, type ReactNode, type Ref } from "react";
+import {
+  approveDisabled,
+  selectionText,
+  stillNeededText,
+  type ApproveFailure,
+} from "./briefs-render";
 
 function ErrorBox({ children }: { children: ReactNode }) {
   return (
@@ -75,6 +80,8 @@ export function ApproveForm({
   message,
   messageRef,
 }: ApproveFormProps) {
+  const neededId = useId();
+  const needed = stillNeededText(selected, by, note);
   return (
     <form
       autoComplete="off"
@@ -96,6 +103,8 @@ export function ApproveForm({
             maxLength={200}
             value={by}
             onChange={onByChange}
+            // Read-only, not disabled: a field that sent the form keeps the focus.
+            isReadOnly={isBusy}
           />
           <TextField
             label="Your answer"
@@ -104,17 +113,29 @@ export function ApproveForm({
             maxLength={2000}
             value={note}
             onChange={onNoteChange}
+            isReadOnly={isBusy}
           />
         </div>
-        <Button
-          type="submit"
-          className="self-start"
-          isPending={isBusy}
-          // While it is pending it takes no press, and stays enabled so that it keeps the focus.
-          isDisabled={!isBusy && approveDisabled(selected, by, note, isBusy)}
-        >
-          Approve selected
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button
+            type="submit"
+            aria-describedby={needed ? neededId : undefined}
+            isPending={isBusy}
+            // While it is pending it takes no press, and stays enabled so that it keeps the focus.
+            isDisabled={!isBusy && approveDisabled(selected, by, note, isBusy)}
+          >
+            Approve selected
+          </Button>
+          <p className="grid min-w-0 grow basis-48 text-xs/5 text-muted-foreground">
+            {/* Holds the room of the longest line, so that nothing moves while the reader types. */}
+            <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+              {stillNeededText(1, "", "")}
+            </span>
+            <span id={neededId} className="col-start-1 row-start-1">
+              {needed}
+            </span>
+          </p>
+        </div>
       </div>
       {/* What comes here is an alert and announces itself. */}
       <div ref={messageRef} tabIndex={-1} className="not-empty:mt-3">

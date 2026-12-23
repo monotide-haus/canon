@@ -15,3 +15,8 @@
     "Noto Sans KR", Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+/* A table's column head stays at the top of the window: what focus scrolls into view comes to rest below it. */
+html {
+  scroll-padding-top: calc(var(--spacing-row) + 1px);
+}

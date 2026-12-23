@@ -289,3 +289,26 @@ Feature: report dashboard
     When the reader types a text no row contains, and then clears the field
     Then the table says that no row contains the text and the count says 0 of 300 rows
     And the first page of all rows is back after the clearing
+
+  # canon: {"schema":1,"at":"2026-12-23T02:58:47Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-on-rhei-ui.F3
+  @report.dashboard.28
+  Scenario: The first screen of Briefs says which briefs can be approved and leads to each
+    Given four waiting briefs, one of them with a blocker
+    When the approver opens Briefs and follows a link of the list above the form
+    Then the list names each brief in the page's order, three as approvable and one with its reason
+    And the link brings the brief's card into view with the focus on its title
+    And an approved brief leaves the list
+
+  # canon: {"schema":1,"at":"2026-12-23T03:00:47Z","actor":{"agent_id":"impl-dashboard","role":"implementer","session_id":"canon-dashboard"}}
+  @subject:report-generation
+  @case:happy
+  @flow:ui-on-rhei-ui.F1
+  @report.dashboard.29
+  Scenario: What a column counts opens under its table by touch and by keyboard
+    Given a panels page on a phone
+    When the reader opens what the columns count, by a tap or by the keyboard
+    Then every explained column of the table is listed with its explanation word for word
+    And the page does not scroll sideways, at 200% text either
