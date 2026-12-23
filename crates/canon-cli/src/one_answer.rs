@@ -33,9 +33,9 @@ struct Judged {
     change: ChangeId,
     /// The sha256 of the brief's text.
     text: [u8; 32],
-    /// The digest the approval recorded, and when.
-    recorded: Option<String>,
-    at: chrono::DateTime<chrono::Utc>,
+    /// Every decision on the change: when it was made, and the digest an approval recorded. A verdict may rest on an
+    /// approval before the newest one.
+    decisions: Vec<(chrono::DateTime<chrono::Utc>, Option<String>)>,
 }
 
 thread_local! {
@@ -77,10 +77,12 @@ pub(crate) fn config(repo: &Path) -> Option<Rc<Value>> {
     })
 }
 
-/// What `judge` says of the approval `head` for the brief `text`, asked once for each approval and text of an answer.
+/// What `judge` says of the approval of `change` for the brief `text`, where `group` is every state of the change: asked
+/// once for each text and history of an answer.
 pub(crate) fn approval(
     repo: &Path,
-    head: &ChangeState,
+    change: &ChangeId,
+    group: &[&ChangeState],
     text: &str,
     judge: impl FnOnce() -> Approval,
 ) -> Approval {
@@ -88,7 +90,7 @@ pub(crate) fn approval(
         crate::work_count::add(|work| {
             *work
                 .approvals
-                .entry(head.change_id.as_str().to_string())
+                .entry(change.as_str().to_string())
                 .or_default() += 1;
         });
         judge()
@@ -98,10 +100,12 @@ pub(crate) fn approval(
     }
     let key = Judged {
         repo: repo.to_path_buf(),
-        change: head.change_id.clone(),
+        change: change.clone(),
         text: Sha256::digest(text).into(),
-        recorded: head.brief_digest.clone(),
-        at: head.envelope.at,
+        decisions: group
+            .iter()
+            .map(|state| (state.envelope.at, state.brief_digest.clone()))
+            .collect(),
     };
     if let Some(known) = HELD.with_borrow(|held| held.as_ref()?.approvals.get(&key).cloned()) {
         return known;
@@ -144,4 +148,42 @@ pub(crate) fn subject_versions(
 pub(crate) fn parse_config(text: &str) -> Result<Value, serde_yaml::Error> {
     crate::work_count::add(|work| work.configs += 1);
     serde_yaml::from_str(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use canon_model::{Actor, ChangeDecision, Envelope, RecordKind, RoleId};
+
+    use super::*;
+
+    fn approved(change: &ChangeId, minute: u32, digest: &str) -> ChangeState {
+        let at = chrono::DateTime::from_timestamp(i64::from(minute) * 60, 0).unwrap();
+        let actor = Actor::new("ana", RoleId::parse("human").unwrap());
+        let envelope = Envelope::new(1, RecordKind::ChangeState, at, actor);
+        let state = ChangeDecision::Approved;
+        let mut state = ChangeState::new(envelope, change.clone(), state, "ok", Vec::new(), "Ana");
+        state.brief_digest = Some(digest.to_string());
+        state
+    }
+
+    /// A verdict may rest on an approval before the newest, so another one there is another question.
+    #[test]
+    fn a_verdict_is_held_for_the_text_and_the_whole_history_of_the_change() {
+        let _answer = hold();
+        let change = ChangeId::parse("cart-save").unwrap();
+        let (first, other) = (approved(&change, 1, "a"), approved(&change, 1, "b"));
+        let newest = approved(&change, 2, "c");
+        let asked = std::cell::Cell::new(0);
+        let ask = |earlier: &ChangeState, text: &str| {
+            approval(Path::new("r"), &change, &[earlier, &newest], text, || {
+                asked.set(asked.get() + 1);
+                Approval::Missing
+            });
+            asked.get()
+        };
+        assert_eq!(ask(&first, "one"), 1);
+        assert_eq!(ask(&first, "one"), 1);
+        assert_eq!(ask(&other, "one"), 2);
+        assert_eq!(ask(&first, "two"), 3);
+    }
 }
