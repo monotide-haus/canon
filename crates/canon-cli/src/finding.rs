@@ -909,7 +909,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     if let Some(existing) = crate::retry::repeats_latest(
         &ledger_root,
         Some(&evidence_staging_dir(&ledger_root)),
-        RecordKind::Finding.as_str(),
+        RecordKind::Finding,
         &body,
         same_finding,
         None,
