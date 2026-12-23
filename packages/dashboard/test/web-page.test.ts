@@ -143,7 +143,7 @@ const approvalButtons = (page: Page) =>
 const says = (page: Page, words: string) =>
   page.waitForFunction((words) => document.body.innerText.includes(words), {}, words);
 
-test("a person who may not approve sees no button to approve", async () => {
+test("server.web.07 a person who may not approve sees no button to approve", async () => {
   api.me = { ...APPROVER, name: "sub-9", email: "bo@example.com", mayApprove: false };
   const page = await open();
   await says(page, "Waiting for an approver.");
@@ -155,7 +155,7 @@ test("a person who may not approve sees no button to approve", async () => {
   await page.close();
 }, 30_000);
 
-test("the click sends the digest the page showed, and the page then says who approved", async () => {
+test("server.web.03 the click sends the digest the page showed, and the page then says who approved", async () => {
   let sent: unknown;
   api.approve = (body) => {
     sent = body;
@@ -175,7 +175,7 @@ test("the click sends the digest the page showed, and the page then says who app
   await page.close();
 }, 30_000);
 
-test("a brief changed since the page opened is not approved, and the page asks to reload", async () => {
+test("server.web.08 a brief changed since the page opened is not approved, and the page asks to reload", async () => {
   api.approve = () =>
     Response.json(
       { ok: false, error: { code: "BRIEF_PAGE_STALE", message: "it changed" } },
@@ -188,7 +188,7 @@ test("a brief changed since the page opened is not approved, and the page asks t
   await page.close();
 }, 30_000);
 
-test("an expired sign-on loads the page again", async () => {
+test("server.web.09 an expired sign-on loads the page again", async () => {
   api.expired = 1;
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.port}${PAGE}`);
@@ -197,7 +197,7 @@ test("an expired sign-on loads the page again", async () => {
   await page.close();
 }, 30_000);
 
-test("on a phone the brief reads whole, what it says before its first step too, with no sideways scroll", async () => {
+test("server.web.06 on a phone the brief reads whole, what it says before its first step too, with no sideways scroll", async () => {
   const page = await open(375);
   await says(page, "People arrive here from a link in an invitation.");
   await says(page, "The empty field has no words");
