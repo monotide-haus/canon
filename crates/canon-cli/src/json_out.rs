@@ -266,12 +266,16 @@ pub fn prepend_next(step: crate::status::NextStep) {
 /// a leaf that takes `--repo`, `None` for one that takes no context option.
 /// Called once by `main`, after the parse.
 pub fn set_repo(repo: Option<PathBuf>) {
-    let _ = REPO.set(Some(repo));
+    REPO.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert(Some(repo));
 }
 
 /// Records that the command takes no context option: `meta.context` is absent.
 pub fn set_repo_unused() {
-    let _ = REPO.set(None);
+    REPO.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert(None);
 }
 
 /// `command` as the schema id: `canon gate check`, `gate check` and `canon report check` are `gate check` and `report`.
