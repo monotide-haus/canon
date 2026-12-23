@@ -213,6 +213,8 @@ pub fn canon(
 pub fn canon_command(repo: &Path, operation: &str, role: &str, actor: &str) -> Command {
     let mut command = Command::new(canon_binary());
     command
+        // a report is named relative to the folder
+        .current_dir(repo)
         .args(operation.split('.'))
         .arg("--repo")
         .arg(repo)

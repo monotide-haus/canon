@@ -188,3 +188,13 @@ Feature: server store
     When the server starts again
     Then it does not have the repository
     And the same import runs and holds every record
+
+  # canon: {"schema":1,"at":"2026-12-23T16:57:04Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F6
+  @server.store.19
+  Scenario: The credential of a code host goes to no other host
+    Given settings that name the address of the code host
+    When that host sends the server on to another host
+    Then the credential goes to the first host only

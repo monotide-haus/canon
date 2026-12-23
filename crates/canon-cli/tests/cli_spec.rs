@@ -433,11 +433,11 @@ fn every_env_var_the_sources_read_is_in_the_spec_or_the_internal_allowlist() {
                 .chars()
                 .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
                 .collect();
-            // A name that is a reason of a registered code (`CANON_YAML`, the reason of `CONFIG_INVALID`) is a reason, not a variable.
-            let is_reason = canon_cli::cli_error::all_codes()
+            // A name that is a registered code (`CANON_TIMEOUT`) or a reason of one (`CANON_YAML`, the reason of `CONFIG_INVALID`) is not a variable.
+            let is_code = canon_cli::cli_error::all_codes()
                 .iter()
-                .any(|info| info.reasons.iter().any(|r| r.reason == name));
-            if rest[name.len()..].starts_with('"') && !is_reason {
+                .any(|info| info.code == name || info.reasons.iter().any(|r| r.reason == name));
+            if rest[name.len()..].starts_with('"') && !is_code {
                 read.insert(name);
             }
         }
