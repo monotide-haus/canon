@@ -67,6 +67,64 @@ pub struct UnlinkReport {
 
 impl Report for UnlinkReport {}
 
+/// The pull request `--pull-request` names: `<owner>/<name>#<number>`, its URL, or a bare number.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullRequestRef {
+    /// `<owner>/<name>`; `None` for a bare number.
+    pub repository: Option<String>,
+    pub number: u64,
+}
+
+impl std::fmt::Display for PullRequestRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.repository {
+            Some(repository) => write!(f, "{repository}#{}", self.number),
+            None => write!(f, "{}", self.number),
+        }
+    }
+}
+
+/// The value parser of `--pull-request`.
+///
+/// # Errors
+/// The sentence that says what the value may be.
+pub fn parse_pull_request(text: &str) -> Result<PullRequestRef, String> {
+    let odd =
+        || "a pull request is `<owner>/<name>#<number>`, its URL, or a bare number".to_string();
+    if text.starts_with("https://") || text.starts_with("http://") {
+        return pull_request_of(text).ok_or_else(odd);
+    }
+    let (repository, number) = match text.rsplit_once('#') {
+        Some((repository, number)) => {
+            let named = repository.split_once('/').is_some_and(|(owner, name)| {
+                !owner.is_empty() && !name.is_empty() && !name.contains('/')
+            });
+            if !named || repository.chars().any(|c| c.is_whitespace() || c == '#') {
+                return Err(odd());
+            }
+            (Some(repository.to_string()), number)
+        }
+        None => (None, text),
+    };
+    let number = crate::cli::safe_min1(number).map_err(|_not_a_number| odd())?;
+    Ok(PullRequestRef { repository, number })
+}
+
+/// The pull request a URL names, with its repository; `None` for any other URL.
+fn pull_request_of(url: &str) -> Option<PullRequestRef> {
+    let (_, Some(number)) = classify(url)? else {
+        return None;
+    };
+    let path = url.split_once("://")?.1.split(['?', '#']).next()?;
+    // The host comes first.
+    let mut segments = path.split('/').filter(|s| !s.is_empty()).skip(1);
+    let repository = format!("{}/{}", segments.next()?, segments.next()?);
+    Some(PullRequestRef {
+        repository: Some(repository),
+        number,
+    })
+}
+
 /// What a URL names and, for a pull request, its number: `…/pull/<n>` (also `pulls`, `merge_requests`), `…/commit/<sha>`,
 /// `…/tree/<branch>` or `…/src/branch/<branch>`.
 fn classify(url: &str) -> Option<(LinkKind, Option<u64>)> {
@@ -125,57 +183,154 @@ fn corrupt(why: String) -> CliError {
     ))
 }
 
-fn has_pull_request(links: &[Link], number: u64) -> bool {
-    links
-        .iter()
-        .any(|link| classify(&link.url).is_some_and(|(_, n)| n == Some(number)))
+/// A link with the number of the asked pull request that is of another repository, and so is not counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct NotCounted {
+    pub change: String,
+    pub url: String,
 }
 
-/// The changes linked to the pull request `pull_request` now, sorted. An `Err` when a links file is there and cannot be read.
-pub fn for_pull_request(repo: &Path, pull_request: u64) -> Result<Vec<ChangeId>, CliError> {
-    let dir = repo.join(paths::CHANGES_DIR);
-    let entries = match canon_store::eio::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(read_failed(paths::CHANGES_DIR, &e)),
+/// The links of a pull request.
+#[derive(Debug)]
+pub struct Linked {
+    /// The changes linked to it now, sorted.
+    pub changes: Vec<ChangeId>,
+    /// The links with its number that are of another repository.
+    pub not_counted: Vec<NotCounted>,
+}
+
+/// A link of the asked number, there now or taken off since.
+struct Numbered {
+    change: String,
+    url: String,
+    repository: String,
+    linked: bool,
+}
+
+impl Numbered {
+    /// Whether the link is of the asked repository; every one is when none is named.
+    fn counts(&self, asked: &PullRequestRef) -> bool {
+        asked
+            .repository
+            .as_ref()
+            .is_none_or(|repository| repository.eq_ignore_ascii_case(&self.repository))
+    }
+}
+
+/// Every link with the number of `asked`, those taken off included. A bare number that pull requests of more than one
+/// repository carry is refused: it does not say which one is meant.
+fn numbered(repo: &Path, asked: &PullRequestRef) -> Result<Vec<Numbered>, CliError> {
+    let of_number = |change: &str, url: &str, linked: bool| {
+        let found = pull_request_of(url).filter(|found| found.number == asked.number)?;
+        Some(Numbered {
+            change: change.to_string(),
+            url: url.to_string(),
+            repository: found.repository?,
+            linked,
+        })
     };
-    let mut linked = BTreeSet::new();
-    for entry in entries {
-        let entry = entry.map_err(|e| read_failed(paths::CHANGES_DIR, &e))?;
-        let Some(change) = entry
-            .file_name()
-            .to_str()
-            .and_then(|name| ChangeId::parse(name).ok())
-        else {
-            continue;
-        };
-        let links = load(repo, change.as_str()).map_err(corrupt)?;
-        if links.is_some_and(|links| has_pull_request(&links, pull_request)) {
-            linked.insert(change.as_str().to_string());
+    let mut found = Vec::new();
+    let dir = repo.join(paths::CHANGES_DIR);
+    match canon_store::eio::read_dir(dir) {
+        Ok(entries) => {
+            for entry in entries {
+                let entry = entry.map_err(|e| read_failed(paths::CHANGES_DIR, &e))?;
+                let Some(change) = entry
+                    .file_name()
+                    .to_str()
+                    .and_then(|name| ChangeId::parse(name).ok())
+                else {
+                    continue;
+                };
+                let links = load(repo, change.as_str()).map_err(corrupt)?;
+                found.extend(
+                    links
+                        .iter()
+                        .flatten()
+                        .filter_map(|link| of_number(change.as_str(), &link.url, true)),
+                );
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(read_failed(paths::CHANGES_DIR, &e)),
+    }
+    found.extend(
+        crate::write_log::read(repo)?
+            .iter()
+            .filter(|write| write.kind == crate::write_log::Kind::Unlink)
+            .filter_map(|write| of_number(write.change.as_deref()?, &write.target, false)),
+    );
+    found.sort_by(|a, b| (&a.change, &a.url).cmp(&(&b.change, &b.url)));
+    if asked.repository.is_none() {
+        let repositories: BTreeSet<String> = found
+            .iter()
+            .map(|link| link.repository.to_ascii_lowercase())
+            .collect();
+        if repositories.len() > 1 {
+            let named: Vec<String> = repositories.into_iter().collect();
+            return Err(crate::cli_error::refused(
+                "INPUT_INVALID",
+                format!(
+                    "pull request {} is linked in more than one repository: {}",
+                    asked.number,
+                    named.join(", ")
+                ),
+            )
+            .reason("INVALID_VALUE")
+            .field("/pullRequest")
+            .hint(atip::Hint::text(
+                "name the repository too: --pull-request <owner>/<name>#<number>",
+            )));
         }
     }
-    Ok(linked
-        .iter()
-        .filter_map(|change| ChangeId::parse(change).ok())
-        .collect())
+    Ok(found)
+}
+
+/// The changes of `links`, each once and in their order.
+fn changes_of<'a>(links: impl Iterator<Item = &'a Numbered>) -> Vec<ChangeId> {
+    let slugs: BTreeSet<&str> = links.map(|link| link.change.as_str()).collect();
+    slugs
+        .into_iter()
+        .filter_map(|slug| ChangeId::parse(slug).ok())
+        .collect()
+}
+
+/// The changes linked to the pull request `asked` now, and the links of its number that are not counted. An `Err` when a
+/// links file is there and cannot be read, or a bare number is ambiguous.
+pub fn for_pull_request(repo: &Path, asked: &PullRequestRef) -> Result<Linked, CliError> {
+    let links = numbered(repo, asked)?;
+    Ok(Linked {
+        changes: changes_of(
+            links
+                .iter()
+                .filter(|link| link.linked && link.counts(asked)),
+        ),
+        not_counted: links
+            .iter()
+            .filter(|link| link.linked && !link.counts(asked))
+            .map(|link| NotCounted {
+                change: link.change.clone(),
+                url: link.url.clone(),
+            })
+            .collect(),
+    })
 }
 
 /// The changes that were linked to the pull request and are not any more, sorted.
-pub fn unlinked_from(repo: &Path, pull_request: u64) -> Result<Vec<ChangeId>, CliError> {
-    let linked = for_pull_request(repo, pull_request)?;
-    let gone: BTreeSet<String> = crate::write_log::read(repo)?
-        .into_iter()
-        .filter(|write| {
-            write.kind == crate::write_log::Kind::Unlink
-                && classify(&write.target).is_some_and(|(_, n)| n == Some(pull_request))
-        })
-        .filter_map(|write| write.change)
-        .collect();
-    Ok(gone
-        .iter()
-        .filter_map(|change| ChangeId::parse(change).ok())
-        .filter(|change| !linked.contains(change))
-        .collect())
+pub fn unlinked_from(repo: &Path, asked: &PullRequestRef) -> Result<Vec<ChangeId>, CliError> {
+    let links = numbered(repo, asked)?;
+    let mut gone = changes_of(
+        links
+            .iter()
+            .filter(|link| !link.linked && link.counts(asked)),
+    );
+    gone.retain(|change| {
+        !links
+            .iter()
+            .any(|link| link.linked && link.counts(asked) && link.change == change.as_str())
+    });
+    Ok(gone)
 }
 
 fn save(repo: &Path, change: &str, links: Vec<Link>) -> Result<(), CliError> {
@@ -339,5 +494,31 @@ mod tests {
         assert_eq!(kind("https://github.com/acme/widget"), None);
         assert_eq!(kind("https://github.com/acme/widget/pull/next"), None);
         assert_eq!(kind("ssh://github.com/acme/widget/pull/57"), None);
+    }
+
+    #[test]
+    fn a_pull_request_is_a_repository_and_number_a_url_or_a_bare_number() {
+        let parsed = |text: &str| {
+            super::parse_pull_request(text)
+                .ok()
+                .map(|asked| asked.to_string())
+        };
+        assert_eq!(parsed("57").as_deref(), Some("57"));
+        assert_eq!(parsed("acme/widget#57").as_deref(), Some("acme/widget#57"));
+        assert_eq!(
+            parsed("https://github.com/acme/widget/pull/57/files").as_deref(),
+            Some("acme/widget#57")
+        );
+        for odd in [
+            "",
+            "0",
+            "widget#57",
+            "acme/widget",
+            "a/b/c#57",
+            "acme/widget#x",
+            "https://github.com/acme/widget/tree/main",
+        ] {
+            assert_eq!(parsed(odd), None, "{odd}");
+        }
     }
 }

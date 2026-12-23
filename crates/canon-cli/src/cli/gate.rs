@@ -19,9 +19,9 @@ pub struct GateCheckArgs {
     /// Additionally engage the release-scoped trust check
     #[arg(long)]
     pub release: bool,
-    /// Judge only the changes linked to this pull request (`canon changes link`) and the policy. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0)
-    #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
-    pub pull_request: Option<u64>,
+    /// Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0)
+    #[arg(long, value_name = "PULL_REQUEST", value_parser = crate::links::parse_pull_request)]
+    pub pull_request: Option<crate::links::PullRequestRef>,
     /// The commit whose code is judged, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out. For a pull request its head commit. One that is not in the repository is `unverifiable`
     #[arg(long, value_name = "SHA", value_parser = crate::gate::parse_commit)]
     pub rev: Option<String>,

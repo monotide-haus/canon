@@ -120,3 +120,26 @@ Feature: server code
     Given a clone with the product checked out and no commit named
     When the gate is run without the new arguments
     Then the answer has no verdict, commit, reasons or pull request member
+
+  # canon: {"schema":1,"at":"2026-12-23T16:44:43Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F4
+  @server.code.11
+  Scenario: A link to another repository's pull request is named and not judged
+    Given an unfinished change linked to a pull request of another repository with the same number
+    When the pull request of this repository is judged
+    Then the verdict is about the change linked to it only
+    And the answer lists the other link as not counted, also when nothing was judged
+
+  # canon: {"schema":1,"at":"2026-12-23T16:44:47Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-63-server.F4
+  @server.code.12
+  Scenario: A bare number that two repositories carry is refused
+    Given two changes linked to pull requests with one number in two repositories
+    When the gate is asked about the bare number
+    Then the check is refused with INPUT_INVALID and names both repositories
