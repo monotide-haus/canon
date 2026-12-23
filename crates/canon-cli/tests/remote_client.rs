@@ -538,7 +538,7 @@ fn server_client_14_who_the_environment_names_is_who_writes() {
         .as_str()
         .map(|digest| format!("add-login={digest}"))
         .expect("the brief has a digest");
-    let finding = |seq: u8| json!({"change": "add-login", "round": 4, "seq": seq, "severity": "note", "summary": "who"});
+    let finding = |seq: u8| json!({"change": "add-login", "round": 3, "seq": seq, "severity": "note", "summary": "who"});
     let (one, two) = (finding(1).to_string(), finding(2).to_string());
     let batch = json!([finding(3), finding(4)]).to_string();
     let alice = ("alice".to_string(), "alice-session".to_string());
