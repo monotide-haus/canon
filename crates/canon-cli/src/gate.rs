@@ -807,7 +807,7 @@ pub fn run_check(
     // The cells of passing evidence whose base commit git could not read (0.39): staleness could not be judged for them, and the verdicts above are what they were.
     let unresolvable = gate_context.staleness_unresolvable();
     if !unresolvable.is_empty() && scope.is_none() {
-        let message = crate::served::unresolvable(&unresolvable);
+        let message = crate::served::unresolvable(unresolvable);
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory(
             "staleness_unresolvable",
