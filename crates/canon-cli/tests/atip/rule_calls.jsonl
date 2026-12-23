@@ -199,9 +199,9 @@
 {"command":"findings settle","digest":"f71241ce57808c9b","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"plan-digest":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[2],"source":"story"}
 {"command":"findings settle","digest":"f71241ce57808c9b","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"plan-digest":["text"],"relay-ref":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[3],"source":"story"}
 {"command":"findings settle","digest":"f71241ce57808c9b","found":{"alsoBreaks":[],"assignment":{"delegated":["true"]}},"goal":"satisfy","rules":[4],"source":"story"}
-{"command":"gate check","digest":"005b8b62fcaed9ee","found":{"alsoBreaks":[],"assignment":{"change":["add-login"],"pull-request":["text"]}},"goal":"violate","rules":[0],"source":"doc"}
-{"command":"gate check","digest":"005b8b62fcaed9ee","found":{"alsoBreaks":[],"assignment":{"change":["add-login"],"pull-request":["text"]}},"goal":"violate","rules":[0],"source":"story"}
-{"command":"gate check","digest":"005b8b62fcaed9ee","found":{"alsoBreaks":[],"assignment":{"change":["add-login"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"gate check","digest":"aac60fdb93a21da6","found":{"alsoBreaks":[],"assignment":{"change":["add-login"],"pull-request":["7"]}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"gate check","digest":"aac60fdb93a21da6","found":{"alsoBreaks":[],"assignment":{"change":["add-login"],"pull-request":["7"]}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"gate check","digest":"aac60fdb93a21da6","found":{"alsoBreaks":[],"assignment":{"change":["add-login"]}},"goal":"satisfy","rules":[0],"source":"story"}
 {"command":"ingest-plans","digest":"238d5a668619a5e7","found":{"alsoBreaks":[],"assignment":{"dialect":["text"]}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"ingest-plans","digest":"238d5a668619a5e7","found":{"alsoBreaks":[],"assignment":{"plan-source":["sample.txt"]}},"goal":"violate","rules":[1],"source":"doc"}
 {"command":"ingest-plans","digest":"238d5a668619a5e7","found":{"alsoBreaks":[],"assignment":{"dialect":["text"]}},"goal":"violate","rules":[0],"source":"story"}
