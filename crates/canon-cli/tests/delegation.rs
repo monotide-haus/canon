@@ -2221,6 +2221,7 @@ fn brief_contract_51_a_delegated_approval_holds_past_an_edited_flow() {
 
 /// brief.contract.52 (failure path): a deletion marked after a delegated approval that kept deletions for a person is asked,
 /// whatever the policy says by then, no second delegated approval clears it, and taking the mark back or a person's answer does.
+/// What the approval recorded decides which marks are asked, and a `touches` that does not parse is taken to mark them.
 #[test]
 fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_answer() {
     let harmless = declaring("touches: []");
@@ -2234,6 +2235,23 @@ fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_an
     set_policy(r, ENTRY);
     assert_asked(r, "touches (deletion)");
     refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+
+    // the policy read now would take every mark; the approval recorded that it kept deletions alone
+    let paid = approved.replace("touches: []", "touches: [money]");
+    std::fs::write(brief_path(r, "a"), paid).unwrap();
+    let out = attest(r);
+    assert!(out.status.success(), "{}", text(&out));
+
+    for unread in ["touches: deletion", "touches: [deletion, monye]"] {
+        let broken = approved.replace("touches: []", unread);
+        std::fs::write(brief_path(r, "a"), broken).unwrap();
+        assert_asked(r, "touches (deletion)");
+    }
+    let unclosed = approved.replacen("touches: []\n---\n", "touches: []\n", 1);
+    std::fs::write(brief_path(r, "a"), unclosed).unwrap();
+    let out = attest(r);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(text(&out).contains("touches (deletion)"), "{}", text(&out));
 
     std::fs::write(brief_path(r, "a"), &approved).unwrap();
     let out = attest(r);

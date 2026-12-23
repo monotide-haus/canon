@@ -31,6 +31,7 @@ canon uses less memory and fewer processes, and a pull request is asked for a wo
 - The kept list of old brief texts is rebuilt when replace refs or grafts change, without a further git call when they did not (#398).
 - Approving a `.canon/policy.yaml` that is no YAML document warns `POLICY_UNREADABLE` (#398).
 - A refused citation of a design file not yet on the default branch says to run `git fetch origin` first, and a refused retired workflow version names both ways on (#398).
+- Under a delegated approval, a brief whose `touches` no longer parses is taken to mark every risk the delegation keeps for a person, so a person is asked; it was read as marking none (`canon-0-62-2-approval-carries`).
 
 ## 0.62.2 (2026-12-24)
 

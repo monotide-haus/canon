@@ -1557,7 +1557,7 @@ fn risks<'a>(entries: impl IntoIterator<Item = &'a TouchEntry>) -> Vec<Touch> {
 /// The risks the brief `text` marks in `touches` that its delegated approval `head` did not read and that its delegation
 /// kept for a person when it was given (0.62.2). A later edit of the policy takes none away: the approval records them, and
 /// for one that does not (canon before 0.62.2) they are those of the policy it was given under, or every risk once that
-/// policy is no longer the one in the repository.
+/// policy is no longer the one in the repository. A `touches` that does not parse counts as marking every risk.
 pub(crate) fn kept_for_a_person(
     repo: &Path,
     judge: &Judge,
@@ -1565,8 +1565,12 @@ pub(crate) fn kept_for_a_person(
     delegation: &ApprovalDelegation,
     text: &str,
 ) -> Vec<Touch> {
-    let now = contract::touches_of(&canon_ingest::brief::parse(text)).unwrap_or_default();
-    let mut marked = risks(&now);
+    let brief = canon_ingest::brief::parse(text);
+    let mut marked = if canon_ingest::brief::touches_unread(&brief, text) {
+        Touch::ALL.to_vec()
+    } else {
+        risks(&contract::touches_of(&brief).unwrap_or_default())
+    };
     if marked.is_empty() {
         return marked;
     }
