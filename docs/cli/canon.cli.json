@@ -8964,7 +8964,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/ContextPackAddReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -9466,6 +9466,13 @@
               },
               "stateDigest": {
                 "type": "string"
+              },
+              "unread": {
+                "description": "What of the uncommitted changes git could not read, each as `<file or git command>: <git's message>`; left out when it read\neverything.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -9601,7 +9608,8 @@
         "operation": "context-packs.get",
         "outputs": [
           {
-            "schemaRef": "#/schemas/ContextPackShowReport"
+            "schemaRef": "#/schemas/ContextPackShowReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "Show a context pack after verifying its manifest and content objects",
@@ -9905,6 +9913,13 @@
               },
               "stateDigest": {
                 "type": "string"
+              },
+              "unread": {
+                "description": "What of the uncommitted changes git could not read, each as `<file or git command>: <git's message>`; left out when it read\neverything.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [

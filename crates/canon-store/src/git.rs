@@ -53,8 +53,8 @@ const LENT_OBJECTS: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 /// - the eighteen that only matter when a partial clone fetches a missing object from its remote (git-remote-http's
 ///   transport settings; `GIT_CURL_VERBOSE` is not among them, it fills stderr as `GIT_TRACE` does);
 /// - `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which only adds places to read an object from, and an object is named by its
-///   content. The more objects git sees, the longer it abbreviates an id, so a call that hashes such text takes none
-///   of them ([`GitCall::without_lent_objects`]).
+///   content. The more objects git sees, the longer it abbreviates an id, so a call that hashes such text writes ids in
+///   full.
 pub const ALLOWED_ENV: [&str; 22] = [
     LENT_OBJECTS,
     "GIT_CONFIG_GLOBAL",
@@ -293,7 +293,6 @@ pub struct GitCall<'a> {
     stdin: Option<&'a [u8]>,
     scratch: Option<&'a ScratchIndex>,
     no_lazy_fetch: bool,
-    without_lent_objects: bool,
     output_limit: usize,
     deadline: Duration,
     config: &'a [(String, String)],
@@ -308,7 +307,6 @@ impl<'a> GitCall<'a> {
             stdin: None,
             scratch: None,
             no_lazy_fetch: false,
-            without_lent_objects: false,
             output_limit: OUTPUT_LIMIT,
             deadline: deadline(),
             config: &[],
@@ -365,14 +363,6 @@ impl<'a> GitCall<'a> {
         self
     }
 
-    /// Read no object directory the process is lent: for a call whose text is hashed, since the length of an abbreviated
-    /// id grows with the number of objects git sees.
-    #[must_use]
-    pub fn without_lent_objects(mut self) -> Self {
-        self.without_lent_objects = true;
-        self
-    }
-
     /// The call lists a whole tree: it may write [`TREE_OUTPUT_LIMIT`] instead of [`OUTPUT_LIMIT`].
     #[must_use]
     pub fn tree_listing(mut self) -> Self {
@@ -403,9 +393,6 @@ impl<'a> GitCall<'a> {
             .args(&self.args);
         for name in env_to_remove(std::env::vars_os().map(|(name, _)| name)) {
             command.env_remove(name);
-        }
-        if self.without_lent_objects {
-            command.env_remove(LENT_OBJECTS);
         }
         command
             .env("LC_ALL", "C")

@@ -402,13 +402,13 @@ impl Times {
 
 /// The path git names by these bytes; `None` when this system has no such path.
 #[cfg(unix)]
-fn os_path(bytes: &[u8]) -> Option<&Path> {
+pub(crate) fn os_path(bytes: &[u8]) -> Option<&Path> {
     use std::os::unix::ffi::OsStrExt as _;
     Some(Path::new(std::ffi::OsStr::from_bytes(bytes)))
 }
 
 #[cfg(not(unix))]
-fn os_path(bytes: &[u8]) -> Option<&Path> {
+pub(crate) fn os_path(bytes: &[u8]) -> Option<&Path> {
     std::str::from_utf8(bytes).ok().map(Path::new)
 }
 
