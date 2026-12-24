@@ -636,7 +636,7 @@
           "default": "spec/roadmap.json"
         },
         "require_present": {
-          "description": "When `true`, missing roadmap or configured status files fail closed. When `false`, `gate check` passes over a missing file, and `roadmap check` fails on a missing roadmap file but not on a missing status file, unless `--strict`.",
+          "description": "When `true`, missing roadmap or configured status files fail closed; when `false`, missing files report `missing` unless `--strict`.",
           "type": "boolean",
           "default": false
         },

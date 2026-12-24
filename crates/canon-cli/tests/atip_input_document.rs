@@ -706,8 +706,6 @@ fn atip_input13_08_argv_refuses_the_same_integers_as_the_same_spelling_in_a_docu
     let repo = dir.path();
     let before = tree(repo);
     for value in ["9007199254740992", "9007199254740993", "-9007199254740993"] {
-        // joined to its option: a separate word that starts with `-` is no value
-        let round = format!("--round={value}");
         let (exit, code, _, field, body) = refusal(&canon(
             repo,
             &[
@@ -715,7 +713,8 @@ fn atip_input13_08_argv_refuses_the_same_integers_as_the_same_spelling_in_a_docu
                 "create",
                 "--change",
                 "add-login",
-                &round,
+                "--round",
+                value,
                 "--seq",
                 "1",
                 "--severity",

@@ -1,12 +1,10 @@
 //! The fixture `atip check` reads for canon (0.34, `canon-0-34-atip-check-1-1` F6; 0.33 `canon-0-33-atip-check`; 0.36 `canon-0-36-atip-dep`; 0.49 `canon-0-49-atip-2`).
 //!
-//! `tests/atip/canon.fixture.json` is the fixture the checker (`@monotide/atip-check` 0.18.0) reads for canon: `prepare` makes a git repository with one commit, a strict policy with no review round cap (a cap refuses
+//! `tests/atip/canon.fixture.json` is the fixture the checker (`@monotide/atip-check` 0.10.1) reads for canon: `prepare` makes a git repository with one commit, a strict policy with no review round cap (a cap refuses
 //! the upper bound of `round` at `/round`, which `L1.domains` sends), and the files the dashboard and the artifact store need; `setup` is `init`, two subjects (so a listing has a second page) and what the findings, scenarios and divergences of the
 //! entries need, each a request `{operation, arguments}`; `probe` is `status`; `registry` is `"from-schema"` (the checker reads canon's own registry, so no copy of it can drift);
-//! `operations` holds, per operation id, the requests the checks send (`ok`, `paged`, `preview`, `missingValue`, `fields`, `domainRejects`, `allowedEffects`, `batchFailsAt`, `emptyScope`, `keyedBatches`).
-//! The fixture is written by hand; this test holds it to the catalog it is a fixture for. `emptyScope` asks `gate check`
-//! and `format` over nothing, which answer `UNVERIFIABLE`. `workflows check` with no workflow and `roadmap check` without
-//! a `roadmap:` answer ok there and have no entry: workflows and a roadmap are optional.
+//! `operations` holds, per operation id, the requests the checks send (`ok`, `paged`, `preview`, `missingValue`, `fields`, `domainRejects`, `allowedEffects`, `batchFailsAt`).
+//! The fixture is written by hand; this test holds it to the catalog it is a fixture for.
 //!
 //! The checker is not canon's: it lives in the atip repository (https://github.com/monotide-haus/atip) and canon runs it once, in the
 //! CI job `atip` and in `just atip-deep`, on the canon binary and this fixture (`just atip` runs it without `--deep`); the version it runs is pinned in `tools/atip-check/`. No test of canon runs the checker.
@@ -24,10 +22,9 @@ fn fixture_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/atip/canon.fixture.json")
 }
 
-const KEYS: [&str; 9] = [
+const KEYS: [&str; 8] = [
     "prepare",
     "env",
-    "sessionEnv",
     "setup",
     "timeoutSeconds",
     "probe",
@@ -207,7 +204,6 @@ fn atip_check_39_the_canon_fixture_is_a_fixture_for_the_catalog() {
             "prepare",
             "probe",
             "registry",
-            "sessionEnv",
             "setup",
             "timeoutSeconds"
         ]
@@ -223,14 +219,7 @@ fn atip_check_39_the_canon_fixture_is_a_fixture_for_the_catalog() {
     assert!(fixture["operations"]["findings.close"]["missingValue"]
         .as_array()
         .is_some_and(|calls| !calls.is_empty()));
-    for operation in [
-        "artifacts.prune",
-        "findings.settle",
-        "ledger.compact",
-        "migrate",
-        "purge",
-        "workflows.retire",
-    ] {
+    for operation in ["artifacts.prune", "ledger.compact", "migrate", "purge"] {
         assert!(
             fixture["operations"][operation]["preview"]
                 .as_array()

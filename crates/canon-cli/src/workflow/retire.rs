@@ -1,7 +1,7 @@
 //! `canon workflows retire` (0.62 `canon-0-62-workflow-retire`): a change that moved to a newer version of a workflow
 //! stops being asked for the older one.
 //!
-//! The bare run lists each change with the open steps of the retired version and a digest; `--commit`
+//! The bare run lists each change with the open steps of the retired version and a digest; `--commit --plan-digest`
 //! records one `retire` event per change, all or none. A person decides ([`crate::decision`]) unless the owner delegated
 //! `workflow-retire`. A retirement releases only what the change's events and tagged records ask for
 //! ([`super::record::AskedFor`] keeps the rest), and deletes nothing.
@@ -276,14 +276,8 @@ fn retire(repo: &Path, call: &RetireCall<'_>, json: bool) -> Result<(), CliError
             changes.push(change);
         }
     }
-    crate::safety::refuse_unshown("workflows retire", &call.mode)?;
     let commit = match &call.mode {
-        Mode::Commit(given) => Some(asked(
-            repo,
-            call,
-            &crate::safety::digest_named(given),
-            &changes,
-        )?),
+        Mode::Commit(given) => Some((given.as_str(), asked(repo, call, given, &changes)?)),
         Mode::Preview => None,
     };
     let (old, new) = (call.workflow, call.successor);
@@ -321,7 +315,7 @@ fn retire(repo: &Path, call: &RetireCall<'_>, json: bool) -> Result<(), CliError
         events: Vec::new(),
         plan: plan.preview(),
     };
-    let Some((rationale, asked)) = commit else {
+    let Some((given, (rationale, asked))) = commit else {
         plan.finish_decision_preview("workflows retire", "--rationale", json, &report);
         return Ok(());
     };
@@ -329,7 +323,14 @@ fn retire(repo: &Path, call: &RetireCall<'_>, json: bool) -> Result<(), CliError
         Asked::Person(decision) => *decision,
         Asked::Delegate(delegate) => delegated(repo, &ctx, delegate, &changes, old)?,
     };
-    plan.gate(&call.mode)?;
+    if given != plan.digest() {
+        return Err(conflict(
+            "PLAN_STALE",
+            "the list differs from the previewed digest; nothing was written".to_string(),
+            "run the call again without --commit and --plan-digest, read the list, then commit the digest it prints".to_string(),
+        )
+        .field("/planDigest"));
+    }
     let events: Vec<WorkflowEvent> = changes
         .iter()
         .map(|change| {

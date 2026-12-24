@@ -810,15 +810,10 @@ read the refusal in `error` of `canon subjects move demo --to shipped --json`.
 
 `canon purge`, `canon ledger compact`, `canon artifacts prune` and
 `canon migrate` delete or rewrite existing data. A bare run only
-previews: exit 0, nothing changed, a report with `planDigest` and
-`effects[]`. Read the effects, then act with `--commit`: it carries out the plan
-your session was last shown for the same arguments (paging and `--fields` aside),
-once. The session is the one `CANON_SESSION` names, else the harness's own;
-agents that share one session id are one caller, so agents that must stay apart
-set `CANON_SESSION` each. Without a session, outside git or on a canon server
-nothing is remembered: pass `--plan-digest <planDigest>`, as the printed next
-step does there. A commit refuses (`PLAN_STALE`, exit 2) when the plan
-recomputed now differs from the one previewed. The digest is `sha256:` and 64 hex
+previews: exit 0, nothing written, a report with `planDigest` and
+`effects[]`. Read the effects, then act with `--commit --plan-digest
+<planDigest>`; it refuses (`PLAN_STALE`, exit 2) when the plan recomputed
+now differs from the one you previewed. The digest is `sha256:` and 64 hex
 digits, over the effects and what the plan read, so a file or record the plan
 read that changed since is `PLAN_STALE` too, and `meta.next[0]` is the preview
 to run again. A commit holds the repository write lock for its whole run:

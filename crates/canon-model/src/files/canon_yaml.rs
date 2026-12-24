@@ -66,7 +66,7 @@ pub struct RoadmapSection {
     #[serde(default = "default_max_status_age_hours")]
     #[schemars(range(min = 1))]
     pub max_status_age_hours: u64,
-    /// When `true`, missing roadmap or configured status files fail closed. When `false`, `gate check` passes over a missing file, and `roadmap check` fails on a missing roadmap file but not on a missing status file, unless `--strict`.
+    /// When `true`, missing roadmap or configured status files fail closed; when `false`, missing files report `missing` unless `--strict`.
     #[serde(default)]
     pub require_present: bool,
     /// Repository-relative paths considered status-collector outputs for status-only commit freshness.

@@ -2,7 +2,7 @@
 //! with a reason.
 //!
 //! The bare run lists each committed finding with a change or review reference no committed source holds, and a digest
-//! of that list; `--commit` (of the plan the session was shown, or `--plan-digest`) records one `finding_settlement` per finding, all or none. A person decides
+//! of that list; `--commit --plan-digest` records one `finding_settlement` per finding, all or none. A person decides
 //! ([`crate::decision`]) unless the owner delegated `finding-settle`. No finding record changes: the settlement is what
 //! [`crate::references`] reads to count the reference apart from dangling ones.
 
@@ -341,9 +341,8 @@ fn say_settled(json: bool, settled: &[AlreadySettled]) {
 }
 
 fn settle(repo: &Path, call: &SettleCall<'_>, json: bool) -> Result<(), CliError> {
-    crate::safety::refuse_unshown("findings settle", &call.mode)?;
     let commit = match &call.mode {
-        Mode::Commit(given) => Some(asked(repo, call, &crate::safety::digest_named(given))?),
+        Mode::Commit(given) => Some((given.as_str(), asked(repo, call, given)?)),
         Mode::Preview => None,
     };
     let ledger_root = crate::gate::checked_ctx(repo)?.ledger_root;
@@ -399,24 +398,12 @@ fn settle(repo: &Path, call: &SettleCall<'_>, json: bool) -> Result<(), CliError
         crate::say!(json, "canon findings settle: no finding with a missing source is left to settle; nothing written");
         say_settled(json, &report.already_settled);
         crate::json_out::mark_unchanged();
-        if let Mode::Commit(given) = &call.mode {
-            // nothing left to settle is what a commit asked for; a noted or matching digest is used up
-            if given.is_empty() || given == plan.digest() {
-                plan.gate(&call.mode)?;
-            }
-            report.plan = plan.committed();
-            if json {
-                crate::json_out::data("findings settle", &report);
-            }
-        } else if json {
-            // an empty plan is a plan too: its preview leads with the commit of it
-            plan.finish_decision_preview("findings settle", "--reason", json, &report);
-        } else {
-            plan.remember();
+        if json {
+            crate::json_out::data("findings settle", &report);
         }
         return Ok(());
     }
-    let Some((reason, asked)) = commit else {
+    let Some((given, (reason, asked))) = commit else {
         if !json {
             say_settled(json, &report.already_settled);
         }
@@ -428,7 +415,14 @@ fn settle(repo: &Path, call: &SettleCall<'_>, json: bool) -> Result<(), CliError
         Asked::Person(decision) => *decision,
         Asked::Delegate(delegate) => delegated(delegate, repo, &ledger_root, &open)?,
     };
-    plan.gate(&call.mode)?;
+    if given != plan.digest() {
+        return Err(conflict(
+            "PLAN_STALE",
+            "the list differs from the previewed digest; nothing was written".to_string(),
+            "run the call again without --commit and --plan-digest, read the list, then commit the digest it prints".to_string(),
+        )
+        .field("/planDigest"));
+    }
     let settlements = open
         .iter()
         .map(|((change, round, seq, identity), finding)| {

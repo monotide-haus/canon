@@ -438,7 +438,7 @@ fn finding_settle_04_a_refused_commit_writes_nothing() {
     let narrowed = digest(r, &["--change", "gone"]);
     assert_eq!(
         refused(r, &commit_args(&narrowed, &BY_ANA)),
-        ("PLAN_STALE".into(), String::new())
+        ("FINDING_CONFLICT".into(), "PLAN_STALE".into())
     );
     let mut relayed = agent.clone();
     relayed.extend([

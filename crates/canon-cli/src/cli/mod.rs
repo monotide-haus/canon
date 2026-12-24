@@ -99,10 +99,7 @@ fn command_without_negatives() -> clap::Command {
             id.help("The guide id; `canon skills list` lists the guides")
         })
     });
-    // A switch given again means what it means once; an option given twice is refused before clap
-    // ([`crate::run::entry::malformed_argv`]).
     let root = Cli::command()
-        .args_override_self(true)
         .subcommand(atip::project::schema_command())
         .subcommand(skills);
     atip::project::point_help_at_schema(root, "canon", atip::doc::Level::L2)

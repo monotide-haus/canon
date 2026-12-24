@@ -533,11 +533,6 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         Ok(plan) => plan,
         Err(e) => return e.emit("canon migrate", json),
     };
-    // A commit that names no digest is of the plan this session was shown: it is looked up before any call names a digest.
-    let mode = match safe_plan.recall(mode) {
-        Ok(mode) => mode,
-        Err(e) => return e.emit("canon migrate", json),
-    };
     // A plan that re-binds an `Approved:` line or a review pin is the human's to commit.
     let mut relay = None;
     let mut quoted_from = None;
@@ -565,7 +560,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             Err(error) => return error.emit("canon migrate", json),
         }
     }
-    let commit = match safe_plan.gate(&mode) {
+    let commit = match safe_plan.gate(mode) {
         Ok(commit) => commit,
         Err(e) => return e.emit("canon migrate", json),
     };

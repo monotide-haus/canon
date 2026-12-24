@@ -427,7 +427,7 @@ core guide; `canon skills get canon --full` adds every reference;
 writes into a repo is only a stub that sends the agent here, so the guide
 always matches the installed binary.
 
-**JSON responses.** `--json` writes one ATIP/2 envelope to stdout: `{ok, data, meta}` on success and `{ok, error, meta}` on failure. A failure after execution can also carry partial `data`. `meta.contract` is `atip/2` and `meta.contractVersion` is `2.1`. `meta.operation` identifies the resolved operation, such as `evidence.add`. `meta.context` records the effective `repo` and `as`, when present. Output variants are named in `meta.output` when the operation declares more than one.
+**JSON responses.** `--json` writes one ATIP/2 envelope to stdout: `{ok, data, meta}` on success and `{ok, error, meta}` on failure. A failure after execution can also carry partial `data`. `meta.contract` is `atip/2` and `meta.contractVersion` is `2.0`. `meta.operation` identifies the resolved operation, such as `evidence.add`. `meta.context` records the effective `repo` and `as`, when present. Output variants are named in `meta.output` when the operation declares more than one.
 
 Follow `meta.next` by reading the operation and its arguments. A step has this shape:
 

@@ -23,7 +23,7 @@ use crate::cli_error::CliError;
 const PREFIX: &str = "sha256:";
 
 /// The session a note is kept under: `explicit` (`--session`), else `CANON_SESSION`, else the harness's own.
-pub(crate) fn session(explicit: Option<&str>) -> Option<String> {
+fn session(explicit: Option<&str>) -> Option<String> {
     explicit.map(str::to_string).or_else(|| {
         std::iter::once(SESSION_ENV)
             .chain(HARNESS_SESSION_ENV)
@@ -39,9 +39,11 @@ fn by(session: &str) -> String {
     format!("by-{}", sha256_hex(session.as_bytes()))
 }
 
-/// The git directory of the repository around `dir`.
-pub(crate) fn git_dir(dir: &Path) -> Option<PathBuf> {
-    dir.ancestors().find_map(|dir| {
+/// `<git dir>/canon/shown/<the repo>`: two canon repos of one git work tree keep their own notes. Below it, `token-<name>`
+/// for the caller of a server.
+fn dir(repo: &Path) -> Option<PathBuf> {
+    let repo = std::fs::canonicalize(repo).ok()?;
+    let git = repo.ancestors().find_map(|dir| {
         let dot = dir.join(".git");
         if dot.is_dir() {
             return Some(dot);
@@ -49,14 +51,8 @@ pub(crate) fn git_dir(dir: &Path) -> Option<PathBuf> {
         // A linked work tree and a submodule keep a file that names the directory.
         let link = std::fs::read_to_string(&dot).ok()?;
         Some(dir.join(link.strip_prefix("gitdir:")?.trim()))
-    })
-}
-
-/// `<git dir>/canon/shown/<the repo>`: two canon repos of one git work tree keep their own notes. Below it, `token-<name>`
-/// for the caller of a server.
-fn dir(repo: &Path) -> Option<PathBuf> {
-    let repo = std::fs::canonicalize(repo).ok()?;
-    let notes = git_dir(&repo)?
+    })?;
+    let notes = git
         .join("canon/shown")
         .join(sha256_hex(repo.as_os_str().as_encoded_bytes()));
     Some(match crate::write_log::token_name() {
@@ -71,7 +67,7 @@ fn keep(dir: &Path, name: &str, text: &str) -> bool {
 }
 
 /// The digest a note holds; a note that does not read as one is none.
-pub(crate) fn noted(path: &Path) -> Option<String> {
+fn noted(path: &Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
     let hex = text.strip_prefix(PREFIX)?;
     (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then_some(text)

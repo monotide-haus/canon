@@ -59,8 +59,8 @@ Canon with `canon skills-install --source canon/skills-dev`.
 
 Contributors: run `just` to list the recipes for the build, the tests, the lint,
 canon's own gate and the other CI checks (`just ci` runs every check). Canon
-declares ATIP 2.0 CLI L2 and links the crates.io `atip` crate at 0.13.0, pinned
-by `Cargo.lock`. `just atip-install` installs `@monotide/atip-check` 0.18.0
+declares ATIP 2.0 CLI L2 and links the crates.io `atip` crate at 0.8.0, pinned
+by `Cargo.lock`. `just atip-install` installs `@monotide/atip-check` 0.10.1
 from the lockfile in `tools/atip-check/`. `just atip-static` runs the L2 static
 check against `docs/cli/canon.cli.json` (what PR CI runs); `just atip-deep` runs
 the full L2 check against the built canon binary, as `main` CI does; `just atip`

@@ -130,7 +130,7 @@ pub struct GateViolation<'a> {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `roadmap_missing`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -741,13 +741,6 @@ pub fn run_check(
         );
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory("advisory_records", message, Vec::new()));
-    }
-    if let Some(path) = crate::roadmap::missing_unrequired(&repo) {
-        let message = format!(
-            "roadmap file `{path}`, which canon.yaml names, is missing — not failing the gate; `canon roadmap check` fails on it"
-        );
-        crate::say_raw!(json, "\nadvisory: {message}\n");
-        advisories.push(advisory("roadmap_missing", message, vec![path]));
     }
     if let Some(count) = canon_gate::spec_coverage::coverage_off_scenarios(&gate_context) {
         crate::say_raw!(json, "{}", format_coverage_off_advisory(count));

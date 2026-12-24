@@ -813,13 +813,13 @@ fn atip_inputorder_08_integers_are_compared_by_the_number_they_denote() {
     // zero, which `ingest-records --interval-secs` takes (`--round` starts at 1): -0 and 0 are one value
     for doc in [r#"{"intervalSecs":-0}"#, r#"{"intervalSecs":0}"#] {
         for argv_zero in ["0", "-0"] {
-            let interval = format!("--interval-secs={argv_zero}");
             let out = canon(
                 repo,
                 &[
                     "ingest-records",
                     "--dry-run",
-                    &interval,
+                    "--interval-secs",
+                    argv_zero,
                     "--input",
                     doc,
                     "--json",

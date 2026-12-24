@@ -42,12 +42,6 @@
       "sh",
       "-eu",
       "-c",
-      "mkdir -p empty-seed/.canon; printf 'storage: { mode: local, attachments: git }\n' > empty-seed/canon.yaml; printf '0.58\n' > empty-seed/.canon/format"
-    ],
-    [
-      "sh",
-      "-eu",
-      "-c",
       "d=.canon/ledger/kind=subject; mkdir -p \"$d\"; seed() { printf '{\"actor\":{\"agent_id\":\"fixture\",\"role\":\"implementer\"},\"at\":\"2020-01-0%sT00:00:00Z\",\"domain\":\"dev\",\"kind\":\"subject\",\"owner_role\":\"implementer\",\"schema\":1,\"status\":\"proposed\",\"subject_id\":\"compact-probe\",\"summary\":\"\",\"title\":\"Compact %s\"}' \"$1\" \"$1\" > \"$d/compact-probe_$2.json\"; }; seed 1 f936a42d; seed 2 989a8165"
     ],
     [
@@ -79,16 +73,9 @@
       "-eu",
       "-c",
       "mkdir -p workflow-seed/workflows/fixture workflow-seed/workflows-scale && cd workflow-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n  scale: workflows-scale/1.0.0.yaml\\n  triggers:\\n    - id: ui-surface\\n      paths: [\"ui/**\"]\\n      require_workflows: [\"fixture@1.0.0\"]\\n      waive_roles: [\"reviewer\"]\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: fixture' 'version: 1.0.0' 'title: Fixture' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [design]}' '  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [check]}' '  - {id: check, title: Check, requires: [], verify: {role: reviewer}, evidence: {required: false, kind: path}, next: []}' > workflows/fixture/1.0.0.yaml && printf '%s\\n' 'schema: scale/1' 'version: 1.0.0' 'levels:' '  - id: standard' '    title: Standard' '    criteria:' '      - {id: touches-users, text: Does the change touch what users see?, yes: true}' '    steps: all' > workflows-scale/1.0.0.yaml && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
-    ],
-    [
-      "sh",
-      "-eu",
-      "-c",
-      "mkdir -p retire-seed/workflows/retired && cd retire-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && for v in 1.0.0 2.0.0; do printf '%s\\n' 'schema: workflow/1' 'id: retired' \"version: $v\" 'title: Retired' 'steps:' '  - {id: check, title: Check, requires: [], next: []}' > workflows/retired/$v.yaml; done"
     ]
   ],
   "env": {},
-  "sessionEnv": "CANON_SESSION",
   "setup": [
     {
       "operation": "init",
@@ -200,11 +187,7 @@
     {"operation": "workflows.lock", "arguments": {"repo": "workflow-seed"}},
     {"operation": "subjects.create", "arguments": {"repo": "workflow-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
     {"operation": "changes.create", "arguments": {"repo": "workflow-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
-    {"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
-    {"operation": "workflows.lock", "arguments": {"repo": "retire-seed"}},
-    {"operation": "subjects.create", "arguments": {"repo": "retire-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
-    {"operation": "changes.create", "arguments": {"repo": "retire-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
-    {"operation": "workflows.done", "arguments": {"repo": "retire-seed", "change": "add-login", "workflow": "retired@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}
+    {"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}
   ],
   "timeoutSeconds": 120,
   "probe": {
@@ -239,20 +222,13 @@
     "texts.list": {"ok": [{"operation": "texts.list", "arguments": {}}], "paged": [{"operation": "texts.list", "arguments": {"limit": 1}}]},
     "files.list": {"ok": [{"operation": "files.list", "arguments": {"parent": "add-login"}}], "paged": [{"operation": "files.list", "arguments": {"parent": "add-login", "limit": 1}}]},
     "files.get": {"ok": [{"operation": "files.get", "arguments": {"id": "fixture.txt", "parent": "add-login"}}]},
-    "gate.check": {
-      "emptyScope": [{"operation": "gate.check", "arguments": {"repo": "empty-seed"}}]
-    },
-    "format": {
-      "emptyScope": [{"operation": "format", "arguments": {"dir": "empty-seed"}}]
-    },
     "artifacts.store": {
       "batchFailsAt": [{"input":[{},{"repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "artifacts.store", "arguments": {}}]
     },
     "briefs.approve": {
       "batchFailsAt": [{"input":[{"changes":["fixture-approval"],"approver":"Fixture owner","note":"Reviewed the fixture"},{"changes":["fixture-approval"],"approver":"Fixture owner","note":"Reviewed the fixture","repo":"fixture-doc.md"}],"index":1}],
-      "ok": [{"operation": "briefs.approve", "arguments": {"changes": ["fixture-approval"], "approver": "Fixture owner", "note": "Reviewed the fixture"}}],
-      "keyedBatches": [[{"changes": ["fixture-approval"], "approver": "Fixture owner", "note": "Reviewed the fixture", "idempotencyKey": "fixture-keyed-approval"}]]
+      "ok": [{"operation": "briefs.approve", "arguments": {"changes": ["fixture-approval"], "approver": "Fixture owner", "note": "Reviewed the fixture"}}]
     },
     "briefs.attribute": {
       "batchFailsAt": [{"input":[{"id":"add-login","actor":"fixture-planner","session":"fixture-planner-session"},{"id":"add-login","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
@@ -304,8 +280,7 @@
     },
     "policy.approve": {
       "batchFailsAt": [{"input":[{"approver":"Fixture owner","note":"Reviewed the starter policy"},{"approver":"Fixture owner","note":"Reviewed the starter policy","repo":"fixture-doc.md"}],"index":1}],
-      "ok": [{"operation": "policy.approve", "arguments": {"approver": "Fixture owner", "note": "Reviewed the starter policy"}}],
-      "keyedBatches": [[{"approver": "Fixture owner", "note": "Reviewed the starter policy", "idempotencyKey": "fixture-keyed-policy"}]]
+      "ok": [{"operation": "policy.approve", "arguments": {"approver": "Fixture owner", "note": "Reviewed the starter policy"}}]
     },
     "report.build": {
       "batchFailsAt": [{"input":[{},{"repo":"fixture-doc.md"}],"index":1}],
@@ -402,12 +377,6 @@
     "workflows.judge": {
       "batchFailsAt": [{"input":[{"repo":"workflow-seed","change":"add-login","level":"standard","answer":["touches-users=yes"],"actor":"fixture-planner","session":"fixture-planner-session"},{"repo":"fixture-doc.md","change":"add-login","level":"standard","answer":["touches-users=yes"],"actor":"fixture-planner","session":"fixture-planner-session"}],"index":1}],
       "ok": [{"operation": "workflows.judge", "arguments": {"repo": "workflow-seed", "change": "add-login", "level": "standard", "answer": ["touches-users=yes"], "actor": "fixture-planner", "session": "fixture-planner-session"}}]
-    },
-    "findings.settle": {
-      "preview": [{"operation": "findings.settle", "arguments": {"reason": "Fixture settlement", "approver": "Fixture owner"}}]
-    },
-    "workflows.retire": {
-      "preview": [{"operation": "workflows.retire", "arguments": {"repo": "retire-seed", "changes": ["add-login"], "workflow": "retired@1.0.0", "successor": "retired@2.0.0", "rationale": "Fixture retirement", "approver": "Fixture owner"}}]
     },
     "workflows.lock": {
       "batchFailsAt": [{"input":[{"repo":"workflow-seed"},{"repo":"fixture-doc.md"}],"index":1}],
@@ -741,7 +710,6 @@
     },
     "evidence.add": {
       "batchFailsAt": [{"input":[{"scenario":"fixture.probe.01","class":"test-run","ref":"fixture passing test","role":"implementer"},{"scenario":"fixture.probe.01","class":"test-run","ref":"fixture passing test","role":"implementer","repo":"fixture-doc.md"}],"index":1}],
-      "keyedBatches": [[{"scenario": "fixture.probe.01", "class": "test-run", "ref": "fixture passing test", "role": "implementer", "idempotencyKey": "fixture-keyed-evidence"}]],
       "ok": [{"operation": "evidence.add", "arguments": {"scenario": "fixture.probe.01", "class": "test-run", "ref": "fixture passing test", "role": "implementer"}}],
       "domainRejects": {
         "actor": [
@@ -850,12 +818,10 @@
     },
     "strategies.promote": {
       "batchFailsAt": [{"input":[{"repo":"strategy-seed","id":"01ARZ3NDEKTSV4RRFFQ69G5FAV","evaluation":"strategy-seed/evaluation.json","approval":"strategy-seed/approval.json"},{"repo":"fixture-doc.md","id":"01ARZ3NDEKTSV4RRFFQ69G5FAV","evaluation":"strategy-seed/evaluation.json","approval":"strategy-seed/approval.json"}],"index":1}],
-      "ok": [{"operation": "strategies.promote", "arguments": {"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "evaluation": "strategy-seed/evaluation.json", "approval": "strategy-seed/approval.json"}}],
-      "keyedBatches": [[{"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "evaluation": "strategy-seed/evaluation.json", "approval": "strategy-seed/approval.json", "idempotencyKey": "fixture-keyed-promotion"}]]
+      "ok": [{"operation": "strategies.promote", "arguments": {"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "evaluation": "strategy-seed/evaluation.json", "approval": "strategy-seed/approval.json"}}]
     },
     "strategies.rollback": {
       "batchFailsAt": [{"input":[{"repo":"strategy-seed","id":"01ARZ3NDEKTSV4RRFFQ69G5FAW","reason":"The fixture found a regression","actor":"fixture-owner","signatureFile":"strategy-seed/rollback.sig","approvalAt":"2026-07-10T00:00:00Z"},{"repo":"fixture-doc.md","id":"01ARZ3NDEKTSV4RRFFQ69G5FAW","reason":"The fixture found a regression","actor":"fixture-owner","signatureFile":"strategy-seed/rollback.sig","approvalAt":"2026-07-10T00:00:00Z"}],"index":1}],
-      "keyedBatches": [[{"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAW", "reason": "The fixture found a regression", "actor": "fixture-owner", "signatureFile": "strategy-seed/rollback.sig", "approvalAt": "2026-07-10T00:00:00Z", "idempotencyKey": "fixture-keyed-rollback"}]],
       "ok": [{"operation": "strategies.rollback", "arguments": {"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAW", "reason": "The fixture found a regression", "actor": "fixture-owner", "signatureFile": "strategy-seed/rollback.sig", "approvalAt": "2026-07-10T00:00:00Z"}}],
       "domainRejects": {
         "approvalAt": [

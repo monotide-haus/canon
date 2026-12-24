@@ -389,17 +389,12 @@ line of `briefs get --body` stay whole.
 
 ### Preview, then `--commit`
 
-The commands that delete or rewrite existing data (`canon purge`,
-`canon ledger compact`, `canon artifacts prune`, `canon migrate`), and the two
-decisions that cannot be undone (`canon workflows retire`,
-`canon findings settle`), act in two steps. The bare run previews: it changes
-nothing, exits 0 and prints the effects and a `planDigest`. Read the effects,
-then act with `--commit`: it carries out the plan your session was last shown for
-the same arguments, once. The session is the one `CANON_SESSION` names, else the
-harness's own. Where the printed next step still names
-`--plan-digest <planDigest>` (no session, outside git, a canon server), give it.
-It refuses (`PLAN_STALE`) when the plan differs from the one previewed, so run
-the preview again. Appends
+The four commands that delete or rewrite existing data (`canon purge`,
+`canon ledger compact`, `canon artifacts prune`, `canon migrate`) act in
+two steps. The bare run previews: it writes nothing,
+exits 0 and prints the effects and a `planDigest`. Read the effects, then act
+with `--commit --plan-digest <planDigest>`. It refuses (`PLAN_STALE`) when
+the plan differs from the one you previewed, so run the preview again. Appends
 and state transitions (`gate promote`, `subjects move`) run directly. Where a
 preview helps elsewhere (`init`, `skills-install`, `export`, `inventory sync`,
 `subjects adopt`, …) `--dry-run` validates fully and writes nothing.
