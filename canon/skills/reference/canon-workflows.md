@@ -221,13 +221,15 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
   --commit --plan-digest <digest> --rationale "1.4.0 replaces the review step" --approver "Alex Rivera"
 ```
 
+- A preview given `--rationale` and the decider (`--approver` or `--delegated`) as the commit will give them is committed by
+  adding `--commit` alone. Words added only at the commit make another request: it is refused with the finished call.
 - A person decides. An agent role records the person's relayed answer (`--approver <name> --relayed-via <tool>
   --relay-ref <source> --actor <id>`; how to show and ask is in `role-planner.md`), or retires under a delegation
   (`--delegated`, see `canon-policy.md`).
 - It is all or nothing: one change that cannot retire is named and no event is written for any. The refusals are reasons of
   `WORKFLOW_RETIRE_CONFLICT`: `WORKFLOW_RETIRE_NOT_NEWER` (the successor is not a higher version of the same id),
   `WORKFLOW_RETIRE_NOT_FOLLOWED` (the change does not follow the version, or has retired it: a retirement is final),
-  `WORKFLOW_RETIRE_STILL_REQUIRED` and `PLAN_STALE` (the list changed since the preview). An unknown, unlocked or changed
+  and `WORKFLOW_RETIRE_STILL_REQUIRED`. A list that changed since the preview is `PLAN_STALE`. An unknown, unlocked or changed
   successor is refused as anywhere else.
 - Retiring releases only what the change's events and tagged records ask for. The version is still asked for
   (`WORKFLOW_RETIRE_STILL_REQUIRED`) when the change's scale level always follows it, when an unwaived trigger matches a

@@ -102,6 +102,7 @@ pub mod old_layout;
 pub mod one_answer;
 pub mod op_journal;
 pub mod paging;
+mod plan_memory;
 pub mod plans;
 pub mod plugin_sync;
 pub mod policy_approval;

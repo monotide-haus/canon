@@ -231,9 +231,9 @@ pub(crate) fn normalize_rel_str(path: &Path) -> String {
 pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
     let repo = resolve_repo_root(repo);
     crate::legacy::announce(&repo);
-    let cfg = match load_roadmap_section(&repo) {
-        Ok(Some(section)) => section,
-        Ok(None) => RoadmapSection::default(),
+    let (cfg, configured) = match load_roadmap_section(&repo) {
+        Ok(Some(section)) => (section, true),
+        Ok(None) => (RoadmapSection::default(), false),
         Err(e) => return ExitCode::from(e.emit("roadmap check", json)),
     };
     let ctx = match checked_ctx(&repo) {
@@ -252,7 +252,8 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
     };
     crate::inventory::overlay_stale_index(&mut gate_context);
 
-    let report = evaluate(&repo, &gate_context, &cfg, strict);
+    // The roadmap `canon.yaml` names is what this command was asked about: without its file there is nothing to answer ok for.
+    let report = evaluate(&repo, &gate_context, &cfg, strict, configured);
     if json {
         crate::json_out::data("roadmap check", &report);
     } else {
@@ -288,7 +289,7 @@ pub(crate) fn gate_violations(repo: &Path, ctx: &GateContext) -> Vec<Violation> 
             )];
         }
     };
-    let report = evaluate(repo, ctx, &cfg, false);
+    let report = evaluate(repo, ctx, &cfg, false, false);
     report
         .violations
         .into_iter()
@@ -308,7 +309,7 @@ pub(crate) fn status_summary(repo: &Path, ctx: &GateContext) -> Option<RoadmapSt
     match load_roadmap_section(repo) {
         Ok(None) => None,
         Ok(Some(cfg)) => {
-            let report = evaluate(repo, ctx, &cfg, false);
+            let report = evaluate(repo, ctx, &cfg, false, false);
             Some(RoadmapStatusSummary {
                 roadmap_health: report.roadmap_health,
                 status_health: report.status_health,
@@ -325,12 +326,24 @@ pub(crate) fn status_summary(repo: &Path, ctx: &GateContext) -> Option<RoadmapSt
     }
 }
 
-/// Evaluate `spec/roadmap.json` (F1) and `spec/status.json` (F2) against git and the canon ledger.
+/// The path of the roadmap `canon.yaml` names whose file is missing, where `gate check` passes it
+/// (no `require_present`).
+pub(crate) fn missing_unrequired(repo: &Path) -> Option<String> {
+    // A section that does not load is a violation of the gate's own ([`gate_violations`]).
+    let cfg = load_roadmap_section(repo).ok()??;
+    let missing =
+        !cfg.require_present && matches!(resolve_contained_file(repo, &cfg.path), Ok(None));
+    missing.then(|| normalize_rel_str(&cfg.path))
+}
+
+/// Evaluate `spec/roadmap.json` (F1) and `spec/status.json` (F2) against git and the canon ledger. A missing roadmap file
+/// is a violation where `require_roadmap` says so or the files are required (`require_present`, `strict`).
 pub(crate) fn evaluate(
     repo: &Path,
     ctx: &GateContext,
     cfg: &RoadmapSection,
     strict: bool,
+    require_roadmap: bool,
 ) -> RoadmapCheckReport {
     let require_present = cfg.require_present || strict;
     let mut violations = Vec::new();
@@ -347,7 +360,7 @@ pub(crate) fn evaluate(
             (RoadmapHealth::Invalid, 0)
         }
         Ok(None) => {
-            if require_present {
+            if require_present || require_roadmap {
                 violations.push(RoadmapViolation {
                     code: "ROADMAP_MISSING".to_string(),
                     path: roadmap_rel.clone(),

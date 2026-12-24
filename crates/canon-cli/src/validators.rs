@@ -28,9 +28,13 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 
 /// The first parse of `args`: on the relaxed tree (built), which requires nothing and reads a value with a domain as text
 /// ([`crate::arg_rules::relaxed`]), so what is left for `atip::input::read` to judge is judged there, in its order (ATIP-0034
-/// 3.2). A failure to parse (an unknown option or command word, a missing option value, a value that is no integer or not one
-/// of its `possibleValues`; the earliest on the line) answers here. `Err` is the exit code, the refusal already printed.
+/// 3.2). A malformed command line answers first ([`crate::run::entry::malformed_argv`]), then a failure to parse (an
+/// unknown option or command word, a value that is no integer or not one of its `possibleValues`; the earliest on the
+/// line). `Err` is the exit code, the refusal already printed.
 pub fn parse(args: Vec<std::ffi::OsString>) -> Result<(clap::Command, clap::ArgMatches), ExitCode> {
+    if let Some(code) = crate::run::entry::malformed_argv(&args) {
+        return Err(code);
+    }
     let mut relaxed = crate::arg_rules::relaxed::tree(crate::cli::command());
     relaxed.build();
     match relaxed.try_get_matches_from_mut(args.clone()) {
@@ -38,6 +42,9 @@ pub fn parse(args: Vec<std::ffi::OsString>) -> Result<(clap::Command, clap::ArgM
         Err(error) => {
             // `--help --json` and `--version --json` answer a refusal, after the path is resolved (ATIP-0035 1.2).
             if let Some(code) = crate::run::entry::help_json_refusal(&relaxed, &args, &error) {
+                return Err(code);
+            }
+            if let Some(code) = crate::run::entry::framing_refusal(&relaxed, &args, &error) {
                 return Err(code);
             }
             // The failure that comes first on the line answers, though clap judged a value later than it (`--seq x --bogus`).

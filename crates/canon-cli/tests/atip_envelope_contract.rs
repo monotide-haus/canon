@@ -144,7 +144,7 @@ fn atip_contract11_08_a_value_the_caller_sent_empty_or_not_is_never_repeated() {
         absent["error"].get("received").is_none(),
         "a value never sent has no received: {absent}"
     );
-    // An option with no value is a value never sent: clap reports it as an empty value, canon leaves `received` out.
+    // An option with no value is a malformed command line: the value was never sent, and `received` is left out.
     for args in [
         vec!["findings", "create", "--change", "--json"],
         vec!["findings", "create", "--json", "--change"],
@@ -153,9 +153,10 @@ fn atip_contract11_08_a_value_the_caller_sent_empty_or_not_is_never_repeated() {
         assert_eq!(
             (
                 missing["error"]["code"].as_str(),
+                missing["error"]["reason"].as_str(),
                 missing["error"]["field"].as_str()
             ),
-            (Some("INPUT_INVALID"), Some("/change")),
+            (Some("INPUT_INVALID"), Some("SYNTAX"), Some("")),
             "{args:?}: {missing}"
         );
         assert!(
@@ -326,14 +327,7 @@ fn atip_contract11_11_a_tool_wide_option_after_a_group_word_is_command_required_
         "the group's own commands"
     );
     let bogus = json(&canon(dir.path(), &["findings", "--bogus", "--json"]));
-    assert_eq!(
-        (
-            bogus["error"]["code"].as_str(),
-            bogus["error"]["field"].as_str()
-        ),
-        (Some("INPUT_INVALID"), Some("/bogus")),
-        "{bogus}"
-    );
+    assert_eq!(bogus["error"]["code"], "OPERATION_REQUIRED", "{bogus}");
     // With a command after the group word the option reaches the leaf that takes it.
     let listed = json(&canon(
         dir.path(),
@@ -366,14 +360,13 @@ fn atip_contract11_11_a_tool_wide_option_after_a_group_word_is_command_required_
 }
 
 #[test]
-fn atip_contract11_16_a_group_option_that_is_not_tool_wide_or_has_no_value_is_still_usage_naming_the_option(
-) {
+fn atip_contract11_16_a_group_given_an_option_and_no_command_is_asked_for_the_command() {
     let dir = repo();
-    // An option no command of the group has stays a USAGE, naming it: the hoist only moves `--repo` and `--as`.
     for args in [
         vec!["findings", "--bogus", "--json"],
         vec!["findings", "--repo", ".", "--bogus", "--json"],
         vec!["--bogus", "--json"],
+        vec!["findings", "--repo", "--json"],
     ] {
         let out = canon(dir.path(), &args);
         assert_eq!(out.status.code(), Some(2), "{args:?}");
@@ -381,9 +374,9 @@ fn atip_contract11_16_a_group_option_that_is_not_tool_wide_or_has_no_value_is_st
         assert_eq!(
             (
                 document["error"]["code"].as_str(),
-                document["error"]["field"].as_str()
+                document["error"].get("field")
             ),
-            (Some("INPUT_INVALID"), Some("/bogus")),
+            (Some("OPERATION_REQUIRED"), None),
             "{args:?}: {document}"
         );
         assert_eq!(
@@ -392,30 +385,20 @@ fn atip_contract11_16_a_group_option_that_is_not_tool_wide_or_has_no_value_is_st
             "{args:?}"
         );
     }
-    // A malformed tool-wide option with no value is refused before the group can run.
-    for (args, field, reason) in [
+    // A tool-wide option whose value is missing is refused for the value.
+    let out = canon(dir.path(), &["findings", "--as", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+    let document = json(&out);
+    assert_eq!(
         (
-            vec!["findings", "--repo", "--json"],
-            "/repo",
-            "UNKNOWN_ARGUMENT",
+            document["error"]["code"].as_str(),
+            document["error"]["field"].as_str(),
+            document["error"]["reason"].as_str(),
+            document["error"].get("received")
         ),
-        (vec!["findings", "--as", "--json"], "", "INVALID_VALUE"),
-    ] {
-        let out = canon(dir.path(), &args);
-        assert_eq!(out.status.code(), Some(2), "{args:?}");
-        let document = json(&out);
-        assert_eq!(
-            (
-                document["error"]["code"].as_str(),
-                document["error"]["field"].as_str(),
-                document["error"]["reason"].as_str(),
-                document["error"].get("received")
-            ),
-            (Some("INPUT_INVALID"), Some(field), Some(reason), None),
-            "{args:?}: {document}"
-        );
-        assert_ne!(document["error"]["code"], "OPERATION_REQUIRED", "{args:?}");
-    }
+        (Some("INPUT_INVALID"), Some(""), Some("INVALID_VALUE"), None),
+        "{document}"
+    );
     // After a leaf nothing is hoisted: a leaf that does not take the option refuses it as USAGE, naming it.
     let refused = json(&canon(
         dir.path(),

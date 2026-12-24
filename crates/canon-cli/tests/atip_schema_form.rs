@@ -332,12 +332,14 @@ fn atip_claim14_02_schema_answers_the_same_bytes_without_a_repository_and_the_fo
 // ===========================================================================
 // atip.claim14.03 - 06 (F2)
 
-const DESTRUCTIVE: [&str; 5] = [
+const DESTRUCTIVE: [&str; 7] = [
     "artifacts.prune",
+    "findings.settle",
     "ledger.compact",
     "migrate",
     "migrate-revert",
     "purge",
+    "workflows.retire",
 ];
 
 fn argument_names(operation: &str) -> Vec<String> {

@@ -403,7 +403,7 @@ canon schema --warnings --json    # 모든 경고 코드(meta.warnings)와 의�
 
 operation 문서에서 `effect`, `arguments`, `constraints`, `validators`, `errors`, `outputs`, `input`을 확인할 수 있습니다. 공유 인자는 이름으로 참조하고, `valueName`, `short`, `env`는 `cli` 아래에 있습니다. 예시는 입력 문서 형식입니다. operation을 조회할 때 `--schemas`를 붙이면 스키마와 validator가 거절하는 조건을 확인할 수 있습니다. 컬렉션에 `--schemas`를 붙이면 `INPUT_INVALID`로 거절되며 `error.field`는 `/schemas`입니다.
 
-**JSON 응답.** `--json`을 주면 stdout에 ATIP/2 봉투가 하나 나옵니다. 성공하면 `{ok, data, meta}`, 실패하면 `{ok, error, meta}`입니다. 실행 중 실패한 경우에는 부분 결과가 `data`에 담길 수 있습니다. `meta.contract`는 `atip/2`, `meta.contractVersion`은 `2.0`입니다. 해석된 operation ID는 `meta.operation`에, 실제로 사용한 `repo`와 `as`는 해당하는 경우 `meta.context`에 들어갑니다. 출력 종류를 여러 개 선언한 operation은 `meta.output`에 출력 이름이 표시됩니다.
+**JSON 응답.** `--json`을 주면 stdout에 ATIP/2 봉투가 하나 나옵니다. 성공하면 `{ok, data, meta}`, 실패하면 `{ok, error, meta}`입니다. 실행 중 실패한 경우에는 부분 결과가 `data`에 담길 수 있습니다. `meta.contract`는 `atip/2`, `meta.contractVersion`은 `2.1`입니다. 해석된 operation ID는 `meta.operation`에, 실제로 사용한 `repo`와 `as`는 해당하는 경우 `meta.context`에 들어갑니다. 출력 종류를 여러 개 선언한 operation은 `meta.output`에 출력 이름이 표시됩니다.
 
 다음 호출은 `meta.next`의 `operation`과 `arguments`로 구성합니다. step은 다음과 같은 형태입니다.
 

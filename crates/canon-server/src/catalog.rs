@@ -2,9 +2,10 @@
 //! served by `atip` on HTTP, once per repository under `/repos/<owner>/<name>/v2/`. An operation the list gains is served
 //! without a change here.
 //!
-//! The server's surface differs from the command line in four ways: `repo`, `as` and `branch` are not offered (the path
+//! The server's surface differs from the command line in five ways: `repo`, `as` and `branch` are not offered (the path
 //! names the repository, `Canon-Role` the role, and records have no branch); an argument that names a file is text, the
-//! name of an upload; every write takes `Idempotency-Key`; and the commands of the caller's own machine are not served.
+//! name of an upload; every write takes `Idempotency-Key`; a server remembers no
+//! plan, so a commit names its digest; and the commands of the caller's own machine are not served.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -121,6 +122,17 @@ fn adapt_operation(document: &mut Value, shared_paths: &BTreeSet<String>) -> Ope
         }
         if facts.writes && !facts.takes_key {
             arguments.push(json!("idempotencyKey"));
+        }
+    }
+    // A plan is remembered for a session on its own machine; callers of a server may share a token.
+    let remembers = document
+        .as_object_mut()
+        .is_some_and(|object| object.remove("planMemory").is_some());
+    if remembers {
+        if let Some(constraints) = document["constraints"].as_array_mut() {
+            constraints.push(
+                json!({"rule": "requires", "if": {"name": "commit"}, "require": ["planDigest"]}),
+            );
         }
     }
     let mut errors: BTreeSet<String> = document["errors"]
@@ -251,6 +263,20 @@ mod tests {
                 assert!(!DROPPED_ARGUMENTS.contains(&name_of(&argument)), "{id}");
                 assert_ne!(argument["valueType"], "path", "{id}");
             }
+        }
+        // canon's own list says that these remember the plan they showed
+        for id in ["findings.settle", "workflows.retire"] {
+            let document = &served.catalog.operations[id];
+            assert!(document.get("planMemory").is_none(), "{id}");
+            assert!(
+                document["constraints"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|rule| rule["if"]["name"] == "commit"
+                        && rule["require"] == json!(["planDigest"])),
+                "{id}"
+            );
         }
         let evidence = served.operation("evidence.add").expect("served");
         assert!(evidence.writes && evidence.takes_rev && evidence.takes_key);
