@@ -10,6 +10,8 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 
 ### Before you upgrade
 
+- **You run the release candidate `0.63.0-rc.1`:** replace it with 0.63.0 now, a server first of all. A request body is limited in size and time.
+- **You install `@monotide/canon@next`:** it still gives `0.63.0-rc.1`. Install `@monotide/canon@latest` or `@monotide/canon@0.63.0`.
 - **You do not use remote mode:** nothing changes.
 - **You use the old remote mode:** move first, with [Move from the old remote mode](docs/remote/migrate.md). Land the records of open branches with canon 0.62, install the new server beside the old one, and import. The import refuses while a branch holds records that never landed. The old host's repositories are archived, not deleted.
 - A client before 0.63 and a server of 0.63, or the reverse, refuse each other with `REMOTE_SERVER_UNSUPPORTED`.
