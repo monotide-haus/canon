@@ -1698,7 +1698,7 @@ class CiCallTests(unittest.TestCase):
     """test.yml's call of monotide-haus/ci's rust.yml: a full SHA, an allowed runner, `cache: github`, the two read permissions, and `record` waits for it."""
 
     NAME = "test.yml"
-    SHA = "0a34021529d13af0a562d7862bfeb34c495e46ec"
+    PIN = re.compile(r"(?<=/rust\.yml@)[0-9a-f]{40}\b")
 
     def check(self, text: str) -> list[str]:
         return CHECKER.ci_call_errors(text, self.NAME)
@@ -1707,8 +1707,10 @@ class CiCallTests(unittest.TestCase):
         self.assertEqual(self.check(workflow(self.NAME)), [])
 
     def test_rejects_a_call_that_is_not_pinned_to_a_full_commit_sha(self) -> None:
-        for ref in ("v1.0.0", "main", self.SHA[:12]):
-            self.assertTrue(self.check(mutate(workflow(self.NAME), "rust.yml@" + self.SHA, "rust.yml@" + ref)), ref)
+        text = workflow(self.NAME)
+        sha = self.PIN.search(text).group()
+        for ref in ("v1.0.0", "main", sha[:12]):
+            self.assertTrue(self.check(mutate(text, "rust.yml@" + sha, "rust.yml@" + ref)), ref)
 
     def test_rejects_a_call_of_another_workflow_or_repository(self) -> None:
         self.assertTrue(self.check(mutate(workflow(self.NAME), "monotide-haus/ci/.github/workflows/rust.yml@", "monotide-haus/ci/.github/workflows/ts.yml@")))
