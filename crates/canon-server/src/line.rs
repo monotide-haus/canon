@@ -141,6 +141,6 @@ mod tests {
         let place = line.enter().unwrap();
         assert_eq!(line.enter().err(), Some(Duration::from_millis(50)));
         drop(place);
-        assert!(line.enter().is_ok());
+        drop(line.enter().unwrap());
     }
 }
