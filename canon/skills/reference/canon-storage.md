@@ -61,7 +61,7 @@ Migrate reads the old values and does this with them:
 
 ## A format this canon does not know
 
-`.canon/format` names the format of the records. A command that reads or writes records refuses one that is newer than this canon reads (or is no version), with `MIGRATION_REQUIRED`, `canon migrate` included: nothing is read or written, and no option gets past it. Upgrade canon. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` still run. An older format or a missing file is handled as before.
+`.canon/format` names the format of the records. A command that reads or writes records refuses one that is newer than this canon reads (or does not say one: empty, unreadable, or no version), with `MIGRATION_REQUIRED`, `canon migrate` included: nothing is read or written, and no option gets past it. Upgrade canon. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` still run. An older format or a missing file is handled as before.
 
 ## Reading records
 
