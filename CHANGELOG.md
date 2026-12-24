@@ -81,6 +81,10 @@ Each stops with an error that names what to use now. `canon migrate` rewrites `w
 - A switch given twice is accepted and means what it means once.
 - `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
 
+### Fixed
+
+- The first command that writes in a fresh clone no longer syncs each scenario index file to the disk: on a busy disk a few thousand of them took many minutes. The index is made from the `.feature` files, so a file a crash cut short is made again. Records are synced as before.
+
 ## 0.62.4 (2026-12-24)
 
 canon stops at records a newer canon wrote.
