@@ -64,12 +64,14 @@
 //! `canon status` can say so: the verdicts, and the exit status, do not change.
 //!
 //! # The commit a server judges (0.63)
-//! With `CANON_CODE_COMMIT` ([`canon_store::code_commit`]) every `HEAD` above is that commit, and an unread base is
-//! never green: a server fetches the commits it is asked about, so evidence whose base commit is still not there is
-//! `stale-evidence` (reason [`BASE_MISSING`]), and evidence git gives no answer for is `stale-evidence` with the reason
-//! [`GIT_UNAVAILABLE`], which `canon gate check` reports as unverifiable. Neither is a missing process step, so advisory
-//! mode does not let them pass. Evidence recorded on the code tree of the commit stays current whatever became of its
-//! base, and a base that was squashed away but is there is judged as above.
+//! With `CANON_CODE_COMMIT` ([`canon_store::code_commit`]) every `HEAD` above is that commit. A base commit that is not
+//! there is judged as in local mode: the cell adds nothing and is counted as `base_missing`, so that a repository that
+//! squashes and deletes branches does not turn red when it moves to a server. A server's clone lacks only what the code
+//! host said it does not have: canon-server writes a record only once its commit is fetched and pinned, and an import
+//! that gets no answer fails. Evidence git gives no answer for is `stale-evidence` with the reason [`GIT_UNAVAILABLE`],
+//! which `canon gate check` reports as unverifiable, so that a failure never reads as green. That is not a missing process
+//! step, so advisory mode does not let it pass. Evidence recorded on the code tree of the commit stays current whatever
+//! became of its base, and a base that was squashed away but is there is judged as above.
 //!
 //! # A scenario no feature file declares (0.39)
 //! A scenario cell whose scenario the corpus does not hold (the `.feature` file was deleted and `canon inventory sync`
@@ -275,8 +277,6 @@ impl Unresolved {
     }
 }
 
-/// The reason of the violation of evidence whose base commit the server does not have (module doc).
-pub const BASE_MISSING: &str = Unresolved::BaseMissing.as_str();
 /// The reason of the violation of evidence git gave the server no answer for (module doc).
 pub const GIT_UNAVAILABLE: &str = Unresolved::GitUnavailable.as_str();
 
@@ -295,6 +295,8 @@ pub struct Unresolvable {
     pub first: Vec<String>,
     /// The repository is a shallow clone.
     pub shallow: bool,
+    /// The subject and the reason of each cell counted.
+    pub cells: Vec<(String, Unresolved)>,
 }
 
 impl Unresolvable {
@@ -307,7 +309,39 @@ impl Unresolvable {
             subjects: 0,
             first: Vec::new(),
             shallow: false,
+            cells: Vec::new(),
         }
+    }
+
+    fn counted(cells: Vec<(String, Unresolved)>, shallow: bool) -> Self {
+        let mut counted = Self {
+            shallow,
+            ..Self::none()
+        };
+        for (_, why) in &cells {
+            match why {
+                Unresolved::BaseMissing => counted.base_missing += 1,
+                Unresolved::BaseNotAncestor => counted.base_not_ancestor += 1,
+                Unresolved::GitUnavailable => counted.git_unavailable += 1,
+            }
+        }
+        let mut subjects: Vec<&str> = cells.iter().map(|(subject, _)| subject.as_str()).collect();
+        subjects.sort_unstable();
+        subjects.dedup();
+        counted.subjects = subjects.len();
+        counted.first = subjects
+            .iter()
+            .take(SHOWN)
+            .map(|subject| (*subject).to_string())
+            .collect();
+        counted.cells = cells;
+        counted
+    }
+
+    /// The cells of the subjects `keep` takes, counted alone.
+    pub fn of(&self, keep: impl Fn(&str) -> bool) -> Self {
+        let cells = self.cells.iter().filter(|(subject, _)| keep(subject));
+        Self::counted(cells.cloned().collect(), self.shallow)
     }
 
     /// The cells counted, whatever the reason.
@@ -372,10 +406,13 @@ impl Unresolvable {
         } else {
             ""
         };
-        let verdicts = if code_commit::named().is_none() {
-            "Their verdicts are unchanged."
-        } else {
-            "Evidence whose base commit is missing or unread counts as stale."
+        // A server judges a named commit: there, what git gave no answer about is stale, and the rest is as everywhere.
+        let verdicts = match code_commit::named().map(|_| self.git_unavailable) {
+            None | Some(0) => "Their verdicts are unchanged.",
+            Some(unavailable) if unavailable == self.total() => "They count as stale.",
+            Some(_) => {
+                "Those of git_unavailable count as stale; the verdicts of the others are unchanged."
+            }
         };
         format!(
             "{} (subject, role) cell(s) of passing evidence could not be checked against their base commit ({reasons}); first: {named}{more}.{hint} {verdicts}",
@@ -669,16 +706,12 @@ pub fn unresolvable_cells(
     evaluate(ctx, &cells, code_tree().as_deref(), &mut memo).unresolvable
 }
 
-/// What a server says of a cell whose base commit it could not read, and why; nothing in local mode, where such a cell
-/// keeps its verdict (module doc).
-fn unread_violation(subject: &str, base: &Sha, reason: &'static str) -> Option<Violation> {
+/// What a server says of a cell git gave it no answer about; nothing in local mode, where such a cell keeps its verdict
+/// (module doc).
+fn unread_violation(subject: &str, base: &Sha) -> Option<Violation> {
     let judged = code_commit::named()?;
-    let detail = if reason == BASE_MISSING {
-        format!("the evidence names commit {base}, which this server does not have, so it proves nothing about {judged}; record the evidence again on a commit that is pushed")
-    } else {
-        format!("git gave no answer about commit {base} of the evidence, so it is not known whether it still holds at {judged}; run the check again")
-    };
-    Some(Violation::new(FailureClass::StaleEvidence, subject, detail).with_reason(reason))
+    let detail = format!("git gave no answer about commit {base} of the evidence, so it is not known whether it still holds at {judged}; run the check again");
+    Some(Violation::new(FailureClass::StaleEvidence, subject, detail).with_reason(GIT_UNAVAILABLE))
 }
 
 /// The staleness of `cells`, the green ones of `ctx`, as of `code_tree` (the code now, `None` when unknown), and the cells whose
@@ -713,12 +746,11 @@ fn evaluate(
             // Nothing to compare: as it always was, the cell adds nothing.
             Base::Missing => {
                 unread.push((cell.subject.clone(), Unresolved::BaseMissing));
-                violations.extend(unread_violation(&cell.subject, sha, BASE_MISSING));
                 continue;
             }
             Base::Unavailable => {
                 unread.push((cell.subject.clone(), Unresolved::GitUnavailable));
-                violations.extend(unread_violation(&cell.subject, sha, GIT_UNAVAILABLE));
+                violations.extend(unread_violation(&cell.subject, sha));
                 continue;
             }
             // Computed as `<base>..HEAD`, as it always was.
@@ -772,7 +804,7 @@ fn evaluate(
         }
 
         if unanswered {
-            violations.extend(unread_violation(&cell.subject, sha, GIT_UNAVAILABLE));
+            violations.extend(unread_violation(&cell.subject, sha));
             match not_ancestor_at {
                 Some(at) => unread[at].1 = Unresolved::GitUnavailable,
                 None => unread.push((cell.subject.clone(), Unresolved::GitUnavailable)),
@@ -791,30 +823,10 @@ fn evaluate(
         }
     }
 
-    let mut unresolvable = Unresolvable::default();
-    for (_, why) in &unread {
-        match why {
-            Unresolved::BaseMissing => unresolvable.base_missing += 1,
-            Unresolved::BaseNotAncestor => unresolvable.base_not_ancestor += 1,
-            Unresolved::GitUnavailable => unresolvable.git_unavailable += 1,
-        }
-    }
-    if !unresolvable.is_empty() {
-        let mut subjects: Vec<&str> = unread.iter().map(|(subject, _)| subject.as_str()).collect();
-        subjects.sort_unstable();
-        subjects.dedup();
-        unresolvable.subjects = subjects.len();
-        unresolvable.first = subjects
-            .iter()
-            .take(SHOWN)
-            .map(|subject| (*subject).to_string())
-            .collect();
-        unresolvable.shallow = memo.shallow(repo);
-    }
-
+    let shallow = !unread.is_empty() && memo.shallow(repo);
     Staleness {
         violations,
-        unresolvable,
+        unresolvable: Unresolvable::counted(unread, shallow),
     }
 }
 
