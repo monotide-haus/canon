@@ -545,7 +545,7 @@ pub fn report_of(output: &Value) -> String {
 
 /// A validator of the schema `name` of the operation `node`: the `$ref`s of its `schemas` answer resolve inside it, as a reader of
 /// `canon schema <operation> --schemas` resolves them, and the contract's own schemas by `$id`.
-pub fn schema_validator(node: &Value, name: &str) -> jsonschema::Validator {
+pub fn schema_validator(node: &Value, name: &str) -> atip_jsonschema::Validator {
     let id = node["operation"].as_str().expect("an operation id");
     let schemas = &canon_cli::spec::operation_schemas(spec(), id)
         .unwrap_or_else(|| panic!("`{id}`: no schemas answer"))["schemas"];
