@@ -2743,18 +2743,19 @@ mod tests {
         assert_eq!(std::fs::read_dir(&store).unwrap().count(), 2);
     }
 
-    /// #411: only the suites' own attribute goes, and every other byte stays, behind a byte order mark too.
+    /// evidence.add.139 (#411): only the suites' own attribute goes, and every other byte stays, behind a byte order mark too.
     #[test]
-    fn a_report_loses_the_hostname_of_its_suites_and_nothing_else() {
+    fn evidence_add_139_a_report_loses_the_hostname_of_its_suites_and_nothing_else() {
         let report = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites hostname='box' name=\"a hostname='x'\">\n  <testsuite name=\"s\"\n     hostname = \"runner-7\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite hostname=\"empty\"/>\n  <!-- <testsuite hostname=\"c\"> --><testsuite><properties><property name=\"hostname\" value=\"p\"/></properties><system-err><![CDATA[<testsuite hostname=\"d\">]]></system-err></testsuite>\n</testsuites>\n";
         let kept = "\u{feff}<?xml version=\"1.0\"?>\n<testsuites name=\"a hostname='x'\">\n  <testsuite name=\"s\" tests=\"1\">\n    <testcase name=\"the hostname=&quot;y&quot; case\"><system-out>hostname=\"z\"</system-out></testcase>\n  </testsuite>\n  <testsuite/>\n  <!-- <testsuite hostname=\"c\"> --><testsuite><properties><property name=\"hostname\" value=\"p\"/></properties><system-err><![CDATA[<testsuite hostname=\"d\">]]></system-err></testsuite>\n</testsuites>\n";
         assert_eq!(without_hostname(report), kept);
         assert!(matches!(without_hostname(kept), Cow::Borrowed(_)));
     }
 
-    /// #411: what is stored is the copy, the digest is of it, and a report changed after it was bound is still refused.
+    /// evidence.add.143 (#411): what is stored is the copy, the digest is of it, and a report changed after it was bound is
+    /// refused with nothing stored.
     #[test]
-    fn a_report_naming_its_machine_is_stored_without_the_name() {
+    fn evidence_add_143_a_report_changed_after_it_was_read_is_refused_and_stores_nothing() {
         let repo = TempDir::new().unwrap();
         let report = |host: &str, case: &str| {
             format!("<testsuite hostname=\"{host}\"><testcase name=\"{case}\"/></testsuite>")
@@ -2779,6 +2780,7 @@ mod tests {
             ),
             "{error}"
         );
+        assert!(!canon_gate::artifact_store::blob_path(repo.path(), &parsed.sha256).exists());
 
         std::fs::write(&path, report("box", "a_b_01")).unwrap();
         assert_eq!(store_files(repo.path(), attached).unwrap(), 1);

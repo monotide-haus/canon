@@ -775,10 +775,10 @@ fn commit_all(repo: &std::path::Path) {
     }
 }
 
-/// #411: the stored copy of a JUnit report does not name the machine, the digest on the record is of that copy, and the
-/// gate and `artifacts verify` accept it while the file on disk still names it.
+/// evidence.add.138 (#411): the stored copy of a JUnit report does not name the machine, the digest on the record is of
+/// that copy, and the gate and `artifacts verify` accept it while the file on disk still names it.
 #[test]
-fn a_stored_junit_report_carries_no_hostname_and_verifies() {
+fn evidence_add_138_a_stored_junit_report_carries_no_hostname_and_verifies() {
     let dir = setup(false);
     let repo = dir.path();
     scenario(repo, "game.run.01", None);
@@ -819,8 +819,96 @@ fn a_stored_junit_report_carries_no_hostname_and_verifies() {
         let said = text(&canon(repo, &command));
         assert!(said.contains("canon evidence add"), "{command:?}: {said}");
     }
+}
 
-    // Bound as an --artifact too, that copy keeps the name, and the command says so.
+/// evidence.add.140 (#411): a report that names no machine is not rewritten.
+#[test]
+fn evidence_add_140_a_report_naming_no_machine_is_stored_byte_for_byte() {
+    let dir = setup(false);
+    let repo = dir.path();
+    scenario(repo, "game.run.01", None);
+    std::fs::create_dir_all(repo.join("reports")).unwrap();
+    let report =
+        "<testsuite  name='run' >\r\n  <testcase name=\"game_run_01 ends\"/>\r\n</testsuite>";
+    std::fs::write(repo.join("reports/junit.xml"), report).unwrap();
+
+    let added = attest(repo, &["--report", "junit:reports/junit.xml"]);
+    assert!(added.status.success(), "{}", text(&added));
+    assert_eq!(
+        std::fs::read(blob(repo, report.as_bytes())).unwrap(),
+        report.as_bytes()
+    );
+    assert_eq!(
+        committed_records(repo)[0]["attachments"][0]["sha256"],
+        sha(report.as_bytes()).as_str()
+    );
+}
+
+/// evidence.add.141 (#411): `evidence audit` takes a report too, and stores the same copy `evidence add` does.
+#[test]
+fn evidence_add_141_an_audit_stores_its_report_without_the_machine_name() {
+    let dir = setup(false);
+    let repo = dir.path();
+    scenario(repo, "game.run.01", None);
+    std::fs::create_dir_all(repo.join("reports")).unwrap();
+    std::fs::write(
+        repo.join("reports/junit.xml"),
+        "<testsuite><testcase name=\"game_run_01 ends\"/></testsuite>",
+    )
+    .unwrap();
+    let added = attest(repo, &["--report", "junit:reports/junit.xml"]);
+    assert!(added.status.success(), "{}", text(&added));
+    let report =
+        "<testsuite hostname=\"runner-7\"><testcase name=\"game_run_01 audited\"/></testsuite>";
+    let stored = b"<testsuite><testcase name=\"game_run_01 audited\"/></testsuite>";
+    std::fs::write(repo.join("reports/audit.xml"), report).unwrap();
+
+    let digest = "a".repeat(64);
+    ok(
+        repo,
+        &[
+            "evidence",
+            "audit",
+            "game.run.01",
+            "--project",
+            "root",
+            "--ref",
+            "npm run smoke",
+            "--evaluator",
+            "ev",
+            "--evaluator-version",
+            "1",
+            "--evaluator-digest",
+            &digest,
+            "--audit-result",
+            "confirmed",
+            "--actor",
+            "auditor",
+            "--role",
+            "reviewer",
+            "--session",
+            "auditor-session",
+            "--report",
+            "junit:reports/audit.xml",
+        ],
+    );
+    assert_eq!(std::fs::read(blob(repo, stored)).unwrap(), stored);
+    assert!(!blob(repo, report.as_bytes()).exists());
+}
+
+/// evidence.add.142 (#411): an `--artifact` is stored as it is, so the same report bound both ways keeps the name in
+/// that copy, and the command says so.
+#[test]
+fn evidence_add_142_a_report_bound_as_an_artifact_too_keeps_the_name_there_and_says_so() {
+    let dir = setup(false);
+    let repo = dir.path();
+    scenario(repo, "game.run.01", None);
+    std::fs::create_dir_all(repo.join("reports")).unwrap();
+    let report =
+        "<testsuite hostname=\"runner-7\"><testcase name=\"game_run_01 ends\"/></testsuite>";
+    let stored = b"<testsuite><testcase name=\"game_run_01 ends\"/></testsuite>";
+    std::fs::write(repo.join("reports/junit.xml"), report).unwrap();
+
     let both = attest(
         repo,
         &[
@@ -831,6 +919,11 @@ fn a_stored_junit_report_carries_no_hostname_and_verifies() {
         ],
     );
     assert!(both.status.success(), "{}", text(&both));
+    assert_eq!(std::fs::read(blob(repo, stored)).unwrap(), stored);
+    assert_eq!(
+        std::fs::read(blob(repo, report.as_bytes())).unwrap(),
+        report.as_bytes()
+    );
     assert!(
         text(&both).contains("with the name of the machine"),
         "{}",
