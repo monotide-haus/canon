@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
@@ -978,6 +978,66 @@ fn server_front_06_a_body_over_the_limit_is_refused_before_it_is_read() {
         Some(9 * 1024 * 1024),
     );
     assert_eq!(call.code(), (413, "INPUT_TOO_LARGE".to_string()));
+}
+
+/// A declared body is never read past what its call takes: the answer comes with none of it sent, the connection is
+/// closed, and the next call is answered. A head past its limit gets no answer of a route.
+#[test]
+fn a_declared_body_is_never_read_past_the_limit() {
+    const FAR: usize = 1_000_000_000_000_000;
+    let moved = moved();
+    let server = serving(&moved);
+    let bearer = ("Authorization", "Bearer agent-secret");
+    let upload = format!("/repos/{REPOSITORY}/uploads/{}", "0".repeat(64));
+    let findings = format!("/repos/{REPOSITORY}/v2/findings");
+    for (method, path, headers, status) in [
+        ("POST", findings.as_str(), &[][..], 401),
+        ("POST", "/nothing", &[][..], 404),
+        ("PUT", upload.as_str(), &[bearer][..], 413),
+        ("GET", "/healthz", &[][..], 200),
+    ] {
+        let answered = send(server.address, method, path, headers, b"", Some(FAR));
+        assert_eq!(answered.status, status, "{path}");
+        assert_eq!(answered.headers["connection"], "close", "{path}");
+        assert_eq!(server.get("/healthz").status, 200, "after {path}");
+    }
+
+    let mut socket = TcpStream::connect(server.address).expect("connect to the server");
+    socket
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .expect("a read timeout");
+    let head = format!(
+        "GET /healthz HTTP/1.1\r\nHost: x\r\nLong: {}\r\n\r\n",
+        "a".repeat(70_000)
+    );
+    // the server closes before the last bytes are sent, so either call may fail
+    let _ = socket.write_all(head.as_bytes());
+    let mut answer = Vec::new();
+    let _ = socket.read_to_end(&mut answer);
+    assert!(!answer.starts_with(b"HTTP/1.1 200"), "a head of 70 kB");
+    assert_eq!(server.get("/healthz").status, 200);
+}
+
+/// Connections that send nothing, or a head and no body, hold no other call back.
+#[test]
+fn a_waiting_connection_holds_no_other_call() {
+    let moved = moved();
+    let server = serving(&moved);
+    let mut waiting: Vec<TcpStream> = (0..70)
+        .map(|_| TcpStream::connect(server.address).expect("connect to the server"))
+        .collect();
+    for socket in &mut waiting[..35] {
+        socket
+            .write_all(b"GET /healthz HTTP/1.1\r\nHost: x\r\nContent-Length: 5000\r\n\r\n")
+            .expect("send a head");
+    }
+    let started = Instant::now();
+    assert_eq!(server.get("/healthz").status, 200);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
 }
 
 #[test]
