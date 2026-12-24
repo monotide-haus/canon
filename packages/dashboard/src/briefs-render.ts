@@ -110,6 +110,28 @@ export function leadIn(section: Section): string[] {
   return section.body.slice(0, Math.max(at, 0));
 }
 
+/** A flow step's text without the id it starts with. */
+export function stepRuns(step: FlowStep): Inline[] {
+  return inline(
+    step.text.startsWith(step.id) ? step.text.slice(step.id.length).trimStart() : step.text,
+  );
+}
+
+/**
+ * What a section shows, piece by piece: each paragraph, heading, list item, table row and step. A newer version is
+ * compared with the one read before by these.
+ */
+export function sectionUnits(section: Section): unknown[] {
+  const isFlow = section.key === "flow" && section.steps.length > 0;
+  const units = parseBody(isFlow ? leadIn(section) : section.body).flatMap((block): unknown[] => {
+    if (block.kind === "list") return block.items;
+    if (block.kind === "table") return [block.head, ...block.rows];
+    return [block.text];
+  });
+  if (isFlow) units.push(...section.steps.map(stepRuns));
+  return units;
+}
+
 /** One block of a brief section's body. */
 export type Block =
   | { kind: "paragraph"; text: Inline[] }

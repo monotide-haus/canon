@@ -42,6 +42,8 @@ const SIGNED_OUT: &str = r#"<!doctype html>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23115b6e'/%3E%3Cpath d='M10.8 5.7a3.6 3.6 0 1 0 0 4.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>canon</title>
 <style>
+/* crosses with the page before it and after, as the app's own pages do */
+@view-transition { navigation: auto; }
 :root { --background: oklch(0.972 0.003 247.9); --foreground: oklch(0.18 0.004 285);
   --primary: oklch(0.4348 0.0776 222.85); --on-primary: oklch(1 0 0); }
 @media (prefers-color-scheme: dark) {
