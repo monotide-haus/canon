@@ -150,6 +150,12 @@ async function colour(
 
 /** Waits until nothing is on its way in or out: a picture shows where the page comes to rest. */
 async function still(page: Page): Promise<void> {
+  // What answers a change of the window's size, a box that glides to its new height, starts only once a frame has been
+  // laid out: two frames pass before the page is asked whether anything still moves.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
   await page.waitForFunction(
     () =>
       [...document.querySelectorAll("[data-slot='swap-view'], [data-slot='presence']")].every(

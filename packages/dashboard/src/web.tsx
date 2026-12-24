@@ -9,6 +9,7 @@ import {
   type ErrorStateKind,
 } from "@rhodeve/rhei-ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { IN_ONE_CELL } from "./coming-going";
 import { mountPage } from "./page";
 import type { Section } from "./briefs-render";
 import {
@@ -131,10 +132,28 @@ function Frame({
           </Presence>
         </header>
         <main id="main" tabIndex={-1} className="outline-none">
-          {/* the room of a screen is held from the first frame, so that what comes later moves nothing */}
-          <Swap view={view} reserve="70dvh">
-            <div className="flex flex-col gap-4">{children}</div>
-          </Swap>
+          {/* The loading shape and the page cross in one cell. The page takes its whole height at once, so that a
+              place on it can be gone to while it is still fading in. */}
+          <div className="grid">
+            <Presence
+              kind="fade"
+              collapse={false}
+              isVisible={view === "loading"}
+              className={IN_ONE_CELL}
+            >
+              {view === "loading" ? children : null}
+            </Presence>
+            <Presence
+              kind="fade"
+              collapse={false}
+              isVisible={view !== "loading"}
+              className={IN_ONE_CELL}
+            >
+              <Swap view={view}>
+                <div className="flex flex-col gap-4">{children}</div>
+              </Swap>
+            </Presence>
+          </div>
         </main>
       </div>
     </I18nProvider>

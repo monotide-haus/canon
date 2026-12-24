@@ -58,7 +58,8 @@ function again(): void {
 export function returnToApproval(): void {
   if (sessionStorage.getItem(RETURNING) !== window.location.pathname) return;
   sessionStorage.removeItem(RETURNING);
-  document.getElementById("approval")?.scrollIntoView();
+  // at once, not gliding: the page is still fading in, and it is where the reader was
+  document.getElementById("approval")?.scrollIntoView({ behavior: "instant" });
 }
 
 const names = new Intl.ListFormat("en-US", { type: "disjunction" });
