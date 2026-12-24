@@ -35,8 +35,8 @@
 //!    part2 extends this invariant to the typed authoring vocabulary
 //!    (design.md D3): [`resolve_surface`] also calls exactly
 //!    `canon_vocab::resolve_snapshot(repo, None)` — the SAME function
-//!    `canon-vocab`'s own checker calls to validate a typed task-atom/
-//!    handoff-body file (`crate::gate`'s typed evidence path, task 4.4,
+//!    `canon-vocab`'s own checker calls to validate a typed task-atom
+//!    file (`crate::gate`'s typed evidence path, task 4.4,
 //!    calls it again fresh at gate time for the identical reason) — so
 //!    [`ContextReport::vocab`] can never diverge from what a typed
 //!    atom is actually checked against.
@@ -358,7 +358,7 @@ pub struct PolicySurface {
 #[serde(rename_all = "camelCase")]
 pub struct VocabularySurface {
     /// The resolved directive/enum/evidence-kind index a typed task-atom
-    /// or handoff-body file is checked against right now — the exact
+    /// file is checked against right now — the exact
     /// value `crate::gate`'s typed evidence path (task 4.4) re-resolves
     /// fresh at gate time for the identical reason (Risks section: policy
     /// is the live source of truth, never an authoring-time snapshot).

@@ -62,11 +62,7 @@ fn run_ingest_records(
             Err(error) => return ExitCode::from(error.emit("canon ingest-records", json)),
         };
         match crate::artifact_ingest::run(repo, run_id, dry_run) {
-            Ok(mut outcome) => {
-                let progress = (!outcome.dry_run).then_some(crate::progress_store::ProgressStore);
-                outcome.progress_store = progress
-                    .as_ref()
-                    .map(crate::progress_store::ProgressStore::location);
+            Ok(outcome) => {
                 if json {
                     crate::next::finish(
                         repo,
@@ -78,9 +74,6 @@ fn run_ingest_records(
                     );
                 } else {
                     print!("{}", crate::artifact_ingest::format_human(&outcome));
-                    if let Some(progress) = &progress {
-                        println!("{}", progress.line());
-                    }
                 }
             }
             Err(err) => {

@@ -40,8 +40,7 @@
 //! [`ScratchDir`] is a minimal `std`-only equivalent of
 //! `tempfile::TempDir` (mirrors `canon_plugin::selftest::ScratchDir` /
 //! canon-cli's `crate::inventory_selftest::ScratchDir` verbatim) --
-//! `tempfile` is this crate's `[dev-dependencies]` only (task 1.4's
-//! S4 handoff fixture), and this module compiles into the release
+//! `tempfile` is this crate's `[dev-dependencies]` only, and this module compiles into the release
 //! `canon` binary via `canon selftest`, not only under `cargo test`.
 //! Every read/write is scoped to a fresh scratch directory under
 //! `std::env::temp_dir()`, `Drop`-cleaned, side-effect-free against

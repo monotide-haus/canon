@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 #[derive(Debug, Subcommand)]
 pub enum IngestCommand {
-    /// Import review/divergence/task/handoff records and derive verdicts
+    /// Import review and divergence records and derive verdicts
     Records(IngestRecordsArgs),
     /// Import plans as Change/Task records: canon's own .canon/changes, then the configured external sources (superpowers)
     Plans(IngestPlansArgs),

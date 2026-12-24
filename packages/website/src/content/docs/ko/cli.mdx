@@ -41,7 +41,7 @@ Commands without a group word.
 | `canon export` | none | `--kind <KIND>` | 쓰기: Export a redacted retention manifest without deleting records | `canon export --kind evidence --output evidence.json --json` |
 | `canon format` | `<dir>` (optional) | none | 읽기: Validate a spec/artifact corpus against canon's format | `canon format .canon/specs --json` |
 | `canon ingest-plans` | none | none | 쓰기: Import plans as Change/Task records | `canon ingest-plans --json` |
-| `canon ingest-records` | none | none | 쓰기: Import review/divergence/task/handoff records into canon's store and derive verdicts | `canon ingest-records --json` |
+| `canon ingest-records` | none | none | 쓰기: Import review and divergence records into canon's store and derive verdicts | `canon ingest-records --json` |
 | `canon init` | none | none | 쓰기: Set up canon in a repo (canon.yaml, a starter policy, the AGENTS.md block, a plans home) | `canon init --json` |
 | `canon init-check` | none | none | 읽기: Validate an existing canon.yaml instead of writing one | `canon init-check --json` |
 | `canon login` | none | none | 쓰기: Keep a token for a canon server, read from stdin | `canon login --server https://canon.example.com --token-stdin --json` |

@@ -808,7 +808,7 @@
           {
             "effect": "write",
             "operation": "ingest-records",
-            "summary": "Import review/divergence/task/handoff records into canon's store and derive verdicts"
+            "summary": "Import review and divergence records into canon's store and derive verdicts"
           },
           {
             "effect": "write",
@@ -11492,7 +11492,7 @@
               },
               "snapshot": {
                 "$ref": "#/schemas/CapabilitySnapshot",
-                "description": "The resolved directive/enum/evidence-kind index a typed task-atom\nor handoff-body file is checked against right now — the exact\nvalue `crate::gate`'s typed evidence path (task 4.4) re-resolves\nfresh at gate time for the identical reason (Risks section: policy\nis the live source of truth, never an authoring-time snapshot)."
+                "description": "The resolved directive/enum/evidence-kind index a typed task-atom\nfile is checked against right now — the exact\nvalue `crate::gate`'s typed evidence path (task 4.4) re-resolves\nfresh at gate time for the identical reason (Risks section: policy\nis the live source of truth, never an authoring-time snapshot)."
               }
             },
             "required": [
@@ -27125,7 +27125,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/IngestRecordsReport",
-            "schemaVersion": "2.1"
+            "schemaVersion": "3.1"
           },
           {
             "batch": true,
@@ -27134,7 +27134,7 @@
             "when": "--input is an array or NDJSON"
           }
         ],
-        "summary": "Import review/divergence/task/handoff records into canon's store and derive verdicts",
+        "summary": "Import review and divergence records into canon's store and derive verdicts",
         "x-canon": {
           "roles": [
             "orchestrator"
@@ -27212,13 +27212,6 @@
               "dryRun": {
                 "description": "A `--dry-run` preview: nothing was written; the counts are what a\nreal pass would do (convergence of superseded copies is not previewed).",
                 "type": "boolean"
-              },
-              "progressStore": {
-                "description": "Where the progress records go (0.30): the progress store's location; absent on a `--dry-run` or with no progress store.",
-                "type": [
-                  "string",
-                  "null"
-                ]
               },
               "strategyItemsRebuilt": {
                 "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`]) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",
@@ -27388,13 +27381,6 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
-              },
-              "progressStore": {
-                "description": "Where the progress records go (0.30): the progress store's location; absent on a `--dry-run` or with no progress store.",
-                "type": [
-                  "string",
-                  "null"
-                ]
               },
               "strategyItemsRebuilt": {
                 "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`]) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",

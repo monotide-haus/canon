@@ -37,7 +37,7 @@ Commands without a group word.
 | `canon export` | none | `--kind <KIND>` | write: Export a redacted retention manifest without deleting records | `canon export --kind evidence --output evidence.json --json` |
 | `canon format` | `<dir>` (optional) | none | read: Validate a spec/artifact corpus against canon's format | `canon format .canon/specs --json` |
 | `canon ingest-plans` | none | none | write: Import plans as Change/Task records | `canon ingest-plans --json` |
-| `canon ingest-records` | none | none | write: Import review/divergence/task/handoff records into canon's store and derive verdicts | `canon ingest-records --json` |
+| `canon ingest-records` | none | none | write: Import review and divergence records into canon's store and derive verdicts | `canon ingest-records --json` |
 | `canon init` | none | none | write: Set up canon in a repo (canon.yaml, a starter policy, the AGENTS.md block, a plans home) | `canon init --json` |
 | `canon init-check` | none | none | read: Validate an existing canon.yaml instead of writing one | `canon init-check --json` |
 | `canon login` | none | none | write: Keep a token for a canon server, read from stdin | `canon login --server https://canon.example.com --token-stdin --json` |

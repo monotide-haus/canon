@@ -325,7 +325,7 @@ mod tests {
         assert_eq!(row.becomes, Becomes::StrategyCandidate);
     }
 
-    /// D2 (manifest bookkeeping), D3 (handoff transition alone), D4
+    /// D2 (manifest bookkeeping), D4
     /// (prose-only/deferred/dropped task flip) — every explicit
     /// non-verdict case collapses to `NonVerdict`, which never
     /// synthesizes a row.

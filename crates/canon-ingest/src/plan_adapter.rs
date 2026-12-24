@@ -3,7 +3,7 @@
 //! and any deferred dialect after it).
 //!
 //! Distinct from [`crate::artifact_adapter::ArtifactAdapter`] (S4): an
-//! `ArtifactAdapter` reads a review/CI/handoff/task-state ARTIFACT and
+//! `ArtifactAdapter` reads a review/CI ARTIFACT and
 //! derives a verdict EVENT keyed by the S1 join spine; a `PlanAdapter`
 //! reads a foreign PLAN dialect (a `superpowers` plan doc) and
 //! normalizes it into `Change`/`Task` record
