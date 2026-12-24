@@ -1699,8 +1699,8 @@ fn group_by_regime(mut derived: Vec<DerivedVerdict>) -> BTreeMap<RegimeKey, Regi
 /// design D7) for an event emitted by the native `review`/
 /// `divergence-native` records-source adapters, identified by the
 /// ADAPTER-CONTROLLED `event.adapter_id` (`"review"` |
-/// `"divergence-native"`); every other event (the four S4 adapters,
-/// including `handoff`) still goes through the frozen [`derive_verdict`]
+/// `"divergence-native"`); every other event (`ledger`, `divergence`)
+/// still goes through the frozen [`derive_verdict`]
 /// table, UNCHANGED.
 ///
 /// Dispatch is gated on `adapter_id`, NEVER on `detail["native_kind"]`
