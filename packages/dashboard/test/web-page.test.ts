@@ -251,6 +251,24 @@ test("server.web.03 the click sends the digest the page showed, and the page the
   await page.close();
 }, 30_000);
 
+test("server.web.03 an approval beside a changed policy says the gate stays closed", async () => {
+  api.approve = () => {
+    const change = waitingChange();
+    change.status = "approved";
+    change.policy = "changed";
+    change.approval = { state: "present", approver: "Ana", current: true };
+    api.change = change;
+    return Response.json({ ok: true, data: {} });
+  };
+  const page = await open();
+  await page.locator("[data-approval] button").click();
+  await says(
+    page,
+    "Work on it can start, but the gate stays closed until the policy itself is approved: canon policy approve --approver <name>",
+  );
+  await page.close();
+}, 30_000);
+
 test("server.web.03 an approval that is recorded stays approved when the page cannot be read again", async () => {
   api.approve = () => {
     api.refused = 500;
