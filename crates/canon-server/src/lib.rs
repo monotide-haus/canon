@@ -13,6 +13,7 @@ pub mod github;
 pub mod http;
 pub mod identity;
 pub mod import;
+pub mod line;
 pub mod oidc;
 pub mod run;
 pub mod store;

@@ -8,16 +8,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{SocketAddr, TcpStream};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::http::Front;
 use canon_server::import::{export, import, Request};
+use canon_server::line::Line;
 use canon_server::run::{
     Caller, Identify, Kind, Operations, Repositories, Repository, RECORDS_REF,
 };
@@ -226,6 +228,12 @@ struct Server {
 }
 
 fn start(moved: &Moved, binary: PathBuf, timeout: Duration) -> Server {
+    // two runs at once whatever machine the tests run on
+    start_with(moved, binary, timeout, 2)
+}
+
+/// The same with `places` for runs at the same time.
+fn start_with(moved: &Moved, binary: PathBuf, timeout: Duration, places: usize) -> Server {
     let server = tiny_http::Server::http("127.0.0.1:0").expect("listen on loopback");
     let address = server.server_addr().to_ip().expect("an address");
     let operations = Arc::new(
@@ -235,7 +243,11 @@ fn start(moved: &Moved, binary: PathBuf, timeout: Duration) -> Server {
             binary,
             canon_server::VERSION,
         )
-        .with_timeout(timeout),
+        .with_timeout(timeout)
+        .with_line(Line::new(
+            NonZeroUsize::new(places).expect("a place"),
+            Duration::from_secs(60),
+        )),
     );
     let front = Arc::new(Front::new(
         operations,
@@ -1774,6 +1786,37 @@ fn server_front_18_two_reads_run_together() {
             .collect()
     });
     assert_eq!(statuses, [200, 200]);
+}
+
+#[test]
+fn a_call_in_line_has_the_whole_time_of_a_run_once_it_starts() {
+    let moved = moved();
+    // four runs of a second each, one at a time, with three seconds for each: the last one starts after its time
+    let body = format!(
+        "sleep 1\nexec {canon} \"$@\"",
+        canon = canon_binary().display()
+    );
+    let server = start_with(
+        &moved,
+        script(&moved, "second", &body),
+        Duration::from_secs(3),
+        1,
+    );
+    let began = Instant::now();
+    let statuses: Vec<u16> = std::thread::scope(|scope| {
+        let reads: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| server.read("status", &json!({}), PLANNER).status))
+            .collect();
+        reads
+            .into_iter()
+            .map(|read| read.join().expect("the read ends"))
+            .collect()
+    });
+    assert_eq!(statuses, [200; 4]);
+    assert!(
+        began.elapsed() >= Duration::from_secs(4),
+        "they ran together"
+    );
 }
 
 /// The running `canon-server`, stopped when the test ends.

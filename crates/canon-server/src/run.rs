@@ -13,7 +13,7 @@ use std::fmt;
 use std::io::{Read, Write as _};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{mpsc, Arc, Mutex, PoisonError};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
@@ -23,6 +23,7 @@ use serde_json::{Map, Value};
 
 use crate::catalog::{self, Operation, Served, DROPPED_ARGUMENTS};
 use crate::errors::error;
+use crate::line::Line;
 
 /// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
 pub const RECORDS_REF: &str = "refs/canon/records";
@@ -887,8 +888,7 @@ pub struct Operations {
     timeout: Duration,
     /// What a run of canon takes from the server's own environment.
     environment: Vec<(&'static str, OsString)>,
-    /// One gate runs at a time: it is the one operation that needs much memory.
-    gate: Mutex<()>,
+    line: Line,
     written: Option<Arc<dyn Written>>,
 }
 
@@ -919,7 +919,7 @@ impl Operations {
             canon,
             timeout: RUN_TIMEOUT,
             environment: own_environment(),
-            gate: Mutex::new(()),
+            line: Line::of_this_machine(),
             written: None,
         }
     }
@@ -965,6 +965,13 @@ impl Operations {
     #[must_use]
     pub fn with_timeout(mut self, timeout: Duration) -> Operations {
         self.timeout = timeout;
+        self
+    }
+
+    /// The same with another line for its runs, for tests.
+    #[must_use]
+    pub fn with_line(mut self, line: Line) -> Operations {
+        self.line = line;
         self
     }
 
@@ -1125,9 +1132,6 @@ impl Operations {
             call.input
                 .insert("idempotencyKey".to_string(), Value::from(key));
         }
-        // taken before the repository's lock, so that a waiting gate holds up no write
-        let _gate = (call.operation == "gate.check")
-            .then(|| self.gate.lock().unwrap_or_else(PoisonError::into_inner));
         let dry = call.input.get("dryRun") == Some(&Value::Bool(true));
         let writes = facts.writes && !dry;
         let mut ran: Option<Ran> = None;
@@ -1248,7 +1252,8 @@ impl Operations {
         )
     }
 
-    /// Runs `canon <operation words> <options> --repo . --input -` in the folder.
+    /// Runs `canon <operation words> <options> --repo . --input -` in the folder, when its turn comes. The time of the run
+    /// counts from its start.
     fn spawn(&self, folder: &Folder<'_>, call: &Invocation<'_>) -> Ran {
         let broken = |what: &str, problem: &dyn fmt::Display| {
             log_problem(what, problem);
@@ -1298,6 +1303,13 @@ impl Operations {
                 }
             }
         }
+        let _place = self.line.enter().ok_or_else(|| {
+            error(
+                "UPSTREAM_UNAVAILABLE",
+                "the server is busy: too many calls came before this one, and it was not run",
+            )
+            .retry_after(5)
+        })?;
         let deadline = Instant::now() + self.timeout;
         let mut child = command
             .spawn()
