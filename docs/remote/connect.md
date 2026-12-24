@@ -18,7 +18,69 @@ The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflo
 |---|---|
 | `files` | how many files were taken |
 | `notTaken` | files left out, such as local databases |
+| `otherBranches` | branches with files under `.canon/` that the imported commit and its history lack: how many, and the changes they belong to |
 | `missingCommits` | commits a record names and the code host no longer has; evidence for them does not count |
+
+An import never adds to a repository the server has. If `otherBranches` names branches you need, collect their records and import anew, before anybody writes to the server.
+
+### Collect the records of open branches
+
+This makes one commit on top of the default branch, with the records of every branch you name and none of its code. Ask everyone to stop writing records first. Save the answer of the import as `answer.json`, and take the list from it:
+
+```sh
+jq -r '.data.otherBranches[].branch' answer.json > branches
+```
+
+Delete the lines of branches you give up. Then run this with `bash` in the same folder:
+
+```bash
+set -eu
+git clone -q https://git.example.com/acme/widget.git collect
+cd collect
+git config merge.renames false
+git config core.editor true
+git switch -q -c collect/records --no-track origin/HEAD
+places=".canon" # and the spec and workflow folders that canon.yaml names outside it
+
+# the records of commit $1 as a tree; settings and policy stay those of the default branch
+records() {
+  rm -f .git/records
+  git ls-tree -r -z "$1" -- $places | GIT_INDEX_FILE=.git/records git update-index -z --index-info
+  GIT_INDEX_FILE=.git/records git update-index --force-remove .canon/policy.yaml .canon/policy.approval.json
+  GIT_INDEX_FILE=.git/records git write-tree
+}
+
+# a branch that another one contains is left to that one
+git merge-base --independent $(sed 's|^|refs/remotes/origin/|' ../branches) > ../tips
+for tip in $(cat ../tips); do
+  before=$(git commit-tree -m before "$(records "$(git merge-base origin/HEAD "$tip")")")
+  git commit-tree -m "records of $(git name-rev --name-only "$tip")" -p "$before" "$(records "$tip")"
+done > ../picks
+git cherry-pick --allow-empty --keep-redundant-commits $(cat ../picks)
+```
+
+It stops at a file that both sides changed. New records never clash, because their names hold a digest. For the others, edit the file, `git add` it and run `git cherry-pick --continue`:
+
+| file | keep |
+|---|---|
+| `authors.jsonl` | the lines of both |
+| a feature file | the scenarios of both, each with its `# canon:` line |
+| `brief.md` | the text that was approved; a mixed text needs a new approval |
+
+A branch from before the last `canon migrate` holds the old layout: bring it up to date with the default branch first.
+
+When every branch is in, make the one commit and push it, in the folder `collect`. The branches are its parents, because canon reads from the history when a brief began and which text was approved:
+
+```bash
+commit=$(git commit-tree -m "canon: the records of the open branches" -p origin/HEAD $(sed 's|^|-p |' ../tips) 'HEAD^{tree}')
+git diff --stat origin/HEAD "$commit" # records only
+git push -q origin "$commit:refs/heads/collect/records"
+echo "$commit"
+```
+
+[Move the first import aside](backup.md#bring-a-repository-back) and import with `--commit <that commit>`. `otherBranches` now names only the branches you gave up, and `missingCommits` only commits that no branch or pull request holds. Both should be empty. It does not check the files you merged by hand.
+
+Then delete `collect/records`; the server keeps the commit. Evidence and reviews of an open branch count on that branch's commits, so `canon gate check` on the default branch may call them stale until the branch lands. When you bring an open branch up to date with the pointer of step 2, let it delete its `.canon/` too: from now on its records are on the server.
 
 It refuses a repository the server already has, and an owner that is not in the settings. It also refuses a commit whose feature files `canon inventory sync` refuses, and names each problem. A refused import leaves nothing behind.
 
