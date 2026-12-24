@@ -106,3 +106,5 @@ User names: `canon.yaml`, `items.sources`, `works search`, `works open`, `works 
 - 설계의 판이 바뀔 때 옛 항목의 갈 곳 받기, 마일스톤을 닫는 조건
 - 지시의 상태를 세어 날마다 보이기
 - 세션을 띄우거나 깨우기
+
+Approved: journey 2026-12-24T23:44:51Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAN2ZC27MTHXXW367K4928DG)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAN2ZC27MTHXXW367K4928DG) (code tree 945dd5d43a18c5b33f077615552318d168223c1e) (brief sha256:10bd01bf61a473ec55c1e4dd7e0f6c40b6b2350bc30b5da4342efb8e3fafe05d)
