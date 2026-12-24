@@ -45,6 +45,7 @@ pub const CODES: &[CodeInfo] = &[
     CodeInfo::of("ROLE_INVALID", Condition::Invalid, "the call names a role the server does not know, or writes without one; canon takes a write without a role for a person's own, so nothing was run", "Set `CANON_ROLE` to planner, implementer, reviewer or orchestrator.", &[]),
     CodeInfo::of("UPLOAD_NOT_FOUND", Condition::NotFound, "a file the request names was not uploaded, or its upload expired; nothing was run", "Upload the file again, then repeat the request.", &[]),
     CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its code host, its records or the identity issuer; nothing was made", "Wait for the service to come back, then try again.", &[]),
+    CodeInfo::of("WRITE_CONFIRMATION_TIMEOUT", Condition::Timeout, "the git host that keeps the records did not say whether it took the write", "Run the same command again: a record that did arrive is not written twice.", &[]),
     CodeInfo::of("WRITE_UNAVAILABLE", Condition::Unavailable, "the write stopped part-way and nothing of it was kept", "Repeat the request.", &[]),
 ];
 

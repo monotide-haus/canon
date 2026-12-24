@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 
 use crate::code;
 use crate::git::Git;
+use crate::host::ASIDE;
 use crate::import::{copy_progress, unchanged};
 use crate::run::{Repository, StoreError, RECORDS_REF};
 use crate::store::{at, entries, init, records_tip, revision, settle, unavailable, Store};
@@ -164,7 +165,8 @@ pub fn hourly(store: &Store, out: &Path) {
 /// Bring `repository` back from the backups in `from`, the folder [`backup`] wrote to: what was restored.
 ///
 /// # Errors
-/// [`StoreError::Exists`] when the store has the repository; [`StoreError::Invalid`] when there is no backup of it;
+/// [`StoreError::Exists`] when the store has the repository; [`StoreError::Invalid`] when there is no backup of it, or its
+/// records live on a git host that has them;
 /// [`StoreError::Unavailable`] when it cannot be read or a file does not have its hash. The store then has nothing of it.
 pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Value, StoreError> {
     let from = at("resolve", from, std::path::absolute(from))?
@@ -205,6 +207,9 @@ pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Va
         let files = entries(folder, RECORDS_REF, &[])?;
         unchanged(folder, folder, &files)?;
         let progress = copy_progress(&from, &folder.join(paths::CANON_DIR))?;
+        // writes whose callers never got an answer: their repeat writes them again
+        Git::new(folder, ["update-ref", "-d", ASIDE]).run()?;
+        store.publish_new(repository, folder)?;
         Ok(json!({
             "repository": repository.to_string(),
             "madeAt": facts["madeAt"],

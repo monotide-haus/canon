@@ -35,6 +35,7 @@ const WRITER: Writer<'static> = Writer {
     token: "host-a",
     actor: "rev",
     session: "rev-1",
+    call: "",
 };
 
 fn widget() -> Repository {
@@ -99,7 +100,7 @@ fn run(
 ) -> (i32, Value) {
     let env = [
         ("CANON_CODE_COMMIT", folder.commit),
-        ("CANON_RECORDS_REF", RECORDS_REF),
+        ("CANON_RECORDS_REF", folder.history),
     ];
     canon(folder.path, &env, operation, role, actor, input)
 }
@@ -436,6 +437,7 @@ fn server_store_01_a_write_is_one_commit_that_names_its_writer_and_leaves_no_fil
             token: "host-a",
             actor,
             session: "s-1",
+            call: "",
         };
         let revision = moved
             .store

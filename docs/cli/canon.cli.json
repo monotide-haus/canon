@@ -515,6 +515,10 @@
             "summary": "Check, lock and show workflow definitions (workflow/1, scale/1), and record a change's progress through them"
           },
           {
+            "collection": "records",
+            "summary": "Read what became of records a canon server answered as done"
+          },
+          {
             "collection": "roadmap",
             "summary": "Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)"
           },
@@ -883,6 +887,12 @@
           },
           {
             "effect": "read",
+            "on": "collection",
+            "operation": "records.missing",
+            "summary": "List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only"
+          },
+          {
+            "effect": "read",
             "operation": "regime-show",
             "summary": "Build a canonical regime key for hook scripts"
           },
@@ -1199,6 +1209,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -1391,6 +1402,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -1754,6 +1766,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -2210,6 +2223,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -2513,6 +2527,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -2840,6 +2855,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -3923,6 +3939,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -4300,6 +4317,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -4648,6 +4666,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -5122,6 +5141,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -5429,6 +5449,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -5880,6 +5901,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -6549,6 +6571,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -7127,6 +7150,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -7456,6 +7480,17 @@
                 },
                 "type": "array"
               },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done, of any change, that are missing since the git host of a server's records was put back\n(0.63). `changes get` alone fills it; absent when none is."
+              },
               "reviews": {
                 "$ref": "#/schemas/Part2"
               },
@@ -7596,6 +7631,31 @@
             },
             "required": [
               "id"
+            ],
+            "type": "object"
+          },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
             ],
             "type": "object"
           },
@@ -7759,6 +7819,27 @@
             ],
             "type": "object"
           },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
+            ],
+            "type": "object"
+          },
           "Severity": {
             "description": "A finding's severity.",
             "enum": [
@@ -7900,6 +7981,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -8305,6 +8387,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -8612,6 +8695,17 @@
                   "$ref": "#/schemas/NotCounted"
                 },
                 "type": "array"
+              },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63);\nabsent when none is."
               }
             },
             "required": [
@@ -8659,6 +8753,17 @@
                   "$ref": "#/schemas/Write"
                 },
                 "type": "array"
+              },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done, of any change, that are missing since the git host of a server's records was put back\n(0.63). `changes get` alone fills it; absent when none is."
               },
               "reviews": {
                 "$ref": "#/schemas/Part2"
@@ -8812,6 +8917,31 @@
                 "type": "string"
               }
             },
+            "type": "object"
+          },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
             "type": "object"
           },
           "Kind": {
@@ -8987,6 +9117,27 @@
               "bytes",
               "sha256",
               "record"
+            ],
+            "type": "object"
+          },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
             ],
             "type": "object"
           },
@@ -9182,6 +9333,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -9779,6 +9931,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -10185,6 +10338,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -11375,6 +11529,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -12017,6 +12172,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -12460,6 +12616,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -12641,6 +12798,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -12800,6 +12958,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -13042,6 +13201,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -13475,6 +13635,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -14091,6 +14252,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -14539,6 +14701,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -14897,6 +15060,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -15251,6 +15415,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -16061,6 +16226,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -17264,6 +17430,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -18252,6 +18419,7 @@
           "TASK_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_FAILED",
           "WRITE_UNAVAILABLE"
         ],
@@ -18895,6 +19063,7 @@
           "TYPED_ATOMS_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -19762,6 +19931,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -20517,6 +20687,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -20854,6 +21025,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -21056,6 +21228,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -21301,6 +21474,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -21768,6 +21942,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -22426,6 +22601,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -23019,6 +23195,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -23581,6 +23758,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -24367,6 +24545,7 @@
           "UNVERIFIABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -24575,6 +24754,7 @@
           "UNVERIFIABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -24824,6 +25004,17 @@
                 },
                 "type": "array"
               },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63);\nabsent when none is."
+              },
               "unverifiable": {
                 "description": "Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks\nabout could not be read (`reasons`).",
                 "type": [
@@ -25022,6 +25213,31 @@
             },
             "type": "object"
           },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
+            "type": "object"
+          },
           "Kind": {
             "description": "What a write changed.",
             "enum": [
@@ -25062,6 +25278,27 @@
             "required": [
               "change",
               "url"
+            ],
+            "type": "object"
+          },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
             ],
             "type": "object"
           },
@@ -25227,6 +25464,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -25528,6 +25766,7 @@
           "TYPED_ATOMS_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -25903,6 +26142,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -26746,6 +26986,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -27767,6 +28008,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -28154,6 +28396,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -28835,6 +29078,7 @@
           "STORAGE_UNAVAILABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -29336,6 +29580,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -29721,6 +29966,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -30174,6 +30420,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -30600,6 +30847,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -30828,6 +31076,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -31219,6 +31468,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -31524,6 +31774,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -32025,6 +32276,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33111,6 +33363,322 @@
     },
     {
       "arguments": {
+        "operation": "records.missing"
+      },
+      "data": {
+        "arguments": [
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "records.missing",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/RecordsMissingReport"
+          }
+        ],
+        "summary": "List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "records.missing",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "records.missing",
+        "schemas": {
+          "ChangeId": {
+            "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+            "type": "string"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
+            "type": "object"
+          },
+          "Mark": {
+            "description": "Why a missing record is marked: it could have stopped a change, or it changed the rules changes are judged by.",
+            "oneOf": [
+              {
+                "const": "refusedReview",
+                "description": "A review that did not sign, or that asked for a revision of the brief.",
+                "type": "string"
+              },
+              {
+                "const": "blockingFinding",
+                "description": "An open blocker.",
+                "type": "string"
+              },
+              {
+                "const": "withdrawnApproval",
+                "description": "A decision that took a change's approval away: deferred, dropped or reopened.",
+                "type": "string"
+              },
+              {
+                "const": "failingEvidence",
+                "description": "Evidence, a divergence or the verification of a workflow step that says the behavior is not there.",
+                "type": "string"
+              },
+              {
+                "const": "rulesEdit",
+                "description": "An edit of the policy or the settings.",
+                "type": "string"
+              }
+            ]
+          },
+          "MissingRecord": {
+            "description": "One missing record.",
+            "properties": {
+              "changes": {
+                "description": "The changes it touched, which the gate does not judge until the server's operator settled it. Empty for a record\nthat belongs to no change: then every change is stopped.",
+                "items": {
+                  "$ref": "#/schemas/ChangeId"
+                },
+                "type": "array"
+              },
+              "commit": {
+                "description": "The missing write it came with.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The record's full id, its file name without `.json`; for a text, a file or a setting its path.",
+                "type": "string"
+              },
+              "kept": {
+                "description": "The commit the server keeps that write in ([`Kept::commit`]).",
+                "type": "string"
+              },
+              "kind": {
+                "description": "The kind of the record (`review`, `finding`, …), else `brief`, `links`, `file`, `scenarios`, `settings` or `other`.",
+                "type": "string"
+              },
+              "mark": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Mark"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "removed": {
+                "description": "The write took the record away instead of adding it.",
+                "type": "boolean"
+              },
+              "subject": {
+                "description": "What it is about: `scenario cart.add.01`, `brief of add-cart`, `finding 1.2 of add-cart`.",
+                "type": "string"
+              },
+              "summary": {
+                "description": "What it said, in its writer's words where it has some.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "changes",
+              "subject",
+              "commit",
+              "kept"
+            ],
+            "type": "object"
+          },
+          "MissingWrite": {
+            "description": "One missing write: a call that was answered as done.",
+            "properties": {
+              "actor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "kept": {
+                "type": "string"
+              },
+              "operation": {
+                "description": "The operation, `reviews.scenario`.",
+                "type": "string"
+              },
+              "records": {
+                "description": "What it wrote. Empty for a call that left only its receipt.",
+                "items": {
+                  "$ref": "#/schemas/MissingRecord"
+                },
+                "type": "array"
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "commit",
+              "kept",
+              "operation",
+              "at",
+              "records"
+            ],
+            "type": "object"
+          },
+          "RecordsMissingReport": {
+            "description": "`canon records missing`: the records that were answered as done and are not in the current records.",
+            "properties": {
+              "kept": {
+                "description": "The commits the server keeps and its operator has not settled.",
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "open": {
+                "description": "The marked records of changes that are still open and that have no newer one of their kind: the same finding, or a\nreview of the same subject. The server's operator can settle a commit once no record here names it as `kept`. An\nedit of the rules is of no change and is never here.",
+                "items": {
+                  "$ref": "#/schemas/MissingRecord"
+                },
+                "type": "array"
+              },
+              "stopped": {
+                "$ref": "#/schemas/Stopped"
+              },
+              "writes": {
+                "description": "The missing writes, oldest first.",
+                "items": {
+                  "$ref": "#/schemas/MissingWrite"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kept",
+              "writes",
+              "open",
+              "stopped"
+            ],
+            "title": "MissingReport",
+            "type": "object"
+          },
+          "Stopped": {
+            "description": "The changes the gate does not judge.",
+            "properties": {
+              "changes": {
+                "items": {
+                  "$ref": "#/schemas/ChangeId"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "every": {
+                "description": "A missing record belongs to no change, so every change is stopped.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "every",
+              "changes"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "regime-show"
       },
       "data": {
@@ -33192,6 +33760,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33328,6 +33897,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33555,6 +34125,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33680,6 +34251,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -34020,6 +34592,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -34353,6 +34926,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -35002,6 +35576,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -35546,6 +36121,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -35950,6 +36526,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -36289,6 +36866,7 @@
           "TASK_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -36803,6 +37381,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -37024,6 +37603,7 @@
           "TASK_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -37490,6 +38070,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -38003,6 +38584,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -38695,6 +39277,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -39528,6 +40111,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -39916,6 +40500,7 @@
           "SELFTEST_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -41162,6 +41747,7 @@
           "UNVERIFIABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -41188,6 +41774,7 @@
                 "inputs.digest",
                 "inputs.files",
                 "policy",
+                "recordsMissing",
                 "roadmap",
                 "statusVersion",
                 "storage",
@@ -41838,6 +42425,31 @@
             },
             "type": "object"
           },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
+            "type": "object"
+          },
           "MissingCase": {
             "properties": {
               "case": {
@@ -41910,6 +42522,27 @@
                 "type": "string"
               }
             ]
+          },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
+            ],
+            "type": "object"
           },
           "RequireAuditSurface": {
             "description": "`spec_coverage.require_audit` in the `policy` section, keyed like\n`policy.yaml` (0.15 D3). `scope` is the resolved status list (the\ndefault `[verifying, shipped]` when the key is omitted); empty means\nevery scenario.",
@@ -42362,6 +42995,17 @@
               },
               "policy": {
                 "$ref": "#/schemas/PolicyStatus"
+              },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63):\n`canon status` itself fills it; absent when none is."
               },
               "roadmap": {
                 "anyOf": [
@@ -42946,6 +43590,7 @@
           "STRATEGY_VERIFIER_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -43364,6 +44009,7 @@
           "STRATEGY_VERIFIER_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -43772,6 +44418,7 @@
           "TRAJECTORY_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -44183,6 +44830,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -45175,6 +45823,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -46108,6 +46757,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -46855,6 +47505,7 @@
           "SUBJECT_REASON_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -47690,6 +48341,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -48622,6 +49274,7 @@
           "TYPED_ATOMS_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -48920,6 +49573,7 @@
           "TEXT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -49105,6 +49759,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -49358,6 +50013,7 @@
           "TEXT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -49728,6 +50384,7 @@
           "TRACE_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -50026,6 +50683,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_FAILED",
           "WRITE_UNAVAILABLE"
         ],
@@ -50341,6 +50999,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -51313,6 +51972,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_FAILED",
           "WRITE_UNAVAILABLE"
         ],
@@ -52019,6 +52679,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -52969,6 +53630,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -53456,6 +54118,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -54388,6 +55051,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -55347,6 +56011,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_FAILED",
           "WRITE_UNAVAILABLE"
         ],
@@ -56352,6 +57017,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -57400,6 +58066,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -58740,6 +59407,24 @@
           }
         ],
         "summary": "Register and select versioned prompt bundles"
+      }
+    },
+    {
+      "arguments": {
+        "collection": "records"
+      },
+      "data": {
+        "collection": "records",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "records.missing",
+            "summary": "List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only"
+          }
+        ],
+        "summary": "Read what became of records a canon server answered as done"
       }
     },
     {
@@ -62024,6 +62709,13 @@
             ],
             "refused": true,
             "retryable": false
+          },
+          {
+            "code": "WRITE_CONFIRMATION_TIMEOUT",
+            "fix": "Run the same command again: a record that did arrive is not written twice.",
+            "meaning": "the canon server sent the write to the git host that keeps its records and got no answer: it may or may not be recorded",
+            "refused": false,
+            "retryable": true
           },
           {
             "code": "WRITE_DENIED",

@@ -192,6 +192,10 @@ pub struct GateCheckReport<'a> {
     pub advisories: Vec<GateAdvisory>,
     /// ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3).
     pub alcoa: GateAlcoaSummary,
+    /// The writes answered as done that are missing since the git host of a server's records was put back (0.63);
+    /// absent when none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records_missing: Option<crate::missing::RecordsMissing>,
 }
 
 /// The part of the report of a check of a pull request or of a named commit (0.63).
@@ -548,9 +552,21 @@ pub fn run_check(
     }
     let _one_answer = crate::one_answer::hold();
     crate::legacy::announce(&repo);
+    // Records that are missing since a server's git host was put back: read first, for a link among them names the change
+    // a pull request belongs to.
+    let missing = match crate::missing::read(&repo) {
+        Ok(missing) => missing,
+        Err(error) => {
+            let unread = pull_request.map(PullRequest::unread);
+            return unverifiable_check(unread.as_ref(), vec![error.message().to_string()], json);
+        }
+    };
+    let missing_links = missing
+        .as_ref()
+        .map_or(&[][..], |missing| missing.links.as_slice());
     let asked_for = match pull_request {
         None => None,
-        Some(asked) => match PullRequest::read(&repo, asked) {
+        Some(asked) => match PullRequest::read(&repo, asked, missing_links) {
             Ok(read) => Some(read),
             // The number names no one pull request: the caller's to say which.
             Err(error) if error.field_pointer().is_some() => {
@@ -567,10 +583,22 @@ pub fn run_check(
     };
     if let Some(asked) = &asked_for {
         crate::say_raw!(json, "canon gate check: {}", asked.text());
+    }
+    if let Some(missing) = &missing {
+        let judged = match &asked_for {
+            Some(asked) => Some(asked.changes.as_slice()),
+            None => change.map(std::slice::from_ref),
+        };
+        if missing.stops(judged) {
+            return stopped_by_missing(asked_for.as_ref(), missing, judged, json);
+        }
+    }
+    if let Some(asked) = &asked_for {
         if asked.changes.is_empty() {
             let data = GateCheckReport {
                 clean: true,
                 asked: GateAsked::of(Some(asked), Verdict::None, Vec::new()),
+                records_missing: missing.map(|missing| missing.told),
                 ..GateCheckReport::default()
             };
             if json {
@@ -1107,6 +1135,7 @@ pub fn run_check(
         waived_requirements,
         advisories,
         alcoa,
+        records_missing: missing.map(|missing| missing.told),
     };
     if let Some(asked) = &data.asked {
         crate::say_raw!(json, "\nverdict: {}\n", asked.verdict.as_str());
@@ -1183,6 +1212,28 @@ fn unverifiable_check(asked: Option<&PullRequest>, reasons: Vec<String>, json: b
         ..GateCheckReport::default()
     };
     emit_unread(&reasons, &data, serde_json::Value::Null, json)
+}
+
+/// The answer when records are missing since a server's git host was put back and one of them belongs to what is judged:
+/// no verdict, whatever the records that are left say.
+fn stopped_by_missing(
+    asked: Option<&PullRequest>,
+    missing: &crate::missing::Missing,
+    judged: Option<&[ChangeId]>,
+    json: bool,
+) -> u8 {
+    let reason = missing.reason(judged);
+    let data = GateCheckReport {
+        unverifiable: Some(true),
+        asked: GateAsked::of(asked, Verdict::Unverifiable, vec![reason.clone()]),
+        records_missing: Some(missing.told.clone()),
+        ..GateCheckReport::default()
+    };
+    crate::cli_error::failed("UNVERIFIABLE", reason)
+        .hint(atip::Hint::text(
+            "run `canon records missing` for the list, and have the marked records written again; the gate judges again once the server's operator has ended it",
+        ))
+        .emit_with_data_and_meta("canon gate check", json, &data, serde_json::Value::Null)
 }
 
 /// What the gate looked at: the configured spec roots with the scenarios

@@ -98,12 +98,16 @@ impl PullRequest {
     /// # Errors
     /// `INPUT_INVALID` when `asked` is a bare number that links of several repositories carry; else what the links or the
     /// log of writes refuse with when one is there and cannot be read.
-    pub fn read(repo: &Path, asked: &PullRequestRef) -> Result<Self, CliError> {
+    pub(crate) fn read(
+        repo: &Path,
+        asked: &PullRequestRef,
+        missing: &[crate::missing::MissingLink],
+    ) -> Result<Self, CliError> {
         let crate::links::Linked {
             changes,
             not_counted,
-        } = crate::links::for_pull_request(repo, asked)?;
-        let unlinked = crate::links::unlinked_from(repo, asked)?;
+        } = crate::links::for_pull_request(repo, asked, missing)?;
+        let unlinked = crate::links::unlinked_from(repo, asked, missing)?;
         let mut moved = Vec::new();
         for (change, linked) in changes
             .iter()

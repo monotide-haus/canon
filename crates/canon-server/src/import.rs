@@ -24,7 +24,7 @@ use crate::code::{self, Code, CredentialFiles, Credentials as _, Failed, Remote,
 use crate::git::Git;
 use crate::run::{
     Acting, Caller, Code as Commits, Folder, Found, Invocation, Kind, Operations, Output, Placed,
-    Records, Repositories, Repository, StoreError, Writer,
+    Records, Repositories, Repository, StoreError, Writer, RECORDS_REF,
 };
 use crate::store::{
     at, commit_tree, differing, entries, folder_tree, history, init, inside, is_left_out,
@@ -138,6 +138,7 @@ pub fn import(
         let others = other_branches(folder, &commit, &files)?;
         index_scenarios(repository, request.canon, folder, &commit)?;
         save(folder, &commit, &taken.left)?;
+        store.publish_new(repository, folder)?;
         let mut report = json!({
             "repository": repository.to_string(),
             "commit": commit,
@@ -203,7 +204,7 @@ fn text(folder: &Path, name: &str) -> Result<Option<String>, StoreError> {
 }
 
 /// Whether the settings are those of a repository whose records are elsewhere.
-fn records_elsewhere(settings: &str) -> Result<bool, StoreError> {
+pub(crate) fn records_elsewhere(settings: &str) -> Result<bool, StoreError> {
     let settings: serde_yaml::Value = serde_yaml::from_str(settings)
         .map_err(|cause| invalid(CANON_YAML, format!("is not YAML: {cause}")))?;
     Ok(!settings["remote"].is_null() || settings["storage"]["mode"].as_str() == Some("remote"))
@@ -676,7 +677,7 @@ fn change_of(path: &str) -> Option<&str> {
 }
 
 /// Only plain files whose names git can be given one per line.
-fn check(files: &[Entry]) -> Result<(), StoreError> {
+pub(crate) fn check(files: &[Entry]) -> Result<(), StoreError> {
     match files
         .iter()
         .find(|file| !file.mode.starts_with("100") || file.path.contains('\n'))
@@ -723,6 +724,7 @@ impl Records for Unfinished {
         run(&Folder {
             path: &self.folder,
             commit,
+            history: RECORDS_REF,
         });
         Ok(0)
     }
@@ -740,6 +742,7 @@ impl Records for Unfinished {
         run(&Folder {
             path: &self.folder,
             commit,
+            history: RECORDS_REF,
         });
         Ok(0)
     }
@@ -828,6 +831,7 @@ fn save(folder: &Path, commit: &str, left: &[String]) -> Result<(), StoreError> 
             token: SERVER,
             actor: "",
             session: "",
+            call: "",
         },
         trailers: &trailers,
     };

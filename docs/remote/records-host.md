@@ -1,0 +1,118 @@
+# Keep the records on a git host
+
+By default the server's volume has the only copy of the records, and an hourly backup. With this setting the records of the repositories you name live on a git host. A write is answered only after the host has it, so a lost volume loses no answered write. This helps only when the host's storage is not the server's.
+
+## Set it up
+
+1. Make an empty repository on the git host for each product repository. Do not use the product's own repository.
+2. Make a user that may push to these repositories, and a Secret with its `username` and `token`. **Whoever may push there can add any record, an approval too.** Give nobody else write access.
+3. Name them in the chart's values, then upgrade the release:
+
+```yaml
+settings:
+  records:
+    url: https://git.example.com/canon/{owner}-{name}.git
+    repositories: [acme/widget]
+secrets:
+  records: {name: canon-records-writer}
+```
+
+The server pushes the whole history to an empty repository when it starts. That happens once and can take minutes. Reads go on meanwhile, and writes are refused. The log has `{"event":"records-host",...}` with an `error` when the server and the host do not agree.
+
+The host must take several refs in one push as a whole (`git push --atomic`). A host that cannot is refused.
+
+## What lies there
+
+| ref | holds |
+|---|---|
+| branch `main` | the records, one commit for each write, on top of the product commit they were imported from |
+| branch `pins` | the code commits the records name, also those of branches that are gone |
+| tags `replaced/…`, `confirmed/…` | writes that were missing after [the host was put back](#the-host-was-put-back), and who confirmed it |
+
+**Protect `main` and `pins` against forced pushes and deletion.** The server only ever adds to them. A mirror that copies branches and tags has everything, but it copies after the fact: writes younger than its last copy are not in it.
+
+**Size:** the repository holds the product's history too, because canon asks whether a commit is an ancestor of another and what changed since. Look at the size before the first push when the product is large. Some hosts refuse a push over a limit; GitHub's is 2 GB.
+
+## What clients see
+
+| answer | what happened | what to do |
+|---|---|---|
+| success | the host has the record | nothing |
+| `UPSTREAM_UNAVAILABLE` | the host did not take it; nothing was written | run the command again |
+| `WRITE_CONFIRMATION_TIMEOUT` | the host did not answer; the record may be there | run the same command again: it is not written twice |
+
+Reads answer while the host is down, from the last state it confirmed, and say since when it has not answered. A program that calls the server over HTTP must send an `Idempotency-Key` with each write to such a repository.
+
+## The volume is lost
+
+Start the server on an empty volume with the same settings. It fetches the records by itself. [Make the tokens again](clients.md): only the server had them.
+
+## The host was put back
+
+When the host comes back from an older backup, its records are the ones that count. The server takes them, keeps the commits that are missing there, and says so in every answer. The log has this line when it notices, at each start and every hour:
+
+```json
+{"event":"records-replaced","repository":"acme/widget","writes":2,"kept":"<commit>"}
+```
+
+1. `canon records missing` lists the missing records and marks those that could have stopped a change. Everybody who may read the repository can run it: [Records are missing](records-missing.md) explains the list and what the gate stops.
+2. Have the marked ones written again, and look at the edits of the policy and the settings yourself.
+3. End the notice as the server's operator. The server refuses while a marked record of an open change has no newer one of its kind:
+
+```sh
+canon-server replaced --config /etc/canon/canon-server.yaml --repository acme/widget --confirmed <commit> --by <your name>
+```
+
+The kept commits stay on the server and on the host.
+
+## A commit that no code host has
+
+A record may name a commit that is left only in a git bundle. Put the bundle where the server can read it, for example with `kubectl cp` into `/var/lib/canon`, and hand the commit over:
+
+```sh
+kubectl -n canon exec -i deploy/canon-server -- sh -eu <<'EOF'
+cd /var/lib/canon/repos/acme/widget
+git fetch /var/lib/canon/old.bundle '+refs/*:refs/canon/bundle/*'
+git update-ref refs/canon/code/<commit> <commit>
+git for-each-ref --format='delete %(refname)' refs/canon/bundle/ | git update-ref --stdin
+rm /var/lib/canon/old.bundle
+EOF
+```
+
+Repeat the second `git` line for each commit the records name. The server need not stop. From then on it judges the commit like any other, and within a minute the commit is on `pins`. Without a git host for the records the same steps keep it in the server's folder and in the backup.
+
+## A held commit carries a secret
+
+A commit on `pins` cannot be taken out without rewriting the branch.
+
+1. Stop the mirror of the records' repository, if there is one. Have the owner of the secret make it worthless: revoke or replace it. Nothing below undoes that somebody has read it.
+2. Remove the commit from the product's code host, or the server fetches it again when a record names it.
+3. Take it out of the server's folder. Held commits keep their history, so every one that has the commit in its history goes too:
+
+```sh
+kubectl -n canon exec -i deploy/canon-server -- sh -eu <<'EOF'
+cd /var/lib/canon/repos/acme/widget
+git for-each-ref --contains <commit> --format='delete %(refname)' refs/canon/code/ | git update-ref --stdin
+EOF
+```
+
+4. On the git host, lift the protection of `pins`, delete the branch, and protect it again once it is back. The server builds it anew within a minute, without the commit.
+5. Have the host remove what no branch holds any more, and clean the mirror and the backups. Then start the mirror again.
+
+Evidence and reviews that name one of these commits can then no longer be checked: have them recorded anew. If the secret is in the history the records were imported on, it is under `main` as well. Then export the records, clean the product's history, and import them anew.
+
+## The branch is gone
+
+If the host's repository is empty although it had records, the server refuses writes and does not fill it by itself. The log has `{"event":"records-gone","repository":"acme/widget"}`. Find out what happened to the host first. Then put the records there again:
+
+```sh
+canon-server publish --config /etc/canon/canon-server.yaml --repository acme/widget
+```
+
+To use another host instead, change `records.url` and restart the server, then run the same command.
+
+## Switch it off, or go back to an older version
+
+Without `records` in the settings the server goes on with its own folder, which has every confirmed record. The release candidate 0.63.0-rc.1 does not start with that key, so take it out before you go back to it.
+
+The host then falls behind. **To switch it on again, name an empty repository**, not the old one: the host always wins, and the server would set aside everything that was written meanwhile.

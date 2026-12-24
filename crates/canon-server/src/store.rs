@@ -11,6 +11,8 @@
 //!   put back to the last commit first ([`settle`]), so a write counts from the moment its commit is made and not before.
 //!
 //! A repository is made in `<data>/new/` and moved into place whole ([`Store::create`]).
+//!
+//! Records that live on a git host are written through [`crate::host`]: there the history moves when the host has the commit.
 
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
@@ -23,8 +25,11 @@ use std::time::{Duration, Instant};
 use canon_model::paths;
 use serde_json::json;
 
-use crate::git::{Git, GitError};
-use crate::run::{Folder, Placed, Records, Repository, StoreError, Writer, RECORDS_REF};
+use crate::git::{Git, GitError, LOCAL};
+use crate::host::{Hosting, Job, ASIDE};
+use crate::run::{
+    log_problem, Folder, Placed, Records, Repository, StoreError, Writer, RECORDS_REF,
+};
 
 /// What of a folder is not in the history: local process state and databases canon derives or keeps by itself. A rollback
 /// leaves them alone. The one list; everything else canon writes is a record.
@@ -62,7 +67,7 @@ const LOCK: &str = ".git/canon-store.lock";
 const ORPHAN: Duration = Duration::from_secs(65);
 
 /// The key of the commit message that counts the writes.
-const REVISION: &str = "Canon-Revision";
+pub(crate) const REVISION: &str = "Canon-Revision";
 
 pub(crate) fn unavailable(what: impl std::fmt::Display) -> StoreError {
     StoreError::Unavailable(what.to_string())
@@ -85,6 +90,7 @@ pub struct Store {
     data: PathBuf,
     locks: Mutex<HashMap<Repository, Arc<RwLock<()>>>>,
     made: AtomicU64,
+    pub(crate) hosting: Hosting,
 }
 
 impl Store {
@@ -97,6 +103,7 @@ impl Store {
             data: at("resolve", data, std::path::absolute(data))?,
             locks: Mutex::default(),
             made: AtomicU64::new(0),
+            hosting: Hosting::default(),
         };
         for dir in [store.repos(), store.unfinished()] {
             at("make", &dir, fs::create_dir_all(&dir))?;
@@ -174,12 +181,18 @@ impl Store {
     /// # Errors
     /// [`StoreError::NotFound`]; [`StoreError::Unavailable`] when the folder cannot be looked at.
     pub fn folder(&self, repository: &Repository) -> Result<PathBuf, StoreError> {
-        let path = self.path(repository);
-        if at("read", &path, path.join(".git").try_exists())? {
-            Ok(path)
+        if self.has(repository)? {
+            Ok(self.path(repository))
+        } else if self.hosting.expects(repository) {
+            Err(StoreError::Awaited)
         } else {
             Err(StoreError::NotFound)
         }
+    }
+
+    pub(crate) fn has(&self, repository: &Repository) -> Result<bool, StoreError> {
+        let path = self.path(repository);
+        at("read", &path, path.join(".git").try_exists())
     }
 
     fn lock(&self, repository: &Repository) -> Arc<RwLock<()>> {
@@ -206,7 +219,7 @@ impl Store {
     }
 
     /// Run with the folder held together with other readers.
-    fn shared<T>(
+    pub(crate) fn shared<T>(
         &self,
         repository: &Repository,
         run: impl FnOnce(&Path) -> Result<T, StoreError>,
@@ -268,6 +281,52 @@ impl Store {
     }
 }
 
+impl Store {
+    /// [`Records::write`] whose commit no git host has to take.
+    fn write_here(
+        &self,
+        repository: &Repository,
+        commit: &str,
+        writer: &Writer<'_>,
+        operation: &str,
+        files: &[Placed],
+        run: &mut dyn FnMut(&Folder<'_>) -> bool,
+    ) -> Result<u64, StoreError> {
+        self.exclusive(repository, |folder| {
+            mark(folder)?;
+            let saved = place(folder, files).and_then(|there| {
+                let keep = run(&Folder {
+                    path: folder,
+                    commit,
+                    history: RECORDS_REF,
+                });
+                if !keep {
+                    return Ok(None);
+                }
+                there.remove()?;
+                let note = Note {
+                    subject: operation,
+                    writer: *writer,
+                    trailers: &[("Canon-Operation", operation), ("Canon-Code", commit)],
+                };
+                // read before the commit: nothing that can fail comes after it, or a record that is there would be denied
+                let before = revision(folder)?;
+                Ok(Some(before + u64::from(commit_folder(folder, &note)?)))
+            });
+            if let Ok(Some(written)) = saved {
+                if let Err(failure) = unmark(folder) {
+                    // the next request puts the folder on its last commit, which is this one
+                    log_problem("the mark of a write stays", &failure);
+                }
+                return Ok(written);
+            }
+            take_back(repository, folder);
+            saved?;
+            revision(folder)
+        })
+    }
+}
+
 impl Records for Store {
     fn repositories(&self) -> Result<Vec<Repository>, StoreError> {
         Store::repositories(self)
@@ -283,6 +342,7 @@ impl Records for Store {
             run(&Folder {
                 path: folder,
                 commit,
+                history: RECORDS_REF,
             });
             revision(folder)
         })
@@ -297,45 +357,116 @@ impl Records for Store {
         files: &[Placed],
         run: &mut dyn FnMut(&Folder<'_>) -> bool,
     ) -> Result<u64, StoreError> {
-        self.exclusive(repository, |folder| {
-            mark(folder)?;
-            let saved = place(folder, files).and_then(|there| {
-                let keep = run(&Folder {
-                    path: folder,
-                    commit,
-                });
-                if !keep {
-                    return Ok(false);
-                }
-                there.remove()?;
-                // no commit takes settings that name a place outside the folder, however they came to stand there
-                let settings = folder.join(CANON_YAML);
-                match fs::read_to_string(&settings) {
-                    Ok(text) => drop(record_places(&text)?),
-                    Err(cause) if cause.kind() == io::ErrorKind::NotFound => {}
-                    Err(cause) => return at("read", &settings, Err(cause)),
-                }
-                let note = Note {
-                    subject: operation,
-                    writer: *writer,
-                    trailers: &[("Canon-Operation", operation), ("Canon-Code", commit)],
-                };
-                commit_folder(folder, &note)?;
-                Ok(true)
-            });
-            if matches!(saved, Ok(true)) {
-                unmark(folder)?;
-            } else if let Err(failure) = settle(folder) {
-                // the mark stays, so the next request tries again before it runs
-                eprintln!(
-                    "{}",
-                    json!({"event": "rollback", "repository": repository.to_string(), "error": failure.to_string()})
-                );
-            }
-            saved?;
-            revision(folder)
-        })
+        if let Some(host) = self.host_of(repository) {
+            let job = Job {
+                commit,
+                writer,
+                operation,
+                files,
+            };
+            return self.write_on_host(host, repository, &job, run);
+        }
+        self.write_here(repository, commit, writer, operation, files, run)
     }
+
+    fn try_out(
+        &self,
+        repository: &Repository,
+        commit: &str,
+        writer: &Writer<'_>,
+        operation: &str,
+        files: &[Placed],
+        run: &mut dyn FnMut(&Folder<'_>),
+    ) -> Result<u64, StoreError> {
+        self.write_here(
+            repository,
+            commit,
+            writer,
+            operation,
+            files,
+            &mut |folder| {
+                run(folder);
+                false
+            },
+        )
+    }
+
+    fn on_host(&self, repository: &Repository) -> bool {
+        self.host_of(repository).is_some()
+    }
+
+    fn notice(&self, repository: &Repository) -> Option<String> {
+        Store::notice(self, repository)
+    }
+}
+
+/// Put the folder back to the last commit. When that fails the mark stays, so the next request tries again before it runs.
+fn take_back(repository: &Repository, folder: &Path) {
+    if let Err(failure) = settle(folder) {
+        eprintln!(
+            "{}",
+            json!({"event": "rollback", "repository": repository.to_string(), "error": failure.to_string()})
+        );
+    }
+}
+
+/// Run a write in the folder and make its commit [`ASIDE`], on top of the one that lies there, else of the history; then put
+/// the folder back to the history. The answer: the revision the run ended on, and whether it made a commit.
+pub(crate) fn set_aside(
+    repository: &Repository,
+    folder: &Path,
+    job: &Job<'_>,
+    note: &Note<'_>,
+    run: &mut dyn FnMut(&Folder<'_>) -> bool,
+) -> Result<(u64, bool), StoreError> {
+    let before = Git::new(folder, ["rev-parse", "--verify", "-q", ASIDE]).answer()?;
+    let base = if before.is_some() { ASIDE } else { RECORDS_REF };
+    mark(folder)?;
+    let done = (|| {
+        if before.is_some() {
+            history(folder, &["read-tree", "--reset", "-u", ASIDE]).run()?;
+        }
+        let there = place(folder, job.files)?;
+        let keep = run(&Folder {
+            path: folder,
+            commit: job.commit,
+            history: base,
+        });
+        if keep {
+            there.remove()?;
+            if let Some(made) = commit_of_folder(folder, base, note)? {
+                let revision = revision_at(folder, &made)?;
+                // the last step that can fail: from here on the commit goes out with the next push
+                let old = before.as_deref().unwrap_or_default();
+                let moved = history(folder, &["update-ref", ASIDE, &made, old]).run();
+                if let Err(failure) = moved {
+                    // a git that was stopped may have moved it all the same
+                    let now = Git::new(folder, ["rev-parse", "--verify", "-q", ASIDE])
+                        .answer()
+                        .map_err(|failure| StoreError::Unconfirmed(failure.to_string()))?;
+                    if now.as_ref() != Some(&made) {
+                        return Err(failure.into());
+                    }
+                }
+                return Ok((revision, true));
+            }
+        }
+        Ok((revision_at(folder, base)?, false))
+    })();
+    take_back(repository, folder);
+    done
+}
+
+/// Put the folder, which is as the history left it, on the commit `to`, and the history with it.
+pub(crate) fn put_on(folder: &Path, to: &str) -> Result<(), StoreError> {
+    let tip = records_tip(folder)?;
+    if tip == to {
+        return Ok(());
+    }
+    mark(folder)?;
+    history(folder, &["read-tree", "--reset", "-u", to]).run()?;
+    history(folder, &["update-ref", RECORDS_REF, to, &tip]).run()?;
+    unmark(folder)
 }
 
 fn lock_file(folder: &Path) -> Result<File, StoreError> {
@@ -529,10 +660,27 @@ pub(crate) fn records_tip(folder: &Path) -> Result<String, StoreError> {
 
 /// How many writes the history holds; the import is the first.
 pub(crate) fn revision(folder: &Path) -> Result<u64, StoreError> {
-    let format = format!("--format=%(trailers:key={REVISION},valueonly)");
-    let text = Git::new(folder, ["log", "-1", &format, RECORDS_REF, "--"]).text()?;
-    text.parse()
-        .map_err(|_unparsed| unavailable("the last commit of the records has no revision"))
+    revision_at(folder, RECORDS_REF)
+}
+
+/// [`revision`] of the history that ends in `end`. A commit somebody made by hand has no number: it is one more than the
+/// commit before it.
+pub(crate) fn revision_at(folder: &Path, end: &str) -> Result<u64, StoreError> {
+    let format = format!("--format=%(trailers:key={REVISION},valueonly,separator=%x2C)");
+    let number = |count: &str| -> Result<Option<u64>, StoreError> {
+        let args = ["log", "--first-parent", "-n", count, &format, end, "--"];
+        let text = Git::new(folder, args).run()?;
+        let text = String::from_utf8_lossy(&text);
+        Ok(text
+            .lines()
+            .zip(0..)
+            .find_map(|(line, after)| Some(line.trim().parse::<u64>().ok()? + after)))
+    };
+    let found = match number("1")? {
+        Some(found) => Some(found),
+        None => number("1000")?,
+    };
+    found.ok_or_else(|| unavailable("the last commits of the records have no revision"))
 }
 
 /// The git tree of the folder as it is, without [`LEFT_OUT`].
@@ -548,15 +696,36 @@ pub(crate) fn folder_tree(folder: &Path) -> Result<String, StoreError> {
     Ok(history(folder, &["write-tree"]).text()?)
 }
 
-/// Commit the folder as it is; nothing when it is as the last commit left it.
-fn commit_folder(folder: &Path, note: &Note<'_>) -> Result<(), StoreError> {
-    let tree = folder_tree(folder)?;
+/// Commit the folder as it is: whether there was something to commit.
+fn commit_folder(folder: &Path, note: &Note<'_>) -> Result<bool, StoreError> {
     let tip = records_tip(folder)?;
-    let held = Git::new(folder, ["rev-parse", &format!("{tip}^{{tree}}")]).text()?;
-    if tree != held {
-        commit_tree(folder, &tree, &tip, revision(folder)? + 1, note)?;
+    let made = commit_of_folder(folder, RECORDS_REF, note)?;
+    if let Some(made) = &made {
+        history(folder, &["update-ref", RECORDS_REF, made, &tip]).run()?;
     }
-    Ok(())
+    Ok(made.is_some())
+}
+
+/// The folder as it is as a commit on top of `base`, which no ref names yet; `None` when it is as `base` left it.
+fn commit_of_folder(
+    folder: &Path,
+    base: &str,
+    note: &Note<'_>,
+) -> Result<Option<String>, StoreError> {
+    // no commit takes settings that name a place outside the folder, however they came to stand there
+    let settings = folder.join(CANON_YAML);
+    match fs::read_to_string(&settings) {
+        Ok(text) => drop(record_places(&text)?),
+        Err(cause) if cause.kind() == io::ErrorKind::NotFound => {}
+        Err(cause) => return at("read", &settings, Err(cause)),
+    }
+    let tree = folder_tree(folder)?;
+    let named = |what: &str| Git::new(folder, ["rev-parse", &format!("{base}^{{{what}}}")]).text();
+    if tree == named("tree")? {
+        return Ok(None);
+    }
+    let parent = named("commit")?;
+    commit_object(folder, &tree, &parent, revision_at(folder, base)? + 1, note).map(Some)
 }
 
 /// Make `tree` the next commit of the history, on top of `parent`.
@@ -567,6 +736,21 @@ pub(crate) fn commit_tree(
     revision: u64,
     note: &Note<'_>,
 ) -> Result<(), StoreError> {
+    let commit = commit_object(folder, tree, parent, revision, note)?;
+    // the first commit makes the ref; each later one must follow the commit it was built on
+    let old = if revision == 1 { "" } else { parent };
+    history(folder, &["update-ref", RECORDS_REF, &commit, old]).run()?;
+    Ok(())
+}
+
+/// The commit of `tree` on top of `parent`, which no ref names yet.
+pub(crate) fn commit_object(
+    folder: &Path,
+    tree: &str,
+    parent: &str,
+    revision: u64,
+    note: &Note<'_>,
+) -> Result<String, StoreError> {
     let writer = &note.writer;
     let mut message = format!("{}\n\n{REVISION}: {revision}\n", line(note.subject));
     let who = [
@@ -584,17 +768,15 @@ pub(crate) fn commit_tree(
     } else {
         writer.actor
     };
-    let commit = history(folder, &["commit-tree", tree, "-p", parent, "-F", "-"])
-        .env("GIT_AUTHOR_NAME", line(author))
-        .env("GIT_AUTHOR_EMAIL", "actor@canon.invalid")
-        .env("GIT_COMMITTER_NAME", line(writer.token))
-        .env("GIT_COMMITTER_EMAIL", "token@canon.invalid")
-        .stdin(message)
-        .text()?;
-    // the first commit makes the ref; each later one must follow the commit it was built on
-    let old = if revision == 1 { "" } else { parent };
-    history(folder, &["update-ref", RECORDS_REF, &commit, old]).run()?;
-    Ok(())
+    Ok(
+        history(folder, &["commit-tree", tree, "-p", parent, "-F", "-"])
+            .env("GIT_AUTHOR_NAME", line(author))
+            .env("GIT_AUTHOR_EMAIL", "actor@canon.invalid")
+            .env("GIT_COMMITTER_NAME", line(writer.token))
+            .env("GIT_COMMITTER_EMAIL", "token@canon.invalid")
+            .stdin(message)
+            .text()?,
+    )
 }
 
 /// Put the folder back to the last commit of the history: a changed file is restored, everything the history does not hold
@@ -605,6 +787,7 @@ pub(crate) fn settle(folder: &Path) -> Result<(), StoreError> {
     for stale in [
         format!("{INDEX}.lock"),
         format!(".git/{RECORDS_REF}.lock"),
+        format!(".git/{ASIDE}.lock"),
         ".git/packed-refs.lock".to_string(),
     ] {
         drop(fs::remove_file(folder.join(stale)));
@@ -649,6 +832,36 @@ fn outlive_orphans(folder: &Path) -> Result<(), StoreError> {
                 ))
             }
         }
+    }
+}
+
+/// Remove the lock files on refs that a killed git left: older than any call may run, so nobody holds them. A problem is
+/// logged, and the next look tries again.
+pub(crate) fn unlock(repository: &Repository, folder: &Path) {
+    let old = |path: &Path| {
+        path.metadata()
+            .and_then(|meta| meta.modified())
+            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > LOCAL))
+    };
+    let git = folder.join(".git");
+    let mut left = vec![git.join("packed-refs.lock")];
+    let mut folders = vec![git.join("refs")];
+    while let Some(dir) = folders.pop() {
+        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                folders.push(path);
+            } else if path.extension().is_some_and(|end| end == "lock") {
+                left.push(path);
+            }
+        }
+    }
+    for path in left.iter().filter(|path| old(path)) {
+        let error = fs::remove_file(path).err().map(|cause| cause.to_string());
+        eprintln!(
+            "{}",
+            json!({"event": "unlock", "repository": repository.to_string(), "error": error})
+        );
     }
 }
 

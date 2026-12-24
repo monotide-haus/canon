@@ -136,6 +136,10 @@ pub struct ChangeView {
     pub files: Part<FileEntry>,
     /// The settings, texts and links written since the brief's approval.
     pub moved_since_approval: Vec<crate::write_log::Write>,
+    /// The writes answered as done, of any change, that are missing since the git host of a server's records was put back
+    /// (0.63). `changes get` alone fills it; absent when none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records_missing: Option<crate::missing::RecordsMissing>,
 }
 
 impl Report for ChangeView {}
@@ -150,6 +154,10 @@ pub struct ChangeListReport {
     /// The links with the asked pull request's number that are of another repository.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_counted: Vec<NotCounted>,
+    /// The writes answered as done that are missing since the git host of a server's records was put back (0.63);
+    /// absent when none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records_missing: Option<crate::missing::RecordsMissing>,
 }
 
 impl Report for ChangeListReport {}
@@ -803,6 +811,7 @@ impl<'a> Reader<'a> {
             evidence,
             files,
             moved_since_approval,
+            records_missing: None,
         }
     }
 
@@ -989,7 +998,8 @@ pub(crate) fn run_get(args: &ChangeGetArgs) -> u8 {
         .and_then(|()| change_dir(&repo, &args.change_id))
         .and_then(|_| views(&repo, std::slice::from_ref(&args.change_id)));
     match view.map(|views| views.into_iter().next()) {
-        Ok(Some(view)) => {
+        Ok(Some(mut view)) => {
+            view.records_missing = crate::missing::told(&repo);
             if args.json {
                 crate::json_out::data_with_meta("changes get", &view, about(&repo));
             } else {
@@ -1006,7 +1016,7 @@ pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
     let listed = name_commit(args.rev.as_deref())
         .and_then(|()| match &args.pull_request {
-            Some(asked) => crate::links::for_pull_request(&repo, asked)
+            Some(asked) => crate::links::for_pull_request(&repo, asked, &[])
                 .map(|linked| (linked.changes, linked.not_counted)),
             None => change_ids(&repo).map(|changes| (changes, Vec::new())),
         })
@@ -1021,6 +1031,7 @@ pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
         });
     match listed {
         Ok((changes, page, not_counted)) => {
+            let records_missing = crate::missing::told(&repo);
             if args.json {
                 let mut meta = about(&repo);
                 meta["page"] = json!(page);
@@ -1028,6 +1039,7 @@ pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
                     complete: changes.iter().all(|change| change.complete),
                     changes,
                     not_counted,
+                    records_missing,
                 };
                 crate::json_out::data_with_meta("changes list", &report, meta);
             } else {

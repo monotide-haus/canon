@@ -259,11 +259,11 @@ pub(crate) fn unread_records(
     Ok(found)
 }
 
-/// `RECORD_CORRUPT`, naming the file, while [`unread_records`] has one: a delegated decision is judged on every review and
-/// finding record of the change, or not made.
+/// `RECORD_CORRUPT` while [`unread_records`] has a file, which it names, or while records are missing that stop the gate of one
+/// of `changes` too: a delegated decision is judged on every record of the change, or not made.
 pub(crate) fn whole_history(repo: &Path, changes: &[&str]) -> Result<(), CliError> {
     let Some((path, detail)) = unread_records(repo, changes)?.into_iter().next() else {
-        return Ok(());
+        return none_missing(repo, changes);
     };
     let here = format!("restore it from git history: `git log --oneline -- {path}`, then `git checkout <commit> -- {path}`; a file git has no commit of is for a person to mend");
     let there = format!(
@@ -277,6 +277,33 @@ pub(crate) fn whole_history(repo: &Path, changes: &[&str]) -> Result<(), CliErro
         "canon cannot mend the file; {}, then run the command again",
         crate::served::or(&here, &there)
     ))))
+}
+
+/// The refusal while records are missing since a server's git host was put back and [`crate::missing::Missing::stops`] one of
+/// `changes`.
+fn none_missing(repo: &Path, changes: &[&str]) -> Result<(), CliError> {
+    let Some(missing) = crate::missing::read(repo)? else {
+        return Ok(());
+    };
+    // a name that is no change's is judged as the whole repository
+    let judged: Option<Vec<ChangeId>> = changes
+        .iter()
+        .map(|change| ChangeId::parse(*change).ok())
+        .collect();
+    let judged = judged.as_deref();
+    if !missing.stops(judged) {
+        return Ok(());
+    }
+    Err(crate::cli_error::refused(
+        "RECORD_CORRUPT",
+        format!(
+            "{}; a delegated decision is judged on every record of the change, so nothing was written",
+            missing.reason(judged)
+        ),
+    )
+    .hint(atip::Hint::text(
+        "run `canon records missing` for the list, and have the marked records written again; once the server's operator has ended it, run the command again",
+    )))
 }
 
 /// Why a round state that is not whole refuses the write.

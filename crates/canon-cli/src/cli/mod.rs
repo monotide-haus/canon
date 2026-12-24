@@ -25,6 +25,7 @@ pub mod meta;
 pub mod plugin;
 pub mod policy;
 pub mod prompt;
+pub mod records;
 pub mod regime;
 pub mod remote;
 pub mod report;
@@ -57,6 +58,7 @@ pub use ledger::LedgerCommand;
 pub use plugin::PluginCommand;
 pub use policy::PolicyCommand;
 pub use prompt::PromptCommand;
+pub use records::RecordsCommand;
 pub use regime::RegimeCommand;
 pub use report::ReportCommand;
 pub use review::ReviewCommand;
@@ -348,6 +350,15 @@ pub enum Command {
     Roadmap {
         #[command(subcommand)]
         action: RoadmapCommand,
+    },
+    /// Read what became of records a canon server answered as done
+    #[command(
+        name = "records",
+        after_help = "Examples:\n  canon records missing\n  canon records missing --json"
+    )]
+    Records {
+        #[command(subcommand)]
+        action: RecordsCommand,
     },
     /// Record an attributed review verdict
     #[command(name = "reviews")]

@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T09:30:53.290438219Z",
+  "attachments": [
+    {
+      "case": "divergence_lifecycle_10_an_unknown_project_id_is_refused_by_every_writing_divergence_command",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "dcd78502e9a496749fe8051944bfabf64b4455b6d131113d854c670ab690b50f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9d1290216ffa746007b88897403cf8c067571c22",
+  "digest": "sha256:39520aea88d0d797d443e6fb30f865f6f7717278ea3a0b903130c1fa5d7ec4d0",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios> on cb3a68ce0"
+  },
+  "evidence_sha": "cb3a68ce0dcad2364535889bfc4d062b81c0c6a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 403,
+  "scenario_id": "divergence.lifecycle.10",
+  "schema": 3,
+  "staging_id": "48c3d77c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

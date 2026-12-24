@@ -129,7 +129,8 @@ ten kinds in `.canon/ledger/` and `.canon/archive/`, and evidence bytes in
 storage setting is the optional `canon.yaml` block
 `storage: { mode: local, attachments: git }`. This mode starts no service.
 
-With a canon server the records are on the server alone. A command works there when
+With a canon server no checkout holds records. The server keeps them, on its volume or
+on a [git host](docs/remote/records-host.md). A command works there when
 `--server` and `--repository`, `CANON_SERVER` and `CANON_REPOSITORY`, or the `remote:`
 block of `canon.yaml` name both: see [Install the server](docs/remote/install.md).
 

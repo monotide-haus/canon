@@ -285,6 +285,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("finding_settle.rs", &["findings settle"]),
     // A record that does not read: the writers of links, and `changes list` through the pull request it asks about.
     ("links.rs", &["changes link", "changes unlink"]),
+    // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
+    ("missing.rs", &["records missing", "gate check"]),
     ("write_log.rs", &["changes link", "changes unlink"]),
     ("texts.rs", &["texts put"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).

@@ -10,6 +10,7 @@ pub mod config;
 pub mod errors;
 pub mod git;
 pub mod github;
+pub mod host;
 pub mod http;
 pub mod identity;
 pub mod import;

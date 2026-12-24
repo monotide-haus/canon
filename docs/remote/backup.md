@@ -1,6 +1,6 @@
 # Backup and restore
 
-The server has the only copy of the records. This page shows where the hourly backup goes, how to prove that it can be read, and how to bring a repository back.
+Without a [git host for the records](records-host.md) the server has the only copy of them. This page shows where the hourly backup goes, how to prove that it can be read, and how to bring a repository back.
 
 ## What is saved
 
@@ -53,6 +53,8 @@ EOF
 To rehearse with the hourly backup itself, leave the `backup` line out and restore `--from /var/backup/canon`.
 
 ## Bring a repository back
+
+For a repository whose records live on a git host you need no `restore`: the server fetches them from there, and `restore` is refused while the host has them.
 
 `restore` refuses a repository the server has, so nothing is overwritten. Move a damaged one aside first; until the restore is done its requests get 404.
 

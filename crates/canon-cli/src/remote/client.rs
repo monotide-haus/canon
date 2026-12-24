@@ -356,7 +356,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
         eprintln!("canon {}, server {theirs}", env!("CARGO_PKG_VERSION"));
     }
     if answer.status >= 500 {
-        // nothing was recorded, and the same command asks again with the same key
+        // nothing was recorded, or nobody knows: the same command asks again with the same key
         return Err(http::refusal(&answer, address));
     }
     if let Some(key) = key {
@@ -436,8 +436,18 @@ fn fingerprint(
     caller: &[(&'static str, Option<String>); 3],
     output: &str,
 ) -> String {
+    let mut document = document.clone();
+    let mut unnamed = Vec::new();
+    for argument in server::BYTES_ALONE {
+        if let Some(Value::String(name)) = document.get_mut(argument) {
+            if let Some(file) = files.get(name) {
+                unnamed.push(std::mem::replace(name, file.sha256.clone()));
+            }
+        }
+    }
     let files: Vec<[&str; 2]> = files
         .iter()
+        .filter(|(name, _)| !unnamed.contains(name))
         .map(|(name, file)| [name.as_str(), file.sha256.as_str()])
         .collect();
     let caller: Vec<&Option<String>> = caller.iter().map(|(_, value)| value).collect();
@@ -623,6 +633,41 @@ mod tests {
         ] {
             assert_eq!(name_there(path, sha), there, "{path}");
         }
+    }
+
+    #[test]
+    fn a_repeat_with_another_temporary_file_is_the_same_write_and_with_other_bytes_is_not() {
+        let address = Address {
+            server: "https://canon.example.com".to_string(),
+            repository: "acme/widget".to_string(),
+        };
+        let key = |argument: &str, path: &str, sha256: &str| {
+            let call = crate::call::Call {
+                operation: "files.put".to_string(),
+                arguments: Map::new(),
+                carried: Map::new(),
+                given: Map::new(),
+            };
+            let document = Map::from_iter([(argument.to_string(), Value::from(path))]);
+            let file = File {
+                sha256: sha256.to_string(),
+                bytes: Vec::new(),
+            };
+            let files = BTreeMap::from([(path.to_string(), file)]);
+            let caller = [
+                (server::ACTOR_HEADER, None),
+                (server::SESSION_HEADER, None),
+                (server::ROLE_HEADER, None),
+            ];
+            fingerprint(&address, &call, &document, &files, &caller, "json")
+        };
+        assert_eq!(
+            key("file", "uploads/01/a.1", "01"),
+            key("file", "uploads/01/b.2", "01")
+        );
+        assert_ne!(key("file", "a", "01"), key("file", "a", "02"));
+        // a record keeps this name
+        assert_ne!(key("testFile", "a", "01"), key("testFile", "b", "01"));
     }
 
     #[test]

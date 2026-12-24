@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T09:31:29.817152874Z",
+  "attachments": [
+    {
+      "case": "server_missing_04_the_gate_stops_the_touched_change_and_judges_another_as_usual",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "36f4466ec40d71a6e8197f7e3b9d879ef2736816ace07e2db625ed33d42a8e9f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9d1290216ffa746007b88897403cf8c067571c22",
+  "digest": "sha256:d8a444ea55fb400d417ec921d0e8e44f51f12071f13949af91fb9d0ec3a7936a",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios> on cb3a68ce0"
+  },
+  "evidence_sha": "cb3a68ce0dcad2364535889bfc4d062b81c0c6a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 4,
+  "scenario_id": "server.missing.04",
+  "schema": 3,
+  "staging_id": "879a73f6",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

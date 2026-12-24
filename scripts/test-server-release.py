@@ -115,6 +115,7 @@ class ReleaseTests(unittest.TestCase):
             "    helm.sh/resource-policy: keep",
             "  storageClassName: other-storage",
             "            secretName: canon-code-reader",
+            "            secretName: canon-records-writer",
             "            secretName: canon-approvers",
             "            secretName: canon-github-app",
             "    data: /var/lib/canon",
@@ -140,6 +141,7 @@ class ReleaseTests(unittest.TestCase):
             ((), "secrets.mirror.name"),
             ((*MIRROR_ONLY, "--set", "settings.owners[0].code=github-app"), "secrets.githubApp.name"),
             ((*MIRROR_ONLY, "--set", "settings.signOn.header=X"), "secrets.approvers.name"),
+            ((*MIRROR_ONLY, "--set", "settings.records.url=X"), "secrets.records.name"),
         ):
             self.assertIn(value, self.refused(*args))
 

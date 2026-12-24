@@ -329,6 +329,13 @@ usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|tr
 canon query --kind evidence --json
 ```
 ```text
+# List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only
+usage: canon records missing
+```
+```bash
+canon records missing --json
+```
+```text
 # Build a canonical regime key for hook scripts
 usage: canon regime-show --role-segment <NAME> --repo-name <NAME> --area <NAME> --hash <HASH>
 ```

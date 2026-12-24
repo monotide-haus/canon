@@ -70,6 +70,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("workflows verify", "canon workflows verify add-login --workflow delivery@1.0.0 --step build --result pass --actor reviewer-1 --session 7b2e10"),
     ("workflows waive", "canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale \"non-visual copy edit\" --actor reviewer-1 --session 7b2e10"),
     ("workflows retire", "canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0"),
+    ("records missing", "canon records missing"),
     ("roadmap check", "canon roadmap check"),
     ("format", "canon format .canon/specs"),
     ("gate check", "canon gate check"),

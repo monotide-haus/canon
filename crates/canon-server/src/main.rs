@@ -9,6 +9,7 @@ use canon_server::checks::Checks;
 use canon_server::code::{self, Code, CredentialFiles, Credentials};
 use canon_server::config::Config;
 use canon_server::github::{self, App};
+use canon_server::host::{self, Host};
 use canon_server::http::Front;
 use canon_server::identity::{self, Identities};
 use canon_server::import::{self, OldHost};
@@ -23,7 +24,8 @@ use serde_json::{json, Value};
 const USAGE: &str = "usage: canon-server <command> --config <file>, the command one of: serve [--listen <host:port>]; \
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
-restore --repository <owner/name> --from <dir>; tokens <create|list|revoke> [--name <host>] \
+restore --repository <owner/name> --from <dir>; publish --repository <owner/name>; \
+replaced --repository <owner/name> [--confirmed <commit> --by <name>]; tokens <create|list|revoke> [--name <host>] \
 [--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
 
 struct Args {
@@ -104,7 +106,10 @@ struct Parts {
 }
 
 fn parts(config: &Config) -> Result<Parts, String> {
-    let store = Arc::new(Store::open(&config.data).map_err(|problem| problem.to_string())?);
+    let store = Store::open(&config.data)
+        .map_err(|problem| problem.to_string())?
+        .on_host(Host::of(config));
+    let store = Arc::new(store);
     let app = App::new(config, github::system_clock).map(Arc::new);
     let credentials = app.clone().map(|app| app as Arc<dyn Credentials>);
     let code = Arc::new(Code::new(
@@ -168,6 +173,7 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
     let front = Arc::new(front);
     let server = tiny_http::Server::http(listen)
         .map_err(|problem| format!("cannot listen on {listen}: {problem}"))?;
+    host::keep(&store, &code);
     std::thread::spawn(move || code.keep_fresh());
     if let Some((_, checks, _)) = checks {
         std::thread::spawn(move || checks.run(&*operations));
@@ -254,6 +260,24 @@ fn run() -> Result<Value, String> {
             let from = Path::new(args.need("from")?);
             backup::restore(&parts(&config)?.store, &repository, from)
                 .map_err(|problem| problem.to_string())
+        }
+        "publish" => {
+            let repository = args.repository()?;
+            host::publish(&parts(&config)?.store, &repository)
+                .map_err(|problem| problem.to_string())
+        }
+        "replaced" => {
+            let repository = args.repository()?;
+            let parts = parts(&config)?;
+            match (args.get("confirmed"), args.get("by")) {
+                (Some(commit), Some(by)) if !by.trim().is_empty() => {
+                    host::confirm(&parts.store, &parts.operations, &repository, commit, by)
+                        .map_err(|problem| problem.to_string())?;
+                }
+                (None, None) => {}
+                _ => return Err("--confirmed and --by <name> go together".into()),
+            }
+            host::replaced(&parts.store, &repository).map_err(|problem| problem.to_string())
         }
         "github-app" => github::manifest(&config, args.need("name")?),
         other => Err(format!("{other} is not a subcommand; {USAGE}")),

@@ -111,13 +111,19 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         assert!(operations.insert(id), "duplicate {id}");
     }
     collections.extend(["files", "texts"]);
+    // 0.63 added `records missing` (`canon-0-63-1-records-host`).
+    assert!(
+        operations.insert("records.missing"),
+        "duplicate records.missing"
+    );
+    collections.insert("records");
     // 0.62 added `findings settle` (`canon-0-62-dangling-findings`) and `workflows retire` (`canon-0-62-workflow-retire`).
     for id in ["findings.settle", "workflows.retire"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (112, 21, 5)
+        (113, 22, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

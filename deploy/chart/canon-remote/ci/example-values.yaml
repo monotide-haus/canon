@@ -6,6 +6,9 @@ settings:
     - {name: widgets, code: mirror}
   mirror:
     url: https://git.example.com
+  records:
+    url: https://git.example.com/canon/{owner}-{name}.git
+    repositories: [widgets/gear]
   githubApp:
     webhookPath: /hooks/github
   signOn:
@@ -15,6 +18,7 @@ settings:
     audience: canon
 secrets:
   mirror: {name: canon-code-reader}
+  records: {name: canon-records-writer}
   approvers: {name: canon-approvers}
   githubApp: {name: canon-github-app}
 backup:

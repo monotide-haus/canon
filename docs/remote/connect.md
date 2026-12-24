@@ -1,6 +1,6 @@
 # Connect a repository
 
-Moving a repository in copies its settings and records to the server. From then on the server has the only copy that counts, and the product repository keeps a pointer to it. You can move it out again at any time.
+Moving a repository in copies its settings and records to the server. From then on the records on the server count, or those on the [git host](records-host.md) the server keeps them on, and the product repository keeps a pointer to the server. You can move it out again at any time.
 
 The commands below run where the server runs. On Kubernetes put `kubectl -n canon exec deploy/canon-server --` in front, with compose `docker compose exec canon-server`.
 

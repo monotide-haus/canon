@@ -98,6 +98,9 @@ pub fn run(cli: Cli) -> ExitCode {
                 crate::roadmap::run_check(repo, args.strict, args.json)
             }
         },
+        Command::Records { action } => match action {
+            crate::cli::RecordsCommand::Missing(args) => ExitCode::from(crate::missing::run(&args)),
+        },
         Command::Review { action } => review::run(action),
         Command::Divergence { action } => divergence::run(action),
         Command::IngestRecords(args) => ingest::run(crate::cli::IngestCommand::Records(args)),

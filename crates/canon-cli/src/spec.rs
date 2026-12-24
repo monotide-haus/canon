@@ -217,6 +217,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("strategies", false, None),
     ("subjects", false, None),
     ("workflows", false, None),
+    ("records", false, None),
     ("roadmap", false, None),
     ("skills", false, None),
 ];

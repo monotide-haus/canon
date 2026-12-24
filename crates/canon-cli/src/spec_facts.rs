@@ -179,6 +179,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("workflows verify").idem(Appends).out(&[report("WorkflowVerifyReport")]),
     leaf("workflows waive").idem(Appends).out(&[report("WorkflowWaiveReport")]),
     leaf("workflows retire").idem(Once).out(&[report("WorkflowRetireReport")]),
+    leaf("records missing").out(&[report("RecordsMissingReport")]),
     leaf("roadmap check").out(&[report("RoadmapCheckReport")]),
     leaf("format").out(&[report("FormatReport")]),
     leaf("gate check").out(&[report("GateCheckReport")]),

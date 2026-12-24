@@ -40,7 +40,7 @@ backup:
 
 Every key of `settings` is in [Settings](settings.md); the chart's own values are in its `values.yaml`. Leave `signOn` out to run without web pages.
 
-The records live on one volume (`storage`, 20Gi). The hourly backup goes to a second one: put it on other storage, or name a claim you have with `backup.existingClaim` ([what it must support](backup.md#the-backup-volume)).
+The records live on one volume (`storage`, 20Gi), and with [`settings.records`](records-host.md) on a git host too, which then has the state that counts. The hourly backup goes to a second one: put it on other storage, or name a claim you have with `backup.existingClaim` ([what it must support](backup.md#the-backup-volume)).
 
 ## 3. Install the chart
 
@@ -51,6 +51,8 @@ helm install canon-server oci://ghcr.io/monotide-haus/charts/canon-remote --vers
 Always name the version. A release candidate, such as `0.63.0-rc.1`, is never taken by default. The release page's run also names the image's digest: `image.digest` pins it.
 
 The release named `canon-server` has the Service `canon-server`, port 8080. The pod runs as uid 1000 with a read-only root and a memory limit of 2Gi. There is one pod, because one process owns the records, so an upgrade stops the server for a moment.
+
+To keep the records on a git host as well, see [Keep the records on a git host](records-host.md). That page also says what the operator does when [a held commit carries a secret](records-host.md#a-held-commit-carries-a-secret).
 
 ## 4. Route the paths
 

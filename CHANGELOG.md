@@ -6,7 +6,9 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 canon can work as a server, and a client needs nothing local (`canon-0-63-server`, #412). A review written in an empty folder on one machine is read at once in an empty folder on another: no checkout, no git, no copy to sync. Without a server canon works as before.
 
-This is remote mode made new. The remote mode of 0.51 to 0.62, with a records repository on a git host, branches and landing, is removed.
+The records of each repository you name in the server's settings live on a git host, such as Forgejo, in a repository of their own, and the server's folder is a copy of it (`canon-0-63-1-records-host`). A write is answered only when the host has it, so a server that loses its volume loses no answered write. A product's own repository does not grow with its records.
+
+This is remote mode made new. The remote mode of 0.51 to 0.62, with a copy of the records in each checkout, branches and landing, is removed.
 
 The first write in a fresh clone or worktree of a large repository takes seconds instead of minutes.
 
@@ -18,10 +20,15 @@ The first write in a fresh clone or worktree of a large repository takes seconds
 - **You use the old remote mode:** move first, with [Move from the old remote mode](docs/remote/migrate.md). Land the records of open branches with canon 0.62, install the new server beside the old one, and import. The import refuses while a branch holds records that never landed. The old host's repositories are archived, not deleted.
 - A client before 0.63 and a server of 0.63, or the reverse, refuse each other with `REMOTE_SERVER_UNSUPPORTED`.
 - Put only repositories that trust each other on one server.
+- Name the git host and the repositories under `records` in the server's settings: [Keep the records on a git host](docs/remote/records-host.md). A repository you do not name there has its records on the server's volume alone, with the hourly backup.
 
 ### Added
 
-- The canon server: the image `ghcr.io/monotide-haus/canon-server`, the chart `canon-remote`, and a setup for one machine to [try it](docs/remote/try.md). It keeps the records of each repository, commits every write before it answers, and backs up every hour. It keeps at most 256 connections at a time.
+- The canon server: the image `ghcr.io/monotide-haus/canon-server`, the chart `canon-remote`, and a setup for one machine to [try it](docs/remote/try.md). It judges and commits every write before it answers, and backs up every hour. It keeps at most 256 connections at a time.
+- `records` in the server's settings: the git host and the repositories whose records live there. Each write is one commit on the host, and writes that wait share a push. While the host is down, reads answer from the last state it confirmed and say so, and writes are refused. When the host was put back to an older state, its records count, and the server keeps the commits that are missing there.
+- `WRITE_CONFIRMATION_TIMEOUT`: the git host did not say whether it took a record. The same command run again records it once. "Nothing was written" is said only when it is certain.
+- `canon records missing` lists the records that are missing after the git host was put back: [Records are missing](docs/remote/records-missing.md). `canon gate check` answers `unverifiable` for the changes they touch until the server's operator ends it, and a delegated approval, settlement or retirement on them waits until then. A person's own does not.
+- `canon-server publish` puts the records on a git host that lost its branch, and `canon-server replaced` lists the missing writes and ends the notice.
 - The commands that read and write records, and the gate, work on a server with `--server` and `--repository`, with `CANON_SERVER` and `CANON_REPOSITORY`, or with a `remote:` pointer in `canon.yaml`. `canon login` and `canon logout` keep the token. Commands of one machine are not run on a server, and answer `REMOTE_OPERATION_UNSUPPORTED`: `adapter-authorize`, `adapter-validate`, `dashboard`, `demo-init`, `demo-review`, `export`, `gate install-hooks`, `ingest-plans`, `ingest-records`, `migrate`, `migrate-revert`, `regime-show`, `selftest`, and the groups `context-packs`, `prompts`, `report` and `runs`.
 - `canon changes get` and `canon changes list` answer everything about a change at once: brief, approval, reviews, findings, evidence, files and links. A part that cannot be read says so and is never reported as missing.
 - `canon changes link` and `unlink` put a pull request, branch or commit on a change. `canon gate check --pull-request <n> --rev <commit>` judges the changes linked to it, at that commit.
@@ -35,7 +42,7 @@ The first write in a fresh clone or worktree of a large repository takes seconds
 
 ### Removed
 
-- `canon remote …`, and `--branch` on the commands that record or read: records live on the server.
+- `canon remote …`, and `--branch` on the commands that record or read: every command asks the server, and no record belongs to a branch of the product.
 - `--from-ci` of `canon gate check`: leave it out. It read the branch for the old remote mode, and is refused as an unknown option. `canon evidence add-all --from-ci` stays.
 - `canon workflows show`: it is `canon workflows get`, as every command that reads one item (`canon-0-63-cli-grammar`, #385).
 - `-o` of `canon export`: write `--output`. No option of canon has a one-letter form.

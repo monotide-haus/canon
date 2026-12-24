@@ -11,6 +11,9 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 | `owners` | the GitHub accounts served, each `{name, code}` with `code: mirror` or `code: github-app` |
 | `mirror.url` | a git host that serves `<url>/<owner>/<name>.git`; needed by an owner on the mirror |
 | `mirror.usernameFile`, `mirror.tokenFile` (chart) | files with its user name and token |
+| `records.url` | optional: the git host that keeps the records, an address with `{owner}` and `{name}`. See [Keep the records on a git host](records-host.md) |
+| `records.repositories` | the repositories whose records it keeps, each `<owner>/<name>`; the others keep theirs in `data` alone |
+| `records.usernameFile`, `records.tokenFile` (chart) | files with a user name and token that may write there. The server reads them at each use |
 | `githubApp.webhookPath` | optional: the path GitHub sends its news to, by default `/webhooks/github`. It cannot be `/web`, `/healthz` or under `/repos/` |
 | `githubApp.appIdFile`, `.privateKeyFile`, `.webhookSecretFile` (chart) | files with the app's id, key and webhook secret; needed by an owner on the app |
 | `githubApp.apiUrl`, `githubApp.gitUrl` | optional: the addresses of GitHub's API and of its repositories, by default `https://api.github.com` and `https://github.com`. Set them for GitHub Enterprise Server |
@@ -43,6 +46,8 @@ The proxy in front must remove the sign-on headers from requests that come from 
 | `import --repository <owner/name> [--commit <sha>]` | [moves a repository in](connect.md); `--records` and `--leave` are for [the old remote mode](migrate.md) |
 | `export --repository <owner/name> --out <dir>` | writes the records as a folder for local mode |
 | `backup --out <dir>`, `restore --repository <owner/name> --from <dir>` | [backup and restore](backup.md) |
+| `publish --repository <owner/name>` | [puts the records on a git host](records-host.md#the-branch-is-gone) that lost its branch |
+| `replaced --repository <owner/name> [--confirmed <commit> --by <name>]` | lists the writes that are missing after [the git host was put back](records-host.md#the-host-was-put-back), and ends the notice |
 | `tokens create`, `tokens list`, `tokens revoke` | [agent tokens](clients.md) |
 | `github-app --name <name>` | prints the manifest to [create the GitHub App](code-access.md#create-the-github-app) from |
 | `check` | compares the server's operations with those of the canon binary beside it; needs no settings. `serve` does the same before it starts, and does not start when they differ |

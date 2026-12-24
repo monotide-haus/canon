@@ -1,16 +1,50 @@
 //! A code host on loopback: git's own HTTP server (`git http-backend`) behind a user name and a secret.
 
+#![allow(dead_code, reason = "each test binary uses a part of this module")]
+
+use std::collections::VecDeque;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use base64::Engine as _;
+
+/// What becomes of one push.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Push {
+    /// Taken after so many milliseconds.
+    Slow(u64),
+    /// The host's own rule says no.
+    Refused,
+    /// The same, and the host answers nothing from then on.
+    RefusedThenDown,
+    /// Taken, and the answer is lost. `true`: the host answers nothing from then on.
+    AnswerLost(bool),
+    /// Never applied, and there is no answer.
+    Lost(bool),
+}
+
+/// How the host behaves; as a good one until a test says more.
+#[derive(Debug, Default)]
+pub struct Manner {
+    /// The next pushes, first to last; those after them are taken.
+    pub next: Mutex<VecDeque<Push>>,
+    /// Whether every request fails.
+    pub down: AtomicBool,
+    /// Whether the host goes down when the next push begins, before it has said which refs it has.
+    pub shuts: AtomicBool,
+    /// The pushes that arrived.
+    pub pushes: AtomicUsize,
+}
 
 /// The server; it stops when this is dropped.
 pub struct Host {
     /// `http://127.0.0.1:<port>`; a repository is at `<url>/<owner>/<name>.git`.
     pub url: String,
+    pub manner: Arc<Manner>,
     server: Arc<tiny_http::Server>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -22,19 +56,33 @@ impl Host {
         let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
         let url = format!("http://{}", server.server_addr().to_ip().unwrap());
         let serving = Arc::clone(&server);
+        let manner = Arc::new(Manner::default());
+        let behaving = Arc::clone(&manner);
         let thread = std::thread::spawn(move || {
             for request in serving.incoming_requests() {
-                Host::answer(&root, &accepts, request);
+                Host::answer(&root, &accepts, &behaving, request);
             }
         });
         Host {
             server,
             thread: Some(thread),
             url,
+            manner,
         }
     }
 
-    fn answer(root: &Path, accepts: &impl Fn(&str, &str) -> bool, mut request: tiny_http::Request) {
+    fn answer(
+        root: &Path,
+        accepts: &impl Fn(&str, &str) -> bool,
+        manner: &Manner,
+        mut request: tiny_http::Request,
+    ) {
+        let broken = |request: tiny_http::Request, status: u16| {
+            drop(request.respond(tiny_http::Response::empty(status)));
+        };
+        if manner.down.load(Ordering::SeqCst) {
+            return broken(request, 503);
+        }
         let header = |name: &'static str| {
             request
                 .headers()
@@ -58,6 +106,36 @@ impl Host {
         };
         let url = request.url().to_string();
         let (path, query) = url.split_once('?').unwrap_or((&url, ""));
+        if query.contains("service=git-receive-pack") && manner.shuts.swap(false, Ordering::SeqCst)
+        {
+            manner.down.store(true, Ordering::SeqCst);
+            return broken(request, 503);
+        }
+        let mut push = None;
+        if path.ends_with("/git-receive-pack") {
+            manner.pushes.fetch_add(1, Ordering::SeqCst);
+            push = manner.next.lock().unwrap().pop_front();
+        }
+        if let Some(Push::Slow(millis)) = push {
+            std::thread::sleep(Duration::from_millis(millis));
+        }
+        if let Some(Push::Lost(down)) = push {
+            manner.down.store(down, Ordering::SeqCst);
+            return broken(request, 500);
+        }
+        let refuses = matches!(push, Some(Push::Refused | Push::RefusedThenDown));
+        let hook = root
+            .join(
+                path.trim_start_matches('/')
+                    .trim_end_matches("/git-receive-pack"),
+            )
+            .join("hooks/pre-receive");
+        if refuses {
+            std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+            std::fs::write(&hook, "#!/bin/sh\necho no >&2\nexit 1\n").unwrap();
+            let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+            std::fs::set_permissions(&hook, runs).unwrap();
+        }
         let mut cgi = Command::new("git");
         cgi.arg("http-backend")
             .env("GIT_PROJECT_ROOT", root)
@@ -84,6 +162,16 @@ impl Host {
         let mut child = cgi.spawn().unwrap();
         child.stdin.take().unwrap().write_all(&body).unwrap();
         let out = child.wait_with_output().unwrap().stdout;
+        if refuses {
+            std::fs::remove_file(&hook).unwrap();
+        }
+        if push == Some(Push::RefusedThenDown) {
+            manner.down.store(true, Ordering::SeqCst);
+        }
+        if let Some(Push::AnswerLost(down)) = push {
+            manner.down.store(down, Ordering::SeqCst);
+            return broken(request, 500);
+        }
         let end = out.windows(4).position(|at| at == b"\r\n\r\n").unwrap();
         let (mut status, mut headers) = (200, Vec::new());
         for line in String::from_utf8_lossy(&out[..end]).lines() {

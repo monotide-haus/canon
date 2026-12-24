@@ -29,7 +29,7 @@ const OPTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// The Canon-defined commands the steps of all four roles use.
-const ALL_ROLES: [&str; 23] = [
+const ALL_ROLES: [&str; 24] = [
     "changes get",
     "changes list",
     "completion",
@@ -42,6 +42,7 @@ const ALL_ROLES: [&str; 23] = [
     "login",
     "logout",
     "query",
+    "records missing",
     "retrieve",
     "roadmap check",
     "search",

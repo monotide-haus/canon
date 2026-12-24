@@ -67,6 +67,9 @@ spec:
             {{- if $settings.mirror }}
             - {name: mirror, mountPath: /etc/canon/mirror, readOnly: true}
             {{- end }}
+            {{- if $settings.records }}
+            - {name: records, mountPath: /etc/canon/records, readOnly: true}
+            {{- end }}
             {{- if $settings.approversFile }}
             - {name: approvers, mountPath: /etc/canon/approvers, readOnly: true}
             {{- end }}
@@ -91,6 +94,17 @@ spec:
         {{- with .Values.secrets.mirror }}
         {{- if $settings.mirror }}
         - name: mirror
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - {key: {{ .usernameKey }}, path: username}
+              - {key: {{ .tokenKey }}, path: token}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.secrets.records }}
+        {{- if $settings.records }}
+        - name: records
           secret:
             secretName: {{ .name }}
             defaultMode: 0440

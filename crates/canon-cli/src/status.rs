@@ -211,6 +211,10 @@ pub struct StatusReport {
     /// Declarative roadmap and status snapshot health summary (0.60); absent when `roadmap:` is not configured in `canon.yaml`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roadmap: Option<crate::roadmap::RoadmapStatusSummary>,
+    /// The writes answered as done that are missing since the git host of a server's records was put back (0.63):
+    /// `canon status` itself fills it; absent when none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records_missing: Option<crate::missing::RecordsMissing>,
     /// The next steps, role-filtered: carried in `meta.next`, not in `data`; `nextOmitted` and `waitingOn` are in `data`.
     #[serde(skip)]
     #[schemars(skip)]
@@ -806,6 +810,7 @@ pub fn run(repo: &Path, json: bool, fields: Option<&str>) -> u8 {
     let mut report = resolve_for_status(&repo);
     report.inputs = Some(StatusInputs::of(&repo, canon_store::eio::tap::finish()));
     report.storage = StatusStorage::of(&repo);
+    report.records_missing = crate::missing::told(&repo);
     report.apply_role(Role::current(None));
     // A ledger that could not be read gave the report nothing to count (D3): `unverifiable`, never a silent pass.
     let coverage = status_coverage(&repo, &report);
@@ -1506,6 +1511,7 @@ fn finish(
         inputs: None,
         storage: None,
         roadmap: None,
+        records_missing: None,
         next,
         next_omitted,
         waiting_on: None,

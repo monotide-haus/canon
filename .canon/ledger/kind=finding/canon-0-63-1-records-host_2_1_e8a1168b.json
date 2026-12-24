@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T01:59:07.291862376Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-1-records-host",
+  "code_tree": "3e1e026ecd00df940baa38a75ae630ae0b03529e",
+  "digest": "sha256:d64a4dd508dd2ff96ba98e459a225ca015c69e9473d458439f7da34de7323443",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAJWBSV7548F09RWTN0Z7HWM",
+  "reviewed_sha": "d2e96706156d5c223b193e200a45c4115893a9c0",
+  "reviewer": "reviewer-0621",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "141: This line does not newly delete or end a person's data or credential, because the deleted branch it speaks of is a test condition that already happened in the code repository, and the line asks that the evidence recorded on it can still be read.",
+  "worktree_dirty": false
+}
