@@ -480,7 +480,9 @@ export function ChangePage({
             <ApprovalBox
               what="brief"
               approved={
-                approved ? { by: change.approval.approver, at: change.approval.at } : undefined
+                approved
+                  ? { by: change.approval.approver, at: change.approval.at, policy: change.policy }
+                  : undefined
               }
               mayApprove={me.mayApprove}
               approvers={me.approvers}

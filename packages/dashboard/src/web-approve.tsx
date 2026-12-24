@@ -1,7 +1,7 @@
-import { Button, cn, LinkButton, Spinner, Swap } from "@rhodeve/rhei-ui";
+import { Button, cn, InlineCode, LinkButton, Spinner, Swap } from "@rhodeve/rhei-ui";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Failed, openAgain } from "./web-api";
+import { Failed, openAgain, type ChangeView } from "./web-api";
 import { Notice } from "./web-notice";
 import { moment, short, type Held } from "./web-view";
 
@@ -64,10 +64,24 @@ export function returnToApproval(): void {
 
 const names = new Intl.ListFormat("en-US", { type: "disjunction" });
 
+/** What follows an approval: a click approves no policy, and a changed one keeps the gate closed. */
+function Next({ policy }: { policy: ChangeView["policy"] }) {
+  if (policy === undefined || policy === "none" || policy === "approved")
+    return <>Work on it can start.</>;
+  return (
+    <>
+      {policy === "unapproved"
+        ? "Work on it can start. The policy is not approved yet:"
+        : "Work on it can start, but the gate stays closed until the policy itself is approved:"}{" "}
+      <InlineCode>canon policy approve --approver &lt;name&gt;</InlineCode>
+    </>
+  );
+}
+
 export interface ApprovalBoxProps {
   /** What is approved, as the button says it: "brief". */
   what: string;
-  approved?: { by?: string; at?: string };
+  approved?: { by?: string; at?: string; policy?: ChangeView["policy"] };
   mayApprove: boolean;
   /** Who may approve. */
   approvers: string[];
@@ -201,7 +215,7 @@ export function ApprovalBox({
               <span>
                 Approved{approved.by ? ` by ${approved.by}` : ""}
                 {approved.at ? ` on ${moment(approved.at)}` : ""}.{" "}
-                {unread ? "This page could not be read again." : "Work on it can start."}
+                {unread ? "This page could not be read again." : <Next policy={approved.policy} />}
               </span>
             </p>
             {unread ? (

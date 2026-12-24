@@ -8,9 +8,9 @@
 //! | `GET /web/assets/<name>` | a file of the pages |
 //! | `GET /web/api/me` | who is signed in, who may approve, and the repositories |
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
-//! | `GET /web/api/repos/{owner}/{name}/changes/{change}` | `changes get` |
+//! | `GET /web/api/repos/{owner}/{name}/changes/{change}` | `changes get`; of an approved brief, `policy` as `policy get` states it |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}/files/{id}` | the bytes `files get` answers |
-//! | `POST /web/api/repos/{owner}/{name}/changes/{change}/approve` | `briefs approve`, from `{"digest": "sha256:…"}` |
+//! | `POST /web/api/repos/{owner}/{name}/changes/{change}/approve` | `briefs approve`, from `{"digest": "sha256:…"}`; the brief alone, never the policy |
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -491,10 +491,16 @@ impl Pages {
                 200,
                 &self.operation(&repository, caller, "briefs.list", json!({"all": true}))?,
             )),
-            ["changes", change] if reads => Ok(json_response(
-                200,
-                &self.operation(&repository, caller, "changes.get", json!({"id": change}))?,
-            )),
+            ["changes", change] if reads => {
+                let mut document =
+                    self.operation(&repository, caller, "changes.get", json!({"id": change}))?;
+                // an approved brief lets work start; what the gate says of it hangs on the policy too
+                if document["data"]["status"] == "approved" {
+                    let policy = self.operation(&repository, caller, "policy.get", json!({}))?;
+                    document["data"]["policy"] = policy["data"]["state"].clone();
+                }
+                Ok(json_response(200, &document))
+            }
             ["changes", change, "files", id] if reads => {
                 self.file_of_change(&repository, caller, change, id)
             }

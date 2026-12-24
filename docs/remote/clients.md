@@ -60,7 +60,7 @@ The job may read, add evidence and ask for the gate, for its own repository only
 
 ## People
 
-People open `https://canon.example.com/web/` behind your single sign-on. Everyone who gets through it can read. Only the people in the approvers file can approve, and the approval stands in the name listed there. After you change the file, restart the server.
+People open `https://canon.example.com/web/` behind your single sign-on. Everyone who gets through it can read. Only the people in the approvers file can approve, and the approval stands in the name listed there. A click on the web approves the brief alone: a policy that is new or changed stays unapproved until someone runs `canon policy approve --approver <name>`. After you change the file, restart the server.
 
 To find a person's `sub`, look them up in your sign-on's user list.
 

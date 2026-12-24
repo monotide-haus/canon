@@ -1344,6 +1344,7 @@ pub fn approve_all_with(
 /// policy whose `code_scopes`, `delegation` or `advisory` is not the last approved policy's is not approved by the approval of a brief: a
 /// human re-approves it with `canon policy approve`, having been shown them, so an agent cannot widen the scopes, write itself a
 /// delegation or turn the checks into warnings with its next brief approval; an approval of the current digest is kept; a policy with none, or one of another digest, is approved with the brief.
+/// A click on the server's web page is the exception: the page shows the brief and no policy, so it approves the brief alone.
 fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
     let state = crate::policy_approval::approval_state(repo);
     if delegated && !matches!(state, ApprovalState::Unreadable { .. }) {
@@ -1363,6 +1364,9 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
         ApprovalState::Approved(_) => Some(false),
         ApprovalState::Unapproved | ApprovalState::Changed { .. } => Some(true),
     };
+    if co_approve == Some(true) && crate::served::by_click() {
+        return PolicyPlan::default();
+    }
     let mut held: Vec<String> =
         crate::code_scopes::changed_since_approval(repo).unwrap_or_default();
     held.extend(crate::delegation::held_keys(repo).unwrap_or_default());

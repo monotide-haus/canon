@@ -17,6 +17,11 @@ pub(crate) fn served() -> bool {
     std::env::var_os("CANON_SERVED").is_some()
 }
 
+/// Whether this call is a signed-on person's click on the server's web page: a server runs it and no token signed in.
+pub(crate) fn by_click() -> bool {
+    served() && std::env::var_os("CANON_TOKEN_NAME").is_none()
+}
+
 /// Whether the server filled in the commit of this call: it names none (`rev` is as canon defaults it), and a server
 /// takes from its caller a full commit id alone.
 pub(crate) fn filled_commit(rev: &str) -> bool {

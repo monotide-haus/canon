@@ -115,6 +115,8 @@ export interface ChangeView {
     sections: Section[];
   };
   approval: { state: PartState; approver?: string; at?: string; current: boolean };
+  /** Of an approved brief: what `policy get` says of the policy's approval. */
+  policy?: "none" | "approved" | "unapproved" | "changed" | "unreadable";
   reviews: Part<RecordItem<ReviewRecord>>;
   findings: Part<RecordItem<FindingRecord>>;
   evidence: Part<RecordItem<EvidenceRecord>>;
