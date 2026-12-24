@@ -1,11 +1,11 @@
 //! `canon workflows` — the handlers of the group (0.58).
 
 use crate::cli::workflow::{
-    WorkflowCheckArgs, WorkflowCommand, WorkflowDoneArgs, WorkflowJudgeArgs, WorkflowLockArgs,
-    WorkflowRetireArgs, WorkflowShowArgs, WorkflowSkipArgs, WorkflowStatusArgs, WorkflowVerifyArgs,
+    WorkflowCheckArgs, WorkflowCommand, WorkflowDoneArgs, WorkflowGetArgs, WorkflowJudgeArgs,
+    WorkflowLockArgs, WorkflowRetireArgs, WorkflowSkipArgs, WorkflowStatusArgs, WorkflowVerifyArgs,
     WorkflowWaiveArgs,
 };
-use crate::workflow::commands::{run_check, run_show, run_status};
+use crate::workflow::commands::{run_check, run_get, run_status};
 use crate::workflow::retire::RetireCall;
 use crate::workflow::write::{
     run_event, run_lock, DoneCall, EventCall, JudgeCall, SkipCall, VerifyCall, WaiveCall,
@@ -16,12 +16,12 @@ pub fn run(cmd: WorkflowCommand) -> ExitCode {
     ExitCode::from(match cmd {
         WorkflowCommand::Check(WorkflowCheckArgs { repo, json }) => run_check(&repo, json),
         WorkflowCommand::Lock(WorkflowLockArgs { repo, json }) => run_lock(&repo, json),
-        WorkflowCommand::Show(WorkflowShowArgs {
+        WorkflowCommand::Get(WorkflowGetArgs {
             workflow,
             effective,
             repo,
             json,
-        }) => run_show(&repo, &workflow, effective, json),
+        }) => run_get(&repo, &workflow, effective, json),
         WorkflowCommand::Status(WorkflowStatusArgs {
             change_id,
             repo,

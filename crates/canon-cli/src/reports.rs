@@ -268,7 +268,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::roadmap::RoadmapCheckReport>("roadmap check", "RoadmapCheckReport"),
         entry::<crate::workflow::write::WorkflowLockReport>("workflows lock", "WorkflowLockReport"),
         entry::<crate::workflow::commands::WorkflowShowReport>(
-            "workflows show",
+            "workflows get",
             "WorkflowShowReport",
         ),
         entry::<crate::workflow::commands::WorkflowStatusReport>(

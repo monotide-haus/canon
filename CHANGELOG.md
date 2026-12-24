@@ -31,7 +31,20 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 
 ### Removed
 
-- `canon remote …`, and `--branch` on the commands that record or read. Each stops with an error that names what to use now.
+- `canon remote …`, and `--branch` on the commands that record or read: records live on the server.
+- `canon workflows show`: it is `canon workflows get`, as every command that reads one item (`canon-0-63-cli-grammar`, #385).
+- `-o` of `canon export`: write `--output`. No option of canon has a one-letter form.
+
+Each stops with an error that names what to use now. `canon migrate` rewrites `workflows show` in the scripts it already rewrites, and lists the lines that type a removed option.
+
+### Removed spellings (0.63)
+
+<!-- canon:generated removed-063 begin -->
+| 0.62.2 spelling | 0.63.0 spelling | What changed |
+|---|---|---|
+| `canon workflows show` | `canon workflows get` | the same operand, options and answer |
+| `-o` on `canon export` | `--output` | no option of canon has a short form |
+<!-- canon:generated removed-063 end -->
 
 ### Changed
 
@@ -2616,7 +2629,7 @@ One grammar for the whole CLI, generated from one command spec. Old spellings fa
 | `--reviewed-sha` on `canon findings create` | `--rev` | default HEAD |
 | `--resolution-sha` on `canon findings create`, `canon findings close` | `--resolution-rev` | default HEAD when fixed |
 | `--introduced-by` on `canon findings create` | `--introduced-rev` | no default |
-| `--out` on `canon export` | `--output` | `-o` is the short form |
+| `--out` on `canon export` | `--output` |  |
 | `-k` on `canon retrieve` | `--top` |  |
 | `--k` on `canon retrieve` | `--top` |  |
 | `--role` on `canon retrieve` | `--for-role` | `--role` means only attribution |

@@ -1,16 +1,1 @@
-{
-  "short-flags": {
-    "target/debug/canon export": {
-      "count": 1,
-      "expires": "2027-01-31",
-      "issue": "monotide-haus/canon#385"
-    }
-  },
-  "verb-set": {
-    "target/debug/canon workflows.show": {
-      "count": 1,
-      "expires": "2027-01-31",
-      "issue": "monotide-haus/canon#385"
-    }
-  }
-}
+{}

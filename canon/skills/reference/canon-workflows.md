@@ -112,7 +112,7 @@ JSON, relative to the repository root.
   version's lock state. A warning (`data.warnings`, `meta.warnings`) refuses nothing and leaves the exit status as it
   is. Reads only.
 - `canon workflows lock`: lock the versions not yet locked, each with the schemas it names.
-- `canon workflows show <id>@<version> [--effective]`: one version as written, or its steps after `extends` with every
+- `canon workflows get <id>@<version> [--effective]`: one version as written, or its steps after `extends` with every
   rule of `roles` and `separate` and the version it comes from.
 - `canon workflows status <change>`: the scale judgement, each step (done, skipped, not selected, pending, awaiting
   verification, reopened) with the event that settled it, and the change's tagged records. A step settled by a workflow

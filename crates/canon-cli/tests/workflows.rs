@@ -1139,6 +1139,12 @@ fn workflow_event_05_briefs_check_checks_the_brief_tag() {
         "{}",
         text(&out)
     );
+    // #385: the hint names the command by its new name.
+    assert!(
+        text(&out).contains("canon workflows get") && !text(&out).contains("workflows show"),
+        "{}",
+        text(&out)
+    );
     write(
         r,
         ".canon/changes/a/brief.md",
@@ -1679,7 +1685,7 @@ fn workflow_compose_01_a_three_layer_chain_resolves_to_its_effective_steps() {
     );
     let r = dir.path();
     ok(r, &["workflows", "check"]);
-    let body = ok(r, &["workflows", "show", "role@1.0.0", "--effective"]);
+    let body = ok(r, &["workflows", "get", "role@1.0.0", "--effective"]);
     let steps: Vec<(String, String, Vec<String>, Vec<String>)> = body["data"]["steps"]
         .as_array()
         .unwrap()

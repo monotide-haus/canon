@@ -321,6 +321,19 @@ fn take_option(args: &[String], name: &str, taken: &mut [bool]) -> Option<String
     None
 }
 
+/// A removed one-letter option of the command at `path` typed as `token` (`-o`, `-ofile`, `-o=file`), when a long option
+/// replaced it: that option's name and the value attached to the letter.
+fn removed_short<'a>(token: &'a str, path: &str) -> Option<(&'a str, Option<String>)> {
+    let mut letters = token.strip_prefix('-')?.chars();
+    let row = option_row(&format!("-{}", letters.next()?), path)?;
+    let attached = letters.as_str();
+    let attached = attached.strip_prefix('=').unwrap_or(attached);
+    Some((
+        row.new.strip_prefix("--")?,
+        (!attached.is_empty()).then(|| attached.to_string()),
+    ))
+}
+
 /// Whether `row` removed the option `old` on the command at `path`.
 fn option_row(old: &str, path: &str) -> Option<&'static Row> {
     ROWS.iter()
@@ -654,17 +667,20 @@ pub fn step_hint(root: &Command, removed: &Removed, args: &[String]) -> Option<a
             operands.extend(args[i..].iter().cloned());
             break;
         }
-        let Some(rest) = token.strip_prefix("--") else {
+        let (typed, inline) = if let Some(rest) = token.strip_prefix("--") {
+            match rest.split_once('=') {
+                Some((name, value)) => (name, Some(value.to_string())),
+                None => (rest, None),
+            }
+        } else if let Some(short) = removed_short(token, typed_command) {
+            short
+        } else {
             if words.peek() == Some(&token) {
                 words.next();
             } else {
                 operands.push(token.to_string());
             }
             continue;
-        };
-        let (typed, inline) = match rest.split_once('=') {
-            Some((name, value)) => (name, Some(value.to_string())),
-            None => (rest, None),
         };
         let spelling = format!("--{typed}");
         let row = option_row(&spelling, typed_command).or_else(|| option_row(&spelling, renamed));

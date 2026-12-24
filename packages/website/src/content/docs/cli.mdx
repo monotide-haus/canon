@@ -357,10 +357,10 @@ Check, lock and show workflow definitions (workflow/1, scale/1), and record a ch
 |---|---|---|---|---|
 | `canon workflows check` | none | none | read: Check every workflow definition and the scale file (workflow/1, scale/1) | `canon workflows check --json` |
 | `canon workflows done` | `<change-id>` | `--workflow <NAME@VERSION>`, `--step <STEP_ID>`, `--actor <ACTOR_ID>` | write: Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind | `canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence "cargo test" --actor impl-1 --session 0f3a9c --json` |
+| `canon workflows get` | `<id>` | none | read: Show one workflow version as written, or with --effective its steps after composition (extends) | `canon workflows get delivery@1.0.0 --effective --json` |
 | `canon workflows judge` | `<change-id>` | `--level <LEVEL_ID>`, `--actor <ACTOR_ID>` | write: Record the change's scale level with an answer to every criterion (a workflow_event); a level below the one the answers force is refused | `canon workflows judge add-login --level standard --answer touches-users=yes --answer files=4 --actor planner-1 --session 0f3a9c --json` |
 | `canon workflows lock` | none | none | write: Lock every well-formed workflow and scale version not yet locked | `canon workflows lock --json` |
 | `canon workflows retire` | `<change-id>` (repeatable) | `--workflow <NAME@VERSION>`, `--successor <NAME@VERSION>` | write: Retire a workflow version the changes moved off, for a newer version of the same id | `canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json` |
-| `canon workflows show` | `<id>` | none | read: Show one workflow version as written, or with --effective its steps after composition (extends) | `canon workflows show delivery@1.0.0 --effective --json` |
 | `canon workflows skip` | `<change-id>` | `--workflow <NAME@VERSION>`, `--step <STEP_ID>`, `--rationale <TEXT>`, `--actor <ACTOR_ID>` | write: Record a skippable step of a change skipped, with the rationale (a workflow_event) | `canon workflows skip add-login --workflow delivery@1.0.0 --step design --rationale "no UI in this change" --actor impl-1 --session 0f3a9c --json` |
 | `canon workflows status` | `<change-id>` | none | read: Show where a change stands in its workflows | `canon workflows status add-login --json` |
 | `canon workflows verify` | `<change-id>` | `--workflow <NAME@VERSION>`, `--step <STEP_ID>`, `--result <STATE>`, `--actor <ACTOR_ID>` | write: Record the independent verification of a done step (a workflow_event) | `canon workflows verify add-login --workflow delivery@1.0.0 --step build --result pass --actor reviewer-1 --session 7b2e10 --json` |
@@ -660,6 +660,17 @@ A plan dialect is gone. A `plans.sources` entry that names it is refused (`CONFI
 |---|---|---|
 | the value `openspec` of `canon ingest-plans --dialect` and `plans.sources[].dialect` in canon.yaml | none | keep the directory as history and remove the source |
 {/* canon:generated removed-054 end */}
+
+### Removed spellings (0.63)
+
+The first remote mode (`canon remote …` and `--branch`), `workflows show` and the `-o` of `export` are gone. Each is refused, with its replacement where there is one.
+
+{/* canon:generated removed-063 begin */}
+| 0.62.2 spelling | 0.63.0 spelling | What changed |
+|---|---|---|
+| `canon workflows show` | `canon workflows get` | the same operand, options and answer |
+| `-o` on `canon export` | `--output` | no option of canon has a short form |
+{/* canon:generated removed-063 end */}
 
 ## Next
 

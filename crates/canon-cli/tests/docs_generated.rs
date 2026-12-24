@@ -70,6 +70,7 @@ fn atip_release050_07_the_removed_tables_are_byte_identical_to_the_generated_one
             "removed-049",
             "removed-051",
             "removed-054",
+            "removed-063",
         ] {
             let Some(body) = doc_gen::block_body(&text, name, mdx) else {
                 continue;
@@ -83,8 +84,8 @@ fn atip_release050_07_the_removed_tables_are_byte_identical_to_the_generated_one
         }
     }
     assert!(
-        seen >= 5,
-        "the CHANGELOG carries the removed, removed-031, removed-049, removed-051 and removed-054 blocks"
+        seen >= 6,
+        "the CHANGELOG carries the removed, removed-031, removed-049, removed-051, removed-054 and removed-063 blocks"
     );
     assert!(drifted.is_empty(), "generated removed tables differ from the files in {drifted:?}; run CANON_BLESS_DOCS=1 cargo test -p canon-cli --test docs_generated and commit");
 }
