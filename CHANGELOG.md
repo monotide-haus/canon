@@ -39,8 +39,20 @@ Each stops with an error that names what to use now. `canon migrate` rewrites `w
 ### Removed spellings (0.63)
 
 <!-- canon:generated removed-063 begin -->
-| 0.62.2 spelling | 0.63.0 spelling | What changed |
+| 0.62.4 spelling | 0.63.0 spelling | What changed |
 |---|---|---|
+| `canon remote archive` | none | whoever runs the canon server decides what becomes of a repository |
+| `canon remote check` | `canon status` | it answers from the server, or says why it cannot |
+| `canon remote disable` | none | `canon-server export` gives a repository's folder back for local mode |
+| `canon remote enable` | none | `canon-server import` takes a repository in, and a `remote:` block with `url` and `repository` in canon.yaml points at it |
+| `canon remote exchange` | `canon login` | CI keeps a token of the server like everyone else |
+| `canon remote get` | `canon status` | there is no copy; canon.yaml's `remote:` block names the server |
+| `canon remote land` | none | records live on the server and need no landing |
+| `canon remote login` | `canon login` | `--url` is `--server` |
+| `canon remote logout` | `canon logout` | `--url` is `--server` |
+| `canon remote publish` | none | a write is on the server when its command has answered |
+| `canon remote sync` | `canon status` | there is no copy to sync: every command answers from the server |
+| `--branch` on `canon artifacts store`, `canon briefs approve`, `canon briefs attribute`, `canon briefs get`, `canon changes create`, `canon changes defer`, `canon changes drop`, `canon changes reopen`, `canon context-packs create`, `canon divergences accept`, `canon divergences add`, `canon divergences defer`, `canon divergences resolve`, `canon evidence add`, `canon evidence add-all`, `canon evidence audit`, `canon features create`, `canon findings close`, `canon findings create`, `canon findings settle`, `canon gate check`, `canon gate install-hooks`, `canon gate promote`, `canon ingest-plans`, `canon ingest-records`, `canon plugins sync`, `canon policy approve`, `canon prompts create`, `canon reviews brief`, `canon reviews change`, `canon reviews scenario`, `canon scenarios create`, `canon scenarios retire`, `canon scenarios supersede`, `canon status`, `canon strategies promote`, `canon strategies rollback`, `canon subjects adopt`, `canon subjects create`, `canon subjects move`, `canon subjects unadopt`, `canon tasks done`, `canon workflows done`, `canon workflows judge`, `canon workflows retire`, `canon workflows skip`, `canon workflows verify`, `canon workflows waive` | none | records belong to no branch of the product repository |
 | `canon workflows show` | `canon workflows get` | the same operand, options and answer |
 | `-o` on `canon export` | `--output` | no option of canon has a short form |
 <!-- canon:generated removed-063 end -->
