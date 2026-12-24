@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T01:49:28.513247533Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-1-delegated-words",
+  "code_tree": "ad4cbef0c252c366f28f334b37a1d23a8086c7d1",
+  "digest": "sha256:81155d996c3ef5c85afdb7cd6d92e64ce813cdc2dea3831cf6747b0692a2ea07",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAJVQ3VZYD2BD78YP0FAZBYM",
+  "reviewed_sha": "7bb4fca275949ad067114f8ff89f682d3118d8b5",
+  "reviewer": "reviewer-0621",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "5: This line does not newly delete or end a person's data or credential, because it is the title of a check that holds back an approval.",
+  "worktree_dirty": true
+}

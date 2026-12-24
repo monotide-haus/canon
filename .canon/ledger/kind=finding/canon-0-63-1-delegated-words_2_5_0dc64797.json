@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T01:49:36.639542988Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-1-delegated-words",
+  "code_tree": "ad4cbef0c252c366f28f334b37a1d23a8086c7d1",
+  "digest": "sha256:a05997aef0942bfe01a8f13b0bf2c947f0d1ef34bda55cf6be1c367e023b55ef",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAJVQ3VZYD2BD78YP0FAZBYM",
+  "reviewed_sha": "7bb4fca275949ad067114f8ff89f682d3118d8b5",
+  "reviewer": "reviewer-0621",
+  "round": 2,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "23: This line does not newly delete or end a person's data or credential, because it only lists the names of rules and of a refusal reason.",
+  "worktree_dirty": true
+}

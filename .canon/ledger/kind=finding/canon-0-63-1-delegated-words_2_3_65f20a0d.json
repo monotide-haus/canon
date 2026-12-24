@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T01:49:31.450739798Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-1-delegated-words",
+  "code_tree": "ad4cbef0c252c366f28f334b37a1d23a8086c7d1",
+  "digest": "sha256:e39afd0b3bab2242c4ff6e5e469eaaac1e63cd1ad3d432d18abe94cfa7f0128c",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAJVQ3VZYD2BD78YP0FAZBYM",
+  "reviewed_sha": "7bb4fca275949ad067114f8ff89f682d3118d8b5",
+  "reviewer": "reviewer-0621",
+  "round": 2,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "11: This line does not newly delete or end a person's data or credential, because it reports how delegation treats such briefs today and changes nothing by saying so.",
+  "worktree_dirty": true
+}

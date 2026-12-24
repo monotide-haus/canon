@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T01:49:42.254798379Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-1-delegated-words",
+  "code_tree": "e21113ad8a50b866cf578d062b06f75295ea2784",
+  "digest": "sha256:47ab2fdcfeae354ff1b5dba59b0646e0941e4e74be63cd1f08ab6d68502ab01a",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAJVQ3VZYD2BD78YP0FAZBYM",
+  "reviewed_sha": "7bb4fca275949ad067114f8ff89f682d3118d8b5",
+  "reviewer": "reviewer-0621",
+  "round": 2,
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "50: This line does not newly delete or end a person's data or credential, because these are strings that canon searches briefs for, and none of them is run as a command.",
+  "worktree_dirty": true
+}
