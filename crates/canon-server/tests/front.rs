@@ -229,11 +229,17 @@ struct Server {
 
 fn start(moved: &Moved, binary: PathBuf, timeout: Duration) -> Server {
     // two runs at once whatever machine the tests run on
-    start_with(moved, binary, timeout, 2)
+    start_with(moved, binary, timeout, 2, Duration::from_secs(60))
 }
 
-/// The same with `places` for runs at the same time.
-fn start_with(moved: &Moved, binary: PathBuf, timeout: Duration, places: usize) -> Server {
+/// The same with `places` for runs at the same time, for which a call waits as long as `patience`.
+fn start_with(
+    moved: &Moved,
+    binary: PathBuf,
+    timeout: Duration,
+    places: usize,
+    patience: Duration,
+) -> Server {
     let server = tiny_http::Server::http("127.0.0.1:0").expect("listen on loopback");
     let address = server.server_addr().to_ip().expect("an address");
     let operations = Arc::new(
@@ -246,7 +252,7 @@ fn start_with(moved: &Moved, binary: PathBuf, timeout: Duration, places: usize) 
         .with_timeout(timeout)
         .with_line(Line::new(
             NonZeroUsize::new(places).expect("a place"),
-            Duration::from_secs(60),
+            patience,
         )),
     );
     let front = Arc::new(Front::new(
@@ -1801,6 +1807,7 @@ fn a_call_in_line_has_the_whole_time_of_a_run_once_it_starts() {
         script(&moved, "second", &body),
         Duration::from_secs(3),
         1,
+        Duration::from_secs(60),
     );
     let began = Instant::now();
     let statuses: Vec<u16> = std::thread::scope(|scope| {
@@ -1817,6 +1824,41 @@ fn a_call_in_line_has_the_whole_time_of_a_run_once_it_starts() {
         began.elapsed() >= Duration::from_secs(4),
         "they ran together"
     );
+}
+
+#[test]
+fn a_call_that_waited_too_long_reads_that_the_server_is_busy() {
+    let moved = moved();
+    let body = format!(
+        "sleep 4\nexec {canon} \"$@\"",
+        canon = canon_binary().display()
+    );
+    let server = start_with(
+        &moved,
+        script(&moved, "long", &body),
+        Duration::from_secs(30),
+        1,
+        Duration::from_secs(1),
+    );
+    let mut answers: Vec<Answered> = std::thread::scope(|scope| {
+        let reads: Vec<_> = (0..2)
+            .map(|_| scope.spawn(|| server.read("status", &json!({}), PLANNER)))
+            .collect();
+        reads
+            .into_iter()
+            .map(|read| read.join().expect("the read ends"))
+            .collect()
+    });
+    answers.sort_by_key(|answer| answer.status);
+    assert_eq!(answers[0].status, 200);
+    assert_eq!(answers[1].code(), (503, "UPSTREAM_UNAVAILABLE".to_string()));
+    let error = &answers[1].json()["error"];
+    assert_eq!(
+        error["message"],
+        "the server is busy: this call waited 1 seconds for its turn and was not run"
+    );
+    assert_eq!(error["retryable"], true);
+    assert_eq!(error["hint"]["text"], "run the same command again");
 }
 
 /// The running `canon-server`, stopped when the test ends.

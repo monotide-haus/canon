@@ -59,8 +59,11 @@ impl Line {
         Line::new(places(processors, limit), PATIENCE)
     }
 
-    /// Waits for a place; `None` when none came free in time.
-    pub fn enter(&self) -> Option<Place<'_>> {
+    /// Waits for a place.
+    ///
+    /// # Errors
+    /// The time it waited, when no place came free in that time.
+    pub fn enter(&self) -> Result<Place<'_>, Duration> {
         let deadline = Instant::now() + self.patience;
         let mut state = self.state();
         let ticket = state.next;
@@ -77,7 +80,7 @@ impl Line {
                 state.waiting.retain(|held| *held != ticket);
                 drop(state);
                 self.moved.notify_all();
-                return None;
+                return Err(self.patience);
             }
             state = self
                 .moved
@@ -88,7 +91,7 @@ impl Line {
         drop(state);
         // the next one is the first now, and there may be a place for it too
         self.moved.notify_all();
-        Some(Place(self))
+        Ok(Place(self))
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -136,8 +139,8 @@ mod tests {
     fn who_gives_up_leaves_the_line_and_the_next_one_gets_the_place() {
         let line = Line::new(count(1), Duration::from_millis(50));
         let place = line.enter().unwrap();
-        assert!(line.enter().is_none());
+        assert_eq!(line.enter().err(), Some(Duration::from_millis(50)));
         drop(place);
-        assert!(line.enter().is_some());
+        assert!(line.enter().is_ok());
     }
 }

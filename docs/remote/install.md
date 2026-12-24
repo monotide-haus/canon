@@ -52,6 +52,16 @@ Always name the version. A release candidate, such as `0.63.0-rc.1`, is never ta
 
 The release named `canon-server` has the Service `canon-server`, port 8080. The pod runs as uid 1000 with a read-only root and a memory limit of 2Gi. There is one pod, because one process owns the records, so an upgrade stops the server for a moment.
 
+Give the pod CPUs for the largest repository. A call reads the records anew, on one CPU, and calls that find no free CPU wait in line. Measured with ten calls at once:
+
+| record files | limits | the last of ten reads | the last of ten writes |
+|---|---|---|---|
+| 10,000 | 1 CPU, 2Gi | not above 26 s | not above 22 s |
+| 26,000 | 1 CPU, 2Gi | 60 s, one of ten refused as busy | 85 s |
+| 26,000 | 4 CPUs, 4Gi | 23 s | 56 s |
+
+With a memory limit and no CPU limit the server runs as many calls at once as the memory holds, at 256 MiB for each.
+
 ## 4. Route the paths
 
 Send `/repos/` to the Service without a login page, and `/web/` through your single sign-on. [Settings](settings.md#paths) lists every path and what the proxy must do.

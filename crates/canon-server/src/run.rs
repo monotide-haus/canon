@@ -1303,11 +1303,15 @@ impl Operations {
                 }
             }
         }
-        let _place = self.line.enter().ok_or_else(|| {
+        let _place = self.line.enter().map_err(|waited| {
             error(
                 "UPSTREAM_UNAVAILABLE",
-                "the server is busy: too many calls came before this one, and it was not run",
+                format!(
+                    "the server is busy: this call waited {} seconds for its turn and was not run",
+                    waited.as_secs()
+                ),
             )
+            .hint(atip::Hint::text("run the same command again"))
             .retry_after(5)
         })?;
         let deadline = Instant::now() + self.timeout;
