@@ -52,8 +52,10 @@ pub(crate) fn runs(command: &str) -> bool {
 /// What `canon status` and the gate say of evidence whose base commit could not be read: a server's caller has no clone
 /// to deepen.
 pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
+    // `--json` names every cell, a text the first of them
+    let every = atip::json_mode();
     if !served() || !cells.shallow {
-        return cells.message();
+        return cells.message(every);
     }
     let whole = Unresolvable {
         shallow: false,
@@ -61,7 +63,7 @@ pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
     };
     format!(
         "{} Whoever runs the server restores the history.",
-        whole.message()
+        whole.message(every)
     )
 }
 
