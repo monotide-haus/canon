@@ -101,7 +101,7 @@ function Frame({
             event.preventDefault();
             document.getElementById("main")?.focus();
           }}
-          className="sr-only z-50 rounded-md bg-background px-3 py-2 text-xs font-medium text-foreground opacity-0 ring-2 ring-ring transition-opacity duration-(--motion-fade) focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:opacity-100"
+          className="sr-only z-50 rounded-md bg-background text-xs font-medium text-foreground opacity-0 ring-2 ring-ring transition-opacity duration-(--motion-fade) focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:px-3 focus:py-2 focus:opacity-100"
         >
           Skip to content
         </a>
