@@ -38,7 +38,7 @@ A write needs the role and the actor. A read needs neither: without a role, `can
 
 `login` writes `~/.config/canon/credentials.json`, readable by you only. Each record stores the actor, the session and the token's name. An actor or a session cannot review its own work, and an agent cannot approve in its own right: it passes on a person's answer.
 
-A command needs the server. When it cannot be reached the command fails, and there is no local copy. A server that takes the call and does not answer is given up after 30 seconds for a read, and after 150 for a write, the gate and a read that names a commit; the message says how long canon waited. Run it again later: a write that was already saved is not saved twice.
+A command needs the server. When it cannot be reached the command fails, and there is no local copy. A server that takes the call and does not answer is given up after 150 seconds; the message says how long canon waited. Run it again later: a write that was already saved is not saved twice.
 
 ## CI
 

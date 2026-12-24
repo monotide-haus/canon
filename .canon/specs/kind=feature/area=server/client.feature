@@ -226,5 +226,4 @@ Feature: server client
     Given a server that accepts a call and does not answer
     When a command runs on it
     Then it fails with REMOTE_UNAVAILABLE, which says how long canon waited, and the call is not sent again
-    And a read waits 30 seconds
-    And a write, the gate, a read that names a commit and a read that sends files wait 150 seconds
+    And every call waits 150 seconds, longer than the server lets one run

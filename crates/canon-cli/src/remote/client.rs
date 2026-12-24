@@ -282,7 +282,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
     let server = Server::new(
         address,
         super::credentials::token(&address.server)?,
-        wait(&call.operation, &document, !files.is_empty()),
+        http::WAIT,
     );
     let http = atip::Step::new(call.operation.clone(), document)
         .to_http(crate::spec::structure().for_crate(), "")
@@ -396,18 +396,6 @@ fn code_of(answer: &http::Answer) -> String {
         .ok()
         .and_then(|envelope| envelope["error"]["code"].as_str().map(str::to_string))
         .unwrap_or_default()
-}
-
-/// How long the answer is waited for: long where the server may have to fetch a commit, or to finish other calls first.
-fn wait(operation: &str, document: &Map<String, Value>, sends_files: bool) -> std::time::Duration {
-    let names_a_commit = ["rev", "introducedRev", "resolutionRev"]
-        .iter()
-        .any(|name| document.contains_key(*name));
-    if writes(operation) || operation == "gate.check" || names_a_commit || sends_files {
-        http::LONG_WAIT
-    } else {
-        http::READ_WAIT
-    }
 }
 
 /// Whether the operation `id` writes, so that its request carries a key.
@@ -634,26 +622,6 @@ mod tests {
             ("canon.yaml", "uploads/01234567/canon.yaml"),
         ] {
             assert_eq!(name_there(path, sha), there, "{path}");
-        }
-    }
-
-    #[test]
-    fn server_client_18_a_read_waits_less_than_a_write_the_gate_and_a_read_of_a_commit() {
-        let nothing = Map::new();
-        let at_commit = Map::from_iter([("rev".to_string(), json!("0123abcd"))]);
-        for (operation, document, sends_files, seconds) in [
-            ("status", &nothing, false, 30),
-            ("changes.list", &nothing, false, 30),
-            ("changes.get", &at_commit, false, 150),
-            ("briefs.check", &nothing, true, 150),
-            ("gate.check", &nothing, false, 150),
-            ("findings.create", &nothing, false, 150),
-        ] {
-            assert_eq!(
-                wait(operation, document, sends_files).as_secs(),
-                seconds,
-                "{operation}"
-            );
         }
     }
 

@@ -10,11 +10,10 @@ use serde_json::Value;
 use super::address::Address;
 use crate::cli_error::{refused, CliError};
 
-/// How long a read is waited for: it takes well under a second, and at worst stands behind a write.
-pub const READ_WAIT: Duration = Duration::from_secs(30);
-/// How long any other call is waited for: the server may take 45 seconds to fetch a commit and 60 to run canon, and a write or
-/// a gate also stands behind the ones before it.
-pub const LONG_WAIT: Duration = Duration::from_secs(150);
+/// How long an answer is waited for, a read's too: the server may take 45 seconds to fetch a commit and 60 to run canon, and a
+/// call also stands behind the ones before it. A client that leaves earlier calls a working server dead; one that is down is
+/// noticed while connecting, within 5 seconds.
+pub const WAIT: Duration = Duration::from_secs(150);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The pauses before a request that got no answer is sent again. A write carries a key, so a repeat adds nothing.
 const PAUSES: [Duration; 2] = [Duration::from_millis(300), Duration::from_millis(1200)];
