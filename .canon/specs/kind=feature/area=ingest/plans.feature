@@ -141,6 +141,7 @@ Feature: ingest plans
   @ingest.plans.14
   Scenario: The other commands that write progress records print the progress store location too
     Given a repo with the progress database `.canon/progress.db`
-    When canon ingest-plans imports a change, whose tasks it writes to the progress database, ingest-records reads the handoffs kept there, runs create writes a run there, and canon subjects create writes a subject
-    Then the text outputs of ingest-plans, ingest-records and runs create name the progress store path, and the --json document of ingest-plans carries it as `progressStore`
+    When canon ingest-plans imports a change, whose tasks it writes to the progress database, runs create writes a run there, ingest-records runs, and canon subjects create writes a subject
+    Then the text outputs of ingest-plans and runs create name the progress store path, and the --json document of ingest-plans carries it as `progressStore`
+    And ingest-records, which writes no progress record, names no progress store
     And subjects create, whose record is a ledger file, names no progress store, in its text or in its --json `meta`

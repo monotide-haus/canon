@@ -421,28 +421,12 @@ const ALLOWLIST: &[(&str, &str)] = &[
         "reads and writes `openspec_change_slug`",
     ),
     (
-        "crates/canon-ingest/src/artifact_adapters/handoff.rs",
-        "reads `openspec_change_slug`",
-    ),
-    (
         "crates/canon-cli/src/search/graph.rs",
         "reads `openspec_change_slug`",
     ),
     (
         "crates/canon-vocab/src/handoff_compile.rs",
         "reads `openspec_change_slug`",
-    ),
-    (
-        "crates/canon-ingest/tests/handoff_fixture.rs",
-        "the field's fixture test",
-    ),
-    (
-        "crates/canon-cli/tests/artifact_ingest.rs",
-        "builds a handoff with the field",
-    ),
-    (
-        "crates/canon-cli/tests/dry_run.rs",
-        "builds a handoff with the field",
     ),
     (
         "crates/canon-cli/tests/query_plugin.rs",
@@ -539,22 +523,6 @@ const ALLOWLIST: &[(&str, &str)] = &[
         "crates/canon-model/fixtures/well-formed/handoff.json",
         "a handoff fixture",
     ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/abandoned.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/done.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/in-progress-claimed.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/pending-never-claimed.json",
-        "a handoff fixture",
-    ),
 ];
 
 /// A path under one of the history directories, an allowed directory, or a pinned ledger/archive record of a conformance case.
@@ -640,12 +608,8 @@ fn plans_release054_03_the_handoff_files_keep_only_the_field_name() {
     let root = repo_root();
     for path in [
         "crates/canon-model/src/handoff.rs",
-        "crates/canon-ingest/src/artifact_adapters/handoff.rs",
         "crates/canon-cli/src/search/graph.rs",
         "crates/canon-vocab/src/handoff_compile.rs",
-        "crates/canon-ingest/tests/handoff_fixture.rs",
-        "crates/canon-cli/tests/artifact_ingest.rs",
-        "crates/canon-cli/tests/dry_run.rs",
         "crates/canon-cli/tests/query_plugin.rs",
         "crates/canon-cli/tests/support/mod.rs",
     ] {

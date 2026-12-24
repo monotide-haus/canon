@@ -10,8 +10,7 @@
 //! ledger-adapter-derived "authoring role of the scenario" — spec
 //! `native-record-flywheel` Requirement 2).
 //!
-//! **Handle-based, exactly like [`crate::artifact_adapters::handoff`]**
-//! (that module's own doc comment, mirrored here):
+//! **Handle-based** (see [`crate::artifact_adapter::ArtifactAdapter`]):
 //! [`resolve_source`](ReviewFlywheelAdapter::resolve_source) always
 //! returns `None` — there is no `ArtifactSourceConfig` PATH field this
 //! adapter resolves a source from (its gate is the boolean
@@ -21,22 +20,15 @@
 //! `crate::artifact_registry::resolve_and_parse`'s generic
 //! config-driven scan path never calls
 //! [`parse`](ReviewFlywheelAdapter::parse) for this adapter either
-//! (`crate::artifact_registry::ArtifactSourceKind::Records`, same as
-//! `handoff`). `canon-cli::artifact_ingest::run` resolves canon's own
+//! (`crate::artifact_registry::ArtifactSourceKind::Records`). `canon-cli::artifact_ingest::run` resolves canon's own
 //! `Review` table through `canon_store::Tier::read`, converts each
 //! `RawRecord` it returns, and calls `parse` directly with
-//! `ArtifactSourceHandle::Records(..)` — `canon-ingest` gains no
-//! *production* `canon-store` dependency from this adapter either; this
-//! crate's `canon-store` dev-dependency (already present for
-//! `handoff.rs`'s own fixture) is reused, never duplicated, by this
-//! module's own `#[cfg(test)]` fixtures — `cargo build -p canon-ingest`
-//! never touches it.
+//! `ArtifactSourceHandle::Records(..)` — `canon-ingest` has no
+//! `canon-store` dependency.
 //!
 //! `kind` on every emitted event is [`ArtifactEventKind::NonVerdict`]
 //! (the frozen S4 vocabulary is NOT used for native verdict derivation
-//! — mirrors `handoff.rs`'s own "management plumbing, not a
-//! review/CI/merge signal" posture, but for a different reason here: a
-//! `Review` record ALREADY IS its own verdict signal, just derived by a
+//! — a `Review` record ALREADY IS its own verdict signal, just derived by a
 //! separate, explicit native path rather than `derive_verdict`'s
 //! table). `detail["native_kind"] == "review"` is the tag
 //! `canon-cli::artifact_ingest::run`'s driver reads (together with
@@ -58,9 +50,7 @@ pub struct ReviewFlywheelAdapter;
 
 impl ReviewFlywheelAdapter {
     /// One `Review` record normalizes to exactly one `ArtifactEvent`
-    /// (unlike `handoff.rs`'s `events_for`, which can emit several
-    /// transitions per row — a `Review` has no transition sequence, it
-    /// simply exists once).
+    /// (a `Review` has no transition sequence, it simply exists once).
     ///
     /// A change-level review (0.23, no scenario) joins no scenario, so it
     /// yields no event; the caller counts it as skipped.
@@ -103,7 +93,7 @@ impl ArtifactAdapter for ReviewFlywheelAdapter {
     }
 
     /// Malformed/unparseable content is skipped AND counted, never a
-    /// crash (design §7, mirrors `handoff.rs`). A candidate that fails
+    /// crash (design §7). A candidate that fails
     /// to deserialize as a `Review`, or whose own `kind` field
     /// disagrees with `RecordKind::Review`, is one such skip — this
     /// adapter's source is always `ArtifactSourceHandle::Records` in

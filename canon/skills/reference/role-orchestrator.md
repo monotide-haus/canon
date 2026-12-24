@@ -220,7 +220,7 @@ usage: canon ingest-plans [--dialect <NAME> --plan-source <DIR>] [--dry-run]
 canon ingest-plans --json
 ```
 ```text
-# Import review/divergence/task/handoff records into canon's store and derive verdicts
+# Import review and divergence records into canon's store and derive verdicts
 usage: canon ingest-records [--watch] [--interval-secs <N>] [--dry-run] [--run <RUN_ID>]
 ```
 ```bash
@@ -744,14 +744,12 @@ for a closed change. `canon skills get role-planner` has the full steps.
 
 ## Hand off a note, not a copy
 
-A note one session leaves for another (a resume note, a spawn prompt, a
-`Handoff` body) points to artifacts and record ids instead of pasting them:
-name the change slug, the scenario ids, the evidence or finding keys and the
+A note one session leaves for another (a resume note, a spawn prompt)
+points to artifacts and record ids instead of pasting them: name the change slug, the scenario ids, the evidence or finding keys and the
 files, and the next command. Say what was verified (a command that ran, with
 its result) apart from what is only claimed. Redact secrets: tokens, keys,
 passwords and private URLs never go into a note, a `--ref`, a `--summary`
-or a brief. When a `Handoff` body carries a continuation, its `summary`
-holds the next command and the verified claims (`canon skills get canon-vocab`).
+or a brief.
 
 ## Retry safety
 

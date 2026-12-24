@@ -13,13 +13,11 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use canon_model::HandoffFields;
 use canon_model::{
-    Actor, Change, ChangeId, ChangeStatus, DomainId, Envelope, Handoff, HandoffBody, HandoffId,
-    HandoffState, RecordKind, RoleId, Subject, SubjectId, SubjectStatus,
+    Actor, Change, ChangeId, ChangeStatus, Envelope, RecordKind, RoleId, Subject, SubjectId,
+    SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
-use canon_store::store::Store;
 use canon_store::tier::Tier;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -377,42 +375,6 @@ fn records_repo() -> tempfile::TempDir {
         serde_json::to_vec_pretty(&finding).unwrap(),
     )
     .unwrap();
-
-    let envelope = Envelope::current(
-        RecordKind::Handoff,
-        "2026-07-01T09:00:00Z".parse().unwrap(),
-        Actor::new("fixture", RoleId::parse("implementer").unwrap()),
-    );
-    let body = HandoffBody {
-        domain: DomainId::parse("development").unwrap(),
-        template_version: 1,
-        fields: serde_json::json!({}),
-    };
-    let mut handoff = Handoff::new(HandoffFields {
-        envelope,
-        id: HandoffId::parse("20260701-0910-fixture-a1b2").unwrap(),
-        chain_id: uuid::Uuid::new_v4(),
-        parent_handoff_id: None,
-        seq: 1,
-        title: "Fixture handoff".into(),
-        openspec_change_slug: None,
-        body,
-    });
-    handoff
-        .transition_to(
-            HandoffState::InProgress,
-            "2026-07-01T09:11:00Z".parse().unwrap(),
-            Some("agent"),
-        )
-        .unwrap();
-    handoff
-        .transition_to(
-            HandoffState::Done,
-            "2026-07-01T09:20:00Z".parse().unwrap(),
-            None,
-        )
-        .unwrap();
-    Store::new(dir.path(), false).persist(&handoff).unwrap();
     dir
 }
 

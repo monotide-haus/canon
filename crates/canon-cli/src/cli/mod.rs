@@ -373,7 +373,7 @@ pub enum Command {
         action: DivergenceCliCommand,
     },
     // ── Ingest & memory ──
-    /// Import review/divergence/task/handoff records into canon's store and derive verdicts
+    /// Import review and divergence records into canon's store and derive verdicts
     #[command(name = "ingest-records")]
     IngestRecords(ingest::IngestRecordsArgs),
     /// Import plans as Change/Task records: canon's own .canon/changes, then the configured external sources (superpowers)
