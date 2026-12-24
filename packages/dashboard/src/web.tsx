@@ -2,14 +2,18 @@ import "./style.css";
 import {
   ErrorState,
   I18nProvider,
+  Presence,
   Skeleton,
+  Swap,
   type ErrorStateBack,
   type ErrorStateKind,
 } from "@rhodeve/rhei-ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { mountPage } from "./page";
+import type { Section } from "./briefs-render";
 import {
   Failed,
+  openAgain,
   readBriefs,
   readChange,
   readMe,
@@ -47,7 +51,15 @@ function routeOf(pathname: string): Route {
 type Content =
   | { page: "home" }
   | { page: "briefs"; repository: string; list: BriefList }
-  | { page: "change"; repository: string; change: ChangeView }
+  | {
+      page: "change";
+      repository: string;
+      change: ChangeView;
+      /** The sections as read before, when this is a newer version asked for on the page. */
+      before?: Section[];
+      /** How often it was asked for: each is a page of its own, which crosses into its place. */
+      reads?: number;
+    }
   | { page: "none" };
 
 async function read(route: Route): Promise<Content> {
@@ -67,15 +79,31 @@ const WHO = "canon.who";
 function Frame({
   who,
   repository,
+  view,
   children,
 }: {
   who?: string;
   repository?: string;
+  /** Which page `children` is: another one crosses into its place. */
+  view: string;
   children: ReactNode;
 }) {
   return (
     <I18nProvider locale="en-US">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-margin py-4">
+        {/* the first stop of the Tab key; it fades in where it stands and moves nothing */}
+        <a
+          href="#main"
+          // Safari's Tab, as set out of the box, skips a link without a tabindex
+          tabIndex={0}
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("main")?.focus();
+          }}
+          className="sr-only z-50 rounded-md bg-background px-3 py-2 text-xs font-medium text-foreground opacity-0 ring-2 ring-ring transition-opacity duration-(--motion-fade) focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:opacity-100"
+        >
+          Skip to content
+        </a>
         <header className="flex flex-wrap items-center justify-between gap-2 text-xs [view-transition-name:header]">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 wrap-anywhere">
             <a className={`font-semibold ${TARGET}`} href="/web/">
@@ -92,9 +120,22 @@ function Frame({
               </>
             ) : null}
           </nav>
-          <span className="text-muted-foreground">{who}</span>
+          <Presence
+            as="span"
+            kind="fade"
+            collapse={false}
+            isVisible={who !== undefined}
+            className="text-muted-foreground"
+          >
+            {who}
+          </Presence>
         </header>
-        <main className="flex flex-col gap-4">{children}</main>
+        <main id="main" tabIndex={-1} className="outline-none">
+          {/* the room of a screen is held from the first frame, so that what comes later moves nothing */}
+          <Swap view={view} reserve="70dvh">
+            <div className="flex flex-col gap-4">{children}</div>
+          </Swap>
+        </main>
       </div>
     </I18nProvider>
   );
@@ -110,26 +151,27 @@ function Loading({ route }: { route: Route }) {
     const wait = setTimeout(() => setLong(true), 1000);
     return () => clearTimeout(wait);
   }, []);
-  if (!isLong) return null;
   return (
-    <div role="status" aria-label="Loading" className="flex flex-col gap-4">
-      <Skeleton className="h-7 w-2/3" />
-      {route.page === "change" ? (
-        <>
-          <Skeleton className="h-5 w-1/2" />
-          <Skeleton className="h-6 w-1/4" />
-          {["w-full", "w-full", "w-5/6", "w-full", "w-2/3"].map((width, index) => (
-            <Skeleton key={index} className={`h-5 ${width}`} />
-          ))}
-        </>
-      ) : (
-        <>
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </>
-      )}
-    </div>
+    <Presence kind="fade" collapse={false} isVisible={isLong}>
+      <div role="status" aria-label="Loading" className="flex flex-col gap-4">
+        <Skeleton className="h-7 w-2/3" />
+        {route.page === "change" ? (
+          <>
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-6 w-1/4" />
+            {["w-full", "w-full", "w-5/6", "w-full", "w-2/3"].map((width, index) => (
+              <Skeleton key={index} className={`h-5 ${width}`} />
+            ))}
+          </>
+        ) : (
+          <>
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </>
+        )}
+      </div>
+    </Presence>
   );
 }
 
@@ -153,7 +195,7 @@ function Unreadable({ route, status, message }: { route: Route; status: number; 
       description={noBrief ? "It may have been renamed or removed." : undefined}
       details={signedOut ? undefined : { message }}
       back={back}
-      onRetry={() => window.location.reload()}
+      onRetry={openAgain}
       retryLabel={signedOut ? "Sign in" : "Reload"}
     />
   );
@@ -193,7 +235,8 @@ function Web({ route }: { route: Route }) {
     if (route.page !== "change" || !me) return;
     try {
       const change = await readChange(route.repository, route.change, false);
-      setContent({ page: "change", repository: route.repository, change });
+      // the same page stays, updated in place
+      setContent((held) => (held?.page === "change" ? { ...held, change } : held));
     } catch (error) {
       setContent((held) =>
         held?.page === "change" ? { ...held, change: approvedBy(held.change, me.name) } : held,
@@ -201,6 +244,17 @@ function Web({ route }: { route: Route }) {
       throw error;
     }
   }, [route, me]);
+
+  // the version the server holds now takes this one's place, with what differs from it marked
+  const onRead = useCallback(async () => {
+    if (route.page !== "change") return;
+    const change = await readChange(route.repository, route.change);
+    setContent((held) =>
+      held?.page === "change"
+        ? { ...held, change, before: held.change.brief.sections, reads: (held.reads ?? 0) + 1 }
+        : held,
+    );
+  }, [route]);
 
   useEffect(() => {
     if (content) document.body.dataset.status = "ready";
@@ -214,8 +268,12 @@ function Web({ route }: { route: Route }) {
   }, [arrived]);
 
   let page: ReactNode = <Loading route={route} />;
-  if (failure) page = <Unreadable route={route} {...failure} />;
-  else if (content && me) {
+  let view = "loading";
+  if (failure) {
+    page = <Unreadable route={route} {...failure} />;
+    view = "error";
+  } else if (content && me) {
+    view = content.page === "change" ? `change-${content.reads ?? 0}` : "content";
     if (content.page === "home") page = <Repositories repositories={me.repositories} />;
     else if (content.page === "briefs")
       page = <Briefs repository={content.repository} me={me} list={content.list} />;
@@ -225,7 +283,9 @@ function Web({ route }: { route: Route }) {
           repository={content.repository}
           me={me}
           change={content.change}
+          before={content.before}
           onApproved={onApproved}
+          onRead={onRead}
         />
       );
     else page = <ErrorState size="page" kind="not-found" />;
@@ -233,6 +293,7 @@ function Web({ route }: { route: Route }) {
 
   return (
     <Frame
+      view={view}
       who={me ? (me.email ?? me.name) : (sessionStorage.getItem(WHO) ?? undefined)}
       repository={route.page === "home" || route.page === "none" ? undefined : route.repository}
     >

@@ -148,8 +148,28 @@ async function colour(
       .catch(() => problems.push(`${at}: the page does not follow the ${scheme} scheme`));
 }
 
+/** Waits until nothing is on its way in or out: a picture shows where the page comes to rest. */
+async function still(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("[data-slot='swap-view'], [data-slot='presence']")].every(
+        (one) =>
+          one.getAttribute("data-present") !== "false" &&
+          !one.hasAttribute("inert") &&
+          getComputedStyle(one).opacity === "1",
+      ) &&
+      document
+        .getAnimations()
+        .every(
+          (one) => one.playState !== "running" || one.effect?.getTiming().iterations === Infinity,
+        ),
+    { timeout: 5_000 },
+  );
+}
+
 /** What the phone shows now, after a press: taken before anything changes the window's size, which moves the page. */
 async function onPhone(page: Page, state: string): Promise<void> {
+  await still(page);
   if (!scene.out) return;
   for (const scheme of SCHEMES) {
     await colour(page, scheme, `${state}.${PHONE}`, true);
@@ -162,6 +182,7 @@ async function onPhone(page: Page, state: string): Promise<void> {
 
 /** Adds to what is wrong when the answer to the press is not whole on the phone's screen. */
 async function inView(page: Page, state: string): Promise<void> {
+  await still(page);
   const out = await page.$eval("#approval > div", (answer) => {
     const box = answer.getBoundingClientRect();
     return box.top < 0 || box.bottom > window.innerHeight
@@ -184,6 +205,7 @@ async function shoot(
     for (const scheme of SCHEMES) {
       await size(page, width);
       await colour(page, scheme, `${state}.${width}`, themed);
+      await still(page);
       const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
       if (coarse !== (width === PHONE))
         problems.push(`${state}.${width}: the pointer is ${coarse ? "a finger" : "a mouse"}`);
@@ -233,6 +255,7 @@ async function places(page: Page): Promise<string> {
   const found: string[] = [];
   for (const width of WIDTHS) {
     await size(page, width);
+    await still(page);
     const place = await page.$eval("#approval", (one) => {
       const box = one.getBoundingClientRect();
       return `${Math.round(box.top + window.scrollY)}+${Math.round(box.height)}`;
@@ -345,6 +368,8 @@ try {
     const page = await open(scene.approver, `/web/${REPOSITORY}`);
     await says(page, "2 open findings, 1 marked Should fix");
     await shoot(page, "list");
+    await page.keyboard.press("Tab");
+    await shoot(page, "skip-link");
   });
   await takeList("list-long", LONG_LIST);
   await takeList("list-long-page-2", LONG_LIST, "?page=2");
@@ -417,6 +442,13 @@ try {
     const page = await open(scene.approver, changePath("export-report"));
     await editBrief("export-report");
     await pressed(page, "changed after you opened the page", "changed-since-opened");
+    await page.locator(BUTTON).click();
+    await page.waitForSelector("[data-changed]", { timeout: 5_000 });
+    await page.waitForSelector("[data-slot='marker-highlight']", { timeout: 5_000 });
+    // the view goes to what differs
+    await Bun.sleep(1_000);
+    await onPhone(page, "new-version");
+    await shoot(page, "new-version", { pressed: true });
   });
 
   await take("approved-but-reread-failed", async () => {

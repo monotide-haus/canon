@@ -8,6 +8,7 @@ import {
   LinkButton,
   pageCountFor,
   Pagination,
+  Swap,
 } from "@rhodeve/rhei-ui";
 import {
   Ban,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { langOf } from "./briefs-render";
-import type { BriefList, BriefRow, BriefStatus, Me } from "./web-api";
+import { openAgain, type BriefList, type BriefRow, type BriefStatus, type Me } from "./web-api";
 import { Notice } from "./web-notice";
 import { TARGET } from "./web-target";
 import { count, day, findingsText, listed, STATUS_WORDS } from "./web-view";
@@ -62,7 +63,7 @@ export function Repositories({ repositories }: { repositories: string[] }) {
         size="page"
         title="No repository yet"
         description="Repositories of this server show up here. Ask whoever runs it to add one."
-        action={<Button onPress={() => window.location.reload()}>Reload</Button>}
+        action={<Button onPress={openAgain}>Reload</Button>}
       />
     );
   return (
@@ -164,7 +165,7 @@ export function Briefs({ repository, me, list }: { repository: string; me: Me; l
     <Notice
       tone="warning"
       message="Some briefs cannot be read now."
-      next={{ label: "Reload", onPress: () => window.location.reload() }}
+      next={{ label: "Reload", onPress: openAgain }}
       variant="outline"
     />
   );
@@ -199,24 +200,29 @@ export function Briefs({ repository, me, list }: { repository: string; me: Me; l
           : "Nothing waiting for approval"}
       </h1>
       {incomplete}
-      {GROUPS.map(({ key, heading, holds }) => {
-        const group = shown.filter((row) => holds(row.status));
-        if (group.length === 0) return null;
-        return (
-          <section key={key} data-group={key} className="flex flex-col gap-2">
-            {heading ? <h2 className="text-base/6 font-semibold">{heading}</h2> : null}
-            <Card>
-              <CardContent>
-                <ul className="flex flex-col divide-y">
-                  {group.map((row) => (
-                    <Row key={row.change} repository={repository} row={row} />
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          </section>
-        );
-      })}
+      {/* a turned page crosses the rows of the one before */}
+      <Swap view={String(page)}>
+        <div className="flex flex-col gap-4">
+          {GROUPS.map(({ key, heading, holds }) => {
+            const group = shown.filter((row) => holds(row.status));
+            if (group.length === 0) return null;
+            return (
+              <section key={key} data-group={key} className="flex flex-col gap-2">
+                {heading ? <h2 className="text-base/6 font-semibold">{heading}</h2> : null}
+                <Card>
+                  <CardContent>
+                    <ul className="flex flex-col divide-y">
+                      {group.map((row) => (
+                        <Row key={row.change} repository={repository} row={row} />
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              </section>
+            );
+          })}
+        </div>
+      </Swap>
       {rows.length > PAGE_SIZE ? (
         <Pagination page={page} pageSize={PAGE_SIZE} total={rows.length} onPageChange={turn} />
       ) : null}

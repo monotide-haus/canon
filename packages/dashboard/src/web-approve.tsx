@@ -1,7 +1,7 @@
-import { Button, cn, LinkButton, Spinner } from "@rhodeve/rhei-ui";
+import { Button, cn, LinkButton, Spinner, Swap } from "@rhodeve/rhei-ui";
 import { CircleCheck } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { Failed } from "./web-api";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Failed, openAgain } from "./web-api";
 import { Notice } from "./web-notice";
 import { moment, short, type Held } from "./web-view";
 
@@ -51,7 +51,7 @@ function again(): void {
   sessionStorage.setItem(RETURNING, window.location.pathname);
   // the browser's own place would be taken before the page's content is there
   history.scrollRestoration = "manual";
-  window.location.reload();
+  openAgain();
 }
 
 /** Brings the approval into view when this page was loaded again from it. */
@@ -84,6 +84,8 @@ export interface ApprovalBoxProps {
   approve: (digest: string) => Promise<unknown>;
   /** The approval is recorded: the page shows it and reads itself again, and rejects when it cannot. */
   onApproved: () => Promise<void>;
+  /** Shows the text as it is now, in this page's place, and rejects when it cannot be read. */
+  onRead: () => Promise<void>;
 }
 
 export function ApprovalBox({
@@ -98,6 +100,7 @@ export function ApprovalBox({
   list,
   approve,
   onApproved,
+  onRead,
 }: ApprovalBoxProps) {
   const [isBusy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<Answer>();
@@ -149,7 +152,7 @@ export function ApprovalBox({
         return {
           tone: "warning",
           message: `This ${what} changed after you opened the page. Nothing was approved.`,
-          next: { label: "Read the new version", onPress: again },
+          next: { label: "Read the new version", onPress: () => void onRead().catch(again) },
         };
       case "denied":
         return {
@@ -184,6 +187,77 @@ export function ApprovalBox({
 
   const failure = problem();
   const unread = answer?.came === "unread";
+
+  /** What stands in the box, under the name of the view: one that gives way to another crosses into it. */
+  function shown(): { view: string; content: ReactNode } {
+    if (approved)
+      return {
+        view: unread ? "unread" : "approved",
+        content: (
+          <>
+            <p className="flex items-start gap-2 text-sm">
+              <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+              <span>
+                Approved{approved.by ? ` by ${approved.by}` : ""}
+                {approved.at ? ` on ${moment(approved.at)}` : ""}.{" "}
+                {unread ? "This page could not be read again." : "Work on it can start."}
+              </span>
+            </p>
+            {unread ? (
+              <Button onPress={again}>Reload</Button>
+            ) : (
+              <LinkButton href={list.href} variant="outline" className="no-underline">
+                {list.label}
+              </LinkButton>
+            )}
+          </>
+        ),
+      };
+    if (failure) return { view: answer!.came, content: <Notice {...failure} /> };
+    if (held)
+      return {
+        view: "held",
+        content: held.reload ? (
+          <Notice tone="warning" message={held.why} next={{ label: "Reload", onPress: again }} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{held.why}</p>
+        ),
+      };
+    if (!mayApprove)
+      return {
+        view: "waiting",
+        content: (
+          <p className="text-sm text-muted-foreground">
+            Waiting for {approvers.length ? names.format(approvers) : "an approver"}.
+          </p>
+        ),
+      };
+    return {
+      view: "ask",
+      content: digest ? (
+        <>
+          {/* what the press records, in spite of what, and what it starts */}
+          <p className="text-sm">
+            Approving as <strong>{name}</strong>
+            <span className="text-muted-foreground"> ({short(digest)})</span>
+            {open ? `, with ${open}` : ""}. Once approved, work on it can start.
+          </p>
+          <Button isDisabled={isBusy} onPress={() => void press(digest)}>
+            {/* both words share one cell, so the button keeps its size while one fades into the other */}
+            <span className="grid justify-items-center *:col-start-1 *:row-start-1 *:transition-[opacity,visibility] *:duration-(--motion-fade)">
+              <span className={cn(isBusy && "invisible opacity-0")}>Approve {what}</span>
+              <span className={cn("flex items-center gap-1", !isBusy && "invisible opacity-0")}>
+                <Spinner label={null} />
+                Approving…
+              </span>
+            </span>
+          </Button>
+        </>
+      ) : null,
+    };
+  }
+
+  const { view, content } = shown();
   return (
     <section
       id="approval"
@@ -196,60 +270,13 @@ export function ApprovalBox({
         (approved || (mayApprove && !held)) && "min-h-36",
       )}
     >
-      <div ref={outcome} tabIndex={-1} className="flex flex-col items-start gap-3 outline-none">
+      <div ref={outcome} tabIndex={-1} className="outline-none">
         {/* there before the press, so that what comes into it is announced */}
         <div role="status">
-          {approved ? (
-            <p className="flex items-start gap-2 text-sm">
-              <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
-              <span>
-                Approved{approved.by ? ` by ${approved.by}` : ""}
-                {approved.at ? ` on ${moment(approved.at)}` : ""}.{" "}
-                {unread ? "This page could not be read again." : "Work on it can start."}
-              </span>
-            </p>
-          ) : null}
+          <Swap view={view}>
+            <div className="flex flex-col items-start gap-3">{content}</div>
+          </Swap>
         </div>
-        {approved ? (
-          unread ? (
-            <Button onPress={again}>Reload</Button>
-          ) : (
-            <LinkButton href={list.href} variant="outline" className="no-underline">
-              {list.label}
-            </LinkButton>
-          )
-        ) : failure ? (
-          <Notice {...failure} />
-        ) : held ? (
-          held.reload ? (
-            <Notice tone="warning" message={held.why} next={{ label: "Reload", onPress: again }} />
-          ) : (
-            <p className="text-sm text-muted-foreground">{held.why}</p>
-          )
-        ) : !mayApprove ? (
-          <p className="text-sm text-muted-foreground">
-            Waiting for {approvers.length ? names.format(approvers) : "an approver"}.
-          </p>
-        ) : digest ? (
-          <>
-            {/* what the press records, in spite of what, and what it starts */}
-            <p className="text-sm">
-              Approving as <strong>{name}</strong>
-              <span className="text-muted-foreground"> ({short(digest)})</span>
-              {open ? `, with ${open}` : ""}. Once approved, work on it can start.
-            </p>
-            <Button isDisabled={isBusy} onPress={() => void press(digest)}>
-              {/* both words share one cell, so the button keeps its size while it waits */}
-              <span className="grid justify-items-center *:col-start-1 *:row-start-1">
-                <span className={cn(isBusy && "invisible")}>Approve {what}</span>
-                <span className={cn("flex items-center gap-1", !isBusy && "invisible")}>
-                  <Spinner label={null} />
-                  Approving…
-                </span>
-              </span>
-            </Button>
-          </>
-        ) : null}
       </div>
     </section>
   );
