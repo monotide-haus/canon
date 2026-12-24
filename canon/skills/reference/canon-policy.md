@@ -9,8 +9,8 @@ appears, it is a CEL expression evaluated against the target record.
 ## Top-level keys
 
 `.canon/policy.yaml` accepts exactly these top-level keys:
-`adapter_capabilities`, `advisory`, `allowed_signers`, `approval`, `code_scopes`,
-`delegation`, `experimental`, `query`, `reviews`, `risk_approvals`,
+`adapter_capabilities`, `advisory`, `allowed_signers`, `approval`, `briefs`,
+`code_scopes`, `delegation`, `experimental`, `query`, `reviews`, `risk_approvals`,
 `risk_routing`, `risk_tiers`, `schema`, `spec_coverage`, `staleness`,
 `trust_required`, `trust_sample`
 (`risk_approvals` and a top-level `allowed_signers` are compatibility
@@ -18,7 +18,7 @@ aliases for `approval.allowed_signers`). Any other key, usually a typo,
 is a policy diagnostic, and `canon gate check` fails on it:
 
 ```
-uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, advisory, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
+uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
 ```
 
 The known keys still resolve normally, and `canon context` lists the
@@ -220,6 +220,29 @@ and `canon status` judge each entry on its own scope: a brief outside an entry g
 stays; the human approves it with `canon briefs approve --approver <name> --note <words>`. The scope is part of `delegation:`: editing it
 changes the policy's digest, so the owner runs `canon policy approve` again before the new scope stands.
 
+### The words of a brief (0.63.1)
+
+`untouched` reads `touches`, which says what the planner declared. Under an entry whose `untouched` holds `deletion` or
+`contact`, `canon briefs approve --delegated` also reads the brief: every line of its body (all sections and code fences,
+not the frontmatter or HTML comments) that holds a word of that kind, ignoring letter case, needs a `waive` entry
+(`brief.deletion-word` or `brief.contact-word`, `section`, `match`, `reason`) that the latest plan review read, an approve by
+another with no open blocker. Under any `untouched`, so does a `touches` that names paths and no kind (`brief.no-kind`,
+`section: brief`). Without one the refusal is `UNANSWERED_WORDS` and quotes up to twenty lines. An entry that requires only
+`approver-reading` needs such a review where a line is asked about. A person's `--approver` approval is asked about nothing.
+
+The built-in words are English and Korean. A repository replaces the list of a kind in the policy, and an empty list turns
+the kind off; like every change of the policy it needs `canon policy approve`:
+
+```yaml
+briefs:
+  risk_words:
+    deletion: [delete, drop table]
+    contact: []
+```
+
+A `briefs` section that does not read is `POLICY_INVALID`. canon before 0.63.1 refuses the unknown key `briefs`, so
+upgrade every host before you set it.
+
 ### The authors of a brief (0.56)
 
 A delegation lets an agent approve a brief that another session reviewed, so two parties stand behind the approval. Since 0.56 the
@@ -243,7 +266,7 @@ time. The file sits beside `brief.md`, so the brief's digest does not move when 
   any third session approve it. It does not depend on the caller, so `canon briefs get` and `canon status` show it, with the next step
   that an independent reviewer records a new plan review.
 - The order is: `UNATTRIBUTED`, `SELF_APPROVAL` (it needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`,
-  `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`.
+  `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`, `UNANSWERED_WORDS`.
 - A brief whose contract no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
   without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
   parse (a merge conflict, a truncated write) is `UNATTRIBUTED` too, naming the line: a lost author cannot approve, and `canon briefs

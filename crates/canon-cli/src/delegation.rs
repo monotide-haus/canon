@@ -37,6 +37,11 @@
 //! review's findings is an open `blocker` (`OPEN_BLOCKER`). `SAME_ACTOR` and `SELF_APPROVAL` need the caller, so a reader that does not
 //! know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` does not, and is shown.
 //!
+//! Under an entry whose `untouched` holds `deletion` or `contact`, every line of the brief that holds a word of that kind
+//! ([`crate::brief_words`]) needs a `waive` entry that the review read, and an entry with `untouched` asks the same of a
+//! `touches` that names paths and no kind (0.63.1, `UNANSWERED_WORDS`). The review is the latest one, an approve by
+//! another: an entry that requires only `approver-reading` needs one too where a line is asked about.
+//!
 //! Under `requires: approver-reading` (0.61.3) the plan review is not asked for: after `SELF_APPROVAL` the condition is met, and what a
 //! plan review of the brief still holds against it (a `revise`, an open `blocker`) comes back as [`Met::concerns`], which the approval
 //! says as warnings. The approver gives its own words (`--note`), since no review says what was read.
@@ -60,7 +65,7 @@ use std::path::Path;
 
 use canon_gate::GateContext;
 use canon_ingest::contract::{self, Standing as BriefStanding};
-use canon_model::files::brief::{Kind, Touch, TouchEntry};
+use canon_model::files::brief::{Kind, Touch, TouchEntry, Waiver};
 use canon_model::{
     paths, ChangeDecision, ChangeId, ChangeState, FindingDisposition, FindingSeverity, PlanVerdict,
     RecordKind, Review,
@@ -71,6 +76,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::brief_bind::{self, Judge};
+use crate::brief_words::{self, Asked, Words};
 use crate::cli_error::CliError;
 use crate::policy_approval::{self, ApprovalState};
 use crate::role::Role;
@@ -139,7 +145,7 @@ impl Requires {
 }
 
 /// The reasons of `DELEGATION_REQUIRED`, in the order [`check`] reads them.
-pub const REASONS: [&str; 13] = [
+pub const REASONS: [&str; 14] = [
     "NO_GRANT",
     "SCOPE_KINDS",
     "SCOPE_UNDECLARED",
@@ -153,7 +159,11 @@ pub const REASONS: [&str; 13] = [
     "SAME_ACTOR",
     "SELF_REVIEW",
     "OPEN_BLOCKER",
+    "UNANSWERED_WORDS",
 ];
+
+/// How many unanswered lines a refusal quotes; the rest are counted.
+const QUOTED_LINES: usize = 20;
 
 /// The keys every entry has.
 const REQUIRED_KEYS: [&str; 4] = ["approver", "to", "acts", "requires"];
@@ -776,6 +786,8 @@ pub struct Unmet {
     pub findings: Vec<(String, String)>,
     /// For `UNATTRIBUTED`: `authors.jsonl` is unreadable or has a corrupt line, which `canon briefs attribute` cannot repair.
     pub corrupt_authors: Option<CorruptAuthors>,
+    /// For `UNANSWERED_WORDS`: the brief answers every line, and no plan review has read the answers.
+    pub unread: bool,
 }
 
 /// Why `authors.jsonl` cannot be repaired by `canon briefs attribute`.
@@ -796,6 +808,7 @@ impl Unmet {
             review_id: None,
             findings: Vec::new(),
             corrupt_authors: None,
+            unread: false,
         }
     }
 
@@ -819,6 +832,7 @@ impl Unmet {
             "UNATTRIBUTED" => format!("the planner who wrote the brief records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>`; a brief edited without it, and a change created before 0.56, has no author record of its text, and recording one does not change the brief or a plan review bound to it"),
             "SAME_ACTOR" => "the plan review must be by another actor than the one approving: have an independent reviewer record it".to_string(),
             "SELF_APPROVAL" => "another session holding the delegated role approves the brief: the actor and the session that wrote any version of it (`authors.jsonl` of the change) are third parties to the approval, whatever actor id is used".to_string(),
+            "UNANSWERED_WORDS" => format!("answer each line in the brief's frontmatter{}: a `waive` entry (`rule`: `brief.deletion-word`, `brief.contact-word` or `brief.no-kind`; `section`; `match`, a text of the line; `reason`), or the kind in `touches` when the change does that, which leaves the brief to a person; then another session records a new plan review (`canon reviews brief {id}`) and the call runs again. `canon briefs check {id}` lists the lines. Or a person approves (`canon briefs approve {id} --approver <name> --note <words>`)", crate::served::in_brief(id)),
             "SELF_REVIEW" => format!("an independent reviewer, whose actor and session wrote no version of the brief, reads `canon briefs get {id} --body` and records a new plan review: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`; a reviewer started as a child process of the author's harness inherits the author's session variables, so its spawner clears them (`env -u {} -u {}`) and the reviewer passes its own --session", crate::authors::HARNESS_SESSION_ENV.join(" -u "), crate::authors::SESSION_ENV),
             _ => format!("fix the brief{} for each open blocker finding (`canon findings list {id}`) and close it (`canon findings close {id}_<n>_<k> --disposition fixed`, or rejected with a reason), then run the call again; with the brief changed, an independent reviewer records a new plan review first", crate::served::in_brief(id)),
         };
@@ -1282,6 +1296,19 @@ pub fn check(
         .filter(|review| matches!(brief.standing_of(review), BriefStanding::Stands { .. }))
         .collect();
     if grant.requires == Requires::ApproverReading {
+        // The answers to the asked lines still take a review: an approve by another session, with no open blocker.
+        let clean = reviews.last().copied().filter(|latest| {
+            latest
+                .plan
+                .as_ref()
+                .is_some_and(|plan| plan.verdict == PlanVerdict::Approve)
+                && !who.is_some_and(|who| is_callers(latest, who))
+                && crate::authors::of_reviewer(&authors, latest).is_none()
+                && open_blockers(ctx, change, &reviews).is_empty()
+        });
+        if let Some(unmet) = unanswered(brief, change, grant, clean) {
+            return Err(unmet);
+        }
         return Ok(Met {
             review: None,
             concerns: concerns(ctx, change, &reviews),
@@ -1340,6 +1367,9 @@ pub fn check(
             )
         });
     }
+    if let Some(unmet) = unanswered(brief, change, grant, Some(latest)) {
+        return Err(unmet);
+    }
     Ok(Met {
         review: Some(PlanReview {
             review_id: review_id.unwrap_or_default(),
@@ -1347,6 +1377,95 @@ pub fn check(
             reviewer: latest.reviewer.clone(),
         }),
         concerns: Vec::new(),
+    })
+}
+
+/// Whether `review` is the caller's own, by its actor or its session.
+fn is_callers(review: &Review, who: Who<'_>) -> bool {
+    let actor = &review.envelope.actor;
+    who.actor == review.reviewer
+        || who.actor == actor.agent_id
+        || actor
+            .session_id
+            .as_ref()
+            .is_some_and(|session| session.as_str() == who.session)
+}
+
+/// What the brief of `change` leaves unanswered under `grant` (0.63.1): each line of a kind its `untouched` holds, and a
+/// `touches` that names paths and no kind, with no `waive` entry that `review`, the clean review there is, has read.
+fn unanswered(
+    brief: &BriefFacts,
+    change: &ChangeId,
+    grant: &Grant,
+    review: Option<&Review>,
+) -> Option<Unmet> {
+    let untouched = grant.scope.untouched.as_deref()?;
+    let read = review
+        .and_then(|review| review.brief_read.as_ref())
+        .and_then(|read| read.answers.as_deref())
+        .unwrap_or_default();
+    // `None` when a written answer was read, else whether one is written at all.
+    let open_answer = |covers: &dyn Fn(&Waiver) -> bool| {
+        let mut written = brief
+            .answers
+            .iter()
+            .filter(|answer| covers(answer))
+            .peekable();
+        let any = written.peek().is_some();
+        (!written.any(|answer| read.contains(answer))).then_some(any)
+    };
+    let mut open = Vec::new();
+    let mut unread = true;
+    for line in brief
+        .asked
+        .iter()
+        .filter(|line| untouched.contains(&line.touch))
+    {
+        if let Some(written) = open_answer(&|answer| brief_words::covers(answer, line)) {
+            unread &= written;
+            open.push(format!(
+                "{} line {} ({}): {}",
+                line.section,
+                line.line,
+                line.touch.as_str(),
+                crate::brief_check::excerpt(&line.text)
+            ));
+        }
+    }
+    if brief.no_kind {
+        if let Some(written) = open_answer(&|answer| {
+            answer.rule == brief_words::NO_KIND_RULE && answer.section == brief_words::WHOLE_BRIEF
+        }) {
+            unread &= written;
+            open.push("`touches` names paths and no kind".to_string());
+        }
+    }
+    if open.is_empty() {
+        return None;
+    }
+    let rest = open.len().saturating_sub(QUOTED_LINES);
+    let rest = if rest == 0 {
+        String::new()
+    } else {
+        format!("; and {rest} more")
+    };
+    let quoted = open[..open.len().min(QUOTED_LINES)].join("; ");
+    let kept: Vec<&str> = untouched.iter().map(|touch| touch.as_str()).collect();
+    Some(Unmet {
+        unread,
+        review_id: review
+            .and_then(|review| review.review_id)
+            .map(|id| id.to_string()),
+        ..Unmet::new(
+            "UNANSWERED_WORDS",
+            None,
+            format!(
+                "entry {} of `{KEY}:` keeps [{}] for a person, and {} line(s) of the brief of `{change}` have no answer a plan review read: {quoted}{rest}",
+                grant.index,
+                kept.join(", "),
+                open.len()
+            ),
+        )
     })
 }
 
@@ -1511,6 +1630,11 @@ pub struct BriefFacts {
     released: Vec<Touch>,
     /// The brief declares an empty `touches` where what was read of it had none.
     declared_since: bool,
+    /// The lines that speak of deleting or contacting, the brief's own answers to them, and whether its `touches` names
+    /// paths and no kind (0.63.1).
+    asked: Vec<Asked>,
+    answers: Vec<Waiver>,
+    no_kind: bool,
     text: String,
     judge: Judge,
 }
@@ -1536,12 +1660,18 @@ impl BriefFacts {
                 (kept.filter(|_| !declared_since), released, declared_since)
             }
         };
+        let words = Words::read(repo)?;
+        let unix = text.replace("\r\n", "\n").replace('\r', "\n");
+        let parsed = canon_ingest::brief::parse(&unix);
         Ok(Self {
             digest,
             kind,
             touches: entries.map(|entries| risks(&entries)),
             released,
             declared_since,
+            asked: brief_words::asked(&unix, &parsed, &words),
+            answers: brief_words::answers(&parsed),
+            no_kind: brief_words::names_no_kind(&parsed),
             text: text.to_string(),
             judge,
         })
@@ -1820,6 +1950,25 @@ pub fn steps(
             why: format!("`{id}`: the policy delegates the approval of the brief (delegation), and no author record of the change carries the brief as it is now; the planner who wrote it records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>` (your actor id is `--actor <id>`, or CANON_ACTOR when it is set; your session id `--session <id>`, or CANON_SESSION); the brief's text does not change, so a plan review bound to it stays valid"),
             actor: StepActor::Agent,
             role: Some(Role::Planner),
+        }];
+    }
+    if unmet.reason == "UNANSWERED_WORDS" {
+        let (round, cap) = next_round_call(ctx, change);
+        let review = format!("an independent reviewer, in another session, reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}");
+        return vec![if unmet.unread {
+            NextStep {
+                command: format!("canon briefs get {id} --body"),
+                why: format!("`{id}`: {}; the brief answers them, and no review has read the answers: {review}", unmet.message),
+                actor: StepActor::Agent,
+                role: Some(Role::Reviewer),
+            }
+        } else {
+            NextStep {
+                command: format!("canon briefs check {id}"),
+                why: format!("`{id}`: {}; answer each in the brief{} (a `waive` entry with `match` and `reason`, or the kind in `touches`, which leaves the brief to a person), then {review}", unmet.message, crate::served::in_brief(id)),
+                actor: StepActor::Agent,
+                role: Some(Role::Planner),
+            }
         }];
     }
     if unmet.reason == "NO_REVIEW" {

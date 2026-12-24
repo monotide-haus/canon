@@ -42,6 +42,7 @@ mod brief_history;
 mod brief_pin;
 pub mod brief_refs;
 pub mod brief_template;
+pub mod brief_words;
 pub mod call;
 mod cat_file;
 pub mod change;

@@ -2784,3 +2784,352 @@ fn brief_contract_63_a_name_in_a_section_required_since_the_review_blocks() {
     .unwrap();
     assert!(blocked(r, "a").contains("prose.code-citation"));
 }
+
+const DELETES: &str = "The server issues the session and deletes the saved draft.";
+
+const KEEPS_DELETION: &str = "    untouched: [deletion]\n";
+
+const ANSWER: &str = "touches: []\nwaive:\n  - rule: brief.deletion-word\n    section: detail\n    match: \"deletes the saved draft\"\n    reason: \"The draft is the visitor's own unsent one\"";
+
+/// The feature brief with the frontmatter lines `front` and one line about deleting in Step detail.
+fn deleting(front: &str) -> String {
+    declaring(front).replace("The server issues the session.", DELETES)
+}
+
+fn checked(r: &Path, change: &str) -> (Option<i32>, Value) {
+    let out = run(r, &["briefs", "check", change, "--json"]);
+    (out.status.code(), json(&out)["data"].clone())
+}
+
+/// The findings of `rule` in a `briefs check` report.
+fn found<'a>(report: &'a Value, rule: &str) -> Vec<&'a Value> {
+    report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"] == rule)
+        .collect()
+}
+
+fn create(r: &Path, change: &str, kind: &str) -> String {
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+            "--id",
+            change,
+            "--subject",
+            "s",
+            "--title",
+            change,
+            "--change-kind",
+            kind,
+        ],
+    );
+    read(r, change)
+}
+
+fn refused_words(r: &Path, change: &str) -> String {
+    let before = state(r);
+    let out = approve_delegated(r, &[change], "orchestrator", "orch-1");
+    assert_eq!(reason(&out), "UNANSWERED_WORDS", "{}", text(&out));
+    assert_eq!(code(&out), "DELEGATION_REQUIRED", "{}", text(&out));
+    assert_eq!(state(r), before, "a refused call writes nothing");
+    json(&out)["error"]["message"]
+        .as_str()
+        .expect("message")
+        .to_string()
+}
+
+fn review_at(r: &Path, change: &str, round: &str) -> Value {
+    let out = plan_review(r, change, "rev-1", round, "approve");
+    review_id(&out);
+    json(&out)["data"].clone()
+}
+
+fn person_approves(r: &Path, change: &str) {
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            change,
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+        ],
+    );
+}
+
+/// gate.risk-words.01 (F1): the skeleton holds `touches:` with no value, which the check names until it is filled.
+#[test]
+fn gate_risk_words_01_a_new_brief_holds_an_empty_touches_line_the_check_names() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    for (change, kind, head) in [
+        ("d", "feature", "---\ntouches:\n---\n\n# d\n"),
+        ("e", "chore", "---\nkind: chore\ntouches:\n---\n\n# e\n"),
+    ] {
+        let skeleton = create(r, change, kind);
+        assert!(skeleton.starts_with(head), "{skeleton}");
+        let named = |report: &Value| {
+            found(report, "brief.placeholder")
+                .iter()
+                .any(|finding| finding["excerpt"] == "touches:")
+        };
+        let (code, report) = checked(r, change);
+        assert_eq!(code, Some(1), "{report}");
+        assert!(named(&report), "{report}");
+        assert!(
+            found(&report, "brief.touches-missing").is_empty(),
+            "{report}"
+        );
+        std::fs::write(
+            brief_path(r, change),
+            skeleton.replace("touches:\n", "touches: []\n"),
+        )
+        .unwrap();
+        let (_, report) = checked(r, change);
+        assert!(!named(&report), "{report}");
+    }
+}
+
+/// gate.risk-words.02 (F1): an older brief has no key, which is said and refuses nothing.
+#[test]
+fn gate_risk_words_02_a_brief_with_no_touches_key_gets_an_advisory_and_no_blocker() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    let (code, report) = checked(r, "a");
+    assert_eq!(code, Some(0), "{report}");
+    let missing = found(&report, "brief.touches-missing");
+    assert_eq!(missing.len(), 1, "{report}");
+    assert_eq!(missing[0]["severity"], "advisory", "{report}");
+    assert_eq!(read(r, "a"), brief(), "the check writes no value");
+}
+
+/// gate.risk-words.03 (F2): every line of the body is read, in any section and in a fence; a comment and the frontmatter are not.
+#[test]
+fn gate_risk_words_03_every_body_line_with_a_listed_word_is_quoted() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    let text = declaring("touches: []\nwaive:\n  - rule: prose.length\n    section: brief\n    reason: \"delete nothing\"")
+        .replace("# Change\n", "# Change that wipes\n")
+        .replace("The server issues the session.", "The server issues the session. <!-- then delete -->")
+        .replace("Social sign-in.\n", "Deleting accounts.\n\n## Materials\n\n```sql\nDROP TABLE carts;\n```\n");
+    put(r, "a", &text);
+    let (code, report) = checked(r, "a");
+    assert_eq!(code, Some(0), "{report}");
+    let quoted: Vec<(&str, &str)> = found(&report, "brief.deletion-word")
+        .iter()
+        .map(|finding| {
+            (
+                finding["section"].as_str().unwrap_or("brief"),
+                finding["excerpt"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        quoted,
+        [
+            ("brief", "# Change that wipes"),
+            ("out-of-scope", "Deleting accounts."),
+            ("materials", "DROP TABLE carts;"),
+        ],
+        "{report}"
+    );
+}
+
+/// gate.risk-words.04 (F2): `match` is required, so no entry answers a whole section unseen.
+#[test]
+fn gate_risk_words_04_a_waive_entry_without_match_answers_nothing() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    put(
+        r,
+        "a",
+        &deleting("touches: []\nwaive:\n  - rule: brief.deletion-word\n    section: detail\n    reason: \"all fine\""),
+    );
+    let (code, report) = checked(r, "a");
+    assert_eq!(code, Some(1), "{report}");
+    assert_eq!(found(&report, "brief.waiver-invalid").len(), 1, "{report}");
+    assert_eq!(found(&report, "brief.deletion-word").len(), 1, "{report}");
+}
+
+/// gate.risk-words.05 (F3): the review says each asked line with the answer that covers it.
+#[test]
+fn gate_risk_words_05_a_review_says_each_asked_line_with_its_answer() {
+    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
+    let r = dir.path();
+    put(r, "a", &deleting(ANSWER));
+    let data = review_at(r, "a", "1");
+    let asked = data["asked"].as_array().expect("asked lines");
+    assert_eq!(asked.len(), 1, "{data}");
+    assert_eq!(asked[0]["section"], "detail", "{data}");
+    assert_eq!(asked[0]["kind"], "deletion", "{data}");
+    assert_eq!(asked[0]["answeredBy"], "waive", "{data}");
+    assert_eq!(
+        asked[0]["reason"], "The draft is the visitor's own unsent one",
+        "{data}"
+    );
+}
+
+/// gate.risk-words.06 (F3): an answer written after the review is outside the contract, so the review stands and did not read it.
+#[test]
+fn gate_risk_words_06_a_waiver_written_after_the_review_is_not_counted() {
+    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    review_at(r, "a", "1");
+    put(r, "a", &deleting(ANSWER));
+    refused_words(r, "a");
+    review_at(r, "a", "2");
+    approved_under_scope(r, "a");
+}
+
+/// gate.risk-words.07 (F4): answered and reviewed lines pass; where one is asked about, `approver-reading` takes the review too.
+#[test]
+fn gate_risk_words_07_read_answers_are_approved_also_under_approver_reading() {
+    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
+    let r = dir.path();
+    put(r, "a", &deleting(ANSWER));
+    review_at(r, "a", "1");
+    approved_under_scope(r, "a");
+
+    let reading = scoped(KEEPS_DELETION).replace("clean-plan-review", "approver-reading");
+    let dir = repo_with(Some(&reading));
+    let r = dir.path();
+    put(r, "a", &deleting(ANSWER));
+    let approve = |r: &Path| {
+        run(
+            r,
+            &[
+                "briefs",
+                "approve",
+                "a",
+                "--as",
+                "orchestrator",
+                "--actor",
+                "orch-1",
+                "--session",
+                "orch-session",
+                "--delegated",
+                "--note",
+                "read it",
+                "--json",
+            ],
+        )
+    };
+    let out = approve(r);
+    assert_eq!(reason(&out), "UNANSWERED_WORDS", "{}", text(&out));
+    review_at(r, "a", "1");
+    let out = approve(r);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// gate.risk-words.08 (F4): an entry that keeps only contact for a person asks about no deleting line.
+#[test]
+fn gate_risk_words_08_an_entry_asks_only_about_the_kinds_it_keeps() {
+    let dir = repo_with(Some(&scoped("    untouched: [contact]\n")));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    review_at(r, "a", "1");
+    approved_under_scope(r, "a");
+}
+
+/// gate.risk-words.09 (F5): no answer, a `match` no line holds and paths without a kind are each refused with nothing written.
+#[test]
+fn gate_risk_words_09_an_unanswered_line_and_paths_alone_are_refused() {
+    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    review_at(r, "a", "1");
+    let message = refused_words(r, "a");
+    assert!(
+        message.contains("detail line ") && message.contains("deletes the saved draft"),
+        "{message}"
+    );
+    put(
+        r,
+        "a",
+        &deleting(&ANSWER.replace("deletes the saved draft", "drops the cart")),
+    );
+    review_at(r, "a", "2");
+    refused_words(r, "a");
+
+    put(r, "b", &declaring("touches: [src/cart.rs]"));
+    review_at(r, "b", "1");
+    let message = refused_words(r, "b");
+    assert!(message.contains("names paths and no kind"), "{message}");
+    put(
+        r,
+        "b",
+        &declaring("touches: [src/cart.rs]\nwaive:\n  - rule: brief.no-kind\n    section: brief\n    reason: \"Only a layout change\""),
+    );
+    review_at(r, "b", "2");
+    approved_under_scope(r, "b");
+}
+
+/// gate.risk-words.10 (F5): the policy's list replaces canon's; an unapproved or unreadable one passes nothing.
+#[test]
+fn gate_risk_words_10_the_policys_list_replaces_canons_and_must_be_approved_and_readable() {
+    let words = |list: &str| {
+        format!(
+            "{}briefs:\n  risk_words:\n    deletion: {list}\n",
+            scoped(KEEPS_DELETION)
+        )
+    };
+    let dir = repo_with(Some(&words("[retires]")));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    put(
+        r,
+        "b",
+        &declaring("touches: []").replace(
+            "The server issues the session.",
+            "The server retires the draft.",
+        ),
+    );
+    review_at(r, "a", "1");
+    review_at(r, "b", "1");
+    assert!(refused_words(r, "b").contains("retires the draft"));
+
+    write_policy(r, &words("[]"));
+    refused_with(r, &["a"], "orchestrator", "orch-1", "POLICY_UNAPPROVED");
+
+    set_policy(r, &words("retires"));
+    let before = state(r);
+    let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    assert_eq!(code(&out), "POLICY_INVALID", "{}", text(&out));
+    assert_eq!(state(r), before, "a refused call writes nothing");
+
+    set_policy(r, &words("[retires]"));
+    approved_under_scope(r, "a");
+}
+
+/// gate.risk-words.11 (F6): a person's approval asks about no line.
+#[test]
+fn gate_risk_words_11_a_person_approves_without_an_answer() {
+    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    person_approves(r, "a");
+    assert!(approved_line(r, "a").contains("Ana"));
+}
+
+/// gate.risk-words.12 (F6): a delegated retry leaves the person's approval as it was.
+#[test]
+fn gate_risk_words_12_a_delegated_retry_changes_nothing_of_a_persons_approval() {
+    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    person_approves(r, "a");
+    let before = state(r);
+    approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    assert_eq!(state(r), before);
+}

@@ -72,9 +72,13 @@ impl ChangeKind {
 /// The values a chore's `category` section may hold.
 pub const CHORE_CATEGORIES: [&str; 5] = ["refactor", "dependency", "build", "ci", "infra"];
 
+/// The frontmatter a feature brief starts with: `touches` with no value (0.63.1), for the planner to fill.
+/// canon never writes a value, which would declare what nobody read.
+pub const FEATURE_FRONTMATTER: &str = "---\ntouches:\n---\n\n";
+
 /// The frontmatter a chore brief starts with, so a reader knows the change is
 /// a chore without reading its sections.
-pub const CHORE_FRONTMATTER: &str = "---\nkind: chore\n---\n\n";
+pub const CHORE_FRONTMATTER: &str = "---\nkind: chore\ntouches:\n---\n\n";
 
 /// What goes in section `key`, in `language`: shown by `canon briefs get`
 /// and in the hint of the empty-section blocker; empty for a key canon does
@@ -119,12 +123,12 @@ pub fn guidance(language: &Language, key: &str) -> &'static str {
 }
 
 /// The brief `canon changes create` writes for `title`: the PRD brief (0.19 D1)
-/// or the chore brief (0.19 D5), as empty sections (module doc).
+/// or the chore brief (0.19 D5), as an empty `touches` and empty sections (module doc).
 pub fn brief(kind: ChangeKind, title: &str) -> String {
-    let mut out = String::new();
-    if kind == ChangeKind::Chore {
-        out.push_str(CHORE_FRONTMATTER);
-    }
+    let mut out = String::from(match kind {
+        ChangeKind::Feature => FEATURE_FRONTMATTER,
+        ChangeKind::Chore => CHORE_FRONTMATTER,
+    });
     out.push_str(&format!("# {title}\n"));
     for section in kind.sections() {
         out.push_str(&format!("\n## {}\n", section.heading));
@@ -156,13 +160,13 @@ mod tests {
     }
 
     #[test]
-    fn a_new_brief_is_headings_and_the_title_only() {
+    fn a_new_brief_is_an_empty_touches_headings_and_the_title_only() {
         let feature = brief(ChangeKind::Feature, "Add login");
-        assert_eq!(feature, "# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n");
+        assert_eq!(feature, "---\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n");
         let chore = brief(ChangeKind::Chore, "Tidy");
         assert!(
             chore.starts_with(
-                "---\nkind: chore\n---\n\n# Tidy\n\n## Intent\n\nTidy\n\n## Category\n"
+                "---\nkind: chore\ntouches:\n---\n\n# Tidy\n\n## Intent\n\nTidy\n\n## Category\n"
             ),
             "{chore}"
         );

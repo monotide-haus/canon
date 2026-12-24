@@ -1020,3 +1020,87 @@ fn a_server_names_the_spec_root_it_cannot_read_by_its_key() {
         assert!(!there.contains(folder), "{folder}: {there}");
     }
 }
+
+#[test]
+fn gate_risk_words_13_a_served_delegated_approval_waits_for_a_read_answer() {
+    let dir = repo();
+    let r = dir.path();
+    let policy = r.join(".canon/policy.yaml");
+    let current = std::fs::read_to_string(&policy).unwrap();
+    std::fs::write(
+        &policy,
+        format!("{current}\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n    untouched: [deletion]\n"),
+    )
+    .unwrap();
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    let served = [("CANON_SERVED", "1")];
+    let text = |front: &str| {
+        format!(
+            "---\n{front}\n---\n\n{}",
+            brief("A visitor's saved cart is deleted on request.")
+        )
+    };
+    let put = |front: &str| {
+        std::fs::write(brief_path(r), text(front)).unwrap();
+        ok(
+            r,
+            &[
+                "briefs",
+                "attribute",
+                CHANGE,
+                "--actor",
+                "a1",
+                "--session",
+                "s1",
+            ],
+        );
+    };
+    let review = |round: &str| {
+        let digest = approval_digest(r);
+        ok_env(
+            r,
+            &[
+                "reviews",
+                "brief",
+                CHANGE,
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+                "--session",
+                "s-rev-1",
+                "--round",
+                round,
+                "--verdict",
+                "approve",
+                "--digest",
+                &digest,
+            ],
+            &served,
+        );
+    };
+    let approve = [
+        "briefs",
+        "approve",
+        CHANGE,
+        "--as",
+        "orchestrator",
+        "--actor",
+        "orch-1",
+        "--session",
+        "orch-session",
+        "--delegated",
+    ];
+    put("touches: []");
+    review("1");
+    let (exit, body) = run_env(r, &approve, &served);
+    assert_ne!(exit, Some(0), "{body}");
+    assert_eq!(body["error"]["reason"], "UNANSWERED_WORDS", "{body}");
+
+    put("touches: []\nwaive:\n  - rule: brief.deletion-word\n    section: outcome\n    match: \"saved cart is deleted\"\n    reason: \"The visitor asks for it\"");
+    review("2");
+    ok_env(r, &approve, &served);
+}
