@@ -1,0 +1,40 @@
+{
+  "actor": {
+    "agent_id": "canon-planner-058",
+    "role": "planner",
+    "session_id": "01a27f1d-988f-71bb-8b94-98c73358ba65"
+  },
+  "at": "2026-12-23T23:31:42.284387355Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-58-format",
+    "canon-0-58b-migrate-dsse",
+    "canon-0-60-1-migrate-fixes",
+    "canon-0-61-policy-approval-keep",
+    "canon-0-61-4-migrate-truth"
+  ],
+  "digest": "sha256:5da1b97264dc8a171e924f5534725866692644852b0a566c718d598fc62e1be1",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "planner",
+  "reopen": {
+    "actor": {
+      "agent_id": "machine-digests",
+      "session_id": "01a2a367-449b-74dc-82cc-2b14299dfbf1"
+    },
+    "change": "canon-0-61-4-migrate-truth",
+    "reason": "0.62.4: canon stops at a record format it does not know; two new scenarios wait for evidence and review"
+  },
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "machine-digests",
+      "session_id": "01a2a367-449b-74dc-82cc-2b14299dfbf1"
+    },
+    "reason": "0.62.4: canon stops at a record format it does not know; two new scenarios wait for evidence and review"
+  },
+  "subject_id": "record-format",
+  "summary": "canon 0.58 format redesign: the record envelope, evidence verdicts, preservation events, the kind registry and DSSE-signed approvals",
+  "title": "Record format: envelope, digests, preservation events and signed approvals"
+}

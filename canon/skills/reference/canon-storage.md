@@ -61,6 +61,10 @@ Migrate reads the old values and does this with them:
 | `artifact_store` on an object store | refuses: the bytes the gate reads are not on disk. Download them into `.canon/artifacts/sha256/` first (the CHANGELOG has the steps) |
 | `artifact_store: { backend: local }`, or no `artifact_store` | applies |
 
+## A format this canon does not know
+
+`.canon/format` names the format of the records. A command that reads or writes records refuses one that is newer than this canon reads (or does not say one: empty, unreadable, or no version), with `MIGRATION_REQUIRED`, `canon migrate` included: nothing is read or written, and no option gets past it. Upgrade canon. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` still run. An older format or a missing file is handled as before.
+
 ## Reading records
 
 `canon query --kind <kind>` opens only the store of that kind. A damaged `.canon/progress.db` stops `--kind task`, `--kind handoff` and `--kind run` and leaves every ledger kind readable. A `.canon/progress.db` that does not exist yet reads as empty, and a read does not create it.

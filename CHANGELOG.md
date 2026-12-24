@@ -38,6 +38,18 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 - The chart `canon-remote` holds the new server only. It refuses to upgrade a release that runs the old git host: install it under a new release name.
 - `canon briefs approve --digest <change>=<digest>` from a person's own call is accepted and checked, in local mode too: the digest of an earlier text is refused (`BRIEF_PAGE_STALE`). Before, the flag itself was refused.
 
+### Fixed
+
+- An empty or unreadable `.canon/format` is refused like one of a newer canon (`MIGRATION_REQUIRED`), no longer taken for a missing file and written over. `canon skills-install`, which runs at any format, leaves the file as it is.
+
+## 0.62.4 (2026-12-24)
+
+canon stops at records a newer canon wrote.
+
+### Fixed
+
+- A command that reads or writes records refuses a `.canon/format` this canon does not know, with `MIGRATION_REQUIRED` and the hint to upgrade canon. Before, it read what it could and a write put its own, older format back into the file. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` run as before, and so does a repository with an older format or none. canon 0.62.3 and earlier do not check.
+
 ## 0.62.3 (2026-12-24)
 
 canon uses less memory and fewer processes, its text shows short numbers, and a pull request is asked for a workflow once.
