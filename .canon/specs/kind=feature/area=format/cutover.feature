@@ -38,5 +38,5 @@ Feature: format cutover
   @format.cutover.04
   Scenario: The current format, an older one and a missing marker work as before
     Given a repository whose .canon/format reads the current version or an older one, or has no .canon/format
-    When canon query, canon gate check and canon subjects create run against it
+    When canon query and canon gate check run against it, and canon subjects create runs with the current format and with none
     Then none of them is refused for the format
