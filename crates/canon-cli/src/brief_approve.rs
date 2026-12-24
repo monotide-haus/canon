@@ -394,6 +394,19 @@ struct Checked {
     write_line: bool,
 }
 
+/// What a person's own approval of `change` is warned of: the records that do not read, over which a delegated one is refused.
+fn unread_concerns(repo: &Path, change: &ChangeId) -> Vec<String> {
+    match crate::round_cap::unread_records(repo, &[change.as_str()]) {
+        Ok(records) => records
+            .into_iter()
+            .map(|(path, detail)| {
+                format!("`{path}` does not read, so what it holds was not weighed: {detail}")
+            })
+            .collect(),
+        Err(unread) => vec![unread.message().to_string()],
+    }
+}
+
 /// The checks of one approval, none of which writes: the answer is one line,
 /// the brief exists and reads, `canon briefs check` has no blocker, the page's
 /// copy (when there is one) is the file, and an `Approved:` line can be
@@ -654,7 +667,7 @@ fn check_one(
     }
     let (by, note, delegation) = (by.to_string(), note.to_string(), delegation.cloned());
     let (concerns, untouched) = granted.map_or_else(
-        || (Vec::new(), None),
+        || (unread_concerns(repo, &checked.change), None),
         |granted| (granted.concerns, Some(granted.untouched)),
     );
     Ok(Checked {

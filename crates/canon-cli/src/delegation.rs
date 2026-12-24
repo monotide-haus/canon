@@ -1399,6 +1399,7 @@ pub fn evaluate(
     who: Who<'_>,
     note: Option<&str>,
 ) -> Result<Granted, CliError> {
+    crate::round_cap::whole_history(&ctx.ctx.repo, &[change.as_str()])?;
     let grant = standing.grant_for(role, Act::BriefApprove);
     let met = check(ctx, standing, change, brief, grant, Some(who))
         .map_err(|unmet| unmet.error(change))?;

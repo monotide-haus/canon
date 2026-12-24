@@ -1264,3 +1264,34 @@ fn workflow_retire_20_the_records_of_a_retired_version_hold_no_role() {
     let out = record("maker", NEW, "accept", "owner");
     assert_eq!(json(&out)["error"]["reason"], "WORKFLOW_ROLE_SEPARATION");
 }
+
+#[test]
+fn a_finding_that_does_not_read_refuses_a_delegated_retirement() {
+    let dir = repo();
+    let r = dir.path();
+    done(r, "a", OLD, "plan");
+    set_policy(r, ENTRY);
+    let plan = digest(r, &["a"]);
+    let records = r.join(".canon/ledger/kind=finding");
+    std::fs::create_dir_all(&records).unwrap();
+    std::fs::write(records.join("a_1_9_0000000000000000.json"), "{").unwrap();
+    let said = refused(r, &delegated(&["a"], &plan, "orchestrator", "orch-1"));
+    assert_eq!(said.0, "RECORD_CORRUPT");
+}
+
+#[test]
+fn the_gate_names_a_workflow_event_not_named_as_its_content_computes() {
+    let dir = repo();
+    let r = dir.path();
+    done(r, "a", OLD, "plan");
+    let events = r.join(".canon/ledger/kind=workflow_event");
+    let event = std::fs::read_dir(&events).unwrap().next().unwrap().unwrap();
+    std::fs::rename(event.path(), events.join("moved_0000000000000000.json")).unwrap();
+    let out = run(r, &["gate", "check", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(
+        text(&out).contains("kind=workflow_event/moved_0000000000000000.json"),
+        "{}",
+        text(&out)
+    );
+}

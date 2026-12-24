@@ -1353,15 +1353,10 @@ fn record_warnings(repo: &Path, ctx: &GateContext, whole: bool, warnings: &mut V
             .map(|k| format!("`canon query --kind {k}`"))
             .collect::<Vec<_>>()
             .join(", ");
-        let who = if canon_gate::spec_coverage::judges_corpus(ctx) {
-            format!("`canon gate check` names the misnamed ones, and {queries} reports each")
-        } else {
-            format!("`canon gate check` does not judge them without a `spec_coverage` section; {queries} reports each")
-        };
         warnings.push(Warning::new(
             "LEDGER_RECORDS_UNREADABLE",
             format!(
-                "{} ledger record(s) of kind {} could not be read and are not counted; {who}",
+                "{} ledger record(s) of kind {} could not be read and are not counted; {queries} reports each",
                 corpus.len(),
                 kinds.join(", ")
             ),

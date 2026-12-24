@@ -316,6 +316,9 @@ pub struct Derived {
     staleness: OnceLock<crate::staleness::Staleness>,
     /// Read from the disk, not from a corpus vector.
     deferred: OnceLock<Vec<EvidenceViolation>>,
+    /// Read from the disk too: the walk of the archive for files that do not read, and why it failed.
+    archive_unreadable: OnceLock<Result<Vec<EvidenceViolation>, String>>,
+    unread_files: OnceLock<Vec<crate::ledger::UnreadFile>>,
 }
 
 impl Derived {
@@ -351,6 +354,7 @@ impl GateContext {
             judges_every_record: self.derived.judges_every_record,
             archive: std::mem::take(&mut self.derived.archive),
             deferred: std::mem::take(&mut self.derived.deferred),
+            archive_unreadable: std::mem::take(&mut self.derived.archive_unreadable),
             ..Derived::default()
         };
     }
@@ -511,6 +515,22 @@ impl GateContext {
         self.derived
             .deferred
             .get_or_init(|| crate::history::read_deferred_violations(self))
+    }
+
+    /// The archive's files that do not read ([`Snapshot::archive_unreadable`]), walked once for every reader.
+    pub(crate) fn archive_unreadable(&self) -> &Result<Vec<EvidenceViolation>, String> {
+        self.derived.archive_unreadable.get_or_init(|| {
+            self.records()
+                .archive_unreadable()
+                .map_err(|e| e.to_string())
+        })
+    }
+
+    /// [`crate::ledger::read_unread_files`], read once.
+    pub(crate) fn unread_files(&self) -> &[crate::ledger::UnreadFile] {
+        self.derived
+            .unread_files
+            .get_or_init(|| crate::ledger::read_unread_files(self))
     }
 
     /// Every read problem of the repository's records: `violations`, then [`Self::deferred_violations`].

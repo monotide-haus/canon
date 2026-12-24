@@ -22,6 +22,8 @@ const SURFACE: &str = "the id is `<area>.<surface>`: two `[a-z0-9-]+` words and 
 const NAME_AT_VERSION: &str = "the id is `NAME@VERSION`: both parts non-empty, and no second `@`.";
 const PACK_ID: &str = "the id is a context pack id: `sha256:` and 64 lower-case hex digits.";
 const TASK_NUMBER: &str = "the id is the task's number in its change's plan: digits, with `.` between levels (`3`, `3.1`).";
+const ONE_LINE_TITLE: &str = "the title is one line: it holds no line break.";
+const ONE_LINE_FLOW: &str = "the flow step is one line: it holds no line break.";
 /// One `--digest` entry: `<change>=sha256:<digest>`, the change not empty.
 const DIGEST: &str = "^[^=]+=(sha256:[^\u{0}]*|[0-9a-fA-F]{8,63})$";
 
@@ -353,7 +355,14 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon texts put canon.yaml --content x --expected none --actor planner"] },
         ]),
         ("tasks done", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: TASK_NUMBER, rejects: &["canon tasks done 1.x --parent add-login", "canon tasks done 3..1 --parent add-login"] }]),
-        ("scenarios create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: SCENARIO_TAG, rejects: &["canon scenarios create --id auth.login.1 --title Login", "canon scenarios create --id Auth.login.01 --title Login"] }]),
+        (
+            "scenarios create",
+            &[
+                Validator { arguments: &["id"], code: "INPUT_INVALID", description: SCENARIO_TAG, rejects: &["canon scenarios create --id auth.login.1 --title Login", "canon scenarios create --id Auth.login.01 --title Login"] },
+                Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon scenarios create --id auth.login.01 --title \"Log\nin\""] },
+                Validator { arguments: &["flow"], code: "INPUT_INVALID", description: ONE_LINE_FLOW, rejects: &["canon scenarios create --id auth.login.01 --title Login --flow \"F1\nF2\""] },
+            ],
+        ),
         (
             "scenarios retire",
             &[
@@ -400,7 +409,13 @@ pub(crate) static TABLES: Tables = Tables {
                 },
             ],
         ),
-        ("features create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: SURFACE, rejects: &["canon features create --id auth --title Login", "canon features create --id auth.login.01 --title Login"] }]),
+        (
+            "features create",
+            &[
+                Validator { arguments: &["id"], code: "INPUT_INVALID", description: SURFACE, rejects: &["canon features create --id auth --title Login", "canon features create --id auth.login.01 --title Login"] },
+                Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon features create --id auth.login --title \"Log\nin\""] },
+            ],
+        ),
         ("prompts create", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: NAME_AT_VERSION, rejects: &["canon prompts create --id reviewer --manifest prompts.json", "canon prompts create --id a@b@c --manifest prompts.json"] }]),
         ("prompts get", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: NAME_AT_VERSION, rejects: &["canon prompts get reviewer", "canon prompts get reviewer@"] }]),
         ("context-packs get", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: PACK_ID, rejects: &["canon context-packs get sha256:abc", "canon context-packs get sha256:ABCDEF0000000000000000000000000000000000000000000000000000000000"] }]),

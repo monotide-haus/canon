@@ -2784,3 +2784,192 @@ fn brief_contract_63_a_name_in_a_section_required_since_the_review_blocks() {
     .unwrap();
     assert!(blocked(r, "a").contains("prose.code-citation"));
 }
+
+// ── records that do not read ──
+
+/// The first record file of `kind`, with a line added after its document; its path from the repository's root.
+fn unread(r: &Path, kind: &str) -> String {
+    let dir = r.join(format!(".canon/ledger/kind={kind}"));
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    files.sort();
+    let path = files.remove(0);
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes.extend_from_slice(b"one more line\n");
+    std::fs::write(&path, bytes).unwrap();
+    path.strip_prefix(r).unwrap().to_string_lossy().into_owned()
+}
+
+#[test]
+fn a_finding_that_does_not_read_refuses_a_delegated_approval_and_warns_a_person() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let review = review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
+    review_id(&plan_review(r, "b", "rev-1", "1", "approve"));
+    let made = finding(r, "a", &review, "1", "1", "blocker");
+    assert!(made.status.success(), "{}", text(&made));
+    refused_with(r, &["a"], "orchestrator", "lead", "OPEN_BLOCKER");
+    let file = unread(r, "finding");
+
+    let before = state(r);
+    let out = approve_delegated(r, &["a"], "orchestrator", "lead");
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert_eq!(code(&out), "RECORD_CORRUPT", "{}", text(&out));
+    assert!(text(&out).contains(&file), "{}", text(&out));
+    assert_eq!(state(r), before, "a refused call writes nothing");
+
+    // another change does not stand on that record
+    let other = approve_delegated(r, &["b"], "orchestrator", "lead");
+    assert!(other.status.success(), "{}", text(&other));
+
+    let person = ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+            "--json",
+        ],
+    );
+    assert!(text(&person).contains(&file), "{}", text(&person));
+    assert!(approved_line(r, "a").starts_with("Approved: Ana"));
+}
+
+#[test]
+fn a_review_that_does_not_read_refuses_a_delegated_approval() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
+    let file = unread(r, "review");
+    let out = approve_delegated(r, &["a"], "orchestrator", "lead");
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert_eq!(code(&out), "RECORD_CORRUPT", "{}", text(&out));
+    assert!(text(&out).contains(&file), "{}", text(&out));
+}
+
+#[test]
+fn a_record_named_for_another_change_refuses_a_delegated_approval() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let review = review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
+    let made = finding(r, "a", &review, "1", "1", "blocker");
+    assert!(made.status.success(), "{}", text(&made));
+    let findings = r.join(".canon/ledger/kind=finding");
+    let record = std::fs::read_dir(&findings)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
+    let name = record.file_name().into_string().unwrap();
+    let renamed = findings.join(name.replacen("a_", "b_", 1));
+    std::fs::rename(record.path(), &renamed).unwrap();
+    let out = approve_delegated(r, &["a"], "orchestrator", "lead");
+    assert_eq!(code(&out), "RECORD_CORRUPT", "{}", text(&out));
+}
+
+#[test]
+fn the_gate_names_a_subject_or_change_record_that_does_not_read() {
+    for kind in ["subject", "change"] {
+        let dir = repo_with(None);
+        let r = dir.path();
+        let file = unread(r, kind);
+        let out = run(r, &["gate", "check", "--json"]);
+        assert_eq!(out.status.code(), Some(1), "{kind}: {}", text(&out));
+        let named = file.trim_start_matches(".canon/ledger/");
+        assert!(text(&out).contains(named), "{kind}: {}", text(&out));
+    }
+}
+
+#[test]
+fn the_gate_advises_on_a_broken_record_that_no_verdict_rests_on() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    let before = run(r, &["gate", "check", "--json"]);
+    for kind in ["task", "run", "handoff", "trajectory"] {
+        let records = r.join(format!(".canon/ledger/kind={kind}"));
+        std::fs::create_dir_all(&records).unwrap();
+        std::fs::write(records.join("broken_0000000000000000.json"), "{").unwrap();
+    }
+    let after = run(r, &["gate", "check", "--json"]);
+    assert_eq!(
+        after.status.code(),
+        before.status.code(),
+        "{}",
+        text(&after)
+    );
+    let said = text(&after);
+    assert!(said.contains("record-unreadable"), "{said}");
+    for kind in ["task", "run", "handoff", "trajectory"] {
+        assert!(
+            said.contains(&format!("kind={kind}/broken_0000000000000000.json")),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn scenarios_and_features_write_feature_files_of_a_spec_root_and_one_line_titles() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    std::fs::write(
+        r.join("canon.yaml"),
+        "specs:\n  roots:\n    - id: app\n      root: .\n",
+    )
+    .unwrap();
+    let changes = r.join(".canon/ledger/kind=change");
+    let record = std::fs::read_dir(changes).unwrap().next().unwrap().unwrap();
+    let record = record.path();
+    let record = record.strip_prefix(r).unwrap().to_str().unwrap();
+    let kept = || {
+        (
+            tree(&r.join(".canon")),
+            std::fs::read(r.join("canon.yaml")).unwrap(),
+            std::fs::read(r.join(".git/config")).unwrap(),
+            r.join("b.feature").exists() || r.join("kind=feature").exists(),
+        )
+    };
+    let before = kept();
+    let create = |title: &str, feature: Option<&str>| {
+        let mut args = vec![
+            "scenarios",
+            "create",
+            "--id",
+            "a.b.01",
+            "--title",
+            title,
+            "--json",
+        ];
+        args.extend(feature.iter().flat_map(|path| ["--feature", *path]));
+        run(r, &args)
+    };
+    for path in [
+        record,
+        "canon.yaml",
+        ".git/config",
+        ".git/kind=feature/area=a/b.feature",
+        "b.feature",
+        "kind=feature/../b.feature",
+    ] {
+        let out = create("t", Some(path));
+        assert_eq!(code(&out), "FEATURE_PATH_INVALID", "{path}: {}", text(&out));
+    }
+    let out = create("t\nScenario: u", None);
+    assert_eq!(code(&out), "INPUT_INVALID", "{}", text(&out));
+    let out = run(
+        r,
+        &[
+            "features", "create", "--id", "a.b", "--title", "t\r\nu", "--json",
+        ],
+    );
+    assert_eq!(code(&out), "INPUT_INVALID", "{}", text(&out));
+    assert_eq!(kept(), before, "a refused call writes nothing");
+
+    let out = create("t", Some("kind=feature/area=a/b.feature"));
+    assert!(out.status.success(), "{}", text(&out));
+}

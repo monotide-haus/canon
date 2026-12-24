@@ -254,9 +254,14 @@ impl Scope {
         }
     }
 
-    /// Whether `violation` is one of the changes judged here or of the rules every change is judged by.
+    /// Whether `violation` is one of the changes judged here or of the rules every change is judged by. A review or finding
+    /// file not named as its content computes says nothing of its change by its name, so every pull request judges it.
     pub fn judges(&self, violation: &Violation) -> bool {
-        self.holds(&violation.subject)
+        let misnamed = violation.detail.contains("layout: ")
+            && ["kind=review/", "kind=finding/"]
+                .iter()
+                .any(|kind| violation.subject.contains(kind));
+        misnamed || self.holds(&violation.subject)
     }
 
     pub fn holds_change(&self, change: &ChangeId) -> bool {
@@ -409,5 +414,25 @@ mod tests {
     #[test]
     fn a_record_of_both_a_linked_and_another_change_is_judged() {
         assert!(scope().holds("kind=finding/theirs_ours_0a1b2c3d.json"));
+    }
+
+    #[test]
+    fn a_review_or_finding_not_named_as_its_content_computes_is_judged() {
+        let violation = |subject: &str, detail: &str| {
+            Violation::new(canon_gate::FailureClass::MalformedEvidence, subject, detail)
+        };
+        for subject in [
+            "kind=finding/theirs_1_1_0a1b2c3d.json",
+            ".canon/archive/kind=review/canon_change_theirs_0a1b2c3d.json",
+        ] {
+            assert!(
+                scope().judges(&violation(subject, "layout: not where its content puts it")),
+                "{subject}"
+            );
+            assert!(
+                !scope().judges(&violation(subject, "expected value")),
+                "{subject}"
+            );
+        }
     }
 }

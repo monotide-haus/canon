@@ -4,6 +4,8 @@ Moving a repository in copies its settings and records to the server. From then 
 
 The commands below run where the server runs. On Kubernetes put `kubectl -n canon exec deploy/canon-server --` in front, with compose `docker compose exec canon-server`.
 
+Put only repositories that trust each other on one server.
+
 ## 1. Import the records
 
 Merge or finish open work on `.canon/` first: the import takes one commit, by default the tip of the default branch.

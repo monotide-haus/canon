@@ -117,12 +117,14 @@ pub fn path_of(id: &str) -> String {
     id.replace('~', "/").replace(':', "=")
 }
 
-/// Whether `path` is a plain relative path that stays in `repo`: no `.`, `..` or empty segment, and no symlink on the way.
+/// Whether `path` is a plain relative path that stays in `repo`: no `.`, `..`, `.git` or empty segment, and no symlink on the
+/// way.
 pub(crate) fn contained(repo: &Path, path: &str) -> bool {
-    if path
-        .split('/')
-        .any(|segment| matches!(segment, "" | "." | "..") || segment.contains('\\'))
-    {
+    if path.split('/').any(|segment| {
+        matches!(segment, "" | "." | "..")
+            || segment.eq_ignore_ascii_case(".git")
+            || segment.contains('\\')
+    }) {
         return false;
     }
     let mut at = repo.to_path_buf();
@@ -453,6 +455,9 @@ fn problems(
                 found.extend(crate::context::canon_yaml_problems(&text).map(|(_, said)| said));
                 if let Err(e) = serde_yaml::from_str::<serde_yaml::Value>(&text) {
                     found.insert(format!("canon.yaml is not YAML: {e}"));
+                }
+                if crate::served::served() {
+                    found.extend(crate::served::settings_leading_out(repo, &text));
                 }
             }
             if let Err(e) = crate::stores::read_storage(&file) {

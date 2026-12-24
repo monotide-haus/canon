@@ -1,0 +1,164 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="bun test" tests="101" assertions="1151" failures="0" skipped="0" time="132.047561033">
+  <testsuite name="test/unavailable-banner.test.ts" file="test/unavailable-banner.test.ts" tests="1" assertions="7" failures="0" skipped="0" time="0.616156136" timestamp="2026-12-24T04:55:53.590Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="report.dashboard.04 report.dashboard.22 the unavailable-snapshot page shows the reason and the fix and loads no panel" classname="" time="0.013224" file="test/unavailable-banner.test.ts" line="16" assertions="7" />
+  </testsuite>
+  <testsuite name="test/envelope-tolerance.test.ts" file="test/envelope-tolerance.test.ts" tests="4" assertions="15" failures="0" skipped="0" time="0.287384054" timestamp="2026-12-24T04:55:54.206Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="a failure with members it does not know is read: code, message, hint and each refused brief" classname="" time="0.026865" file="test/envelope-tolerance.test.ts" line="50" assertions="6" />
+    <testcase name="a failure with no hint and a reason it does not know still reads" classname="" time="0.000093" file="test/envelope-tolerance.test.ts" line="61" assertions="4" />
+    <testcase name="an approval whose outcome is a string this page does not know is left out, the others count" classname="" time="0.000125" file="test/envelope-tolerance.test.ts" line="70" assertions="1" />
+    <testcase name="a brief with a finding severity and a section role it does not know renders every item" classname="" time="0.039085" file="test/envelope-tolerance.test.ts" line="138" assertions="4" />
+  </testsuite>
+  <testsuite name="test/design.test.ts" file="test/design.test.ts" tests="5" assertions="10" failures="0" skipped="0" time="1.151287441" timestamp="2026-12-24T04:55:54.494Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="report.dashboard.24 the dashboard's sources have no colour of their own" classname="" time="0.23425" file="test/design.test.ts" line="56" assertions="2" />
+    <testcase name="report.dashboard.24 a new colour literal fails the check with its file, line and rule" classname="" time="0.225874" file="test/design.test.ts" line="66" assertions="2" />
+    <testcase name="report.dashboard.24 a dash only warns" classname="" time="0.223952" file="test/design.test.ts" line="77" assertions="2" />
+    <testcase name="report.dashboard.17 the stylesheet's list of rhei-ui files is current" classname="" time="0.456658" file="test/design.test.ts" line="88" assertions="1" />
+    <testcase name="report.dashboard.18 the build output holds no font file, and a planted one fails the check" classname="" time="0.004556" file="test/design.test.ts" line="96" assertions="3" />
+  </testsuite>
+  <testsuite name="test/smoke.test.ts" file="test/smoke.test.ts" tests="12" assertions="189" failures="0" skipped="0" time="69.27715053" timestamp="2026-12-24T04:55:55.645Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="report.dashboard.17 six panels show rows and notes from the snapshot, light and dark" classname="" time="6.166907" file="test/smoke.test.ts" line="250" assertions="53" />
+    <testcase name="report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put" classname="" time="1.938483" file="test/smoke.test.ts" line="344" assertions="3" />
+    <testcase name="report.dashboard.17 on a phone each row's values fold under its name, with no sideways scroll" classname="" time="5.511579" file="test/smoke.test.ts" line="379" assertions="7" />
+    <testcase name="report.dashboard.29 on a phone what the columns count opens by tap and by keyboard" classname="" time="6.029453" file="test/smoke.test.ts" line="451" assertions="21" />
+    <testcase name="report.dashboard.26 report.dashboard.27 a table of more than 200 rows is read a page at a time and finds a row in any page" classname="" time="9.365343" file="test/smoke.test.ts" line="541" assertions="58" />
+    <testcase name="report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight" classname="" time="12.223741" file="test/smoke.test.ts" line="678" assertions="1" />
+    <testcase name="report.dashboard.17 a panel with no row keeps its column heads and says so" classname="" time="1.876535" file="test/smoke.test.ts" line="743" assertions="1" />
+    <testcase name="report.dashboard.18 in a Korean browser the words are English and no request leaves the app" classname="" time="1.862381" file="test/smoke.test.ts" line="768" assertions="9" />
+    <testcase name="report.dashboard.19 Panels, Briefs, Panels ends on the live snapshot and Briefs loads no database engine" classname="" time="5.472509" file="test/smoke.test.ts" line="811" assertions="12" />
+    <testcase name="report.dashboard.22 report.dashboard.04 no snapshot shows the reason and the fix and no panel" classname="" time="1.068874" file="test/smoke.test.ts" line="847" assertions="6" />
+    <testcase name="report.dashboard.23 a load error shows in the banner and no panel is drawn" classname="" time="4.623147" file="test/smoke.test.ts" line="867" assertions="14" />
+    <testcase name="report.dashboard.25 from Briefs, Panels without a snapshot shows why and never asks for demo data" classname="" time="3.188887" file="test/smoke.test.ts" line="902" assertions="4" />
+  </testsuite>
+  <testsuite name="test/briefs-page.test.ts" file="test/briefs-page.test.ts" tests="5" assertions="76" failures="0" skipped="0" time="3.70152559" timestamp="2026-12-24T04:57:04.923Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="report.dashboard.20: two briefs are approved with one name and one answer, and leave the list" classname="" time="1.012961" file="test/briefs-page.test.ts" line="138" assertions="22" />
+    <testcase name="report.dashboard.28: the list at the top says which briefs can be approved, leads to each, and follows the page" classname="" time="0.702555" file="test/briefs-page.test.ts" line="272" assertions="13" />
+    <testcase name="report.dashboard.20: of three waiting briefs the two approvable ones are approved, and the total counts the third" classname="" time="0.672912" file="test/briefs-page.test.ts" line="380" assertions="7" />
+    <testcase name="report.dashboard.21: markup in a brief is text, Approve waits, and a refusal names the brief and changes nothing" classname="" time="0.852546" file="test/briefs-page.test.ts" line="459" assertions="31" />
+    <testcase name="the page says why when the briefs cannot be loaded" classname="" time="0.228429" file="test/briefs-page.test.ts" line="587" assertions="3" />
+  </testsuite>
+  <testsuite name="test/motion.test.ts" file="test/motion.test.ts" tests="10" assertions="112" failures="0" skipped="0" time="39.86371435" timestamp="2026-12-24T04:57:08.624Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="report.dashboard.30 the panels fade in where the loading picture stood, under a banner that is never absent" classname="" time="2.434211" file="test/motion.test.ts" line="164" assertions="27" />
+    <testcase name="report.dashboard.31 with a snapshot that cannot be read the loading picture leaves and no panel is drawn" classname="" time="0.980275" file="test/motion.test.ts" line="187" assertions="5" />
+    <testcase name="report.dashboard.32 a page turn and a search cross the rows of a long table in one place" classname="" time="4.825678" file="test/motion.test.ts" line="211" assertions="9" />
+    <testcase name="report.dashboard.33 a search without a match crosses to the table's sentence, and clearing it crosses back" classname="" time="4.360498" file="test/motion.test.ts" line="243" assertions="5" />
+    <testcase name="report.dashboard.34 approved briefs leave where they stood, the rest glides, and the focus stays on the notice" classname="" time="2.898227" file="test/motion.test.ts" line="289" assertions="26" />
+    <testcase name="report.dashboard.35 a refusal opens its message, and on the next try it leaves with its own words" classname="" time="2.617096" file="test/motion.test.ts" line="349" assertions="10" />
+    <testcase name="report.dashboard.36 between Panels and Briefs no frame is empty and the header stands still" classname="" time="5.648941" file="test/motion.test.ts" line="418" assertions="15" />
+    <testcase name="report.dashboard.39 a press made while two pages cross reaches its control, with the key held" classname="" time="7.467074" file="test/motion.test.ts" line="459" assertions="4" />
+    <testcase name="report.dashboard.37 in a browser without transitions between pages both links work as before" classname="" time="3.131788" file="test/motion.test.ts" line="490" assertions="3" />
+    <testcase name="report.dashboard.38 with reduced motion nothing on the dashboard glides and everything still fades" classname="" time="5.154966" file="test/motion.test.ts" line="511" assertions="8" />
+  </testsuite>
+  <testsuite name="test/fixture-schema.test.ts" file="test/fixture-schema.test.ts" tests="8" assertions="8" failures="0" skipped="0" time="0.221385326" timestamp="2026-12-24T04:57:48.488Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="fixtures/snapshot/mart_trust_matrix.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.028602" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+    <testcase name="fixtures/snapshot/mart_role_memory.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.02713" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+    <testcase name="fixtures/snapshot/mart_flywheel_funnel.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.028102" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+    <testcase name="fixtures/snapshot/mart_review_burndown.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.027271" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+    <testcase name="fixtures/snapshot/mart_scope_status.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.027167" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+    <testcase name="fixtures/snapshot/mart_subjects.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.027273" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+    <testcase name="fixtures/snapshot/mart_review_rounds.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.027356" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+    <testcase name="fixtures/snapshot/mart_review_totals.parquet's schema matches the S9 shared snapshot contract" classname="" time="0.027083" file="test/fixture-schema.test.ts" line="22" assertions="1" />
+  </testsuite>
+  <testsuite name="test/briefs-render.test.ts" file="test/briefs-render.test.ts" tests="31" assertions="583" failures="0" skipped="0" time="0.320698005" timestamp="2026-12-24T04:57:48.710Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="brief text is shown as text: markup in any field never becomes an element" classname="" time="0.018249" file="test/briefs-render.test.ts" line="146" assertions="203" />
+    <testcase name="the server's notices and panels are shown as text" classname="" time="0.012738" file="test/briefs-render.test.ts" line="187" assertions="66" />
+    <testcase name="the page code never assigns HTML" classname="" time="0.000473" file="test/briefs-render.test.ts" line="217" assertions="9" />
+    <testcase name="a brief shows its change id, subjects, and each section with its heading" classname="" time="0.016287" file="test/briefs-render.test.ts" line="226" assertions="5" />
+    <testcase name="flow steps keep their ids in an ordered list" classname="" time="0.011531" file="test/briefs-render.test.ts" line="240" assertions="3" />
+    <testcase name="a section with a Korean heading is shown under that heading" classname="" time="0.008297" file="test/briefs-render.test.ts" line="248" assertions="1" />
+    <testcase name="blockers are red and listed first, advisories muted" classname="" time="0.012265" file="test/briefs-render.test.ts" line="264" assertions="4" />
+    <testcase name="a coverage blocker does not stop approval and is not drawn red" classname="" time="0.007875" file="test/briefs-render.test.ts" line="272" assertions="3" />
+    <testcase name="report.dashboard.13: a brief with blockers cannot be selected, an approvable one can" classname="" time="0.026638" file="test/briefs-render.test.ts" line="293" assertions="4" />
+    <testcase name="report.dashboard.13: the page has one name, one answer and one button, and shows how many are selected" classname="" time="0.060737" file="test/briefs-render.test.ts" line="308" assertions="8" />
+    <testcase name="report.dashboard.13: Approve waits for a selection, the name and the answer, and for a request in flight" classname="" time="0.000117" file="test/briefs-render.test.ts" line="326" assertions="8" />
+    <testcase name="report.dashboard.13: the request carries the name and answer once and each selected brief's change id and sha256" classname="" time="0.000132" file="test/briefs-render.test.ts" line="338" assertions="1" />
+    <testcase name="report.dashboard.14: a refused multi-brief approval names each refused brief and says to read it again" classname="" time="0.003925" file="test/briefs-render.test.ts" line="359" assertions="5" />
+    <testcase name="report.dashboard.14: one refused brief has no details, and is still named" classname="" time="0.000199" file="test/briefs-render.test.ts" line="388" assertions="5" />
+    <testcase name="report.dashboard.14: a refusal that is not about a brief marks none and offers no reload" classname="" time="0.002982" file="test/briefs-render.test.ts" line="426" assertions="6" />
+    <testcase name="report.dashboard.14: refusal text from the server is shown as text, never markup" classname="" time="0.002571" file="test/briefs-render.test.ts" line="443" assertions="38" />
+    <testcase name="atip/1: an error without a hint member has no hint, and a null hint or one with no text is tolerated" classname="" time="0.005776" file="test/briefs-render.test.ts" line="454" assertions="8" />
+    <testcase name="atip/1: no dashboard source reads an old canon JSON key" classname="" time="0.000641" file="test/briefs-render.test.ts" line="473" assertions="14" />
+    <testcase name="the selection boxes are empty on load and the fields hold no value, autofill off" classname="" time="0.017871" file="test/briefs-render.test.ts" line="488" assertions="3" />
+    <testcase name="no briefs shows the empty message" classname="" time="0.002211" file="test/briefs-render.test.ts" line="499" assertions="3" />
+    <testcase name="a brief with no sections (pre-0.19) shows its text" classname="" time="0.013294" file="test/briefs-render.test.ts" line="506" assertions="3" />
+    <testcase name="markdown subset: paragraphs join, lists group, sub-headings, key-sentence marks drop" classname="" time="0.007292" file="test/briefs-render.test.ts" line="514" assertions="5" />
+    <testcase name="report.dashboard.11: advisories are grouped by rule, with the count, line and matched text" classname="" time="0.006064" file="test/briefs-render.test.ts" line="564" assertions="5" />
+    <testcase name="report.dashboard.11: the badge sits next to the blocker count and is absent with none" classname="" time="0.010642" file="test/briefs-render.test.ts" line="586" assertions="2" />
+    <testcase name="report.dashboard.11: advisory text is a text node, never markup" classname="" time="0.005147" file="test/briefs-render.test.ts" line="594" assertions="150" />
+    <testcase name="report.dashboard.12: the page total counts advisories across briefs and says when there are none" classname="" time="0.020806" file="test/briefs-render.test.ts" line="605" assertions="4" />
+    <testcase name="each brief card names the language it was judged in and where that came from" classname="" time="0.013096" file="test/briefs-render.test.ts" line="620" assertions="2" />
+    <testcase name="subject.lifecycle.52: the page lists the approvals an agent recorded for the human, and says so on an edited brief" classname="" time="0.008419" file="test/briefs-render.test.ts" line="630" assertions="6" />
+    <testcase name="subject.lifecycle.52: the relayed panel stays on the page when the last waiting brief is approved" classname="" time="0.016389" file="test/briefs-render.test.ts" line="655" assertions="3" />
+    <testcase name="approval delegation: the page lists delegated approvals in a panel of their own, apart from the relayed ones" classname="" time="0.003403" file="test/briefs-render.test.ts" line="673" assertions="5" />
+    <testcase name="a table of a brief is read as rows and cells, not as one run of text" classname="" time="0.000344" file="test/briefs-render.test.ts" line="708" assertions="1" />
+  </testsuite>
+  <testsuite name="test/web-page.test.ts" file="test/web-page.test.ts" tests="17" assertions="52" failures="0" skipped="0" time="16.34829223" timestamp="2026-12-24T04:57:49.030Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="server.web.07 a person who may not approve sees no button to approve" classname="" time="0.260575" file="test/web-page.test.ts" line="191" assertions="2" />
+    <testcase name="server.web.03 the click sends the digest the page showed, and the page then says who approved" classname="" time="0.363799" file="test/web-page.test.ts" line="204" assertions="5" />
+    <testcase name="server.web.03 an approval beside a changed policy says the gate stays closed" classname="" time="0.314551" file="test/web-page.test.ts" line="254" assertions="0" />
+    <testcase name="server.web.03 an approval that is recorded stays approved when the page cannot be read again" classname="" time="0.518126" file="test/web-page.test.ts" line="272" assertions="2" />
+    <testcase name="server.web.03 the approval box does not move in any frame while the approval is shown, on a phone and a wide window" classname="" time="2.377416" file="test/web-page.test.ts" line="288" assertions="4" />
+    <testcase name="server.web.03 a click that gets no answer does not say that nothing was approved" classname="" time="0.325171" file="test/web-page.test.ts" line="320" assertions="2" />
+    <testcase name="server.web.04 a press the server does not take says why under Details, and does not blame a wrong address on the person" classname="" time="0.772098" file="test/web-page.test.ts" line="330" assertions="6" />
+    <testcase name="a brief that cannot be read is offered a reload where it stands" classname="" time="0.24146" file="test/web-page.test.ts" line="361" assertions="1" />
+    <testcase name="server.web.08 a brief changed since the page opened is not approved, and its new version marks what differs" classname="" time="1.341124" file="test/web-page.test.ts" line="371" assertions="5" />
+    <testcase name="what arrives, answers and leaves on a page does so over several frames, with reduced motion too" classname="" time="5.16968" file="test/web-page.test.ts" line="409" assertions="8" />
+    <testcase name="the first Tab offers a way past the header to the page" classname="" time="0.243154" file="test/web-page.test.ts" line="440" assertions="2" />
+    <testcase name="server.web.09 an expired sign-on loads the page again, as a 401 or as a redirect to the sign-on" classname="" time="0.627522" file="test/web-page.test.ts" line="449" assertions="2" />
+    <testcase name="server.web.09 a click with an expired sign-on says nothing was approved and offers to sign in" classname="" time="1.67667" file="test/web-page.test.ts" line="461" assertions="4" />
+    <testcase name="server.web.06 on a phone the brief reads whole, what it says before its first step too, with no sideways scroll" classname="" time="0.635061" file="test/web-page.test.ts" line="489" assertions="4" />
+    <testcase name="server.web.06 the list counts what waits and goes page by page, what waits first" classname="" time="0.787903" file="test/web-page.test.ts" line="514" assertions="4" />
+    <testcase name="server.web.06 a repository with no brief says what will be there" classname="" time="0.222538" file="test/web-page.test.ts" line="555" assertions="0" />
+    <testcase name="a page the server refuses says so, offers a reload and does not stay loading" classname="" time="0.215976" file="test/web-page.test.ts" line="562" assertions="1" />
+  </testsuite>
+  <testsuite name="test/fixture-invariants.test.ts" file="test/fixture-invariants.test.ts" tests="8" assertions="99" failures="0" skipped="0" time="0.256379173" timestamp="2026-12-24T04:58:05.379Z">
+    <properties>
+      <property name="ci" value="https://github.com/monotide-haus/canon/actions/runs/51513084265" />
+      <property name="commit" value="1da4373e0d7bb096de79827d14a8174b448e5d3f" />
+    </properties>
+    <testcase name="mart_flywheel_funnel fixture rows satisfy the funnel invariants the panel asserts" classname="" time="0.027974" file="test/fixture-invariants.test.ts" line="42" assertions="19" />
+    <testcase name="mart_flywheel_funnel fixture exercises all three shapes of the applied split" classname="" time="0.02718" file="test/fixture-invariants.test.ts" line="65" assertions="1" />
+    <testcase name="mart_role_memory fixture rows make hit_rate exactly the not-demoted share" classname="" time="0.027485" file="test/fixture-invariants.test.ts" line="90" assertions="9" />
+    <testcase name="mart_review_burndown fixture rows are a running opened - resolved event count" classname="" time="0.027498" file="test/fixture-invariants.test.ts" line="123" assertions="7" />
+    <testcase name="mart_review_rounds fixture rows satisfy the arithmetic the panel asserts" classname="" time="0.027813" file="test/fixture-invariants.test.ts" line="163" assertions="17" />
+    <testcase name="mart_review_rounds fixture exercises all three shapes of introduced_by" classname="" time="0.029841" file="test/fixture-invariants.test.ts" line="200" assertions="4" />
+    <testcase name="mart_review_totals fixture rows are exactly the per-change sum of the mart_review_rounds rows" classname="" time="0.043337" file="test/fixture-invariants.test.ts" line="263" assertions="37" />
+    <testcase name="mart_review_totals fixture shows both shapes of highest_round, and a total no single round already equals" classname="" time="0.04381" file="test/fixture-invariants.test.ts" line="314" assertions="5" />
+  </testsuite>
+</testsuites>

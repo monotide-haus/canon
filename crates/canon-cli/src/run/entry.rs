@@ -1,7 +1,7 @@
 //! What `main` needs around the parse: SIGPIPE, usage errors, the
 //! missing-config refusal.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -703,7 +703,33 @@ pub fn refuse_without_config(
         leaf = sub;
     }
     let command = names.join(" ");
-    if !crate::context::needs_config(&command) || !leaf_takes_repo(command_tree, &names) {
+    if !leaf_takes_repo(command_tree, &names) {
+        return None;
+    }
+    let json = leaf
+        .try_get_one::<bool>("json")
+        .ok()
+        .flatten()
+        .copied()
+        .unwrap_or(false);
+    // On a server a setting that leads out of the repository is refused whatever the command, save what repairs it.
+    let repairs = command == "texts get"
+        || command == "texts put"
+            && leaf
+                .try_get_one::<String>("id")
+                .ok()
+                .flatten()
+                .is_some_and(|id| id == "canon.yaml");
+    if !repairs {
+        let root = leaf.try_get_one::<PathBuf>("repo").ok().flatten();
+        let root = root.map_or(Path::new("."), PathBuf::as_path);
+        if let Err(error) = crate::context::validate_places(root) {
+            return Some(ExitCode::from(
+                error.emit(&format!("canon {command}"), json),
+            ));
+        }
+    }
+    if !crate::context::needs_config(&command) {
         return None;
     }
     let repo = leaf.get_one::<PathBuf>("repo");
@@ -713,12 +739,6 @@ pub fn refuse_without_config(
     {
         return None;
     }
-    let json = leaf
-        .try_get_one::<bool>("json")
-        .ok()
-        .flatten()
-        .copied()
-        .unwrap_or(false);
     // The found canon.yaml is validated against its schema (0.57); `init-check` reports the same problems as its `schema` section instead.
     let error = match crate::context::require_config(repo.map(PathBuf::as_path)) {
         Ok(root) if command != "init-check" => crate::context::validate_config(&root).err()?,

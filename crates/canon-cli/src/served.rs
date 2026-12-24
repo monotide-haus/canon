@@ -3,7 +3,7 @@
 //! folder every function here gives back what the message said before.
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use canon_gate::staleness::Unresolvable;
 use canon_model::paths;
@@ -20,6 +20,51 @@ pub(crate) fn served() -> bool {
 /// Whether this call is a signed-on person's click on the server's web page: a server runs it and no token signed in.
 pub(crate) fn by_click() -> bool {
     served() && std::env::var_os("CANON_TOKEN_NAME").is_none()
+}
+
+/// Whether `value`, a path relative to the folder `repo`, is refused as a place of a served run: outside the folder or in
+/// git's own, links followed as far as it exists. A link that leads to nothing is refused too.
+pub(crate) fn leads_out(repo: &Path, value: impl AsRef<Path>) -> bool {
+    let Ok(repo) = repo.canonicalize() else {
+        return true;
+    };
+    let mut at = repo.clone();
+    for part in value.as_ref().components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                at.pop();
+            }
+            Component::RootDir | Component::Prefix(_) => at = PathBuf::from(part.as_os_str()),
+            Component::Normal(name) => {
+                at.push(name);
+                if at.symlink_metadata().is_ok_and(|meta| meta.is_symlink()) {
+                    // a link that leads nowhere is refused
+                    let Ok(followed) = at.canonicalize() else {
+                        return true;
+                    };
+                    at = followed;
+                }
+            }
+        }
+    }
+    at.strip_prefix(&repo).map_or(true, paths::names_git_folder)
+}
+
+/// The settings of `canon.yaml`, the file's `text`, that name a place outside the repository's folder `repo` or in git's
+/// own, each said with its value. A file that does not parse is said too: its settings cannot be judged.
+pub(crate) fn settings_leading_out(repo: &Path, text: &str) -> Vec<String> {
+    let settings: serde_yaml::Value = match serde_yaml::from_str(text) {
+        Ok(settings) => settings,
+        Err(problem) => return vec![format!("canon.yaml is not YAML: {problem}")],
+    };
+    paths::named_places(&settings)
+        .into_iter()
+        .filter(|(_, value)| leads_out(repo, value))
+        .map(|(setting, value)| {
+            format!("canon.yaml `{setting}: {value}` is not a place inside the repository")
+        })
+        .collect()
 }
 
 /// Whether the server filled in the commit of this call: it names none (`rev` is as canon defaults it), and a server

@@ -679,6 +679,29 @@ pub fn validate_config(root: &Path) -> Result<(), CliError> {
     }
 }
 
+/// A served run's refusal, `CONFIG_INVALID`, of a setting that names a place outside the repository's folder or in git's own,
+/// whatever the command: no reader or writer of a setting has to ask again. Nothing in local mode.
+pub(crate) fn validate_places(root: &Path) -> Result<(), CliError> {
+    if !crate::served::served() {
+        return Ok(());
+    }
+    let Ok(text) = std::fs::read_to_string(root.join("canon.yaml")) else {
+        return Ok(());
+    };
+    match crate::served::settings_leading_out(root, &text)
+        .into_iter()
+        .next()
+    {
+        Some(message) => Err(crate::cli_error::refused("CONFIG_INVALID", message)
+            .reason("CANON_YAML")
+            .hint(atip::Hint::text(format!(
+                "fix the setting in {}, then run the command again",
+                crate::served::place("canon.yaml", "canon.yaml")
+            )))),
+        None => Ok(()),
+    }
+}
+
 /// The `canon.yaml` of `repo`, resolved through [`resolve_repo_root`].
 pub fn resolve_canon_yaml(repo: &Path) -> PathBuf {
     resolve_repo_root(repo).join("canon.yaml")

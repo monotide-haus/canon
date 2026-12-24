@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "approval_carried": [
+    {
+      "code": "BRIEF_APPROVAL_STALE",
+      "reason": "Step detail",
+      "subject": "canon-0-63-server"
+    }
+  ],
+  "at": "2026-12-24T05:30:14.423843842Z",
+  "attachments": [
+    {
+      "case": "server.web.07 a person who may not approve sees no button to approve",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/evidence/pages.xml",
+      "sha256": "fda3d5e3e736d04295ca778330cbbfde2b149699a6ef14b02b7a689d65c13129"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "31cc2c04e1655ba74ef26246fb216538df92f575",
+  "digest": "sha256:21303b3ebdf720d10762dcf5682b5d3e52ad0c4a75f223265444b919f191ae9f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "the tests of canon 0.63.0 at 280f9e9be: pages"
+  },
+  "evidence_sha": "280f9e9be5dd85308e34ee3c2fefe6ff115aebaa",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 34,
+  "scenario_id": "server.web.07",
+  "schema": 3,
+  "staging_id": "5220c692",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

@@ -20556,6 +20556,13 @@
             ],
             "code": "INPUT_INVALID",
             "description": "the id is `<area>.<surface>`: two `[a-z0-9-]+` words and exactly one `.`."
+          },
+          {
+            "arguments": [
+              "title"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the title is one line: it holds no line break."
           }
         ],
         "x-canon": {
@@ -20583,6 +20590,12 @@
             {
               "id": "auth.login.01",
               "title": "Login"
+            }
+          ],
+          [
+            {
+              "id": "auth.login",
+              "title": "Log\nin"
             }
           ]
         ],
@@ -24631,7 +24644,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `record-unreadable`.",
                 "type": "string"
               },
               "message": {
@@ -37517,6 +37530,20 @@
             ],
             "code": "INPUT_INVALID",
             "description": "the id is a scenario tag `<area>.<surface>.<nn>` (two `[a-z0-9-]+` words and two or more digits), with at most one leading `@`."
+          },
+          {
+            "arguments": [
+              "title"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the title is one line: it holds no line break."
+          },
+          {
+            "arguments": [
+              "flow"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the flow step is one line: it holds no line break."
           }
         ],
         "x-canon": {
@@ -37543,6 +37570,19 @@
             },
             {
               "id": "Auth.login.01",
+              "title": "Login"
+            }
+          ],
+          [
+            {
+              "id": "auth.login.01",
+              "title": "Log\nin"
+            }
+          ],
+          [
+            {
+              "flow": "F1\nF2",
+              "id": "auth.login.01",
               "title": "Login"
             }
           ]

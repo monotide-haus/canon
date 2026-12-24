@@ -774,3 +774,18 @@ fn finding_settle_11_a_scoped_entry_gives_the_act_no_authority() {
         );
     }
 }
+
+#[test]
+fn a_finding_that_does_not_read_refuses_a_delegated_settlement() {
+    let (dir, _) = lost();
+    let r = dir.path();
+    set_policy(r, ENTRY);
+    let plan = digest(r, &[]);
+    let record = r.join(".canon/ledger/kind=finding/a_1_9_0000000000000000.json");
+    std::fs::write(record, "{").unwrap();
+    let said = refused(
+        r,
+        &delegated(&plan, "orchestrator", "orch-1", "orch-session"),
+    );
+    assert_eq!(said.0, "RECORD_CORRUPT");
+}

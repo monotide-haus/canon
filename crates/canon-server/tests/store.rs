@@ -1025,6 +1025,29 @@ fn server_store_13_a_second_import_and_an_owner_not_in_the_settings_are_refused(
 }
 
 #[test]
+fn an_import_whose_settings_name_a_place_outside_the_repository_is_refused() {
+    for settings in [
+        "learn:\n  root: ../other\n",
+        "specs:\n  roots:\n    - id: app\n      root: /other\n",
+        "workflows:\n  root: .git/other\n",
+    ] {
+        let fixture = Fixture::with(|work, _| {
+            fs::create_dir_all(work.join(".canon")).unwrap();
+            fs::write(work.join(".canon/kept"), "x").unwrap();
+            fs::write(work.join("canon.yaml"), settings).unwrap();
+        });
+        let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+        let code = Code::new(Arc::clone(&store), local(&fixture, false));
+        let refused = import(&store, &code, &widget(), &plain());
+        assert!(
+            matches!(refused, Err(StoreError::Invalid { .. })),
+            "{settings}: {refused:?}"
+        );
+        assert!(store.repositories().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn server_store_14_a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
     let moved = moved();
     moved.note(2, 1);

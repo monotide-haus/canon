@@ -308,6 +308,13 @@ impl Records for Store {
                     return Ok(false);
                 }
                 there.remove()?;
+                // no commit takes settings that name a place outside the folder, however they came to stand there
+                let settings = folder.join(CANON_YAML);
+                match fs::read_to_string(&settings) {
+                    Ok(text) => drop(record_places(&text)?),
+                    Err(cause) if cause.kind() == io::ErrorKind::NotFound => {}
+                    Err(cause) => return at("read", &settings, Err(cause)),
+                }
                 let note = Note {
                     subject: operation,
                     writer: *writer,
@@ -448,33 +455,29 @@ pub(crate) fn inside(path: &str) -> Option<PathBuf> {
     let plain = clean
         .components()
         .all(|part| matches!(part, Component::Normal(_)));
-    (plain && !clean.as_os_str().is_empty() && !clean.starts_with(".git")).then_some(clean)
+    (plain && !clean.as_os_str().is_empty() && !paths::names_git_folder(&clean)).then_some(clean)
 }
 
 /// Where the settings `canon_yaml` keep records: `canon.yaml`, `.canon`, and each spec root, the workflow folder and the
 /// scale file that is outside `.canon`.
 pub(crate) fn record_places(canon_yaml: &str) -> Result<Vec<String>, StoreError> {
-    let invalid = |problem: String| StoreError::Invalid {
-        what: CANON_YAML.to_string(),
-        problem,
-    };
+    let invalid = |what: String, problem: String| StoreError::Invalid { what, problem };
     let settings: serde_yaml::Value = serde_yaml::from_str(canon_yaml)
-        .map_err(|cause| invalid(format!("is not YAML: {cause}")))?;
-    let roots = settings["specs"]["roots"].as_sequence();
-    let named = roots
-        .into_iter()
-        .flatten()
-        .filter_map(|root| root["root"].as_str())
-        .chain(settings["workflows"]["root"].as_str())
-        .chain(settings["workflows"]["scale"].as_str());
+        .map_err(|cause| invalid(CANON_YAML.to_string(), format!("is not YAML: {cause}")))?;
     let mut places = vec![CANON_YAML.to_string(), paths::CANON_DIR.to_string()];
-    for root in named {
-        let clean = inside(root).ok_or_else(|| {
-            invalid(format!(
-                "names `{root}` as a place of records, which is not inside the repository"
-            ))
-        })?;
-        if !clean.starts_with(paths::CANON_DIR) {
+    for (setting, value) in paths::named_places(&settings) {
+        let Some(clean) = inside(value) else {
+            return Err(invalid(
+                format!("{CANON_YAML} `{setting}`"),
+                format!("names `{value}`, which is not inside the repository"),
+            ));
+        };
+        // canon reads or writes the others too, though no record of the folder's lies there
+        let kept = matches!(
+            setting,
+            "specs.roots[].root" | "workflows.root" | "workflows.scale"
+        );
+        if kept && !clean.starts_with(paths::CANON_DIR) {
             places.push(clean.to_string_lossy().into_owned());
         }
     }
@@ -762,6 +765,20 @@ mod tests {
             record_places(&yaml(".canon/specs")).unwrap(),
             ["canon.yaml", ".canon"]
         );
+        for outside in [
+            "specs: {roots: [{id: a, former_roots: [../specs]}]}\n",
+            "learn: {root: ../learn}\n",
+            "learn: {demotion: {strategies_root: /strategies}}\n",
+            "roadmap: {path: ../roadmap.json}\n",
+            "roadmap: {status_path: a/.GIT/status.json}\n",
+            "plans: {sources: [{dialect: any, root: ../plans}]}\n",
+            "briefs: {require_refs: {modules: {map: ../map.md#modules}}}\n",
+        ] {
+            assert!(
+                matches!(record_places(outside), Err(StoreError::Invalid { .. })),
+                "{outside}"
+            );
+        }
         for outside in ["../specs", "/specs", ".", ".git/x"] {
             assert!(
                 matches!(

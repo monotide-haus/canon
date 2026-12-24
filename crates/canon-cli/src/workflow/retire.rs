@@ -208,6 +208,8 @@ fn delegated(
     changes: &[&ChangeId],
     old: &str,
 ) -> Result<Decision, CliError> {
+    let ids: Vec<&str> = changes.iter().map(|change| change.as_str()).collect();
+    crate::round_cap::whole_history(repo, &ids)?;
     let standing = delegation::Standing::read(repo);
     let grant = delegation::act_grant(&standing, delegate.role, Act::WorkflowRetire)?;
     if !grant.scope.is_empty() {

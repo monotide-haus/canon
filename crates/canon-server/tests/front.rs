@@ -2822,7 +2822,7 @@ fn violations(work: &Path, reviewed: &str) {
     edit(
         "canon.yaml",
         "storage:\n",
-        "roadmap: {path: ../roadmap.json}\nstorage:\n",
+        "roadmap: {status_self_files: [../roadmap.json]}\nstorage:\n",
     );
 }
 

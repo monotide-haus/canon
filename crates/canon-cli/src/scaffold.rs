@@ -255,8 +255,18 @@ fn path_under_root(path: &Path, root: &Path) -> bool {
     canonicalize_best_effort(path).starts_with(canonicalize_best_effort(root))
 }
 
-fn path_under_any_root(path: &Path, roots: &[SpecRoot]) -> bool {
-    roots.iter().any(|r| path_under_root(path, &r.root))
+/// Whether `path` is a `.feature` file of the `kind=feature/` corpus of one of `roots`, links followed, and not in git's own
+/// folder.
+fn in_feature_corpus(path: &Path, roots: &[SpecRoot]) -> bool {
+    let file = canonicalize_best_effort(path);
+    let corpus = FamilyKind::Feature.layout_descriptor().corpus_dir();
+    file.extension().is_some_and(|end| end == "feature")
+        && !file
+            .components()
+            .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
+        && roots
+            .iter()
+            .any(|root| file.starts_with(canonicalize_best_effort(&root.root.join(&corpus))))
 }
 
 /// Canonicalize as much of `path` as already exists on disk, then
@@ -340,6 +350,22 @@ fn resolve_spec_root<'a>(
             configured()
         )),
     }
+}
+
+/// The validator of `scenarios create` and `features create` (`crate::validators`): a value canon writes as one line of a
+/// file holds no line break.
+pub(crate) fn one_line(field: &str, value: &str) -> Result<(), CliError> {
+    if value.contains([
+        '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+    ]) {
+        return Err(crate::cli_error::refused(
+            "INPUT_INVALID",
+            format!("`{field}` is one line and holds a line break"),
+        )
+        .reason("INVALID_VALUE")
+        .field(atip::pointer([field])));
+    }
+    Ok(())
 }
 
 /// One scenario `canon scenarios create` scaffolds: the positional tag and
@@ -487,11 +513,15 @@ impl Planner {
                 } else {
                     self.repo_root.join(feature)
                 };
-                if !path_under_any_root(&resolved, &self.roots) {
-                    return Err(crate::cli_error::refused("FEATURE_PATH_INVALID", format!("`{}` does not resolve under any configured `specs.roots[]` entry ({}); never a silent orphan write outside the validated corpus",
+                if feature
+                    .components()
+                    .any(|part| part == std::path::Component::ParentDir)
+                    || !in_feature_corpus(&resolved, &self.roots)
+                {
+                    return Err(crate::cli_error::refused("FEATURE_PATH_INVALID", format!("`{}` is no `.feature` file of the `kind=feature/` corpus of a configured `specs.roots[]` entry ({}); nothing was written",
                         resolved.display(),
                         self.roots.iter().map(|r| r.root.display().to_string()).collect::<Vec<_>>().join(", ")
-                    )).hint(atip::Hint::text(format!("put the file under a configured `specs.roots[]` entry, or add its root to {}", crate::served::place("canon.yaml", "canon.yaml")))).field("/feature"));
+                    )).hint(atip::Hint::text(format!("name a `<root>/kind=feature/area=<area>/<surface>.feature` file, or add its root to {}", crate::served::place("canon.yaml", "canon.yaml")))).field("/feature"));
                 }
                 resolved
             }
