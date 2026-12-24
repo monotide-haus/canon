@@ -8,8 +8,6 @@ canon can work as a server, and a client needs nothing local (`canon-0-63-server
 
 This is remote mode made new. The remote mode of 0.51 to 0.62, with a records repository on a git host, branches and landing, is removed.
 
-`0.63.0-rc.1` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.63.0-rc.1`, and `0.63.0-rc.1` as the version of the image and the chart. `latest` stays on the stable release.
-
 ### Before you upgrade
 
 - **You do not use remote mode:** nothing changes.
