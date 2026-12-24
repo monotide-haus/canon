@@ -1,0 +1,26 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "machine-digests",
+    "role": "implementer",
+    "session_id": "01a2a367-449b-74dc-82cc-2b14299dfbf1"
+  },
+  "at": "2026-12-24T00:46:26.846375384Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d32f162b07cc8044fb37a61317d86bee485662b7",
+  "digest": "sha256:2e5a1626b5e7787db2c2f1b7b4d3ef7e19d5932eabede4432f0fd53d8c392b66",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked (test.yml run 51471183033 on 423ffcf0f): canon-cli::migrate format_newer_01_a_read_a_write_the_gate_and_migrate_stop_at_it passed; 4676 tests run, 4676 passed"
+  },
+  "evidence_sha": "423ffcf0fb92df414e39e411d94a1f69d1450791",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 14,
+  "scenario_id": "format.cutover.03",
+  "schema": 3,
+  "staging_id": "2483fd37",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

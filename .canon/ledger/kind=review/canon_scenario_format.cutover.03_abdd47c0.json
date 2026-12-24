@@ -1,0 +1,35 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer",
+    "session_id": "01a2a2da-d5de-76f6-98f4-2e6ceb1087af"
+  },
+  "at": "2026-12-24T00:46:58.400346972Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "d32f162b07cc8044fb37a61317d86bee485662b7",
+  "digest": "sha256:9b1649789be0756a7c9342a0dd971e8920433f5f5b122fd0319b70b99efbf4b9",
+  "kind": "review",
+  "pin": "b6ba8a452269ef28b694eea7888512c83284f71f",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "8d73194e7c426d491ae27bc70b89d84699c952e5c54c8064d6a96cc664432dcc",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/specs/kind=feature/area=format/cutover.feature"
+  },
+  "review_id": "01MAJR7XB05R9P3Q8A0XA984B2",
+  "reviewer": "reviewer-0621",
+  "reviewer_harness": "omp",
+  "scenario_id": "format.cutover.03",
+  "schema": 3,
+  "worktree_dirty": false
+}
