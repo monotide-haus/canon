@@ -27,10 +27,10 @@ Feature: format cutover
   @case:failure
   @format.cutover.03
   Scenario: A format newer than canon knows stops every command that reads or writes records
-    Given a repository whose .canon/format names a version above the one canon reads, or holds text that is no version
+    Given a repository whose .canon/format names a version above the one canon reads, or is there and holds no version: other text, nothing, or bytes that are no text
     When canon query, canon subjects create, canon gate check and canon migrate run against it
     Then each refuses with MIGRATION_REQUIRED and the hint to upgrade canon, and no record and no marker is written
-    And canon schema and canon context still answer
+    And canon schema, canon context and canon skills-install still run, and neither canon skills-install nor canon init writes over the marker
 
   # canon: {"schema":1,"at":"2026-12-23T23:31:16Z","actor":{"agent_id":"machine-digests"}}
   @subject:record-format
