@@ -25,7 +25,7 @@ User names: `brief.touches-missing`, `brief.deletion-word`, `brief.contact-word`
 ## User flow
 
 1. F1 The planner runs `canon changes create` → the new brief holds an empty `touches` line → the planner fills it, or `canon briefs check` names it.
-2. F2 The author runs `canon briefs check` → each line of a decision section that holds a listed word is quoted as an advisory → the author answers it in the brief.
+2. F2 The author runs `canon briefs check` → each line of the body that holds a listed word is quoted as an advisory → the author answers it in the brief.
 3. F3 Another session reviews the brief → the review records the answers it read → the reviewer has seen each answered line.
 4. F4 A delegate under such an entry runs `canon briefs approve --delegated` → canon finds every line answered and read → the approval is recorded.
 5. F5 A line has no answer the review read → canon refuses, quotes the lines and says how to answer → nothing is recorded.
@@ -45,9 +45,9 @@ User names: `brief.touches-missing`, `brief.deletion-word`, `brief.contact-word`
 
 **The words**
 
-- The decision sections are Desired outcome, User flow, Step detail, Acceptance, and Questions and assumptions; in a chore, its invariants and checks. Intent, Materials, Out of scope, frontmatter and fenced code are not read.
+- Every line of the body is read: the title, all sections and fenced code. The frontmatter, where the answers stand, and HTML comments are not read.
 - A line is asked about when it holds a word of a kind's list, ignoring letter case. The kinds are `deletion` and `contact`.
-- Built-in words for `deletion`: `delet`, `destroy`, `erase`, `purge`, `revok`, `wipe`, `drop table`, `drop column`, `sign out`, `sign-out`, `end every`, `end all`, `삭제`, `파기`, `폐기`, `지우`, `지운`, `지워`, `지웁`, `없애`, `끝내`, `끊`, `로그아웃`.
+- Built-in words for `deletion`: `delet`, `destroy`, `erase`, `purge`, `revok`, `wipe`, `drop table`, `drop column`, `sign out`, `sign-out`, `signout`, `end every`, `end all`, `삭제`, `파기`, `폐기`, `지우`, `지운`, `지워`, `지웁`, `없애`, `끝내`, `끊`, `로그아웃`.
 - Built-in words for `contact`: `email`, `e-mail`, `notif`, `send a message`, `sends a message`, `연락`, `메일`, `발송`, `알림`.
 - A negated sentence and a word in backticks or quotes are asked about too.
 - `briefs check` reports them under the rules `brief.deletion-word` and `brief.contact-word`. Both are advisories and refuse no draft.
@@ -56,7 +56,7 @@ User names: `brief.touches-missing`, `brief.deletion-word`, `brief.contact-word`
 **The answer**
 
 - `touches` holding the kind answers every line of that kind: the brief declares it. An entry whose `untouched` holds the kind then leaves the brief to a person, as today.
-- Otherwise a `waive` entry answers, with `rule`, `section`, `match` and `reason`. It answers the lines of that section that hold `match`. `match` is required for these two rules, so no entry answers a whole section unseen.
+- Otherwise a `waive` entry answers, with `rule`, `section`, `match` and `reason`. It answers the lines of that section that hold `match`. `match` is required for these two rules, so no entry answers a whole section unseen. A line above the first section stands in `section: brief`.
 - `brief.no-kind` is answered by a `waive` entry of `section: brief` with a `reason`; it is asked only under an entry that has `untouched`.
 
 ```yaml
@@ -100,7 +100,7 @@ waive:
 ## Acceptance
 
 - F1: a new change's brief holds the empty line and `briefs check` reports it; with `touches: []` it does not. Failure: a brief with no key gets an advisory and no blocker, and no canon command writes a value.
-- F2: a line with a listed word in User flow is quoted by `briefs check`; the same word in Out of scope is not. Failure: `briefs check` on a draft with such lines still ends without a blocker for them.
+- F2: a line with a listed word is quoted by `briefs check` in User flow, in Out of scope and in a fenced block; the same word in the frontmatter or a comment is not. Failure: `briefs check` on a draft with such lines still ends without a blocker for them.
 - F2 words: a policy that replaces a list asks about the new words only. Failure: an unapproved change of the list does not pass a delegated approval.
 - F3: a review of a brief with a waiver records it. Failure: a waiver written after the review is not counted, and the delegated approval is refused until a new review.
 - F4: a brief whose every asked line has a read answer is approved by delegation, in a folder and on a server alike. Failure: a review recorded by a canon without the field counts no `waive` answer.
