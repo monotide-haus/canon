@@ -1,0 +1,49 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T03:08:31.002472373Z",
+  "attachments": [
+    {
+      "case": "gate_git_boundary_07_a_name_that_is_not_utf8_gives_no_surface_and_never_a_stale_verdict",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "0f9bfa2b5493bf3aa753dec61e7471b8c72c0ecddd9d46e34d02e08d5763f74e"
+    },
+    {
+      "case": "risk::tests::gate_git_boundary_07_a_commit_that_changed_a_name_that_is_not_utf8_closes_the_risk_check",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "0f9bfa2b5493bf3aa753dec61e7471b8c72c0ecddd9d46e34d02e08d5763f74e"
+    },
+    {
+      "case": "staleness::tests::gate_git_boundary_07_a_name_that_is_not_utf8_leaves_the_surface_query_unanswered_and_the_evidence_not_stale",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "0f9bfa2b5493bf3aa753dec61e7471b8c72c0ecddd9d46e34d02e08d5763f74e"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "a35c6788e5d6b4fce8b97360ac0ea73aef3a45fc",
+  "digest": "sha256:5f513a1be0bc09b54401a0daa42e502e0cf5fb691bfe1a413b3ce30f57637834",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios> on 0cdecca76"
+  },
+  "evidence_sha": "0cdecca767d78f358a1784d2da3dee53e7eccb09",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 445,
+  "scenario_id": "gate.git-boundary.07",
+  "schema": 3,
+  "staging_id": "00d1e6f5",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

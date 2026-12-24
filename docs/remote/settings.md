@@ -33,7 +33,7 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 | the `webhookPath` | GitHub, `POST` only | nothing; the one path that must be public |
 | `/healthz` | probes | nothing; do not route it from outside |
 
-The proxy in front must remove the sign-on headers from requests that come from outside, allow bodies of 25 MiB, and wait two minutes for an answer. It must also provide TLS: the server speaks plain HTTP.
+The proxy in front must remove the sign-on headers from requests that come from outside, allow bodies of 25 MiB, and wait two minutes for an answer. It must also provide TLS: the server speaks plain HTTP. The server keeps at most 256 connections at a time.
 
 ## Subcommands
 

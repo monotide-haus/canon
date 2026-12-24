@@ -8,7 +8,7 @@ The commands `canon remote …` are gone in 0.63. Each stops with an error that 
 
 Follow [Install the server](install.md) with a **new release name**. The chart has the same name, `canon-remote`, and refuses to upgrade a release that runs Forgejo, because the upgrade would remove the old host.
 
-If the new server takes over the old one's address, give the old one another host name now. A client before 0.63 that still asks the address is refused.
+Give the new server a host name of its own. Until step 3 is done, checkouts and CI still work with the old one, under its old address. If the new server is to take over that address, move it after step 3; from then on a client before 0.63 that asks it is refused.
 
 ## 2. Finish what has not landed
 
@@ -17,10 +17,16 @@ Records of a branch that was never landed are not on the old host's default bran
 ```sh
 canon remote publish    # hand edits that were never sent
 canon status            # names branches with unmerged records
-canon remote land --branch <a merged branch>
 ```
 
-Merge the branches you want to keep, and land them. Before you go on, check each checkout with the two `git` commands of step 4.
+Merge the branches you want to keep. Only the land account may write to the default branch of the records, so a checkout with a person's token cannot land. The CI job with `canon remote land --from-ci` lands a branch when its pull request is merged: leave that job in place until this step is done. For a branch it missed, land by hand with a token of the land account:
+
+```sh
+printf '%s' "$LAND_TOKEN" | canon remote login --url <the old server> --token-stdin
+canon remote land --branch <the merged branch>
+```
+
+Before you go on, check each checkout with the two `git` commands of step 4.
 
 ## 3. Import from the old host
 
@@ -38,7 +44,7 @@ kubectl -n canon exec deploy/canon-server -- rm /tmp/old-username /tmp/old-token
 
 While a branch holds records the default branch does not, the import is refused, takes nothing, and lists each such branch with its number of records. Land it, or give it up by name with `--leave <branch>`; the option can be repeated. The branch stays on the old host either way.
 
-The answer lists `files`, `leftBranches` and `missingCommits`. Compare `files` with the old repository before you go on.
+The answer lists `files`, `leftBranches` and `missingCommits`. Compare `files` with the old repository before you go on. `otherBranches` names the branches of the product repository that still hold records from before the old remote mode; the import does not take those either.
 
 ## 4. Point the product at the server
 
@@ -54,7 +60,7 @@ git -C .canon status
 git -C .canon log --branches --not --remotes
 ```
 
-If either shows something, the import does not have it: go back to step 2 for this checkout before anyone uses the new server. When both are empty, move `.canon/` out of the checkout. Then [make the tokens](clients.md); the old ones do not work.
+If either shows something, the import does not have it: go back to step 2 for this checkout before anyone uses the new server. The new server refuses a second import of a repository it has, so [move the first import aside](backup.md#bring-a-repository-back) before you repeat step 3. When both are empty, move `.canon/` out of the checkout. Then [make the tokens](clients.md); the old ones do not work.
 
 ## 5. Archive the old host
 

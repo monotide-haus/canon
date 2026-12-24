@@ -40,6 +40,9 @@ pub const TREE_OUTPUT_LIMIT: usize = 64 * MIB;
 const MIB: usize = 1024 * 1024;
 /// How often a running call looks at the clock and at the child.
 const POLL: Duration = Duration::from_millis(2);
+/// The first pause of a call whose output is closed and whose child has not ended yet. Each pause after it is twice as
+/// long, up to [`POLL`].
+const FIRST_PAUSE: Duration = Duration::from_micros(50);
 
 /// The object directories a CI runner lends to a checkout (0.62.3, #313).
 const LENT_OBJECTS: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
@@ -448,64 +451,83 @@ impl<'a> GitCall<'a> {
             .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = command.spawn().map_err(|source| GitError::Spawn {
+        let child = command.spawn().map_err(|source| GitError::Spawn {
             subcommand: subcommand.clone(),
             source,
         })?;
-        let started = Instant::now();
+        finish(child, subcommand, self.deadline, self.output_limit)
+    }
+}
 
-        let (events, inbox) = mpsc::channel();
-        if let Some(pipe) = child.stdout.take() {
-            read_limited(Stream::Stdout, pipe, self.output_limit, events.clone());
-        }
-        if let Some(pipe) = child.stderr.take() {
-            read_limited(Stream::Stderr, pipe, self.output_limit, events);
-        }
+/// What `child` writes and how it ends, within `limit` and `output_limit`; past either it is killed.
+fn finish(
+    mut child: Child,
+    subcommand: String,
+    limit: Duration,
+    output_limit: usize,
+) -> Result<GitOutput, GitError> {
+    let started = Instant::now();
 
-        let mut status = None;
-        let mut stdout = None;
-        let mut stderr = None;
-        loop {
-            let Some(left) = self.deadline.checked_sub(started.elapsed()) else {
+    let (events, inbox) = mpsc::channel();
+    if let Some(pipe) = child.stdout.take() {
+        read_limited(Stream::Stdout, pipe, output_limit, events.clone());
+    }
+    if let Some(pipe) = child.stderr.take() {
+        read_limited(Stream::Stderr, pipe, output_limit, events);
+    }
+
+    let mut pause = FIRST_PAUSE;
+    let mut status = None;
+    let mut stdout = None;
+    let mut stderr = None;
+    loop {
+        let Some(left) = limit.checked_sub(started.elapsed()) else {
+            stop(&mut child);
+            return Err(GitError::Deadline {
+                subcommand,
+                deadline: describe_duration(limit),
+            });
+        };
+        match inbox.recv_timeout(left.min(POLL)) {
+            Ok(Event::Done(Stream::Stdout, bytes)) => stdout = Some(bytes),
+            Ok(Event::Done(Stream::Stderr, bytes)) => stderr = Some(bytes),
+            Ok(Event::Over(stream)) => {
                 stop(&mut child);
-                return Err(GitError::Deadline {
+                return Err(GitError::OutputLimit {
                     subcommand,
-                    deadline: describe_duration(self.deadline),
+                    stream: stream.name(),
+                    limit: describe_size(output_limit),
                 });
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            // Both pipes are closed, so nothing waits here any more. The child is ending, and on a machine with one CPU it
+            // can only end while this thread sleeps.
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                std::thread::sleep(pause.min(left));
+                pause = (pause * 2).min(POLL);
+            }
+        }
+        #[cfg(test)]
+        tests::LOOKS.with(|looks| looks.set(looks.get() + 1));
+        if status.is_none() {
+            status = child.try_wait().map_err(|source| GitError::Wait {
+                subcommand: subcommand.clone(),
+                source,
+            })?;
+        }
+        if let (Some(status), Some(stdout), Some(stderr)) = (status, &mut stdout, &mut stderr) {
+            return if status.success() {
+                Ok(GitOutput {
+                    stdout: std::mem::take(stdout),
+                    stderr: std::mem::take(stderr),
+                })
+            } else {
+                Err(GitError::Exit {
+                    subcommand,
+                    code: status.code(),
+                    stderr: std::mem::take(stderr),
+                })
             };
-            match inbox.recv_timeout(left.min(POLL)) {
-                Ok(Event::Done(Stream::Stdout, bytes)) => stdout = Some(bytes),
-                Ok(Event::Done(Stream::Stderr, bytes)) => stderr = Some(bytes),
-                Ok(Event::Over(stream)) => {
-                    stop(&mut child);
-                    return Err(GitError::OutputLimit {
-                        subcommand,
-                        stream: stream.name(),
-                        limit: describe_size(self.output_limit),
-                    });
-                }
-                Err(_) => {}
-            }
-            if status.is_none() {
-                status = child.try_wait().map_err(|source| GitError::Wait {
-                    subcommand: subcommand.clone(),
-                    source,
-                })?;
-            }
-            if let (Some(status), Some(stdout), Some(stderr)) = (status, &mut stdout, &mut stderr) {
-                return if status.success() {
-                    Ok(GitOutput {
-                        stdout: std::mem::take(stdout),
-                        stderr: std::mem::take(stderr),
-                    })
-                } else {
-                    Err(GitError::Exit {
-                        subcommand,
-                        code: status.code(),
-                        stderr: std::mem::take(stderr),
-                    })
-                };
-            }
         }
     }
 }
@@ -631,6 +653,23 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    thread_local! {
+        /// How often [`finish`] looked at its child on this thread.
+        pub(crate) static LOOKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// A child that closes its output at once and ends `seconds` later.
+    #[cfg(unix)]
+    fn closed_then_gone(seconds: &str) -> Child {
+        Command::new("sh")
+            .args(["-c", &format!("exec >&- 2>&-; exec sleep {seconds}")])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("sh starts")
     }
 
     fn here() -> PathBuf {
@@ -999,6 +1038,37 @@ mod tests {
             "{:?}",
             started.elapsed()
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_closed_its_output_is_waited_for_with_pauses() {
+        LOOKS.set(0);
+        let ended = finish(
+            closed_then_gone("0.5"),
+            "nap".to_string(),
+            Duration::from_secs(20),
+            OUTPUT_LIMIT,
+        );
+        assert!(ended.is_ok(), "{ended:?}");
+        // a look every 2 ms makes 250; without a pause it is a hundred thousand and more
+        let looks = LOOKS.get();
+        assert!(looks < 1000, "{looks} looks in half a second");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_closed_its_output_and_hangs_is_stopped_at_the_deadline() {
+        let started = Instant::now();
+        let err = finish(
+            closed_then_gone("30"),
+            "nap".to_string(),
+            Duration::from_millis(300),
+            OUTPUT_LIMIT,
+        )
+        .expect_err("the child sleeps 30 seconds");
+        assert!(matches!(err, GitError::Deadline { .. }), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(10));
     }
 
     #[test]

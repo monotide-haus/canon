@@ -379,7 +379,7 @@ fn forge_done(r: &Path, who: Who, seq: u32, workflow: &str, step: &str, role: &s
 // ------------------------------------------------------------------------------------------------ F1 declaring
 
 /// workflow.roles.01 (F1): a version with `roles` and `separate` locks, a child narrows a rule and adds a group, and
-/// `workflows show --effective` prints every rule with the version it comes from.
+/// `workflows get --effective` prints every rule with the version it comes from.
 #[test]
 fn workflow_roles_01_effective_shows_every_rule_with_its_version() {
     let child = extending(
@@ -393,7 +393,7 @@ fn workflow_roles_01_effective_shows_every_rule_with_its_version() {
     ok(r, &["workflows", "lock"]);
     ok(r, &["workflows", "check"]);
 
-    let shown = ok(r, &["workflows", "show", CHILD_WF, "--effective"]);
+    let shown = ok(r, &["workflows", "get", CHILD_WF, "--effective"]);
     assert_eq!(
         shown["data"]["roles"],
         json!([
@@ -412,7 +412,7 @@ fn workflow_roles_01_effective_shows_every_rule_with_its_version() {
     let human = text(&plain_as(
         r,
         OWNER,
-        &["workflows", "show", CHILD_WF, "--effective"],
+        &["workflows", "get", CHILD_WF, "--effective"],
     ));
     for rule in ["roles.implementer", "roles.reviewer", "separate"] {
         assert!(

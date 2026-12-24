@@ -106,6 +106,23 @@ const ALWAYS_ALLOWED_COMMANDS: &[&str] = &[
     "logout",
 ];
 
+/// Commands that read and write no record: they run whatever format the records are in.
+const NO_RECORD_COMMANDS: &[&str] = &[
+    "selftest",
+    "schema",
+    "skills",
+    "skills list",
+    "skills get",
+    "skills-check",
+    "skills-doctor",
+    "skills-install",
+    "completion",
+    "context",
+    "regime-show",
+    "login",
+    "logout",
+];
+
 /// Whether `path` (e.g. `"status"`, `"gate check"`) can be refused by the 0.58b admission gate.
 pub fn refuses_in_unmigrated_repo(path: &str) -> bool {
     !ALWAYS_ALLOWED_COMMANDS.contains(&path)
@@ -115,15 +132,80 @@ pub fn refuses_in_unmigrated_repo(path: &str) -> bool {
 // Part A: Format Marker & 3-Surface Admission Gate (F1)
 // ============================================================================
 
-/// Read `.canon/format` trimmed, returning `None` if absent or unreadable.
+/// Read `.canon/format` trimmed, returning `None` if absent, empty or unreadable.
 pub fn read_format_marker(repo: &Path) -> Option<String> {
     let text = canon_store::eio::read_to_string(repo.join(paths::FORMAT_FILE)).ok()?;
     let trimmed = text.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
+/// Refuse a `.canon/format` this canon does not know: anything but a version up to [`paths::FORMAT_VERSION`]. A missing
+/// file passes; one that is empty or cannot be read is not a missing one, for the next write would put this canon's format
+/// in its place.
+fn check_known_format(repo: &Path) -> Result<(), CliError> {
+    fn version(text: &str) -> Option<Vec<u64>> {
+        text.split('.').map(|part| part.parse().ok()).collect()
+    }
+    const FILE: &str = paths::FORMAT_FILE;
+    const UPGRADE: &str =
+        "upgrade canon to a version that reads this format, then run the command again";
+    const RESTORE: &str = "restore the file from git, or upgrade canon if a newer one wrote it, then run the command again";
+    let (message, hint) = match canon_store::eio::read_to_string(repo.join(FILE)) {
+        Ok(text) => {
+            let marker = text.trim();
+            if version(marker).is_some_and(|found| Some(found) <= version(paths::FORMAT_VERSION)) {
+                return Ok(());
+            }
+            if marker.is_empty() {
+                (
+                    format!("`{FILE}` is empty: it does not say which format these records have"),
+                    RESTORE,
+                )
+            } else {
+                (
+                    format!(
+                        "`{FILE}` reads `{marker}`, a format this canon does not know (it reads `{}` and older): a newer canon wrote these records",
+                        paths::FORMAT_VERSION
+                    ),
+                    UPGRADE,
+                )
+            }
+        }
+        Err(err)
+            if matches!(
+                err.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(())
+        }
+        Err(err) => (
+            format!(
+                "`{FILE}` cannot be read ({err}): it does not say which format these records have"
+            ),
+            RESTORE,
+        ),
+    };
+    Err(refused("MIGRATION_REQUIRED", message)
+        .hint(atip::Hint::text(crate::served::operators(hint))))
+}
+
+/// Entry-point gate called in `main.rs` before anything reads the repository: a command that reads or writes records stops
+/// at a format this canon does not know.
+pub fn refuse_if_newer_format(matches: &clap::ArgMatches) -> Option<ExitCode> {
+    let cmd = command_path_from_matches(matches);
+    if NO_RECORD_COMMANDS.contains(&cmd.as_str()) {
+        return None;
+    }
+    let err = check_known_format(&repo_root_from_matches(matches)).err()?;
+    let json = atip::argv_wants_json();
+    Some(ExitCode::from(err.emit(&format!("canon {cmd}"), json)))
+}
+
 /// Atomically write `.canon/format` with `"0.58\n"`.
 pub fn write_format_marker(repo: &Path) -> Result<(), CliError> {
+    // Also for `init`, which may write into another folder than the one the entry gate looked at.
+    check_known_format(repo)?;
     let target = repo.join(paths::FORMAT_FILE);
     let body = format!("{}\n", paths::FORMAT_VERSION);
     write_atomic(&target, body.as_bytes()).map_err(|e| {
@@ -138,7 +220,8 @@ pub fn write_format_marker(repo: &Path) -> Result<(), CliError> {
 /// quietly on the next writing command (F1 self-healing clean repo rule). Also cleans up a
 /// completed migration journal once HEAD has moved past `baseline_commit`.
 pub fn ensure_format_marker_if_clean(repo: &Path) {
-    if !repo.join("canon.yaml").is_file() {
+    // A command that reads no record runs at a format this canon does not know, and leaves that format as it is.
+    if !repo.join("canon.yaml").is_file() || check_known_format(repo).is_err() {
         return;
     }
     // Auto-clear a `complete` migration journal only on writing commands once HEAD moved past baseline_commit.

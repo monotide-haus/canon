@@ -3,6 +3,7 @@ import type { Server } from "bun";
 import type { Browser, Page } from "puppeteer-core";
 import type { BriefList, ChangeView, Me } from "../src/web-api";
 import { launchBrowser } from "./browser";
+import { atPartStrength, framesUntilStill, watchFromHere, watchFromStart } from "./frames";
 
 // The server's pages as built (`dist-web`, so `bun run build` first) in a real browser, over a stand-in that keeps the
 // calls under `/web/api/` in memory.
@@ -160,10 +161,19 @@ async function open(width = 1200, path = PAGE): Promise<Page> {
   return page;
 }
 
-/** The words of every button that can be pressed inside the approval box. */
+/** The words of every button that can be pressed inside the approval box: one on its way out cannot. */
 const approvalButtons = (page: Page) =>
   page.$$eval("[data-approval] button:not([disabled])", (buttons) =>
-    buttons.map((button) => (button as HTMLElement).innerText.trim()),
+    buttons
+      .filter((button) => !button.closest("[inert], [aria-hidden='true']"))
+      .map((button) => (button as HTMLElement).innerText.trim()),
+  );
+
+/** Waits until what a new answer or a new page took the place of is gone. */
+const still = (page: Page) =>
+  page.waitForFunction(
+    () => !document.querySelector("[data-present='false'], [data-slot='presence'][inert]"),
+    { timeout: 5_000 },
   );
 
 const shows = (page: Page, words: string) =>
@@ -241,6 +251,24 @@ test("server.web.03 the click sends the digest the page showed, and the page the
   await page.close();
 }, 30_000);
 
+test("server.web.03 an approval beside a changed policy says the gate stays closed", async () => {
+  api.approve = () => {
+    const change = waitingChange();
+    change.status = "approved";
+    change.policy = "changed";
+    change.approval = { state: "present", approver: "Ana", current: true };
+    api.change = change;
+    return Response.json({ ok: true, data: {} });
+  };
+  const page = await open();
+  await page.locator("[data-approval] button").click();
+  await says(
+    page,
+    "Work on it can start, but the gate stays closed until the policy itself is approved: canon policy approve --approver <name>",
+  );
+  await page.close();
+}, 30_000);
+
 test("server.web.03 an approval that is recorded stays approved when the page cannot be read again", async () => {
   api.approve = () => {
     api.refused = 500;
@@ -250,10 +278,44 @@ test("server.web.03 an approval that is recorded stays approved when the page ca
   await page.locator("[data-approval] button").click();
   await says(page, "This page could not be read again.");
   await says(page, "Approved by Ana");
+  await still(page);
   expect(await approvalButtons(page)).toEqual(["Reload"]);
   expect(await shows(page, "Waiting for approval")).toBe(false);
   await page.close();
 }, 30_000);
+
+test(
+  "server.web.03 the approval box does not move in any frame while the approval is shown, on a phone and a wide window",
+  async () => {
+    api.approve = () => {
+      const change = waitingChange();
+      change.status = "approved";
+      change.approval = {
+        state: "present",
+        approver: "Ana",
+        at: "2026-12-24T03:00:00Z",
+        current: true,
+      };
+      api.change = change;
+      return Response.json({ ok: true, data: {} });
+    };
+    for (const width of [375, 1280]) {
+      api.change = waitingChange();
+      const page = await open(width);
+      await still(page);
+      await watchFromHere(page, { box: "#approval", header: "[data-change] > header" });
+      await page.locator("[data-approval] button").click();
+      await says(page, "Approved by Ana");
+      const frames = await framesUntilStill(page);
+      const places = (name: string) =>
+        new Set(frames.flatMap((frame) => frame[name]!.map((one) => `${one.top}+${one.height}`)));
+      expect([width, ...places("header")]).toHaveLength(2);
+      expect([width, ...places("box")]).toHaveLength(2);
+      await page.close();
+    }
+  },
+  { timeout: 60_000, retry: 2 },
+);
 
 test("server.web.03 a click that gets no answer does not say that nothing was approved", async () => {
   api.approve = () => new Response("bad gateway", { status: 502 });
@@ -306,16 +368,81 @@ test("a brief that cannot be read is offered a reload where it stands", async ()
   await page.close();
 }, 30_000);
 
-test("server.web.08 a brief changed since the page opened is not approved, and the page asks to reload", async () => {
+test("server.web.08 a brief changed since the page opened is not approved, and its new version marks what differs", async () => {
   api.approve = () =>
     Response.json(
       { ok: false, error: { code: "BRIEF_PAGE_STALE", message: "it changed" } },
       { status: 409 },
     );
-  const page = await open();
+  const page = await open(375);
   await page.locator("[data-approval] button").click();
   await says(page, "This brief changed after you opened the page. Nothing was approved.");
+  await still(page);
   expect(await approvalButtons(page)).toEqual(["Read the new version"]);
+
+  const change = waitingChange();
+  change.brief.approvalDigest = `sha256:${"b".repeat(64)}`;
+  change.brief.sections[0]!.body = [
+    "People arrive here from a link in an invitation.",
+    "",
+    "A picture of it is wanted too.",
+    "",
+    "1. F1 A person types their name → the page shows it.",
+  ];
+  api.change = change;
+  await watchFromHere(page, { change: "[data-change='sign-in']" });
+  await page.locator("[data-approval] button").click();
+  await page.waitForSelector("[data-changed]");
+  expect(atPartStrength(await framesUntilStill(page), "change")).not.toEqual([]);
+  await still(page);
+  expect(
+    await page.$$eval("[data-slot='marker-highlight']", (all) => all.map((one) => one.textContent)),
+  ).toEqual(["A picture of it is wanted too."]);
+  expect(
+    await page.$eval("[data-changed]", (one) => one.closest("section")?.dataset["section"]),
+  ).toBe("flow");
+  expect(await approvalButtons(page)).toEqual(["Approve brief"]);
+  await page.close();
+}, 30_000);
+
+test(
+  "what arrives, answers and leaves on a page does so over several frames, with reduced motion too",
+  async () => {
+    api.approve = () => new Response("bad gateway", { status: 502 });
+    for (const motion of ["no-preference", "reduce"]) {
+      const page = await browser.newPage();
+      await page.setViewport({ width: 375, height: 300, hasTouch: true, isMobile: true });
+      await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: motion }]);
+      await watchFromStart(page, {
+        change: "[data-change='sign-in']",
+        bar: "[data-approval-bar]",
+      });
+      await page.goto(`http://127.0.0.1:${server.port}${PAGE}`);
+      await page.waitForSelector("[data-approval-bar]");
+      const arrived = await framesUntilStill(page);
+      expect(atPartStrength(arrived, "change")).not.toEqual([]);
+      expect(atPartStrength(arrived, "bar")).not.toEqual([]);
+
+      await watchFromHere(page, { bar: "[data-approval-bar]" });
+      await page.locator("[data-approval-bar] a").click();
+      expect(atPartStrength(await framesUntilStill(page), "bar")).not.toEqual([]);
+
+      await watchFromHere(page, { answer: "[data-approval] [data-slot='swap-view']" });
+      await page.locator("[data-approval] button").click();
+      await says(page, "It is not known whether");
+      expect(atPartStrength(await framesUntilStill(page), "answer")).not.toEqual([]);
+      await page.close();
+    }
+  },
+  { timeout: 60_000, retry: 2 },
+);
+
+test("the first Tab offers a way past the header to the page", async () => {
+  const page = await open();
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Skip to content");
+  await page.keyboard.press("Enter");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
   await page.close();
 }, 30_000);
 
@@ -337,11 +464,20 @@ test("server.web.09 a click with an expired sign-on says nothing was approved an
     const page = await open(375);
     await page.locator("[data-approval] button").click();
     await says(page, "You were signed out. Nothing was approved. Sign in, then approve again.");
+    await still(page);
     expect(await approvalButtons(page)).toEqual(["Sign in"]);
     // signing in loads the page again and comes back to the approval
     await page.setViewport({ width: 375, height: 300, hasTouch: true, isMobile: true });
+    await page.evaluateOnNewDocument(() => {
+      addEventListener("pagereveal", (event) => {
+        const crossing = (event as Event & { viewTransition?: unknown }).viewTransition;
+        Object.assign(window, { isCrossed: crossing != null });
+      });
+    });
     await Promise.all([page.waitForNavigation(), page.locator("[data-approval] button").click()]);
     await page.waitForSelector('body[data-status="ready"]');
+    // the page crosses into the one loaded again: it is not gone in one frame
+    expect(await page.evaluate(() => (window as { isCrossed?: boolean }).isCrossed)).toBe(true);
     await page.waitForFunction(() => {
       const box = document.querySelector("#approval")!.getBoundingClientRect();
       return box.top < window.innerHeight && box.bottom > 0;

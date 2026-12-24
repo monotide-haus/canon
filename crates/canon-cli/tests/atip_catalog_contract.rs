@@ -65,7 +65,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     for id in [
         "workflows.check",
         "workflows.lock",
-        "workflows.show",
+        "workflows.get",
         "workflows.status",
         "workflows.done",
         "workflows.skip",

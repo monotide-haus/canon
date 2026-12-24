@@ -810,13 +810,17 @@ fn server_store_11_the_secret_of_the_mirror_is_in_no_argument_address_setting_lo
     );
     let folder = dir.join("data").join("repos").join(REPOSITORY);
     let config = fs::read_to_string(folder.join(".git/config")).unwrap();
-    for secret in [SECRET, &basic(), "wrong-secret-9f1c"] {
+    for (kind, secret) in [
+        ("the token", SECRET),
+        ("its Basic form", &basic()),
+        ("the wrong token", "wrong-secret-9f1c"),
+    ] {
         for (place, text) in [
             ("the command lines", &logged),
             ("the answers and the log", &said),
             ("the settings", &config),
         ] {
-            assert!(!text.contains(secret), "{place} hold {secret}:\n{text}");
+            assert!(!text.contains(secret), "{place} hold {kind}");
         }
     }
     let left: Vec<_> = fs::read_dir(&temp)
@@ -904,7 +908,10 @@ fn server_store_19_a_credential_goes_to_the_host_of_the_settings_and_not_where_i
         .contains(&format!("Basic {}", basic())));
     let asked = asked.lock().unwrap();
     assert!(!asked.is_empty(), "the redirect was followed");
-    assert!(asked.iter().all(String::is_empty), "{asked:?}");
+    assert!(
+        asked.iter().all(String::is_empty),
+        "the redirect was sent an Authorization header"
+    );
 }
 
 // ── in, out and back ──
@@ -943,6 +950,8 @@ fn server_store_12_import_export_and_restore_give_the_same_bytes() {
     assert_eq!(moved.report["files"], records.len());
     assert_eq!(moved.report["revision"], 1);
     assert_eq!(moved.report["missingCommits"], json!([]));
+    assert_eq!(moved.report["otherBranches"], json!([]));
+    assert!(moved.report["warning"].is_null(), "{}", moved.report);
     // the commit the records name is not on main, and is there all the same
     git(&moved.folder(), &["cat-file", "-e", &fixture.reviewed]);
 
@@ -1195,6 +1204,76 @@ fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_thos
             "--verify",
             &format!("refs/canon/code/{}", fixture.reviewed),
         ],
+    );
+}
+
+#[test]
+fn server_store_23_an_import_names_the_branches_whose_records_it_did_not_take() {
+    let fixture = Fixture::new();
+    let work = fixture.work();
+    let write = |path: &str, text: &str| {
+        let path = work.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    let commit = |message: &str| {
+        git(&work, &["add", "-A"]);
+        git(&work, &["commit", "-q", "-m", message]);
+    };
+    let record = format!(".canon/ledger/kind=finding/{CHANGE}_8_1_0a1b2c3d.json");
+    let archived = record.replace("ledger", "archive");
+
+    // landed as a squash, and main went on: it moved the record to the archive and changed the brief
+    let brief = format!(".canon/changes/{CHANGE}/brief.md");
+    let text = fs::read_to_string(work.join(&brief)).unwrap();
+    git(&work, &["switch", "-q", "-c", "squashed"]);
+    write(&record, "{}\n");
+    write(&brief, &format!("{text}\nA first remark.\n"));
+    commit("canon: write");
+    git(&work, &["switch", "-q", "main"]);
+    // only behind, with work of its own on the code
+    git(&work, &["switch", "-q", "-c", "behind"]);
+    write("src/lib.rs", "pub fn other() {}\n");
+    commit("code");
+    git(&work, &["switch", "-q", "main"]);
+    git(&work, &["merge", "-q", "--squash", "squashed"]);
+    commit("canon: write (#2)");
+    // never landed
+    git(&work, &["switch", "-q", "-c", "later"]);
+    write(".canon/changes/sign-out/brief.md", "# Signing out\n");
+    write(
+        ".canon/ledger/kind=review/root_change_sign-out_0a1b2c3d.json",
+        "{}\n",
+    );
+    write(
+        &format!(".canon/ledger/kind=finding/{CHANGE}_9_1_0a1b2c3d.json"),
+        "{}\n",
+    );
+    commit("canon: write");
+    git(&work, &["switch", "-q", "main"]);
+    fs::create_dir_all(work.join(&archived).parent().unwrap()).unwrap();
+    fs::rename(work.join(&record), work.join(&archived)).unwrap();
+    write(&brief, &text);
+    commit("canon: write");
+    let to = fixture.host().display().to_string();
+    git(
+        &work,
+        &["push", "-q", &to, "main", "squashed", "behind", "later"],
+    );
+    let main = git(&work, &["rev-parse", "main"]);
+
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let report = import(&store, &code, &widget(), &plain()).unwrap();
+    assert_eq!(report["commit"], json!(main));
+    assert_eq!(
+        report["otherBranches"],
+        json!([{"branch": "later", "files": 3, "changes": [CHANGE, "sign-out"]}])
+    );
+    let warning = report["warning"].as_str().unwrap();
+    assert!(
+        warning.contains("later (3 files)") && !warning.contains('\n'),
+        "{warning}"
     );
 }
 

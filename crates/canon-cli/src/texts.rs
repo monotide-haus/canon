@@ -410,13 +410,23 @@ fn problems(
     match kind {
         TextKind::Feature => {
             for root in &layout.specs {
-                found.extend(canon_fmt::check(&repo.join(root)).violations.iter().map(
-                    |violation| {
-                        // The message names the file as the repository knows it, not where the folder is.
-                        let file = violation.path.strip_prefix(repo).unwrap_or(&violation.path);
-                        format!("{}: {}", file.display(), violation.detail)
-                    },
-                ));
+                let dir = repo.join(root);
+                found.extend(
+                    crate::served::fmt_check(&dir)
+                        .violations
+                        .iter()
+                        .map(|violation| {
+                            // The message names the file as the repository knows it, not where the folder is; a server's by the
+                            // id its caller reads and saves it under.
+                            let file = violation.path.strip_prefix(repo).unwrap_or(&violation.path);
+                            let file = file.to_string_lossy();
+                            let file = crate::served::named(&file, || {
+                                crate::served::text_at(repo, &dir.join(&violation.path))
+                                    .into_owned()
+                            });
+                            format!("{file}: {}", violation.detail)
+                        }),
+                );
             }
         }
         TextKind::Settings if path == POLICY_YAML => {
@@ -589,10 +599,12 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     let new: Vec<String> = after.difference(&before).cloned().collect();
     if !new.is_empty() {
         put_back(&file, previous.as_deref()).map_err(|e| write_failed(&path, &e))?;
+        let saved = format!("`{path}`");
         return Err(crate::cli_error::refused(
             "TEXT_INVALID",
             format!(
-                "`{path}` does not pass canon's check and was taken back: {}",
+                "{} does not pass canon's check and was taken back: {}",
+                crate::served::named(&saved, || format!("the text `{}`", args.id)),
                 new.join("; ")
             ),
         )

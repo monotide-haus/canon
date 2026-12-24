@@ -21,6 +21,13 @@ html {
   scroll-padding-top: calc(var(--spacing-row) + 1px);
 }
 
+/* On the server's pages (web.html) a jump to a place on the page, and back to its top, glides there. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-web] {
+    scroll-behavior: smooth;
+  }
+}
+
 /* Panels and Briefs are two documents: the header stands still between them and the rest crosses, on the times of the
  * design system's parts. */
 @view-transition {

@@ -276,7 +276,7 @@ fn workflow_artifact_schema_01_a_version_locks_with_its_schema() {
     ] {
         assert!(lock.contains(key), "no `{key}` in {lock}");
     }
-    let shown = ok(r, &["workflows", "show", WF, "--effective"]);
+    let shown = ok(r, &["workflows", "get", WF, "--effective"]);
     assert_eq!(
         shown["data"]["steps"][0]["evidence"]["schema"], SCHEMA_PATH,
         "{shown}"
@@ -603,7 +603,7 @@ fn workflow_artifact_schema_11_no_schema_behaves_as_before() {
         .filter(|line| line.starts_with("review@"))
         .count();
     assert_eq!(lines, 1);
-    let shown = ok(r, &["workflows", "show", WF, "--effective"]);
+    let shown = ok(r, &["workflows", "get", WF, "--effective"]);
     assert!(
         shown["data"]["steps"][0]["evidence"]
             .get("schema")

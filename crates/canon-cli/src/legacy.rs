@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::removed_028::{Kind, ROWS, V31, V49};
+use crate::removed_028::{Kind, ROWS, V31, V49, V63};
 use crate::safety::Effect;
 use crate::skills;
 use crate::status::{NextStep, StepActor};
@@ -84,13 +84,18 @@ pub enum Rewrite {
     Listed(String),
 }
 
-/// The 0.49 option rows: the removed options of the commands they were typed on.
+/// The 0.49 and 0.63 option rows: the removed options of the commands they were typed on.
 fn removed_options() -> impl Iterator<Item = &'static crate::removed_028::Row> {
     ROWS.iter()
-        .filter(|row| row.kind == Kind::Option && row.since == V49)
+        .filter(|row| row.kind == Kind::Option && (row.since == V49 || row.since == V63))
 }
 
-/// The removed 0.49 option `words` (the command without `canon`, already in the 0.49 command spelling) carries, if any.
+/// Whether `word` types the option `old`; a one-letter option may carry its value in the same word (`-ofile`).
+fn types_option(word: &str, old: &str) -> bool {
+    word == old || old.len() == 2 && word.starts_with(old)
+}
+
+/// The removed option `words` (the command without `canon`, already in the 0.49 command spelling) carries, if any.
 fn removed_option_in(words: &[&str]) -> Option<&'static crate::removed_028::Row> {
     removed_options().find(|row| {
         row.scope.iter().any(|scope| {
@@ -98,17 +103,15 @@ fn removed_option_in(words: &[&str]) -> Option<&'static crate::removed_028::Row>
             words.len() >= path.len()
                 && words[..path.len()] == path[..]
                 && words[path.len()..].iter().any(|word| {
-                    word.trim_matches(|c| c == '"' || c == '\'')
-                        .split('=')
-                        .next()
-                        == Some(row.old)
+                    let word = word.trim_matches(|c| c == '"' || c == '\'');
+                    types_option(word.split('=').next().unwrap_or(word), row.old)
                 })
         })
     })
 }
 
 /// The disposition of `command`: `None` when it is not a `canon ...` command line that calls a removed
-/// spelling (a removed command word, or a removed 0.49 option of a command), else the line with the command
+/// spelling (a removed command word, or a removed option of a command), else the line with the command
 /// word replaced (only the prefix changes; every word after it is kept as written, the longest removed
 /// spelling wins) or, when a word change would not make it a valid call, the reason it is left.
 pub fn classify_command(command: &str) -> Option<Rewrite> {
@@ -188,9 +191,11 @@ fn not_word_only(old: &str) -> &'static str {
     }
 }
 
-/// What replaces a removed 0.49 option, as the table says it.
+/// What replaces a removed option, as the table says it.
 fn option_fix(row: &crate::removed_028::Row) -> String {
-    if row.note.is_empty() {
+    if row.new == crate::removed_028::NONE {
+        row.note.to_string()
+    } else if row.note.is_empty() {
         format!("use `{}`", row.new)
     } else {
         format!("use `{}`; {}", row.new, row.note)
@@ -222,7 +227,7 @@ fn line_uses_removed(line: &str) -> bool {
                 row.scope
                     .iter()
                     .any(|scope| line.contains(&format!("canon {scope}")))
-                    && words().any(|word| word == row.old)
+                    && words().any(|word| types_option(word, row.old))
             }
             Kind::Bare | Kind::File | Kind::Value => false,
         })
@@ -487,7 +492,8 @@ pub fn agents_file(repo: &Path) -> Option<AgentsFile> {
     if begins.len() != 1 || ends.len() != 1 {
         return None;
     }
-    let merged = crate::init::merge_agents_md(Some(&current)).ok()?;
+    let merged =
+        crate::init::merge_agents_md(Some(&current), &crate::init::agents_block(repo)).ok()?;
     (merged != current).then_some(AgentsFile { text: merged })
 }
 
@@ -510,7 +516,7 @@ fn agents_left(repo: &Path) -> Option<String> {
     let current = fs::read_to_string(repo.join("AGENTS.md")).ok()?;
     match crate::init::marker_lines(&current) {
         Ok((begins, ends)) if begins.is_empty() && ends.is_empty() => None,
-        Ok(_) => crate::init::merge_agents_md(Some(&current))
+        Ok(_) => crate::init::merge_agents_md(Some(&current), crate::init::AGENTS_BLOCK)
             .err()
             .map(|why| format!("AGENTS.md: the canon block is left as it is: {why}")),
         Err(why) => Some(format!(
@@ -948,6 +954,25 @@ mod tests {
 
     fn listed(command: &str) -> bool {
         matches!(classify_command(command), Some(Rewrite::Listed(_)))
+    }
+
+    /// #385: `workflows show` is a word change; `-o` of `export`, with or without its value attached, is listed.
+    #[test]
+    fn the_063_spellings_are_rewritten_or_listed() {
+        assert_eq!(
+            to("canon workflows show delivery@1.0.0 --effective").as_deref(),
+            Some("canon workflows get delivery@1.0.0 --effective")
+        );
+        for line in [
+            "canon export --kind change -o out.json",
+            "canon export --kind change -oout.json",
+        ] {
+            assert!(listed(line), "{line}");
+            assert!(uses_removed_spelling(line), "{line}");
+        }
+        assert!(!uses_removed_spelling(
+            "canon export --kind change --output out.json"
+        ));
     }
 
     #[test]

@@ -215,6 +215,10 @@ fn run(args: Vec<OsString>) -> ExitCode {
     if let Some(code) = canon_cli::remote::client::answer(&parsed) {
         return code;
     }
+    // Before canon.yaml is read: a newer canon may also have added a key to it.
+    if let Some(code) = canon_cli::migrate_058b::refuse_if_newer_format(&parsed) {
+        return code;
+    }
     if let Some(code) = refuse_without_config(&command, &parsed) {
         return code;
     }

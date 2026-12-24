@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T02:32:19.396301915Z",
+  "attachments": [
+    {
+      "case": "evidence_attach::tests::evidence_add_143_a_report_changed_after_it_was_read_is_refused_and_stores_nothing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/evidence/rust.xml",
+      "sha256": "9f352258448d291425aa2b4c3566f16ebfb32aae01c4f5a28e7de533e4fe5908"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "3f92c92725e62d38934d382b12aee8e3e1a308f2",
+  "digest": "sha256:33d40dd7a354cc139a64fd15cfa63ec939d6a9ba623ede68a42071870897761f",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "the tests of canon 0.63.0 at e1245e978: rust"
+  },
+  "evidence_sha": "e1245e978de6d5afa82ac161f85104f18a0b5fbd",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 3905,
+  "scenario_id": "evidence.add.143",
+  "schema": 3,
+  "staging_id": "4d8e0d9d",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

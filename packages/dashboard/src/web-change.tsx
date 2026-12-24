@@ -10,6 +10,8 @@ import {
   DescriptionList,
   DisclosureChevron,
   InlineCode,
+  Presence,
+  Swap,
 } from "@rhodeve/rhei-ui";
 import {
   CircleAlert,
@@ -20,10 +22,10 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BriefSection } from "./briefs-body";
-import { langOf } from "./briefs-render";
-import { approveBrief, fileHref, type ChangeView, type Me, type Part } from "./web-api";
+import { langOf, type Section } from "./briefs-render";
+import { approveBrief, fileHref, openAgain, type ChangeView, type Me, type Part } from "./web-api";
 import { ApprovalBox } from "./web-approve";
 import { repositoryHref, StatusBadge } from "./web-list";
 import { Notice } from "./web-notice";
@@ -50,8 +52,6 @@ import {
 const LINK_WORDS = { pullRequest: "Pull request", branch: "Branch", commit: "Commit" } as const;
 
 const TEXT_LINK = `underline underline-offset-2 ${TARGET}`;
-
-const reload = () => window.location.reload();
 
 /**
  * A part of the change under its own heading, or that it cannot be read. One that holds nothing is left out: the
@@ -83,7 +83,7 @@ function Block({
             <Notice
               tone="error"
               message="These cannot be read now."
-              next={{ label: "Reload", onPress: reload }}
+              next={{ label: "Reload", onPress: openAgain }}
               variant="outline"
             />
           ) : (
@@ -110,7 +110,7 @@ function Folded({ summary, children }: { summary: string; children: ReactNode })
   );
 }
 
-function Brief({ change }: { change: ChangeView }) {
+function Brief({ change, before }: { change: ChangeView; before?: Section[] }) {
   const { brief } = change;
   if (brief.state === "missing")
     return <p className="text-muted-foreground">There is no brief here yet.</p>;
@@ -119,7 +119,7 @@ function Brief({ change }: { change: ChangeView }) {
       <Notice
         tone="error"
         message="The brief cannot be read now."
-        next={{ label: "Reload", onPress: reload }}
+        next={{ label: "Reload", onPress: openAgain }}
         variant="outline"
       />
     );
@@ -134,6 +134,7 @@ function Brief({ change }: { change: ChangeView }) {
           return (
             <BriefSection
               key={index}
+              before={before ? (before.find((one) => one.key === section.key) ?? null) : undefined}
               section={{ ...section, body }}
               lang={langOf(body.join("\n"))}
               isDocument
@@ -329,7 +330,10 @@ function Summary({ change }: { change: ChangeView }) {
   const { approval, brief } = change;
   const by = [approval.approver, approval.at && moment(approval.at)].filter(Boolean).join(", ");
   const items: { label: string; value: ReactNode }[] = [
-    { label: "Approval", value: change.status === "approved" ? by : "Not approved" },
+    {
+      label: "Approval",
+      value: <Swap view={change.status}>{change.status === "approved" ? by : "Not approved"}</Swap>,
+    },
   ];
   if (brief.blockers.length > 0)
     items.push({
@@ -352,30 +356,40 @@ function Summary({ change }: { change: ChangeView }) {
 }
 
 /** On a phone, the way to the approval, held at the foot of the screen until the approval box is on it. */
-function ApprovalBar() {
+function ApprovalBar({
+  isNeeded,
+  page,
+}: {
+  isNeeded: boolean;
+  /** The page the box is in: the one it gives way to has a box of its own while the two cross. */
+  page: RefObject<HTMLDivElement | null>;
+}) {
   const [isAhead, setAhead] = useState(false);
   useEffect(() => {
-    const box = document.getElementById("approval");
+    const box = page.current?.querySelector("#approval");
     if (!box) return;
     const watch = new IntersectionObserver(([entry]) =>
       setAhead(!entry!.isIntersecting && entry!.boundingClientRect.top > 0),
     );
     watch.observe(box);
     return () => watch.disconnect();
-  }, []);
-  if (!isAhead) return null;
+  }, [page]);
   return (
-    <div
-      data-approval-bar
-      className="fixed inset-x-0 bottom-0 z-10 border-t bg-background md:hidden"
+    <Presence
+      kind="fade"
+      collapse={false}
+      isVisible={isNeeded && isAhead}
+      className="fixed inset-x-0 bottom-0 z-10 md:hidden"
     >
-      <a
-        href="#approval"
-        className="flex min-h-target items-center justify-center text-sm font-semibold underline underline-offset-2"
-      >
-        Go to approval
-      </a>
-    </div>
+      <div data-approval-bar className="border-t bg-background">
+        <a
+          href="#approval"
+          className="flex min-h-target items-center justify-center text-sm font-semibold underline underline-offset-2"
+        >
+          Go to approval
+        </a>
+      </div>
+    </Presence>
   );
 }
 
@@ -387,51 +401,72 @@ export function ChangePage({
   repository,
   me,
   change,
+  before,
   onApproved,
+  onRead,
 }: {
   repository: string;
   me: Me;
   change: ChangeView;
+  /** The brief's sections as last read, when this page shows a newer version: what differs is marked. */
+  before?: Section[];
   onApproved: () => Promise<void>;
+  onRead: () => Promise<void>;
 }) {
   const open = openFindings(change.findings.items);
   const approved = change.status === "approved";
   const held = approvalHeld(change);
   const title = change.title ?? change.change;
   const canApprove = me.mayApprove && !approved && !held;
+  const page = useRef<HTMLDivElement>(null);
+  // the new version was asked for from the page it replaced: the focus is in it, and the view at what differs
+  useEffect(() => {
+    if (!before) return;
+    const heading = page.current?.querySelector("h1");
+    heading?.focus({ preventScroll: true });
+    (page.current?.querySelector("[data-changed]") ?? heading)?.scrollIntoView({ block: "center" });
+  }, [before]);
   return (
-    <div className="flex flex-col gap-4" data-change={change.change}>
+    <div ref={page} className="flex flex-col gap-4" data-change={change.change}>
       <header className="flex flex-col items-start gap-2">
-        <h1 lang={langOf(title)} className="text-xl/7 font-semibold wrap-anywhere">
+        <h1
+          lang={langOf(title)}
+          tabIndex={-1}
+          className="text-xl/7 font-semibold wrap-anywhere outline-none"
+        >
           {title}
         </h1>
         {/* the slug first: a status that changes its width moves nothing before it. A wide window has no bar at the
             screen's foot, so the way to the approval is here, in a row that keeps its height without it. */}
         <div className="flex flex-wrap items-center gap-2 md:pointer-coarse:min-h-target">
           <InlineCode>{change.change}</InlineCode>
-          <StatusBadge status={change.status} />
-          {canApprove ? (
+          <Swap view={change.status}>
+            <StatusBadge status={change.status} />
+          </Swap>
+          <Presence as="span" kind="fade" collapse={false} isVisible={canApprove}>
             <a
               className="hidden text-xs underline underline-offset-2 md:inline-flex md:items-center md:pointer-coarse:min-h-target"
               href="#approval"
             >
               Go to approval
             </a>
-          ) : null}
+          </Presence>
         </div>
         {/* a line of its own, there before and after the approval */}
         {open.length > 0 ? (
-          <a className={`text-xs ${TEXT_LINK}`} href="#findings">
-            {approved ? "Approved with " : ""}
-            {openText(open)}
-          </a>
+          <Swap view={approved ? "approved" : "open"}>
+            <a className={`text-xs ${TEXT_LINK}`} href="#findings">
+              {approved ? "Approved with " : ""}
+              {openText(open)}
+            </a>
+          </Swap>
         ) : null}
       </header>
       {change.complete ? null : (
         <Notice
           tone="warning"
           message="Some records cannot be read now."
-          next={{ label: "Reload", onPress: reload }}
+          next={{ label: "Reload", onPress: openAgain }}
           variant="outline"
         />
       )}
@@ -439,14 +474,15 @@ export function ChangePage({
         <div className="grid gap-gutter lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
           <Summary change={change} />
           <div className="flex min-w-0 flex-col gap-4 lg:order-1">
-            <Brief change={change} />
+            <Brief change={change} before={before} />
             <Blockers change={change} />
             <Findings change={change} />
             <ApprovalBox
-              key={change.brief.approvalDigest}
               what="brief"
               approved={
-                approved ? { by: change.approval.approver, at: change.approval.at } : undefined
+                approved
+                  ? { by: change.approval.approver, at: change.approval.at, policy: change.policy }
+                  : undefined
               }
               mayApprove={me.mayApprove}
               approvers={me.approvers}
@@ -457,6 +493,7 @@ export function ChangePage({
               list={{ href: repositoryHref(repository), label: "All briefs" }}
               approve={(digest) => approveBrief(repository, change.change, digest)}
               onApproved={onApproved}
+              onRead={onRead}
             />
             <Reviews change={change} />
             <Evidence change={change} />
@@ -465,7 +502,7 @@ export function ChangePage({
           </div>
         </div>
       </div>
-      {canApprove ? <ApprovalBar /> : null}
+      <ApprovalBar isNeeded={canApprove} page={page} />
     </div>
   );
 }

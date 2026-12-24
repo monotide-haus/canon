@@ -2,6 +2,7 @@ Feature: server release
   # canon: {"schema":1,"at":"2026-12-23T16:38:33Z","actor":{"agent_id":"srvship","role":"planner"}}
 
   # canon: {"schema":1,"at":"2026-12-23T16:38:33Z","actor":{"agent_id":"srvship","role":"planner"}}
+  @subject:remote-mode
   @case:happy
   @flow:canon-0-63-server.F6
   @server.release.01
@@ -11,6 +12,7 @@ Feature: server release
     Then one server owns a records volume of 20Gi and a backup volume on other storage, reads each secret from its Secret, and is probed on /healthz
 
   # canon: {"schema":1,"at":"2026-12-23T16:38:37Z","actor":{"agent_id":"srvship","role":"planner"}}
+  @subject:remote-mode
   @case:failure
   @flow:canon-0-63-server.F6
   @server.release.02
@@ -20,6 +22,7 @@ Feature: server release
     Then it is refused, and the message names the value to set
 
   # canon: {"schema":1,"at":"2026-12-23T16:38:40Z","actor":{"agent_id":"srvship","role":"planner"}}
+  @subject:remote-mode
   @case:happy
   @flow:canon-0-63-server.F6
   @server.release.03
@@ -29,6 +32,7 @@ Feature: server release
     Then /healthz answers with the version, both binaries say that version, and a stop signal ends the server within ten seconds
 
   # canon: {"schema":1,"at":"2026-12-23T16:38:43Z","actor":{"agent_id":"srvship","role":"planner"}}
+  @subject:remote-mode
   @case:failure
   @flow:canon-0-63-server.F6
   @server.release.04
@@ -38,6 +42,7 @@ Feature: server release
     Then the image gets the version's tag alone and every npm package goes out under next
 
   # canon: {"schema":1,"at":"2026-12-23T16:38:46Z","actor":{"agent_id":"srvship","role":"planner"}}
+  @subject:remote-mode
   @case:happy
   @flow:canon-0-63-server.F7
   @server.release.05
@@ -47,6 +52,7 @@ Feature: server release
     Then every object has a name of the new release, and nothing of the old git host is made or changed
 
   # canon: {"schema":1,"at":"2026-12-23T16:38:49Z","actor":{"agent_id":"srvship","role":"planner"}}
+  @subject:remote-mode
   @case:failure
   @flow:canon-0-63-server.F7
   @server.release.06

@@ -17,6 +17,11 @@ pub(crate) fn served() -> bool {
     std::env::var_os("CANON_SERVED").is_some()
 }
 
+/// Whether this call is a signed-on person's click on the server's web page: a server runs it and no token signed in.
+pub(crate) fn by_click() -> bool {
+    served() && std::env::var_os("CANON_TOKEN_NAME").is_none()
+}
+
 /// Whether the server filled in the commit of this call: it names none (`rev` is as canon defaults it), and a server
 /// takes from its caller a full commit id alone.
 pub(crate) fn filled_commit(rev: &str) -> bool {
@@ -52,8 +57,10 @@ pub(crate) fn runs(command: &str) -> bool {
 /// What `canon status` and the gate say of evidence whose base commit could not be read: a server's caller has no clone
 /// to deepen.
 pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
+    // `--json` names every cell, a text the first of them
+    let every = atip::json_mode();
     if !served() || !cells.shallow {
-        return cells.message();
+        return cells.message(every);
     }
     let whole = Unresolvable {
         shallow: false,
@@ -61,7 +68,7 @@ pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
     };
     format!(
         "{} Whoever runs the server restores the history.",
-        whole.message()
+        whole.message(every)
     )
 }
 
@@ -129,6 +136,10 @@ const GATE_SAID: &[(&str, &str)] = &[
         "copy the one from git history, or from a sibling scenario in the same file",
         "copy the one of a sibling scenario in the same text",
     ),
+    (
+        "and `canon migrate` moves `features/kind=feature/` there",
+        "and whoever runs the server moves `features/kind=feature/` there",
+    ),
 ];
 
 /// A sentence of canon's gate and formatter in a server's words: where one sends its reader to git, a checkout,
@@ -149,6 +160,17 @@ pub(crate) fn violations(found: &mut [canon_gate::Violation]) {
             violation.detail = gate_said(std::mem::take(&mut violation.detail));
         }
     }
+}
+
+/// [`canon_fmt::check`] of the corpus under `root`, what it finds in a server's words ([`gate_said`]).
+pub(crate) fn fmt_check(root: &Path) -> canon_fmt::FmtReport {
+    let mut report = canon_fmt::check(root);
+    if served() {
+        for violation in &mut report.violations {
+            violation.detail = gate_said(std::mem::take(&mut violation.detail));
+        }
+    }
+    report
 }
 
 /// The rule of `canon-gate`'s risk advisory that names `brief.md`, and the folder its other one names; held by a test.

@@ -65,10 +65,13 @@ pub const V51: &str = "0.51.0";
 pub const V54: &str = "0.54.0";
 /// The plan dialect 0.54 removed: the `old` of its [`Kind::Value`] row, refused in `canon.yaml` and in `canon ingest-plans --dialect`.
 pub const PLAN_DIALECT: &str = "openspec";
-/// The release in which canon became a client of a canon server and its first remote mode ended (`canon-0-63-server`).
+/// The release in which canon became a client of a canon server and its first remote mode ended (`canon-0-63-server`), and
+/// its grammar became uniform (`canon-0-63-cli-grammar`, #385).
 pub const V63: &str = "0.63.0";
-/// The decision of the 0.63 rows.
+/// The decisions of the 0.63 rows.
 const SERVER: &str = "a command works on a canon server without a copy (canon-0-63-server)";
+const GRAMMAR: &str =
+    "one verb for one read and one spelling for one option (canon-0-63-cli-grammar)";
 /// The decision of the 0.49 rows.
 const ATIP2: &str = "an operation of atip/2 (canon-0-49-atip-2)";
 
@@ -107,7 +110,7 @@ pub const fn releases(since: &str) -> (&'static str, &'static str) {
     } else if is(since, V54) {
         ("0.53.0", "0.54.0")
     } else {
-        ("0.62.3", "0.63.0")
+        ("0.62.4", "0.63.0")
     }
 }
 
@@ -377,7 +380,7 @@ pub const ROWS: &[Row] = &[
     option("--resolution-sha", &["findings create", "findings close"], "--resolution-rev", "default HEAD when fixed", "D7b"),
     option("--introduced-by", &["findings create"], "--introduced-rev", "no default", "D7b"),
     // ── Value-named and shared options ──
-    option("--out", &["export"], "--output", "`-o` is the short form", "D1 Renames"),
+    option("--out", &["export"], "--output", "", "D1 Renames"),
     option("-k", &["retrieve"], "--top", "", "D1 Renames"),
     option("--k", &["retrieve"], "--top", "", "D1 Renames"),
     option("--role", &["retrieve"], "--for-role", "`--role` means only attribution", "D12"),
@@ -496,6 +499,27 @@ pub const ROWS: &[Row] = &[
         new: NONE,
         note: "records belong to no branch of the product repository",
         rule: SERVER,
+        since: V63,
+        operand: false,
+    },
+    // ── 0.63: one verb and one spelling ──
+    Row {
+        kind: Kind::Command,
+        old: "workflows show",
+        scope: &[],
+        new: "workflows get",
+        note: "the same operand, options and answer",
+        rule: GRAMMAR,
+        since: V63,
+        operand: false,
+    },
+    Row {
+        kind: Kind::Option,
+        old: "-o",
+        scope: &["export"],
+        new: "--output",
+        note: "no option of canon has a short form",
+        rule: GRAMMAR,
         since: V63,
         operand: false,
     },

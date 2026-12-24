@@ -1,6 +1,6 @@
 {
   "name": "@canon-dev/dashboard",
-  "version": "0.63.0-rc.1",
+  "version": "0.63.0",
   "description": "canon — zero-network DuckDB-Wasm dashboard rendering six dashboard panels over nine report snapshot marts.",
   "license": "MIT",
   "private": true,

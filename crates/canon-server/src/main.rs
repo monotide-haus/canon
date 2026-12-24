@@ -184,8 +184,7 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         "{}",
         json!({"event": "serve", "listen": bound, "version": VERSION})
     );
-    canon_server::http::serve(&front, &server);
-    Err("the server stopped taking requests".to_string())
+    canon_server::http::serve(&front, &server)
 }
 
 fn run() -> Result<Value, String> {

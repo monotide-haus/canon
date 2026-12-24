@@ -504,9 +504,10 @@ impl Planner {
             if let Err(msg) = refuse_pre_0_17(&self.repo_root, root) {
                 return Err(
                     crate::cli_error::refused("LAYOUT_MIGRATION_REQUIRED", msg).hint(
-                        atip::Hint::text(
+                        atip::Hint::text(crate::served::or(
                             "run `canon migrate` to move the repository to the current layout",
-                        ),
+                            "whoever runs the server upgrades the repository",
+                        )),
                     ),
                 );
             }
@@ -779,9 +780,10 @@ pub fn run_feature_new(
 
     if let Err(msg) = refuse_pre_0_17(&repo_root, root) {
         return crate::cli_error::refused("LAYOUT_MIGRATION_REQUIRED", msg)
-            .hint(atip::Hint::text(
+            .hint(atip::Hint::text(crate::served::or(
                 "run `canon migrate` to move the repository to the current layout",
-            ))
+                "whoever runs the server upgrades the repository",
+            )))
             .emit("canon features create", json);
     }
 

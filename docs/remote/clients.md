@@ -24,7 +24,7 @@ canon-server tokens revoke --config /etc/canon/canon-server.yaml --name build-ho
 
 - `--repositories` is required: a comma-separated list of `acme/widget`, `acme/*` for a whole owner, or `*` alone for every repository.
 - `--read-only` makes a token that cannot write.
-- `create` prints the token once. The server keeps only its hash, so a lost token is revoked and made again.
+- `create` prints the token once, as `data.token` of its JSON answer: `| jq -r .data.token > token` keeps it alone in a file. The server keeps only its hash, so a lost token is revoked and made again.
 - The running server sees a new or revoked token at the next request.
 
 On the host, keep the token and say who is working:
@@ -34,9 +34,11 @@ canon login --server https://canon.example.com --token-stdin < token
 export CANON_ROLE=implementer CANON_ACTOR=impl-1 CANON_SESSION=<one per session>
 ```
 
+A write needs the role and the actor. A read needs neither: without a role, `canon status` shows the next steps of every role.
+
 `login` writes `~/.config/canon/credentials.json`, readable by you only. Each record stores the actor, the session and the token's name. An actor or a session cannot review its own work, and an agent cannot approve in its own right: it passes on a person's answer.
 
-A command needs the server. When it cannot be reached the command fails, and there is no local copy. Run it again later: a write that was already saved is not saved twice.
+A command needs the server. When it cannot be reached the command fails, and there is no local copy. A server that takes the call and does not answer is given up after 150 seconds; the message says how long canon waited. Run it again later: a write that was already saved is not saved twice.
 
 ## CI
 
@@ -58,7 +60,7 @@ The job may read, add evidence and ask for the gate, for its own repository only
 
 ## People
 
-People open `https://canon.example.com/web/` behind your single sign-on. Everyone who gets through it can read. Only the people in the approvers file can approve, and the approval stands in the name listed there. After you change the file, restart the server.
+People open `https://canon.example.com/web/` behind your single sign-on. Everyone who gets through it can read. Only the people in the approvers file can approve, and the approval stands in the name listed there. A click on the web approves the brief alone: a policy that is new or changed stays unapproved until someone runs `canon policy approve --approver <name>`. After you change the file, restart the server.
 
 To find a person's `sub`, look them up in your sign-on's user list.
 

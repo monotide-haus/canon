@@ -27,15 +27,20 @@ storage:
 
 ## On a canon server
 
-A command works on a repository of a canon server instead of the files here when both are named. No checkout and no git are needed, and nothing is written in the folder you run it in.
+With a `remote:` block in `canon.yaml`, the records, the briefs and the settings of the repository are on a canon server and every command works on them there: same text, same JSON, same exit status, with no checkout and no git. Nothing is written to `.canon/` here. If that folder is still in the checkout, it is an old copy: do not read or edit it.
 
-- **Naming them**: `--server <URL>` and `--repository <owner>/<name>` on any command, else `CANON_SERVER` and `CANON_REPOSITORY`, else the `remote:` block of the nearest `canon.yaml`, which holds `url` and `repository` and nothing else. canon never guesses them from git. One without the other is `REMOTE_SETTINGS_REQUIRED`.
-- **The token**: `canon login --server <URL> --token-stdin < token.txt` keeps one per server, readable by you alone; `canon logout` forgets it. A missing or wrong one is `AUTHENTICATION_REQUIRED`.
-- **The answer** is the one the command gives in local mode: same text, same JSON, same exit status. Files you name are sent with the command.
-- **The commit you judged**: a review, finding or evidence names it by its full id, because the server does not see your working tree. Push the commit first.
-- **A text** (a brief, a feature file, `canon.yaml`, the policy): `canon texts get <id>`, then `canon texts put <id> --content <TEXT> --expected <SHA256>` with the sha256 you read. `TEXT_CONFLICT` means somebody saved it since: read it again and make your change on the new text.
+- **Who calls**: every write needs `CANON_ROLE` (planner, implementer, reviewer or orchestrator) and `CANON_ACTOR` (who works, one word); a read needs neither. Set `CANON_SESSION` (one for each session) before you show a brief: an approval you relay takes the text that session was shown. `ROLE_INVALID` means that a write names no role, or that the role does not exist.
+- **A path such as `.canon/changes/<slug>/brief.md` names a text on the server, not a file here.** Its id is the path with `/` written `~` and `=` written `:`; `canon texts list` prints them all. Read one with `canon texts get <ID>`, and save it whole with `canon texts put <ID> --content <TEXT> --expected <SHA256>` and the sha256 you read (`none` for a new text). `TEXT_CONFLICT` means somebody saved it since: read it again and make your change on the new text.
+- **The commit you judged**: push it first, then name its full id (`--rev <REV>`) with every evidence, review and finding, because the server does not see your working tree. `COMMIT_REQUIRED` means that you named none, `COMMIT_NOT_FOUND` that it is not pushed.
 - **A pull request**: `canon changes link <change> --url <URL>`, then `canon gate check --pull-request <n> --rev <commit>` with its head commit. `unverifiable` is not a pass; `none` means that no change is linked.
-- **No answer**: every command, reads too, fails with `REMOTE_UNAVAILABLE`; there is no copy. Run the same command again: a write the server already recorded is answered, not repeated.
+- **`AUTHENTICATION_REQUIRED`**: this host keeps no valid token for the server. Get one from whoever runs the server and keep it with `canon login --server <URL> --token-stdin < token.txt`.
+- **`REMOTE_UNAVAILABLE`**: the server did not answer, and there is no copy to work on. Run the same command again later: a write the server already recorded is answered, not repeated.
+
+## Reaching a canon server
+
+- **Naming it**: `--server <URL>` and `--repository <owner>/<name>` on any command, else `CANON_SERVER` and `CANON_REPOSITORY`, else the `remote:` block of the nearest `canon.yaml`, which holds `url` and `repository` and nothing else. canon never guesses them from git. One without the other is `REMOTE_SETTINGS_REQUIRED`.
+- **Tokens**: `canon login` keeps one per server, readable by you alone; `canon logout` forgets it.
+- **Files you name** are sent with the command.
 - **A folder with the copy of the old remote mode** (`storage.mode: remote`, `.canon/.git`) is `REMOTE_COPY_CONFLICT`, and nothing in it is touched, because it may hold records that never reached a server. The hint says how to bring them in.
 - `init`, `login`, `logout`, `schema`, `completion` and the `skills` commands always work on this machine. `REMOTE_OPERATION_UNSUPPORTED` names a command the server does not run.
 
@@ -60,6 +65,10 @@ Migrate reads the old values and does this with them:
 | `routing.trajectory`, `aging.trajectory` | removed without a warning |
 | `artifact_store` on an object store | refuses: the bytes the gate reads are not on disk. Download them into `.canon/artifacts/sha256/` first (the CHANGELOG has the steps) |
 | `artifact_store: { backend: local }`, or no `artifact_store` | applies |
+
+## A format this canon does not know
+
+`.canon/format` names the format of the records. A command that reads or writes records refuses one that is newer than this canon reads (or does not say one: empty, unreadable, or no version), with `MIGRATION_REQUIRED`, `canon migrate` included: nothing is read or written, and no option gets past it. Upgrade canon. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` still run. An older format or a missing file is handled as before.
 
 ## Reading records
 
@@ -132,7 +141,7 @@ then `canon migrate --commit --plan-digest <digest>`, moves it. Full rule:
 
 ## Where artifact bytes live (`attachments:`)
 
-Evidence attachment bytes are plain files at `.canon/artifacts/sha256/<digest>`, tracked by git. The digest is the sha256 of the bytes. A `<digest>.zst` in that directory is no blob: the store reads the digest as missing, `canon artifacts verify` skips it and `canon artifacts prune` does not delete it. The gate and `canon artifacts verify` read these files; `artifacts verify` hashes the bytes again.
+Evidence attachment bytes are plain files at `.canon/artifacts/sha256/<digest>`, tracked by git. The digest is the sha256 of the bytes. A `--report junit:` file is stored without the `hostname` attribute of its test suites, which names the machine the tests ran on (0.63); its digest is of that copy. A `<digest>.zst` in that directory is no blob: the store reads the digest as missing, `canon artifacts verify` skips it and `canon artifacts prune` does not delete it. The gate and `canon artifacts verify` read these files; `artifacts verify` hashes the bytes again.
 
 `attachments: git` (the default) leaves the files to git. `attachments: lfs` stores them with git LFS. canon does not speak the LFS protocol: it writes the real bytes to the same path, and git's LFS filter turns them into a pointer on `git add`. canon adds four things:
 

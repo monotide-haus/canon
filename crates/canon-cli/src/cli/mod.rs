@@ -334,7 +334,7 @@ pub enum Command {
     /// Check, lock and show workflow definitions (workflow/1, scale/1), and record a change's progress through them
     #[command(
         name = "workflows",
-        after_help = "Examples:\n  canon workflows check\n  canon workflows lock\n  canon workflows show delivery@1.0.0 --effective\n  canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence 'cargo test'\n  canon workflows status add-login\n\nDefinitions live under canon.yaml `workflows.root`, one file per version (<root>/<id>/<version>.yaml);\n`canon workflows lock` publishes a version, and a published version never changes.\n`done`, `skip`, `judge` and `verify` each write one workflow_event record; `evidence add`, `reviews ...` and\n`findings ...` take --workflow and --step as a tag, which never settles a step."
+        after_help = "Examples:\n  canon workflows check\n  canon workflows lock\n  canon workflows get delivery@1.0.0 --effective\n  canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence 'cargo test'\n  canon workflows status add-login\n\nDefinitions live under canon.yaml `workflows.root`, one file per version (<root>/<id>/<version>.yaml);\n`canon workflows lock` publishes a version, and a published version never changes.\n`done`, `skip`, `judge` and `verify` each write one workflow_event record; `evidence add`, `reviews ...` and\n`findings ...` take --workflow and --step as a tag, which never settles a step."
     )]
     Workflow {
         #[command(subcommand)]

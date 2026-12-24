@@ -85,8 +85,10 @@
 //! the SAME exit code this module's contract above assigns the same
 //! condition — see [`TypedContractError`].
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+use canon_gate::staleness::Unresolvable;
 use canon_gate::{
     evidence_note_of, gate_task, install_hooks, promote as gate_promote, promote_staged,
     EvidenceNote, FailureClass, GateContext, GateCtx, GateReport, HookEntry, InstallOutcome,
@@ -805,9 +807,15 @@ pub fn run_check(
         ));
     }
     // The cells of passing evidence whose base commit git could not read (0.39): staleness could not be judged for them, and the verdicts above are what they were.
-    let unresolvable = gate_context.staleness_unresolvable();
-    if !unresolvable.is_empty() && scope.is_none() {
-        let message = crate::served::unresolvable(unresolvable);
+    let all = gate_context.staleness_unresolvable();
+    let unresolvable = match &scope {
+        None => Cow::Borrowed(all),
+        // a server that judges a part, a pull request, says it of that part
+        Some(_) if code_commit::named().is_some() => Cow::Owned(all.of(ours)),
+        Some(_) => Cow::Owned(Unresolvable::none()),
+    };
+    if !unresolvable.is_empty() {
+        let message = crate::served::unresolvable(&unresolvable);
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory(
             "staleness_unresolvable",

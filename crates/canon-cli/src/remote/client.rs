@@ -279,7 +279,11 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
         document.insert("idempotencyKey".into(), Value::from(key.text.as_str()));
     }
 
-    let server = Server::new(address, super::credentials::token(&address.server)?);
+    let server = Server::new(
+        address,
+        super::credentials::token(&address.server)?,
+        http::WAIT,
+    );
     let http = atip::Step::new(call.operation.clone(), document)
         .to_http(crate::spec::structure().for_crate(), "")
         .map_err(|problem| match problem {

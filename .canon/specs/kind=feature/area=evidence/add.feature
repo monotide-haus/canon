@@ -906,3 +906,66 @@ Feature: evidence add
     Then the skip code is BRIEF_APPROVAL_STALE, BRIEF_APPROVAL_REQUIRED and BRIEF_MIGRATION_REQUIRED, and --override-reason does not waive the last
     And the BRIEF_APPROVAL_STALE skip names the section that changed
     And once the brief is approved the same batch records the skipped scenarios, the others are unchanged and briefSkipped is empty
+
+  # canon: {"schema":1,"at":"2026-12-24T00:22:46Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:evidence-attestation
+  @case:happy
+  @flow:canon-0-63-junit-hostname.F1
+  @evidence.add.138
+  Scenario: A stored JUnit report does not name the machine, and the gate accepts the record
+    Given a JUnit report whose suite elements carry a hostname attribute
+    When evidence is added with --report junit
+    Then the stored copy carries no hostname attribute, every other byte is the report's, and the record holds the digest of the copy
+    And the file on disk is unchanged, and canon gate check and canon artifacts verify accept the record
+
+  # canon: {"schema":1,"at":"2026-12-24T00:22:46Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:evidence-attestation
+  @case:failure
+  @flow:canon-0-63-junit-hostname.F1
+  @evidence.add.139
+  Scenario: Only the hostname attribute of a suite element goes; the same word anywhere else is kept
+    Given a report that also has hostname in another element's attribute, in an attribute value, a test name, a test's output, a comment, CDATA and a property
+    When canon takes the hostname attribute out of the suite elements
+    Then each of those other places is kept byte for byte
+
+  # canon: {"schema":1,"at":"2026-12-24T00:22:46Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:evidence-attestation
+  @case:edge
+  @flow:canon-0-63-junit-hostname.F1
+  @evidence.add.140
+  Scenario: A report that names no machine is stored byte for byte
+    Given a JUnit report that names no machine
+    When evidence is added with --report junit
+    Then the stored blob is the report's own bytes and the record holds their digest
+
+  # canon: {"schema":1,"at":"2026-12-24T00:22:47Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:evidence-attestation
+  @case:edge
+  @flow:canon-0-63-junit-hostname.F1
+  @evidence.add.141
+  Scenario: Every command that takes a JUnit report stores the same copy
+    Given a JUnit report that names its machine
+    When it is bound by evidence add-all with --from-ci, or by evidence audit
+    Then the stored copy carries no hostname, and every digest the records hold for the report is the copy's
+
+  # canon: {"schema":1,"at":"2026-12-24T00:22:47Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:evidence-attestation
+  @case:edge
+  @flow:canon-0-63-junit-hostname.F1
+  @evidence.add.142
+  Scenario: A report bound as an artifact too keeps its name in that copy, and the command says so
+    Given a JUnit report that names its machine
+    When evidence is added with the same file as --report and as --artifact
+    Then the report's copy is stored without the name and the artifact's as the file is
+    And the command warns that the artifact copy is stored with the name of the machine
+
+  # canon: {"schema":1,"at":"2026-12-24T00:22:47Z","actor":{"agent_id":"canon-owner-per-soo"}}
+  @subject:evidence-attestation
+  @case:failure
+  @flow:canon-0-63-junit-hostname.F2
+  @evidence.add.143
+  Scenario: A report changed after it was read is refused and nothing is stored
+    Given canon has read a report and taken the digest of the copy to store
+    When the file changes before canon stores it
+    Then the store is refused and nothing is stored
+    And an unchanged file is stored under that digest

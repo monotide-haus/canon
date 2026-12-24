@@ -648,16 +648,24 @@ fn finish(request: tiny_http::Request, reply: Reply, started: Instant, noted: &N
 }
 
 /// Serves `server` until the process ends.
-pub fn serve(front: &Arc<Front>, server: &tiny_http::Server) {
+pub fn serve(front: &Arc<Front>, server: &tiny_http::Server) -> ! {
     let sweeping = Arc::clone(front);
     std::thread::spawn(move || loop {
         sweeping.uploads.sweep(SystemTime::now());
         std::thread::sleep(SWEEP_EVERY);
     });
     let in_flight = Arc::new(AtomicUsize::new(0));
-    for request in server.incoming_requests() {
+    loop {
+        let request = match server.recv() {
+            Ok(request) => request,
+            Err(problem) => {
+                crate::run::log_problem("a connection is not taken", &problem);
+                continue;
+            }
+        };
         let health = request.url() == HEALTH;
-        if health || in_flight.load(Ordering::Acquire) >= MAX_IN_FLIGHT {
+        if health || request.on_spare_place() || in_flight.load(Ordering::Acquire) >= MAX_IN_FLIGHT
+        {
             let reply = if health {
                 Reply::json(200, http::JSON, &json!({"ok": true, "version": VERSION}))
             } else {

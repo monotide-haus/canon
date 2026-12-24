@@ -8,9 +8,9 @@
 //! | `GET /web/assets/<name>` | a file of the pages |
 //! | `GET /web/api/me` | who is signed in, who may approve, and the repositories |
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
-//! | `GET /web/api/repos/{owner}/{name}/changes/{change}` | `changes get` |
+//! | `GET /web/api/repos/{owner}/{name}/changes/{change}` | `changes get`; of an approved brief, `policy` as `policy get` states it |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}/files/{id}` | the bytes `files get` answers |
-//! | `POST /web/api/repos/{owner}/{name}/changes/{change}/approve` | `briefs approve`, from `{"digest": "sha256:…"}` |
+//! | `POST /web/api/repos/{owner}/{name}/changes/{change}/approve` | `briefs approve`, from `{"digest": "sha256:…"}`; the brief alone, never the policy |
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -42,6 +42,8 @@ const SIGNED_OUT: &str = r#"<!doctype html>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23115b6e'/%3E%3Cpath d='M10.8 5.7a3.6 3.6 0 1 0 0 4.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>canon</title>
 <style>
+/* crosses with the page before it and after, as the app's own pages do */
+@view-transition { navigation: auto; }
 :root { --background: oklch(0.972 0.003 247.9); --foreground: oklch(0.18 0.004 285);
   --primary: oklch(0.4348 0.0776 222.85); --on-primary: oklch(1 0 0); }
 @media (prefers-color-scheme: dark) {
@@ -489,10 +491,16 @@ impl Pages {
                 200,
                 &self.operation(&repository, caller, "briefs.list", json!({"all": true}))?,
             )),
-            ["changes", change] if reads => Ok(json_response(
-                200,
-                &self.operation(&repository, caller, "changes.get", json!({"id": change}))?,
-            )),
+            ["changes", change] if reads => {
+                let mut document =
+                    self.operation(&repository, caller, "changes.get", json!({"id": change}))?;
+                // an approved brief lets work start; what the gate says of it hangs on the policy too
+                if document["data"]["status"] == "approved" {
+                    let policy = self.operation(&repository, caller, "policy.get", json!({}))?;
+                    document["data"]["policy"] = policy["data"]["state"].clone();
+                }
+                Ok(json_response(200, &document))
+            }
             ["changes", change, "files", id] if reads => {
                 self.file_of_change(&repository, caller, change, id)
             }

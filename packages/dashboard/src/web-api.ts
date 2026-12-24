@@ -115,6 +115,8 @@ export interface ChangeView {
     sections: Section[];
   };
   approval: { state: PartState; approver?: string; at?: string; current: boolean };
+  /** Of an approved brief: what `policy get` says of the policy's approval. */
+  policy?: "none" | "approved" | "unapproved" | "changed" | "unreadable";
   reviews: Part<RecordItem<ReviewRecord>>;
   findings: Part<RecordItem<FindingRecord>>;
   evidence: Part<RecordItem<EvidenceRecord>>;
@@ -149,6 +151,14 @@ export class Failed extends Error {
 const RELOADED = "canon.signon-reload";
 
 /**
+ * Loads the page again, crossing into it as from page to page. Not `reload()`, which a browser never crosses: the page
+ * would be gone in one frame.
+ */
+export function openAgain(): void {
+  window.location.replace(window.location.pathname + window.location.search);
+}
+
+/**
  * A read that finds the sign-on expired loads the page again, which is how the sign-on in front of the server gets a
  * new token. Once: when that happens again right after, it is shown.
  */
@@ -156,7 +166,7 @@ function reloadForSignOn(): boolean {
   const last = Number(sessionStorage.getItem(RELOADED) ?? 0);
   if (Date.now() - last < 30_000) return false;
   sessionStorage.setItem(RELOADED, String(Date.now()));
-  window.location.reload();
+  openAgain();
   return true;
 }
 

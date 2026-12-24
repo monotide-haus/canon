@@ -71,7 +71,7 @@ The gate takes a pull request and its head commit, not the temporary merge commi
 | `unverifiable` | a commit is not there or the code host does not answer; it fails |
 | `none` | no change is linked: nothing was judged, and nothing is blocked |
 
-Local mode leaves old evidence green when its commit is missing from the clone. The server does not, because it can fetch. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
+Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), naming the record and the commit, so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
 
 ## Code facts
 
@@ -99,7 +99,7 @@ An owner on a mirror gets no webhook and no check. The code is fetched when a re
 | the commit | answer |
 |---|---|
 | present or fetched | judged |
-| GitHub says it does not exist | `COMMIT_NOT_FOUND`, nothing recorded; old evidence naming it is stale |
+| GitHub says it does not exist | `COMMIT_NOT_FOUND`, nothing recorded; old evidence naming it keeps its verdict, and the gate warns |
 | not on the mirror, or no answer | 503, ask again, nothing recorded; a mirror may lag, so it proves no absence |
 
 These are the answers to a write or a read. The gate says `unverifiable` when it has no commit to judge.
@@ -133,7 +133,7 @@ A change also holds files: receipts, images, and what a workflow step names. The
 
 | caller | proof | may |
 |---|---|---|
-| agent | a token per host, stored hashed, made for named repositories, read-only or not; actor and role are required | everything but a direct approval, within the token's repositories; it relays a person's answer |
+| agent | a token per host, stored hashed, made for named repositories, read-only or not; a write needs actor and role, a read neither | everything but a direct approval, within the token's repositories; it relays a person's answer |
 | person | the ID token of a single sign-on in front of the server: signature, issuer, audience and expiry are checked on each request | read; approve if their `sub` is on the approvers list |
 | CI | GitHub's identity token | read, add evidence and ask for the gate, for its own repository |
 

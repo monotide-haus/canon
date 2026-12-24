@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T03:06:11.663448325Z",
+  "attachments": [
+    {
+      "case": "evidence_ci_run_09_from_ci_refuses_rev_and_verdict",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "0f9bfa2b5493bf3aa753dec61e7471b8c72c0ecddd9d46e34d02e08d5763f74e"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "a35c6788e5d6b4fce8b97360ac0ea73aef3a45fc",
+  "digest": "sha256:4b0f21f2eb5d4146b23bd9de44311da85d8ab25af25feb6f7eb3a2e4e0b47834",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios> on 0cdecca76"
+  },
+  "evidence_sha": "0cdecca767d78f358a1784d2da3dee53e7eccb09",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 372,
+  "scenario_id": "evidence.ci-run.09",
+  "schema": 3,
+  "staging_id": "ff3c6a29",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

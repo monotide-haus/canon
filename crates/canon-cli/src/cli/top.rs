@@ -228,7 +228,7 @@ pub struct ExportArgs {
     #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
     pub after: Option<DateTime<Utc>>,
     /// Write the manifest to this file (mode 0600) instead of stdout
-    #[arg(short = 'o', long = "output", value_name = "FILE")]
+    #[arg(long = "output", value_name = "FILE")]
     pub output: Option<PathBuf>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,

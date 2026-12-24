@@ -1,0 +1,20 @@
+# canon's copy of tiny_http: see CANON.md.
+[package]
+name = "tiny_http"
+version = "0.12.0"
+edition = "2018"
+description = "Low level HTTP server library"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/tiny-http/tiny-http"
+publish = false
+
+[dependencies]
+ascii = "1.0"
+chunked_transfer = "1"
+httpdate = "1.0.2"
+log = "0.4.4"
+
+# Upstream's code as released: its own warnings are not canon's. The TLS features are left out, and the code behind them
+# stays unbuilt.
+[lints.rust]
+warnings = "allow"

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
@@ -980,6 +980,102 @@ fn server_front_06_a_body_over_the_limit_is_refused_before_it_is_read() {
     assert_eq!(call.code(), (413, "INPUT_TOO_LARGE".to_string()));
 }
 
+/// A declared body is never read past what its call takes: the answer comes with none of it sent, the connection is
+/// closed, and the next call is answered. A head past its limit gets no answer of a route.
+#[test]
+fn a_declared_body_is_never_read_past_the_limit() {
+    const FAR: usize = 1_000_000_000_000_000;
+    let moved = moved();
+    let server = serving(&moved);
+    let bearer = ("Authorization", "Bearer agent-secret");
+    let upload = format!("/repos/{REPOSITORY}/uploads/{}", "0".repeat(64));
+    let findings = format!("/repos/{REPOSITORY}/v2/findings");
+    for (method, path, headers, status) in [
+        ("POST", findings.as_str(), &[][..], 401),
+        ("POST", "/nothing", &[][..], 404),
+        ("PUT", upload.as_str(), &[bearer][..], 413),
+        ("GET", "/healthz", &[][..], 200),
+    ] {
+        let answered = send(server.address, method, path, headers, b"", Some(FAR));
+        assert_eq!(answered.status, status, "{path}");
+        assert_eq!(answered.headers["connection"], "close", "{path}");
+        assert_eq!(server.get("/healthz").status, 200, "after {path}");
+    }
+
+    let mut socket = TcpStream::connect(server.address).expect("connect to the server");
+    socket
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .expect("a read timeout");
+    let head = format!(
+        "GET /healthz HTTP/1.1\r\nHost: x\r\nLong: {}\r\n\r\n",
+        "a".repeat(70_000)
+    );
+    // the server closes before the last bytes are sent, so either call may fail
+    let _ = socket.write_all(head.as_bytes());
+    let mut answer = Vec::new();
+    let _ = socket.read_to_end(&mut answer);
+    assert!(!answer.starts_with(b"HTTP/1.1 200"), "a head of 70 kB");
+    assert_eq!(server.get("/healthz").status, 200);
+}
+
+/// Connections that send nothing, or a head and no body, hold no other call back.
+#[test]
+fn a_waiting_connection_holds_no_other_call() {
+    let moved = moved();
+    let server = serving(&moved);
+    let mut waiting: Vec<TcpStream> = (0..70)
+        .map(|_| TcpStream::connect(server.address).expect("connect to the server"))
+        .collect();
+    for socket in &mut waiting[..35] {
+        socket
+            .write_all(b"GET /healthz HTTP/1.1\r\nHost: x\r\nContent-Length: 5000\r\n\r\n")
+            .expect("send a head");
+    }
+    let started = Instant::now();
+    assert_eq!(server.get("/healthz").status, 200);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+/// canon-server keeps at most 256 connections.
+#[test]
+fn canon_server_keeps_at_most_256_connections() {
+    let moved = moved();
+    let server = serving(&moved);
+    // more than the 256 and the places kept for health checks together
+    let mut waiting: Vec<TcpStream> = (0..280)
+        .map(|index| {
+            // the server takes what has arrived before its queue is full
+            if index % 64 == 63 {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            TcpStream::connect(server.address).expect("connect to the server")
+        })
+        .collect();
+    let mut read = |index: usize, wait: Duration| {
+        let socket = &mut waiting[index];
+        socket.set_read_timeout(Some(wait)).expect("a read timeout");
+        socket.read(&mut [0]).map_err(|problem| problem.kind())
+    };
+
+    assert_eq!(server.get("/healthz").status, 200);
+    // nothing else is answered on those places
+    assert_eq!(server.get("/nothing").status, 503);
+    // the first 256 are open, and of those over them only the newest
+    for open in [0, 255, 279] {
+        let answer = read(open, Duration::from_millis(100));
+        assert_eq!(answer, Err(std::io::ErrorKind::WouldBlock), "{open}");
+    }
+    assert_eq!(read(256, Duration::from_secs(5)), Ok(0));
+
+    // the server ends them itself, and the places are free again
+    assert_eq!(read(255, Duration::from_secs(20)), Ok(0));
+    assert_eq!(server.get("/nothing").status, 404);
+}
+
 #[test]
 fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
     let moved = moved();
@@ -1114,15 +1210,58 @@ fn server_front_09_role_token_and_scope_are_checked_alike_in_both_forms() {
             );
         }
     }
-    // a read needs a role as well, and no sign-on is taken for one
+    // a read needs no role, but a wrong one is refused, and no sign-on is taken for one
     for (as_who, code) in [
-        (caller("agent-secret", None), "ROLE_INVALID"),
+        (caller("agent-secret", Some("human")), "ROLE_INVALID"),
         (caller("person-secret", Some("reviewer")), "OWNER_DENIED"),
     ] {
         assert_eq!(server.read("status", &json!({}), as_who).code().1, code);
     }
     let dropped = server.write("findings", &with(found, "as", json!("planner")), REVIEWER);
     assert_eq!(dropped.code(), (422, "INPUT_INVALID".to_string()));
+    assert_eq!(moved.state(), kept);
+}
+
+#[test]
+fn server_client_17_a_read_asks_for_neither_a_role_nor_an_actor() {
+    let moved = moved();
+    let server = serving(&moved);
+    let kept = moved.state();
+    let nobody = As {
+        token: "agent-secret",
+        role: None,
+        actor: None,
+    };
+    let status = server.read("status", &json!({}), nobody);
+    assert_eq!(status.status, 200, "{}", status.json());
+    let told = |answered: &Answered| answered.json()["data"].get("waitingOn").is_some();
+    assert!(
+        !told(&status) && told(&server.read("status", &json!({}), REVIEWER)),
+        "without a role no step is held back for another role"
+    );
+    for (who, logged) in [(nobody, "agent"), (REVIEWER, "rev")] {
+        let answered = server.read("query", &json!({"kind": "evidence"}), who);
+        assert_eq!(answered.status, 200, "{}", answered.json());
+        let log = std::fs::read_to_string(moved.folder().join(".canon/audit/access.jsonl"))
+            .expect("the access log");
+        let last: Value = serde_json::from_str(log.lines().last().expect("a line")).expect("JSON");
+        assert_eq!(last["actor"], logged, "{last}");
+    }
+    let stranger = As {
+        role: Some("human"),
+        ..nobody
+    };
+    let refused = server.read("status", &json!({}), stranger);
+    assert_eq!(refused.code(), (422, "ROLE_INVALID".to_string()));
+    let found = fixture::finding(4, 1, &moved.fixture.reviewed);
+    let no_actor = As {
+        actor: None,
+        ..REVIEWER
+    };
+    for (who, code) in [(nobody, "ROLE_INVALID"), (no_actor, "INPUT_INVALID")] {
+        let refused = server.write("findings", &found, who);
+        assert_eq!(refused.code(), (422, code.to_string()));
+    }
     assert_eq!(moved.state(), kept);
 }
 
@@ -1931,8 +2070,11 @@ fn server_front_19_the_binary_serves_with_its_own_tokens_and_logs_no_secret() {
     while requests.len() < 2 {
         line.clear();
         assert_ne!(log.read_line(&mut line).expect("read the log"), 0);
-        assert!(!line.contains(&token), "{line}");
-        assert!(!line.contains("query-secret"), "{line}");
+        assert!(!line.contains(&token), "a log line holds the token");
+        assert!(
+            !line.contains("query-secret"),
+            "a log line holds the query's value"
+        );
         let entry: Value = serde_json::from_str(&line).expect("one JSON line");
         if entry["event"] == "request" {
             requests.push(entry);
