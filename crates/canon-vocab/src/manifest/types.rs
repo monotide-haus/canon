@@ -240,6 +240,15 @@ mod tests {
     }
 
     #[test]
+    fn type_accepts_checks_every_item_of_a_list() {
+        let ty = Type::List(Box::new(Type::Str));
+        let text = Literal::Str("a".into());
+        assert!(type_accepts(&ty, &Literal::List(vec![text.clone(), text.clone()])));
+        assert!(!type_accepts(&ty, &Literal::List(vec![text.clone(), Literal::Num(1.0)])));
+        assert!(!type_accepts(&ty, &text));
+    }
+
+    #[test]
     fn type_accepts_checks_evidence_structural_shape_only() {
         let mut m = std::collections::BTreeMap::new();
         m.insert("kind".to_string(), Literal::Str("test-run".into()));

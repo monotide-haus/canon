@@ -8,7 +8,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 - The `handoff` adapter of `canon ingest-records`. It read the `handoff` records in `.canon/progress.db` and made events of them, and no event ever led to a verdict: verdicts, trajectories and strategies stay as they were. The answer has no `handoff` entry in `adapters` and no `progressStore` any more (its schema version is 3.1), and the text output has no `progress store:` line. No record is changed or deleted.
 - The setting `handoff_templates` in `canon.yaml`. It listed the body templates that a repository allowed for `handoff` records. Nothing replaces it: take it out.
-- The body templates in canon's own vocabulary: the directives `handoff-dev`, `handoff-design`, `handoff-content` and `handoff-test`, and the enum `handoff-domain`. They checked the body of a `handoff` record before it was written. A vocabulary of your own is not affected.
+- The body templates in canon's own vocabulary: the directives `handoff-dev`, `handoff-design`, `handoff-content` and `handoff-test`, and the enum `handoff-domain`. No command used them, so no check is lost. A vocabulary of your own is not affected.
 
 ## 0.63.1 (2026-12-25)
 
