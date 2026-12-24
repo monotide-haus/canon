@@ -157,7 +157,7 @@ This repo is managed with canon (canon {version}). Canon records the work as evi
 ## The rest comes from the binary
 
 - Run `canon skills get canon` for the full guide (`--full` appends every reference).
-- If `canon.yaml` has a `remote:` block, the records are on a canon server and not in `.canon/` here: read \"On a canon server\" in `canon skills get canon-storage` first.
+- If `canon.yaml` has `remote:` (a server), run `canon skills get canon-storage` first.
 - Run `canon skills get role-implementer` for your role (also `role-planner`, `role-reviewer`, `role-orchestrator`).
 - Never guess an argument: your role guide's Commands block lists every argument of every operation the role uses; ask `canon schema <operation>` only for an operation it does not list, or after an `INPUT_INVALID` refusal.
 - Human-only acts (`canon briefs approve`, `canon policy approve`, `canon divergences accept`, `canon changes drop`, `canon changes defer`, `canon changes reopen`, a `canon migrate --commit` that re-binds `Approved:` lines): show the human what they approve (`canon briefs get <slug> --body`, to their own view, never retyped), ask with the harness question tool (`ask` in omp, `AskUserQuestion` in Claude Code, otherwise in the chat), count only an explicit approval, then record it with `--relayed-via <tool> --relay-ref <source>`; never remove your role to get past the refusal (`canon skills get role-planner` has the steps).
