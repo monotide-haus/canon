@@ -40,6 +40,7 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 
 ### Fixed
 
+- The first command that writes in a fresh clone no longer syncs each scenario index file to the disk: on a busy disk a few thousand of them took many minutes. The index is made from the `.feature` files, so a file a crash cut short is made again. Records are synced as before.
 - An empty or unreadable `.canon/format` is refused like one of a newer canon (`MIGRATION_REQUIRED`), no longer taken for a missing file and written over. `canon skills-install`, which runs at any format, leaves the file as it is.
 
 ## 0.62.4 (2026-12-24)

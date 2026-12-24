@@ -2275,6 +2275,36 @@ mod tests {
         );
     }
 
+    /// The index is written without a sync, so a crash can leave a file empty or cut short: it does not parse, its scenario
+    /// counts as not indexed, and the next sync writes it again.
+    #[test]
+    fn an_index_file_cut_short_is_written_again() {
+        let repo = TempDir::new().unwrap();
+        write_clean_feature(
+            &repo.path().join(paths::SPECS_DIR),
+            "world",
+            "hotdeal",
+            "01",
+            "Opening the hotdeal overlay",
+        );
+        run_sync(repo.path(), None).unwrap();
+        let ledger = GateCtx::from_repo(repo.path()).ledger_root;
+        let index = std::fs::read_dir(ledger.join("kind=scenario"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let whole = std::fs::read(&index).unwrap();
+        std::fs::write(&index, &whole[..whole.len() / 2]).unwrap();
+
+        assert_eq!(run_sync(repo.path(), None).unwrap().total_written(), 1);
+        let result = GitTier::new(&ledger)
+            .read(&TierQuery::kind(RecordKind::Scenario))
+            .unwrap();
+        assert_eq!(result.records.len(), 1, "the scenario is indexed again");
+    }
+
     #[test]
     fn a_changed_feature_file_produces_exactly_one_new_record() {
         let repo = TempDir::new().unwrap();
