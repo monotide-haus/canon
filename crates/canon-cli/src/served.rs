@@ -129,6 +129,10 @@ const GATE_SAID: &[(&str, &str)] = &[
         "copy the one from git history, or from a sibling scenario in the same file",
         "copy the one of a sibling scenario in the same text",
     ),
+    (
+        "and `canon migrate` moves `features/kind=feature/` there",
+        "and whoever runs the server moves `features/kind=feature/` there",
+    ),
 ];
 
 /// A sentence of canon's gate and formatter in a server's words: where one sends its reader to git, a checkout,
@@ -149,6 +153,17 @@ pub(crate) fn violations(found: &mut [canon_gate::Violation]) {
             violation.detail = gate_said(std::mem::take(&mut violation.detail));
         }
     }
+}
+
+/// [`canon_fmt::check`] of the corpus under `root`, what it finds in a server's words ([`gate_said`]).
+pub(crate) fn fmt_check(root: &Path) -> canon_fmt::FmtReport {
+    let mut report = canon_fmt::check(root);
+    if served() {
+        for violation in &mut report.violations {
+            violation.detail = gate_said(std::mem::take(&mut violation.detail));
+        }
+    }
+    report
 }
 
 /// The rule of `canon-gate`'s risk advisory that names `brief.md`, and the folder its other one names; held by a test.

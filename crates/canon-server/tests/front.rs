@@ -1931,8 +1931,11 @@ fn server_front_19_the_binary_serves_with_its_own_tokens_and_logs_no_secret() {
     while requests.len() < 2 {
         line.clear();
         assert_ne!(log.read_line(&mut line).expect("read the log"), 0);
-        assert!(!line.contains(&token), "{line}");
-        assert!(!line.contains("query-secret"), "{line}");
+        assert!(!line.contains(&token), "a log line holds the token");
+        assert!(
+            !line.contains("query-secret"),
+            "a log line holds the query's value"
+        );
         let entry: Value = serde_json::from_str(&line).expect("one JSON line");
         if entry["event"] == "request" {
             requests.push(entry);

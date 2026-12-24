@@ -954,3 +954,69 @@ fn a_server_s_advisories_and_warnings_name_no_file_of_a_folder() {
     let warnings = status["meta"]["warnings"].to_string();
     assert!(!warnings.contains(".canon/"), "{warnings}");
 }
+
+/// What canon's formatter finds is written for a folder: a server says it without the folder's git, and names a text by
+/// the id its caller saves it under.
+#[test]
+fn a_server_words_what_the_format_check_finds() {
+    let dir = repo();
+    let r = dir.path();
+    let served = [("CANON_SERVED", "1")];
+    let id = ".canon~specs~kind:feature~area:auth~login.feature";
+    let unsigned =
+        "Feature: auth login\n\n  @auth.login.01\n  Scenario: Sign in\n    Given a form\n";
+
+    let put = save(id, unsigned, "none", "writer-a");
+    let message = |env: &[(&str, &str)]| {
+        let (_, answer) = run_env(r, &put, env);
+        assert_eq!(answer["error"]["code"], "TEXT_INVALID", "{answer}");
+        string(&answer["error"]["message"])
+    };
+    let here = message(&[]);
+    assert!(here.contains("git history"), "{here}");
+    let there = message(&served);
+    assert!(there.contains(&format!("the text `{id}`")), "{there}");
+    for folder in ["git", ".canon/", "kind=feature/"] {
+        assert!(!there.contains(folder), "{folder}: {there}");
+    }
+
+    let file = r.join(".canon/specs/kind=feature/area=auth/login.feature");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, unsigned).unwrap();
+    for args in [&["format"][..], &["inventory", "sync"]] {
+        let (_, answer) = run_env(r, args, &served);
+        let said = answer.to_string();
+        assert!(said.contains("sibling scenario"), "{args:?}: {said}");
+        assert!(!said.contains("git history"), "{args:?}: {said}");
+    }
+}
+
+/// A server names a spec root on a layout canon no longer reads by its key in canon.yaml: its caller has no folder to look
+/// for it in, and no `canon migrate`.
+#[test]
+fn a_server_names_the_spec_root_it_cannot_read_by_its_key() {
+    let dir = repo();
+    let r = dir.path();
+    let old = r.join(".canon/specs/features/kind=feature/area=auth/login.feature");
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::write(&old, "Feature: auth login\n").unwrap();
+
+    let check = ["gate", "check"];
+    let found = |env: &[(&str, &str)]| {
+        let (_, answer) = run_env(r, &check, env);
+        answer["data"]["violations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|violation| violation["subject"] == "root")
+            .map(|violation| violation["message"].to_string())
+            .collect::<String>()
+    };
+    let here = found(&[]);
+    assert!(here.contains("canon migrate"), "{here}");
+    let there = found(&[("CANON_SERVED", "1")]);
+    assert!(there.contains("spec root `root` of canon.yaml"), "{there}");
+    for folder in ["canon migrate", ".canon/specs"] {
+        assert!(!there.contains(folder), "{folder}: {there}");
+    }
+}

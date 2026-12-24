@@ -1484,6 +1484,11 @@ pub fn run_move(
         _ => Vec::new(),
     };
 
+    // A server words the findings once they are all gathered. What `canon gate check` compares with its own, the ship
+    // guard's, stays as the gate wrote it until the check words both.
+    crate::served::violations(&mut blocking);
+    crate::served::violations(&mut waivable);
+
     // Advisory mode (0.62): the move is made when only process reasons stand against it. One reason of another kind
     // refuses it with every reason named, as without the mode. What `--override-reason` waives stays an override.
     let mut tolerance = crate::advisory::Tolerance::of(&repo);
@@ -1746,7 +1751,6 @@ fn ship_blocking(
         SHIP_PREFIX,
         true,
     ));
-    crate::served::violations(&mut blocking);
     blocking
 }
 

@@ -598,37 +598,38 @@ impl Drop for Server {
         }
         let pem = github_pem();
         let secrets = [
-            WEBHOOK_SECRET,
-            TOKEN,
-            "the-mirror-token-of-this-test",
-            self.token.as_str(),
-            pem.lines().nth(1).unwrap(),
-            // the head of a signed token
-            "eyJhbGciOiJSUzI1NiI",
+            ("the webhook secret", WEBHOOK_SECRET),
+            ("the installation token", TOKEN),
+            ("the mirror token", "the-mirror-token-of-this-test"),
+            ("the caller's token", self.token.as_str()),
+            ("a line of the private key", pem.lines().nth(1).unwrap()),
+            ("the head of a signed token", "eyJhbGciOiJSUzI1NiI"),
         ];
         let log = self.log();
         assert!(
             log.contains("\"event\":\"serve\""),
             "the log was read: {log}"
         );
-        for secret in secrets {
-            assert!(!log.contains(secret), "a secret is in the log:\n{log}");
+        for (kind, secret) in secrets {
+            assert!(!log.contains(secret), "the log holds {kind}");
         }
         let data = self.log.with_file_name("data");
         for repository in [REPOSITORY, MIRRORED] {
             let config = data.join("repos").join(repository).join(".git/config");
             let text = fs::read_to_string(&config).unwrap();
-            assert!(
-                !secrets.iter().any(|secret| text.contains(secret)),
-                "{text}"
-            );
+            for (kind, secret) in secrets {
+                assert!(
+                    !text.contains(secret),
+                    "the settings of {repository} hold {kind}"
+                );
+            }
         }
         for (name, bytes) in files(&data, |_| true) {
-            for secret in secrets {
+            for (kind, secret) in secrets {
                 let found = bytes
                     .windows(secret.len())
                     .any(|part| part == secret.as_bytes());
-                assert!(!found, "a secret is in {name}");
+                assert!(!found, "{name} holds {kind}");
             }
         }
     }
@@ -934,7 +935,10 @@ fn server_github_09_after_an_hour_the_token_is_new_and_a_silent_repository_is_re
     assert_eq!(held.tokens.len(), 2);
     assert_eq!(held.refused, 0, "a token that had ended was sent");
     let shown = format!("{app:?}");
-    assert!(!shown.contains(TOKEN), "{shown}");
+    assert!(
+        !shown.contains(TOKEN),
+        "the App's debug form shows the token"
+    );
 }
 
 #[test]

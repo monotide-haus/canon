@@ -940,3 +940,48 @@ fn gate_advisory_24_the_last_days_list_what_blocks_after_the_end() {
     seed_review(r);
     assert_eq!(mode(r)["ending"]["count"], 0);
 }
+
+/// A server words a finding only after `canon gate check` has compared the ship guard's with its own: a subject shipped under
+/// the mode has the same violations listed there as in its folder, none of them twice.
+#[test]
+fn a_server_lists_a_shipped_subject_s_violation_once() {
+    let dir = unreviewed();
+    let r = dir.path();
+    write_policy(r, "  require_proof: {}\n");
+    set_mode(r, 10, 0);
+    let out = move_to(r, "shipped", &[]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    // Mistyped after the ship, so that both the check and the ship guard find it, in a sentence a server words anew. The
+    // mode would not have let the move pass it.
+    let feature = r.join("specs-demo/kind=feature/area=world/demo.feature");
+    let written = std::fs::read_to_string(&feature).unwrap();
+    let tag = "  @world.demo.01\n";
+    std::fs::write(
+        &feature,
+        written.replace(tag, &format!("  @proof:lvie\n{tag}")),
+    )
+    .unwrap();
+    ok(r, &["inventory", "sync", "--json"]);
+    set_mode(r, -1, -10);
+
+    let here = gate(r).1;
+    let served = hermetic::canon()
+        .args(["gate", "check", "--json"])
+        .env("CANON_SERVED", "1")
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    let there = json_of(&served);
+    assert!(
+        there
+            .to_string()
+            .contains("fix the tag in its feature text"),
+        "{there}"
+    );
+    assert_eq!(
+        subjects(&there, "violations"),
+        subjects(&here, "violations"),
+        "{there}"
+    );
+}

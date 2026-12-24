@@ -19,7 +19,7 @@ use canon_model::jcs::record_jcs_digest;
 use canon_model::kind_registry::{build_registry, check_schema_compatibility, KindStabilityState};
 use canon_model::{RawRecord, RecordKind};
 use canon_store::sqlite_tier::SqliteTier;
-use canon_store::tier::{RawWrite, Tier as _};
+use canon_store::tier::{RawWrite, RowRekey, StoredRow, Tier as _};
 use chrono::{SecondsFormat, Utc};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
@@ -869,6 +869,62 @@ fn format_journal_01_injected_stops_resume_byte_identically_and_abort_or_restore
     );
 }
 
+/// `canon migrate <args>` refuses with `JOURNAL_MISMATCH`.
+fn refuses_journal_mismatch(repo: &Path, args: &[&str]) {
+    let out = canon(repo, &[&["migrate"][..], args, &["--json"]].concat());
+    assert_eq!(out.status.code(), Some(2), "{args:?}");
+    let body = json_of(&out);
+    assert_eq!(body["error"]["code"], "PLAN_STALE", "{args:?}: {body}");
+    assert_eq!(
+        body["error"]["reason"], "JOURNAL_MISMATCH",
+        "{args:?}: {body}"
+    );
+}
+
+/// A seeded legacy repository whose migration was stopped at `point`, and the digest of its plan.
+fn stopped_migration(point: &str) -> (TempDir, String) {
+    let dir = seed_legacy_057_repo();
+    let digest = json_of(&ok(dir.path(), &["migrate", "--json"]))["data"]["planDigest"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let stopped = canon_env(
+        dir.path(),
+        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
+        &[("CANON_TEST_FAIL_MIGRATE_AT", point)],
+    );
+    assert!(!stopped.status.success());
+    (dir, digest)
+}
+
+/// The `progress.db` row the migration owns.
+fn owned_row(repo: &Path) -> StoredRow {
+    SqliteTier::connect_read_only(&repo.join(".canon/progress.db"))
+        .unwrap()
+        .all_rows()
+        .unwrap()
+        .into_iter()
+        .find(|row| row.id.eq_ignore_ascii_case("01MA1000000000000000000010"))
+        .expect("the seeded run row")
+}
+
+/// Changes [`owned_row`] by hand under its own key; the body it holds after.
+fn alter_owned_row(repo: &Path) -> Value {
+    let row = owned_row(repo);
+    let key = (row.kind, row.id, row.digest);
+    let mut body = row.body;
+    body["task_id"] = json!("altered-by-hand#1.1");
+    SqliteTier::connect(&repo.join(".canon/progress.db"))
+        .unwrap()
+        .rekey(&[RowRekey {
+            from: key.clone(),
+            to: key,
+            body: body.clone(),
+        }])
+        .unwrap();
+    body
+}
+
 #[test]
 fn format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_mismatch() {
     let dir = seed_legacy_057_repo();
@@ -879,37 +935,51 @@ fn format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_
     assert_eq!(no_journal.status.code(), Some(2));
     assert_eq!(json_of(&no_journal)["error"]["code"], "MIGRATION_CONFLICT");
 
-    // Inject stop mid-migration, then externally tamper with a non-owned tracked `.canon/` file
+    // A non-owned tracked `.canon/` file altered under a stopped migration.
+    let (dir, digest) = stopped_migration("after_first_write");
+    let r = dir.path();
+    let altered = "spec_coverage:\n  require_evidence: false\n";
+    write_file(r, ".canon/policy.yaml", altered);
+    refuses_journal_mismatch(r, &["--commit", "--plan-digest", &digest]);
+    refuses_journal_mismatch(r, &["--abort"]);
+    assert_eq!(
+        std::fs::read_to_string(r.join(".canon/policy.yaml")).unwrap(),
+        altered
+    );
+
+    // A file the journal owns, altered.
+    let (dir, digest) = stopped_migration("after_first_write");
+    let r = dir.path();
+    let journal = read_json(&r.join(".canon/migrate/journal.json"));
+    let owned = journal["files"][0]["rel_path"].as_str().unwrap();
+    write_file(r, owned, "altered by hand\n");
+    refuses_journal_mismatch(r, &["--commit", "--plan-digest", &digest]);
+    refuses_journal_mismatch(r, &["--abort"]);
+    assert_eq!(
+        std::fs::read_to_string(r.join(owned)).unwrap(),
+        "altered by hand\n",
+        "{owned}"
+    );
+
+    // A `progress.db` row the journal owns, altered.
+    let (dir, digest) = stopped_migration("after_sqlite_written");
+    let r = dir.path();
+    let altered = alter_owned_row(r);
+    refuses_journal_mismatch(r, &["--commit", "--plan-digest", &digest]);
+    refuses_journal_mismatch(r, &["--abort"]);
+    assert_eq!(owned_row(r).body, altered);
+
+    // `--restore-progress` of a finished migration whose row was altered since.
+    let dir = seed_legacy_057_repo();
+    let r = dir.path();
     let digest = json_of(&ok(r, &["migrate", "--json"]))["data"]["planDigest"]
         .as_str()
         .unwrap()
         .to_string();
-    let crashed = canon_env(
-        r,
-        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
-        &[("CANON_TEST_FAIL_MIGRATE_AT", "after_first_write")],
-    );
-    assert!(!crashed.status.success());
-
-    write_file(
-        r,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_evidence: false\n",
-    );
-    let resume_err = canon(
-        r,
-        &["migrate", "--commit", "--plan-digest", &digest, "--json"],
-    );
-    assert_eq!(resume_err.status.code(), Some(2));
-    let rd = json_of(&resume_err);
-    assert_eq!(rd["error"]["code"], "PLAN_STALE", "{rd}");
-    assert_eq!(rd["error"]["reason"], "JOURNAL_MISMATCH", "{rd}");
-
-    let abort_err = canon(r, &["migrate", "--abort", "--json"]);
-    assert_eq!(abort_err.status.code(), Some(2));
-    let ad = json_of(&abort_err);
-    assert_eq!(ad["error"]["code"], "PLAN_STALE", "{ad}");
-    assert_eq!(ad["error"]["reason"], "JOURNAL_MISMATCH", "{ad}");
+    ok(r, &["migrate", "--commit", "--plan-digest", &digest]);
+    let altered = alter_owned_row(r);
+    refuses_journal_mismatch(r, &["--restore-progress"]);
+    assert_eq!(owned_row(r).body, altered);
 }
 
 // ============================================================================

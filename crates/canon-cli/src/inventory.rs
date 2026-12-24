@@ -1020,7 +1020,7 @@ fn root_refusal(
     spec_root: &SpecRoot,
     scanned: &[ScannedScenario],
 ) -> (Vec<Violation>, Vec<String>) {
-    let report = canon_fmt::check(&spec_root.root);
+    let report = crate::served::fmt_check(&spec_root.root);
     if !report.is_clean() {
         return (report.violations, Vec::new());
     }
@@ -1600,7 +1600,7 @@ pub fn refresh_stale_index(repo: &Path, command: &str) {
         crate::warn_err!(
             "LAYOUT_MIGRATION_REQUIRED",
             "{command}: {}; its scenario index is NOT refreshed",
-            crate::served::or(detail, "a spec root is on a layout canon no longer reads (whoever runs the server upgrades the repository)")
+            detail
         );
     }
     let tier = GitTier::new(&ctx.ledger_root);
@@ -1763,10 +1763,7 @@ impl UnrefreshableRoot {
     /// ship guard).
     pub fn violation(&self, prefix: &str) -> canon_gate::Violation {
         let detail = match &self.pre_0_17 {
-            Some(detail) => format!(
-                "{prefix}{}; until then its scenarios are not graded",
-                crate::served::or(detail, "a spec root is on a layout canon no longer reads (whoever runs the server upgrades the repository)")
-            ),
+            Some(detail) => format!("{prefix}{detail}; until then its scenarios are not graded"),
             None => format!(
                 "{prefix}the scenario index for spec root `{}` is stale and could not be refreshed ({} format violation(s), {} sync error(s)), so its changed .feature files are not graded; `canon inventory sync` lists the problems to fix",
                 self.id.as_str(),
@@ -1785,12 +1782,16 @@ impl UnrefreshableRoot {
 /// Why `root` is refused for its layout, or `None` when it holds no
 /// `.feature` file under the pre-0.17 `features/` directory (0.17 D1,
 /// [`canon_fmt::util::pre_0_17_feature_file`]). Names the root by id and
-/// repo-relative path, and `canon migrate`.
+/// repo-relative path, and `canon migrate`; on a server by its id, its key under `specs.roots` in canon.yaml, alone.
 pub fn pre_0_17_detail(repo: &Path, root: &SpecRoot) -> Option<String> {
     let first = canon_fmt::util::pre_0_17_feature_file(&root.root)?;
+    let id = root.id.as_str();
+    if crate::served::served() {
+        return Some(format!("spec root `{id}` of canon.yaml is on a layout canon no longer reads (whoever runs the server upgrades the repository)"));
+    }
     let shown = root.root.strip_prefix(repo).unwrap_or(&root.root);
     Some(canon_fmt::util::pre_0_17_layout_detail(
-        &format!("`{}` (`{}`)", root.id.as_str(), shown.display()),
+        &format!("`{id}` (`{}`)", shown.display()),
         &first,
     ))
 }
