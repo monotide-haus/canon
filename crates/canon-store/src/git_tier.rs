@@ -1156,7 +1156,14 @@ impl GitTier {
     /// versions a record it is about to remove superseded.
     pub fn write_unarchived(&self, record: &dyn StoredRecord) -> Result<WriteReceipt, StoreError> {
         let planned = self.plan_write(record)?;
-        crate::atomic::write_atomic(&planned.absolute, &planned.bytes)?;
+        // The scenario index is made from the `.feature` files and is not tracked: a file a crash cut short does not parse,
+        // so its scenario counts as not indexed and is written again. Every other record is synced.
+        let write = if planned.kind == RecordKind::Scenario {
+            crate::atomic::write_rebuildable
+        } else {
+            crate::atomic::write_atomic
+        };
+        write(&planned.absolute, &planned.bytes)?;
         Ok(planned.receipt())
     }
 
@@ -1619,6 +1626,57 @@ mod tests {
 
         let result = tier.read(&TierQuery::kind(RecordKind::Scenario)).unwrap();
         assert_eq!(result.records.len(), 1);
+    }
+
+    /// Thousands of scenario files are written at once by the first write in a fresh clone, so none of them is synced; a
+    /// record of the ledger is.
+    #[cfg(all(unix, debug_assertions))]
+    #[test]
+    fn a_scenario_index_file_is_written_without_a_sync_and_a_record_is_synced() {
+        use crate::atomic::trace::{self, Event};
+        let dir = tempfile::tempdir().unwrap();
+        let tier = GitTier::new(dir.path());
+        let scenario = |id: &str| {
+            Scenario::new(
+                Envelope::new(1, RecordKind::Scenario, Utc::now(), actor()),
+                ProjectId::parse("root").unwrap(),
+                ScenarioId::parse(id).unwrap(),
+                "title",
+                "",
+                SpecDigest::of(b"fixture .feature bytes"),
+            )
+        };
+        let change = |id: &str| {
+            Change::new(
+                Envelope::new(1, RecordKind::Change, Utc::now(), actor()),
+                ChangeId::parse(id).unwrap(),
+                "title",
+                "summary",
+                ChangeStatus::InProgress,
+            )
+        };
+        let syncs = || {
+            trace::take()
+                .into_iter()
+                .filter(|event| !matches!(event, Event::Rename { .. }))
+                .count()
+        };
+        // The first write of each kind makes its directory and is synced either way.
+        tier.write(&scenario("world.hotdeal.01")).unwrap();
+        tier.write(&change("first")).unwrap();
+        trace::take();
+
+        tier.write(&scenario("world.hotdeal.02")).unwrap();
+        assert_eq!(syncs(), 0, "the index is not synced");
+        tier.write(&change("second")).unwrap();
+        assert_eq!(syncs(), 2, "a record's file and its directory are synced");
+        assert_eq!(
+            tier.read(&TierQuery::kind(RecordKind::Scenario))
+                .unwrap()
+                .records
+                .len(),
+            2
+        );
     }
 
     #[test]

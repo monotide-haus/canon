@@ -39,6 +39,19 @@ use std::path::Path;
 /// synced, so the first record in a brand-new directory can vanish with that
 /// directory after a crash; every later write into it is covered.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    replace(path, bytes, true)
+}
+
+/// [`write_atomic`] without the syncs, for a file that can be made again (the scenario index): the same temp file and
+/// `rename`, so a reader never sees half of a write. After a crash the file may be empty or cut short; its reader finds that
+/// when it does not parse, and writes it again. A write that has to make the directory is synced like any other, so that a
+/// record written there later does not stand in a directory the disk never got.
+pub fn write_rebuildable(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let new_directory = !path.parent().is_some_and(Path::is_dir);
+    replace(path, bytes, new_directory)
+}
+
+fn replace(path: &Path, bytes: &[u8], synced: bool) -> io::Result<()> {
     let dir = path.parent().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -89,9 +102,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let result = (|| -> io::Result<()> {
         let mut file = std::fs::File::create(&tmp_path)?;
         file.write_all(bytes)?;
-        file.sync_all()?;
-        #[cfg(debug_assertions)]
-        trace::record(trace::Event::FileSync(tmp_path.clone()));
+        if synced {
+            file.sync_all()?;
+            #[cfg(debug_assertions)]
+            trace::record(trace::Event::FileSync(tmp_path.clone()));
+        }
         std::fs::rename(&tmp_path, path)?;
         #[cfg(debug_assertions)]
         trace::record(trace::Event::Rename {
@@ -104,6 +119,9 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp_path);
         return result;
+    }
+    if !synced {
+        return Ok(());
     }
     // After the rename, sync the leaf directory and every newly created ancestor
     // up to and including the deepest pre-existing ancestor (0.58b F3).
