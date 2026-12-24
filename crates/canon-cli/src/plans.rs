@@ -161,7 +161,7 @@ pub enum PlansError {
     /// `canon.yaml` `plans.sources[index]` names a plan dialect canon removed (0.54, [`crate::removed_028::PLAN_DIALECT`]). Refused
     /// where the sources are read, before the registry is asked, whatever else the section holds; the entry holds no value this
     /// message repeats.
-    #[error("canon.yaml `plans.sources[{index}]` names the `{dialect}` plan dialect, which canon 0.54 removed. Remove that entry from `plans.sources` and keep the `{dialect}/` directory as history; canon reads nothing under it.", dialect = crate::removed_028::PLAN_DIALECT)]
+    #[error("canon.yaml `plans.sources[{index}]` names the `{dialect}` plan dialect, which canon 0.54 removed. Remove that entry from `plans.sources` and keep the `{dialect}/` directory as history; canon reads nothing under it.{here}", dialect = crate::removed_028::PLAN_DIALECT, here = crate::served::within("canon.yaml"))]
     DialectRemoved { index: usize },
 }
 
@@ -966,9 +966,19 @@ pub(crate) fn declared_ids(
         let Some(entry) = source.entry() else {
             continue;
         };
-        let Some(handle) = entry.adapter.resolve_source(&PlanSourceConfig {
-            root: Some(source.root.clone()),
-        }) else {
+        // An external plan is a file of the product: on a server it is the named commit's.
+        let committed = source
+            .root
+            .strip_prefix(repo)
+            .ok()
+            .and_then(|root| crate::git_rev::committed_dir(repo, root));
+        let root = committed
+            .as_ref()
+            .map_or_else(|| source.root.clone(), |dir| dir.path().to_path_buf());
+        let Some(handle) = entry
+            .adapter
+            .resolve_source(&PlanSourceConfig { root: Some(root) })
+        else {
             continue;
         };
         let PlanParseOutcome {
@@ -1028,16 +1038,18 @@ fn configured_plan_sources(
         }
         if s.dialect == canon_ingest::NATIVE_DIALECT {
             return Err(PlansError::Config(format!(
-                "canon.yaml `plans.sources[{i}]` names `{}`, canon's own plan source: `{}` is always read with no entry, and `plans.sources` lists only external plans; remove the entry",
+                "canon.yaml `plans.sources[{i}]` names `{}`, canon's own plan source: `{}` is always read with no entry, and `plans.sources` lists only external plans; remove the entry{here}",
                 s.dialect,
-                canon_model::paths::CHANGES_DIR
+                canon_model::paths::CHANGES_DIR,
+                here = crate::served::within("canon.yaml")
             )));
         }
         if plan_registry::find(&s.dialect).is_none() {
             return Err(PlansError::Config(format!(
-                "canon.yaml `plans.sources[{i}]` names unregistered dialect `{}` (registered: {}); fix the dialect id or remove the entry",
+                "canon.yaml `plans.sources[{i}]` names unregistered dialect `{}` (registered: {}); fix the dialect id or remove the entry{here}",
                 s.dialect,
-                registered_dialect_ids().join(", ")
+                registered_dialect_ids().join(", "),
+                here = crate::served::within("canon.yaml")
             )));
         }
         let root = if s.root.is_absolute() {

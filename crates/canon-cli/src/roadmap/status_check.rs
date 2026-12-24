@@ -8,12 +8,13 @@ use canon_gate::spec_coverage::{latest_scenarios, latest_subjects, subject_chang
 use canon_gate::GateContext;
 use canon_model::files::canon_yaml::RoadmapSection;
 use canon_model::SubjectStatus;
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
 
 use crate::roadmap::{
-    normalize_rel_str, resolve_contained_file, schema_violation, RoadmapViolation, StatusHealth,
+    contained_text, normalize_rel_str, schema_violation, RoadmapViolation, StatusHealth,
     ViolationKind,
 };
 
@@ -40,7 +41,7 @@ pub(crate) fn evaluate_status(
     violations: &mut Vec<RoadmapViolation>,
 ) -> StatusHealth {
     let rel_label = normalize_rel_str(status_path);
-    let canon_file = match resolve_contained_file(repo, status_path) {
+    let read = match contained_text(repo, status_path) {
         Err(msg) => {
             violations.push(RoadmapViolation {
                 code: "ROADMAP_INVALID_PATH".to_string(),
@@ -61,10 +62,10 @@ pub(crate) fn evaluate_status(
             }
             return StatusHealth::Missing;
         }
-        Ok(Some(p)) => p,
+        Ok(Some(read)) => read,
     };
 
-    let raw = match std::fs::read_to_string(&canon_file) {
+    let raw = match read {
         Ok(s) => s,
         Err(e) => {
             violations.push(schema_violation(
@@ -360,7 +361,7 @@ fn check_freshness(
     );
     let future_skew = Duration::minutes(FUTURE_SKEW_MINUTES);
 
-    let head_sha = match git_stdout(repo, &["rev-parse", "HEAD"]) {
+    let head_sha = match git_stdout(repo, &["rev-parse", code_commit::head()]) {
         Some(sha) if is_sha40(&sha) => sha,
         _ => {
             // Outside git: wall-clock window fallback.
@@ -393,11 +394,16 @@ fn check_freshness(
         .map(|s| normalize_rel_str(Path::new(s)))
         .collect();
     if GitCall::new(repo)
-        .args(["merge-base", "--is-ancestor", status_commit, "HEAD"])
+        .args([
+            "merge-base",
+            "--is-ancestor",
+            status_commit,
+            code_commit::head(),
+        ])
         .run()
         .is_ok()
     {
-        let range = format!("{status_commit}..HEAD");
+        let range = format!("{status_commit}..{}", code_commit::head());
         if let Ok(out) = GitCall::new(repo)
             .args([
                 "-c",
@@ -439,7 +445,9 @@ fn check_freshness(
         code: "ROADMAP_STATUS_STALE".to_string(),
         path: status_rel.to_string(),
         message: format!(
-            "status snapshot commit `{status_commit}` is stale relative to HEAD `{head_sha}` (non-status commits landed or HEAD did not update `{status_rel}` within {}h)",
+            "status snapshot commit `{status_commit}` is stale relative to {} `{head_sha}` (non-status commits landed or {} did not update `{status_rel}` within {}h)",
+            crate::served::or("HEAD", "the commit judged"),
+            crate::served::or("HEAD", "that commit"),
             cfg.max_status_age_hours
         ),
         kind: ViolationKind::Stale,
@@ -453,7 +461,7 @@ fn git_stdout(repo: &Path, args: &[&str]) -> Option<String> {
 }
 
 fn git_head_committed_at(repo: &Path) -> Option<DateTime<Utc>> {
-    let raw = git_stdout(repo, &["show", "-s", "--format=%cI", "HEAD"])?;
+    let raw = git_stdout(repo, &["show", "-s", "--format=%cI", code_commit::head()])?;
     DateTime::parse_from_rfc3339(&raw)
         .ok()
         .map(|dt| dt.with_timezone(&Utc))
@@ -474,7 +482,7 @@ fn head_touched_status_file(repo: &Path, status_rel: &str) -> bool {
             "-r",
             "--root",
             "-z",
-            "HEAD",
+            code_commit::head(),
         ])
         .run()
     else {

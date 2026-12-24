@@ -39,10 +39,12 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
             format!("invalid git revision range `{range}` for --diff"),
         )
         .field("/diff")
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::or(
             "pass a git revision range such as `origin/main..HEAD` or `<base>..<head>`",
-        )));
+            "pass a range of two full commit ids, `<base>..<head>`",
+        ))));
     }
+    let trimmed = &*canon_store::code_commit::range(trimmed);
     let (from_fork, unshared) = match begins(repo, trimmed) {
         Begins::AsGiven => (None, None),
         Begins::AtFork(ends) => (Some(ends), None),
@@ -71,7 +73,7 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
         )
         .field("/diff")
         .hint(atip::Hint::text(
-            "verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`",
+            crate::served::or("verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`", "pass a range of two full commit ids the server holds, `<base>..<head>`"),
         ))
     })?;
     let mut paths = Vec::new();
@@ -109,6 +111,20 @@ enum Begins {
 const NO_DEFAULT_BRANCH: &str = "this clone records no default branch of `origin` (`git remote set-head origin --auto` records it; where the remote cannot be asked, `git remote set-head origin <default-branch>`)";
 const NO_COMMON_COMMIT: &str = "git finds no commit that the range and the default branch of `origin` share (fetch the full history)";
 
+fn no_default_branch() -> &'static str {
+    crate::served::or(
+        NO_DEFAULT_BRANCH,
+        "the server's repository records no default branch of `origin` (whoever runs the server records it)",
+    )
+}
+
+fn no_common_commit() -> &'static str {
+    crate::served::or(
+        NO_COMMON_COMMIT,
+        "the server finds no commit that the range and the default branch of `origin` share (whoever runs the server restores the history)",
+    )
+}
+
 fn begins(repo: &Path, range: &str) -> Begins {
     let git = |args: &[&str]| {
         GitCall::new(repo)
@@ -132,7 +148,7 @@ fn begins(repo: &Path, range: &str) -> Begins {
         ])
     };
     let Some(tip) = commit("refs/remotes/origin/HEAD") else {
-        return Begins::Unknown(NO_DEFAULT_BRANCH);
+        return Begins::Unknown(no_default_branch());
     };
     let (left, right, symmetric) = if let Some((left, right)) = range.split_once("...") {
         (left, Some(right), true)
@@ -143,12 +159,12 @@ fn begins(repo: &Path, range: &str) -> Begins {
     };
     // A range git cannot resolve here is refused by the diff itself.
     let (Some(mut start), Some(head)) = (commit(left), commit(right.unwrap_or("HEAD"))) else {
-        return Begins::Unknown(NO_COMMON_COMMIT);
+        return Begins::Unknown(no_common_commit());
     };
     if symmetric {
         match git(&["merge-base", &start, &head]) {
             Some(base) => start = base,
-            None => return Begins::Unknown(NO_COMMON_COMMIT),
+            None => return Begins::Unknown(no_common_commit()),
         }
     }
     let is_ancestor =
@@ -157,7 +173,7 @@ fn begins(repo: &Path, range: &str) -> Begins {
         return Begins::AsGiven;
     }
     let Some(fork) = git(&["merge-base", &tip, &head]) else {
-        return Begins::Unknown(NO_COMMON_COMMIT);
+        return Begins::Unknown(no_common_commit());
     };
     if fork == start || !is_ancestor(&start, &fork) {
         return Begins::AsGiven;

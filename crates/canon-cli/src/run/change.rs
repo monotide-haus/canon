@@ -56,6 +56,10 @@ pub fn run(cmd: ChangeCommand) -> ExitCode {
                 json,
             },
         )),
+        ChangeCommand::Get(args) => ExitCode::from(crate::change_read::run_get(&args)),
+        ChangeCommand::List(args) => ExitCode::from(crate::change_read::run_list(&args)),
+        ChangeCommand::Link(args) => ExitCode::from(crate::links::run_link(&args)),
+        ChangeCommand::Unlink(args) => ExitCode::from(crate::links::run_unlink(&args)),
     }
 }
 

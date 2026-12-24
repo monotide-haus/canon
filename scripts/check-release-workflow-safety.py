@@ -1339,8 +1339,8 @@ MANIFEST_ARTIFACT = "build-manifest-"
 BINARY_ARTIFACT = "canon-binary-"
 ATTEST_ACTION = "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8"
 COMPILE_WORD = re.compile(r"\b(?:cargo|rustup|rustc)\b|setup-rust")
-BUILD_RETENTION = ((BINARY_ARTIFACT, 14), (MAN_ARTIFACT, 14), (MANIFEST_ARTIFACT, 14), ("dashboard-app", 1))
-PUBLISH_RETENTION = ((BINARY_ARTIFACT, 7), (MAN_ARTIFACT, 7), ("npm-tarballs", 30))
+BUILD_RETENTION = ((BINARY_ARTIFACT, 14), (MAN_ARTIFACT, 14), (MANIFEST_ARTIFACT, 14), ("canon-server-", 14), ("dashboard-app", 1))
+PUBLISH_RETENTION = ((BINARY_ARTIFACT, 7), ("canon-server-", 7), (MAN_ARTIFACT, 7), ("npm-tarballs", 30))
 
 
 def _permissions(job: str) -> dict[str, str]:
@@ -1437,14 +1437,20 @@ def artifact_contract_errors(build_text: str, publish_text: str) -> list[str]:
 
 SERVER_ARTIFACT = "canon-server-"
 SERVER_TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl")
+# What the image is made of: `canon-server-<target>`, the web pages, and the canon binaries the server runs.
+IMAGE_ARTIFACTS = (*(f"{SERVER_ARTIFACT}{target}" for target in (*SERVER_TARGETS, "web")), *(f"{BINARY_ARTIFACT}{target}" for target in SERVER_TARGETS))
+# A trial (`X.Y.Z-trial.N`) is the image and the chart alone (publish.yml, "Trials").
+NOT_A_TRIAL = "${{ needs.read-version.outputs.trial != 'true' }}"
+NPM_JOBS = ("package", "smoke-binary", "smoke-install", "publish")
+STABLE_ONLY = 'if [[ "$VERSION" != *-* ]]; then'
 DEPLOYABLE_JOBS = ("image", "chart")
 DEPLOYABLE_PUSH = {"image": "docker buildx build", "chart": "helm push"}
 
 
 def deployable_errors(build_text: str, publish_text: str, workflows: dict[str, str]) -> list[str]:
     """The canon server image and the canon-remote chart (0.51): build-native.yml uploads `canon-server-<target>` for the
-    two Linux musl targets, `fetch-build` downloads them from its run (verified by the manifest) and uploads them again,
-    `image` takes them from there; `image` and `chart` are the only jobs of any workflow with `packages: write`, wait for
+    two Linux musl targets and `canon-server-web`, `fetch-build` downloads them from its run (verified by the manifest) and uploads them
+    again, `image` takes them and the two canon binaries from there; a version with a hyphen never becomes `latest`; `image` and `chart` are the only jobs of any workflow with `packages: write`, wait for
     `read-version` (and `chart` for `image`). The npm `publish` waits for neither: no npm package reads them, and a fault of
     the image registry must not hold npm back; each registry call goes through scripts/retry-transient.sh. Each pushes in the one step that reads
     DRY_RUN from the dry-run input, and only on its non-dry-run branch."""
@@ -1452,10 +1458,9 @@ def deployable_errors(build_text: str, publish_text: str, workflows: dict[str, s
     uploads = _artifact_names(build_text, "upload-artifact")
     fetch = _job_block(publish_text, FETCH_JOB)
     fetched, reuploaded = _artifact_names(fetch, "download-artifact"), _artifact_names(fetch, "upload-artifact")
-    for target in SERVER_TARGETS:
-        name = f"{SERVER_ARTIFACT}{target}"
+    for name in IMAGE_ARTIFACTS:
         if name not in uploads:
-            errors.append(f"build-native.yml: no upload of `{name}` (the canon server image's binary)")
+            errors.append(f"build-native.yml: no upload of `{name}` (part of the canon server image)")
         if name not in fetched or name not in reuploaded:
             errors.append(f"publish.yml: `{FETCH_JOB}` must download `{name}` from the build-native run and upload it again")
         if name not in _artifact_names(_job_block(publish_text, "image"), "download-artifact"):
@@ -1484,12 +1489,18 @@ def deployable_errors(build_text: str, publish_text: str, workflows: dict[str, s
         if "DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}" not in step:
             errors.append(f"publish.yml: the push step of `{job_name}` must read `DRY_RUN: ${{{{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}}}`")
         script = _run_script(step)
+        for line in _uncommented(script):
+            if re.search(r"\blatest\b", line) and not line.strip().startswith(STABLE_ONLY):
+                errors.append(f"publish.yml: `{job_name}` may name `latest` only behind `{STABLE_ONLY}`: `{line.strip()}`")
         dry = re.search(r'if \[ "\$DRY_RUN" = "true" \]; then\n(.*?)\n\s*else\n', script, re.DOTALL)
         if not dry or "(dry-run)" not in dry.group(1) or re.search(r"--push\b|helm push|docker push|registry login|docker login", dry.group(1)):
             errors.append(f"publish.yml: the push step of `{job_name}` must say `(dry-run)` and push nothing when DRY_RUN is true")
         for line in _uncommented(script):
-            if re.search(r'helm push|helm dependency build|(?:docker|registry) login|"\$\{build\[@\]\}"', line) and "scripts/retry-transient.sh " not in line:
+            if re.search(r'helm push|(?:docker|registry) login|"\$\{build\[@\]\}"', line) and "scripts/retry-transient.sh " not in line:
                 errors.append(f"publish.yml: a registry call of `{job_name}` must run through scripts/retry-transient.sh: `{line.strip()}`")
+    for job_name in NPM_JOBS:
+        if _field(_job_block(publish_text, job_name), "if") != NOT_A_TRIAL:
+            errors.append(f"publish.yml: job `{job_name}` must have `if: {NOT_A_TRIAL}`: a trial publishes nothing on npm")
     for job_name in _job_names(publish_text):
         if job_name not in DEPLOYABLE_JOBS and set(DEPLOYABLE_JOBS) & _needs(_job_block(publish_text, job_name)):
             errors.append(f"publish.yml: job `{job_name}` must not wait for {list(DEPLOYABLE_JOBS)}: nothing on npm depends on them")
@@ -1868,7 +1879,8 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
     - `suite` waits for every one of them, checks every result and uploads `suite-pass-<key>`; `corpus` uploads `corpus-pass-<tree>`. The two job
       names are the ones scripts/check-test-gate.py looks for.
     - `scope` runs on every pull request `plan` does not take, and the fast jobs wait for it and run only on `pull_request`; `atip-pr` runs ATIP L2 `--static` with `--spec` and `--fixture` (never `--deep`).
-    - `atip-l2-issue` runs on a `main` push when `atip` fails, with `issues: write` restricted to that job alone.
+    - `atip-l2-issue` runs on a `main` push when `atip` fails, but not when its ATIP check passed and a later step failed; `issues: write` is
+      restricted to that job alone.
     """
     errors: list[str] = []
     jobs = {name: _job_block(text, name) for name in _job_names(text)}
@@ -1957,6 +1969,17 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
         errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must grant only `contents: read` and `issues: write`, found {perms}")
     if "gh issue create" not in issue_job:
         errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must create a GitHub issue on main L2 failure")
+    if not re.search(r"(?m)^      check: \$\{\{ steps\.check\.outcome \}\}$", jobs["atip"]):
+        errors.append(f"{workflow}: `atip` must hand over the outcome of its step `check`, which `{ATIP_ISSUE_JOB}` reads")
+    # `failure()` is a function of GitHub that `_Cond` does not know: it stands first, and the rest is read without it.
+    condition = _field(issue_job, "if") or ""
+    if not condition.startswith("failure() && "):
+        errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must run on `failure()`")
+    else:
+        for label, check, want in (("a failed ATIP check", "failure", True), ("a job that ended before its ATIP check", None, True), ("a failure after a passed ATIP check", "success", False)):
+            context = {"needs.atip.outputs.check": check, "github.event_name": "push", "github.ref": "refs/heads/main"}
+            if _reads(condition.removeprefix("failure() && "), context) != want:
+                errors.append(f"{workflow}: `{ATIP_ISSUE_JOB}` must {'run' if want else 'be skipped'} for {label}")
     for name, job in jobs.items():
         if name != ATIP_ISSUE_JOB and _permissions(job).get("issues") == "write":
             errors.append(f"{workflow}: job `{name}` grants `issues: write`; only `{ATIP_ISSUE_JOB}` may")

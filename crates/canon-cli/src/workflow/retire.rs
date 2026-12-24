@@ -230,7 +230,7 @@ fn delegated(
                     unmet.reason,
                     None,
                     format!("`{}`: {}", change.as_str(), unmet.message),
-                    "a person retires it (--approver <name>), or the owner edits the entry's scope and approves the policy again (`canon policy approve`)".to_string(),
+                    format!("a person retires it (--approver <name>), or the owner edits the entry's scope{} and approves the policy again (`canon policy approve`)", crate::served::within(canon_model::paths::POLICY_FILE)),
                 ));
             }
         }
@@ -365,9 +365,9 @@ fn retire(repo: &Path, call: &RetireCall<'_>, json: bool) -> Result<(), CliError
     store.persist_many(&events).map_err(|e| {
         let message = format!("failed to record the retirement: {e}");
         crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message).hint(
-            atip::Hint::text(
+            atip::Hint::text(crate::served::operators(
                 "check that the ledger directory is writable, then run the command again",
-            ),
+            )),
         )
     })?;
     for event in &events {

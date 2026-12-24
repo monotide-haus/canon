@@ -80,7 +80,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     if violations.is_none() {
         crate::json_out::warn(
             "POLICY_UNREADABLE",
-            format!("warning: {} is no valid YAML document: it is approved as it is, advisory mode stays off and `canon gate check` reports the file — fix it, then approve it again", paths::POLICY_FILE),
+            format!("warning: {} is no valid YAML document: it is approved as it is, advisory mode stays off and `canon gate check` reports the file — fix it, then approve it again", crate::served::place(paths::POLICY_FILE, paths::POLICY_FILE)),
         );
     }
     match violations {
@@ -111,9 +111,10 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
         )
         .reason("POLICY")
         .hint(atip::Hint::text(format!(
-            "write `{}: {{ until: <YYYY-MM-DD, at most {} days ahead>, reason: <one line> }}` or remove the key, then approve the policy again",
+            "write `{}: {{ until: <YYYY-MM-DD, at most {} days ahead>, reason: <one line> }}` or remove the key{}, then approve the policy again",
             crate::advisory::KEY,
-            crate::advisory::MAX_DAYS
+            crate::advisory::MAX_DAYS,
+            crate::served::within(paths::POLICY_FILE)
         ))));
     }
     let refused = crate::delegation::refused_in(&text);
@@ -135,7 +136,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     )
     .reason("POLICY")
     .hint(atip::Hint::text(
-        "drop what the message names from the entry (or set `requires: approver-reading`), then approve the policy again",
+        format!("drop what the message names from the entry{} (or set `requires: approver-reading`), then approve the policy again", crate::served::within(canon_model::paths::POLICY_FILE)),
     )))
 }
 
@@ -220,18 +221,25 @@ pub fn advisory(repo: &Path) -> Option<crate::json_out::Warning> {
     let warning = |code: &str, message: String| Some(crate::json_out::Warning::new(code, message));
     match approval_state(repo) {
         ApprovalState::NoPolicy | ApprovalState::Approved(_) => None,
-        ApprovalState::Unapproved => warning("POLICY_NOT_APPROVED", format!("policy not approved: {} has no approval record ({}); {FIX}", paths::POLICY_FILE, paths::POLICY_APPROVAL_FILE)),
+        ApprovalState::Unapproved => {
+            let record = if crate::served::served() {
+                String::new()
+            } else {
+                format!(" ({})", paths::POLICY_APPROVAL_FILE)
+            };
+            warning("POLICY_NOT_APPROVED", format!("policy not approved: {} has no approval record{record}; {FIX}", crate::served::or(paths::POLICY_FILE, "the policy")))
+        }
         ApprovalState::Changed { approval, current_digest } => warning(
             "POLICY_CHANGED_SINCE_APPROVAL",
             format!(
                 "policy changed since approval: {} is {current_digest}, but `{}` approved {} at {}; {FIX}",
-                paths::POLICY_FILE,
+                crate::served::or(paths::POLICY_FILE, "the policy"),
                 approval.approved_by,
                 approval.policy_digest,
                 approval.approved_at
             ),
         ),
-        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {}", paths::POLICY_APPROVAL_FILE, unreadable_hint(&detail, "canon status"))),
+        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {}", crate::served::or(paths::POLICY_APPROVAL_FILE, "the approval record"), unreadable_hint(&detail, "canon status"))),
     }
 }
 
@@ -280,11 +288,20 @@ pub fn closed_failure(repo: &Path) -> Option<(Closed, String)> {
 
 /// What resolves [`closed_failure`]: the human re-approves, or the approved
 /// bytes come back.
-pub const REAPPROVE_HINT: &str = "the human re-approves the policy in force with `canon policy approve --approver <human> --note \"<words>\"`, or restore the approved .canon/policy.yaml (and .canon/policy.approval.json) from git";
+pub fn reapprove_hint() -> String {
+    format!(
+        "the human re-approves the policy in force with `canon policy approve --approver <human> --note \"<words>\"`, or restore the approved {}{}",
+        crate::served::or(".canon/policy.yaml (and .canon/policy.approval.json) from git", "policy"),
+        crate::served::within(canon_model::paths::POLICY_FILE)
+    )
+}
 
 /// What resolves an approval file that does not read, by why it does not, naming the command to run again. A file the
 /// system refuses or fails to read may still hold a human's approval, so only a corrupt one is worth approving again.
 pub(crate) fn unreadable_hint(detail: &str, command: &str) -> String {
+    if crate::served::served() {
+        return format!("whoever runs the server repairs the approval record, or a person approves the policy again with `canon policy approve --approver <human> --note \"<words>\"`, then run `{command}` again");
+    }
     let file = paths::POLICY_APPROVAL_FILE;
     match crate::read_cause::policy_approval_code_of_text(detail) {
         "POLICY_APPROVAL_DENIED" => format!("give this user read permission on {file} again, then run `{command}` again"),
@@ -313,7 +330,7 @@ fn closed_hint(repo: &Path, closed: Closed, command: &str) -> String {
         (Closed::Unreadable, ApprovalState::Unreadable { detail }) => {
             unreadable_hint(&detail, command)
         }
-        _ => REAPPROVE_HINT.to_string(),
+        _ => reapprove_hint(),
     }
 }
 
@@ -468,7 +485,7 @@ pub enum PolicyApprovalError {
     #[error("--approver must name who approved the policy")]
     BlankApprover,
     /// The repo has no policy file.
-    #[error("{} does not exist, so there is no policy to approve; `canon init` writes a starter policy", path.display())]
+    #[error("{} does not exist, so there is no policy to approve; {}", path.display(), crate::served::place("`canon init` writes a starter policy", canon_model::paths::POLICY_FILE))]
     NoPolicy { path: PathBuf },
     /// The policy file exists but cannot be read.
     #[error("cannot read {}: {source}", path.display())]
@@ -728,7 +745,7 @@ pub fn run_approve_with_options(
         if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
             if let ApprovalState::Approved(approval) = approval_state(&repo) {
                 crate::json_out::mark_unchanged();
-                crate::say!(json, "canon policy approve: {} ({}) already recorded under idempotency key `{key}` — unchanged; nothing written", paths::POLICY_FILE, approval.policy_digest);
+                crate::say!(json, "canon policy approve: {} ({}) already recorded under idempotency key `{key}` — unchanged; nothing written", crate::served::or(paths::POLICY_FILE, "the policy"), approval.policy_digest);
                 let data = PolicyApproveReport {
                     policy: paths::POLICY_FILE,
                     policy_digest: &approval.policy_digest,
@@ -780,15 +797,19 @@ pub fn run_approve_with_options(
         Ok(approval) => {
             if unchanged {
                 crate::json_out::mark_unchanged();
-                crate::say!(json, "canon policy approve: {} ({}) already approved by `{}` — unchanged; nothing written", paths::POLICY_FILE, approval.policy_digest, approval.approved_by);
+                crate::say!(json, "canon policy approve: {} ({}) already approved by `{}` — unchanged; nothing written", crate::served::or(paths::POLICY_FILE, "the policy"), approval.policy_digest, approval.approved_by);
             } else {
+                let wrote = if crate::served::served() {
+                    String::new()
+                } else {
+                    format!(" — wrote {}", paths::POLICY_APPROVAL_FILE)
+                };
                 crate::say!(
                     json,
-                    "canon policy approve: {} ({}) approved by `{}` — wrote {} — {}",
-                    paths::POLICY_FILE,
+                    "canon policy approve: {} ({}) approved by `{}`{wrote} — {}",
+                    crate::served::or(paths::POLICY_FILE, "the policy"),
                     approval.policy_digest,
                     approval.approved_by,
-                    paths::POLICY_APPROVAL_FILE,
                     crate::write_mode::DIRECT
                 );
             }
@@ -819,7 +840,7 @@ pub fn run_approve_with_options(
                 }
                 PolicyApprovalError::BlankApprover => "APPROVAL_INVALID",
             };
-            let refusal = crate::cli_error::refused(code, e.to_string()).hint(atip::Hint::text("with no policy, `canon init` writes a starter one; otherwise check that .canon/policy.yaml is readable and writable, then run `canon policy approve --approver <name>` again"));
+            let refusal = crate::cli_error::refused(code, e.to_string()).hint(atip::Hint::text(crate::served::or("with no policy, `canon init` writes a starter one; otherwise check that .canon/policy.yaml is readable and writable, then run `canon policy approve --approver <name>` again", "with no policy, save one with `canon texts put .canon~policy.yaml --content <text> --expected none`, then run `canon policy approve --approver <name>` again")));
             let refusal = if matches!(e, PolicyApprovalError::BlankApprover) {
                 refusal.field("/approver")
             } else {

@@ -16,7 +16,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.62.3"
+version = "0.63.0-rc.1"
 edition = "2021"
 rust-version = "1.100.0"
 license = "MIT"
@@ -38,7 +38,7 @@ canon-policy = { path = "crates/canon-policy" }
 canon-vocab = { path = "crates/canon-vocab" }
 canon-plugin = { path = "crates/canon-plugin" }
 
-# HTTP client (0.51 remote mode): the CLI calls the canon server and GitHub, the server calls Forgejo and the OIDC issuer.
+# HTTP client: the CLI calls the canon server and GitHub, the server calls GitHub and the issuers of identity tokens.
 ureq = { version = "3", features = ["json"] }
 
 # CLI

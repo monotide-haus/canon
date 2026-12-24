@@ -60,7 +60,7 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
         Err(error) => return error.emit(CMD, json),
     };
     if !defs.configured {
-        return super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", "workflows are not configured: canon.yaml names no `workflows.root`, so there is nothing to lock").hint(atip::Hint::text("add `workflows: { root: <dir> }` to canon.yaml and write the definitions there")).emit(CMD, json);
+        return super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", "workflows are not configured: canon.yaml names no `workflows.root`, so there is nothing to lock").hint(atip::Hint::text(format!("add `workflows: {{ root: <dir> }}` to {} and write the definitions there", crate::served::place("canon.yaml", "canon.yaml")))).emit(CMD, json);
     }
     if !defs.problems.is_empty() {
         for problem in &defs.problems {
@@ -73,7 +73,7 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
     let report = check_report(&defs);
     if let Some(changed) = report.versions.iter().find(|v| v.lock == "changed") {
         return super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{} (`{}`) has digest {}, but {LOCK_FILE} locked it at {}: a lock line is never rewritten", changed.file, changed.workflow, changed.digest, changed.locked_digest.as_deref().unwrap_or_default()))
-            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file (a new rule in a new schema file it names)", changed.file, changed.file)))
+            .hint(atip::Hint::text(format!("restore {} and put the change in a new version file (a new rule in a new schema file it names)", super::define::restore(&changed.file))))
             .emit(CMD, json);
     }
     let locked = match defs.lock_appended() {
@@ -86,9 +86,9 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
                         "WRITE_FAILED",
                         format!("{LOCK_FILE} could not be written: {e}; nothing was written"),
                     )
-                    .hint(atip::Hint::text(
+                    .hint(atip::Hint::text(crate::served::operators(
                         "check that .canon/ is writable, then run `canon workflows lock` again",
-                    ))
+                    )))
                     .emit(CMD, json);
                 }
             }
@@ -97,9 +97,9 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
                     "WRITE_FAILED",
                     format!("{LOCK_FILE} could not be written: {e}; nothing was written"),
                 )
-                .hint(atip::Hint::text(
+                .hint(atip::Hint::text(crate::served::operators(
                     "check that .canon/ is writable, then run `canon workflows lock` again",
-                ))
+                )))
                 .emit(CMD, json);
             }
             keys
@@ -119,7 +119,9 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
         for key in &locked {
             crate::say!(json, "locked {key}");
         }
-        crate::say!(json, "commit {LOCK_FILE} with the definitions");
+        if !crate::served::served() {
+            crate::say!(json, "commit {LOCK_FILE} with the definitions");
+        }
     }
     if json {
         crate::json_out::data(
@@ -598,7 +600,7 @@ fn write_event(
                 )
                 .field("/trigger")
                 .hint(atip::Hint::text(
-                    "complete every workflow listed in the trigger's `require_workflows`, or configure `waive_roles` in canon.yaml",
+                    format!("complete every workflow listed in the trigger's `require_workflows`, or configure `waive_roles` in {}", crate::served::place("canon.yaml", "canon.yaml")),
                 )));
             }
             if !trigger
@@ -634,16 +636,10 @@ fn write_event(
     let mut events = ctx.change_events(change);
     // What the writer is told the record will not do, asked before the record is written so that a failure writes nothing.
     let notices = notices(repo, &ctx, &events, call)?;
-    // the same step recorded by a run whose push ended without an answer: that event is the answer, not a second one
-    let repeated = crate::remote::write::already_recorded(&events, &event);
-    let recorded = repeated.is_some();
-    match repeated {
-        Some(earlier) => event = earlier,
-        None => events.push(event.clone()),
-    }
+    events.push(event.clone());
     let released = super::commands::released_of(&ctx, change, &events);
     let judged = Judged::of(&ctx.defs, &events, &released);
-    if let (Some(judged), Some(effective), false) = (&judged, effective_of, recorded) {
+    if let (Some(judged), Some(effective)) = (&judged, effective_of) {
         judged.check_write(effective, &event)?;
     }
     let store = crate::stores::open_store(&repo.join("canon.yaml"))
@@ -652,9 +648,7 @@ fn write_event(
         &repo.join("canon.yaml"),
         &[RecordKind::WorkflowEvent],
     )?;
-    let persisted = if recorded {
-        Ok(())
-    } else if dry_run {
+    let persisted = if dry_run {
         store.check_persist::<WorkflowEvent>()
     } else {
         store.persist(&event).map(drop)
@@ -662,9 +656,9 @@ fn write_event(
     persisted.map_err(|e| {
         let message = format!("failed to record the event: {e}; nothing was written");
         crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message).hint(
-            atip::Hint::text(
+            atip::Hint::text(crate::served::operators(
                 "check that the ledger directory is writable, then run the command again",
-            ),
+            )),
         )
     })?;
     tolerance.say(call.command());
@@ -1043,9 +1037,10 @@ fn check_judgement(
             "the repository has no scale file: canon.yaml names no `workflows.scale`",
         )
         .field("/level")
-        .hint(atip::Hint::text(
-            "add `workflows.scale: <file>` (format scale/1) to canon.yaml, lock it, then judge",
-        )));
+        .hint(atip::Hint::text(format!(
+            "add `workflows.scale: <file>` (format scale/1) to {}, lock it, then judge",
+            crate::served::place("canon.yaml", "canon.yaml")
+        ))));
     };
     let levels: Vec<&str> = scale.levels.iter().map(|l| l.id.as_str()).collect();
     let Some(index) = levels.iter().position(|l| *l == judge.level) else {

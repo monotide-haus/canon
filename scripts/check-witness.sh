@@ -21,6 +21,4 @@ fi
 export CANON_WITNESS_DIR
 
 cargo test --workspace --no-fail-fast "$@"
-# the remote-mode tests need a Forgejo 17 binary (`forgejo` on PATH or CANON_TEST_FORGEJO); they emit the `remote` outputs
-cargo test -p canon-server -p canon-cli --no-fail-fast --test server_forgejo --test remote_mode -- --ignored
 cargo test -p canon-cli --test output_witness_coverage -- --ignored

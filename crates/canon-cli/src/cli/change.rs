@@ -64,6 +64,75 @@ stale, and `canon briefs approve` writes a new line even for the same name and a
 Human only, like `canon changes defer`; --ref is optional here. This reopens a change; to
 reopen a shipped subject use `canon subjects move --to verifying`.")]
     Reopen(ChangeReopenArgs),
+    /// Read a whole change: brief, approval, reviews, findings, evidence, files and links, each present, missing or unreadable
+    #[command(
+        after_help = "Examples:\n  canon changes get add-login --json\n\n`complete` is false when any part is there and cannot be read: ask again, and do not judge. Freshness is for the commit\n`--rev` names (default: the code as it is now)."
+    )]
+    Get(ChangeGetArgs),
+    /// Read changes whole: every one, or those linked to a pull request
+    #[command(
+        after_help = "Examples:\n  canon changes list --json\n  canon changes list --pull-request acme/widget#57 --rev 4f2a91c0d3b5e6a7f8091a2b3c4d5e6f70819203 --json"
+    )]
+    List(ChangeListArgs),
+    /// Put a pull request, branch or commit URL on a change; adding it again updates it
+    #[command(
+        after_help = "Examples:\n  canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c"
+    )]
+    Link(ChangeLinkArgs),
+    /// Take a link off a change
+    #[command(
+        after_help = "Examples:\n  canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c"
+    )]
+    Unlink(ChangeLinkArgs),
+}
+
+/// The flags of `changes get`.
+#[derive(Debug, Args)]
+pub struct ChangeGetArgs {
+    /// The change to read
+    #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_change_id)]
+    pub change_id: ChangeId,
+    /// The commit whose code freshness is judged for, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out
+    #[arg(long, value_name = "REV", value_parser = crate::gate::parse_commit)]
+    pub rev: Option<String>,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+/// The flags of `changes list`.
+#[derive(Debug, Args)]
+pub struct ChangeListArgs {
+    /// Only the changes linked to this pull request: `<owner>/<name>#<number>`, its URL, or a bare number (refused when pull requests of more than one repository are linked under it). Links with that number in another repository are listed as not counted
+    #[arg(long, value_name = "PULL_REQUEST", value_parser = crate::links::parse_pull_request)]
+    pub pull_request: Option<crate::links::PullRequestRef>,
+    /// The commit whose code freshness is judged for, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out
+    #[arg(long, value_name = "REV", value_parser = crate::gate::parse_commit)]
+    pub rev: Option<String>,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[command(flatten)]
+    pub page: crate::paging::PageFlags,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+/// The flags of `changes link` and `changes unlink`.
+#[derive(Debug, Args)]
+pub struct ChangeLinkArgs {
+    /// The change
+    #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_change_id)]
+    pub change_id: ChangeId,
+    /// The URL of a pull request, a branch or a commit
+    #[arg(long, value_name = "URL")]
+    pub url: String,
+    #[command(flatten)]
+    pub author: crate::cli::AuthorArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

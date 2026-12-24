@@ -217,6 +217,18 @@ pub fn matching_triggers<'a>(
     out
 }
 
+/// How a refusal says to put a published file back: from git in a folder, by saving its published text on a server.
+pub(crate) fn restore(file: &str) -> String {
+    if crate::served::served() {
+        format!(
+            "the published text of {file}{}",
+            crate::served::within(file)
+        )
+    } else {
+        format!("{file} (`git checkout -- {file}`)")
+    }
+}
+
 /// `canon.yaml` `workflows:` of the repository at `repo`; the default (nothing configured) without a `canon.yaml` or a
 /// `workflows:` section. The entry gate has already refused a section that breaks the canon.yaml schema.
 pub fn config(repo: &Path) -> Result<Config, CliError> {
@@ -633,14 +645,14 @@ impl Definitions {
         } = standing;
         match state {
             LockState::Locked => None,
-            LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("/workflow").hint(atip::Hint::text("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again"))),
+            LockState::Unlocked => Some(super::define::refusal("WORKFLOW_LOCK_REQUIRED", "WORKFLOW_UNLOCKED", format!("`{key}` ({file}) has no line in {LOCK_FILE}: a version is published by locking it")).field("/workflow").hint(atip::Hint::text(crate::served::or("run `canon workflows lock` and commit .canon/workflows.lock with the definition, then run the command again", "run `canon workflows lock`, then run the command again")))),
             LockState::Changed { locked } => {
                 let (subject, remedy) = if schema {
                     (format!("{file} (a schema of `{key}`)"), "put the new rule in a new schema file a new version names")
                 } else {
                     (format!("{file} (`{key}`)"), "put the change in a new version file")
                 };
-                Some(super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{subject} has digest {digest}, but {LOCK_FILE} locked it at {locked}: a published version never changes")).field("/workflow").hint(atip::Hint::text(format!("restore {file} (`git checkout -- {file}`) and {remedy}, then run `canon workflows lock`"))))
+                Some(super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{subject} has digest {digest}, but {LOCK_FILE} locked it at {locked}: a published version never changes")).field("/workflow").hint(atip::Hint::text(format!("restore {} and {remedy}, then run `canon workflows lock`", restore(file)))))
             }
         }
     }
@@ -650,7 +662,7 @@ impl Definitions {
     /// `WORKFLOW_CHANGED`), or it does not pass `canon workflows check` (`WORKFLOW_UNKNOWN`).
     pub fn resolve(&self, workflow: &str) -> Result<&Effective, CliError> {
         if !self.configured {
-            return Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` is not defined: canon.yaml names no `workflows.root`")).field("/workflow").hint(atip::Hint::text("add `workflows: { root: <dir> }` to canon.yaml and write the definitions there, or drop --workflow and --step")));
+            return Err(super::define::refusal("WORKFLOW_NOT_FOUND", "WORKFLOW_UNKNOWN", format!("workflow `{workflow}` is not defined: canon.yaml names no `workflows.root`")).field("/workflow").hint(atip::Hint::text(format!("add `workflows: {{ root: <dir> }}` to {} and write the definitions there, or drop --workflow and --step", crate::served::place("canon.yaml", "canon.yaml")))));
         }
         let Some(version) = self.versions.get(workflow) else {
             return Err(self.unknown(workflow));
@@ -1628,7 +1640,7 @@ impl Definitions {
             self.problems.push(Problem::new(
                 file,
                 format!("{pointer}/kind"),
-                format!("evidence kind `{kind}` has no pattern: declare `workflows.patterns.{kind}` in canon.yaml, or use path, command, review, record or artifact"),
+                format!("evidence kind `{kind}` has no pattern: declare `workflows.patterns.{kind}` in {}, or use path, command, review, record or artifact", crate::served::place("canon.yaml", "canon.yaml")),
             ));
         }
         if !spec.required_keys.is_empty() && kind != "artifact" {

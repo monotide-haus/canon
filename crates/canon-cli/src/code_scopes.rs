@@ -28,6 +28,7 @@ use std::path::Path;
 
 use canon_model::path_glob::{Anchor, Glob};
 use canon_model::{paths, ScenarioId};
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 
 /// The `code_scopes` of a repo's policy and whether the policy stands approved.
@@ -87,7 +88,7 @@ impl CodeScopes {
     ) -> Vec<String> {
         let mut out = Vec::new();
         if let Some(problem) = &self.problem {
-            out.push(format!("`code_scopes` in {} is malformed ({problem}), so no scenario has a code scope; the key is a map of scenario areas or surfaces to lists of path patterns", paths::POLICY_FILE));
+            out.push(format!("`code_scopes` in {} is malformed ({problem}), so no scenario has a code scope; the key is a map of scenario areas or surfaces to lists of path patterns", crate::served::place(paths::POLICY_FILE, paths::POLICY_FILE)));
         }
         let mut seen: BTreeSet<String> = BTreeSet::new();
         for scenario in scenarios {
@@ -108,7 +109,7 @@ impl CodeScopes {
                     } else {
                         ""
                     };
-                    out.push(format!("code scope `{key}`: the pattern `{pattern}` matches no file of the code tree{rule}; fix it in {} and have the human approve the policy again", paths::POLICY_FILE));
+                    out.push(format!("code scope `{key}`: the pattern `{pattern}` matches no file of the code tree{rule}; fix it in {} and have the human approve the policy again", crate::served::place(paths::POLICY_FILE, paths::POLICY_FILE)));
                 }
             }
         }
@@ -198,7 +199,10 @@ pub(crate) fn approved_bytes(repo: &Path, digest: &str) -> Option<String> {
             .ok()
             .map(|output| output.stdout)
     };
-    let revs = git(&["log", "--format=%H", "--", paths::POLICY_FILE])?;
+    let mut log = vec!["log"];
+    log.extend(code_commit::records_ref());
+    log.extend(["--format=%H", "--", paths::POLICY_FILE]);
+    let revs = git(&log)?;
     for rev in String::from_utf8_lossy(&revs).lines() {
         let Some(bytes) = git(&["show", &format!("{rev}:{}", paths::POLICY_FILE)]) else {
             continue;

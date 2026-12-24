@@ -10,6 +10,7 @@
 pub mod anon_file;
 pub mod archive;
 pub mod atomic;
+pub mod code_commit;
 pub mod cursor;
 pub mod eio;
 pub mod envelope_check;

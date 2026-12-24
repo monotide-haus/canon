@@ -564,8 +564,18 @@ pub fn require_config(repo: Option<&Path>) -> Result<PathBuf, CliError> {
     match std::fs::metadata(root.join("canon.yaml")) {
         Ok(meta) if meta.is_file() => return Ok(root),
         Ok(_) => {
-            return Err(at_repo(crate::cli_error::refused("CONFIG_INVALID", format!("`{}` is not a file", root.join("canon.yaml").display())).reason("CANON_YAML"))
-                .hint(atip::Hint::text("replace it with the repository's canon.yaml file (`canon init` writes one), then run the command again")));
+            return Err(at_repo(
+                crate::cli_error::refused(
+                    "CONFIG_INVALID",
+                    format!("`{}` is not a file", root.join("canon.yaml").display()),
+                )
+                .reason("CANON_YAML"),
+            )
+            .hint(atip::Hint::text(format!(
+                "replace it with {}{}, then run the command again",
+                crate::served::place("the repository's canon.yaml file", "canon.yaml"),
+                crate::served::or(" (`canon init` writes one)", "")
+            ))));
         }
         Err(_) => {}
     }
@@ -655,15 +665,16 @@ pub fn validate_config(root: &Path) -> Result<(), CliError> {
         return Err(
             crate::cli_error::refused("CONFIG_INVALID", error.to_string())
                 .reason("ARTIFACTS")
-                .hint(atip::Hint::text(
-                    "remove the key from the `artifacts:` section; nothing replaces it",
-                )),
+                .hint(atip::Hint::text(format!(
+                    "remove the key from the `artifacts:` section{}; nothing replaces it",
+                    crate::served::within("canon.yaml")
+                ))),
         );
     }
     match canon_yaml_problems(&text) {
         Some((reason, message)) => Err(crate::cli_error::refused("CONFIG_INVALID", format!("`{}`: {message}", path.display()))
             .reason(reason)
-            .hint(atip::Hint::text("fix canon.yaml where the message points (`canon init-check` lists every problem; the schema is crates/canon-model/schemas/canon-yaml.schema.json), then run the command again"))),
+            .hint(atip::Hint::text(format!("fix {} where the message points{}, then run the command again", crate::served::place("canon.yaml", "canon.yaml"), crate::served::or(" (`canon init-check` lists every problem; the schema is crates/canon-model/schemas/canon-yaml.schema.json)", ""))))),
         None => Ok(()),
     }
 }
@@ -951,7 +962,8 @@ fn collect_commands(role: Option<crate::role::Role>) -> Vec<CommandSurface> {
         .operations
         .iter()
         .filter(|entry| {
-            role.is_none_or(|role| crate::spec::roles_of(&entry.operation).contains(&role))
+            (!crate::served::served() || canon_model::server::serves(&entry.operation))
+                && role.is_none_or(|role| crate::spec::roles_of(&entry.operation).contains(&role))
         })
         .map(|entry| {
             let command = crate::spec::path_of(&entry.operation);

@@ -423,7 +423,10 @@ fn canonical_repo(repo: &Path) -> Result<PathBuf, BindError> {
     repo.canonicalize().map_err(|e| {
         BindError::io(
             format!("resolve repository root: {e}"),
-            "run canon from inside the repository, or pass --repo <root>",
+            crate::served::or(
+                "run canon from inside the repository, or pass --repo <root>",
+                "whoever runs the server checks its repository",
+            ),
             &e,
         )
     })
@@ -439,7 +442,7 @@ fn hash_artifact(
     let sha256 = canon_gate::artifact_store::sha256_reader(file).map_err(|e| {
         BindError::io(
             format!("read {}: {e}", path.display()),
-            "check the file is readable by this user",
+            crate::served::operators("check the file is readable by this user"),
             &e,
         )
         .on("--artifact")
@@ -583,9 +586,14 @@ impl HeldStore {
 
 /// The line a write command prints after [`store_files`].
 pub fn stored_line(command: &str, bound: usize, stored: usize) -> String {
+    let under = if crate::served::served() {
+        String::new()
+    } else {
+        format!(" under {}/", canon_model::paths::ARTIFACTS_SHA256_DIR)
+    };
     format!(
-        "{command}: artifact store holds {bound} bound file(s) under {}/ ({stored} newly stored) — commit them with the ledger",
-        canon_model::paths::ARTIFACTS_SHA256_DIR
+        "{command}: artifact store holds {bound} bound file(s){under} ({stored} newly stored){}",
+        crate::served::or(" — commit them with the ledger", "")
     )
 }
 
@@ -639,8 +647,8 @@ impl ParsedReport {
         let (test_file, test_symbol) = match resolved_target {
             Some((rel, abs)) => {
                 let text = file_cache
-                    .entry(abs.clone())
-                    .or_insert_with(|| std::fs::read_to_string(&abs).ok());
+                    .entry(abs)
+                    .or_insert_with(|| crate::git_rev::read_text(repo, &rel).ok());
                 let sym = text
                     .as_deref()
                     .and_then(|body| extract_verified_test_symbol(body, &case.name, scenario_id));
@@ -848,7 +856,7 @@ fn read_report_file(
     let mut bytes = Vec::new();
     file.take(MAX_REPORT_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|e| BindError::io(format!("read {}: {e}", path.display()), "check the file is readable by this user and not being written by the test run still", &e))?;
+        .map_err(|e| BindError::io(format!("read {}: {e}", path.display()), crate::served::operators("check the file is readable by this user and not being written by the test run still"), &e))?;
     if bytes.len() as u64 > MAX_REPORT_BYTES {
         return Err(BindError::usage(
             format!(
@@ -924,9 +932,16 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
     let repo = canonical_repo(request.repo)?;
     let explicit_test_file = match request.test_file {
         Some(path) => {
-            let (relative, resolved, _) =
-                open_in_repo(&repo, path, u64::MAX).map_err(|e| e.on("--test-file"))?;
-            Some((relative, resolved))
+            if let Some(held) = path
+                .to_str()
+                .and_then(|written| committed_test_file(&repo, written))
+            {
+                Some(held)
+            } else {
+                let (relative, resolved, _) =
+                    open_in_repo(&repo, path, u64::MAX).map_err(|e| e.on("--test-file"))?;
+                Some((relative, resolved))
+            }
         }
         None => None,
     };
@@ -1327,7 +1342,7 @@ fn open_report_file(
     let file = canon_store::eio::open(&resolved).map_err(|e| {
         BindError::io(
             format!("open {}: {e}", path.display()),
-            "check the file is readable by this user (permissions) and not locked by another process",
+            crate::served::operators("check the file is readable by this user (permissions) and not locked by another process"),
             &e,
         )
     })?;
@@ -1336,7 +1351,9 @@ fn open_report_file(
         .map_err(|e| {
             BindError::io(
                 format!("stat {}: {e}", path.display()),
-                "check the file is readable by this user (permissions) and still exists",
+                crate::served::operators(
+                    "check the file is readable by this user (permissions) and still exists",
+                ),
                 &e,
             )
         })?
@@ -1384,13 +1401,15 @@ fn open_in_repo(
         .collect::<Vec<_>>()
         .join("/");
     let file = canon_store::eio::open(&resolved)
-        .map_err(|e| BindError::io(format!("open {}: {e}", path.display()), "check the file is readable by this user (permissions) and not locked by another process", &e))?;
+        .map_err(|e| BindError::io(format!("open {}: {e}", path.display()), crate::served::operators("check the file is readable by this user (permissions) and not locked by another process"), &e))?;
     let size = file
         .metadata()
         .map_err(|e| {
             BindError::io(
                 format!("stat {}: {e}", path.display()),
-                "check the file is readable by this user (permissions) and still exists",
+                crate::served::operators(
+                    "check the file is readable by this user (permissions) and still exists",
+                ),
                 &e,
             )
         })?
@@ -2058,6 +2077,24 @@ pub fn parse_swift_testing(text: &str) -> Result<Vec<ReportCase>, ReportParseErr
     Ok(cases)
 }
 
+/// The test file `written` names from the repository root when the commit a server judges holds it
+/// ([`crate::git_rev::committed_file`]): its repository-relative path, and where it would lie in a checkout.
+fn committed_test_file(repo: &Path, written: &str) -> Option<(String, PathBuf)> {
+    let mut names = Vec::new();
+    for component in Path::new(written).components() {
+        match component {
+            std::path::Component::Normal(name) => names.push(name.to_str()?),
+            std::path::Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    let relative = names.join("/");
+    crate::git_rev::committed_file(repo, &relative)
+        .ok()
+        .flatten()
+        .map(|_| (relative.clone(), repo.join(&relative)))
+}
+
 /// Resolve a runner-reported candidate file path (`file`, `classname`, `uri`, `filePath`) into a
 /// normalized `/`-separated repository-relative path and canonical absolute path ONLY when it
 /// points to an existing regular file inside `canonical_repo`. Unresolvable runner metadata
@@ -2070,6 +2107,9 @@ fn resolve_candidate_test_file(
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.contains('\0') {
         return None;
+    }
+    if let Some(held) = committed_test_file(canonical_repo, trimmed) {
+        return Some(held);
     }
     let given = Path::new(trimmed);
     let candidates: Vec<PathBuf> = if given.is_absolute() {

@@ -182,7 +182,7 @@ impl AskedFor {
 fn retired(change: &ChangeId, workflow: &str, newer: &str, trigger: Option<&str>) -> CliError {
     let change_id = change.as_str();
     let ways = trigger.map_or_else(String::new, |trigger| {
-        format!("; where `gate check --diff` asks for it because of a changed file, add the file to the brief's `touches` and record again, or waive the trigger (`canon workflows waive {change_id} --trigger {trigger} --workflow-role <role> --rationale <why>`)")
+        format!("; where `gate check --diff` asks for it because of a changed file, add the file to the brief's `touches`{} and record again, or waive the trigger (`canon workflows waive {change_id} --trigger {trigger} --workflow-role <role> --rationale <why>`)", crate::served::in_brief(change_id))
     });
     super::define::refusal(
         "WORKFLOW_RETIRE_CONFLICT",
@@ -610,7 +610,7 @@ pub fn read_events(repo: &Path, records: &Snapshot) -> Result<Vec<WorkflowEvent>
                     "a stored workflow_event record is malformed: {e}"
                 ))
                 .hint(atip::Hint::text(
-                    "fix or remove the record the message names, then run the command again",
+                    crate::served::or("fix or remove the record the message names, then run the command again", "whoever runs the server repairs the record the message names; then run the command again"),
                 ))
             })
         })

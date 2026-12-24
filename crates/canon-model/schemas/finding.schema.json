@@ -51,6 +51,10 @@
         "null"
       ]
     },
+    "commit_defaulted": {
+      "description": "`true` when the call named no commit and a canon server filled [`Self::reviewed_sha`] in, as\n[`Review::commit_defaulted`]; a close carries it. No part of [`Finding::identity_key`]: a canon older than 0.63\ncloses the finding without it, and that close is still a version of this finding.",
+      "type": "boolean"
+    },
     "digest": {
       "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
       "type": [

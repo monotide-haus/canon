@@ -516,12 +516,16 @@ pub fn run_promote_with_options(
             for warning in &warnings {
                 crate::human_err!("canon strategies promote: advisory: {warning}");
             }
+            // On a server the line ends at the strategy: the caller has no file of it.
+            let at = |word: &str| {
+                if crate::served::served() {
+                    String::new()
+                } else {
+                    format!("{word}{}", path.display())
+                }
+            };
             if dry_run {
-                crate::say!(
-                    json,
-                    "[dry-run] would promote {strategy_id} -> {}",
-                    path.display()
-                );
+                crate::say!(json, "[dry-run] would promote {strategy_id}{}", at(" -> "));
                 if blocked {
                     return report_block(
                         decision.as_ref().expect("blocked implies a decision"),
@@ -534,11 +538,11 @@ pub fn run_promote_with_options(
                 crate::json_out::mark_unchanged();
                 crate::say!(
                     json,
-                    "unchanged: {strategy_id} is already promoted at {}; nothing written",
-                    path.display()
+                    "unchanged: {strategy_id} is already promoted{}; nothing written",
+                    at(" at ")
                 );
             } else {
-                crate::say!(json, "promoted {strategy_id} -> {}", path.display());
+                crate::say!(json, "promoted {strategy_id}{}", at(" -> "));
             }
             if json {
                 crate::json_out::data(
@@ -1291,7 +1295,9 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
     }
 }
 
-const POLICY_FIX: &str = "fix `.canon/policy.yaml` and the allowed-signers file it names, then run the command again; nothing was recorded";
+fn policy_fix() -> String {
+    format!("fix {} and the allowed-signers file it names, then run the command again; nothing was recorded", crate::served::place("`.canon/policy.yaml`", canon_model::paths::POLICY_FILE))
+}
 const POLICY_UNREADABLE: &str = "make `.canon/policy.yaml` and the allowed-signers file it names readable (wait a moment if the system failed the read), then run the command again; nothing was recorded";
 
 /// Map `PromotionEvidenceError` from `promote_strategy_approved` onto exact F5 refusal codes/reasons.
@@ -1299,22 +1305,22 @@ fn promotion_refusal(evidence: &canon_learn::PromotionEvidenceError) -> CliError
     use canon_learn::PromotionEvidenceError as Evidence;
     let message = evidence.to_string();
     match evidence {
-        Evidence::NoVerifierConfigured => crate::cli_error::refused(
-            "STRATEGY_PROMOTION_INVALID",
-            message,
-        )
-        .reason("VERIFIER_REQUIRED")
-        .hint(atip::Hint::text(
-            "set `approval: { allowed_signers: <path> }` in .canon/policy.yaml and approve the policy",
-        )),
+        Evidence::NoVerifierConfigured => {
+            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
+                .reason("VERIFIER_REQUIRED")
+                .hint(atip::Hint::text(format!(
+                    "set `approval: {{ allowed_signers: <path> }}` in {} and approve the policy",
+                    crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+                )))
+        }
         Evidence::AllowedSigners(canon_gate::AllowedSignersError::Read { .. })
         | Evidence::AllowedSignersUnreadable(_)
         | Evidence::Signature(ApprovalError::AllowedSignersUnreadable(_)) => {
             let error = crate::read_cause::config_error(message);
             let hint = if error.code() == "CONFIG_INVALID" {
-                POLICY_FIX
+                policy_fix()
             } else {
-                POLICY_UNREADABLE
+                crate::served::operators(POLICY_UNREADABLE).into_owned()
             };
             let error = if error.code() == "CONFIG_INVALID" {
                 error.reason("POLICY")
@@ -1327,7 +1333,7 @@ fn promotion_refusal(evidence: &canon_learn::PromotionEvidenceError) -> CliError
         | Evidence::Signature(ApprovalError::AllowedSignersInvalid(_)) => {
             crate::cli_error::refused("CONFIG_INVALID", message)
                 .reason("POLICY")
-                .hint(atip::Hint::text(POLICY_FIX))
+                .hint(atip::Hint::text(policy_fix()))
         }
         Evidence::ApprovalSignatureRequired
         | Evidence::ApprovalSignatureMissing
@@ -1344,8 +1350,7 @@ fn promotion_refusal(evidence: &canon_learn::PromotionEvidenceError) -> CliError
                 .reason("SIGNATURE_MALFORMED")
         }
         Evidence::Signature(ApprovalError::SignerDenied { .. }) => {
-            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
-                .reason("SIGNER_DENIED")
+            crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message).reason("SIGNER_DENIED")
         }
         Evidence::Signature(ApprovalError::MeaningNotAuthorizing { .. }) => {
             crate::cli_error::refused("STRATEGY_PROMOTION_INVALID", message)
@@ -1379,7 +1384,7 @@ fn rollback_refusal(
         }
         Evidence::NoVerifierConfigured | Evidence::RollbackUnauthenticated => {
             crate::cli_error::refused("STRATEGY_VERIFIER_REQUIRED", message).hint(atip::Hint::text(
-                "set `approval: { allowed_signers: <path> }` in .canon/policy.yaml and have the human approve it with `canon policy approve`, then run `canon strategies rollback` again; nothing was recorded",
+                format!("set `approval: {{ allowed_signers: <path> }}` in {} and have the human approve it with `canon policy approve`, then run `canon strategies rollback` again; nothing was recorded", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
             ))
         }
         Evidence::AllowedSigners(canon_gate::AllowedSignersError::Read { .. })
@@ -1387,9 +1392,9 @@ fn rollback_refusal(
         | Evidence::Signature(ApprovalError::AllowedSignersUnreadable(_)) => {
             let error = crate::read_cause::config_error(message);
             let hint = if error.code() == "CONFIG_INVALID" {
-                POLICY_FIX
+                policy_fix()
             } else {
-                POLICY_UNREADABLE
+                crate::served::operators(POLICY_UNREADABLE).into_owned()
             };
             let error = if error.code() == "CONFIG_INVALID" {
                 error.reason("POLICY")
@@ -1402,7 +1407,7 @@ fn rollback_refusal(
         | Evidence::Signature(ApprovalError::AllowedSignersInvalid(_)) => {
             crate::cli_error::refused("CONFIG_INVALID", message)
                 .reason("POLICY")
-                .hint(atip::Hint::text(POLICY_FIX))
+                .hint(atip::Hint::text(policy_fix()))
         }
         Evidence::RollbackActorNotListed
         | Evidence::Signature(ApprovalError::SignerDenied { .. }) => {

@@ -21,7 +21,7 @@ const SKIPPED: &[(&str, &str)] = &[(
 fn canon(dir: &Path, args: &[String]) -> Output {
     use std::io::Write as _;
     let mut command = hermetic::canon();
-    // a credential `remote login` keeps goes to a directory of this test, never to the caller's configuration
+    // a token `login` keeps goes to a directory of this test, never to the caller's configuration
     static CONFIG: std::sync::LazyLock<TempDir> =
         std::sync::LazyLock::new(|| TempDir::new().expect("a configuration directory"));
     command
@@ -29,13 +29,10 @@ fn canon(dir: &Path, args: &[String]) -> Output {
         .current_dir(dir)
         .env("CANON_ACTOR", "json-contract")
         .env("XDG_CONFIG_HOME", CONFIG.path());
-    if !args
-        .windows(2)
-        .any(|pair| pair[0] == "remote" && pair[1] == "login")
-    {
+    if args.first().is_none_or(|word| word != "login") {
         return command.output().expect("spawn canon binary");
     }
-    // `remote login --token-stdin` reads its token from stdin
+    // `login --token-stdin` reads its token from stdin
     let mut child = command
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())

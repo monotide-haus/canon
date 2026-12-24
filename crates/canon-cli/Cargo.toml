@@ -14,9 +14,6 @@ path = "src/lib.rs"
 [features]
 # Builds the man-page generator (`cargo run -p canon-cli --features man --example canon-man -- <dir>`); packaging only.
 man = ["dep:clap_mangen"]
-# A canon server in the process, selected by `CANON_REMOTE=fake`, for `atip check` of the remote moves (src/remote/fake.rs);
-# never in a release build (scripts/check-release-binary.py fails a binary that has it).
-remote-fake = []
 
 [[example]]
 name = "canon-man"
@@ -92,8 +89,9 @@ flate2 = { workspace = true }
 [dev-dependencies]
 # the old-name scan (tests/old_names.rs)
 regex = "1.13"
-# the stand-in for GitHub of the remote-mode tests (tests/remote_mode.rs): its OIDC issuer signs with a test key
+# signing keys of the tests
 ring.workspace = true
+# the canon server of tests/remote_client.rs
 tiny_http.workspace = true
 tempfile.workspace = true
 zstd = { version = "0.13", default-features = false }

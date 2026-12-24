@@ -72,36 +72,10 @@
       "sh",
       "-eu",
       "-c",
-      "mkdir -p remote-seed && cd remote-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\n' > canon.yaml && git add canon.yaml && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed && git remote add origin https://github.com/fixture/widget.git && git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main"
-    ],
-    [
-      "sh",
-      "-eu",
-      "-c",
-      "printf '[user]\\n\\tname = fixture\\n\\temail = fixture@example.invalid\\n' > \"$HOME/.gitconfig\" && mkdir -p \"$HOME/.config/canon\" && printf '{\"https://canon.invalid\": {\"kind\": \"token\", \"token\": \"canon-remote-fake-owner\"}}\\n' > \"$HOME/.config/canon/remote-credentials.json\""
-    ],
-    [
-      "sh",
-      "-eu",
-      "-c",
-      "r=\"$HOME/.canon-remote-fake/fixture/gadget.git\"; w=\"$PWD/.gadget-records\"; git init -q --bare -b main \"$r\" && git init -q -b main \"$w\" && printf '{\"layout\": 1}\\n' > \"$w/canon-layout.json\" && printf '0.58\\n' > \"$w/format\" && printf '/progress.db*\\n/migrate/\\n/index/\\n/learn/\\n/audit/\\n/dispatch/\\n/ingest/\\n/r2/\\n/migrate-backup/\\n/dashboard-snapshot/\\n/REPORT.md\\n/ledger/kind=scenario/\\n/archive/kind=scenario/\\n/archive/kind=change/\\n/ledger/_staging/\\n/scenario-index.lock\\n/artifact-store.lock\\n/repo-write.lock\\n' > \"$w/.gitignore\" && mkdir -p \"$w/ledger\" && printf '{}\\n' > \"$w/ledger/fixture.json\" && git -C \"$w\" add -A && git -C \"$w\" commit -qm records && git -C \"$w\" push -q \"$r\" main && rm -rf \"$w\" && mkdir disable-seed && cd disable-seed && git init -q -b main && printf 'storage: { mode: remote, attachments: git }\\nremote:\\n  url: https://canon.invalid\\n' > canon.yaml && printf '.canon/\\n' > .gitignore && git add -A && git commit -qm seed && git remote add origin https://github.com/fixture/gadget.git && git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && git clone -q \"$r\" .canon"
-    ],
-    [
-      "sh",
-      "-eu",
-      "-c",
-      "o=\"$PWD/.gizmo-origin.git\"; git init -q --bare -b main \"$o\" && git init -q --bare -b main \"$HOME/.canon-remote-fake/fixture/gizmo.git\" && mkdir archive-seed && cd archive-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\n' > canon.yaml && git add canon.yaml && git commit -qm seed && git remote add origin https://github.com/fixture/gizmo.git && git config url.\"$o\".insteadOf https://github.com/fixture/gizmo.git && git push -q origin main && git fetch -q --no-write-fetch-head origin main && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main"
-    ],
-    [
-      "sh",
-      "-eu",
-      "-c",
       "mkdir -p workflow-seed/workflows/fixture workflow-seed/workflows-scale && cd workflow-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n  scale: workflows-scale/1.0.0.yaml\\n  triggers:\\n    - id: ui-surface\\n      paths: [\"ui/**\"]\\n      require_workflows: [\"fixture@1.0.0\"]\\n      waive_roles: [\"reviewer\"]\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: fixture' 'version: 1.0.0' 'title: Fixture' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [design]}' '  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [check]}' '  - {id: check, title: Check, requires: [], verify: {role: reviewer}, evidence: {required: false, kind: path}, next: []}' > workflows/fixture/1.0.0.yaml && printf '%s\\n' 'schema: scale/1' 'version: 1.0.0' 'levels:' '  - id: standard' '    title: Standard' '    criteria:' '      - {id: touches-users, text: Does the change touch what users see?, yes: true}' '    steps: all' > workflows-scale/1.0.0.yaml && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
     ]
   ],
-  "env": {
-    "CANON_REMOTE": "fake"
-  },
+  "env": {},
   "setup": [
     {
       "operation": "init",
@@ -202,6 +176,8 @@
     },
     {"operation": "scenarios.create", "arguments": {"id": "fixture.probe.01", "title": "Exercise fixture behavior"}},
     {"operation": "evidence.add", "arguments": {"scenario": "fixture.probe.01", "class": "test-run", "ref": "fixture failing test", "role": "implementer", "verification": "divergent"}},
+    {"operation": "files.put", "arguments": {"id": "fixture.txt", "parent": "add-login", "file": "fixture-doc.md"}},
+    {"operation": "files.put", "arguments": {"id": "fixture-two.txt", "parent": "add-login", "file": "fixture-doc.md"}},
     {"operation": "changes.create", "arguments": {"id": "fixture-deferred", "subject": "alpha", "title": "Deferred fixture change", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "changes.defer", "arguments": {"id": "fixture-deferred", "reason": "Fixture setup", "ref": ["fixture decision"], "approver": "Fixture owner"}},
     {"operation": "changes.create", "arguments": {"id": "fixture-chore", "subject": "alpha", "title": "Fixture chore", "changeKind": "chore", "actor": "fixture-planner", "session": "fixture-planner-session"}},
@@ -223,6 +199,29 @@
   ],
   "registry": "from-schema",
   "operations": {
+    "changes.link": {
+      "batchFailsAt": [{"input":[{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session"},{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "changes.link", "arguments": {"id": "add-login", "url": "https://github.com/acme/widget/pull/57", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "changes.unlink": {
+      "batchFailsAt": [{"input":[{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session"},{"id":"add-login","url":"https://github.com/acme/widget/pull/57","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "changes.unlink", "arguments": {"id": "add-login", "url": "https://github.com/acme/widget/pull/57", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "texts.put": {
+      "batchFailsAt": [{"input":[{"id":".canon~specs~kind:feature~area:fixture~text.feature","content":"Feature: fixture text\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n  @fixture.text.01\n  Scenario: a fixture case\n    Given a fixture\n","expected":"none","actor":"fixture-planner","session":"fixture-planner-session"},{"id":".canon~specs~kind:feature~area:fixture~text.feature","content":"Feature: fixture text\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n  @fixture.text.01\n  Scenario: a fixture case\n    Given a fixture\n","expected":"none","actor":"fixture-planner","session":"fixture-planner-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "texts.put", "arguments": {"id": ".canon~specs~kind:feature~area:fixture~text.feature", "content": "Feature: fixture text\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-01-01T00:00:00Z\",\"actor\":{\"agent_id\":\"fixture\"}}\n  @fixture.text.01\n  Scenario: a fixture case\n    Given a fixture\n", "expected": "none", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "files.put": {
+      "batchFailsAt": [{"input":[{"id":"receipt.txt","parent":"add-login","file":"fixture-doc.md"},{"id":"receipt.txt","parent":"add-login","file":"fixture-doc.md","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "files.put", "arguments": {"id": "receipt.txt", "parent": "add-login", "file": "fixture-doc.md"}}]
+    },
+    "changes.get": {"ok": [{"operation": "changes.get", "arguments": {"id": "add-login"}}]},
+    "changes.list": {"ok": [{"operation": "changes.list", "arguments": {}}], "paged": [{"operation": "changes.list", "arguments": {"limit": 1}}]},
+    "briefs.list": {"ok": [{"operation": "briefs.list", "arguments": {}}], "paged": [{"operation": "briefs.list", "arguments": {"limit": 1}}]},
+    "texts.get": {"ok": [{"operation": "texts.get", "arguments": {"id": "canon.yaml"}}]},
+    "texts.list": {"ok": [{"operation": "texts.list", "arguments": {}}], "paged": [{"operation": "texts.list", "arguments": {"limit": 1}}]},
+    "files.list": {"ok": [{"operation": "files.list", "arguments": {"parent": "add-login"}}], "paged": [{"operation": "files.list", "arguments": {"parent": "add-login", "limit": 1}}]},
+    "files.get": {"ok": [{"operation": "files.get", "arguments": {"id": "fixture.txt", "parent": "add-login"}}]},
     "artifacts.store": {
       "batchFailsAt": [{"input":[{},{"repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "artifacts.store", "arguments": {}}]
@@ -920,52 +919,12 @@
         ".canon/audit/access.jsonl"
       ]
     },
-    "remote.archive": {
-      "preview": [
-        {
-          "operation": "remote.archive",
-          "arguments": {
-            "repo": "archive-seed",
-            "url": "https://canon.invalid"
-          }
-        }
-      ]
-    },
-    "remote.disable": {
-      "preview": [
-        {
-          "operation": "remote.disable",
-          "arguments": {
-            "repo": "disable-seed"
-          }
-        }
-      ]
-    },
-    "remote.enable": {
-      "preview": [
-        {
-          "operation": "remote.enable",
-          "arguments": {
-            "repo": "remote-seed",
-            "url": "https://canon.invalid"
-          }
-        }
-      ]
-    },
-    "remote.get": {
+    "logout": {
       "ok": [
         {
-          "operation": "remote.get",
-          "arguments": {}
-        }
-      ]
-    },
-    "remote.logout": {
-      "ok": [
-        {
-          "operation": "remote.logout",
+          "operation": "logout",
           "arguments": {
-            "url": "https://canon.invalid"
+            "server": "https://canon.invalid"
           }
         }
       ]

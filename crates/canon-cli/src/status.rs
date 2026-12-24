@@ -245,7 +245,7 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.2 (0.62): the optional `storage.recordsBranch`, `storage.unmerged`, `danglingReferences.settled` and `advisoryMode`;
+    /// 1.2 (0.62): the optional `danglingReferences.settled` and `advisoryMode`;
     /// 1.1 (0.51): the optional `storage`.
     const SCHEMA_VERSION: &'static str = "1.2";
 }
@@ -254,61 +254,20 @@ impl Report for StatusReport {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusStorage {
-    /// `local` (in the product repository) or `remote` (in a records repository of a canon server).
+    /// `local` (in the product repository) or `remote` (on a canon server).
     pub mode: &'static str,
-    /// Remote mode: the local copy of the records, absent before it is made.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub copy: Option<crate::remote::ops::CopyState>,
-    /// Remote mode: the records branch this report reads (0.62).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub records_branch: Option<String>,
-    /// Remote mode: the other records branches with records the default branch does not have (0.62): their names and the
-    /// changes, not their records. Read them with `canon status --branch <branch>`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub unmerged: Vec<UnmergedBranch>,
-}
-
-/// A records branch with unmerged records (0.62).
-#[derive(Debug, Clone, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct UnmergedBranch {
-    pub branch: String,
-    /// The changes its unmerged records name.
-    pub changes: Vec<String>,
 }
 
 impl StatusStorage {
     /// The storage of the repository at `repo`; `None` when canon.yaml cannot be read.
     fn of(repo: &Path) -> Option<Self> {
-        if crate::remote::settings(repo).ok()?.is_none() {
-            return Some(Self {
-                mode: "local",
-                copy: None,
-                records_branch: None,
-                unmerged: Vec::new(),
-            });
-        }
-        let (copy, records_branch) = crate::remote::ops::copy_state(repo)
-            .map_or((None, None), |(copy, branch, _)| (Some(copy), branch));
-        let records = crate::remote::copy::Copy::new(repo, None);
-        let unmerged = copy
-            .as_ref()
-            .and_then(|_| records.default_branch())
-            .and_then(|default| crate::remote::choose::unmerged_changes(&records, &default).ok())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|(branch, _)| records_branch.as_ref() != Some(branch))
-            .map(|(branch, changes)| UnmergedBranch {
-                branch,
-                changes: changes.into_iter().collect(),
-            })
-            .collect();
-        Some(Self {
-            mode: "remote",
-            copy,
-            records_branch,
-            unmerged,
-        })
+        crate::stores::read_storage(&repo.join("canon.yaml")).ok()?;
+        let mode = if canon_store::code_commit::records_ref().is_some() {
+            "remote"
+        } else {
+            "local"
+        };
+        Some(Self { mode })
     }
 }
 
@@ -798,9 +757,23 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
     const NOTHING: &str = "`canon gate check` requires no evidence, failure cases or review here";
     for diagnostic in &policy.diagnostics {
         match diagnostic {
-            PolicyDiagnostic::Missing { .. } => return Some(Warning::new("POLICY_MISSING", format!("no policy: .canon/policy.yaml not found, so {NOTHING}"))),
+            PolicyDiagnostic::Missing { .. } => {
+                return Some(Warning::new(
+                    "POLICY_MISSING",
+                    format!(
+                        "no policy: {} not found, so {NOTHING}",
+                        crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+                    ),
+                ))
+            }
             PolicyDiagnostic::Malformed { detail, .. } => {
-                return Some(Warning::new("POLICY_UNREADABLE", format!("policy unreadable: .canon/policy.yaml ({detail}) falls back to defaults, so {NOTHING}")))
+                return Some(Warning::new(
+                    "POLICY_UNREADABLE",
+                    format!(
+                        "policy unreadable: {} ({detail}) falls back to defaults, so {NOTHING}",
+                        crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+                    ),
+                ))
             }
             _ => {}
         }
@@ -836,7 +809,20 @@ pub fn run(repo: &Path, json: bool, fields: Option<&str>) -> u8 {
     // A ledger that could not be read gave the report nothing to count (D3): `unverifiable`, never a silent pass.
     let coverage = status_coverage(&repo, &report);
     let unverifiable = coverage.examined_nothing();
-    let error = unverifiable.then(|| crate::coverage::unverifiable_error("canon status", "nothing: canon.yaml or the ledger could not be read", "fix what `warnings` names (`canon init-check` reports what is wrong in canon.yaml), then run `canon status` again"));
+    let error = unverifiable.then(|| {
+        crate::coverage::unverifiable_error(
+            "canon status",
+            "nothing: canon.yaml or the ledger could not be read",
+            format!(
+                "fix what `warnings` names{}, then run `canon status` again",
+                if crate::served::served() {
+                    crate::served::within("canon.yaml")
+                } else {
+                    " (`canon init-check` reports what is wrong in canon.yaml)".into()
+                }
+            ),
+        )
+    });
     if json {
         let after = crate::next::After::of_status(&report);
         let mut meta = crate::json_out::warnings_meta(&report.coded_warnings);
@@ -966,13 +952,15 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     let mut next = Vec::new();
 
     if !repo.join("canon.yaml").is_file() {
-        warnings.push(Warning::new(
-            "CONFIG_MISSING",
+        let message = if crate::served::served() {
+            "no canon.yaml in the repository — canon is not set up in it; whoever runs the server sets it up".to_string()
+        } else {
             format!(
                 "no canon.yaml at {} — canon is not set up in this repo",
                 repo.display()
-            ),
-        ));
+            )
+        };
+        warnings.push(Warning::new("CONFIG_MISSING", message));
         next.push(NextStep {
             command: "canon init".into(),
             why: "set canon up here".into(),
@@ -995,8 +983,11 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 format!("cannot read this repo's ledger: {e}"),
             ));
             next.push(NextStep {
-                command: "canon init-check".into(),
-                why: "canon.yaml must load before anything can be counted".into(),
+                command: crate::served::or("canon init-check", "canon texts get canon.yaml").into(),
+                why: format!(
+                    "{} must load before anything can be counted",
+                    crate::served::place("canon.yaml", "canon.yaml")
+                ),
                 actor: StepActor::Agent,
                 role: Some(Role::Orchestrator),
             });
@@ -1022,7 +1013,11 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     if ctx.set_aside.history_unavailable() {
         warnings.push(Warning::new(
             "CHANGE_HISTORY_MISSING",
-            "git history is too short to read when a closed change's brief was first committed (a shallow clone), so the scenarios that change made stay required (reason `history_unavailable`); run `git fetch --unshallow` to read it".to_string(),
+            crate::served::or(
+                "git history is too short to read when a closed change's brief was first committed (a shallow clone), so the scenarios that change made stay required (reason `history_unavailable`); run `git fetch --unshallow` to read it",
+                "the server's history is too short to read when a closed change's brief was first saved, so the scenarios that change made stay required (reason `history_unavailable`); whoever runs the server restores the history",
+            )
+            .to_string(),
         ));
     }
     warnings.extend(policy_diagnosis(&ctx.policy));
@@ -1057,7 +1052,10 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         ));
     }
     if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&ctx) {
-        warnings.push(Warning::new("REVIEW_RECORDS_UNMIGRATED", note));
+        warnings.push(Warning::new(
+            "REVIEW_RECORDS_UNMIGRATED",
+            crate::served::gate_said(note),
+        ));
     }
     warnings.extend(
         crate::brief::override_lines(&ctx)
@@ -1100,7 +1098,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     if !unresolvable.is_empty() {
         warnings.push(Warning::new(
             "STALENESS_UNRESOLVABLE",
-            unresolvable.message(),
+            crate::served::unresolvable(&unresolvable),
         ));
     }
     let mut summaries: Vec<(&Subject, SubjectSummary)> = subjects
@@ -1185,7 +1183,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 role: Some(Role::Orchestrator),
                 command: "canon inventory sync".into(),
                 why: format!(
-                    "the .feature files under spec root(s) {ids} changed, but the automatic refresh could not index them ({violations} format violation(s), {errors} sync error(s)); this names each format violation or duplicate id to fix"
+                    "the .feature files under spec root(s) {ids} changed, but the automatic refresh could not index them ({violations} format violation(s), {errors} sync error(s)); this names each format violation or duplicate id to fix{}", crate::served::within(".canon/specs")
                 ),
             });
         }
@@ -1216,7 +1214,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 actor: StepActor::Agent,
                 role: Some(Role::Orchestrator),
                 command: "canon gate check".into(),
-                why: format!("fix `spec_coverage` in .canon/policy.yaml ({detail}); the gate refuses until it parses, so no subject is suggested to move on"),
+                why: format!("fix `spec_coverage` in {} ({detail}); the gate refuses until it parses, so no subject is suggested to move on", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
             });
             true
         }
@@ -1266,7 +1264,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         ));
         next.push(NextStep {
             command: "canon inventory sync".into(),
-            why: "the .feature files hold scenarios but the index holds none, so the automatic refresh could not index them; this names each format violation or duplicate id to fix".into(),
+            why: format!("the .feature files hold scenarios but the index holds none, so the automatic refresh could not index them; this names each format violation or duplicate id to fix{}", crate::served::within(".canon/specs")),
             actor: StepActor::Agent,
             role: Some(Role::Orchestrator),
         });
@@ -1278,7 +1276,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 actor: StepActor::Agent,
                 role: Some(Role::Implementer),
                 command: format!("canon features create --id <area>.<surface> --title \"<feature>\" --actor <unit> --session <session>{}", project_flag(&roots, None)),
-                why: "no .feature file holds a scenario yet; write the features, then each subject's scenarios with `canon scenarios create --id … --subject <id>`".into(),
+                why: format!("no .feature file holds a scenario yet; write the features{}, then each subject's scenarios with `canon scenarios create --id … --subject <id>`", crate::served::or("", " with `canon features create`")),
             });
         }
         let mut by_priority: Vec<&(&Subject, SubjectSummary)> = summaries
@@ -1317,9 +1315,10 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             role: Some(Role::Orchestrator),
             command: "canon status".into(),
             why: format!(
-                "{} scenario(s) carry no @subject tag (first: {}); add `@subject:<id>` above each in its .feature file, then check again: status re-indexes the edited files itself",
+                "{} scenario(s) carry no @subject tag (first: {}); add `@subject:<id>` above each in its .feature file{}, then check again: status re-indexes the edited files itself",
                 unowned.len(),
-                first.scenario_id.as_str()
+                first.scenario_id.as_str(),
+                crate::served::within(".canon/specs")
             ),
         });
     }
@@ -1389,8 +1388,13 @@ fn advisory_state(
         if on.is_ending(ctx.now) {
             ctx.code_tree = code_tree.get(repo).map(str::to_string);
             // No record that does not read is a process problem, so the records are not judged: the archive stays closed.
-            let found =
-                crate::gate::collect_violations(repo, ctx, code_tree, false, None, None, false).0;
+            let found = crate::gate::collect_violations(
+                repo,
+                ctx,
+                code_tree,
+                &crate::gate::Asked::default(),
+            )
+            .0;
             state.ending = on.ending(
                 ctx.now,
                 found
@@ -1428,7 +1432,7 @@ fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warnin
         .filter(|v| v.class != canon_model::FailureClass::OldLayout)
         .count();
     let old_layout = (old_layout > 0).then(|| {
-        Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`"))
+        Warning::new("OLD_LAYOUT_FOUND", format!("{old_layout} ledger record file(s) are named by the 0.29 rule and are not counted; {}", crate::served::or("run `canon migrate --json` to preview the rename, then `canon migrate --commit --plan-digest <digest>`", "whoever runs the server renames them")))
     });
     let named = (named > 0).then(|| {
         Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them"))
@@ -1445,6 +1449,7 @@ fn finish(
     audits: Option<AuditSummary>,
     mut next: Vec<NextStep>,
 ) -> StatusReport {
+    next.retain(|step| crate::served::runs(&step.command));
     let all_next = next.clone();
     let next_omitted = next.len().saturating_sub(NEXT_LIMIT);
     next.truncate(NEXT_LIMIT);
@@ -2146,7 +2151,7 @@ fn polish_step(id: &str, brief: &BriefStatus, draft: bool) -> Option<NextStep> {
     Some(NextStep {
         actor: StepActor::Agent,
         role: Some(Role::Planner),
-        command: format!("polish the brief in {} (`canon skills get brief-polish`), then run `canon briefs check {change}`", brief.report_in()),
+        command: format!("polish the brief in {} (`canon skills get brief-polish`), then run `canon briefs check {change}`", crate::served::place(brief.report_in(), brief.report_in())),
         why: format!("{id}: {} advisory finding(s) remain in `{change}` ({top}); the check is clean of blockers, so the human can answer now, but a polished brief is easier to read; advisories never refuse an approval{draft}", counts.advisories),
     })
 }
@@ -2263,7 +2268,7 @@ fn subject_steps(
             actor: StepActor::Agent,
             role: Some(Role::Planner),
             command: format!("canon briefs check {change}"),
-            why: format!("{id}: `{draft}` is a pending draft with {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it; {id} is not blocked meanwhile", counts.blockers, brief.report_in()),
+            why: format!("{id}: `{draft}` is a pending draft with {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it; {id} is not blocked meanwhile", counts.blockers, crate::served::place(brief.report_in(), brief.report_in())),
         });
         } else {
             // Advisories never block the human's answer: the planner's
@@ -2277,7 +2282,7 @@ fn subject_steps(
             next.push(NextStep {
                 actor: StepActor::Human,
                 role: None,
-                command: format!("show the pending draft's brief in {} to the human and ask; {id} is not blocked meanwhile", brief.report_in()),
+                command: format!("show the pending draft's brief in {} to the human and ask; {id} is not blocked meanwhile", crate::served::place(brief.report_in(), brief.report_in())),
                 why: format!(
                     "{id}: `{draft}` is a pending draft ({}) and not yet part of the subject's scope: reopen, evidence and ship do not read it until the human approves it or a scenario is tagged `@flow:{draft}.*`, and then the subject cannot ship until the human answers; {}",
                     brief.unanswered(),
@@ -2312,7 +2317,7 @@ fn subject_steps(
                     actor: StepActor::Agent,
                     role: Some(Role::Planner),
                     command: format!("canon briefs check {change}"),
-                    why: format!("{id}: {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it", counts.blockers, brief.report_in()),
+                    why: format!("{id}: {} blocker(s): write the brief in {} until `canon briefs check` is clean; only then does the human answer it", counts.blockers, crate::served::place(brief.report_in(), brief.report_in())),
                 });
             }
             return;
@@ -2327,7 +2332,7 @@ fn subject_steps(
         }
         let places = waiting
             .iter()
-            .map(|brief| brief.report_in().to_string())
+            .map(|brief| crate::served::place(brief.report_in(), brief.report_in()).into_owned())
             .collect::<Vec<_>>()
             .join(", ");
         let named = waiting
@@ -2517,7 +2522,7 @@ fn subject_steps(
                 blocker.round,
                 blocker.seq
             ),
-            why: format!("{id}: {} open blocker finding(s) (first: {}); fix it, commit, then close it", summary.open_blockers, blocker.summary),
+            why: format!("{id}: {} open blocker finding(s) (first: {}); fix it, {}then close it", summary.open_blockers, blocker.summary, crate::served::or("commit, ", "")),
         });
     }
 
@@ -2654,21 +2659,6 @@ fn subject_steps(
 pub fn render(report: &StatusReport) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "canon {}", report.canon_version);
-    let unmerged = report.storage.iter().flat_map(|storage| &storage.unmerged);
-    for (index, other) in unmerged.enumerate() {
-        if index == 0 {
-            let _ = writeln!(
-                out,
-                "unmerged records on other branches (read them with `canon status --branch <branch>`):"
-            );
-        }
-        let _ = writeln!(
-            out,
-            "  {}: {}",
-            other.branch,
-            list_or(&other.changes, "<no change named>")
-        );
-    }
     match (&report.policy.present, &report.policy.spec_coverage) {
         (false, _) => {
             let _ = writeln!(out, "policy: absent");
@@ -2741,7 +2731,8 @@ pub fn render(report: &StatusReport) -> String {
     if let Some(level) = report.policy.level {
         match crate::policy_level::raise_hint(level) {
             Some(hint) => {
-                let _ = writeln!(out, "  level: {level} — {hint}");
+                let how = crate::served::within(canon_model::paths::POLICY_FILE);
+                let _ = writeln!(out, "  level: {level} — {hint}{how}");
             }
             None => {
                 let _ = writeln!(out, "  level: {level}");
@@ -2875,7 +2866,7 @@ pub fn render(report: &StatusReport) -> String {
                 };
                 if let (Some(held), Some(change)) = (brief.held_scenarios, brief.change.as_deref())
                 {
-                    let _ = writeln!(out, "      brief{of}: {held} scenario(s) held; `canon evidence add-all` skips them until `canon briefs approve {change}` (or `canon migrate` for a 0.30 brief) answers it");
+                    let _ = writeln!(out, "      brief{of}: {held} scenario(s) held; `canon evidence add-all` skips them until `canon briefs approve {change}`{} answers it", crate::served::or(" (or `canon migrate` for a 0.30 brief)", ""));
                 }
                 for line in brief
                     .workflow
@@ -2980,7 +2971,7 @@ pub fn render(report: &StatusReport) -> String {
                 if status != SubjectStatus::Shipped {
                     let _ = writeln!(out, "      gate: red — {}; record the whole suite from CI (`canon evidence add-all --from-ci`, see the canon-gate skill)", s.red.join(", "));
                 } else if awaits_brief(s) {
-                    let _ = writeln!(out, "      gate: red — {}; reopening is refused until the brief above is approved (answer it, or remove its `@flow:` tags, after which `canon subjects unadopt` can take the change back)", s.red.join(", "));
+                    let _ = writeln!(out, "      gate: red — {}; reopening is refused until the brief above is approved (answer it, or remove its `@flow:` tags{}, after which `canon subjects unadopt` can take the change back)", s.red.join(", "), crate::served::within(".canon/specs"));
                 } else if !s.reopens {
                     let _ = writeln!(
                         out,

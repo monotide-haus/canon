@@ -95,9 +95,9 @@ pub(crate) fn of_text(text: &str) -> Cause {
 pub(crate) fn config_error(message: impl Into<String>) -> CliError {
     let message = message.into();
     match of_text(&message) {
-        Cause::Denied => crate::cli_error::refused("CONFIG_DENIED", message).hint(atip::Hint::text("make canon.yaml (and the policy file the message names) readable by this user, then run the command again")),
+        Cause::Denied => crate::cli_error::refused("CONFIG_DENIED", message).hint(atip::Hint::text(crate::served::operators("make canon.yaml (and the policy file the message names) readable by this user, then run the command again"))),
         Cause::Unavailable => crate::cli_error::refused("CONFIG_UNAVAILABLE", message).hint(atip::Hint::text("the system failed the read of canon.yaml (or the policy file the message names) in a way a repeat can pass: wait a moment, then run the command again")),
-        _ => crate::cli_error::refused("CONFIG_INVALID", message).reason("CANON_YAML").hint(atip::Hint::text("fix canon.yaml so it parses (`canon init-check` reports what is wrong), then run the command again")),
+        _ => crate::cli_error::refused("CONFIG_INVALID", message).reason("CANON_YAML").hint(atip::Hint::text(format!("fix {} so it parses{}, then run the command again", crate::served::place("canon.yaml", "canon.yaml"), crate::served::or(" (`canon init-check` reports what is wrong)", "")))),
     }
 }
 
@@ -112,9 +112,9 @@ pub(crate) fn repo_error(message: impl Into<String>) -> CliError {
 pub(crate) fn repo_error_of(cause: Cause, message: impl Into<String>) -> CliError {
     let message = message.into();
     match cause {
-        Cause::Denied => crate::cli_error::refused("REPO_DENIED", message).hint(atip::Hint::text("make the repository readable by this user, or pass --repo <path> for another root")),
+        Cause::Denied => crate::cli_error::refused("REPO_DENIED", message).hint(atip::Hint::text(crate::served::or("make the repository readable by this user, or pass --repo <path> for another root", "whoever runs the server makes its repository readable"))),
         Cause::Unavailable => crate::cli_error::refused("REPO_UNAVAILABLE", message).hint(atip::Hint::text(REPO_UNAVAILABLE_HINT)),
-        _ => crate::cli_error::refused("REPO_INVALID", message).hint(atip::Hint::text("check that --repo names a directory that holds canon.yaml and that `.canon/progress.db` is a file the user can open, then run the command again")),
+        _ => crate::cli_error::refused("REPO_INVALID", message).hint(atip::Hint::text(crate::served::or("check that --repo names a directory that holds canon.yaml and that `.canon/progress.db` is a file the user can open, then run the command again", "whoever runs the server checks that its repository holds canon.yaml and that `.canon/progress.db` opens"))),
     }
 }
 
@@ -127,8 +127,12 @@ pub(crate) fn storage_error(error: &StorageError, message: impl Into<String>) ->
         return config_error(message);
     };
     let hint = match error {
-        StorageError::OldKey { .. } => "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`".to_string(),
-        _ => format!("fix `{field}` in canon.yaml (`storage: {{ mode: local, attachments: git }}`; `attachments` is `git` or `lfs`), then run the command again"),
+        StorageError::OldKey { .. } => if crate::served::served() {
+            format!("remove the old key{}, then run the command again", crate::served::within("canon.yaml"))
+        } else {
+            "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`".to_string()
+        },
+        _ => format!("fix `{field}` in {} (`storage: {{ mode: local, attachments: git }}`; `attachments` is `git` or `lfs`), then run the command again", crate::served::place("canon.yaml", "canon.yaml")),
     };
     crate::cli_error::refused("CONFIG_INVALID", message)
         .reason("STORAGE")
@@ -154,14 +158,20 @@ const REPO_UNAVAILABLE_HINT: &str = "the system failed the read in a way a repea
 pub(crate) fn repo_io_error(message: impl Into<String>) -> CliError {
     let message = message.into();
     match of_text(&message) {
-        Cause::Denied => crate::cli_error::refused("REPO_DENIED", message).hint(atip::Hint::text(
-            "make the repository readable by this user, or pass --repo <path> for another root",
-        )),
+        Cause::Denied => {
+            crate::cli_error::refused("REPO_DENIED", message)
+                .hint(atip::Hint::text(crate::served::or(
+                "make the repository readable by this user, or pass --repo <path> for another root",
+                "whoever runs the server makes its repository readable",
+            )))
+        }
         Cause::Unavailable => crate::cli_error::refused("REPO_UNAVAILABLE", message)
             .hint(atip::Hint::text(REPO_UNAVAILABLE_HINT)),
-        _ => crate::cli_error::refused("REPO_INVALID", message).hint(atip::Hint::text(
+        _ => crate::cli_error::refused("REPO_INVALID", message)
+            .hint(atip::Hint::text(crate::served::or(
             "check that --repo names a directory that holds canon.yaml, then run the command again",
-        )),
+            "whoever runs the server checks that its repository holds canon.yaml",
+        ))),
     }
 }
 
@@ -232,7 +242,7 @@ pub(crate) fn brief_unreadable(error: CliError) -> CliError {
 
 /// The error of a brief.md the system could not read: [`brief_code`] of the cause, with [`brief_unreadable`]'s reason.
 pub(crate) fn brief_read_error(e: &std::io::Error, message: impl Into<String>) -> CliError {
-    brief_unreadable(crate::cli_error::failed(brief_code(e), message).hint(atip::Hint::text("check that the change's brief.md is a UTF-8 text file the user can read, then run the command again")))
+    brief_unreadable(crate::cli_error::failed(brief_code(e), message).hint(atip::Hint::text(crate::served::operators("check that the change's brief.md is a UTF-8 text file the user can read, then run the command again"))))
 }
 
 /// The code of a detached signature file that cannot be read: the caller named it with `--signature-file`, so a path that is not there
@@ -266,9 +276,20 @@ pub(crate) fn plan_corpus_code(e: &std::io::Error) -> &'static str {
 pub(crate) fn plan_canon_yaml_error(e: &std::io::Error, message: impl Into<String>) -> CliError {
     let message = message.into();
     match of_io(e) {
-        Cause::Unavailable => crate::cli_error::refused("PLAN_CORPUS_UNAVAILABLE", message).hint(atip::Hint::text(PLAN_CORPUS_UNAVAILABLE_HINT)),
-        Cause::Denied => crate::cli_error::refused("CONFIG_DENIED", message).hint(atip::Hint::text("make canon.yaml readable by this user, then run the command again")),
-        _ => crate::cli_error::refused("CONFIG_INVALID", message).reason("CANON_YAML").hint(atip::Hint::text("make canon.yaml a UTF-8 text file that parses (`canon init-check` reports what is wrong), then run the command again")),
+        Cause::Unavailable => crate::cli_error::refused("PLAN_CORPUS_UNAVAILABLE", message)
+            .hint(atip::Hint::text(PLAN_CORPUS_UNAVAILABLE_HINT)),
+        Cause::Denied => crate::cli_error::refused("CONFIG_DENIED", message).hint(
+            atip::Hint::text(crate::served::operators(
+                "make canon.yaml readable by this user, then run the command again",
+            )),
+        ),
+        _ => crate::cli_error::refused("CONFIG_INVALID", message)
+            .reason("CANON_YAML")
+            .hint(atip::Hint::text(format!(
+                "make {} a UTF-8 text file that parses{}, then run the command again",
+                crate::served::place("canon.yaml", "canon.yaml"),
+                crate::served::or(" (`canon init-check` reports what is wrong)", "")
+            ))),
     }
 }
 

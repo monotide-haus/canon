@@ -59,6 +59,12 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(self.publish(FakeApi({CORPUS: 1}, {1: GREEN}))["missing"], "suite")
         self.assertEqual(self.publish(FakeApi({SUITE: 1}, {1: GREEN}))["missing"], "corpus")
 
+    def test_a_trial_needs_the_suite_and_not_the_records(self) -> None:
+        trial = lambda api: GATE.publish(api, REPO, KEY, TREE, lambda sha: KEY, lambda sha: TREE, sleep=self.fail, trial=True)
+        self.assertEqual(trial(FakeApi({SUITE: 1}, {1: {**GREEN, GATE.CORPUS_JOB: "failure"}}))["verdict"], "pass")
+        self.assertEqual(trial(FakeApi({CORPUS: 1}, {1: GREEN}))["missing"], "suite")
+        self.assertEqual(trial(FakeApi({SUITE: 1}, {1: {**GREEN, GATE.SUITE_JOB: "failure"}}))["verdict"], "job_not_green")
+
     def test_an_artifact_of_a_run_whose_job_did_not_succeed_stops_the_release(self) -> None:
         for conclusion in ("failure", "cancelled", "skipped", None):
             answer = self.publish(FakeApi({SUITE: 1, CORPUS: 1}, {1: {**GREEN, GATE.SUITE_JOB: conclusion}}))

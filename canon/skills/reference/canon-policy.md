@@ -225,7 +225,7 @@ changes the policy's digest, so the owner runs `canon policy approve` again befo
 A delegation lets an agent approve a brief that another session reviewed, so two parties stand behind the approval. Since 0.56 the
 author is a third party to it too. canon keeps who wrote each brief in `.canon/changes/<slug>/authors.jsonl`, one line per author
 record `{actor, session, digest, at}`: the brief's approval digest (the digest of its contract, what an approval binds) and the
-time. The file sits beside `brief.md`, so the brief's digest does not move when a record is added; in remote mode it is a record file of the records commit.
+time. The file sits beside `brief.md`, so the brief's digest does not move when a record is added.
 
 - `canon changes create --actor <id> --session <id>` writes the first record, and `canon briefs attribute <slug> --actor <id> --session <id>`
   appends one when the last record no longer stands for the brief's contract (nothing otherwise). Both take `--actor` (or `CANON_ACTOR`),

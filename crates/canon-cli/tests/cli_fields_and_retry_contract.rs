@@ -433,11 +433,7 @@ fn usage_errors_name_the_argument_and_its_possible_values() {
         (e["code"].as_str(), e["field"].as_str(), e.get("received")),
         (Some("INPUT_INVALID"), Some("/bogus"), None)
     );
-    assert_eq!(
-        strings(&e["expected"]),
-        ["repo", "branch", "as", "fields"],
-        "{e}"
-    );
+    assert_eq!(strings(&e["expected"]), ["repo", "as", "fields"], "{e}");
 }
 
 #[test]
@@ -933,7 +929,7 @@ fn dispatch_diff_exits_zero_whatever_it_finds() {
 
 /// A leaf that never gates, and one that cannot exit 1 for a finding, list in their `errors` only the codes they can
 /// emit: the exits of a command are 0 and the exit of each code it lists. A command that cannot gate lists no
-/// exit-1 code but `INTERNAL` (a panic is `INTERNAL`, exit 1).
+/// exit-1 code but `INTERNAL` (a panic is `INTERNAL`, exit 1) and those of a canon server that did not finish the call.
 #[test]
 fn the_exceptions_list_only_the_codes_they_have() {
     // What canon declares in the catalog: the codes an operation can answer beyond the ones every operation has (`INTERNAL`, `INPUT_*`, which a document leaves out).
@@ -959,7 +955,11 @@ fn the_exceptions_list_only_the_codes_they_have() {
             "{operation}: the implied codes are left out"
         );
         if matches!(operation, "context" | "dispatch") {
-            let gating: Vec<&&str> = errors.iter().filter(|code| exit_of(code) == 1).collect();
+            let of_a_server = canon_cli::remote::client::codes_of(operation);
+            let gating: Vec<&&str> = errors
+                .iter()
+                .filter(|code| exit_of(code) == 1 && !of_a_server.contains(code))
+                .collect();
             assert!(
                 gating.is_empty(),
                 "{operation} cannot gate: exit 1 is only a panic, not {gating:?}"

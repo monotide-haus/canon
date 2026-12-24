@@ -258,9 +258,9 @@ pub fn run_new(
             "WRITE_FAILED",
             format!("failed to create `{}`: {e}", display_rel(&dir, &repo)),
         )
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::operators(
             "check that the path is writable and the disk has room, then run the command again",
-        ))
+        )))
         .emit("canon changes create", json);
     }
     drop(staging);
@@ -271,10 +271,12 @@ pub fn run_new(
             .into_iter()
             .collect();
     if let Err(e) = crate::subject::persist_adoption(&repo, change, subject) {
-        let repair = format!(
-            "canon ingest-plans && {}",
-            crate::subject::adopt_command(slug, subject_id)
-        );
+        let adopt = crate::subject::adopt_command(slug, subject_id);
+        let repair = if crate::served::served() {
+            adopt
+        } else {
+            format!("canon ingest-plans && {adopt}")
+        };
         if e.subject_written {
             // The subject record exists and cannot be taken back; the
             // change dir stays so the repair can import it.
@@ -290,16 +292,22 @@ pub fn run_new(
                     "finish the adoption: run `{repair}`"
                 )))
         } else {
-            crate::cli_error::refused("WRITE_FAILED", message).hint(atip::Hint::text(
+            crate::cli_error::refused("WRITE_FAILED", message)
+                .hint(atip::Hint::text(crate::served::operators(
                 "check that the path is writable and the disk has room, then run the command again",
-            ))
+            )))
         };
         return error.emit("canon changes create", json);
     }
     published.keep();
 
     let brief = display_rel(&dir.join("brief.md"), &repo);
-    crate::say!(json, "canon changes create: wrote {brief}");
+    let made = if crate::served::served() {
+        format!("started the brief of `{}`", slug.as_str())
+    } else {
+        format!("wrote {brief}")
+    };
+    crate::say!(json, "canon changes create: {made}");
     crate::say!(
         json,
         "canon changes create: recorded change `{}` adopted into subject `{}` — {}",

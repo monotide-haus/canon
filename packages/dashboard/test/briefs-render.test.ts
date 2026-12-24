@@ -16,6 +16,7 @@ import {
   EMPTY_MESSAGE,
   groupAdvisories,
   inline,
+  parseBody,
   refusedIds,
   relayText,
   selectionText,
@@ -702,4 +703,18 @@ test("approval delegation: the page lists delegated approvals in a panel of thei
   expect(text(panel)).toContain("rev-1");
   expect(text(panel)).not.toContain("add-login");
   expect(within(drawn).getByRole("region", { name: "Approved through an agent" })).toBeDefined();
+});
+
+test("a table of a brief is read as rows and cells, not as one run of text", () => {
+  expect(
+    parseBody(["Rights:", "", "| who | may |", "|:--|--:|", "| `owner` | a \\| b |", "after"]),
+  ).toEqual([
+    { kind: "paragraph", text: ["Rights:"] },
+    {
+      kind: "table",
+      head: [["who"], ["may"]],
+      rows: [[[{ mark: "code", text: "owner" }], ["a | b"]]],
+    },
+    { kind: "paragraph", text: ["after"] },
+  ]);
 });

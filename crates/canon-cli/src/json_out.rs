@@ -254,7 +254,11 @@ pub fn warn_at(code: &'static str, field: Option<&str>, message: String) {
 /// (0.28 D9: `status`, `gate check` and `context` lead a 0.27-era repo to `canon migrate --json`).
 /// An envelope without `next` gets one; one with the limit reached drops its last step into
 /// `data.nextOmitted`. A plain `canon migrate` step already in the list is replaced by this one.
+/// A step the caller cannot run where they are ([`crate::served::runs`]) is not put.
 pub fn prepend_next(step: crate::status::NextStep) {
+    if !crate::served::runs(&step.command) {
+        return;
+    }
     FIRST_NEXT
         .lock()
         .expect("the first-step list is not poisoned")
@@ -558,27 +562,7 @@ fn build_meta(
     (meta, pushed_out)
 }
 
-/// `extra` with `meta.x-canon.<name>` set to `value`.
-fn with_x_canon(extra: Value, name: &str, value: Value) -> Value {
-    let mut extra = match extra {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    };
-    let x_canon = extra
-        .entry("x-canon")
-        .or_insert_with(|| Value::Object(Map::new()));
-    if let Value::Object(object) = x_canon {
-        object.insert(name.to_string(), value);
-    }
-    Value::Object(extra)
-}
-
 fn success_text<R: Report>(command: &str, data: &R, after: Option<&After>, extra: Value) -> String {
-    // a remote-mode write names the records branch and commit it landed as in `meta.x-canon.remote`
-    let extra = match crate::remote::write::answer() {
-        None => extra,
-        Some(remote) => with_x_canon(extra, "remote", remote),
-    };
     let id = command_id(command);
     let mut state = State::of(after);
     let output = output_of::<R>(&id);

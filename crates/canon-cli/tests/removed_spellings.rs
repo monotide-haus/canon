@@ -5,7 +5,7 @@
 #[path = "support/hermetic.rs"]
 mod hermetic;
 
-use canon_cli::removed_028::{Kind, Row, ROWS};
+use canon_cli::removed_028::{Kind, Row, NONE, ROWS};
 use serde_json::Value;
 
 fn tree() -> clap::Command {
@@ -103,6 +103,8 @@ fn atip_claim20_02_every_removed_spelling_exits_2_with_a_hint_naming_its_replace
             let expected: Vec<&str> = body["error"]["expected"]
                 .as_array()
                 .map_or_default(|a| a.iter().filter_map(Value::as_str).collect());
+            // What nothing replaces has its reason in the hint.
+            let successor = if row.new == NONE { row.note } else { row.new };
             // A group that once ran bare is the contract's OPERATION_REQUIRED, with the replacement in its hint.
             if row.kind == Kind::Bare {
                 assert_eq!(
@@ -142,7 +144,7 @@ fn atip_claim20_02_every_removed_spelling_exits_2_with_a_hint_naming_its_replace
                         "canon {shown}: {target} is not in expected {expected:?}"
                     );
                 } else {
-                    assert!(hint.contains(row.new), "canon {shown}: {hint}");
+                    assert!(hint.contains(successor), "canon {shown}: {hint}");
                 }
                 exercised += 1;
                 continue;
@@ -166,7 +168,7 @@ fn atip_claim20_02_every_removed_spelling_exits_2_with_a_hint_naming_its_replace
             }
             let step = &body["error"]["hint"];
             assert!(
-                step["operation"].is_string() || hint.contains(row.new),
+                step["operation"].is_string() || hint.contains(successor),
                 "canon {shown}: {body}"
             );
             exercised += 1;
@@ -183,7 +185,7 @@ fn every_replacement_the_table_names_exists() {
     let root = tree();
     for row in ROWS {
         let new = row.new;
-        if new == canon_cli::removed_028::NONE {
+        if new == NONE {
             continue;
         }
         if row.kind == Kind::File {

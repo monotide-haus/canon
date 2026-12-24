@@ -78,6 +78,11 @@ export const EMPTY_MESSAGE = "No brief awaits approval";
 /** A run of brief text: as it is, or marked bold or code. */
 export type Inline = string | { mark: "strong" | "code"; text: string };
 
+/** The language a reader's voice should read `text` in: Korean where it holds Hangul, else English. */
+export function langOf(text: string): "ko" | "en" {
+  return /\p{Script=Hangul}/u.test(text) ? "ko" : "en";
+}
+
 /** `code`, **bold** and the ==key sentence== marks; everything else is text. */
 export function inline(text: string): Inline[] {
   const out: Inline[] = [];
@@ -95,14 +100,37 @@ export function inline(text: string): Inline[] {
 
 const LIST_ITEM = /^\s*(?:([-*])|(\d+)[.)])\s+(.*)$/;
 
+/** A step id at the head of a line, after the markers it may carry, as `canon briefs check` reads it. */
+const STEP_HEAD = /^\s*#*\s*[-*]*\s*(?:\d+[.)]\s*)?[*[]*(F\d+)(?![\p{L}\p{N}])/u;
+
+/** The flow section's lines before its first step, which no step holds. */
+export function leadIn(section: Section): string[] {
+  const first = section.steps[0]?.id;
+  const at = section.body.findIndex((line) => STEP_HEAD.exec(line)?.[1] === first);
+  return section.body.slice(0, Math.max(at, 0));
+}
+
 /** One block of a brief section's body. */
 export type Block =
   | { kind: "paragraph"; text: Inline[] }
   | { kind: "heading"; text: Inline[] }
-  | { kind: "list"; ordered: boolean; items: Inline[][] };
+  | { kind: "list"; ordered: boolean; items: Inline[][] }
+  | { kind: "table"; head: Inline[][]; rows: Inline[][][] };
 
-/** Paragraphs, bulleted and numbered lists, and `###` sub-headings: the
- * subset of markdown a brief uses. Anything else is a paragraph of text. */
+/** The line under a table's head: `|---|:--|`. */
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+/** The cells of one table line; `\|` is a bar inside a cell. */
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => inline(cell.trim().replaceAll("\\|", "|")));
+
+/** Paragraphs, bulleted and numbered lists, `###` sub-headings and tables:
+ * the subset of markdown a brief uses. Anything else is a paragraph of text. */
 export function parseBody(lines: string[]): Block[] {
   const out: Block[] = [];
   let paragraph: string[] = [];
@@ -115,7 +143,19 @@ export function parseBody(lines: string[]): Block[] {
     if (list) out.push(list);
     list = null;
   };
-  for (const line of lines) {
+  for (let at = 0; at < lines.length; at++) {
+    const line = lines[at]!;
+    const under = lines[at + 1] ?? "";
+    if (line.trimStart().startsWith("|") && under.includes("|") && TABLE_RULE.test(under)) {
+      flushParagraph();
+      flushList();
+      const head = cells(line);
+      const rows: Inline[][][] = [];
+      for (at += 2; lines[at]?.trimStart().startsWith("|"); at++) rows.push(cells(lines[at]!));
+      at--;
+      out.push({ kind: "table", head, rows });
+      continue;
+    }
     if (line.trim() === "") {
       flushParagraph();
       flushList();

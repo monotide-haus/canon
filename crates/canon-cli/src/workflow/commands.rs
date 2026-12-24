@@ -124,7 +124,11 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     for warning in &report.warnings {
         crate::json_out::warn(
             "WORKFLOW_BRANCHES_REQUIRED",
-            format!("canon workflows check: warning: {}", warning.line()),
+            format!(
+                "canon workflows check: warning: {}{}",
+                warning.line(),
+                crate::served::within(&warning.file)
+            ),
         );
     }
     for version in &report.versions {
@@ -145,7 +149,7 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     }
     if let Some(changed) = report.versions.iter().find(|v| v.lock == "changed") {
         return super::define::refusal("WORKFLOW_LOCK_CONFLICT", "WORKFLOW_CHANGED", format!("{} (`{}`) has digest {}, but {LOCK_FILE} locked it at {}: a published version never changes", changed.file, changed.workflow, changed.digest, changed.locked_digest.as_deref().unwrap_or_default()))
-            .hint(atip::Hint::text(format!("restore {} (`git checkout -- {}`) and put the change in a new version file (a new rule in a new schema file it names), then run `canon workflows lock`", changed.file, changed.file)))
+            .hint(atip::Hint::text(format!("restore {} and put the change in a new version file (a new rule in a new schema file it names), then run `canon workflows lock`", super::define::restore(&changed.file))))
             .emit(CMD, json);
     }
     let unlocked: Vec<&str> = report
@@ -164,9 +168,10 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
                 unlocked.join(", ")
             ),
         )
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::or(
             "run `canon workflows lock` and commit .canon/workflows.lock with the definitions",
-        ))
+            "run `canon workflows lock`",
+        )))
         .emit(CMD, json);
     }
     crate::say!(
@@ -1088,7 +1093,7 @@ fn event_integrity_violations(
             Some(other) if *other != id => out.push(canon_gate::Violation::new(
                 class,
                 format!("workflow_event {}#{}", key.0, key.1),
-                format!("{prefix}two events of change `{}` carry seq {} ({other} and {id}): two checkouts wrote them; keep one and record the other again", key.0, key.1),
+                format!("{prefix}two events of change `{}` carry seq {} ({other} and {id}): {}", key.0, key.1, crate::served::or("two checkouts wrote them; keep one and record the other again", "two writers wrote them; whoever runs the server keeps one, and the other is recorded again")),
             )),
             Some(_) => {}
             None => {
@@ -2077,16 +2082,17 @@ pub fn gate_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
 ) -> Vec<canon_gate::Violation> {
-    gate_violations_with_scope(repo, gate_ctx, None, None).0
+    gate_violations_with_scope(repo, gate_ctx, None, &[]).0
 }
 
-/// [`gate_violations`] extended with PR-level `--diff` paths and/or `--change <CHANGE_ID>` scoping (0.59 F4), with the
-/// waivers among the answers to the requirements the diff met.
+/// [`gate_violations`] extended with PR-level `--diff` paths and/or the changes the caller names (0.59 F4: `--change
+/// <CHANGE_ID>`; 0.63: the changes linked to a pull request), with the waivers among the answers to the requirements the
+/// diff met.
 pub fn gate_violations_with_scope(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
     diff: Option<&crate::gate_diff::Diff>,
-    explicit_change: Option<&ChangeId>,
+    explicit: &[ChangeId],
 ) -> (Vec<canon_gate::Violation>, Vec<WaivedRequirement>) {
     let class = canon_gate::FailureClass::MalformedEvidence;
     let records = gate_ctx.records();
@@ -2130,7 +2136,7 @@ pub fn gate_violations_with_scope(
     if config.root.is_none() && config.triggers.is_empty() && named.is_empty() && scales.is_empty()
     {
         let mut out = event_integrity_violations(repo, None, &events, "", &BTreeMap::new());
-        if let Some(change) = explicit_change {
+        for change in explicit {
             if !change_exists_in_repo(repo, records, change) {
                 out.push(canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
@@ -2168,8 +2174,8 @@ pub fn gate_violations_with_scope(
         // before the events are judged, since a retired version it asks for is read again.
         let mut scoped: BTreeMap<ChangeId, (bool, BTreeSet<String>)> = BTreeMap::new();
         let mut scope_violations: Vec<canon_gate::Violation> = Vec::new();
-        let mut explicit_valid = false;
-        if let Some(change) = explicit_change {
+        let mut explicit_valid = Vec::new();
+        for change in explicit {
             if !change_exists_in_repo(repo, records, change) {
                 scope_violations.push(canon_gate::Violation::new(
                     canon_gate::FailureClass::UncoveredCell,
@@ -2189,7 +2195,7 @@ pub fn gate_violations_with_scope(
                     ),
                 ));
             } else {
-                explicit_valid = true;
+                explicit_valid.push(change.clone());
                 scoped
                     .entry(change.clone())
                     .or_insert_with(|| (true, BTreeSet::new()))
@@ -2197,13 +2203,7 @@ pub fn gate_violations_with_scope(
             }
         }
         let mut demands = diff.map_or_else(DiffDemands::default, |diff| {
-            let named = explicit_change.map(|change| {
-                if explicit_valid {
-                    vec![change.clone()]
-                } else {
-                    Vec::new()
-                }
-            });
+            let named = (!explicit.is_empty()).then_some(explicit_valid);
             diff_demands(repo, gate_ctx, &wf_ctx, diff, named)
         });
         waived = std::mem::take(&mut demands.waived);
@@ -2425,8 +2425,9 @@ pub fn check_brief_tag(
             renewed = renewed.reason(reason);
         }
         renewed.hint(atip::Hint::text(format!(
-            "set `workflow: <id>@<version>` and `step: <step-id>` in the frontmatter of the brief of `{}` to a defined workflow and step (`canon workflows show <id>@<version>` lists its steps), then run the command again",
-            change.as_str()
+            "set `workflow: <id>@<version>` and `step: <step-id>` in the frontmatter of the brief of `{}`{} to a defined workflow and step (`canon workflows show <id>@<version>` lists its steps), then run the command again",
+            change.as_str(),
+            crate::served::in_brief(change.as_str())
         )))
     };
     if !approved {

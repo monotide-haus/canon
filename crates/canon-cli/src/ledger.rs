@@ -112,7 +112,7 @@ fn compact_stop(cause: CliError, moved: usize) -> CliError {
         _ => "REPO_INVALID",
     };
     crate::cli_error::failed("LEDGER_COMPACT_INCOMPLETE", cause.message())
-        .reason(reason).hint(atip::Hint::text("fix what the message names (a read-only ledger or archive, a full disk), then preview with `canon ledger compact` and move the rest with `--commit --plan-digest <PLAN_DIGEST>`; versions already moved stay in the archive"))
+        .reason(reason).hint(atip::Hint::text(crate::served::operators("fix what the message names (a read-only ledger or archive, a full disk), then preview with `canon ledger compact` and move the rest with `--commit --plan-digest <PLAN_DIGEST>`; versions already moved stay in the archive")))
 }
 
 fn kib(bytes: u64) -> String {
@@ -355,6 +355,6 @@ pub fn migrate_lines(repo: &Path, dry_run: bool) -> Result<Vec<String>, CliError
 /// append; it never turns the writer's own error into a different one.
 pub(crate) fn restore_after_rollback(ledger_root: &Path, kind: canon_model::RecordKind) {
     if let Err(e) = GitTier::new(ledger_root).restore_unsuperseded(kind) {
-        crate::warn_err!("LEDGER_ROLLBACK_NOT_RESTORED", "canon: rolled back, but could not restore the archived {} version(s) the rolled-back records had replaced ({e}); copy them back from the archive beside the ledger", kind.as_str());
+        crate::warn_err!("LEDGER_ROLLBACK_NOT_RESTORED", "canon: rolled back, but could not restore the archived {} version(s) the rolled-back records had replaced ({e}); {}", kind.as_str(), crate::served::or("copy them back from the archive beside the ledger", "whoever runs the server restores them"));
     }
 }

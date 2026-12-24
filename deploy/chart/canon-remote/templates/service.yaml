@@ -4,11 +4,9 @@ metadata:
   name: {{ include "canon-remote.name" . }}
   labels: {{- include "canon-remote.labels" . | nindent 4 }}
 spec:
-  type: {{ .Values.canonServer.service.type }}
-  selector:
-    app.kubernetes.io/name: canon-server
-    app.kubernetes.io/instance: {{ .Release.Name }}
+  type: {{ .Values.service.type }}
+  selector: {{- include "canon-remote.selector" . | nindent 4 }}
   ports:
     - name: http
-      port: {{ .Values.canonServer.service.port }}
+      port: {{ .Values.service.port }}
       targetPort: http

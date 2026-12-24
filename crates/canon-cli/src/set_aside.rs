@@ -21,6 +21,7 @@ use std::path::Path;
 use canon_gate::set_aside::{IgnoredReason, IgnoredTag};
 use canon_gate::GateContext;
 use canon_model::{ChangeId, ProjectId, ScenarioId};
+use canon_store::code_commit;
 use canon_store::git::GitCall;
 use chrono::{DateTime, Utc};
 
@@ -34,7 +35,8 @@ enum Start {
     Unavailable,
 }
 
-/// The commit time that first added `change`'s brief, from committed history.
+/// The commit time that first added `change`'s brief, from the committed history of the records
+/// ([`code_commit::records_ref`]).
 fn brief_start(repo: &Path, change: &ChangeId) -> Start {
     let path = format!(
         "{}/{}/brief.md",
@@ -42,13 +44,9 @@ fn brief_start(repo: &Path, change: &ChangeId) -> Start {
         change.as_str()
     );
     let Ok(out) = GitCall::new(repo)
-        .args([
-            "log",
-            "--diff-filter=A",
-            "--format=%H %ct",
-            "--",
-            path.as_str(),
-        ])
+        .args(["log"])
+        .args(code_commit::records_ref())
+        .args(["--diff-filter=A", "--format=%H %ct", "--", path.as_str()])
         .run()
     else {
         return Start::Unavailable;
@@ -259,7 +257,7 @@ pub fn lines(ctx: &GateContext) -> Vec<String> {
             tag.project_id.as_str(),
             tag.change_id.as_str(),
             tag.reason.as_str(),
-            if tag.reason == IgnoredReason::HistoryUnavailable { "; this is a shallow clone, so git history is missing: run `git fetch --unshallow`" } else { "" }
+            if tag.reason == IgnoredReason::HistoryUnavailable { crate::served::or("; this is a shallow clone, so git history is missing: run `git fetch --unshallow`", "; the server's history is too short: whoever runs the server restores it") } else { "" }
         ));
     }
     out

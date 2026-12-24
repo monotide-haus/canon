@@ -44,6 +44,8 @@ Commands without a group word.
 | `canon ingest-records` | none | none | 쓰기: Import review/divergence/task/handoff records into canon's store and derive verdicts | `canon ingest-records --json` |
 | `canon init` | none | none | 쓰기: Set up canon in a repo (canon.yaml, a starter policy, the AGENTS.md block, a plans home) | `canon init --json` |
 | `canon init-check` | none | none | 읽기: Validate an existing canon.yaml instead of writing one | `canon init-check --json` |
+| `canon login` | none | none | 쓰기: Keep a token for a canon server, read from stdin | `canon login --server https://canon.example.com --token-stdin --json` |
+| `canon logout` | none | none | 쓰기: Forget the token kept for a canon server | `canon logout --server https://canon.example.com --json` |
 | `canon migrate` | none | none | 파괴적 (미리보기 후 `--commit --plan-digest`): Bring a repo from an earlier canon up to date | `canon migrate --json` |
 | `canon migrate-revert` | none | none | 파괴적 (미리보기 후 `--commit --plan-digest`): Undo the last committed migrate (restores what it backed up, undoes its moves) | `canon migrate-revert --json` |
 | `canon purge` | none | `--kind <KIND>`, `--before <TIMESTAMP>` | 파괴적 (미리보기 후 `--commit --plan-digest`): Remove allowlisted records older than a cutoff | `canon purge --kind run --before 2020-01-01T00:00:00Z --json` |
@@ -83,6 +85,7 @@ Check a change's brief (PRD format) and see the next steps; never edits.
 | `canon briefs attribute` | `<id>` | `--actor <ACTOR_ID>` | 쓰기: Record who wrote the brief as it is now (an author record in the change's `authors.jsonl`); a delegated approval is refused to its authors | `canon briefs attribute add-login --actor planner-1 --session 0f3a9c --json` |
 | `canon briefs check` | `<id>` | none | 읽기: Read the brief against the rules | `canon briefs check add-login --json` |
 | `canon briefs get` | `<id>` | none | 읽기: Show where the change stands and the next one to three steps; never edits | `canon briefs get add-login --json` |
+| `canon briefs list` | none | none | 읽기: List every change's brief: waiting, approved or edited since its approval, and its open findings | `canon briefs list --json` |
 {/* canon:generated cli-briefs end */}
 
 ### `canon changes`
@@ -95,7 +98,11 @@ Write a plan change (.canon/changes/&lt;slug&gt;/brief.md) and adopt it into a s
 | `canon changes create` | none | `--id <ID>`, `--subject <SUBJECT_ID>`, `--title <TEXT>`, `--actor <ACTOR_ID>` | 쓰기: Write .canon/changes/&lt;slug&gt;/brief.md, import it, and adopt it into a subject | `canon changes create --id add-search --subject demo --title "Add search" --actor planner-1 --session 0f3a9c --json` |
 | `canon changes defer` | `<id>` | `--reason <TEXT>`, `--ref <TEXT>`, `--approver <NAME>` | 쓰기: Set an approved change aside for now (a human's decision | `canon changes defer add-login --reason "waiting on the vendor" --ref "chat 2026-11-16" --approver alice --json` |
 | `canon changes drop` | `<id>` | `--reason <TEXT>`, `--ref <TEXT>`, `--approver <NAME>` | 쓰기: Give up an approved change for good (a human's decision | `canon changes drop add-login --reason "not building it" --ref "chat 2026-11-16" --approver alice --json` |
+| `canon changes get` | `<id>` | none | 읽기: Read a whole change | `canon changes get add-login --json` |
+| `canon changes link` | `<id>` | `--url <URL>`, `--actor <ACTOR_ID>` | 쓰기: Put a pull request, branch or commit URL on a change; adding it again updates it | `canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
+| `canon changes list` | none | none | 읽기: Read changes whole: every one, or those linked to a pull request | `canon changes list --json` |
 | `canon changes reopen` | `<id>` | `--reason <TEXT>`, `--approver <NAME>` | 쓰기: Bring a deferred change back (a human's decision); the old approval is void and the brief needs a new one | `canon changes reopen add-login --reason "the vendor answered" --approver alice --json` |
+| `canon changes unlink` | `<id>` | `--url <URL>`, `--actor <ACTOR_ID>` | 쓰기: Take a link off a change | `canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
 {/* canon:generated cli-changes end */}
 
 ### `canon context-packs`
@@ -237,26 +244,6 @@ Register and select versioned prompt bundles.
 | `canon prompts create` | none | `--id <ID>`, `--manifest <FILE>` | 쓰기: Add a prompt bundle from a repository-local JSON manifest | `canon prompts create --id reviewer@v1 --manifest .canon/prompt-manifest.json --json` |
 | `canon prompts get` | `<id>` | none | 읽기: Select a registered prompt bundle version | `canon prompts get reviewer@v1 --json` |
 {/* canon:generated cli-prompts end */}
-
-### `canon remote`
-
-{/* canon:generated cli-remote begin */}
-Remote mode: the records in a records repository of a canon server, `.canon/` its local copy.
-
-| 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
-|---|---|---|---|---|
-| `canon remote archive` | none | `--url <URL>` | 파괴적 (미리보기 후 `--commit --plan-digest`): Make the records repository read-only once the product's default branch is in local mode again | `canon remote archive --url https://canon.example.com --json` |
-| `canon remote check` | none | none | 읽기: Check the server, the layout and surface versions, the records repository, the push and the protection rules | `canon remote check --json` |
-| `canon remote disable` | none | none | 파괴적 (미리보기 후 `--commit --plan-digest`): Move the records back into the product repository: a branch that tracks .canon/ again | `canon remote disable --json` |
-| `canon remote enable` | none | `--url <URL>` | 파괴적 (미리보기 후 `--commit --plan-digest`): Move the records to a canon server | `canon remote enable --url https://canon.example.com --json` |
-| `canon remote exchange` | none | none | 쓰기: Exchange this CI job's identity token for a token narrowed to the records repository | `canon remote exchange --from-ci --json` |
-| `canon remote get` | none | none | 읽기: Show the storage mode, the server, the copy of the records and the credential; sends nothing | `canon remote get --json` |
-| `canon remote land` | none | none | 쓰기: Write the land commit of a product commit of the default branch to the records default branch | `canon remote land --from-ci --json` |
-| `canon remote login` | none | `--url <URL>` | 쓰기: Keep a Forgejo token for a canon server, read from stdin | `canon remote login --url https://canon.example.com --token-stdin --json` |
-| `canon remote logout` | none | `--url <URL>` | 쓰기: Forget the credential kept for a canon server | `canon remote logout --url https://canon.example.com --json` |
-| `canon remote publish` | none | none | 쓰기: Send the drafts of the copy (files changed by hand) as one records commit | `canon remote publish --json` |
-| `canon remote sync` | none | none | 쓰기: Make or update the records branch of the product branch, and put the copy on it | `canon remote sync --json` |
-{/* canon:generated cli-remote end */}
 
 ### `canon report`
 
