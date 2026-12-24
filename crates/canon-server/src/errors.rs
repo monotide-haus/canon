@@ -42,7 +42,7 @@ pub const CODES: &[CodeInfo] = &[
     CodeInfo::core("OPERATION_REQUIRED", "the path names no operation", "Name an operation of the server's OpenAPI document.", &[]),
     CodeInfo::of("OWNER_DENIED", Condition::Denied, "the credential verified but is not allowed that repository or operation (HTTP 403); nothing was made", "Follow the reason's fix.", OWNER_REASONS),
     CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the server holds no repository of that name; nothing was made", "Name the right repository, or ask the operator to import it.", &[]),
-    CodeInfo::of("ROLE_INVALID", Condition::Invalid, "the call names no role the server knows; canon takes a call without a role for a person's own, so nothing was run", "Set `CANON_ROLE` to planner, implementer, reviewer or orchestrator.", &[]),
+    CodeInfo::of("ROLE_INVALID", Condition::Invalid, "the call names a role the server does not know, or writes without one; canon takes a write without a role for a person's own, so nothing was run", "Set `CANON_ROLE` to planner, implementer, reviewer or orchestrator.", &[]),
     CodeInfo::of("UPLOAD_NOT_FOUND", Condition::NotFound, "a file the request names was not uploaded, or its upload expired; nothing was run", "Upload the file again, then repeat the request.", &[]),
     CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its code host, its records or the identity issuer; nothing was made", "Wait for the service to come back, then try again.", &[]),
     CodeInfo::of("WRITE_UNAVAILABLE", Condition::Unavailable, "the write stopped part-way and nothing of it was kept", "Repeat the request.", &[]),

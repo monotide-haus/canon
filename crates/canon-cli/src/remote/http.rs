@@ -10,8 +10,11 @@ use serde_json::Value;
 use super::address::Address;
 use crate::cli_error::{refused, CliError};
 
-/// The longest a call takes: the server ends a run after 60 seconds, and a write waits for the ones before it.
-const CALL_TIMEOUT: Duration = Duration::from_secs(150);
+/// How long a read is waited for: it takes well under a second, and at worst stands behind a write.
+pub const READ_WAIT: Duration = Duration::from_secs(30);
+/// How long any other call is waited for: the server may take 45 seconds to fetch a commit and 60 to run canon, and a write or
+/// a gate also stands behind the ones before it.
+pub const LONG_WAIT: Duration = Duration::from_secs(150);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The pauses before a request that got no answer is sent again. A write carries a key, so a repeat adds nothing.
 const PAUSES: [Duration; 2] = [Duration::from_millis(300), Duration::from_millis(1200)];
@@ -43,6 +46,7 @@ pub struct Server<'a> {
     address: &'a Address,
     token: Option<String>,
     agent: ureq::Agent,
+    wait: Duration,
 }
 
 /// Why a request has no answer: `sent` when the server may have worked on it.
@@ -53,9 +57,10 @@ struct Lost {
 }
 
 impl<'a> Server<'a> {
-    pub fn new(address: &'a Address, token: Option<String>) -> Server<'a> {
+    /// The server at `address`, each of whose answers is waited for as long as `wait`.
+    pub fn new(address: &'a Address, token: Option<String>, wait: Duration) -> Server<'a> {
         let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(CALL_TIMEOUT))
+            .timeout_global(Some(wait))
             .timeout_connect(Some(CONNECT_TIMEOUT))
             .http_status_as_error(false)
             // a redirect is a login page or a wrong address, never a canon server
@@ -67,6 +72,7 @@ impl<'a> Server<'a> {
             address,
             token,
             agent,
+            wait,
         }
     }
 
@@ -113,7 +119,7 @@ impl<'a> Server<'a> {
         };
         let mut response = match result {
             Ok(Ok(response)) => response,
-            Ok(Err(error)) => return Err(lost(&error)),
+            Ok(Err(error)) => return Err(lost(&error, self.wait)),
             // a token or an address that is no header or URL: the text of the error does not repeat it
             Err(error) => {
                 return Err(Lost {
@@ -149,7 +155,7 @@ impl<'a> Server<'a> {
             .with_config()
             .limit(MAX_ANSWER)
             .read_to_vec()
-            .map_err(|error| lost(&error))?;
+            .map_err(|error| lost(&error, self.wait))?;
         Ok(Ok(Answer {
             status,
             version,
@@ -180,7 +186,7 @@ impl<'a> Server<'a> {
 }
 
 /// `error` as a lost answer. Its text names no header, and the server's URL holds no secret ([`super::address`]).
-fn lost(error: &ureq::Error) -> Lost {
+fn lost(error: &ureq::Error, wait: Duration) -> Lost {
     use ureq::{Error, Timeout};
     let refused_connection =
         matches!(error, Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused);
@@ -195,7 +201,10 @@ fn lost(error: &ureq::Error) -> Lost {
                 | Error::Timeout(Timeout::Resolve | Timeout::Connect)
         );
     Lost {
-        why: error.to_string(),
+        why: match error {
+            Error::Timeout(Timeout::Global) => format!("no answer within {wait:?}"),
+            _ => error.to_string(),
+        },
         sent: !unsent,
         // a call that used up its whole time is not begun again
         again: !matches!(
@@ -273,7 +282,7 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
             "check the repository name, `{}`; whoever runs the server adds one with `canon-server import`",
             address.repository
         ),
-        "ROLE_INVALID" => "set CANON_ROLE to planner, implementer, reviewer or orchestrator for every command, or pass it to this one with `--as <role>`".to_string(),
+        "ROLE_INVALID" => "set CANON_ROLE to planner, implementer, reviewer or orchestrator, or pass it to this command with `--as <role>`".to_string(),
         // a write by nobody: an operation without an `actor` argument is refused by the server alone
         _ if body["field"] == "/actor" && body["reason"] == "MISSING_ARGUMENT" => {
             super::client::NAME_THE_ACTOR.to_string()
@@ -281,4 +290,36 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
         _ => return error,
     };
     error.hint(Hint::text(hint))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn server_client_18_a_server_that_never_answers_is_given_up_after_the_stated_time() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let address = Address {
+            server: format!("http://{}", listener.local_addr().expect("an address")),
+            repository: "acme/widget".to_string(),
+        };
+        let server = Server::new(&address, None, Duration::from_millis(300));
+        let error = server
+            .send(&Request {
+                method: "GET",
+                path: format!("{}/{}/status", server.base(), server::SURFACE),
+                headers: Vec::new(),
+                body: None,
+            })
+            .expect_err("nobody answers");
+        assert_eq!(error.code(), "REMOTE_UNAVAILABLE");
+        assert!(
+            error.message().contains("no answer within 300ms"),
+            "{}",
+            error.message()
+        );
+        listener.set_nonblocking(true).expect("a listener");
+        assert!(listener.accept().is_ok(), "the call arrived");
+        assert!(listener.accept().is_err(), "and was not sent again");
+    }
 }

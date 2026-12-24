@@ -764,7 +764,7 @@ fn server_client_04_what_keeps_a_command_from_its_server_has_a_code_of_its_own()
 /// `canon init` in a repository that points to a server writes the instructions that are true there, those of the storage
 /// guide, and none of the files of local mode.
 #[test]
-fn init_writes_the_instructions_of_a_server_where_canon_yaml_points_to_one() {
+fn server_client_16_init_writes_the_instructions_of_a_server_where_canon_yaml_points_to_one() {
     let (here, there) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     let home = TempDir::new().unwrap();
     let init = |dir: &TempDir| {

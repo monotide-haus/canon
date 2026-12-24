@@ -34,9 +34,11 @@ canon login --server https://canon.example.com --token-stdin < token
 export CANON_ROLE=implementer CANON_ACTOR=impl-1 CANON_SESSION=<one per session>
 ```
 
+A write needs the role and the actor. A read needs neither: without a role, `canon status` shows the next steps of every role.
+
 `login` writes `~/.config/canon/credentials.json`, readable by you only. Each record stores the actor, the session and the token's name. An actor or a session cannot review its own work, and an agent cannot approve in its own right: it passes on a person's answer.
 
-A command needs the server. When it cannot be reached the command fails, and there is no local copy. Run it again later: a write that was already saved is not saved twice.
+A command needs the server. When it cannot be reached the command fails, and there is no local copy. A server that takes the call and does not answer is given up after 30 seconds for a read, and after 150 for a write, the gate and a read that names a commit; the message says how long canon waited. Run it again later: a write that was already saved is not saved twice.
 
 ## CI
 
