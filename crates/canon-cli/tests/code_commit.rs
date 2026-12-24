@@ -8,6 +8,8 @@ use std::process::{Command, Output, Stdio};
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 
 use canon_model::{
@@ -219,7 +221,7 @@ fn world() -> World {
         support::seed_approved_change_state(&local, change, brief);
     }
     ok(&local, None, &["inventory", "sync"]);
-    record_evidence(&local, None);
+    record_evidence(&local, None, &[]);
 
     write(&local, "core/lib.rs", "pub fn engine(broken: bool) {}\n");
     git(&local, &["commit", "-qam", "break it"]);
@@ -260,20 +262,17 @@ fn world() -> World {
 }
 
 /// `canon evidence add-all` for `core.engine.01`, with the report where it came with the call.
-fn record_evidence(repo: &Path, commit: Option<&str>) {
+fn record_evidence(repo: &Path, commit: Option<&str>, more: &[&str]) {
     write(repo, "docs/report.xml", REPORT);
-    ok(
-        repo,
-        commit,
-        &[
-            "evidence",
-            "add-all",
-            "--report",
-            "junit:docs/report.xml",
-            "--role",
-            "implementer",
-        ],
-    );
+    let args = [
+        "evidence",
+        "add-all",
+        "--report",
+        "junit:docs/report.xml",
+        "--role",
+        "implementer",
+    ];
+    ok(repo, commit, &[&args[..], more].concat());
     std::fs::remove_dir_all(repo.join("docs")).unwrap();
 }
 
@@ -304,26 +303,11 @@ fn save_records(server: &Path, parent: &str) {
 
 /// The bodies of the records of `kind` in the folder.
 fn records(repo: &Path, kind: &str) -> Vec<Value> {
-    fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
-        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, out);
-            } else {
-                out.push(path);
-            }
-        }
-    }
-    let mut paths = Vec::new();
-    walk(&repo.join(".canon"), &mut paths);
     let part = format!("kind={kind}");
-    paths
+    records::record_files(&repo.join(".canon"))
         .iter()
-        .filter(|path| {
-            path.extension().is_some_and(|e| e == "json")
-                && path.components().any(|c| c.as_os_str() == part.as_str())
-        })
-        .map(|path| serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap())
+        .filter(|path| path.components().any(|c| c.as_os_str() == part.as_str()))
+        .flat_map(|path| records::records_in(path))
         .collect()
 }
 
@@ -359,6 +343,7 @@ fn server_code_01_two_commits_are_judged_apart_at_the_same_time_with_no_product_
         assert_eq!(good.verdict(), (Some(0), "pass"), "{good:?}");
         assert_eq!(good.data["commit"], world.first.as_str());
         assert_eq!(bad.verdict(), (Some(1), "fail"), "{bad:?}");
+        assert_eq!(bad.data["commit"], world.last.as_str());
         assert_eq!(bad.violations(), ["stale-evidence core.engine.01"]);
     }
     assert!(
@@ -411,6 +396,102 @@ fn server_code_03_a_missing_commit_is_unverifiable_and_a_squashed_one_is_judged(
     }
 }
 
+/// The verdict of a pull request stands on all evidence: a line that does not read may be the newest of a linked change.
+#[test]
+fn evidence_storage_16_evidence_that_does_not_read_passes_no_pull_request() {
+    let world = world();
+    link(&world, "link", "add-engine", PULL_57);
+    let file = world
+        .server
+        .join(".canon/ledger/kind=evidence/month=2026-12/20261224t000000000z_0a1b2c3d.jsonl");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "{").unwrap();
+    let judged = gate(&world.server, Some(&world.first), &["--pull-request", "57"]);
+    assert_eq!(judged.verdict(), (Some(1), "unverifiable"), "{judged:?}");
+    std::fs::remove_file(&file).unwrap();
+    let judged = gate(&world.server, Some(&world.first), &["--pull-request", "57"]);
+    assert_eq!(judged.verdict(), (Some(0), "pass"), "{judged:?}");
+}
+
+/// A `git` ahead on the `PATH` that fails, saying neither yes nor no, when its arguments match the `case` pattern `when`,
+/// and is the real one otherwise.
+#[cfg(unix)]
+fn git_that_fails(dir: &Path, when: &str) -> std::ffi::OsString {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let original = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&original)
+        .map(|folder| folder.join("git"))
+        .find(|path| path.is_file())
+        .expect("git is on the PATH");
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in\n  {when}) exit 128 ;;\nesac\nexec '{}' \"$@\"\n",
+        real.display()
+    );
+    let wrapper = dir.join("git");
+    std::fs::write(&wrapper, script).unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&original)))
+        .unwrap()
+}
+
+/// Where git gives no answer about the commit of a record, whether it is asked about the commit itself or about what came
+/// after it, a server says neither pass nor fail, and never pass: also where a stale cell is only listed
+/// (`staleness.mode: warn`).
+#[cfg(unix)]
+#[test]
+fn server_code_a_git_that_gives_no_answer_on_a_named_commit_is_unverifiable() {
+    let world = world();
+    link(&world, "link", "add-engine", PULL_57);
+    // one commit after the evidence: other code, and still within the ceiling
+    let at = git(&world.server, &["rev-parse", &format!("{}~1", world.last)]);
+    let judged = gate(&world.server, Some(&at), &["--pull-request", "57"]);
+    assert_eq!(judged.verdict(), (Some(0), "pass"), "{judged:?}");
+
+    let first = &world.first;
+    for mode in ["", "  mode: warn\n"] {
+        write(
+            &world.server,
+            ".canon/policy.yaml",
+            &format!("{POLICY}{mode}"),
+        );
+        if !mode.is_empty() {
+            // git answers, and the cell that is two commits behind is only listed
+            let listed = gate(&world.server, Some(&world.last), &["--pull-request", "57"]);
+            assert_eq!(listed.verdict(), (Some(0), "pass"), "{listed:?}");
+        }
+        for when in [
+            format!("*\" merge-base --is-ancestor {first} \"*"),
+            format!("*\" rev-list --count {first}..\"*"),
+        ] {
+            let bin = TempDir::new().unwrap();
+            let out = command(
+                &world.server,
+                Some(&at),
+                &["gate", "check", "--pull-request", "57", "--json"],
+            )
+            .env("PATH", git_that_fails(bin.path(), &when))
+            .output()
+            .expect("spawn canon");
+            let judged = Judged::of(&out);
+            let asked = format!("{mode}{when}: {judged:?}");
+            assert_eq!(judged.verdict(), (Some(1), "unverifiable"), "{asked}");
+            assert_eq!(judged.data["clean"], false, "{asked}");
+            assert_eq!(
+                judged.violations(),
+                ["stale-evidence core.engine.01"],
+                "{asked}"
+            );
+            assert!(
+                judged.data["reasons"][0]
+                    .as_str()
+                    .is_some_and(|why| why.contains("git gave no answer")),
+                "{asked}"
+            );
+        }
+    }
+}
+
 /// Evidence on a commit the server does not have keeps its verdict, as in a clone that lacks it, and the gate says that
 /// it could not be checked: a repository that squashes and deletes branches stays green when it moves to a server.
 #[test]
@@ -430,7 +511,7 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_warned_about_
         &world.server.join(".canon/ledger"),
         &world.local.join(".canon/ledger"),
     );
-    record_evidence(&world.local, None);
+    record_evidence(&world.local, None, &[]);
     copy_dir(
         &world.local.join(".canon/ledger"),
         &world.server.join(".canon/ledger"),
@@ -444,17 +525,22 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_warned_about_
         .flatten()
         .find(|advisory| advisory["kind"] == "staleness_unresolvable")
         .unwrap_or_else(|| panic!("no warning: {judged:?}"));
-    // the sentence names the record and the commit, so that the reader can look for that commit
+    // the sentence names the record and the commit, so that the reader can look for that commit; a record's name is
+    // the digest of its line
+    let body = records(&world.server, "evidence")
+        .into_iter()
+        .find(|body| body["evidence_sha"] == unpushed.as_str())
+        .expect("the evidence on the commit nobody pushed");
+    let record = canon_store::partition::content_digest(&body);
     let message = warned["message"].as_str().unwrap();
-    assert!(
-        message.contains("base_missing 1): `core.engine.01` (record ")
-            && message.contains(&format!(", commit {})", &unpushed[..8])),
-        "{message}"
+    let named = format!(
+        "base_missing 1): `core.engine.01` (record {record}, commit {})",
+        &unpushed[..8]
     );
-    assert!(
-        warned["items"][1].as_str().is_some_and(|item| item
-            .starts_with("base_missing: core.engine.01 record ")
-            && item.ends_with(&unpushed)),
+    assert!(message.contains(&named), "{named} is not in: {message}");
+    assert_eq!(
+        warned["items"][1],
+        format!("base_missing: core.engine.01 record {record} commit {unpushed}"),
         "{warned}"
     );
 }
@@ -488,8 +574,24 @@ fn server_code_05_an_edited_canon_yaml_leaves_the_code_clean_and_the_tree_id_is_
     };
     let in_a_clone = bound(&world.local);
     assert_eq!(in_a_clone.len(), 1, "{in_a_clone:?}");
-    record_evidence(&world.server, Some(&world.first));
-    assert_eq!(bound(&world.server), in_a_clone);
+    // under another session, so that it is another record and not the clone's one said again
+    record_evidence(
+        &world.server,
+        Some(&world.first),
+        &["--session", "sess-again"],
+    );
+    let made: Vec<Value> = records(&world.server, "evidence")
+        .into_iter()
+        .filter(|record| record["actor"]["session_id"] == "sess-again")
+        .collect();
+    assert_eq!(made.len(), 1, "{made:?}");
+    assert_eq!(
+        (
+            made[0]["evidence_sha"].to_string(),
+            made[0]["code_tree"].to_string()
+        ),
+        *in_a_clone.iter().next().unwrap()
+    );
     assert!(
         in_a_clone
             .iter()
@@ -556,11 +658,18 @@ fn server_code_07_another_changes_gap_does_not_show() {
 
     let own = gate(&world.server, Some(&world.first), &["--pull-request", "57"]);
     assert_eq!(own.verdict(), (Some(0), "pass"), "{own:?}");
-    assert!(!own.data.to_string().contains(gap), "{own:?}");
+    let said = own.data.to_string();
+    for of_the_other in [gap, "half-done", "screen"] {
+        assert!(!said.contains(of_the_other), "{of_the_other}: {own:?}");
+    }
 
     let other = gate(&world.server, Some(&world.first), &["--pull-request", "58"]);
     assert_eq!(other.verdict(), (Some(1), "fail"), "{other:?}");
-    assert!(other.violations().iter().all(|v| v.contains(gap)));
+    let held = other.violations();
+    assert!(
+        !held.is_empty() && held.iter().all(|v| v.contains(gap)),
+        "{other:?}"
+    );
 }
 
 /// What a linked change says could not be read, so its pull request is neither clean nor without a change.
@@ -577,7 +686,7 @@ fn server_code_08_a_linked_change_that_cannot_be_read_is_unverifiable() {
     link(&broken_record, "link", "add-engine", PULL_57);
     write(
         &broken_record.server,
-        ".canon/ledger/kind=finding/add-engine_1_1_00000000.json",
+        ".canon/ledger/kind=finding/change=add-engine/add-engine_1_1_00000000.json",
         "{ not json",
     );
     for world in [broken_link, broken_record] {

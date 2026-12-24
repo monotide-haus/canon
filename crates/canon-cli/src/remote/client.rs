@@ -282,7 +282,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
     let server = Server::new(
         address,
         super::credentials::token(&address.server)?,
-        http::WAIT,
+        http::wait(),
     );
     let http = atip::Step::new(call.operation.clone(), document)
         .to_http(crate::spec::structure().for_crate(), "")
@@ -331,6 +331,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
             .map(|body| serde_json::to_vec(&body).expect("a JSON value serializes")),
     };
 
+    check_sizes(&server, address, &files)?;
     upload(&server, address, &files)?;
     let send = || {
         server.send(&request).map_err(|error| {
@@ -472,6 +473,10 @@ fn sha256(bytes: &[u8]) -> String {
 /// A file the request names.
 #[derive(Debug)]
 struct File {
+    /// As the command names it.
+    path: String,
+    /// The argument that names it.
+    argument: String,
     sha256: String,
     bytes: Vec<u8>,
 }
@@ -514,42 +519,73 @@ fn files_of(
                     None => continue,
                 },
             };
-            let Some(bytes) = read(path, root, name)? else {
+            let Some(bytes) = read(path, root) else {
                 continue;
             };
             let sha256 = sha256(&bytes);
             let sent = name_there(path, &sha256);
+            let file = File {
+                path: path.to_string(),
+                argument: name.to_string(),
+                sha256,
+                bytes,
+            };
             if sent != path {
                 *value = Value::from(format!("{}{sent}", &given[..given.len() - path.len()]));
             }
-            files.insert(sent, File { sha256, bytes });
+            files.insert(sent, file);
         }
     }
     Ok(files)
 }
 
 /// The bytes of the file `path` names from the current directory, else from the repository's; `None` for none.
-fn read(path: &str, root: &Path, argument: &str) -> Result<Option<Vec<u8>>, CliError> {
-    let Some((file, size)) = [PathBuf::from(path), root.join(path)]
+fn read(path: &str, root: &Path) -> Option<Vec<u8>> {
+    [PathBuf::from(path), root.join(path)]
         .into_iter()
-        .find_map(|file| {
-            let meta = std::fs::metadata(&file).ok()?;
-            meta.is_file().then_some((file, meta.len()))
-        })
+        .find(|file| file.is_file())
+        .and_then(|file| std::fs::read(file).ok())
+}
+
+/// Refuses a file that is larger than the server takes, before anything is sent. The server is asked only about one that
+/// some server may refuse.
+fn check_sizes(
+    server: &Server<'_>,
+    address: &Address,
+    files: &BTreeMap<String, File>,
+) -> Result<(), CliError> {
+    let size = |file: &File| u64::try_from(file.bytes.len()).unwrap_or(u64::MAX);
+    let Some(largest) = files
+        .values()
+        .max_by_key(|file| file.bytes.len())
+        .filter(|file| size(file) > server::UPLOAD_ALWAYS_BYTES)
     else {
-        return Ok(None);
+        return Ok(());
     };
-    if size > server::UPLOAD_MAX_BYTES {
-        return Err(refused(
-            "REMOTE_FILE_TOO_LARGE",
-            format!(
-                "`{path}` is {size} bytes and a canon server takes files up to {}; nothing was sent",
-                server::UPLOAD_MAX_BYTES
-            ),
-        )
-        .field(format!("/{argument}")));
+    let answer = server.send(&Request {
+        method: "OPTIONS",
+        path: format!("{}/uploads/{}", server.base(), largest.sha256),
+        headers: Vec::new(),
+        body: None,
+    })?;
+    let limit = match answer.upload_limit {
+        Some(limit) => limit,
+        // a server of 0.63.0 knows `PUT` alone and has one limit
+        None if answer.status == 405 => server::UPLOAD_MAX_MIB * server::MIB,
+        None => return Err(http::refusal(&answer, address)),
+    };
+    if size(largest) <= limit {
+        return Ok(());
     }
-    Ok(std::fs::read(file).ok())
+    Err(refused(
+        "REMOTE_FILE_TOO_LARGE",
+        format!(
+            "`{}` is {} bytes and this canon server takes files up to {limit}; nothing was sent",
+            largest.path,
+            size(largest),
+        ),
+    )
+    .field(format!("/{}", largest.argument)))
 }
 
 /// What the server calls the file given as `path`: the same relative path, or `uploads/<8 of its digest>/<name>` for one
@@ -650,6 +686,8 @@ mod tests {
             };
             let document = Map::from_iter([(argument.to_string(), Value::from(path))]);
             let file = File {
+                path: path.to_string(),
+                argument: argument.to_string(),
                 sha256: sha256.to_string(),
                 bytes: Vec::new(),
             };

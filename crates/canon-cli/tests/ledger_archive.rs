@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
@@ -55,20 +57,7 @@ fn ledger(repo: &Path) -> GitTier {
 }
 
 fn json_files(dir: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return out;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            out.extend(json_files(&path));
-        } else if path.extension().is_some_and(|e| e == "json") {
-            out.push(path);
-        }
-    }
-    out.sort();
-    out
+    records::record_files(dir)
 }
 
 fn ledger_count(repo: &Path, kind: &str) -> usize {

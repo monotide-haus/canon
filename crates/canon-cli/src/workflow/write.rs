@@ -25,7 +25,7 @@ use serde::Serialize;
 
 use super::commands::{check_report, version_states, VersionState};
 use super::define::{Definitions, Effective, Step, LOCK_FILE};
-use super::progress::{StepProgress, StepStatus};
+use super::progress::{StepProgress, StepStatus, WorkflowProgress};
 use super::record::{step_subject, Context};
 use super::roles::{Judged, RoleConflict};
 use crate::advisory::Tolerance;
@@ -219,6 +219,7 @@ pub struct WaiveCall<'a> {
     pub trigger: &'a str,
     pub workflow_role: &'a str,
     pub rationale: &'a str,
+    pub one_pr: bool,
 }
 
 /// What `canon workflows judge` was called with.
@@ -296,8 +297,12 @@ pub fn run_event(
 
 fn say_event(json: bool, report: &WorkflowEventReport) {
     let event = &report.event;
-    let what = match (&event.workflow, &event.step, &event.waived_trigger) {
+    let waived = event.waived_trigger.as_ref().or(event.waived_once.as_ref());
+    let what = match (&event.workflow, &event.step, waived) {
         (Some(workflow), Some(step), _) => format!("{workflow} {step}"),
+        (_, _, Some(trigger)) if event.waived_once.is_some() => {
+            format!("trigger {trigger} for one pull request")
+        }
         (_, _, Some(trigger)) => format!("trigger {trigger}"),
         _ => format!("scale level {}", event.level.as_deref().unwrap_or_default()),
     };
@@ -418,8 +423,13 @@ fn write_event(
             let (effective, step) =
                 resolve_step(&ctx, change, skip.workflow, skip.step, &mut tolerance)?;
             ctx.check_order(change, effective, step, &mut tolerance)?;
-            if !step.skippable && ctx.is_selected(change, effective, &step.id)? {
-                let refusal = super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", format!("step `{}` of `{}` is not skippable (its definition says `skippable: false`) and the change's scale level selects it", step.id, effective.workflow)).field("/step").hint(atip::Hint::text(format!("do the step and record it: `canon workflows done {} --workflow {} --step {}`", change.as_str(), effective.workflow, step.id)));
+            let progress = ctx.progress(change, effective)?;
+            let left_out = progress
+                .status(&step.id)
+                .is_some_and(|s| s.status == StepStatus::NotNeeded);
+            if !step.skippable && !left_out && ctx.is_selected(change, effective, &step.id)? {
+                let needed = why_needed(repo, &ctx, change, effective, step, &progress);
+                let refusal = super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", format!("step `{}` of `{}` is not skippable (its definition says `skippable: false`) and the change's scale level selects it{needed}", step.id, effective.workflow)).field("/step").hint(atip::Hint::text(format!("do the step and record it: `canon workflows done {} --workflow {} --step {}`", change.as_str(), effective.workflow, step.id)));
                 tolerance.allow(refusal, &step_subject(change, effective, step))?;
             }
             event.event = WorkflowEventKind::Skip;
@@ -546,6 +556,7 @@ fn write_event(
             event.event = WorkflowEventKind::Verify;
             fill_step(&mut event, effective, step);
             event.verdict = Some(verify.verdict);
+            event.verifies = Some(done.event_id);
             event.workflow_role = verify.workflow_role.map(str::to_string);
             event.evidence = verify.evidence.map(str::to_string);
             event.evidence_digest = verify_digest;
@@ -627,7 +638,11 @@ fn write_event(
             }
             let rationale = waive.rationale.trim();
             event.event = WorkflowEventKind::Skip;
-            event.waived_trigger = Some(trigger.id.clone());
+            if waive.one_pr {
+                event.waived_once = Some(trigger.id.clone());
+            } else {
+                event.waived_trigger = Some(trigger.id.clone());
+            }
             event.workflow_role = Some(waive.workflow_role.to_string());
             event.rationale = Some(rationale.to_string());
         }
@@ -669,9 +684,16 @@ fn write_event(
         (Some(effective), Some(step)) => {
             let level = ctx.level(change)?;
             let selection = super::progress::selected(effective, level.as_ref());
-            super::progress::covered(&ctx.defs, effective, &events, level.as_ref(), &selection)
-                .status(step)
-                .cloned()
+            super::progress::covered(
+                repo,
+                &ctx.defs,
+                effective,
+                &events,
+                level.as_ref(),
+                &selection,
+            )
+            .status(step)
+            .cloned()
         }
         _ => None,
     };
@@ -840,7 +862,87 @@ fn check_evidence(
     Err(super::define::refusal("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", format!("--evidence `{value}` does not fit evidence kind `{kind}` of step `{step_id}`: it must be {form}")).field("/evidence").hint(atip::Hint::text(format!("pass --evidence as {form}"))))
 }
 
-/// What a `waive` or a `judge` will not do (0.62.3 F5), as warnings. `events` are the change's, before this one.
+/// Why the `notNeededWhen` of `step` does not leave it out, to end the refusal of its skip; empty for a step without
+/// one.
+fn why_needed(
+    repo: &Path,
+    ctx: &Context<'_>,
+    change: &ChangeId,
+    effective: &Effective,
+    step: &Step,
+    progress: &WorkflowProgress,
+) -> String {
+    let Some(when) = &step.not_needed_when else {
+        return String::new();
+    };
+    let named = &when.step;
+    let Some(done) = progress
+        .status(named)
+        .filter(|s| s.status == StepStatus::Done)
+    else {
+        return format!("; it is needed until `{named}` is done");
+    };
+    let events = ctx.change_events(change);
+    let (Some(key), Some(equals)) = (&when.key, &when.equals) else {
+        return super::progress::first_replaced(effective, &events, named).map_or_default(
+            |event| {
+                format!(
+                    "; `{named}` replaces nothing, since `{}` was recorded done (event {})",
+                    event.step.as_deref().unwrap_or_default(),
+                    event.event_id
+                )
+            },
+        );
+    };
+    match super::progress::unmet(repo, &events, done, key, equals) {
+        Some(super::progress::Unmet::NoReceipt) => {
+            format!("; it is needed since `{named}` recorded no artifact")
+        }
+        Some(super::progress::Unmet::Receipt(event)) => format!(
+            "; it is needed since the receipt of event {} (`{}`) does not hold `{equals}` under `{key}`",
+            event.event_id,
+            event.evidence.as_deref().unwrap_or_default()
+        ),
+        None => String::new(),
+    }
+}
+
+/// The warning of a `done` that leaves both paths of a `notNeededWhen` recorded. `events` are the change's, before it.
+fn both_paths(
+    repo: &Path,
+    ctx: &Context<'_>,
+    events: &[WorkflowEvent],
+    done: &DoneCall<'_>,
+) -> Option<String> {
+    let effective = ctx.defs.resolve(done.workflow).ok()?;
+    let step = effective.step(done.step)?;
+    if let Some(taken) = super::progress::first_replaced(effective, events, &step.id) {
+        return Some(format!(
+            "warning: `{}` was already recorded done, so `{}` replaces nothing: every step that names it in `notNeededWhen` is still asked",
+            taken.step.as_deref().unwrap_or_default(),
+            step.id
+        ));
+    }
+    let named = &step
+        .not_needed_when
+        .as_ref()
+        .filter(|when| when.key.is_none())?
+        .step;
+    if super::progress::first_replaced(effective, events, named).is_some() {
+        return None;
+    }
+    let every = super::progress::selected(effective, None);
+    super::progress::progress(repo, effective, events, &every)
+        .status(named)
+        .filter(|s| s.status == StepStatus::Done)?;
+    Some(format!(
+        "warning: `{named}` was done in place of `{}`, so this brings the whole path back: every step that names `{named}` in `notNeededWhen` is asked now",
+        step.id
+    ))
+}
+
+/// What a `waive` or a `judge` will not do (0.62.3 F5), and what a `done` does to the other path, as warnings. `events`
+/// are the change's, before this one.
 fn notices(
     repo: &Path,
     ctx: &Context<'_>,
@@ -848,9 +950,16 @@ fn notices(
     call: &EventCall<'_>,
 ) -> Result<Vec<(&'static str, String)>, CliError> {
     let (change, waived) = match call {
-        EventCall::Waive(waive) => (waive.change, Some(waive.trigger)),
+        EventCall::Waive(waive) => (waive.change, Some(waive)),
         EventCall::Judge(judge) => (judge.change, None),
-        EventCall::Done(_) | EventCall::Skip(_) | EventCall::Verify(_) => return Ok(Vec::new()),
+        EventCall::Done(done) => {
+            let mut warnings = Vec::new();
+            if let Some(message) = both_paths(repo, ctx, events, done) {
+                warnings.push(("WORKFLOW_BOTH_PATHS", message));
+            }
+            return Ok(warnings);
+        }
+        EventCall::Skip(_) | EventCall::Verify(_) => return Ok(Vec::new()),
     };
     let mut warnings = Vec::new();
     for subject in shipped_subjects(repo, change)? {
@@ -862,13 +971,28 @@ fn notices(
             ),
         ));
     }
-    let Some(waived) = waived else {
+    let Some(waive) = waived else {
         return Ok(warnings);
+    };
+    let waived = waive.trigger;
+    let only = if waive.one_pr {
+        "; a later pull request that changes those files asks again"
+    } else {
+        ""
     };
     warnings.push((
         "WORKFLOW_WAIVER_COVERS_PULL_REQUEST",
-        format!("note: this waiver answers trigger `{waived}` for the whole pull request that records it, every change in it included, except one whose brief lists a file the trigger covers"),
+        format!("note: this waiver answers trigger `{waived}` for the whole pull request that records it, every change in it included, except one whose brief lists a file the trigger covers{only}"),
     ));
+    if waive.one_pr && super::commands::valid_waived_for_good(&ctx.defs, events).contains(waived) {
+        warnings.push((
+            "WORKFLOW_WAIVER_LASTING_APPLIES",
+            format!(
+                "warning: change `{}` already has a waiver of `{waived}` without `--one-pr`, which still covers it in every pull request",
+                change.as_str()
+            ),
+        ));
+    }
     let started: Vec<&str> = ctx
         .defs
         .config

@@ -63,6 +63,13 @@
 //! `<base>..HEAD`, as before. [`Unresolvable`] counts the cells of each reason and names each with its record and the
 //! commit, so `canon gate check` and `canon status` can say so: the verdicts, and the exit status, do not change.
 //!
+//! # Git is asked about all base commits at once (#374)
+//! Where two or more base commits are to be asked about, `cat-file --batch-check` says which are commits and one
+//! `rev-list --parents` of HEAD and those gives the graph in which canon counts what `merge-base --is-ancestor` and
+//! `rev-list --count` would say of each. Every base the first call does not confirm, and every base where one of the two
+//! fails, its deadline and its output limit included, is asked singly, so that `base_missing` and `git_unavailable` come
+//! from the same questions whatever their number. Nothing is kept between commands.
+//!
 //! # The commit a server judges (0.63)
 //! With `CANON_CODE_COMMIT` ([`canon_store::code_commit`]) every `HEAD` above is that commit. A base commit that is not
 //! there is judged as in local mode: the cell adds nothing and is counted as `base_missing`, so that a repository that
@@ -70,7 +77,7 @@
 //! host said it does not have: canon-server writes a record only once its commit is fetched and pinned, and an import
 //! that gets no answer fails. Evidence git gives no answer for is `stale-evidence` with the reason [`GIT_UNAVAILABLE`],
 //! which `canon gate check` reports as unverifiable, so that a failure never reads as green. That is not a missing process
-//! step, so advisory mode does not let it pass. Evidence recorded on the code tree of the commit stays current whatever
+//! step, so advisory mode does not let it pass, and it is no stale cell that `staleness.mode: warn` would only list. Evidence recorded on the code tree of the commit stays current whatever
 //! became of its base, and a base that was squashed away but is there is judged as above.
 //!
 //! # A scenario no feature file declares (0.39)
@@ -82,14 +89,15 @@
 //! ([`GateContext::tombstoned_scenarios`]) is absent even when the corpus is empty, which is what deleting the last
 //! `.feature` file leaves. A re-declared scenario is judged again.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use canon_model::path_glob::{Anchor, Glob};
-use canon_model::{EvidenceRecord, EvidenceVerdict, Sha};
+use canon_model::{validate_evidence_batch, EvidenceRecord, EvidenceVerdict, RecordKind, Sha};
 use canon_store::code_commit;
 use canon_store::fold_latest_by_key;
 use canon_store::git::{GitCall, GitError, NAMES_SHAPE};
+use canon_store::partition::content_digest;
 use chrono::{DateTime, Utc};
 
 use crate::context::{GateCheck, GateContext};
@@ -121,6 +129,16 @@ struct GreenCell {
 }
 
 impl GreenCell {
+    /// The base commit git is asked about: none where the record names none, or where the code is what it was when the
+    /// evidence was recorded (D7b): commits since then (docs, specs, briefs) did not move it, so no surface changed and
+    /// the ceiling is not about code.
+    fn asks_about(&self, code_tree: Option<&str>) -> Option<&Sha> {
+        if self.code_tree.is_some() && self.code_tree.as_deref() == code_tree {
+            return None;
+        }
+        self.evidence_sha.as_ref()
+    }
+
     fn unread(&self, commit: &Sha, why: Unresolved) -> UnreadCell {
         UnreadCell {
             why,
@@ -229,9 +247,7 @@ fn fold_latest_green_cells(ctx: &GateContext) -> Vec<GreenCell> {
         // The record's digest is the one the shared stamp already holds.
         let digest = match &stamps[i] {
             Some(stamp) => stamp.digest.clone(),
-            None => canon_store::partition::content_digest(
-                &serde_json::to_value(record).unwrap_or_default(),
-            ),
+            None => content_digest(&serde_json::to_value(record).unwrap_or_default()),
         };
         CellSubject::all_of(record).map(move |subject| Candidate {
             scenario: matches!(subject, CellSubject::Scenario(_)),
@@ -363,6 +379,19 @@ impl Unresolvable {
         counted
     }
 
+    /// These cells, each with the digest of its record's line in the ledger of `ctx`, for the sentences that name a record.
+    /// [`fold_latest_green_cells`] knows a record by the digest of its typed fields, and a line may hold more members than
+    /// those (`evidence`, `evidence_note`): no line has the former. It reads every line, so a caller that judges records one
+    /// at a time and names none does not ask for it.
+    pub fn named(&self, ctx: &GateContext) -> Self {
+        if self.is_empty() {
+            return self.clone();
+        }
+        let mut cells = self.cells.clone();
+        name_by_line(ctx, &mut cells);
+        Self::counted(cells, self.shallow)
+    }
+
     /// The cells of the subjects `keep` takes, counted alone.
     pub fn of(&self, keep: impl Fn(&str) -> bool) -> Self {
         let cells = self.cells.iter().filter(|cell| keep(&cell.subject));
@@ -455,7 +484,10 @@ impl Unresolvable {
 /// What the staleness check found: the violations, and what it could not check.
 #[derive(Debug, Default)]
 pub struct Staleness {
+    /// The cells git gave no answer about come first.
     pub violations: Vec<Violation>,
+    /// How many of [`Self::violations`] those are: they are violations in `warn` mode too.
+    pub unanswered: usize,
     pub unresolvable: Unresolvable,
 }
 
@@ -495,6 +527,56 @@ struct GitMemo {
 }
 
 impl GitMemo {
+    /// Asks git in two calls about all of `bases` at once, and keeps what [`Self::base`] and [`Self::commits_behind`]
+    /// would be told of each. The batch is believed only where it says that an id is a commit: every other base, and
+    /// every base where one of the two calls fails, is left to be asked singly. One base alone is asked singly too: that
+    /// walks its range, not the whole history.
+    fn prefill<'a>(&mut self, repo: &Path, bases: impl Iterator<Item = &'a str>) {
+        if self.stopped {
+            return;
+        }
+        let asked: BTreeSet<&str> = bases.filter(|sha| !self.base.contains_key(*sha)).collect();
+        if asked.len() < 2 {
+            return;
+        }
+        let head = code_commit::head();
+        let names: String = std::iter::once(head)
+            .chain(asked.iter().copied())
+            .map(|name| format!("{name}^{{commit}}\n"))
+            .collect();
+        let Some(said) = batch(repo, &["cat-file", "--batch-check"], &names) else {
+            return;
+        };
+        let said: Vec<Option<&str>> = said.lines().map(commit_of).collect();
+        // one line for each name, the head's first
+        let [Some(head), ids @ ..] = said.as_slice() else {
+            return;
+        };
+        if ids.len() != asked.len() {
+            return;
+        }
+        let there: Vec<(&str, &str)> = asked
+            .iter()
+            .zip(ids)
+            .filter_map(|(sha, id)| Some((*sha, (*id)?)))
+            .collect();
+        if there.is_empty() {
+            return;
+        }
+        let tips: String = std::iter::once(*head)
+            .chain(there.iter().map(|(_, id)| *id))
+            .map(|id| format!("{id}\n"))
+            .collect();
+        let walk = ["rev-list", "--topo-order", "--parents", "--stdin"];
+        let Some(graph) = batch(repo, &walk, &tips) else {
+            return;
+        };
+        for (sha, base, behind) in standing(&graph, head, &there) {
+            self.base.insert(sha.to_string(), base);
+            self.behind.insert(sha.to_string(), Some(behind));
+        }
+    }
+
     /// The paths that changed since `sha`, sorted.
     fn changed_files_since(&mut self, repo: &Path, sha: &str) -> Option<&[String]> {
         if !self.changed.contains_key(sha) {
@@ -512,8 +594,8 @@ impl GitMemo {
         self.behind[sha]
     }
 
-    /// Where the base commit `sha` stands against HEAD: two questions, asked once for a commit however many cells
-    /// have it as their base.
+    /// Where the base commit `sha` stands against HEAD: where [`Self::prefill`] did not say, two questions, asked once
+    /// for a commit however many cells have it as their base.
     fn base(&mut self, repo: &Path, sha: &str) -> Base {
         if let Some(&known) = self.base.get(sha) {
             return known;
@@ -613,6 +695,101 @@ impl GitMemo {
     }
 }
 
+/// One call of [`GitMemo::prefill`]: what it wrote, when it succeeded. Whatever else it did says nothing: the batch is
+/// more work than a single question, and one that ran out of time or size does not show that those would.
+fn batch(repo: &Path, args: &[&str], stdin: &str) -> Option<String> {
+    #[cfg(test)]
+    tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
+    let call = GitCall::new(repo).args(args).stdin(stdin.as_bytes());
+    let output = call.no_lazy_fetch().run().ok()?;
+    String::from_utf8(output.stdout).ok()
+}
+
+/// The id a line of `cat-file --batch-check` says is a commit, `<id> commit <size>`; nothing of any other line.
+fn commit_of(line: &str) -> Option<&str> {
+    let mut words = line.split(' ');
+    let id = words.next()?;
+    let commit = words.next() == Some("commit") && words.next().is_some() && words.next().is_none();
+    (commit && matches!(id.len(), 40 | 64) && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then_some(id)
+}
+
+/// Where each base of `there` (as its record names it, and its id) stands against `head`: whether it is its ancestor, as
+/// `merge-base --is-ancestor` says it, and how many commits `<base>..<head>` has, as `rev-list --count` says it. `graph`
+/// is `rev-list --topo-order --parents` of the head and the bases, each commit before its parents. A base whose commit
+/// has no line in the graph is left out, and every base where the head or a parent has none.
+fn standing<'a>(graph: &str, head: &str, there: &[(&'a str, &str)]) -> Vec<(&'a str, Base, u32)> {
+    // bit `i` of a commit: base `i` reaches it; the bit after those of the bases: the head does
+    let heads = there.len();
+    let mut tips: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (i, id) in there.iter().map(|(_, id)| *id).chain([head]).enumerate() {
+        tips.entry(id).or_default().push(i);
+    }
+    let none = vec![0_u64; heads / 64 + 1];
+    let bit = |i: usize| (i / 64, 1_u64 << (i % 64));
+    // of each tip that has a line: whether the head reaches it
+    let mut by_head: Vec<Option<bool>> = vec![None; heads + 1];
+    let mut behind = vec![0_u32; heads];
+    let mut reached: HashMap<&str, Vec<u64>> = HashMap::new();
+    for line in graph.lines() {
+        let mut ids = line.split(' ');
+        let Some(commit) = ids.next() else {
+            continue;
+        };
+        let mut from = reached.remove(commit).unwrap_or_else(|| none.clone());
+        let own = tips.get(commit).map_or(&[][..], Vec::as_slice);
+        for &i in own {
+            let (word, mask) = bit(i);
+            from[word] |= mask;
+        }
+        let (word, mask) = bit(heads);
+        let of_head = from[word] & mask != 0;
+        for &i in own {
+            by_head[i] = Some(of_head);
+        }
+        if of_head {
+            // the bases that do not reach this commit have it in `<base>..<head>`
+            for (word, set) in from.iter().enumerate() {
+                let first = word * 64;
+                let bases = heads.saturating_sub(first);
+                let mut not = !set
+                    & if bases < 64 {
+                        (1 << bases) - 1
+                    } else {
+                        u64::MAX
+                    };
+                while not != 0 {
+                    behind[first + not.trailing_zeros() as usize] += 1;
+                    not &= not - 1;
+                }
+            }
+        }
+        for parent in ids {
+            let held = reached.entry(parent).or_insert_with(|| none.clone());
+            for (held, from) in held.iter_mut().zip(&from) {
+                *held |= from;
+            }
+        }
+    }
+    // a parent without a line: git left out a commit it cannot read, which git 2.53 calls a success
+    if by_head[heads].is_none() || !reached.is_empty() {
+        return Vec::new();
+    }
+    there
+        .iter()
+        .zip(by_head)
+        .zip(behind)
+        .filter_map(|((&(sha, _), by_head), behind)| {
+            let base = if by_head? {
+                Base::Ancestor
+            } else {
+                Base::NotAncestor
+            };
+            Some((sha, base, behind))
+        })
+        .collect()
+}
+
 /// What the declarations of a cell matched among the changed paths.
 struct Matched<'a> {
     declared: Vec<&'a str>,
@@ -703,16 +880,59 @@ impl GateCheck for StalenessCheck {
 /// [`GateContext::staleness_violations`] and [`GateContext::staleness_unresolvable`], which hold the result for the
 /// command: the staleness check, the risk check and the reports of what could not be read share it.
 pub(crate) fn compute(ctx: &GateContext) -> Staleness {
-    evaluate(
-        ctx,
-        &fold_latest_green_cells(ctx),
-        ctx.code_tree.as_deref(),
-        &mut GitMemo::default(),
-    )
+    let cells = fold_latest_green_cells(ctx);
+    let mut memo = GitMemo::default();
+    if let Some(ahead) = ctx.derived.ahead.get() {
+        ahead.tell(&mut memo, &cells);
+    }
+    evaluate(ctx, &cells, ctx.code_tree.as_deref(), &mut memo)
+}
+
+/// What a batch said of base commits: of each it confirmed, how `HEAD` stands to it and how far behind it is.
+#[derive(Debug, Default)]
+pub(crate) struct Ahead(HashMap<String, (Base, u32)>);
+
+impl Ahead {
+    /// Gives `memo` what was said of the base commits of `cells`.
+    fn tell(&self, memo: &mut GitMemo, cells: &[GreenCell]) {
+        for sha in cells.iter().filter_map(|cell| cell.evidence_sha.as_ref()) {
+            if let Some(&(base, behind)) = self.0.get(sha.as_str()) {
+                memo.base.insert(sha.as_str().to_string(), base);
+                memo.behind.insert(sha.as_str().to_string(), Some(behind));
+            }
+        }
+    }
+}
+
+impl GateContext {
+    /// Asks git at once about the base commits of all passing evidence, for a read that then judges the records one at a
+    /// time, with [`GateContext::evidence`] holding one of them: each of those checks asks git about its base commit only
+    /// where the batch did not answer for it. The first call asks and a later one does nothing, as every call does under
+    /// `staleness.mode: off`.
+    pub fn ask_about_all_bases(&self) {
+        if self.policy.staleness.mode == StalenessMode::Off {
+            return;
+        }
+        self.derived.ahead.get_or_init(|| {
+            let mut memo = GitMemo::default();
+            let passing = self
+                .evidence
+                .iter()
+                .filter(|record| record.verification_verdict() == Some(EvidenceVerdict::Faithful));
+            let bases = passing.filter_map(|record| record.evidence_sha.as_ref());
+            memo.prefill(&self.ctx.repo, bases.map(Sha::as_str));
+            let behind = memo.behind;
+            let answered = memo.base.into_iter().filter_map(|(sha, base)| {
+                let behind = (*behind.get(&sha)?)?;
+                Some((sha, (base, behind)))
+            });
+            Ahead(answered.collect())
+        });
+    }
 }
 
 /// The cells whose base commit git could not read, without the violations: `canon status` says what `canon gate
-/// check` does, and asks git two questions per base commit and nothing else. `code_tree` is the code tree now
+/// check` does, and asks git about the base commits and nothing else. `code_tree` is the code tree now
 /// (the one `canon gate check` sets on its context); it is asked for only when a cell is unread without it, since
 /// a cell whose record's code tree is the current one never reaches git.
 pub fn unresolvable_cells(
@@ -737,12 +957,44 @@ pub fn unresolvable_cells(
     evaluate(ctx, &cells, code_tree().as_deref(), &mut memo).unresolvable
 }
 
+/// Whether `violation` says that git gave no answer, so that it is not known whether the evidence still holds.
+pub fn is_unanswered(violation: &Violation) -> bool {
+    violation.reason.as_deref() == Some(GIT_UNAVAILABLE)
+}
+
 /// What a server says of a cell git gave it no answer about; nothing in local mode, where such a cell keeps its verdict
 /// (module doc).
 fn unread_violation(subject: &str, base: &Sha) -> Option<Violation> {
     let judged = code_commit::named()?;
     let detail = format!("git gave no answer about commit {base} of the evidence, so it is not known whether it still holds at {judged}; run the check again");
     Some(Violation::new(FailureClass::StaleEvidence, subject, detail).with_reason(GIT_UNAVAILABLE))
+}
+
+/// Gives each cell the digest of its record's line.
+fn name_by_line(ctx: &GateContext, unread: &mut [UnreadCell]) {
+    // the context was loaded from this read, so it is there
+    let Ok(read) = ctx.records().ledger(RecordKind::Evidence) else {
+        return;
+    };
+    let commits: HashSet<&str> = unread.iter().map(|cell| cell.commit.as_str()).collect();
+    let mut names: HashMap<String, String> = HashMap::new();
+    for raw in &read.records {
+        let named = raw.0["evidence_sha"].as_str();
+        if !named.is_some_and(|commit| commits.contains(commit)) {
+            continue;
+        }
+        let (records, _) = validate_evidence_batch(std::slice::from_ref(raw));
+        for record in records {
+            if let Ok(typed) = serde_json::to_value(&record) {
+                names.insert(content_digest(&typed), content_digest(&raw.0));
+            }
+        }
+    }
+    for cell in unread {
+        if let Some(name) = names.get(&cell.record) {
+            cell.record.clone_from(name);
+        }
+    }
 }
 
 /// The staleness of `cells`, the green ones of `ctx`, as of `code_tree` (the code now, `None` when unknown), and the cells whose
@@ -757,20 +1009,15 @@ fn evaluate(
     let now = ctx.now;
     let mut violations = Vec::new();
     let mut unread: Vec<UnreadCell> = Vec::new();
+    let bases = cells.iter().filter_map(|cell| cell.asks_about(code_tree));
+    memo.prefill(repo, bases.map(Sha::as_str));
 
     for cell in cells {
-        // No `evidence_sha` at all: neither tier has a starting
-        // ref to query. Unresolvable, never assumed stale (module
-        // doc).
-        let Some(sha) = cell.evidence_sha.as_ref() else {
+        // Without a base commit neither tier has a starting ref to
+        // query: unresolvable, never assumed stale (module doc).
+        let Some(sha) = cell.asks_about(code_tree) else {
             continue;
         };
-        // The code is what it was when the evidence was recorded (D7b):
-        // commits since then (docs, specs, briefs) did not move it, so no
-        // surface changed and the ceiling is not about code.
-        if cell.code_tree.is_some() && cell.code_tree.as_deref() == code_tree {
-            continue;
-        }
 
         let base = memo.base(repo, sha.as_str());
         match base {
@@ -854,9 +1101,13 @@ fn evaluate(
         }
     }
 
+    // stable, so that the order stays what it was where git answered
+    violations.sort_by_key(|violation| !is_unanswered(violation));
+    let unanswered = violations.partition_point(is_unanswered);
     let shallow = !unread.is_empty() && memo.shallow(repo);
     Staleness {
         violations,
+        unanswered,
         unresolvable: Unresolvable::counted(unread, shallow),
     }
 }
@@ -865,7 +1116,7 @@ fn evaluate(
 mod tests {
     use std::path::PathBuf;
 
-    use canon_model::{Actor, Envelope, RawRecord, RecordKind, RoleId, TaskId};
+    use canon_model::{Actor, Envelope, RawRecord, RoleId, TaskId};
     use canon_store::git_tier::GitTier;
     use canon_store::tier::{RawWrite, Tier, TierQuery};
     use tempfile::TempDir;
@@ -1834,10 +2085,11 @@ mod tests {
         assert_eq!(alone.base_missing, 2);
     }
 
-    /// The look that knows the code tree asks git nothing the look before it asked (#374).
+    /// The look that knows the code tree asks git nothing the look before it asked (#374): the commit that is there is
+    /// answered for by the batch, the one it does not confirm is asked singly, and each call is made once.
     #[test]
     fn git_is_asked_once_about_each_base_commit() {
-        let (dir, ledger_root, sha) = repo_with_records(&["src/a.rs"], &[("s1#1.1", &["src/"])]);
+        let (dir, ledger_root, _) = repo_with_records(&["src/a.rs"], &[("s1#1.1", &["src/"])]);
         let missing = "3".repeat(40);
         write_green_record(&ledger_root, "s1#1.2", "implementer", &missing, &["src/"]);
         let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
@@ -1845,11 +2097,303 @@ mod tests {
         let found = unresolvable_cells(&ctx, || Some("another tree".to_string()));
         let asked = ASKED.take();
         assert_eq!(found.base_missing, 1);
-        for base in [sha.as_str(), &missing] {
-            assert!(asked.iter().any(|call| call.contains(base)), "{base}");
-        }
+        let calls = |of: &str| asked.iter().filter(|call| call.starts_with(of)).count();
+        assert_eq!(
+            [
+                calls("cat-file --batch-check"),
+                calls("rev-list --topo-order"),
+                calls("merge-base"),
+                calls("rev-list --count"),
+            ],
+            [1, 1, 0, 0],
+            "{asked:?}"
+        );
+        assert!(
+            asked.iter().any(|call| call.contains(&missing)),
+            "{asked:?}"
+        );
         let once: std::collections::BTreeSet<&String> = asked.iter().collect();
         assert_eq!(once.len(), asked.len(), "{asked:?}");
+    }
+
+    /// A read that judges records one at a time (`changes get` and `changes list`, #374) asks about all their base commits
+    /// at once, and is told of each record what it is told of it alone.
+    #[test]
+    fn records_judged_one_at_a_time_ask_about_their_base_commits_once() {
+        let (dir, ledger_root, _) = repo_with_records(&["src/a.rs"], &[("s1#1.1", &["src/"])]);
+        let second = write_and_commit(dir.path(), "src/a.rs", "2", "code moved");
+        write_green_record(&ledger_root, "s1#1.2", "implementer", &second, &["src/"]);
+        write_and_commit(dir.path(), "src/a.rs", "3", "code moved again");
+        let missing = "3".repeat(40);
+        write_green_record(&ledger_root, "s1#1.3", "implementer", &missing, &["src/"]);
+
+        let judged = |at_once: bool| {
+            let mut ctx = ctx_for(dir.path(), &ledger_root, policy_with(0, true), fixed_now());
+            let records = ctx.evidence.clone();
+            ASKED.take();
+            if at_once {
+                ctx.ask_about_all_bases();
+            }
+            let of_each: Vec<String> = records
+                .into_iter()
+                .map(|record| {
+                    ctx.evidence = vec![record];
+                    ctx.invalidate_derived();
+                    format!(
+                        "{:?} {:?}",
+                        ctx.staleness_violations(),
+                        ctx.staleness_unresolvable()
+                    )
+                })
+                .collect();
+            (of_each, ASKED.take())
+        };
+        let (alone, singly) = judged(false);
+        let (told, together) = judged(true);
+        assert_eq!(told, alone);
+        let calls = |asked: &[String]| {
+            [
+                "cat-file --batch-check",
+                "rev-list --topo-order",
+                "merge-base",
+                "rev-list --count",
+            ]
+            .map(|of| asked.iter().filter(|call| call.starts_with(of)).count())
+        };
+        assert_eq!(calls(&singly), [0, 0, 2, 2], "{singly:?}");
+        assert_eq!(calls(&together), [1, 1, 0, 0], "{together:?}");
+    }
+
+    /// What git says, to set up a repository as canon never would.
+    fn said(repo: &Path, args: &[&str]) -> String {
+        GitCall::new(repo)
+            .args(args)
+            .run()
+            .unwrap_or_else(|error| panic!("{args:?}: {error}"))
+            .stdout_trimmed()
+    }
+
+    /// A history of `n` commits with side branches, merges and a root or two, chosen by `seed`: every commit is held by a
+    /// branch, `main` is at the last. The commits in the order they were made, each as a loose object.
+    fn history(repo: &Path, n: usize, seed: u64) -> Vec<String> {
+        init_repo(repo);
+        git(repo, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+        let tree = said(repo, &["write-tree"]);
+        let mut state = seed * 2 + 0x9e37_79b9;
+        let mut below = move |n: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            usize::try_from(state % n as u64).unwrap()
+        };
+        let mut commits: Vec<String> = Vec::new();
+        for i in 0..n {
+            let mut parents = Vec::new();
+            if i > 0 && below(32) > 0 {
+                parents.push(i - 1 - below(i.min(6)));
+            }
+            if i > 3 && below(4) == 0 {
+                let other = i - 1 - below(i.min(15));
+                if !parents.contains(&other) {
+                    parents.push(other);
+                }
+            }
+            let message = format!("c{i}");
+            let mut args = vec!["commit-tree", tree.as_str(), "-m", &message];
+            for &parent in &parents {
+                args.extend(["-p", commits[parent].as_str()]);
+            }
+            let made = said(repo, &args);
+            git(repo, &["update-ref", &format!("refs/heads/b{i}"), &made]);
+            commits.push(made);
+        }
+        git(repo, &["update-ref", "refs/heads/main", &commits[n - 1]]);
+        commits
+    }
+
+    fn copy_tree(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_tree(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), target).unwrap();
+            }
+        }
+    }
+
+    /// Asks what [`evaluate`] asks of each of `bases`, singly and after a batch, and holds the two to each other: how many
+    /// of them the batch answered for.
+    fn both_ways(case: &str, repo: &Path, bases: &[String]) -> usize {
+        let found = |memo: &mut GitMemo| -> Vec<(Base, Option<u32>)> {
+            bases
+                .iter()
+                .map(|sha| {
+                    let base = memo.base(repo, sha);
+                    let there = matches!(base, Base::Ancestor | Base::NotAncestor);
+                    (
+                        base,
+                        there.then(|| memo.commits_behind(repo, sha)).flatten(),
+                    )
+                })
+                .collect()
+        };
+        let singly = found(&mut GitMemo::default());
+        let mut memo = GitMemo::default();
+        memo.prefill(repo, bases.iter().map(String::as_str));
+        let answered = memo.base.len();
+        assert_eq!(found(&mut memo), singly, "{case}: {bases:?}");
+        answered
+    }
+
+    /// The one answer the two differ in (#374): where commit dates run backwards, `git rev-list --count base..HEAD` stops
+    /// too early and counts commits that the base holds too. The batch walks the whole history and counts the 3 that are
+    /// there, where git says 5.
+    #[test]
+    fn commit_dates_that_run_backwards_are_counted_exactly_by_the_batch() {
+        let dir = TempDir::new().unwrap();
+        let repo = dir.path();
+        init_repo(repo);
+        let tree = said(repo, &["write-tree"]);
+        let made = |date: u64, parent: Option<&str>| {
+            let parent = parent.map_or_else(String::new, |id| format!("parent {id}\n"));
+            let who = format!("t <t@example.com> {date} +0000");
+            let commit = format!("tree {tree}\n{parent}author {who}\ncommitter {who}\n\nm\n");
+            GitCall::new(repo)
+                .args(["hash-object", "-t", "commit", "-w", "--stdin"])
+                .stdin(commit.as_bytes())
+                .run()
+                .unwrap()
+                .stdout_trimmed()
+        };
+        let chain = |from: &str, date: u64, n: u64| {
+            (0..n).fold(from.to_string(), |parent, i| made(date + i, Some(&parent)))
+        };
+        let x = made(1_700_000_100, Some(&made(1_700_000_000, None)));
+        // ten commits dated before the one they stand on
+        let base = chain(&x, 1_600_000_001, 10);
+        let head = chain(&x, 1_700_001_001, 3);
+        git(repo, &["update-ref", "refs/heads/main", &head]);
+        git(repo, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+
+        let mut singly = GitMemo::default();
+        assert_eq!(singly.base(repo, &base), Base::NotAncestor);
+        assert_eq!(singly.commits_behind(repo, &base), Some(5));
+        let mut batched = GitMemo::default();
+        batched.prefill(repo, [base.as_str(), x.as_str()].into_iter());
+        assert_eq!(batched.base(repo, &base), Base::NotAncestor);
+        assert_eq!(batched.commits_behind(repo, &base), Some(3));
+    }
+
+    /// The batch says of every base commit what the single questions say, whatever the repository is like.
+    #[cfg(unix)]
+    #[test]
+    fn a_batch_answers_as_the_single_questions_do() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let gone = "0123456789abcdef0123456789abcdef01234567".to_string();
+        for seed in 0..6 {
+            let dir = TempDir::new().unwrap();
+            let mut bases = history(dir.path(), 70, seed);
+            bases.push(gone.clone());
+            let case = format!("random history {seed}, one id missing");
+            assert_eq!(both_ways(&case, dir.path(), &bases), 70, "{case}");
+        }
+
+        let dir = TempDir::new().unwrap();
+        let odd = dir.path().join("odd");
+        std::fs::create_dir(&odd).unwrap();
+        let commits = history(&odd, 60, 7);
+        let head = commits[59].clone();
+        let blob = GitCall::new(&odd)
+            .args(["hash-object", "-w", "--stdin"])
+            .stdin(b"x")
+            .run()
+            .unwrap()
+            .stdout_trimmed();
+        git(&odd, &["tag", "-a", "-m", "t", "t1", &commits[20]]);
+        let mut bases = commits.clone();
+        bases.extend([
+            said(&odd, &["rev-parse", "t1"]),
+            said(&odd, &["write-tree"]),
+            blob,
+            commits[5][..8].to_string(),
+            // longer where another object starts with the same four digits
+            said(&odd, &["rev-parse", "--short=4", &commits[7]]),
+        ]);
+        assert!(both_ways("a tag, a tree, a blob and short ids", &odd, &bases) >= 60);
+
+        let unborn = dir.path().join("unborn");
+        std::fs::create_dir(&unborn).unwrap();
+        init_repo(&unborn);
+        let asked = [gone.clone(), commits[0].clone()];
+        assert_eq!(both_ways("no commit at all", &unborn, &asked), 0);
+
+        let mut with_gone = commits.clone();
+        with_gone.push(gone);
+        let url = format!("file://{}", odd.display());
+        git(&odd, &["config", "uploadpack.allowFilter", "true"]);
+        for (name, how) in [
+            ("shallow-1", "--depth=1"),
+            ("shallow-5", "--depth=5"),
+            ("partial", "--filter=tree:0"),
+        ] {
+            let clone = dir.path().join(name);
+            let mut args = vec!["clone", "-q", "--no-local", "--no-single-branch", how];
+            args.extend(["--no-checkout", &url, name]);
+            git(dir.path(), &args);
+            assert!(both_ways(name, &clone, &with_gone) > 0, "{name}");
+        }
+
+        let grafted = dir.path().join("grafts");
+        copy_tree(&odd, &grafted);
+        std::fs::create_dir_all(grafted.join(".git/info")).unwrap();
+        std::fs::write(
+            grafted.join(".git/info/grafts"),
+            format!("{} {}\n{head} {}\n", commits[30], commits[3], commits[30]),
+        )
+        .unwrap();
+        assert_eq!(both_ways("grafts", &grafted, &commits), 60);
+        let replaced = dir.path().join("replaced");
+        copy_tree(&odd, &replaced);
+        git(&replaced, &["replace", &commits[25], &commits[2]]);
+        assert_eq!(both_ways("replace refs", &replaced, &commits), 60);
+
+        // the history of a head that is not there
+        let headless = dir.path().join("headless");
+        copy_tree(&odd, &headless);
+        git(&headless, &["symbolic-ref", "HEAD", "refs/heads/nowhere"]);
+        assert_eq!(both_ways("no head", &headless, &commits[..10]), 0);
+
+        // a commit that is lost or cannot be read: a base near the head, an old one, the head itself
+        let listed = said(&odd, &["rev-list", "--topo-order", "HEAD"]);
+        let listed: Vec<&str> = listed.lines().collect();
+        let victims = [listed[2], listed[listed.len() - 1], head.as_str()];
+        for how in ["gone", "empty", "junk", "closed"] {
+            for (n, victim) in victims.iter().enumerate() {
+                let name = format!("{how}-{n}");
+                let damaged = dir.path().join(&name);
+                copy_tree(&odd, &damaged);
+                let object = damaged
+                    .join(".git/objects")
+                    .join(&victim[..2])
+                    .join(&victim[2..]);
+                let allow = |mode| {
+                    std::fs::set_permissions(&object, std::fs::Permissions::from_mode(mode))
+                        .unwrap();
+                };
+                allow(0o644);
+                match how {
+                    "gone" => std::fs::remove_file(&object).unwrap(),
+                    "empty" => std::fs::write(&object, "").unwrap(),
+                    "junk" => std::fs::write(&object, "garbage").unwrap(),
+                    _ => allow(0),
+                }
+                both_ways(&name, &damaged, &commits);
+            }
+        }
     }
 
     /// A repo of one commit, one green scenario record `gone.leaf.01` of project `root`, and then `behind` commits: the context of it, with an empty corpus.

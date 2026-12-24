@@ -111,12 +111,15 @@
 //!
 //! # What one promotion reads of the committed history (#374)
 //! The archive keeps every superseded version, so promotion opens of it only
-//! what can change its answer, chosen by file name ([`RecordNames`]):
+//! what can change its answer:
 //!
 //! - **Finding.** Recovery and the one-record-per-key rule ask about the
 //!   candidate's own key, so its versions in the ledger and the archive are all
 //!   that is read.
-//! - **Evidence.** Recovery asks about the candidate's own scenario or task.
+//! - **Evidence.** An archive's evidence file holds many records, so its text is
+//!   gone over once for all candidates of a run and only the lines that name one
+//!   of them are parsed ([`GitTier::evidence_with`]).
+//!   Recovery asks about the candidate's own scenario or task.
 //!   `run_seq` is monotonic per `(role, surface)`, which several scenarios
 //!   share, so the whole ledger is read too: the archive rule keeps the record
 //!   holding a partition's highest `run_seq` in the ledger
@@ -125,6 +128,13 @@
 //!   that says nothing, and the archived records of the whole surface are read.
 //! - **Divergence.** The whole history: its partition spans scenarios too, and
 //!   the records are few.
+//!
+//! # A staged evidence file is promoted whole
+//! `canon evidence add` stages the records of one call as one file, and their
+//! promotion is one file of the ledger: its write is the commit of all of them,
+//! and the staged file is removed after it. A file with a record promotion
+//! refuses is refused as a whole and stays as it is, so nothing of it is
+//! committed and nothing is lost.
 //!
 //! # WHICH kinds are drained is DATA ([`STAGED_KINDS`]), not a match arm
 //! [`promote`] drains every kind registered in [`STAGED_KINDS`], and
@@ -185,16 +195,16 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use canon_model::layout::{split_key, unescape};
 use canon_model::{
     Divergence, EvidenceRecord, ProjectId, RawRecord, RecordKind, RoleId, ScenarioId,
 };
+use canon_store::evidence_files::{file_of, FieldText};
 use canon_store::fold::fold_latest_by_key;
-use canon_store::git_tier::{GitTier, RecordNames};
+use canon_store::git_tier::GitTier;
 use canon_store::partition::{
     content_digest, expected_relative_path, resolve_name, resolve_partition,
 };
-use canon_store::tier::{RawWrite, StoreError, Tier, TierQuery};
+use canon_store::tier::{RawWrite, StoreError, StoredRecord, Tier, TierQuery};
 use chrono::{DateTime, Utc};
 
 use crate::failure_class::{FailureClass, Violation};
@@ -404,8 +414,13 @@ pub fn judge_evidence_body(body: &serde_json::Value) -> Result<(), Refused> {
     }
     match serde_json::from_value::<EvidenceRecord>(sealed) {
         Ok(record) if partition_key(&record).is_some() => Ok(()),
-        Ok(record) => Err(refuse(subject_of(&record), "no derivable (role, surface) run_seq partition key: record carries no `actor.role`, or neither a `scenario_id` nor a `task_id`")),
-        Err(e) => Err(refuse("<staging>", format!("candidate re-parse failed after passing the staging read's own validation: {e}"))),
+        Ok(record) => Err(refuse(subject_of(&record), NO_PARTITION)),
+        Err(e) => Err(refuse(
+            "<staging>",
+            format!(
+                "candidate re-parse failed after passing the staging read's own validation: {e}"
+            ),
+        )),
     }
 }
 
@@ -434,12 +449,11 @@ pub fn plan_promoted_evidence(
         )));
     };
     let mut index = EvidenceIndex::read(committed)?;
-    index.cover(&key, &staged)?;
+    index.cover([(&key, &record)])?;
     let highest_seq = index.next_seq.get(&key).copied().unwrap_or(0);
     let staging_id = staging_candidate_id(&staged);
     let final_body = committed_body(RecordKind::Evidence, &staged, highest_seq + 1, &staging_id)?;
-    let target =
-        expected_relative_path(RecordKind::Evidence, &final_body).map_err(StoreError::Layout)?;
+    let (target, _) = file_of(std::slice::from_ref(&final_body)).map_err(StoreError::Layout)?;
     Ok((target, final_body))
 }
 
@@ -768,8 +782,7 @@ fn staged_in_scope(
             Ok((staged.records, staged.violations.into_iter().map(|violation| refuse(violation.subject, violation.detail)).collect()))
         }
         Scope::One(relative) => match staging.read_at(kind, relative) {
-            Ok(Ok(raw)) => Ok((vec![raw], Vec::new())),
-            Ok(Err(violation)) => Ok((Vec::new(), vec![refuse(violation.subject, violation.detail)])),
+            Ok(read) => Ok((read.records, read.violations.into_iter().map(|violation| refuse(violation.subject, violation.detail)).collect())),
             Err(StoreError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
                 Ok((Vec::new(), vec![refuse(relative.display().to_string(), "nothing is staged at this path — it left staging before this promotion read it")]))
             }
@@ -1184,20 +1197,196 @@ fn promote_with_run_seq(
     dry_run: bool,
     report: &mut PromoteReport,
 ) -> Result<(), StoreError> {
+    let paths = match scope {
+        Scope::All => staging.evidence_paths()?,
+        Scope::One(relative) => vec![relative.to_path_buf()],
+    };
     // Malformed/misfiled staging candidates never reach run_seq
-    // assignment at all (module doc's re-validation guarantee).
-    let (staged, malformed) = staged_in_scope(staging, RecordKind::Evidence, scope)?;
-    report.refused.extend(malformed);
+    // assignment at all (module doc's re-validation guarantee), nor does
+    // any other record of their file.
+    let mut files: Vec<StagedFile> = Vec::with_capacity(paths.len());
+    for relative in paths {
+        let (staged, mut refused) =
+            staged_in_scope(staging, RecordKind::Evidence, Scope::One(&relative))?;
+        let mut candidates = Vec::with_capacity(staged.len());
+        for raw in staged {
+            match candidate_of(raw) {
+                Ok(candidate) => candidates.push(candidate),
+                Err(refusal) => refused.push(refusal),
+            }
+        }
+        if refused.is_empty() {
+            files.push(StagedFile {
+                relative,
+                candidates,
+            });
+        }
+        report.refused.extend(refused);
+    }
+    if files.is_empty() {
+        return Ok(());
+    }
 
     let mut index = EvidenceIndex::read(committed)?;
-    promote_evidence_candidates(
-        staging,
-        &mut index,
-        staged,
-        dry_run,
-        &mut |write| committed.write(write),
-        report,
-    )
+    index.cover(
+        files
+            .iter()
+            .flat_map(|file| &file.candidates)
+            .map(|candidate| (&candidate.partition, &candidate.record)),
+    )?;
+    for (file, plan) in files.iter().zip(plan_evidence(&files, &mut index)?) {
+        if !dry_run {
+            if !plan.bodies.is_empty() {
+                let writes: Vec<RawWrite> = plan
+                    .bodies
+                    .into_iter()
+                    .map(|body| RawWrite(RawRecord(body)))
+                    .collect();
+                let writes: Vec<&dyn StoredRecord> = writes
+                    .iter()
+                    .map(|write| write as &dyn StoredRecord)
+                    .collect();
+                committed.write_batch(&writes)?;
+            }
+            // The window (module doc): if this removal does not land, the
+            // records above are committed and the staging file survives. A
+            // retry then finds each `staging_id` in `already_committed` and
+            // takes the recovery branch instead of promoting again.
+            std::fs::remove_file(staging.root().join(&file.relative))?;
+        }
+        report.promoted.extend(plan.promoted);
+        report.recovered.extend(plan.recovered);
+    }
+    Ok(())
+}
+
+/// One staged evidence record that promotion takes.
+struct Candidate {
+    record: EvidenceRecord,
+    raw: RawRecord,
+    partition: (RoleId, String),
+}
+
+/// One staged evidence file, all of whose records promotion takes.
+struct StagedFile {
+    relative: PathBuf,
+    candidates: Vec<Candidate>,
+}
+
+/// What becomes of one [`StagedFile`]: the bodies of its ledger file, and the report of each record.
+#[derive(Default)]
+struct FilePlan {
+    bodies: Vec<serde_json::Value>,
+    promoted: Vec<Promoted>,
+    recovered: Vec<Promoted>,
+}
+
+fn candidate_of(raw: RawRecord) -> Result<Candidate, Refused> {
+    let record: EvidenceRecord = <EvidenceRecord as serde::Deserialize>::deserialize(&raw.0)
+        .map_err(|e| {
+            // Unreachable in practice — the staging read already
+            // validated this exact JSON as an EvidenceRecord — but §7
+            // forbids assuming that instead of handling it.
+            refuse("<staging>", format!("candidate re-parse failed after passing the staging read's own validation: {e}"))
+        })?;
+    let Some(partition) = partition_key(&record) else {
+        return Err(refuse(subject_of(&record), NO_PARTITION));
+    };
+    Ok(Candidate {
+        record,
+        raw,
+        partition,
+    })
+}
+
+/// The refusal of an evidence record promotion cannot number.
+const NO_PARTITION: &str = "no derivable (role, surface) run_seq partition key: record carries no `actor.role`, or neither a `scenario_id` nor a `task_id`";
+
+/// Number the candidates of `files` and find those an earlier call committed. The order is the records', not the files': the same
+/// staging set gets the same `run_seq`s every run.
+fn plan_evidence(
+    files: &[StagedFile],
+    index: &mut EvidenceIndex<'_>,
+) -> Result<Vec<FilePlan>, StoreError> {
+    let mut order: Vec<(usize, &Candidate)> = files
+        .iter()
+        .enumerate()
+        .flat_map(|(file, staged)| {
+            staged
+                .candidates
+                .iter()
+                .map(move |candidate| (file, candidate))
+        })
+        .collect();
+    order.sort_by_cached_key(|(_, candidate)| {
+        (
+            subject_of(&candidate.record),
+            canon_model::layout::components(RecordKind::Evidence, &candidate.raw.0)
+                .unwrap_or_default(),
+            content_digest(&candidate.raw.0),
+        )
+    });
+
+    let mut plans: Vec<FilePlan> = Vec::new();
+    plans.resize_with(files.len(), FilePlan::default);
+    let mut numbered: HashSet<String> = HashSet::with_capacity(order.len());
+    for (file, candidate) in order {
+        let plan = &mut plans[file];
+        let (role, surface) = candidate.partition.clone();
+        // The identity this candidate would be (or already was) committed
+        // under — computed from the STAGED body, the only artifact a retry
+        // after an interrupted call still has (module doc).
+        let staging_id = staging_candidate_id(&candidate.raw.0);
+        if let Some(existing) = index.already_committed.get(&staging_id) {
+            // This exact attestation is already in the append-only
+            // committed ledger: an earlier call wrote it and did not get
+            // to remove the staging source. Completing that call means
+            // draining staging — NOT writing a second copy, and NOT
+            // consuming a `run_seq`, which would also shift every later
+            // candidate in this batch.
+            plan.recovered.push(Promoted {
+                kind: RecordKind::Evidence,
+                assigned: Some(RunSeqAssignment {
+                    role,
+                    surface,
+                    run_seq: existing.run_seq,
+                }),
+                target: existing.target.clone(),
+            });
+            continue;
+        }
+        if !numbered.insert(staging_id.clone()) {
+            // the same record staged in two files counts once
+            continue;
+        }
+        let slot = index
+            .next_seq
+            .entry(candidate.partition.clone())
+            .or_insert(0);
+        *slot += 1;
+        plan.bodies.push(committed_body(
+            RecordKind::Evidence,
+            &candidate.raw.0,
+            *slot,
+            &staging_id,
+        )?);
+        plan.promoted.push(Promoted {
+            kind: RecordKind::Evidence,
+            assigned: Some(RunSeqAssignment {
+                role,
+                surface,
+                run_seq: *slot,
+            }),
+            target: PathBuf::new(),
+        });
+    }
+    for plan in plans.iter_mut().filter(|plan| !plan.bodies.is_empty()) {
+        let (target, _) = file_of(&plan.bodies).map_err(StoreError::Layout)?;
+        for promoted in &mut plan.promoted {
+            promoted.target.clone_from(&target);
+        }
+    }
+    Ok(plans)
 }
 
 /// What promotion reads off the committed evidence history: the highest
@@ -1212,66 +1401,70 @@ fn promote_with_run_seq(
 /// archive too: a committed attestation that a newer version archived is
 /// still "already committed" (0.23 D2).
 ///
-/// The ledger is read whole; of the archive, the names are listed once and
-/// [`Self::cover`] opens what a candidate stands on (module doc, #374).
+/// The ledger is read whole; of the archive, [`Self::cover`] reads what the
+/// candidates stand on (module doc, #374).
 #[derive(Debug)]
-struct EvidenceIndex {
+struct EvidenceIndex<'a> {
+    committed: &'a GitTier,
     next_seq: HashMap<(RoleId, String), u64>,
     already_committed: HashMap<String, RecoveredCommit>,
-    archive: RecordNames,
-    /// The scenarios and tasks (`scenario_<id>`, `task_<id>`, as their name
-    /// keys spell them) whose archived records are indexed.
-    subjects: HashSet<String>,
     /// The partitions whose highest `run_seq` `next_seq` is known to hold.
     numbered: HashSet<(RoleId, String)>,
 }
 
-impl EvidenceIndex {
-    fn read(committed: &GitTier) -> Result<Self, StoreError> {
-        let ledger = committed.read_shared(&TierQuery::kind(RecordKind::Evidence))?;
+impl<'a> EvidenceIndex<'a> {
+    fn read(committed: &'a GitTier) -> Result<Self, StoreError> {
+        let (records, violations) = committed.read_located(RecordKind::Evidence)?;
         let mut index = Self {
+            committed,
             next_seq: HashMap::new(),
             already_committed: HashMap::new(),
-            archive: committed.archive_names(RecordKind::Evidence)?,
-            subjects: HashSet::new(),
             numbered: HashSet::new(),
         };
-        index.add(&ledger.records)?;
+        index.add(&records);
         // A ledger record that does not read may be the one that holds a
         // partition's highest number, so nothing is taken from the ledger's
         // maxima then.
-        if ledger.violations.is_empty() {
+        if violations.is_empty() {
             index.numbered = index.next_seq.keys().cloned().collect();
         }
         Ok(index)
     }
 
-    /// Read what of the archive the staged record `body`, of `partition`,
-    /// stands on: the versions of its own scenario or task, and, when the
-    /// ledger does not answer for the partition, every record that can be of
-    /// it.
-    fn cover(
+    /// Read what of the archive the candidates stand on, in one pass: the
+    /// versions of each one's own scenario or task, and, for a partition the
+    /// ledger does not answer for, every record that can be of it.
+    fn cover<'c>(
         &mut self,
-        partition: &(RoleId, String),
-        body: &serde_json::Value,
+        candidates: impl IntoIterator<Item = (&'c (RoleId, String), &'c EvidenceRecord)>,
     ) -> Result<(), StoreError> {
-        let key = resolve_name(RecordKind::Evidence, body)
-            .map_err(StoreError::Layout)?
-            .key;
-        let subject = split_key(&key).map_or(key.as_str(), |(_, subject)| subject);
-        if !self.subjects.contains(subject) {
-            let own = self
-                .archive
-                .read(|key| split_key(key).is_some_and(|(_, other)| other == subject))?;
-            self.add(&own.records)?;
-            self.subjects.insert(subject.to_string());
+        let mut scenarios: HashSet<&str> = HashSet::new();
+        let mut tasks: HashSet<String> = HashSet::new();
+        let mut surfaces: HashSet<&str> = HashSet::new();
+        let mut partitions: Vec<&(RoleId, String)> = Vec::new();
+        for (partition, record) in candidates {
+            scenarios.extend(record.scenario_id.as_ref().map(ScenarioId::as_str));
+            tasks.extend(record.task_id.as_ref().map(ToString::to_string));
+            if !self.numbered.contains(partition) {
+                surfaces.insert(partition.1.as_str());
+                partitions.push(partition);
+            }
         }
-        if !self.numbered.contains(partition) {
-            let surface = partition.1.as_str();
-            let near = self.archive.read(|key| may_be_of_surface(key, surface))?;
-            self.add(&near.records)?;
-            self.numbered.insert(partition.clone());
-        }
+        let (scenario_id, task_id) = (FieldText::new("scenario_id"), FieldText::new("task_id"));
+        let (found, _violations) = self.committed.evidence_with(&|line| {
+            scenario_id.values(line).any(|id| {
+                scenarios.contains(id)
+                    || (!surfaces.is_empty()
+                        && ScenarioId::parse(id)
+                            .is_ok_and(|id| surfaces.contains(id.surface_key().as_str())))
+            }) || task_id.values(line).any(|id| {
+                // a task's change is its surface when it names no scenario
+                tasks.contains(id)
+                    || surfaces.contains(id.split_once('#').map_or(id, |(change, _)| change))
+            })
+        })?;
+        self.add(&found);
+        self.numbered.extend(partitions.into_iter().cloned());
         Ok(())
     }
 
@@ -1280,8 +1473,8 @@ impl EvidenceIndex {
     /// section), so the per-candidate loop can recognize an attestation an
     /// interrupted earlier call already committed instead of appending it a
     /// second time. Adding a record twice changes nothing.
-    fn add(&mut self, records: &[Arc<RawRecord>]) -> Result<(), StoreError> {
-        for raw in records {
+    fn add(&mut self, records: &[(PathBuf, Arc<RawRecord>)]) {
+        for (path, raw) in records {
             let Ok(record) = <EvidenceRecord as serde::Deserialize>::deserialize(&raw.0) else {
                 continue;
             };
@@ -1313,249 +1506,13 @@ impl EvidenceIndex {
             {
                 continue;
             }
-            let target =
-                expected_relative_path(RecordKind::Evidence, &raw.0).map_err(StoreError::Layout)?;
             self.already_committed.insert(
                 staging_id.to_string(),
                 RecoveredCommit {
                     run_seq: seq,
-                    target,
+                    target: path.clone(),
                 },
             );
-        }
-        Ok(())
-    }
-}
-
-/// Whether the evidence record named `key` can be of a `run_seq` partition of
-/// `surface`: a record of a scenario of that surface, or a task's record,
-/// whose body may name such a scenario and whose change is its surface when
-/// it names none.
-fn may_be_of_surface(key: &str, surface: &str) -> bool {
-    match split_key(key).and_then(|(_, subject)| split_key(subject)) {
-        Some(("task", _)) => true,
-        Some(("scenario", id)) => unescape(id)
-            .and_then(|id| ScenarioId::parse(id).ok())
-            .is_some_and(|id| id.surface_key() == surface),
-        _ => false,
-    }
-}
-
-/// Promote staged evidence candidates against `index`, committing each
-/// through `commit` (`GitTier::write`, or `write_unarchived` for a batch
-/// that archives once at its end) and recording what it assigned in
-/// `report`.
-fn promote_evidence_candidates(
-    staging: &GitTier,
-    index: &mut EvidenceIndex,
-    staged: Vec<RawRecord>,
-    dry_run: bool,
-    commit: &mut dyn FnMut(&RawWrite) -> Result<canon_store::tier::WriteReceipt, StoreError>,
-    report: &mut PromoteReport,
-) -> Result<(), StoreError> {
-    // Parse every well-formed staging candidate up front so processing
-    // order is deterministic (same staging set -> same run_seq
-    // assignment every run) rather than filesystem-walk order.
-    let mut candidates: Vec<(EvidenceRecord, RawRecord)> = Vec::new();
-    for raw in staged {
-        match serde_json::from_value::<EvidenceRecord>(raw.0.clone()) {
-            Ok(record) => candidates.push((record, raw)),
-            Err(e) => {
-                // Unreachable in practice — the staging read already
-                // validated this exact JSON as an EvidenceRecord a few
-                // lines above — but §7 forbids assuming that instead
-                // of handling it.
-                report.refused.push(refuse("<staging>", format!("candidate re-parse failed after passing the staging read's own validation: {e}")));
-            }
-        }
-    }
-    candidates.sort_by_cached_key(|(record, raw)| {
-        (
-            subject_of(record),
-            canon_model::layout::components(RecordKind::Evidence, &raw.0).unwrap_or_default(),
-            content_digest(&raw.0),
-        )
-    });
-
-    for (record, raw) in candidates {
-        let subject = subject_of(&record);
-
-        let Some((role, surface)) = partition_key(&record) else {
-            report.refused.push(refuse(
-                subject,
-                "no derivable (role, surface) run_seq partition key: record carries no `actor.role`, or neither a `scenario_id` nor a `task_id`",
-            ));
-            continue;
-        };
-
-        let partition = (role, surface);
-        index.cover(&partition, &raw.0)?;
-        let (role, surface) = partition;
-
-        // The identity this candidate would be (or already was) committed
-        // under — computed from the STAGED body, the only artifact a retry
-        // after an interrupted call still has (module doc).
-        let staging_id = staging_candidate_id(&raw.0);
-
-        if let Some(existing) = index.already_committed.get(&staging_id) {
-            // This exact attestation is already in the append-only
-            // committed ledger: an earlier call wrote it and did not get
-            // to remove the staging source. Completing that call means
-            // draining staging — NOT writing a second copy, and NOT
-            // consuming a `run_seq`, which would also shift every later
-            // candidate in this batch.
-            if !dry_run {
-                let staging_relative = expected_relative_path(RecordKind::Evidence, &raw.0)
-                    .map_err(StoreError::Layout)?;
-                std::fs::remove_file(staging.root().join(&staging_relative))?;
-            }
-            report.recovered.push(Promoted {
-                kind: RecordKind::Evidence,
-                assigned: Some(RunSeqAssignment {
-                    role,
-                    surface,
-                    run_seq: existing.run_seq,
-                }),
-                target: existing.target.clone(),
-            });
-            continue;
-        }
-
-        let seq = {
-            let slot = index
-                .next_seq
-                .entry((role.clone(), surface.clone()))
-                .or_insert(0);
-            *slot += 1;
-            *slot
-        };
-
-        let body = committed_body(RecordKind::Evidence, &raw.0, seq, &staging_id)?;
-        let target =
-            expected_relative_path(RecordKind::Evidence, &body).map_err(StoreError::Layout)?;
-
-        if !dry_run {
-            commit(&RawWrite(RawRecord(body)))?;
-            // The window (module doc): if this removal does not land, the
-            // record above is committed and the staging file survives. A
-            // retry then finds `staging_id` in `already_committed` and
-            // takes the recovery branch instead of promoting again.
-            let staging_relative =
-                expected_relative_path(RecordKind::Evidence, &raw.0).map_err(StoreError::Layout)?;
-            std::fs::remove_file(staging.root().join(&staging_relative))?;
-            index.already_committed.insert(
-                staging_id,
-                RecoveredCommit {
-                    run_seq: seq,
-                    target: target.clone(),
-                },
-            );
-        }
-
-        report.promoted.push(Promoted {
-            kind: RecordKind::Evidence,
-            assigned: Some(RunSeqAssignment {
-                role,
-                surface,
-                run_seq: seq,
-            }),
-            target,
-        });
-    }
-
-    Ok(())
-}
-
-/// [`promote_staged`] for a sequence of staged evidence records that one
-/// command stages together (`canon evidence add` over a batch): the
-/// committed history is read once, on the first record, and every later
-/// record is promoted against the index that read built, which each
-/// commit updates. Records are promoted in the order they are passed, one
-/// [`PromoteReport`] each, exactly as the same number of [`promote_staged`]
-/// calls would assign and report them.
-///
-/// Commits are NOT archived one by one: a version a record supersedes
-/// moves to the archive in one pass, [`Self::archive`], once the caller
-/// has landed every record. A caller whose batch fails drops the promoter
-/// instead, and nothing was archived.
-///
-/// The committed files match per-record promotion always; the archive
-/// matches it when no two records of the batch share a `(project,
-/// scenario)` or task. With two that do, a risk approval the first record
-/// made stale and the second made current again stays in the ledger,
-/// where per-record archiving would have moved it. `canon evidence add`'s
-/// batches hold one record per indexed scenario, so they never do.
-#[derive(Debug)]
-pub struct EvidencePromoter<'a> {
-    staging: &'a GitTier,
-    committed: &'a GitTier,
-    index: Option<EvidenceIndex>,
-    /// The last record committed and where it landed, for the archive pass
-    /// and the warning it prints when it fails.
-    last: Option<(RawRecord, String)>,
-}
-
-impl<'a> EvidencePromoter<'a> {
-    pub fn new(staging: &'a GitTier, committed: &'a GitTier) -> Self {
-        Self {
-            staging,
-            committed,
-            index: None,
-            last: None,
-        }
-    }
-
-    /// Promote the one staged record at staging-relative `relative`.
-    /// A path outside `kind=evidence/` takes [`promote_staged`]'s
-    /// own route.
-    pub fn promote(&mut self, relative: &Path) -> Result<PromoteReport, StoreError> {
-        let kind_dir = format!("kind={}", RecordKind::Evidence.as_str());
-        if relative
-            .components()
-            .next()
-            .and_then(|component| component.as_os_str().to_str())
-            != Some(kind_dir.as_str())
-        {
-            return promote_staged(self.staging, self.committed, relative);
-        }
-        let mut report = PromoteReport::default();
-        let (staged, malformed) =
-            staged_in_scope(self.staging, RecordKind::Evidence, Scope::One(relative))?;
-        report.refused.extend(malformed);
-        let committed = self.committed;
-        let index = match &mut self.index {
-            Some(index) => index,
-            empty => empty.insert(EvidenceIndex::read(committed)?),
-        };
-        let last = &mut self.last;
-        promote_evidence_candidates(
-            self.staging,
-            index,
-            staged,
-            false,
-            &mut |write| {
-                let receipt = committed.write_unarchived(write)?;
-                *last = Some((write.0.clone(), receipt.location.clone()));
-                Ok(receipt)
-            },
-            &mut report,
-        )?;
-        Ok(report)
-    }
-
-    /// Move every evidence version the batch superseded to the archive,
-    /// once. A failure leaves the ledger readable and is reported on
-    /// stderr like [`Tier::write`]'s own, for the next append or `canon
-    /// ledger compact` to finish.
-    pub fn archive(self) {
-        let Some((written, location)) = self.last else {
-            return;
-        };
-        if let Err(e) = self
-            .committed
-            .archive_after_write(RecordKind::Evidence, &written)
-        {
-            eprintln!("canon: wrote {location} but could not archive the versions it supersedes ({e}); `canon ledger compact` moves them");
         }
     }
 }
@@ -2532,100 +2489,105 @@ mod tests {
         assert_eq!(report2.promoted[0].run_seq(), Some(3));
     }
 
-    /// The names under `<dir>/.canon/<tier>/kind=evidence/`, sorted.
-    fn evidence_names(dir: &TempDir, tier: &str) -> Vec<String> {
-        let kind_dir = dir.path().join(".canon").join(tier).join("kind=evidence");
-        let mut names: Vec<String> = std::fs::read_dir(kind_dir).map_or_default(|entries| {
-            entries
-                .filter_map(Result::ok)
-                .filter(|entry| entry.path().is_file())
-                .map(|entry| entry.file_name().to_string_lossy().into_owned())
-                .collect()
-        });
-        names.sort();
-        names
+    /// The evidence files of `<dir>/.canon/<tier>`.
+    fn evidence_names(dir: &TempDir, tier: &str) -> Vec<PathBuf> {
+        GitTier::new(dir.path().join(".canon").join(tier))
+            .evidence_paths()
+            .unwrap()
     }
 
-    /// A batch promoted through one [`EvidencePromoter`] lands exactly as
-    /// the same records promoted by one [`promote_staged`] call each: the
-    /// same reports (so the same `run_seq` per partition, in the order
-    /// given), the same committed files, and, after the one archive pass,
-    /// the same superseded versions in the archive.
+    fn stage_together(staging: &GitTier, records: &[EvidenceRecord]) -> PathBuf {
+        let records: Vec<&dyn StoredRecord> = records
+            .iter()
+            .map(|record| record as &dyn StoredRecord)
+            .collect();
+        let receipts = staging.write_batch(&records).unwrap();
+        assert!(receipts.iter().all(|r| r.location == receipts[0].location));
+        PathBuf::from(&receipts[0].location)
+    }
+
+    /// The records one command staged together become one ledger file, numbered as they would be one by one.
     #[test]
-    fn a_promoter_lands_a_batch_as_sequential_promote_staged_calls_do() {
+    fn a_staged_file_becomes_one_ledger_file() {
+        let dir = TempDir::new().unwrap();
+        let (staging, committed) = tiers(&dir);
         let first = evidence("implementer", Some("world.firstbuy-hotdeal.14"));
         let mut second = evidence("implementer", Some("world.firstbuy-hotdeal.14"));
         second.envelope.at = first.envelope.at + chrono::Duration::seconds(5);
         let other = evidence("implementer", Some("world.firstbuy-hotdeal.26"));
-        let batch = [first, second, other];
+        let staged = stage_together(&staging, &[first, second, other]);
 
-        let sequential = TempDir::new().unwrap();
-        let (staging, committed) = tiers(&sequential);
-        let mut expected = Vec::new();
-        for record in &batch {
-            let location = staging.write(record).unwrap().location;
-            expected.push(promote_staged(&staging, &committed, Path::new(&location)).unwrap());
-        }
-
-        let batched = TempDir::new().unwrap();
-        let (staging, committed) = tiers(&batched);
-        let locations: Vec<String> = batch
-            .iter()
-            .map(|record| staging.write(record).unwrap().location)
-            .collect();
-        let mut promoter = EvidencePromoter::new(&staging, &committed);
-        let reports: Vec<PromoteReport> = locations
-            .iter()
-            .map(|location| promoter.promote(Path::new(location)).unwrap())
-            .collect();
+        let report = promote_staged(&staging, &committed, &staged).unwrap();
+        assert!(report.is_clean(), "{report:?}");
+        let mut seqs: Vec<_> = report.promoted.iter().map(Promoted::run_seq).collect();
+        seqs.sort_unstable();
+        assert_eq!(seqs, [Some(1), Some(2), Some(3)]);
+        assert_eq!(evidence_names(&dir, "ledger").len(), 1);
+        assert!(evidence_names(&dir, "ledger/_staging").is_empty());
         assert!(
-            evidence_names(&batched, "archive").is_empty(),
-            "nothing is archived until the batch has landed"
+            evidence_names(&dir, "archive").is_empty(),
+            "the file has lines in force, so it stays whole"
         );
-        promoter.archive();
-
-        assert_eq!(reports, expected);
-        assert_eq!(
-            reports
-                .iter()
-                .map(|r| r.promoted[0].run_seq())
-                .collect::<Vec<_>>(),
-            vec![Some(1), Some(2), Some(3)]
-        );
-        assert_eq!(
-            evidence_names(&batched, "ledger"),
-            evidence_names(&sequential, "ledger")
-        );
-        assert_eq!(
-            evidence_names(&batched, "archive"),
-            evidence_names(&sequential, "archive")
-        );
-        assert!(
-            !evidence_names(&batched, "archive").is_empty(),
-            "the first version of .14 is superseded, so the pass moved it"
-        );
+        let held = |tier: &GitTier| {
+            tier.read(&TierQuery::kind(RecordKind::Evidence))
+                .unwrap()
+                .records
+                .len()
+        };
+        assert_eq!(held(&committed), 2, "the older record of .14 is superseded");
+        assert_eq!(held(&committed.archive_tier().unwrap()), 1);
     }
 
-    /// A record that is not staged is refused by the promoter as it is by
-    /// [`promote_staged`], and the batch's later records still promote
-    /// against the index.
+    /// One record promotion refuses keeps its whole file staged: nothing of it is committed, and no number is taken.
     #[test]
-    fn a_promoter_refuses_a_missing_candidate_and_continues() {
+    fn a_staged_file_with_a_refused_record_is_refused_whole() {
         let dir = TempDir::new().unwrap();
         let (staging, committed) = tiers(&dir);
-        let mut promoter = EvidencePromoter::new(&staging, &committed);
-        let gone = "kind=evidence/world.firstbuy-hotdeal.14__000000000000.json";
-        let expected = promote_staged(&staging, &committed, Path::new(gone)).unwrap();
-        let refused = promoter.promote(Path::new(gone)).unwrap();
-        assert_eq!(refused, expected);
-        assert_eq!(refused.refused.len(), 1);
+        let good = evidence("implementer", Some("world.firstbuy-hotdeal.14"));
+        let mut unnumbered = evidence("implementer", Some("world.firstbuy-hotdeal.26"));
+        unnumbered.envelope.actor = Actor::new_unattributed("agent-x");
+        let staged = stage_together(&staging, &[good, unnumbered]);
+        let before = std::fs::read(staging.root().join(&staged)).unwrap();
 
-        let location = staging
-            .write(&evidence("implementer", Some("world.firstbuy-hotdeal.14")))
-            .unwrap()
-            .location;
-        let report = promoter.promote(Path::new(&location)).unwrap();
+        for _ in 0..2 {
+            let report = promote(&staging, &committed, false).unwrap();
+            assert_eq!((report.promoted.len(), report.refused.len()), (0, 1));
+            assert!(report.refused[0]
+                .violation
+                .subject
+                .contains("world.firstbuy-hotdeal.26"));
+        }
+        assert!(evidence_names(&dir, "ledger").is_empty());
+        assert_eq!(std::fs::read(staging.root().join(&staged)).unwrap(), before);
+
+        staging
+            .write(&evidence("implementer", Some("world.firstbuy-hotdeal.33")))
+            .unwrap();
+        let report = promote(&staging, &committed, false).unwrap();
         assert_eq!(report.promoted[0].run_seq(), Some(1));
+    }
+
+    /// The ledger file landed and the staged one was not removed: the next run removes it and commits nothing twice.
+    #[test]
+    fn an_interrupted_promotion_of_a_file_is_finished_without_a_double() {
+        let dir = TempDir::new().unwrap();
+        let (staging, committed) = tiers(&dir);
+        let staged = stage_together(
+            &staging,
+            &[
+                evidence("implementer", Some("world.firstbuy-hotdeal.14")),
+                evidence("implementer", Some("world.firstbuy-hotdeal.26")),
+            ],
+        );
+        let absolute = staging.root().join(&staged);
+        let bytes = std::fs::read(&absolute).unwrap();
+        promote(&staging, &committed, false).unwrap();
+        std::fs::write(&absolute, bytes).unwrap();
+
+        let report = promote(&staging, &committed, false).unwrap();
+        assert_eq!((report.promoted.len(), report.recovered.len()), (0, 2));
+        assert!(!absolute.exists());
+        assert_eq!(evidence_names(&dir, "ledger").len(), 1);
     }
 
     #[test]

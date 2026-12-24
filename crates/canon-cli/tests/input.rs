@@ -224,6 +224,17 @@ fn normalized(text: &str) -> String {
             .take_while(|c| c.is_ascii_alphanumeric())
             .count();
         let boundary = i == 0 || !chars[i - 1].is_ascii_alphanumeric();
+        // the time in the name of an evidence file: `20261224t092754153z`
+        if boundary
+            && word == 19
+            && rest[8] == 't'
+            && rest[18] == 'z'
+            && rest[..19].iter().filter(|c| c.is_ascii_digit()).count() == 17
+        {
+            out.push_str("<time>");
+            i += 19;
+            continue;
+        }
         if boundary
             && word == 26
             && rest[0] == '0'

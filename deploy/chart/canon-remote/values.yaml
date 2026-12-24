@@ -13,7 +13,7 @@ imagePullSecrets: []
 fullnameOverride: ""
 
 # The settings file, as docs/remote/install.md lists it. The chart adds the paths: `data`, `backup`, `approversFile`, and the
-# files of `mirror`, `records` and `githubApp`, from `secrets` below.
+# files of `mirror`, `records`, `archive` and `githubApp`, from `secrets` below.
 settings:
   # the address clients and browsers use
   url: https://canon.example.com
@@ -24,6 +24,11 @@ settings:
     url: https://git.example.com
   # a git host that keeps the records of the repositories named here; without it the volume has the only copy
   # records: {url: "https://git.example.com/canon/{owner}-{name}.git", repositories: [acme/widget]}
+  # a DuckLake that takes superseded evidence after `keepDays`; without it the evidence stays in the records.
+  # Read docs/remote/archive.md first
+  # archive: {dataPath: "s3://records-archive/", endpoint: https://s3.example.com, region: us-east-1, keepDays: 30}
+  # how large one file a client sends may be, in MiB (default 25); a proxy in front must let as much through
+  # uploads: {maxMib: 25}
   # the single sign-on in front of /web/; without it there are no web pages
   # signOn: {header: X-Id-Token, emailHeader: X-Auth-Email, issuer: https://id.example.com, audience: canon}
   # the GitHub App's webhook path (default /webhooks/github); `apiUrl` and `gitUrl` are for GitHub Enterprise Server
@@ -37,6 +42,8 @@ secrets:
   mirror: {name: "", usernameKey: username, tokenKey: token}
   # needed with `settings.records`: may write to the repositories of the records
   records: {name: "", usernameKey: username, tokenKey: token}
+  # needed with `settings.archive`: the address of the lake's Postgres, and a key that may read and write the bucket
+  archive: {name: "", catalogKey: catalog, accessKeyIdKey: access-key-id, secretAccessKeyKey: secret-access-key}
   # needed with `settings.signOn`: who may approve, `name=sub` entries
   approvers: {name: "", key: approvers}
   # needed by an owner with `code: github-app`

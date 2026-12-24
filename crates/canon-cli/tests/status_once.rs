@@ -270,7 +270,7 @@ fn as_0_61_recorded(repo: &Path) {
         let mut record: Value =
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         record.as_object_mut().unwrap().remove("brief_read");
-        canon_store::envelope_check::seal_record(kind, &mut record).unwrap();
+        canon_model::envelope_check::seal_record(kind, &mut record).unwrap();
         std::fs::remove_file(path).unwrap();
         let named = canon_store::partition::expected_relative_path(kind, &record).unwrap();
         std::fs::write(

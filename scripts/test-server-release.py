@@ -142,6 +142,7 @@ class ReleaseTests(unittest.TestCase):
             ((*MIRROR_ONLY, "--set", "settings.owners[0].code=github-app"), "secrets.githubApp.name"),
             ((*MIRROR_ONLY, "--set", "settings.signOn.header=X"), "secrets.approvers.name"),
             ((*MIRROR_ONLY, "--set", "settings.records.url=X"), "secrets.records.name"),
+            ((*MIRROR_ONLY, "--set", "settings.archive.dataPath=X"), "secrets.archive.name"),
         ):
             self.assertIn(value, self.refused(*args))
 
@@ -189,6 +190,39 @@ class ReleaseTests(unittest.TestCase):
         text = self.rendered(*MIRROR_ONLY, release="records")
         self.assertEqual(set(re.findall(r"^  name: (\S+)$", text, re.MULTILINE)), {"records-canon-server", "records-canon-server-data", "records-canon-server-backup"})
         self.assertNotIn("forgejo", text.lower())
+
+    def test_server_release_07_the_chart_passes_on_how_large_a_file_may_be_and_the_image_has_git_lfs(self) -> None:
+        lines = self.rendered(*EXAMPLE).splitlines()
+        self.assertEqual(lines[lines.index("    uploads:") + 1], "      maxMib: 100")
+        self.assertNotIn("uploads", self.rendered(*MIRROR_ONLY))
+        packages = re.search(r"apk add --no-cache (.*)", (ROOT / "deploy/image/Dockerfile").read_text(encoding="utf-8").split(" AS runtime", 1)[1])
+        self.assertIsNotNone(packages)
+        self.assertIn("git-lfs", packages.group(1).split())
+        self.assertIn("run git lfs version", (ROOT / "scripts/server-image-smoke.sh").read_text(encoding="utf-8").splitlines())
+
+    def test_server_release_08_the_chart_passes_on_the_lake_and_the_image_has_duckdb(self) -> None:
+        lines = self.rendered(*EXAMPLE).splitlines()
+        settings = lines[lines.index("    archive:") + 1 :][:6]
+        self.assertEqual([line.strip() for line in settings], [
+            "accessKeyIdFile: /etc/canon/archive/access-key-id",
+            "catalogFile: /etc/canon/archive/catalog",
+            "dataPath: s3://records-archive/",
+            "endpoint: https://s3.example.com",
+            "keepDays: 60",
+            "secretAccessKeyFile: /etc/canon/archive/secret-access-key",
+        ])
+        self.assertIn("            - {name: archive, mountPath: /etc/canon/archive, readOnly: true}", lines)
+        secret = lines.index("            secretName: canon-lake")
+        self.assertEqual([line.strip() for line in lines[secret + 3 : secret + 6]], [
+            "- {key: catalog, path: catalog}",
+            "- {key: access-key-id, path: access-key-id}",
+            "- {key: secret-access-key, path: secret-access-key}",
+        ])
+        self.assertNotIn("archive", self.rendered(*MIRROR_ONLY))
+        image = (ROOT / "deploy/image/Dockerfile").read_text(encoding="utf-8").split(" AS runtime", 1)[1]
+        self.assertIn("COPY --from=duckdb /duckdb /usr/lib/canon/duckdb\n", image)
+        # the image test starts it: every extension loads without a network
+        self.assertIn('--network none', (ROOT / "scripts/server-image-smoke.sh").read_text(encoding="utf-8"))
 
     def test_server_release_06_the_values_of_the_old_remote_mode_are_refused_with_the_page_to_read(self) -> None:
         for old in ("forgejo.enabled=true", "canonServer.replicas=1"):

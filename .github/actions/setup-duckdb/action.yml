@@ -1,5 +1,5 @@
 name: Set up DuckDB
-description: Install the checksum-pinned DuckDB 1.5.6 CLI for Linux x64 report witnesses.
+description: Install the checksum-pinned DuckDB 1.5.6 CLI for Linux x64 report witnesses, and the DuckDB and DuckLake of the server's image for its tests.
 
 runs:
   using: composite
@@ -20,3 +20,18 @@ runs:
         # no-network test step finds it (DuckDB checks the extension's signature)
         "$work/duckdb" -c 'INSTALL json; LOAD json'
         printf '%s\n' "$work" >> "$GITHUB_PATH"
+    # The version of deploy/image/Dockerfile. It stays off the PATH: `canon report` uses the one above.
+    - name: Put the server's DuckDB and DuckLake where its tests look
+      shell: bash
+      run: |
+        set -euo pipefail
+        version=$(sed -n 's/^ARG DUCKDB=//p' "$GITHUB_WORKSPACE/deploy/image/Dockerfile")
+        [ "$version" = 2.0.1 ] || { echo "::error::the image has DuckDB $version: change the hashes here too" >&2; exit 1; }
+        lake=$(mktemp -d "$RUNNER_TEMP/ducklake.XXXXXX")
+        curl -fsSL --retry 3 -o "$lake/cli.tar.gz" "https://github.com/duckdb/duckdb/releases/download/v$version/duckdb-cli-linux-amd64.tar.gz"
+        printf '%s  %s\n' b676268be4d39e4e41a904442c9796c9914e645cc085c7505f048f2c992b5eca "$lake/cli.tar.gz" | sha256sum -c -
+        curl -fsSL --retry 3 -o "$lake/ducklake.duckdb_extension.gz" "https://extensions.duckdb.org/v$version/linux_amd64/ducklake.duckdb_extension.gz"
+        printf '%s  %s\n' 3c8d4b154527efd2ccf07e2f0294003cfcfd7087543ba667faafd9ae41c3f704 "$lake/ducklake.duckdb_extension.gz" | sha256sum -c -
+        tar -xzf "$lake/cli.tar.gz" -C "$lake" duckdb
+        gunzip "$lake/ducklake.duckdb_extension.gz"
+        echo "CANON_TEST_DUCKLAKE=$lake" >> "$GITHUB_ENV"

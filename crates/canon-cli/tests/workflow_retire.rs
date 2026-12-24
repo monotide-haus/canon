@@ -1272,9 +1272,24 @@ fn a_finding_that_does_not_read_refuses_a_delegated_retirement() {
     done(r, "a", OLD, "plan");
     set_policy(r, ENTRY);
     let plan = digest(r, &["a"]);
-    let records = r.join(".canon/ledger/kind=finding");
+    let records = r.join(".canon/ledger/kind=finding/change=a");
     std::fs::create_dir_all(&records).unwrap();
     std::fs::write(records.join("a_1_9_0000000000000000.json"), "{").unwrap();
+    let said = refused(r, &delegated(&["a"], &plan, "orchestrator", "orch-1"));
+    assert_eq!(said.0, "RECORD_CORRUPT");
+}
+
+#[test]
+fn evidence_storage_16_evidence_that_does_not_read_refuses_a_delegated_retirement() {
+    let dir = repo();
+    let r = dir.path();
+    done(r, "a", OLD, "plan");
+    set_policy(r, ENTRY);
+    let plan = digest(r, &["a"]);
+    let file =
+        r.join(".canon/ledger/kind=evidence/month=2026-12/20261224t000000000z_0a1b2c3d.jsonl");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, "{").unwrap();
     let said = refused(r, &delegated(&["a"], &plan, "orchestrator", "orch-1"));
     assert_eq!(said.0, "RECORD_CORRUPT");
 }

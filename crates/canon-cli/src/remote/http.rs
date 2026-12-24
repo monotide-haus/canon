@@ -14,6 +14,19 @@ use crate::cli_error::{refused, CliError};
 /// call also stands behind the ones before it. A client that leaves earlier calls a working server dead; one that is down is
 /// noticed while connecting, within 5 seconds.
 pub const WAIT: Duration = Duration::from_secs(150);
+
+/// The wait of a command: [`WAIT`], or the milliseconds of `CANON_TEST_SERVER_WAIT_MS` in a debug build (the tests' way to reach
+/// the end of it without waiting that long).
+pub fn wait() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(millis) = std::env::var("CANON_TEST_SERVER_WAIT_MS")
+        .ok()
+        .and_then(|text| text.parse::<u64>().ok())
+    {
+        return Duration::from_millis(millis);
+    }
+    WAIT
+}
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The pauses before a request that got no answer is sent again. A write carries a key, so a repeat adds nothing.
 const PAUSES: [Duration; 2] = [Duration::from_millis(300), Duration::from_millis(1200)];
@@ -30,12 +43,28 @@ pub struct Request {
     pub body: Option<Vec<u8>>,
 }
 
+impl Request {
+    /// Whether it only sends a file, or asks how large one may be: no record comes of it.
+    fn is_upload(&self) -> bool {
+        matches!(self.method, "PUT" | "OPTIONS")
+    }
+
+    fn is_large_file(&self) -> bool {
+        self.method == "PUT"
+            && self.body.as_ref().is_some_and(|body| {
+                u64::try_from(body.len()).is_ok_and(|size| size > server::UPLOAD_ALWAYS_BYTES)
+            })
+    }
+}
+
 /// An answer of a canon server of this surface.
 #[derive(Debug)]
 pub struct Answer {
     pub status: u16,
     /// The server's version, when it said one.
     pub version: Option<String>,
+    /// The most bytes one file may hold, when it was asked for that.
+    pub upload_limit: Option<u64>,
     pub body: Vec<u8>,
 }
 
@@ -95,7 +124,7 @@ impl<'a> Server<'a> {
             sent |= lost.sent;
             match pause.filter(|_| lost.again) {
                 Some(pause) => std::thread::sleep(pause),
-                None => return Err(self.unavailable(&lost.why, sent)),
+                None => return Err(self.unavailable(&lost.why, sent, request.is_upload())),
             }
         }
         unreachable!("the last pause is none, which returns")
@@ -111,6 +140,10 @@ impl<'a> Server<'a> {
         }
         for (name, value) in &request.headers {
             built = built.header(*name, value);
+        }
+        // one that is refused says so before the file is on its way; no answer within a second counts as a yes
+        if request.is_large_file() {
+            built = built.header("Expect", "100-continue");
         }
         let result = match &request.body {
             Some(body) => built.body(body.as_slice()).map(|r| self.agent.run(r)),
@@ -137,8 +170,11 @@ impl<'a> Server<'a> {
         };
         let status = response.status().as_u16();
         let version = header(server::VERSION_HEADER);
+        let upload_limit =
+            header(server::UPLOAD_LIMIT_HEADER).and_then(|limit| limit.trim().parse().ok());
         match header(server::SURFACE_HEADER) {
             Some(surface) if surface == server::SURFACE => {}
+            None if status == 413 => return Ok(Err(stopped_before(request))),
             // something in front of the server says that the server is not there
             None if status >= 500 => {
                 return Err(Lost {
@@ -158,13 +194,16 @@ impl<'a> Server<'a> {
         Ok(Ok(Answer {
             status,
             version,
+            upload_limit,
             body,
         }))
     }
 
     /// The one refusal of a server that does not answer.
-    fn unavailable(&self, why: &str, sent: bool) -> CliError {
-        let recorded = if sent {
+    fn unavailable(&self, why: &str, sent: bool, upload: bool) -> CliError {
+        let recorded = if sent && upload {
+            "it was being sent a file, and nothing was recorded"
+        } else if sent {
             "the request was sent, so a write may or may not be recorded"
         } else {
             "nothing was sent"
@@ -214,6 +253,18 @@ fn lost(error: &ureq::Error, wait: Duration) -> Lost {
                 | Error::Timeout(Timeout::Global)
         ),
     }
+}
+
+/// The refusal of a proxy that takes no request as large as this one.
+fn stopped_before(request: &Request) -> CliError {
+    let size = request.body.as_ref().map_or(0, Vec::len);
+    refused(
+        "REMOTE_FILE_TOO_LARGE",
+        format!("what stands in front of the canon server takes no request of {size} bytes (HTTP 413); nothing was recorded"),
+    )
+    .hint(Hint::text(
+        "name a smaller file, or have whoever runs the server let requests of this size through its proxy",
+    ))
 }
 
 fn unsupported(surface: Option<&str>, version: Option<&str>) -> CliError {
@@ -296,6 +347,52 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
 mod tests {
     use super::*;
 
+    /// What sending a file of 8 MiB ends in when `answer` comes after the request's head.
+    fn sent_to(answer: &'static str) -> CliError {
+        use std::io::{Read as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let address = Address {
+            server: format!("http://{}", listener.local_addr().expect("an address")),
+            repository: "acme/widget".to_string(),
+        };
+        // it ends with the test's process
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.expect("a connection");
+                let mut head = Vec::new();
+                let mut byte = [0];
+                while !head.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).expect("the head");
+                    head.push(byte[0]);
+                }
+                stream.write_all(answer.as_bytes()).expect("answer");
+            }
+        });
+        Server::new(&address, None, Duration::from_secs(20))
+            .send(&Request {
+                method: "PUT",
+                path: "/repos/acme/widget/uploads/0".to_string(),
+                headers: Vec::new(),
+                body: Some(vec![7; 8 << 20]),
+            })
+            .expect_err("it is not taken")
+    }
+
+    #[test]
+    fn server_front_26_a_file_that_is_refused_on_its_way_says_why_and_that_nothing_was_recorded() {
+        let proxy =
+            sent_to("HTTP/1.1 413 Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        assert_eq!(proxy.code(), "REMOTE_FILE_TOO_LARGE");
+        let said = proxy.message();
+        assert!(said.contains("8388608"), "{said}");
+        assert!(said.contains("nothing was recorded"), "{said}");
+        let cut_off = sent_to("HTTP/1.1 100 Continue\r\n\r\n");
+        assert_eq!(cut_off.code(), "REMOTE_UNAVAILABLE");
+        let said = cut_off.message();
+        assert!(said.contains("nothing was recorded"), "{said}");
+        assert!(!said.contains("may or may not"), "{said}");
+    }
+
     #[test]
     fn server_client_18_a_server_that_never_answers_is_given_up_after_the_stated_time() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
@@ -322,5 +419,22 @@ mod tests {
         assert!(listener.accept().is_ok(), "the call arrived");
         assert!(listener.accept().is_err(), "and was not sent again");
         assert_eq!(WAIT.as_secs(), 150, "what docs/remote/clients.md says");
+        assert_eq!(wait(), WAIT, "a command waits that long");
+        // canon does not depend on the server's crate, so its limits are read from its source
+        let limit = |file: &str, name: &str| {
+            let sources =
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../canon-server/src");
+            let source = std::fs::read_to_string(sources.join(file)).expect("the server's source");
+            let (_, value) = source
+                .split_once(&format!("const {name}: Duration = Duration::from_secs("))
+                .expect(name);
+            let (seconds, _) = value.split_once(')').expect(name);
+            Duration::from_secs(seconds.parse().expect(name))
+        };
+        let (run, turn) = (limit("run.rs", "RUN_TIMEOUT"), limit("line.rs", "PATIENCE"));
+        assert!(
+            WAIT > run + turn,
+            "{run:?} for a run and {turn:?} for its turn"
+        );
     }
 }

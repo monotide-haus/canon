@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -74,12 +76,7 @@ fn ledger(repo: &Path) -> GitTier {
 }
 
 fn files_of(dir: PathBuf) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
-    paths.sort();
-    paths
+    records::files_below(&dir)
 }
 
 fn ledger_findings(repo: &Path) -> Vec<PathBuf> {

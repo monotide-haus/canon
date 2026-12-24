@@ -16,6 +16,8 @@ use tempfile::TempDir;
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 const CHANGE: &str = "c-demo";
 
@@ -541,12 +543,7 @@ fn finding_closer_10_a_finding_closed_by_0_37_lists_without_an_error_as_written(
     );
     envelope.at = Utc::now() + chrono::Duration::seconds(5);
     // A close is the committed record again with the disposition moved: the identity (reviewer, summary, code tree, ...) carries over.
-    let committed = std::fs::read_dir(dir.path().join(".canon/ledger/kind=finding"))
-        .unwrap()
-        .flatten()
-        .next()
-        .expect("the open finding")
-        .path();
+    let committed = records::record_files(&dir.path().join(".canon/ledger/kind=finding")).remove(0);
     let mut open =
         Finding::from_body(&serde_json::from_slice(&std::fs::read(committed).unwrap()).unwrap())
             .unwrap();

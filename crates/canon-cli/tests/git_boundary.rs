@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -152,13 +154,7 @@ fn evidence_add_args<'a>(reference: &'a str, extra: &[&'a str]) -> Vec<&'a str> 
 }
 
 fn evidence_records(repo: &Path) -> Vec<Value> {
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(repo.join(".canon/ledger/kind=evidence"))
-        .map_or_default(|d| d.filter_map(Result::ok).map(|e| e.path()).collect());
-    paths.sort();
-    paths
-        .iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(".canon/ledger/kind=evidence"))
 }
 
 fn record_of<'a>(records: &'a [Value], reference: &str) -> &'a Value {

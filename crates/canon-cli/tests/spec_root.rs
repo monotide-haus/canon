@@ -523,7 +523,9 @@ fn project_id_is_optional_with_one_spec_root_and_required_with_several() {
         assert_ne!(written(r), before, "{name} wrote a record");
         let new: Vec<PathBuf> = written(r)
             .into_iter()
-            .filter(|p| !before.contains(p) && p.extension().is_some_and(|e| e == "json"))
+            .filter(|p| {
+                !before.contains(p) && p.extension().is_some_and(|e| e == "json" || e == "jsonl")
+            })
             .collect();
         assert!(!new.is_empty(), "{name} wrote a json record");
         for path in new {

@@ -938,7 +938,7 @@ fn gate_code_scopes_16_a_brief_approval_leaves_the_policy_approval_stale_when_th
     );
     assert_eq!(chore_entry(&status_json(r)).get("scopeExempt"), None);
 
-    // The human approves the policy; a brief approval over unchanged scopes (a comment edit) records the policy approval as before.
+    // The human approves the policy; after a comment edit, unchanged scopes and all, a brief approval leaves that approval.
     approve_policy(r);
     commit_all(r, "the human approves the widened policy");
     write(
@@ -946,6 +946,7 @@ fn gate_code_scopes_16_a_brief_approval_leaves_the_policy_approval_stale_when_th
         ".canon/policy.yaml",
         &format!("{}# a comment\n", read(r, ".canon/policy.yaml")),
     );
+    let approval = read(r, ".canon/policy.approval.json");
     std::thread::sleep(Duration::from_millis(1100));
     let json: Value = serde_json::from_str(&ok(
         r,
@@ -961,7 +962,8 @@ fn gate_code_scopes_16_a_brief_approval_leaves_the_policy_approval_stale_when_th
         ],
     ))
     .unwrap();
-    assert_eq!(json["data"]["policyApproved"], true, "{json}");
+    assert_eq!(json["data"]["policyApproved"], false, "{json}");
+    assert_eq!(read(r, ".canon/policy.approval.json"), approval);
 
     // A first approval, with no earlier one, is as before; the approved bytes that git does not hold (an approval never committed) cannot be compared, so the scopes count as changed.
     let dir = repo_with(SCOPES, false);

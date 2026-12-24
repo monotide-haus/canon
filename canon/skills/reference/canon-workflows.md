@@ -137,9 +137,11 @@ Each name below is the refusal's `error.reason`; its `error.code` is the registr
 schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLOW_CHECK_FAILED` is a verdict (exit 1).
 
 - An unknown version or step: `WORKFLOW_UNKNOWN`, `WORKFLOW_STEP_UNKNOWN`.
-- A step whose `requires` holds a pending step: `WORKFLOW_STEP_OUT_OF_ORDER`. Done, skipped and not-selected steps
-  satisfy `requires`. A `done` of an earlier step (a revise loop) reopens the steps after it.
-- A skip of a selected step that is not `skippable`: `WORKFLOW_STEP_NOT_SKIPPABLE`; an empty rationale: `INPUT_INVALID`.
+- A step whose `requires` holds a pending step: `WORKFLOW_STEP_OUT_OF_ORDER`. Done, skipped, not-selected and
+  not-needed steps satisfy `requires`. A `done` of an earlier step (a revise loop) reopens the steps after it.
+- A skip of a selected, needed step that is not `skippable`: `WORKFLOW_STEP_NOT_SKIPPABLE`; for a step with
+  `notNeededWhen` the message says why it is needed, with the event whose receipt says so. An empty rationale:
+  `INPUT_INVALID`.
 - Evidence that is missing or does not fit the step's kind (`path`, `command`, `review`, `record`, or a kind from
   `workflows.patterns`): `WORKFLOW_EVIDENCE_PATTERN`.
 - Under `workflows.required: true`, a record without a tag: `WORKFLOW_REQUIRED`; with a scale file, a change's first
@@ -161,10 +163,14 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 - A `done`, `skip` or `verify`, or a tag of evidence, a review or a finding, for a version the change retired:
   `WORKFLOW_RETIRED`, a reason of `WORKFLOW_RETIRE_CONFLICT`.
 
-`canon gate check` fails when a record names a version missing from the lock or from the tree, when two events of one
-change carry the same sequence number (two checkouts), and when a change it judges has a step of a followed workflow
-that is not done, skipped or not selected. When no event of that workflow touches the step and a followed workflow
-inherits it unchanged, the message ends with `; or record it under <id>@<version>` (the nearest such workflow).
+`canon gate check` fails when a record names a version missing from the lock or from the tree, and when a change it
+judges has a step of a followed workflow that is not done, skipped, not selected or not needed. When no event of that workflow
+touches the step and a followed workflow inherits it unchanged, the message ends with
+`; or record it under <id>@<version>` (the nearest such workflow).
+
+Its rules on a step's events (evidence, independence, sessions, `roles` and `separate`) read only the events that count
+now: an event that was reopened or replaced since is not judged. A rule about one record, such as a waiver or a
+retirement, applies to every such record.
 
 It also fails, like the move to `shipped`, when an event that settles a step now breaks a rule of `roles` or `separate`;
 a dropped or deferred change is not judged by them. The message names the events and the command that replaces one:
@@ -206,7 +212,44 @@ change.
   (`WORKFLOW_SUBJECT_SHIPPED`).
 - A waiver releases no recorded step: a workflow the change has records of stays asked in full
   (`WORKFLOW_WAIVER_KEEPS_STEPS`).
+- `waive --one-pr` waives for one pull request. A check of a pull request counts it only when the pull request adds it,
+  and it then answers the whole pull request like any waiver; an older one answers nothing that the pull request's
+  files raise, and the report names it. It still stands for the files the change's brief lists, and without `--diff` and
+  at the move to `shipped` it counts like any waiver. A waiver without the option still covers its change for good
+  (`WORKFLOW_WAIVER_LASTING_APPLIES` warns when both are there). The record names the trigger in `waived_once`, so a
+  canon older than 0.63.1 counts no waiver and asks again, after the merge too.
 - `--change <slug>` judges that change alone, and the move to `shipped` asks for everything.
+
+## Steps that are not needed
+
+A step may say when it is not needed. Such a step is settled with nothing to record: `workflows status` shows it as
+`not needed` (`not-needed` in JSON), with the `done` that decided it (`decidedBy`). It is never counted as done.
+
+```yaml
+steps:
+  - id: intake
+    next: [screen-review, no-screen-change]
+  - id: screen-review
+    notNeededWhen: { step: no-screen-change }           # another path: once that step is done
+    next: [build]
+  - id: ui-check
+    notNeededWhen: { step: review, key: ui.verdict, equals: none }   # once every receipt of `review` says so
+```
+
+- `{ step }` alone: the named step replaces this one once it is done and verified, unless a step that names it was
+  ever recorded `done`. Once one of them was, the named step is not needed itself. So the two paths never both close:
+  a late replacement closes nothing, a late step brings the whole path back (`WORKFLOW_BOTH_PATHS` says either), and
+  records merged from two clones that hold both ask for the whole path.
+- `{ step, key, equals }`: the step is not needed while the named step is done and every artifact of its `done` and of
+  the verifications that count holds the string `equals` under `key`. It is needed while the named step is open,
+  reopened or unverified, when one artifact holds another value or no `key`, and when one changed since it was recorded.
+- `skippable` then speaks only for a skip by hand while the step is needed. A skip of a step that is not skippable,
+  recorded while it was not needed, settles nothing once it is needed again.
+- `canon workflows check` requires: the named step exists, has no `notNeededWhen` of its own and does not wait for this
+  step along `requires`; with `key`, it comes first along `requires` and one of its artifacts lists `key` in
+  `requiredKeys`. It warns (`WORKFLOW_CONDITION_UNCHECKED`) when the step left out has a `verify` or a `role`.
+- Published versions never change, so a condition needs a new version file. A canon older than 0.63.1 refuses a
+  definition that has the field: upgrade every checkout and CI first.
 
 ## Retiring a version (0.62)
 
@@ -247,16 +290,28 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
 - Progress is computed from a change's `workflow_event` records in `seq` order. A `done` or `skip` of a step that was
   settled before reopens every step reachable from it along `next` that was settled after the step's previous
   settlement; a `fail` verification reopens the step and the steps settled after its `done` the same way.
+- `seq` is one past the highest the writer saw, so writers in two clones may take the same one, and every clone reads the
+  events in one order. Inside one `seq`: verifications and first settlements come before what settles a step anew, and a
+  `skip` before a `done`; then the time written and the event id. What was recorded beside a new round of an earlier step
+  is therefore reopened by it. Of two scale judgements of one `seq` the heavier level counts.
+- A `verify` names the `done` its writer read and counts only while that `done` is the step's current one. One written
+  before 0.63.1 names none and counts for the current `done`.
+- Where one record replaces the other (one step settled twice with one `seq`, two judgements), `canon workflows status`
+  lists both writers, which record counts and the call that records the other instead (`data.concurrent`). It lists a
+  verification that read another `done` while the step waits, and two dependent steps both settled anew with one `seq`.
+  `canon gate check` says the same in an advisory (`concurrent_events`). Neither fails.
 - A workflow that extends another covers the parent's steps it inherits unchanged (the step was last defined by the
   parent or one of its ancestors). When the parent's own events hold no `done`, `skip` or `verify` of a step, the step
   counts for the parent once a workflow with events on the change, whose `extends` chain holds that exact parent
-  version, settled it on its own events: done with its verifications passed, or skipped when the parent lets the step
-  be skipped. Each workflow's events are still read on their own, and once the parent's own events touch a step they
+  version, settled it on its own events: done with its verifications passed, skipped when the parent lets the step
+  be skipped, or not needed while the parent's own events have not taken the path that leaves it out. Each workflow's events are still read on their own, and once the parent's own events touch a step they
   decide it. A step the child overrides or removes, or that a `handsTo` names, is recorded under the parent; `canon
   workflows verify` verifies the named workflow's own `done`.
 - A step with `verify` is done only once a passing `verify` follows its latest `done`. `independent: true` (the
   default when `verify` is set) refuses a verification from the session or actor of that `done`; `independent: false`
-  lets the doer verify.
+  lets the doer verify. canon compares the actor and session the caller gives and authenticates neither. Where a harness
+  sets its session variable, a different `--session` is refused. This stops a mistake, not intent: the same process can
+  set or unset the variable.
 - The events that hold a role are the `done` that settles a step now (awaiting verification included) and that `done`'s
   current passes: the latest, or each role's latest under `verify.mode: all`. An event that was replaced or reopened
   holds none, and what a write replaces or reopens is left out when that write is judged. A write that breaks no rule
@@ -266,8 +321,9 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
   step with two or more `next` splits into branches; a branch holds every step reached from one `next` without passing
   the splitting step or an earlier step (one every path from the first step to it passes). A branch that holds a
   terminal step is judged; one that cannot end is a loop. Two judged branches that share no step and each hold a step
-  that is not `skippable` fail `canon workflows check` and `canon workflows lock`: make a branch skippable, or join the
-  branches. Branches that join later are a parallel split and pass. A version locked as it stands is not refused: it is
+  that is neither `skippable` nor has a `notNeededWhen` fail `canon workflows check` and `canon workflows lock`: make a
+  branch skippable, close one with `notNeededWhen`, or join the branches. Branches that join later are a parallel
+  split and pass. A version locked as it stands is not refused: it is
   used as before and `check` warns (`WORKFLOW_BRANCHES_REQUIRED`), so publish a new version file.
 - A scale judgement is the judge's answers: canon checks that they are complete and that the level is at least the one
   they force, not that they are true. A level's `steps` selects by step id in every workflow the change follows (an
@@ -316,6 +372,14 @@ The document:
 | `step` | string | yes | The receiving step. |
 | `workflow` | string | yes | The receiving workflow version, `<id>@<version>`. |
 
+`NotNeededWhen`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `equals` | string or null | no | The value, as a string, that every receipt holds under `key`. |
+| `key` | string or null | no | A dot-separated or JSON Pointer key the named step's `requiredKeys` holds. Given with `equals`. |
+| `step` | string | yes | Another step of the workflow, one without a `notNeededWhen` of its own. |
+
 `RoleGroup`: list of `RoleName` — Two or more workflow roles kept apart in a change.
 
 `RoleName`: string — One workflow role name in a list.
@@ -334,6 +398,7 @@ The document:
 | `id` | string | yes | Kebab-case, unique in the workflow. |
 | `inputs` | list of string or null | no | What the step reads. |
 | `next` | list of string or null | no | The steps that follow; empty only on a terminal step. A step may point back to an earlier step (a revise loop), never to itself. Required on a step. |
+| `notNeededWhen` | `NotNeededWhen` or null | no | When the step is not needed: once another step was done in its place, or by what an earlier step's receipts say. |
 | `outputs` | list of string or null | no | What the step produces; `handsTo` names one of them. |
 | `override` | boolean or null | no | In a workflow with `extends`: replace the fields this entry names on the parent's step of this id. |
 | `remove` | boolean or null | no | In a workflow with `extends`: drop the parent's step of this id (only a skippable one) with its edges. |

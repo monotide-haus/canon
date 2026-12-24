@@ -451,7 +451,7 @@ impl SqliteTier {
         for record in records {
             let kind = record.kind();
             let mut raw = record.to_raw();
-            crate::envelope_check::seal_record(kind, &mut raw.0)?;
+            canon_model::envelope_check::seal_record(kind, &mut raw.0)?;
             let name = resolve_name(kind, &raw.0)?;
             digests.push(name.digest);
             kinds.push(kind);
@@ -765,7 +765,7 @@ impl Tier for SqliteTier {
         let mut records = Vec::with_capacity(raw_rows.len());
         let mut violations = Vec::new();
         for raw in raw_rows {
-            match crate::envelope_check::validate_record(query.kind, &raw) {
+            match canon_model::envelope_check::validate_record(query.kind, &raw) {
                 Ok(()) => records.push(raw),
                 Err(v) => violations.push(v),
             }

@@ -439,18 +439,40 @@ CREATE OR REPLACE MACRO canon_body_digest(record_text) AS
 -- the marts that fold to the current record are unaffected: `version_rank`
 -- picks the same winner with or without the superseded rows. Unset or
 -- empty reads no archive.
+--
+-- Evidence is one file for each command, one record a line in canonical form
+-- (`canon_store::evidence_files`), so a line's digest is the hash of its text.
+-- A record that stands in two files is one record: the first is kept.
 CREATE OR REPLACE VIEW stg_git_records AS
-WITH raw AS (
+WITH evidence_lines AS (
+    SELECT filename, unnest(string_split(content, chr(10))) AS line
+    FROM (
+        SELECT filename, content
+        FROM read_text(getenv('CANON_GIT_ROOT') || '/kind=evidence/*/*.jsonl')
+        UNION ALL
+        SELECT filename, content
+        FROM read_text(coalesce(nullif(getenv('CANON_ARCHIVE_ROOT'), ''), getenv('CANON_GIT_ROOT') || '/_no_archive') || '/kind=evidence/*/*.jsonl')
+    )
+),
+raw AS (
     SELECT
-        filename                AS record_path,
-        content                 AS record_text,
-        CAST(content AS JSON)   AS j
+        min(filename)               AS record_path,
+        substr(sha256(line), 1, 8)  AS digest,
+        CAST(line AS JSON)          AS j
+    FROM evidence_lines
+    WHERE line <> ''
+    GROUP BY line
+    UNION ALL
+    SELECT
+        filename                    AS record_path,
+        canon_body_digest(content)  AS digest,
+        CAST(content AS JSON)       AS j
     FROM read_text(getenv('CANON_GIT_ROOT') || '/kind=*/**/*.json')
     UNION ALL
     SELECT
-        filename                AS record_path,
-        content                 AS record_text,
-        CAST(content AS JSON)   AS j
+        filename                    AS record_path,
+        canon_body_digest(content)  AS digest,
+        CAST(content AS JSON)       AS j
     FROM read_text(coalesce(nullif(getenv('CANON_ARCHIVE_ROOT'), ''), getenv('CANON_GIT_ROOT') || '/_no_archive') || '/kind=*/**/*.json')
 )
 SELECT
@@ -459,7 +481,7 @@ SELECT
     j ->> '$.kind'                                            AS kind,
     try_cast(j ->> '$.at' AS TIMESTAMP)                       AS "at",
     j ->> '$.scenario_id'                                     AS scenario_id,
-    canon_body_digest(record_text)                            AS digest,
+    digest,
     j                                                         AS body
 FROM raw;
 

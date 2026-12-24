@@ -514,7 +514,12 @@ fn an_archive_file_that_cannot_be_read_exits_1_and_writes_no_index() {
         archive.is_dir(),
         "the older evidence version is in the archive"
     );
-    std::os::unix::fs::symlink(r.join(".canon/specs"), archive.join("linked.json")).unwrap();
+    std::fs::create_dir_all(archive.join("month=2026-10")).unwrap();
+    std::os::unix::fs::symlink(
+        r.join(".canon/specs"),
+        archive.join("month=2026-10").join("linked.jsonl"),
+    )
+    .unwrap();
     for args in [
         &["search", "token", "--json"][..],
         &["trace", "abcdef1", "--json"][..],

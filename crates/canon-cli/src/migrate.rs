@@ -34,6 +34,7 @@
 //!   `migrate` first in `meta.next` until then.
 //! - **Gitignore.** The canon `.gitignore` lines the repo lacks are added
 //!   ([`crate::init::scaffold_gitignore`]), and with `attachments: lfs` the LFS filter line of `.canon/artifacts/.gitattributes`.
+//! - **Evidence files.** The line of `.canon/.gitattributes` that keeps git from writing other line ends into them.
 //! - **Index.** The scenario index is rebuilt last with a full
 //!   `canon inventory sync`, which rewrites any generation a reader would
 //!   not (a pre-0.15 one without `scenario_digest`).
@@ -130,6 +131,8 @@ struct Plan {
     gitignore: Vec<&'static str>,
     /// `attachments: lfs` and `.canon/artifacts/.gitattributes` lacks the filter line.
     lfs_attributes: bool,
+    /// `.canon/.gitattributes` lacks the line for the evidence files.
+    record_attributes: bool,
     /// Paths it moves, checked for uncommitted changes.
     moved_paths: Vec<PathBuf>,
     /// The hooks, scripts, skill stubs and `AGENTS.md` block of an earlier canon it rewrites (0.28 D9, 0.49 F6).
@@ -143,6 +146,7 @@ impl Plan {
             || self.providers.is_some()
             || !self.gitignore.is_empty()
             || self.lfs_attributes
+            || self.record_attributes
             || !self.legacy.is_empty()
     }
 }
@@ -224,6 +228,9 @@ fn effects(
             Effect::path("write", ".canon/artifacts/.gitattributes")
                 .detail("the git LFS filter line for the evidence blobs"),
         );
+    }
+    if plan.record_attributes {
+        out.push(crate::migrate_layout::attributes_effect());
     }
     out.extend(plan.legacy.effects());
     out.extend(ledger);
@@ -341,6 +348,9 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     {
         return code;
     }
+    if crate::served::served() {
+        return crate::migrate_058b::run_served(&repo, mode, json);
+    }
     let git = in_git_work_tree(&repo);
     // 0.51 F9: the progress database's move is planned first.
     let progress = match migrate_progress::plan(&repo) {
@@ -454,6 +464,12 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         || plan.lfs_attributes
         || !plan.legacy.is_empty()
         || config != text;
+    // 0.63.1: the files of evidence, reviews and findings, as soon as every record has the format of 0.58. No other command runs
+    // before that, so it comes before any other step that is left.
+    if let Some(code) = crate::migrate_058b::maybe_run_layout(&repo, mode, has_pre_058b_work, json)
+    {
+        return code;
+    }
     if !has_pre_058b_work {
         if let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json) {
             return code;
@@ -812,6 +828,24 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             }
         }
     }
+    if plan.record_attributes {
+        match canon_store::evidence_files::ensure_attributes(&repo) {
+            Ok(true) => log.line(format!(
+                "canon migrate: added to {}: {}",
+                paths::RECORD_ATTRIBUTES_FILE,
+                paths::RECORD_ATTRIBUTES_LINE
+            )),
+            Ok(false) => {}
+            Err(e) => {
+                return stopped(
+                    "STOPPED",
+                    format!("failed to write {}: {e}", paths::RECORD_ATTRIBUTES_FILE),
+                    "check that .canon is writable, then run `canon migrate` again",
+                )
+                .emit("canon migrate", json)
+            }
+        }
+    }
     if git {
         let tracked = tracked_index_files(&repo);
         if tracked > 0 {
@@ -847,11 +881,12 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     )
 }
 
-/// Whether a second `canon migrate` follows this one for the ledger (0.60.1 #314): `.canon/format` does not read the
-/// current format. Read before the plan, from the marker and not from the ledger, because the earlier steps move and
-/// rename the files a ledger scan would read; the second run is the one that says whether the ledger needs anything.
+/// Whether a second `canon migrate` follows this one for the ledger (0.60.1 #314): `.canon/format` does not say that the
+/// records have the format of 0.58. Judged by the marker alone, because the earlier steps move and rename the files a scan would
+/// read. Files laid out as before 0.63.1 are never left here: with records of 0.58 they are moved first.
 fn second_run_follows(repo: &Path) -> bool {
-    crate::migrate_058b::read_format_marker(repo).as_deref() != Some(paths::FORMAT_VERSION)
+    let marker = crate::migrate_058b::read_format_marker(repo);
+    !crate::migrate_layout::records_are_current(marker.as_deref())
 }
 
 /// The step line of a run after which a second `canon migrate` follows.
@@ -864,13 +899,18 @@ fn second_run_line() -> String {
 
 /// Why `canon migrate` is next after a committed run that did the earlier-format steps.
 const SECOND_RUN_WHY: &str =
-    "the earlier-format steps are done; a second `canon migrate` previews the ledger stage to format 0.58";
+    "the earlier-format steps are done; a second `canon migrate` previews the ledger stage";
 
 /// `meta.next` after a committed run that did the earlier-format steps: `canon migrate` again.
 fn second_run_next() -> crate::next::After {
+    run_again(SECOND_RUN_WHY)
+}
+
+/// `meta.next` after a committed run that another one follows, and why.
+pub(crate) fn run_again(why: &str) -> crate::next::After {
     crate::next::After::fixed(vec![crate::status::NextStep {
         command: "canon migrate".to_string(),
-        why: SECOND_RUN_WHY.to_string(),
+        why: why.to_string(),
         actor: crate::status::StepActor::Agent,
         role: Some(crate::role::Role::Orchestrator),
     }])
@@ -908,6 +948,12 @@ fn plan(repo: &Path, text: &str) -> Result<Plan, CliError> {
     plan.lfs_attributes = canon_store::storage::StorageConfig::from_yaml(text)
         .is_ok_and(|storage| storage.attachments == canon_store::storage::Attachments::Lfs)
         && !canon_gate::artifact_store::has_lfs_attributes(repo).unwrap_or(false);
+    plan.record_attributes = crate::init::lacks_record_attributes(repo).map_err(|e| {
+        refuse(format!(
+            "cannot read `{}`: {e}",
+            paths::RECORD_ATTRIBUTES_FILE
+        ))
+    })?;
     Ok(plan)
 }
 
@@ -1464,6 +1510,11 @@ fn print_plan(
     }
     if !plan.gitignore.is_empty() {
         log.line(format!("  .gitignore: add {}", plan.gitignore.join(", ")));
+    }
+    if plan.record_attributes {
+        log.line(safety::effect_line(
+            &crate::migrate_layout::attributes_effect(),
+        ));
     }
     for effect in plan.legacy.effects() {
         log.line(safety::effect_line(&effect));

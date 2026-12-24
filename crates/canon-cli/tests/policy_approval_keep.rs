@@ -1,5 +1,6 @@
-//! `canon briefs approve` keeps a policy approval of the current policy digest and co-approves a policy that has none or one of another
-//! digest (0.61 `canon-0-61-policy-approval-keep`, #324), against the built `canon` binary: scenarios `format.approvals.03-06`. The tests
+//! `canon briefs approve` keeps a policy approval of the current policy digest, co-approves a policy that was never approved
+//! (0.61 `canon-0-61-policy-approval-keep`, #324) and leaves a changed one to `canon policy approve` (`canon-0-63-1-policy-alone`),
+//! against the built `canon` binary: scenarios `format.approvals.03-06`, `.09` and `.10`. The tests
 //! read machine values (codes, fields, exit values, bytes, record counts) and the policy clause of the approval line.
 //!
 //! Tests are named by scenario id (`format_approvals_03_…` proves `format.approvals.03`). The dashboard half of `format.approvals.04`
@@ -19,7 +20,7 @@ use tempfile::TempDir;
 
 type Files = Vec<(String, Vec<u8>)>;
 
-/// The policy approval file, the record a brief approval must keep or co-approve.
+/// The policy approval file, the record a brief approval must keep, or write when the policy was never approved.
 const APPROVAL: &str = ".canon/policy.approval.json";
 
 fn git_seed(repo: &Path) {
@@ -590,16 +591,24 @@ fn format_approvals_04_an_approval_file_this_user_may_not_read_is_policy_approva
     );
 }
 
-/// format.approvals.05 (F2): with no approval file a direct approval writes it with the brief's approver and prints the policy clause;
-/// after the policy changes, a relayed approval rewrites it for the new digest with the relay fields, and after another change the
-/// same relayed approval repeated still co-approves the policy (it is not `unchanged`) without a second change_state record.
+/// Appends a line to the policy, so that its approval covers other bytes than the policy's.
+fn change_policy(r: &Path) {
+    let policy = r.join(".canon/policy.yaml");
+    let mut changed = std::fs::read_to_string(&policy).unwrap();
+    changed.push_str("# read again after the first approval\n");
+    std::fs::write(&policy, changed).unwrap();
+}
+
+/// What the approval line says of a policy that needs an approval of its own.
+const WAITS: &str = "; the policy needs its own approval: ";
+
+/// format.approvals.05 (F2): with no approval file a direct approval of the first brief writes it with the brief's approver and prints
+/// the policy clause.
 #[test]
-fn format_approvals_05_a_policy_with_no_approval_or_one_of_another_digest_is_approved_with_the_brief(
-) {
+fn format_approvals_05_a_policy_never_approved_is_approved_with_the_first_brief() {
     let dir = repo(false);
     let r = dir.path();
     create_change(r, "b");
-    create_change(r, "c");
     assert!(!r.join(APPROVAL).exists());
 
     let out = direct(r, "b", "Ana", "go", false);
@@ -617,57 +626,108 @@ fn format_approvals_05_a_policy_with_no_approval_or_one_of_another_digest_is_app
         policy_digest(r).as_str(),
         "{written}"
     );
+}
 
-    let policy = r.join(".canon/policy.yaml");
-    let mut changed = std::fs::read_to_string(&policy).unwrap();
-    changed.push_str("# read again after the first approval\n");
-    std::fs::write(&policy, changed).unwrap();
-    assert_ne!(written["policy_digest"], policy_digest(r).as_str());
+/// format.approvals.09 (F1): after an approved policy changes, a direct approval, a relayed one and one of two briefs at once each
+/// approve the brief, leave the policy approval byte for byte and say that the policy needs its own, naming the command in the form the
+/// caller can run; in JSON `policyApproved` is false and the answer warns `POLICY_CHANGED_SINCE_APPROVAL`.
+#[test]
+fn format_approvals_09_a_changed_policy_is_approved_along_with_no_brief() {
+    let dir = repo(false);
+    let r = dir.path();
+    for change in ["a", "b", "c", "d", "e"] {
+        create_change(r, change);
+    }
+    assert!(direct(r, "a", "journey", "yes", false).status.success());
+    change_policy(r);
+    let kept = std::fs::read(r.join(APPROVAL)).unwrap();
 
-    let out = relayed(r, "c", "journey", "yes");
+    let out = direct(r, "b", "Ana", "go", false);
     assert!(out.status.success(), "{}", text(&out));
+    let line = approve_line(&out);
     assert!(
-        approve_line(&out).ends_with("; policy approval recorded too"),
-        "{}",
-        text(&out)
+        line.contains(WAITS) && line.contains("canon policy approve --approver <human> --note"),
+        "{line}"
     );
-    let rewritten = approval(r);
-    assert_eq!(
-        rewritten["policy_digest"],
-        policy_digest(r).as_str(),
-        "{rewritten}"
-    );
-    assert_eq!(rewritten["approved_by"], "journey", "{rewritten}");
-    assert_eq!(rewritten["on_behalf_of"], "journey", "{rewritten}");
-    assert_eq!(rewritten["relay"]["tool"], "chat", "{rewritten}");
-    assert_eq!(rewritten["relay"]["actor"], "plan-1", "{rewritten}");
-    assert_eq!(
-        rewritten["quoted_from"]["source"], "guillotine:1",
-        "{rewritten}"
-    );
-    assert_eq!(rewritten["quoted_from"]["exact"], "yes", "{rewritten}");
+    assert!(!line.contains("--relayed-via"), "{line}");
 
-    let mut changed = std::fs::read_to_string(&policy).unwrap();
-    changed.push_str("# read once more\n");
-    std::fs::write(&policy, changed).unwrap();
-    assert_ne!(rewritten["policy_digest"], policy_digest(r).as_str());
-    let records_before = records(r, "change_state");
     let out = relayed(r, "c", "journey", "yes");
     assert!(out.status.success(), "{}", text(&out));
     let line = approve_line(&out);
-    assert!(!line.contains("unchanged"), "{line}");
-    assert!(line.ends_with("; policy approval recorded too"), "{line}");
-    let repeated = approval(r);
-    assert_eq!(
-        repeated["policy_digest"],
-        policy_digest(r).as_str(),
-        "a repeat on a changed policy co-approves it: {repeated}"
+    assert!(
+        line.contains(WAITS) && line.contains("--relayed-via <tool> --relay-ref <source>"),
+        "{line}"
     );
-    assert_eq!(repeated["approved_by"], "journey", "{repeated}");
+
+    let out = run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "d",
+            "e",
+            "--approver",
+            "Ana",
+            "--note",
+            "go",
+            "--json",
+        ],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    let answer = json(&out);
+    assert_eq!(answer["data"]["policyApproved"], false, "{answer}");
     assert_eq!(
-        records(r, "change_state"),
-        records_before,
-        "the repeat appends no change_state record"
+        answer["meta"]["warnings"][0]["code"], "POLICY_CHANGED_SINCE_APPROVAL",
+        "{answer}"
+    );
+    assert_eq!(std::fs::read(r.join(APPROVAL)).unwrap(), kept);
+}
+
+/// format.approvals.10 (F1, failure path): the same approval repeated is `unchanged` and still leaves a changed policy, the gate fails
+/// over it, and `canon policy approve` is what ends that.
+#[test]
+fn format_approvals_10_a_repeat_leaves_a_changed_policy_to_canon_policy_approve() {
+    let dir = repo(false);
+    let r = dir.path();
+    create_change(r, "a");
+    create_change(r, "b");
+    assert!(direct(r, "a", "journey", "yes", false).status.success());
+    change_policy(r);
+    let kept = std::fs::read(r.join(APPROVAL)).unwrap();
+    assert!(direct(r, "b", "Ana", "go", false).status.success());
+
+    let again = direct(r, "b", "Ana", "go", false);
+    assert!(again.status.success(), "{}", text(&again));
+    let line = approve_line(&again);
+    assert!(
+        line.contains("already approved, unchanged") && line.contains(WAITS),
+        "{line}"
+    );
+    assert_eq!(std::fs::read(r.join(APPROVAL)).unwrap(), kept);
+
+    let gate = run(r, &["gate", "check", "--json"]);
+    assert!(!gate.status.success(), "{}", text(&gate));
+    assert!(
+        text(&gate).contains("policy changed since approval"),
+        "{}",
+        text(&gate)
+    );
+    ok(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "journey",
+            "--note",
+            "read",
+        ],
+    );
+    let gate = run(r, &["gate", "check", "--json"]);
+    assert!(
+        !text(&gate).contains("policy changed since approval"),
+        "{}",
+        text(&gate)
     );
 }
 
@@ -917,6 +977,8 @@ fn a_policy_that_is_no_document_is_approved_with_a_warning() {
     assert_eq!(approval(r)["policy_digest"], policy_digest(r).as_str());
 
     create_change(r, "a");
+    // a brief's approval approves a policy only while the policy was never approved
+    std::fs::remove_file(r.join(APPROVAL)).unwrap();
     std::fs::write(r.join(".canon/policy.yaml"), "advisory: [\n").unwrap();
     let out = direct(r, "a", "journey", "Go.", true);
     assert!(out.status.success(), "{}", text(&out));

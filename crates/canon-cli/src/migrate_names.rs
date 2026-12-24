@@ -448,7 +448,7 @@ fn plan_files(repo: &Path, ledger: &Path, plan: &mut Plan) -> Result<(), String>
             for file in files {
                 let relative = file.strip_prefix(&root).unwrap_or(&file).to_path_buf();
                 if file.extension().is_none_or(|e| e != "json")
-                    || !canon_store::partition::is_old_layout_path(&relative)
+                    || !canon_store::partition::is_029_path(&relative)
                 {
                     continue;
                 }

@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -160,10 +162,7 @@ fn evidence_files(repo: &Path) -> Vec<PathBuf> {
 
 /// The committed evidence records of `scenario`, oldest first.
 fn records(repo: &Path, scenario: &str) -> Vec<Value> {
-    let mut all: Vec<Value> = files_under(&repo.join(".canon/ledger/kind=evidence"), ".json")
-        .into_iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect();
+    let mut all = records::records_below(&repo.join(".canon/ledger/kind=evidence"));
     all.retain(|r| r["scenario_id"] == scenario);
     all.sort_by(|a, b| a["at"].as_str().cmp(&b["at"].as_str()));
     all
@@ -676,9 +675,8 @@ fn gate_proof_11_an_environment_outside_live_and_either_flag_on_audit_are_refuse
     assert_eq!(evidence_files(repo), before, "nothing is written");
     let recorded = audit(&[]);
     assert_eq!(recorded.status.code(), Some(0), "{}", text(&recorded));
-    let audits: Vec<Value> = files_under(&repo.join(".canon/ledger/kind=evidence"), ".json")
+    let audits: Vec<Value> = records::records_below(&repo.join(".canon/ledger/kind=evidence"))
         .into_iter()
-        .map(|p| serde_json::from_str::<Value>(&std::fs::read_to_string(p).unwrap()).unwrap())
         .filter(|r| r.get("audit").is_some())
         .collect();
     assert_eq!(audits.len(), 1);

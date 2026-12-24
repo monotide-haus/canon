@@ -200,6 +200,11 @@ fn files_under(dir: &Path) -> Vec<(std::path::PathBuf, Option<Vec<u8>>)> {
 #[test]
 fn report_check_over_empty_sources_reports_no_drift_creates_nothing_and_leaves_no_scratch() {
     if !duckdb_available() {
+        // Every CI job installs the pinned CLI (setup-duckdb, mise.toml), so there a missing one is a failure.
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "`duckdb` CLI not found on PATH in CI"
+        );
         eprintln!("skipping: `duckdb` CLI not found on PATH");
         return;
     }

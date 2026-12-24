@@ -11,7 +11,8 @@ per S, N tagged scenarios per feature, E evidence records and R review
 records per scenario, all committed.
 
 Records are written straight into `.canon/ledger` with the file names the git
-tier derives (`<components joined by _>_<digest8>.json`, canon-model layout.rs), so
+tier derives (`<components joined by _>_<digest8>.json`, canon-model layout.rs;
+one `<time>_<digest8>.jsonl` for each command that records evidence), so
 generating thousands of records takes seconds and the output is
 byte-deterministic: fixed timestamps, fixed commit dates, no randomness. The
 derived scenario index (gitignored, normally rebuilt by `canon inventory
@@ -121,13 +122,23 @@ def seal_record(record):
     return sealed
 
 
-def write_record(root, kind, components, record, archive=False):
-    """One file named by the 0.30 rule: `kind=<kind>/<components joined by _>_<digest8>.json`."""
+def write_record(root, kind, components, record, archive=False, folder=""):
+    """One file named by the 0.30 rule: `kind=<kind>/<components joined by _>_<digest8>.json`; a review lies in a `folder` below its kind."""
     record = seal_record(record)
     name = "_".join([*(escape(c) for c in components), digest8(record)]) + ".json"
-    directory = root / ".canon" / ("archive" if archive else "ledger") / f"kind={kind}"
+    directory = root / ".canon" / ("archive" if archive else "ledger") / f"kind={kind}" / folder
     directory.mkdir(parents=True, exist_ok=True)
     (directory / name).write_text(json.dumps(record, sort_keys=True, indent=2), encoding="utf-8")
+
+
+def write_evidence(root, records, archive):
+    """The records of one command, oldest first, as the one file it writes (canon-model evidence_file.rs)."""
+    lines = [json.dumps(seal_record(r), sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n" for r in records]
+    data = "".join(lines).encode()
+    at = datetime.datetime.strptime(records[0]["at"], "%Y-%m-%dT%H:%M:%SZ")
+    directory = root / ".canon" / ("archive" if archive else "ledger") / "kind=evidence" / f"month={at:%Y-%m}"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{at:%Y%m%dt%H%M%S}000z_{sha256(data)[:8]}.jsonl").write_bytes(data)
 
 
 def git(root, *args, env=None):
@@ -315,7 +326,8 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
     (out / "canon.yaml").write_text(CANON_YAML)
     (out / ".gitignore").write_text(GITIGNORE)
     (out / ".canon").mkdir(exist_ok=True)
-    (out / ".canon" / "format").write_text("0.58\n")
+    (out / ".canon" / "format").write_text("0.63.1\n")
+    (out / ".canon" / ".gitattributes").write_text("*.jsonl -text\n")
     (out / ".canon" / "policy.yaml").write_text(POLICY_YAML)
     (out / "src").mkdir()
     (out / SURFACE_FILE).write_text("core v1\n")
@@ -435,9 +447,11 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
     # Evidence in rounds, so `at` and `run_seq` (one counter per feature surface, as
     # promotion assigns them) grow together. A write moves what it supersedes to
     # `.canon/archive` (0.23 "latest only"), so every round but the last lands there.
+    # One command records one round of one subject.
     run_seq = {}
     for round_n in range(1, evidence_n + 1):
         latest = round_n == evidence_n
+        commands = {}
         for index, s, sid, _, stale in covered:
             clock += 1
             run_seq[s] = run_seq.get(s, 0) + 1
@@ -446,11 +460,14 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
             # An older run alternates failing and passing; the latest always passes.
             verdict = "faithful" if latest or round_n % 2 == 0 else "divergent"
             record = evidence_body(clock, sid, run_seq[s], sha, tree, verdict, f"impl-{index % 7}")
-            write_record(out, "evidence", [PROJECT, "scenario", sid], record, archive=not latest)
+            commands.setdefault(s, []).append(record)
+        for records in commands.values():
+            write_evidence(out, records, archive=not latest)
     for _, s, sid, digest, _ in covered:
         for r in range(reviews_n):
             clock += 1
-            write_record(out, "review", [PROJECT, "scenario", sid], review_body(clock, sid, f"bench-rev-{r + 1}", second, second_tree, digest, "faithful"))
+            review = review_body(clock, sid, f"bench-rev-{r + 1}", second, second_tree, digest, "faithful")
+            write_record(out, "review", [PROJECT, "scenario", sid], review, folder=f"area={area_of(s)}")
 
     head = commit(out, "bench corpus: evidence and reviews", GIT_DATES[2])
     summary = {

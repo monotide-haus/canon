@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 #[path = "support/step.rs"]
 mod step;
 mod support;
@@ -1237,12 +1239,10 @@ fn repo_with_scenario() -> tempfile::TempDir {
 }
 
 fn files_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir).map_or_default(|entries| {
-        entries
-            .flatten()
-            .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .collect()
-    });
+    let mut names: Vec<String> = records::files_below(dir)
+        .iter()
+        .map(|file| file.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     names
 }

@@ -172,7 +172,7 @@ Feature: server host
     Given a commit somebody pushed to the records by hand
     When the server looks at the host
     Then it takes a commit that holds records, and the next write follows it
-    And it takes no commit without canon.yaml or with settings that name a place outside the repository
+    And it takes no commit without canon.yaml, with settings that name a place outside the repository, or with a link
     And it refuses writes until the host is put right
 
   # canon: {"schema":1,"at":"2026-12-24T02:30:47Z","actor":{"agent_id":"SrvClient","role":"planner"}}
@@ -240,3 +240,111 @@ Feature: server host
     Given agents who write while their push is on its way
     When the operator runs canon-server publish on the same data folder again and again
     Then every write that was answered as done is on the git host, once
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.23
+  Scenario: An attached file is on the git host before its record
+    Given a repository with `attachments: lfs` whose records live on a git host
+    When an agent attaches a video of up to 25 MiB and a picture to evidence
+    Then the host's file store has both files, byte for byte, and the commit of the record holds pointers
+    And the server serves the files themselves, after a restart too
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.24
+  Scenario: A file the git host does not take leaves no record and takes no other write along
+    Given a git host whose file store refuses a file, or does not answer
+    When an agent attaches a file while others write
+    Then the write is refused with UPSTREAM_UNAVAILABLE and nothing of it is on the host or the server
+    And the writes beside it are recorded
+    And the same command run again when the host takes files records it once
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.25
+  Scenario: A push that fails after its file arrived leaves no record, and the repeat is recorded once
+    Given a git host that takes the file and refuses the push
+    When an agent attaches a file to evidence, and runs the same command again
+    Then the first answer says that nothing was written and the second write is there once
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.26
+  Scenario: An empty volume gets the attached files back from the git host
+    Given records with attached files on a git host
+    When a server starts with an empty volume
+    Then it has every file, byte for byte, and the gate's answer is as before
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.27
+  Scenario: A file the git host has lost is named, and publish puts it right from either side
+    Given a git host whose file store lost a file that a record names
+    When a server starts with an empty volume
+    Then the records are served, the log names the file, and the gate says that the file is not there
+    And once a server that has the file runs canon-server publish, the host has it again
+    And canon-server publish on the server without it fetches it
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.28
+  Scenario: A git host that was put back keeps the files of the missing writes
+    Given a git host that comes back from an older state, its file store too
+    When the server takes the older records
+    Then the files of the writes that are missing are on the host beside the kept commits
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.29
+  Scenario: The credential of the git host reaches its file store alone and shows nowhere
+    Given a product whose own settings of git LFS name another address
+    When a file is attached
+    Then the file goes to the git host of the server's settings, and nobody else is asked
+    And the secret is in no file of the repository's folder, no error and no log
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.30
+  Scenario: A pointer without its file is not taken as an attachment
+    Given an agent whose checkout holds a git LFS pointer in place of the picture
+    When it attaches that file
+    Then the write is refused as not valid and nothing is recorded
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.host.31
+  Scenario: A file that only failed to arrive is not called lost
+    Given a git host that lost one attached file and does not send another one it has
+    When a server starts on an empty volume
+    Then it asks a second time and says that the host cannot be reached, and names no file as lost
+    And once the host sends the file only the lost one is named
+
+  # canon: {"schema":1,"at":"2026-12-24T17:05:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-records-host.F5
+  @server.host.32
+  Scenario: A fill that was cut off is done again from its start
+    Given a server that is killed while it fills an empty volume from the git host
+    When a server starts on that volume
+    Then the repository is not there until it is whole
+    And after the next look it has every record and every held commit

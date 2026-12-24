@@ -172,6 +172,10 @@ pub struct Frontmatter {
     /// Repository-relative paths or globs declared in `touches:` (0.59), used by `briefs.require_refs.conditional`
     /// and `workflows.triggers` evaluation without disturbing the four delegation `Touch` risk tokens.
     pub touched_paths: Vec<String>,
+    /// The file line of the `touches:` key, when there is one.
+    pub touches_line: Option<usize>,
+    /// The `touches:` key is there with no value, as `canon changes create` writes it (0.63.1): nothing is declared yet.
+    pub touches_blank: bool,
     /// The `modules` it names (0.56): `None` when the key is absent.
     pub modules: Option<Modules>,
     /// The `imports` it declares (0.56): `None` when the key is absent.
@@ -263,8 +267,27 @@ fn frontmatter_end(text: &str) -> Option<usize> {
     lines.position(is_frontmatter_fence).map(|i| i + 2)
 }
 
-/// The lines outside fences and comments, and the comments.
-fn scan(text: &str, first_body_line: usize) -> (Vec<Line>, Vec<Comment>) {
+/// The lines of the body as a reader of every word takes them (0.63.1): the frontmatter and HTML comments blank, fenced
+/// code kept. A comment that is never closed hides nothing.
+pub fn body_lines(text: &str) -> Vec<Line> {
+    let text = text.trim_start_matches('\u{feff}');
+    scan(
+        text,
+        frontmatter_end(text).map_or(1, |end| end + 1),
+        Fences::Kept,
+    )
+    .0
+}
+
+/// What [`scan`] makes of the lines inside code fences.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fences {
+    Blanked,
+    Kept,
+}
+
+/// The lines outside comments, those inside fences as `fences` says, and the comments.
+fn scan(text: &str, first_body_line: usize, fences: Fences) -> (Vec<Line>, Vec<Comment>) {
     struct Open {
         line: usize,
         starts_clean: bool,
@@ -287,27 +310,18 @@ fn scan(text: &str, first_body_line: usize) -> (Vec<Line>, Vec<Comment>) {
             match (fence, crate::markdown::fence_of(raw)) {
                 (None, Some((ch, run, _))) => {
                     fence = Some((ch, run));
-                    lines.push(Line {
-                        no,
-                        text: String::new(),
-                    });
+                    lines.push(fenced(no, raw, fences));
                     continue;
                 }
                 (Some((open_ch, open_run)), Some((ch, run, true)))
                     if ch == open_ch && run >= open_run =>
                 {
                     fence = None;
-                    lines.push(Line {
-                        no,
-                        text: String::new(),
-                    });
+                    lines.push(fenced(no, raw, fences));
                     continue;
                 }
                 (Some(_), _) => {
-                    lines.push(Line {
-                        no,
-                        text: String::new(),
-                    });
+                    lines.push(fenced(no, raw, fences));
                     continue;
                 }
                 (None, None) => {}
@@ -355,7 +369,23 @@ fn scan(text: &str, first_body_line: usize) -> (Vec<Line>, Vec<Comment>) {
             text: out.trim_end().to_string(),
         });
     }
+    if fences == Fences::Kept {
+        if let Some(comment) = open {
+            for (line, raw) in lines.iter_mut().zip(text.lines()).skip(comment.line - 1) {
+                line.text = raw.trim_end().to_string();
+            }
+        }
+    }
     (lines, comments)
+}
+
+/// A line of a code fence, its opening and closing included.
+fn fenced(no: usize, raw: &str, fences: Fences) -> Line {
+    let text = match fences {
+        Fences::Blanked => String::new(),
+        Fences::Kept => raw.trim_end().to_string(),
+    };
+    Line { no, text }
 }
 
 /// A `##` heading line's text: up to three spaces of indent, `##`, a space.
@@ -438,6 +468,11 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
                     .lines()
                     .position(|l| l.starts_with("touches:"))
                     .map_or(1, |i| i + 1);
+                out.touches_line = Some(touches_line);
+                if value.is_null() {
+                    out.touches_blank = true;
+                    continue;
+                }
                 let mut parsed_touches = Vec::new();
                 let mut parsed_paths = Vec::new();
                 let valid = value.as_sequence().is_some_and(|items| {
@@ -625,7 +660,7 @@ pub fn parse(text: &str) -> Brief {
     let had_bom = text.starts_with('\u{feff}');
     let text = text.trim_start_matches('\u{feff}');
     let fm_end = frontmatter_end(text);
-    let (lines, comments) = scan(text, fm_end.map_or(1, |end| end + 1));
+    let (lines, comments) = scan(text, fm_end.map_or(1, |end| end + 1), Fences::Blanked);
     let mut frontmatter = fm_end.map(|end| parse_frontmatter(text, end));
     // A `---` first line with no closing `---` is a frontmatter that never ends, and a BOM before the opening fence
     // hides it from a reader that expects it on the first byte: both are reported, never silently read as prose.
@@ -898,11 +933,20 @@ mod tests {
         );
         let some = read("---\ntouches: [money, deletion]\n---\n# t\n");
         assert_eq!(some.touches, Some(vec![Touch::Money, Touch::Deletion]));
+        let blank = read("---\ntouches:\n---\n# t\n");
+        assert_eq!(
+            (
+                blank.touches,
+                blank.touches_blank,
+                blank.problems.is_empty()
+            ),
+            (None, true, true),
+            "a key with no value declares nothing yet"
+        );
         for bad in [
             "touches: [tax]",
             "touches: deletion",
             "touches: [deletion, 3]",
-            "touches:",
             "touches: {a: 1}",
         ] {
             let fm = read(&format!("---\n{bad}\n---\n# t\n"));

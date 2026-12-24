@@ -8,6 +8,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -33,12 +35,24 @@ fn well_formed(kind: &str) -> Value {
 }
 
 /// First 8 hex digits of SHA-256 over the canonical JSON (sorted keys, compact).
-fn d8(body: &Value) -> String {
+/// The name of the evidence file `body` alone makes: the time of the record and the digest of the file.
+fn evidence_stem(body: &Value) -> String {
+    let digest = format!("{:x}", Sha256::digest(format!("{}\n", sealed(body))));
+    format!("20260710t120000000z_{}", &digest[..8])
+}
+
+/// `body` with the digest a write gives it, when it carries one.
+fn sealed(body: &Value) -> Value {
     let mut body = body.clone();
     if body.get("digest").is_some() {
         let d = canon_model::jcs::record_jcs_digest(&body).unwrap();
         body["digest"] = json!(d);
     }
+    body
+}
+
+fn d8(body: &Value) -> String {
+    let body = sealed(body);
     Sha256::digest(serde_json::to_vec(&body).unwrap())
         .iter()
         .take(4)
@@ -165,7 +179,7 @@ fn ledger_naming_01_every_kind_is_stored_under_the_one_name_rule() {
             "strategy_item",
             "implementer+2fcanon+2fjoin-spine+2f9c93d024b1a2",
         ),
-        ("evidence", "-_task_s1-state-model-join-spine+236.2"),
+        ("evidence", ""),
         ("subject", "subject-domain-loop"),
         ("finding", "s42-close-the-open-loops_11_4"),
         ("change_state", "canon-0-41-ci-nextest"),
@@ -177,7 +191,15 @@ fn ledger_naming_01_every_kind_is_stored_under_the_one_name_rule() {
         let receipt = git
             .write(&raw(&body))
             .unwrap_or_else(|e| panic!("{kind}: {e}"));
-        let want = format!("kind={kind}/{components}_{}.json", d8(&body));
+        let want = match kind {
+            "evidence" => format!("kind=evidence/month=2026-07/{}.jsonl", evidence_stem(&body)),
+            "review" => format!("kind=review/area=world/{components}_{}.json", d8(&body)),
+            "finding" => format!(
+                "kind=finding/change=s42-close-the-open-loops/{components}_{}.json",
+                d8(&body)
+            ),
+            _ => format!("kind={kind}/{components}_{}.json", d8(&body)),
+        };
         assert_eq!(receipt.location, want, "{kind}: the write output");
         assert!(
             dir.path().join(&want).is_file(),
@@ -200,16 +222,21 @@ fn ledger_naming_01_every_kind_is_stored_under_the_one_name_rule() {
             d8(&overlay)
         )
     );
-    // One directory level: every directory under the root is `kind=<kind>` itself, no `area=`.
+    // Every directory under the root is `kind=<kind>` itself, or the one folder level of evidence, reviews and findings.
     let dirs = dirs_below(dir.path());
     assert!(!dirs.is_empty(), "one level each: {dirs:?}");
     assert!(
-        dirs.iter()
-            .all(|d| d.components().count() == 1 && d.to_string_lossy().starts_with("kind=")),
-        "{dirs:?}"
-    );
-    assert!(
-        !dirs.iter().any(|d| d.to_string_lossy().contains("area=")),
+        dirs.iter().all(|d| {
+            let d = d.to_string_lossy();
+            d.starts_with("kind=")
+                && match d.split_once('/') {
+                    None => true,
+                    Some(("kind=evidence", folder)) => folder == "month=2026-07",
+                    Some(("kind=review", folder)) => folder == "area=world",
+                    Some(("kind=finding", folder)) => folder == "change=s42-close-the-open-loops",
+                    Some(_) => false,
+                }
+        }),
         "{dirs:?}"
     );
 }
@@ -245,7 +272,7 @@ fn stem_written(git: &GitTier, body: &Value) -> String {
 }
 
 /// ledger.naming.02: a project leads the name, an absent optional project is `-`,
-/// the alternative key is tagged and evidence picks task, then scenario, then run;
+/// the alternative key is tagged and an evidence file is named by time;
 /// a review's name carries no pin and the digest separates two reviews of one target.
 #[test]
 fn ledger_naming_02_project_leads_tags_say_which_key_and_a_review_name_has_no_pin() {
@@ -278,34 +305,22 @@ fn ledger_naming_02_project_leads_tags_say_which_key_and_a_review_name_has_no_pi
         format!("root_world.place-lock.01_3_8_{}", d8(&div))
     );
 
-    // Evidence: the project, or `-`; then task, else scenario, else run.
+    // Evidence: the time of its oldest record, whatever the record is about.
     let mut by_task = well_formed("evidence");
     by_task["project_id"] = json!("canon");
-    assert_eq!(
-        stem_written(&git, &by_task),
-        format!(
-            "canon_task_s1-state-model-join-spine+236.2_{}",
-            d8(&by_task)
-        )
-    );
+    assert_eq!(stem_written(&git, &by_task), evidence_stem(&by_task));
     let mut by_scenario = by_task.clone();
     by_scenario.as_object_mut().unwrap().remove("task_id");
     assert_eq!(
         stem_written(&git, &by_scenario),
-        format!("canon_scenario_world.place-lock.01_{}", d8(&by_scenario))
+        evidence_stem(&by_scenario)
     );
     let mut by_run = by_scenario.clone();
     by_run.as_object_mut().unwrap().remove("scenario_id");
-    assert_eq!(
-        stem_written(&git, &by_run),
-        format!("canon_run_{RUN_LOWER}_{}", d8(&by_run))
-    );
+    assert_eq!(stem_written(&git, &by_run), evidence_stem(&by_run));
     let mut no_project = by_scenario.clone();
     no_project.as_object_mut().unwrap().remove("project_id");
-    assert_eq!(
-        stem_written(&git, &no_project),
-        format!("-_scenario_world.place-lock.01_{}", d8(&no_project))
-    );
+    assert_eq!(stem_written(&git, &no_project), evidence_stem(&no_project));
 
     // Two reviews of one target at two pins: no commit sha in either name; only the digest differs.
     let mut other_pin = review;
@@ -367,12 +382,15 @@ fn ledger_naming_03_integers_are_plain_and_order_comes_from_the_body() {
     let loc2 = git.write(&raw(&r2)).unwrap().location;
     assert_eq!(
         loc2,
-        format!("kind=finding/s42-close-the-open-loops_2_1_{}.json", d8(&r2))
+        format!(
+            "kind=finding/change=s42-close-the-open-loops/s42-close-the-open-loops_2_1_{}.json",
+            d8(&r2)
+        )
     );
     assert_eq!(
         loc10,
         format!(
-            "kind=finding/s42-close-the-open-loops_10_1_{}.json",
+            "kind=finding/change=s42-close-the-open-loops/s42-close-the-open-loops_10_1_{}.json",
             d8(&r10)
         )
     );
@@ -613,7 +631,7 @@ fn ledger_naming_05_a_long_name_hashes_its_free_text_component() {
 fn finding_n(seq: u64) -> Value {
     let mut f = well_formed("finding");
     f["seq"] = json!(seq);
-    canon_store::envelope_check::seal_record(RecordKind::Finding, &mut f).unwrap();
+    canon_model::envelope_check::seal_record(RecordKind::Finding, &mut f).unwrap();
     f
 }
 
@@ -842,14 +860,12 @@ fn evidence_add(repo: &Path, extra: &[&str]) -> Output {
 }
 
 fn ledger_files(repo: &Path, kind: &str) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(repo.join(format!(".canon/ledger/kind={kind}")))
+    records::files_below(&repo.join(format!(".canon/ledger/kind={kind}")))
+        .iter()
+        .map(|file| file.file_name().unwrap().to_string_lossy().into_owned())
+        .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    names
+        .collect()
 }
 
 // ── ledger.naming.10 ─────────────────────────────────────────────────────
@@ -1020,7 +1036,7 @@ fn ledger_naming_11_effect_and_manifest_ids_follow_the_new_rule() {
 
 // ── ledger.naming.12 ─────────────────────────────────────────────────────
 
-/// ledger.naming.12: `canon evidence add --scenario` names `kind=evidence/<project>_scenario_<id>_<digest8>.json`,
+/// ledger.naming.12: `canon evidence add --scenario` names `kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl`,
 /// and the stored file holds `kind: evidence`.
 #[test]
 fn ledger_naming_12_the_write_result_line_names_the_file_under_the_new_rule() {
@@ -1041,24 +1057,32 @@ fn ledger_naming_12_the_write_result_line_names_the_file_under_the_new_rule() {
     let files = ledger_files(repo, "evidence");
     assert_eq!(files.len(), 1, "{files:?}");
     let file = &files[0];
-    let stem = file.strip_suffix(".json").unwrap();
-    let (key, digest) = stem.rsplit_once('_').unwrap();
-    assert_eq!(key, "root_scenario_auth.login.01");
+    let stem = file.strip_suffix(".jsonl").unwrap();
+    let (time, digest) = stem.rsplit_once('_').unwrap();
+    let month = format!("month={}-{}", &time[..4], &time[4..6]);
     assert!(
         digest.len() == 8 && digest.bytes().all(|b| b.is_ascii_hexdigit()),
         "{file}"
     );
     assert!(
-        text(&out).contains(&format!("kind=evidence/{file}")),
+        text(&out).contains(&format!("kind=evidence/{month}/{file}")),
         "the output line names the file: {}",
         text(&out)
     );
-    let body: Value = serde_json::from_slice(
-        &std::fs::read(repo.join(".canon/ledger/kind=evidence").join(file)).unwrap(),
+    let bytes = std::fs::read(
+        repo.join(".canon/ledger/kind=evidence")
+            .join(month)
+            .join(file),
     )
     .unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(body["kind"], "evidence");
-    assert_eq!(digest, d8(&body), "the digest in the name is the body's");
+    assert_eq!(body["scenario_id"], "auth.login.01");
+    assert_eq!(
+        digest,
+        &format!("{:x}", Sha256::digest(&bytes))[..8],
+        "the digest in the name is the file's"
+    );
 }
 
 // ── ledger.naming.13 ─────────────────────────────────────────────────────
@@ -1104,12 +1128,16 @@ fn ledger_naming_13_messages_that_quote_a_key_quote_the_typed_key() {
     let committed = ledger_files(repo, "finding");
     assert_eq!(committed.len(), 1);
     let mut body: Value = serde_json::from_slice(
-        &std::fs::read(repo.join(".canon/ledger/kind=finding").join(&committed[0])).unwrap(),
+        &std::fs::read(
+            repo.join(".canon/ledger/kind=finding/change=add-login")
+                .join(&committed[0]),
+        )
+        .unwrap(),
     )
     .unwrap();
     body["summary"] = json!("a different finding under the same key");
     let staged = repo.join(format!(
-        ".canon/ledger/_staging/kind=finding/add-login_2_3_{}.json",
+        ".canon/ledger/_staging/kind=finding/change=add-login/add-login_2_3_{}.json",
         d8(&body)
     ));
     std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
@@ -1180,16 +1208,24 @@ fn ledger_naming_14_a_file_name_that_disagrees_with_its_body_changes_no_count() 
     // The same ledger, every evidence file named with the OTHER record's digest (and a finding with a made-up one).
     let wrong = tempfile::tempdir().unwrap();
     copy_tree(repo, wrong.path());
-    let evidence_dir = wrong.path().join(".canon/ledger/kind=evidence");
+    // Each stands in the ledger, or in the archive when the other one superseded it.
+    let place = |location: &str| {
+        ["ledger", "archive"]
+            .map(|side| wrong.path().join(".canon").join(side).join(location))
+            .into_iter()
+            .find(|path| path.is_file())
+            .unwrap()
+    };
+    let (a_path, b_path) = (place(&a), place(&b));
     let (a_name, b_name) = (
         Path::new(&a).file_name().unwrap(),
         Path::new(&b).file_name().unwrap(),
     );
-    let (tmp_a, tmp_b) = (evidence_dir.join("a.tmp"), evidence_dir.join("b.tmp"));
-    std::fs::rename(evidence_dir.join(a_name), &tmp_a).unwrap();
-    std::fs::rename(evidence_dir.join(b_name), &tmp_b).unwrap();
-    std::fs::rename(&tmp_a, evidence_dir.join(b_name)).unwrap();
-    std::fs::rename(&tmp_b, evidence_dir.join(a_name)).unwrap();
+    let (tmp_a, tmp_b) = (wrong.path().join("a.tmp"), wrong.path().join("b.tmp"));
+    std::fs::rename(&a_path, &tmp_a).unwrap();
+    std::fs::rename(&b_path, &tmp_b).unwrap();
+    std::fs::rename(&tmp_a, a_path.with_file_name(b_name)).unwrap();
+    std::fs::rename(&tmp_b, b_path.with_file_name(a_name)).unwrap();
     ok(wrong.path(), &["report", "build"]);
     let snapshot_wrong = tempfile::tempdir().unwrap();
     ok(
@@ -1265,14 +1301,12 @@ fn ledger_naming_14_archive_scoping_groups_by_typed_components() {
 }
 
 fn ledger_names(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
+    records::files_below(dir)
+        .iter()
+        .map(|file| file.file_name().unwrap().to_string_lossy().into_owned())
+        .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    names
+        .collect()
 }
 
 // ── ledger.naming.15 and .20: overlay names ──────────────────────────────
@@ -1434,11 +1468,7 @@ fn ledger_naming_16_the_kind_is_called_evidence_in_every_place() {
     // The ledger directory and the record's kind field.
     assert!(repo.join(".canon/ledger/kind=evidence").is_dir());
     assert!(!repo.join(".canon/ledger/kind=evidence_record").exists());
-    let file = ledger_files(repo, "evidence").remove(0);
-    let body: Value = serde_json::from_slice(
-        &std::fs::read(repo.join(".canon/ledger/kind=evidence").join(file)).unwrap(),
-    )
-    .unwrap();
+    let body = records::records_below(&repo.join(".canon/ledger/kind=evidence")).remove(0);
     assert_eq!(body["kind"], "evidence");
 
     // `canon.yaml` (written by `init`) holds no record-suffixed kind.
@@ -1806,21 +1836,9 @@ fn ledger_naming_21_promotion_breaks_ties_by_components_then_digest() {
     // The staged bodies, by the digest in each staged name.
     let staged = |kind: &str, field: &dyn Fn(&Value) -> String| -> Vec<(String, String)> {
         let dir = repo.join(format!(".canon/ledger/_staging/kind={kind}"));
-        let mut out: Vec<(String, String)> = ledger_names(&dir)
+        let mut out: Vec<(String, String)> = records::records_below(&dir)
             .into_iter()
-            .map(|name| {
-                let body: Value =
-                    serde_json::from_slice(&std::fs::read(dir.join(&name)).unwrap()).unwrap();
-                let digest = name
-                    .strip_suffix(".json")
-                    .unwrap()
-                    .rsplit_once('_')
-                    .unwrap()
-                    .1
-                    .to_string();
-                assert_eq!(digest, d8(&body));
-                (digest, field(&body))
-            })
+            .map(|body| (d8(&body), field(&body)))
             .collect();
         out.sort();
         out
@@ -1841,10 +1859,15 @@ fn ledger_naming_21_promotion_breaks_ties_by_components_then_digest() {
         let mut out = Vec::new();
         for root in [".canon/ledger", ".canon/archive"] {
             let dir = repo.join(root).join(format!("kind={kind}"));
-            for name in ledger_names(&dir) {
-                let body: Value =
-                    serde_json::from_slice(&std::fs::read(dir.join(&name)).unwrap()).unwrap();
-                out.push((body["run_seq"].as_u64().unwrap(), field(&body), name));
+            for file in records::record_files(&dir) {
+                let name = file.file_name().unwrap().to_string_lossy().into_owned();
+                for body in records::records_in(&file) {
+                    out.push((
+                        body["run_seq"].as_u64().unwrap(),
+                        field(&body),
+                        name.clone(),
+                    ));
+                }
             }
         }
         out.sort();
@@ -1888,7 +1911,7 @@ fn ledger_naming_21_promotion_breaks_ties_by_components_then_digest() {
     );
     assert!(committed_ev
         .iter()
-        .all(|(seq, _, name)| name.starts_with("root_scenario_auth.login.01_") && *seq >= 1));
+        .all(|(seq, _, name)| name.ends_with(".jsonl") && *seq >= 1));
 }
 
 // ── ledger.naming.23 ─────────────────────────────────────────────────────
@@ -1989,7 +2012,7 @@ fn ledger_naming_23b_a_misnamed_finding_is_named_once() {
             "s",
         ],
     );
-    let ledger = repo.join(".canon/ledger/kind=finding");
+    let ledger = repo.join(".canon/ledger/kind=finding/change=add-login");
     let name = ledger_names(&ledger).remove(0);
     assert!(name.starts_with("add-login_1_1_"), "{name}");
     let wrong = name.replacen("_1_1_", "_1_2_", 1);

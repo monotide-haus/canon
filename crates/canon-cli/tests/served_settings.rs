@@ -59,7 +59,7 @@ fn repository(at: &Path) {
     assert!(init.status.success(), "{}", said(&init));
 }
 
-/// Two repositories beside each other, `mine` with a link `link` that leads to `other`.
+/// Two repositories beside each other, `mine` with links that lead to `other`, to git's own folder and to nothing.
 fn two() -> (TempDir, PathBuf, PathBuf) {
     let dir = TempDir::new().expect("a folder");
     let (mine, other) = (dir.path().join("mine"), dir.path().join("other"));
@@ -71,7 +71,13 @@ fn two() -> (TempDir, PathBuf, PathBuf) {
         &["features", "create", "--id", "a.b", "--title", "theirs"],
     );
     assert_eq!(made["ok"], true, "{made}");
-    std::os::unix::fs::symlink("../other", mine.join("link")).expect("make the link");
+    for (to, name) in [
+        ("../other", "link"),
+        (".git", "git-link"),
+        ("../nothing", "open-link"),
+    ] {
+        std::os::unix::fs::symlink(to, mine.join(name)).expect("make the link");
+    }
     (dir, mine, other)
 }
 
@@ -96,8 +102,9 @@ fn files(dir: &Path) -> Files {
     found
 }
 
+/// server.front.29
 #[test]
-fn a_served_run_refuses_a_setting_that_leads_out_of_the_repository() {
+fn server_front_29_a_served_run_refuses_a_setting_that_leads_out_of_the_repository() {
     let (_dir, mine, other) = two();
     let kept = files(&other);
     let absolute = other.join(".canon").display().to_string();
@@ -142,6 +149,8 @@ fn a_served_run_refuses_a_setting_that_leads_out_of_the_repository() {
         absolute.as_str(),
         ".git/x",
         "link/.canon",
+        "git-link/x",
+        "open-link",
     ] {
         for (setting, text) in settings {
             std::fs::write(mine.join("canon.yaml"), text.replace("VALUE", value))

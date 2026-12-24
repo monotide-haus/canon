@@ -139,7 +139,7 @@ EXTRA_INTEGRATION_TESTS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 # Crates whose tests invoke the DuckDB CLI.
-DUCKDB_CRATES = frozenset({"canon-store", "canon-report"})
+DUCKDB_CRATES = frozenset({"canon-store", "canon-report", "canon-server"})
 
 
 def _matches(path: str, entries: tuple[str, ...]) -> bool:

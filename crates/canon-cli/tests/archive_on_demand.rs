@@ -9,6 +9,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
@@ -116,12 +118,7 @@ fn repo() -> TempDir {
 }
 
 fn archived(repo: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir(repo.join(".canon/archive/kind=evidence"))
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    files.sort();
-    files
+    records::record_files(&repo.join(".canon/archive/kind=evidence"))
 }
 
 /// Review the scenario twice, so the archive holds the older review.
@@ -145,27 +142,23 @@ fn archive_a_review(repo: &Path) {
         );
         ledger.write(&review).unwrap();
     }
-    let archived = std::fs::read_dir(repo.join(".canon/archive/kind=review")).unwrap();
-    assert_eq!(archived.count(), 1, "the older review is archived");
+    let archived = records::record_files(&repo.join(".canon/archive/kind=review"));
+    assert_eq!(archived.len(), 1, "the older review is archived");
 }
 
 /// Give every archived record and migration record the age it has in a repository in use: a file written in the last
 /// seconds ([`FileStamp::SETTLE`]) is read again each time, whoever asks.
 fn settle(repo: &Path) {
     let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
-    let kinds = std::fs::read_dir(repo.join(".canon/archive"))
-        .unwrap()
-        .map(|kind| kind.unwrap().path());
-    let migrations = repo.join(MIGRATIONS);
-    for kind in kinds.chain(migrations.is_dir().then_some(migrations)) {
-        for record in std::fs::read_dir(kind).unwrap() {
-            std::fs::File::options()
-                .write(true)
-                .open(record.unwrap().path())
-                .unwrap()
-                .set_modified(written)
-                .unwrap();
-        }
+    let mut files = records::files_below(&repo.join(".canon/archive"));
+    files.extend(records::files_below(&repo.join(MIGRATIONS)));
+    for file in files {
+        std::fs::File::options()
+            .write(true)
+            .open(file)
+            .unwrap()
+            .set_modified(written)
+            .unwrap();
     }
 }
 
@@ -243,10 +236,7 @@ fn the_gate_reads_each_archived_record_once() {
         "the review round cap reads the archived reviews: {policy}"
     );
     settle(dir.path());
-    let files: usize = std::fs::read_dir(dir.path().join(".canon/archive"))
-        .unwrap()
-        .map(|kind| std::fs::read_dir(kind.unwrap().path()).unwrap().count())
-        .sum();
+    let files = records::files_below(&dir.path().join(".canon/archive")).len();
     let (_, reads) = archive_reads(dir.path(), &["gate", "check"]);
     assert_eq!(reads, files);
 }
@@ -575,11 +565,9 @@ fn ledger_unread_05_a_damaged_archive_fails_gate_and_prune_and_status_says_nothi
     assert!(!canon(r, &["gate", "check"]).status.success());
 
     // A damaged current record is still warned of.
-    let current: Vec<PathBuf> = std::fs::read_dir(r.join(".canon/ledger/kind=evidence"))
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    tamper(&current);
+    tamper(&records::record_files(
+        &r.join(".canon/ledger/kind=evidence"),
+    ));
     let status = canon(r, &["status"]);
     let text = String::from_utf8_lossy(&status.stdout);
     assert!(text.contains("LEDGER_RECORDS_UNREADABLE"), "{text}");
@@ -656,7 +644,7 @@ fn ledger_unread_08_damage_in_a_record_that_is_not_held_fails_the_check_naming_i
             .iter()
             .filter(|violation| {
                 violation.class == FailureClass::RecordDigestMismatch
-                    && violation.subject.ends_with(name)
+                    && violation.subject.trim_end_matches(":1").ends_with(name)
             })
             .count();
         assert_eq!(named, 1, "{name}: {found:?}");
@@ -803,17 +791,24 @@ fn history() -> TempDir {
     dir
 }
 
-/// The record files of `kind` on one side (`ledger` or `archive`) whose name holds `part`.
+/// The record files of `kind` on one side (`ledger` or `archive`) whose name holds `part`. The name of an evidence file says nothing
+/// of its records, so `part` is looked for in `<project>_scenario_<id>_` of each.
 fn files(repo: &Path, side: &str, kind: &str, part: &str) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(repo.join(format!(".canon/{side}/kind={kind}"))) else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = entries
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| path.file_name().unwrap().to_str().unwrap().contains(part))
-        .collect();
-    files.sort();
+    let mut files = records::record_files(&repo.join(format!(".canon/{side}/kind={kind}")));
+    files.retain(|path| {
+        if kind != "evidence" {
+            return path.file_name().unwrap().to_str().unwrap().contains(part);
+        }
+        records::records_in(path)
+            .iter()
+            .any(|record| of(record, part))
+    });
     files
+}
+
+fn of(record: &Value, part: &str) -> bool {
+    let text = |field: &str| record[field].as_str().unwrap_or("-");
+    format!("{}_scenario_{}_", text("project_id"), text("scenario_id")).contains(part)
 }
 
 /// The archived versions of one scenario's evidence.
@@ -827,15 +822,14 @@ fn versions(repo: &Path, scenario: &str) -> usize {
     .len()
 }
 
-fn body(path: &Path) -> Value {
-    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-}
-
 /// The highest `run_seq` of the evidence of the scenarios whose id starts with `prefix`, on one side.
 fn highest(repo: &Path, side: &str, prefix: &str) -> u64 {
-    files(repo, side, "evidence", &format!("_scenario_{prefix}"))
+    let part = format!("_scenario_{prefix}");
+    files(repo, side, "evidence", &part)
         .iter()
-        .map(|path| body(path)["run_seq"].as_u64().unwrap())
+        .flat_map(|path| records::records_in(path))
+        .filter(|record| of(record, &part))
+        .map(|record| record["run_seq"].as_u64().unwrap())
         .max()
         .unwrap_or(0)
 }
@@ -859,20 +853,20 @@ fn record_reads(repo: &Path, args: &[&str]) -> (ExitCode, usize) {
 /// Move the files to the archive, as a tool that archived without keeping a partition's highest number in the ledger would.
 fn archive_by_hand(repo: &Path, files: Vec<PathBuf>) {
     for file in files {
-        let kind = file.parent().unwrap().file_name().unwrap();
-        let dir = repo.join(".canon/archive").join(kind);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::rename(&file, dir.join(file.file_name().unwrap())).unwrap();
+        let below = file.strip_prefix(repo.join(".canon/ledger")).unwrap();
+        let target = repo.join(".canon/archive").join(below);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::rename(&file, target).unwrap();
     }
 }
 
 #[test]
-fn recording_one_record_opens_the_archived_versions_of_its_own_record_alone() {
+fn recording_one_record_reads_the_archived_evidence_once_and_its_own_reviews_and_findings_alone() {
     let dir = history();
     let r = dir.path();
     settle(r);
-    let own = versions(r, ONE);
-    assert!(own > 0 && versions(r, LONGER) > 0 && versions(r, VIEW) > 0);
+    let held = archived(r).len();
+    assert!([ONE, LONGER, VIEW].iter().all(|id| versions(r, id) > 0));
     assert_eq!(files(r, "archive", "finding", "").len(), 2);
     assert_eq!(files(r, "archive", "review", "").len(), 2);
 
@@ -895,7 +889,8 @@ fn recording_one_record_opens_the_archived_versions_of_its_own_record_alone() {
         ],
     );
     assert_eq!(code, ExitCode::SUCCESS);
-    assert_eq!(reads, own, "a test result of {ONE}");
+    // The name of an evidence file says nothing of its records, so the archive's are searched for the scenario, in one pass.
+    assert_eq!(reads, held, "a test result of {ONE}");
 
     let (code, reads) = record_reads(
         r,
@@ -987,6 +982,7 @@ fn a_test_result_under_an_unapproved_change_adopted_later_opens_no_other_subject
     settle(r);
     let subject = files(r, "archive", "evidence", "_scenario_cart.").len();
     assert_eq!(versions(r, "bill.pay.10"), 1);
+    let (held, own) = (archived(r).len(), versions(r, ONE));
     let (code, reads) = record_reads(
         r,
         &[
@@ -1006,7 +1002,9 @@ fn a_test_result_under_an_unapproved_change_adopted_later_opens_no_other_subject
         ],
     );
     assert_eq!(code, ExitCode::SUCCESS);
-    assert_eq!(reads, subject, "nothing of bill.pay");
+    // The archive's text is searched three times: for the brief's scenarios, for the brief that then holds the result, and for the
+    // highest number. What is opened after that is the subject's records, and the scenario's own once more; nothing of bill.pay.
+    assert_eq!(reads, 3 * held + subject + own);
 }
 
 /// `--review` asks which review carries an id; a review the ledger holds answers without the archive.
@@ -1023,7 +1021,7 @@ fn a_finding_naming_a_current_review_opens_no_archived_record() {
 }
 
 #[test]
-fn a_batch_written_at_once_lists_the_archive_once_a_pass_and_opens_its_own_records_alone() {
+fn a_batch_written_at_once_reads_the_archive_once_a_pass() {
     let report = format!(
         r#"<testsuite><testcase classname="cart" name="{ONE} saves"/><testcase classname="cart" name="{VIEW} shows"/></testsuite>"#
     );
@@ -1051,7 +1049,7 @@ fn a_batch_written_at_once_lists_the_archive_once_a_pass_and_opens_its_own_recor
             &["gate", "promote"]
         };
         settle(r);
-        let own = versions(r, ONE) + versions(r, VIEW);
+        let held = archived(r).len();
         assert!(versions(r, LONGER) > 0);
         let archive = r.join(".canon/archive/kind=evidence");
         let walks = |dir: &Path| scans_on_this_thread().get(dir).copied().unwrap_or(0);
@@ -1061,10 +1059,10 @@ fn a_batch_written_at_once_lists_the_archive_once_a_pass_and_opens_its_own_recor
         let (code, reads) = record_reads(r, args);
 
         assert_eq!(code, ExitCode::SUCCESS, "{command}");
-        assert_eq!(reads, own, "{command}");
         // Never one per item: `gate promote` judges the whole batch before it writes, so it lists once for that and once to write.
         let listings = if command == "add-all" { 1 } else { 2 };
         assert_eq!(walks(&archive) - walked, listings, "{command}");
+        assert_eq!(reads, listings * held, "{command}");
         assert!(highest(r, "ledger", "cart.") > before, "{command}");
     }
 }
@@ -1088,7 +1086,7 @@ fn the_next_number_is_right_when_an_archived_record_alone_holds_the_highest() {
     assert!(sibling > highest(r, "ledger", "cart.save.10_"));
     archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_cart.save."));
     settle(r);
-    let surface = files(r, "archive", "evidence", "_scenario_cart.save.").len();
+    let held = archived(r).len();
     let (code, reads) = record_reads(
         r,
         &[
@@ -1109,7 +1107,7 @@ fn the_next_number_is_right_when_an_archived_record_alone_holds_the_highest() {
     );
     assert_eq!(code, ExitCode::SUCCESS);
     assert_eq!(highest(r, "ledger", "cart.save.10_"), sibling + 1);
-    assert_eq!(reads, surface, "that surface's archive and no other's");
+    assert_eq!(reads, held, "the archive in one pass");
 }
 
 #[test]

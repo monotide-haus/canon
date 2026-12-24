@@ -764,6 +764,7 @@ pub fn read_of(text: &str, required: &[String]) -> BriefRead {
         touches: touches_of(&brief),
         pins: None,
         workflow: workflow_of(&brief),
+        answers: None,
     }
 }
 

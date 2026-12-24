@@ -3,8 +3,10 @@ canon migrate: briefs — this plan re-binds no `Approved:` line and no review p
   rewrite .canon/changes/add-login/brief.md (8 comment(s), 1 waiver(s) to the frontmatter, 7 heading(s) to English)
 canon migrate: plan:
   .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
+  write .canon/.gitattributes (add *.jsonl -text: git leaves the bytes of evidence files as they are)
 canon migrate: backed up 1 file(s) it rewrites under .canon/migrate-backup/
 canon migrate: rewrote 1 brief(s) to the 0.31 format
 canon migrate: added to .gitignore: .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
+canon migrate: added to .canon/.gitattributes: *.jsonl -text
 canon migrate: rebuilt the scenario index: 0 record(s) written
-canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.58 when it needs it
+canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.63.1 when it needs it

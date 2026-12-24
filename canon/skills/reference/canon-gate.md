@@ -332,19 +332,21 @@ belongs in the scope of every scenario that depends on it.
 A key none of whose patterns matches a file of the current code tree declares no
 scope (a misspelt `Core/**` never exempts; matching is byte-exact), and an empty
 list is malformed, so that scenario follows the rule above; both are warned.
-`canon briefs approve` records the policy approval in its own call when the
-policy has no approval or its approval names another digest. An approval of
+`canon briefs approve` records the policy approval in its own call only when the
+policy was never approved. A policy changed since its approval is never approved
+with a brief: the brief is approved, the policy approval stays as it was, the call
+says that the policy needs its own approval, and the gate fails closed until a
+human runs `canon policy approve`. An approval of
 the policy's current bytes is kept byte for byte, whoever approves the brief,
 and an approval file that does not read refuses the brief approval, delegated or
 not, with nothing written: `POLICY_APPROVAL_DENIED` (restore read permission and
 run it again; the approval on file may still stand),
 `POLICY_APPROVAL_UNAVAILABLE` (run it again) or `POLICY_APPROVAL_CORRUPT`
-(restore it from git or have the human run `canon policy approve`). It records no policy approval when
-the policy's `code_scopes` differs from the last approved policy's: then it
-approves the brief only, leaves the policy approval stale (the gate fails closed
-until a human reads the scopes and runs `canon policy approve`) and names the
-changed keys, so an agent cannot widen the scopes by asking for a brief's
-approval.
+(restore it from git or have the human run `canon policy approve`). Where the
+policy's `code_scopes` differs from the last approved policy's, the call names
+the changed keys (`policyHeld`), and a never-approved policy with scopes is not
+approved with a brief either, so an agent cannot widen the scopes by asking for a
+brief's approval.
 
 ### Audit records (`canon evidence audit`)
 

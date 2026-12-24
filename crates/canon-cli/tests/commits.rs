@@ -5,6 +5,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -109,10 +111,7 @@ fn files(root: &Path) -> Vec<PathBuf> {
 
 /// The committed ledger records of `kind`.
 fn records(repo: &Path, kind: &str) -> Vec<Value> {
-    files(&repo.join(".canon/ledger").join(format!("kind={kind}")))
-        .into_iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(".canon/ledger").join(format!("kind={kind}")))
 }
 
 fn head(repo: &Path) -> String {

@@ -1,2 +1,2 @@
-canon findings close: staged kind=finding/c-cart_1_1_<digest8>.json — c-cart round 1 seq 1 (open → deferred) — run `canon gate promote` to commit it
+canon findings close: staged kind=finding/change=c-cart/c-cart_1_1_<digest8>.json — c-cart round 1 seq 1 (open → deferred) — run `canon gate promote` to commit it
 next: canon gate promote — the record is staged, not in the ledger yet; promote it so status and the gate count it

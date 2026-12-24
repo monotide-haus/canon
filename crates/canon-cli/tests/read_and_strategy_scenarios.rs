@@ -1343,3 +1343,94 @@ fn atip_optionforms_06_a_rollback_with_another_instant_or_a_refused_spelling_is_
         "the strategy is still active"
     );
 }
+
+/// server.front.27: an evaluation, an approval and a detached signature are read only when the call brought them.
+#[test]
+fn server_front_27_a_served_strategy_call_reads_only_the_files_it_brought() {
+    let signing = Signing::new();
+    let repo = signing.repo.path();
+    let (candidate, evaluation) = candidate_and_evaluation(repo);
+    let approval = PromotionApproval::new(
+        candidate.id,
+        evaluation.digest(),
+        "alice",
+        "human",
+        true,
+        Utc::now(),
+    );
+    for (name, bytes) in [
+        ("evaluation.json", serde_json::to_vec(&evaluation).unwrap()),
+        ("approval.json", serde_json::to_vec(&approval).unwrap()),
+        ("s.sig", b"x".to_vec()),
+    ] {
+        fs::write(repo.join(name), bytes).unwrap();
+    }
+    let id = candidate.id.to_string();
+    let at = "2030-01-01T00:00:00Z";
+    #[rustfmt::skip]
+    let promote = [
+        "strategies", "promote", &id, "--evaluation", "evaluation.json", "--approval", "approval.json",
+        "--signature-file", "s.sig", "--json",
+    ];
+    #[rustfmt::skip]
+    let payload = [
+        "strategies", "approval-payload", &id, "--evaluation", "evaluation.json", "--approver", "alice",
+        "--approval-at", at, "--json",
+    ];
+    #[rustfmt::skip]
+    let rollback = [
+        "strategies", "rollback", &id, "--reason", "worse", "--actor", "alice", "--signature-file", "s.sig",
+        "--approval-at", at, "--json",
+    ];
+    let served = |args: &[&str], brought: &[&str]| {
+        let out = hermetic::canon()
+            .args(args)
+            .current_dir(repo)
+            .env_remove("CANON_ROLE")
+            .env("CANON_ACTOR", "alice")
+            .env("CANON_SERVED", "1")
+            .env(
+                "CANON_REQUEST_FILES",
+                serde_json::json!(brought).to_string(),
+            )
+            .output()
+            .expect("spawn canon binary");
+        json(&out)
+    };
+    // the file that the call does not bring, and those it does
+    let cases: [(&str, &[&str], &[&str]); 5] = [
+        (
+            "the evaluation of a promotion",
+            &promote,
+            &["approval.json", "s.sig"],
+        ),
+        (
+            "the approval of a promotion",
+            &promote,
+            &["evaluation.json", "s.sig"],
+        ),
+        (
+            "the signature of a promotion",
+            &promote,
+            &["evaluation.json", "approval.json"],
+        ),
+        ("the evaluation of an approval payload", &payload, &[]),
+        ("the signature of a rollback", &rollback, &[]),
+    ];
+    let before = tree(repo);
+    let mut read = Vec::new();
+    for (file, args, brought) in cases {
+        let answer = served(args, brought);
+        let refused = answer["ok"] == false
+            && answer["error"]["message"]
+                .as_str()
+                .is_some_and(|message| message.contains("not a file of this call"));
+        if !refused {
+            read.push(format!("{file}: {answer}"));
+        }
+    }
+    assert!(read.is_empty(), "{read:#?}");
+    assert_eq!(tree(repo), before, "a refused call writes nothing");
+    let taken = served(&payload, &["evaluation.json"]);
+    assert_eq!(taken["ok"], true, "{taken}");
+}

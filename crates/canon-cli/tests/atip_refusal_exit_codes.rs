@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -530,9 +532,7 @@ fn atip_codeexit_01_gate_promote_with_a_refused_record_is_exit_2_and_leaves_it_s
         Some("reviewer"),
     );
     let ledger = repo.join(".canon/ledger/kind=finding");
-    let mut committed = std::fs::read_dir(&ledger)
-        .unwrap()
-        .map(|entry| entry.unwrap().path());
+    let mut committed = records::record_files(&ledger).into_iter();
     let path = committed.next().expect("the promoted finding");
     let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     record["summary"] = Value::String("first, changed".to_string());
@@ -546,8 +546,9 @@ fn atip_codeexit_01_gate_promote_with_a_refused_record_is_exit_2_and_leaves_it_s
         .0
         .to_string();
     let target = repo
-        .join(".canon/ledger/_staging/kind=finding")
-        .join(format!("{name}_ffffffff.json"));
+        .join(".canon/ledger/_staging")
+        .join(path.strip_prefix(repo.join(".canon/ledger")).unwrap())
+        .with_file_name(format!("{name}_ffffffff.json"));
     std::fs::create_dir_all(target.parent().unwrap()).unwrap();
     std::fs::write(&target, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
     let b = refused(repo, None, &["gate", "promote"], "PROMOTION_INVALID");

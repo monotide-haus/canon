@@ -259,24 +259,59 @@ pub(crate) fn unread_records(
     Ok(found)
 }
 
-/// `RECORD_CORRUPT` while [`unread_records`] has a file, which it names, or while records are missing that stop the gate of one
-/// of `changes` too: a delegated decision is judged on every record of the change, or not made.
-pub(crate) fn whole_history(repo: &Path, changes: &[&str]) -> Result<(), CliError> {
+/// `RECORD_CORRUPT` while [`unread_records`] has a file, which it names, while [`whole_evidence`] refuses, or while records are
+/// missing that stop the gate of one of `changes` too: a delegated decision is judged on every record of the change, or not made.
+pub(crate) fn whole_history(ctx: &GateContext, changes: &[&str]) -> Result<(), CliError> {
+    let repo = ctx.ctx.repo.as_path();
     let Some((path, detail)) = unread_records(repo, changes)?.into_iter().next() else {
+        whole_evidence(ctx)?;
         return none_missing(repo, changes);
     };
+    Err(unread(
+        &path,
+        &path,
+        &detail,
+        "a delegated decision is judged on every review and finding record of the change",
+    ))
+}
+
+/// `RECORD_CORRUPT` while evidence of the ledger does not read, by the rule of `canon gate check`
+/// ([`canon_gate::ledger::unread_evidence`]): the line that does not read may be the newest verdict, so nothing is decided on
+/// an older one.
+pub(crate) fn whole_evidence(ctx: &GateContext) -> Result<(), CliError> {
+    let Some(violation) = canon_gate::ledger::unread_evidence(ctx).next() else {
+        return Ok(());
+    };
+    let place = ctx.ctx.ledger_root.join(&violation.subject);
+    let place = place.strip_prefix(&ctx.ctx.repo).unwrap_or(&place);
+    let place = place.display().to_string();
+    // `<file>:<line>`
+    let file = match place.rsplit_once(':') {
+        Some((file, line)) if line.bytes().all(|b| b.is_ascii_digit()) => file,
+        _ => place.as_str(),
+    };
+    Err(unread(
+        file,
+        &place,
+        &violation.detail,
+        "the line may hold the newest verdict, and nothing is decided on an older one",
+    ))
+}
+
+/// The refusal over the file `path`, which does not read at `place`; `rule` says why that stops the write.
+fn unread(path: &str, place: &str, detail: &str, rule: &str) -> CliError {
     let here = format!("restore it from git history: `git log --oneline -- {path}`, then `git checkout <commit> -- {path}`; a file git has no commit of is for a person to mend");
     let there = format!(
         "whoever runs the server restores `{path}` from the history of the records, or mends it where the history holds none"
     );
-    Err(crate::cli_error::refused(
+    crate::cli_error::refused(
         "RECORD_CORRUPT",
-        format!("`{path}` does not read: {detail}; a delegated decision is judged on every review and finding record of the change, so nothing was written"),
+        format!("`{place}` does not read: {detail}; {rule}, so nothing was written"),
     )
     .hint(atip::Hint::text(format!(
         "canon cannot mend the file; {}, then run the command again",
         crate::served::or(&here, &there)
-    ))))
+    )))
 }
 
 /// The refusal while records are missing since a server's git host was put back and [`crate::missing::Missing::stops`] one of

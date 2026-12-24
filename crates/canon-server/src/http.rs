@@ -2,7 +2,7 @@
 //!
 //! - `/healthz`: the server listens. No credential, no repository, no lock.
 //! - `/web/...`: the pages ([`Web`]).
-//! - `/repos/<owner>/<name>/uploads/<sha256>`: the bytes of a file ([`Uploads`]).
+//! - `/repos/<owner>/<name>/uploads/<sha256>`: the bytes of a file ([`Uploads`]); `OPTIONS` says how large one may be.
 //! - `/repos/<owner>/<name>/v2/...`: canon's operations as `atip` serves them on HTTP, and their OpenAPI document. A
 //!   request that accepts [`RUN_JSON`] is answered with what the binary printed and its exit status, so that the canon
 //!   client says what local canon says; any other with canon's envelope, as ATIP-0014 maps it to HTTP.
@@ -10,7 +10,7 @@
 //! One line of JSON per request goes to stderr: the method, the path without its query, the status, the time, the name of
 //! the caller's token, the repository and the operation. No header, body or query is logged.
 
-use std::io::Read;
+use std::io::{Cursor, Read};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -19,21 +19,25 @@ use atip::http::{self, Access, Deployment, Framed, Head, Refusal, Response, Targ
 use atip::outcome::{condition_status, BODY_TIMEOUT, FRAMING_REASONS};
 use atip::{Catalog, Condition};
 use canon_model::server::{
-    ACTOR_HEADER, FILE_HEADER, OUTPUT_HEADER, ROLE_HEADER, RUN_JSON, SESSION_HEADER, SURFACE,
-    SURFACE_HEADER, UPLOAD_MAX_BYTES, VERSION_HEADER,
+    ACTOR_HEADER, FILE_HEADER, MIB, OUTPUT_HEADER, ROLE_HEADER, RUN_JSON, SESSION_HEADER, SURFACE,
+    SURFACE_HEADER, UPLOAD_LIMIT_HEADER, VERSION_HEADER,
 };
 use serde_json::{json, Map, Value};
 
 use crate::errors::error;
 use crate::run::{
-    Acting, Answer, Caller, Hook, Identify, Invocation, Kind, Operations, Output, Placed,
+    Acting, Answer, Body, Caller, Hook, Identify, Invocation, Kind, Operations, Output, Placed,
     Repository, Web, WebResponse,
 };
 use crate::uploads::{is_sha256, Uploads};
 use crate::VERSION;
 
-/// The most requests answered at once; one more is told to come again.
-const MAX_IN_FLIGHT: usize = 64;
+/// The most requests answered at once, those that wait among them; one more is told to come again. A request may hold a document
+/// of 8 MiB, though most hold a few KiB; an uploaded file goes to the disk as it arrives.
+const MAX_IN_FLIGHT: usize = 32;
+/// How many files are on their way to browsers at a time. A video that is paused holds its connection, so they are counted
+/// apart from the requests above, which an agent's write is one of.
+const MAX_DOWNLOADS: usize = 128;
 
 /// The largest body the web pages take.
 const WEB_MAX_BYTES: u64 = 1024 * 1024;
@@ -51,6 +55,8 @@ pub struct Front {
     web: Option<Arc<dyn Web>>,
     webhook: Option<Arc<dyn Hook>>,
     uploads: Uploads,
+    /// The files on their way out.
+    downloads: Arc<AtomicUsize>,
     /// The server's public address, without a trailing `/`.
     url: String,
     openapi: OnceLock<Value>,
@@ -66,10 +72,32 @@ impl std::fmt::Debug for Front {
     }
 }
 
+/// One of the places a count allows, given back when it is dropped.
+#[derive(Debug)]
+pub(crate) struct Place(Arc<AtomicUsize>);
+
+impl Place {
+    /// A place among at most `most`; `None` when all are taken.
+    pub(crate) fn take(count: &Arc<AtomicUsize>, most: usize) -> Option<Place> {
+        count
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |taken| {
+                (taken < most).then_some(taken + 1)
+            })
+            .ok()
+            .map(|_| Place(Arc::clone(count)))
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 struct Reply {
     status: u16,
     headers: Vec<(&'static str, String)>,
-    body: Vec<u8>,
+    body: Body,
 }
 
 impl From<WebResponse> for Reply {
@@ -87,7 +115,7 @@ impl From<Response> for Reply {
         Reply {
             status: response.status,
             headers: response.headers,
-            body: response.body.into_bytes(),
+            body: Body::Bytes(response.body.into_bytes()),
         }
     }
 }
@@ -100,7 +128,7 @@ impl Reply {
                 ("Content-Type", content_type.to_string()),
                 ("Cache-Control", "no-store".to_string()),
             ],
-            body: atip::envelope::line(body).into_bytes(),
+            body: Body::Bytes(atip::envelope::line(body).into_bytes()),
         }
     }
 }
@@ -267,6 +295,7 @@ impl Front {
             web,
             webhook: None,
             uploads,
+            downloads: Arc::default(),
             url: url.trim_end_matches('/').to_string(),
             openapi: OnceLock::new(),
         }
@@ -358,6 +387,18 @@ impl Front {
         repository: &Repository,
         sha256: &str,
     ) -> Reply {
+        let limit = self.uploads.limit();
+        if request.method().as_str() == "OPTIONS" {
+            return Reply {
+                status: 204,
+                headers: vec![
+                    ("Allow", "PUT, OPTIONS".to_string()),
+                    ("Cache-Control", "no-store".to_string()),
+                    (UPLOAD_LIMIT_HEADER, limit.to_string()),
+                ],
+                body: Body::Bytes(Vec::new()),
+            };
+        }
         if request.method().as_str() != "PUT" {
             let mut reply = self.refuse(
                 base,
@@ -367,11 +408,11 @@ impl Front {
                     .field(""),
             );
             reply.status = 405;
-            reply.headers.push(("Allow", "PUT".to_string()));
+            reply.headers.push(("Allow", "PUT, OPTIONS".to_string()));
             return reply;
         }
-        if declares_more_than(request, UPLOAD_MAX_BYTES) {
-            return self.refuse(base, None, too_large(UPLOAD_MAX_BYTES));
+        if declares_more_than(request, limit) {
+            return self.refuse(base, None, too_large(limit));
         }
         match self.uploads.put(repository, sha256, request.as_reader()) {
             Ok(new) => Reply::json(
@@ -597,8 +638,21 @@ impl Front {
         }
     }
 
-    /// Answers one request and logs it.
-    fn handle(&self, mut request: tiny_http::Request) {
+    /// What a request gets while the places for its kind are taken.
+    fn busy(&self) -> Reply {
+        self.refuse(
+            &self.url,
+            None,
+            error(
+                "UPSTREAM_UNAVAILABLE",
+                "the server answers as many requests as it can",
+            )
+            .retry_after(5),
+        )
+    }
+
+    /// Answers one request, which has `place` among those in flight, and logs it.
+    fn handle(&self, mut request: tiny_http::Request, place: Place) {
         let started = Instant::now();
         let headers: Vec<(String, String)> = request
             .headers()
@@ -611,8 +665,20 @@ impl Front {
             })
             .collect();
         let mut noted = Noted::default();
-        let reply = self.route(&mut request, &headers, &mut noted);
+        let mut reply = self.route(&mut request, &headers, &mut noted);
+        let place = if matches!(reply.body, Body::File(..)) {
+            // a file may take as long as its reader likes: the place goes to the next request
+            drop(place);
+            let place = Place::take(&self.downloads, MAX_DOWNLOADS);
+            if place.is_none() {
+                reply = self.busy();
+            }
+            place
+        } else {
+            Some(place)
+        };
         finish(request, reply, started, &noted);
+        drop(place);
     }
 }
 
@@ -631,7 +697,15 @@ fn finish(request: tiny_http::Request, reply: Reply, started: Instant, noted: &N
             "operation": noted.operation,
         })
     );
-    let mut response = tiny_http::Response::from_data(reply.body).with_status_code(reply.status);
+    let length = usize::try_from(reply.body.length()).ok();
+    let body: Box<dyn Read + Send> = match reply.body {
+        Body::Bytes(bytes) => Box::new(Cursor::new(bytes)),
+        Body::File(file, length) => Box::new(file.take(length)),
+    };
+    let mut response =
+        tiny_http::Response::new(reply.status.into(), Vec::new(), body, length, None)
+            // a player reads the length of a part before it plays it
+            .with_chunked_threshold(usize::MAX);
     let about = [(VERSION_HEADER, VERSION), (SURFACE_HEADER, SURFACE)];
     let headers = reply
         .headers
@@ -645,6 +719,22 @@ fn finish(request: tiny_http::Request, reply: Reply, started: Instant, noted: &N
     }
     // a client that went away is no reason to stop serving the others
     let _ = request.respond(response);
+}
+
+/// Listen on `address`, for requests with a body of up to 32 MiB, or as large as one of `uploads` when that is more.
+///
+/// # Errors
+/// When the address cannot be used.
+pub fn listen(address: &str, uploads: &Uploads) -> Result<tiny_http::Server, String> {
+    let problem = |why: &dyn std::fmt::Display| format!("cannot listen on {address}: {why}");
+    // room for the head and the framing beside the file
+    let most = uploads.limit().saturating_add(MIB).max(32 * MIB);
+    tiny_http::Server::new(tiny_http::ServerConfig {
+        addr: tiny_http::ConfigListenAddr::from_socket_addrs(address).map_err(|e| problem(&e))?,
+        ssl: None,
+        most_bytes: Some(most),
+    })
+    .map_err(|e| problem(&e))
 }
 
 /// Serves `server` until the process ends.
@@ -664,34 +754,24 @@ pub fn serve(front: &Arc<Front>, server: &tiny_http::Server) -> ! {
             }
         };
         let health = request.url() == HEALTH;
-        if health || request.on_spare_place() || in_flight.load(Ordering::Acquire) >= MAX_IN_FLIGHT
-        {
+        let place = if health || request.on_spare_place() {
+            None
+        } else {
+            Place::take(&in_flight, MAX_IN_FLIGHT)
+        };
+        let Some(place) = place else {
             let reply = if health {
                 Reply::json(200, http::JSON, &json!({"ok": true, "version": VERSION}))
             } else {
-                front.refuse(
-                    &front.url,
-                    None,
-                    error(
-                        "UPSTREAM_UNAVAILABLE",
-                        "the server answers as many requests as it can",
-                    )
-                    .retry_after(5),
-                )
+                front.busy()
             };
             finish(request, reply, Instant::now(), &Noted::default());
             continue;
-        }
-        in_flight.fetch_add(1, Ordering::AcqRel);
+        };
         let front = Arc::clone(front);
-        let count = Arc::clone(&in_flight);
-        let spawned = std::thread::Builder::new().spawn(move || {
-            front.handle(request);
-            count.fetch_sub(1, Ordering::AcqRel);
-        });
+        let spawned = std::thread::Builder::new().spawn(move || front.handle(request, place));
         if let Err(problem) = spawned {
             // the request went with the closure, which answers it 500
-            in_flight.fetch_sub(1, Ordering::AcqRel);
             crate::run::log_problem("a thread does not start", &problem);
         }
     }

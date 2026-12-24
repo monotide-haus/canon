@@ -45,7 +45,8 @@
 
 use std::collections::BTreeMap;
 
-use canon_model::{EvidenceVerdict, RecordKind};
+use canon_model::layout::shown_kind;
+use canon_model::{EvidenceVerdict, EvidenceViolation, RecordKind};
 use canon_store::fold_latest_by_key;
 use canon_store::git_tier::GitTier;
 use chrono::{DateTime, Utc};
@@ -266,7 +267,7 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
     held.chain(beside)
         .filter(|(violation, _)| violation.class == canon_model::FailureClass::Malformed)
         .filter_map(|(violation, below)| {
-            let directory = violation.subject.strip_prefix("kind=")?.split('/').next();
+            let directory = shown_kind(&violation.subject);
             let kind = RecordKind::ALL
                 .into_iter()
                 .find(|kind| Some(kind.as_str()) == directory)?;
@@ -309,6 +310,45 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
         .collect()
 }
 
+/// A read problem as [`LedgerCheck`] reports it.
+fn reported(violation: &EvidenceViolation) -> Violation {
+    match violation.class {
+        // A file named by the 0.29 rule: its own code, its detail already carries the `canon migrate` hint.
+        canon_model::FailureClass::OldLayout => Violation::new(
+            FailureClass::OldLayout,
+            violation.subject.clone(),
+            violation.detail.clone(),
+        ),
+        canon_model::FailureClass::RecordDigestMismatch => Violation::new(
+            FailureClass::RecordDigestMismatch,
+            violation.subject.clone(),
+            violation.detail.clone(),
+        ),
+        canon_model::FailureClass::RecordMalformed => Violation::new(
+            FailureClass::RecordMalformed,
+            violation.subject.clone(),
+            violation.detail.clone(),
+        ),
+        _ => Violation::new(
+            FailureClass::MalformedEvidence,
+            violation.subject.clone(),
+            format!("{} ({})", violation.detail, violation.class.as_str()),
+        ),
+    }
+}
+
+/// What [`LedgerCheck`] reports of the ledger's evidence, for a command that acts on a verdict: while a line does not read,
+/// nobody can tell that the verdict in force is the newest one.
+pub fn unread_evidence(ctx: &GateContext) -> impl Iterator<Item = Violation> + '_ {
+    ctx.violations
+        .iter()
+        // `violations` holds blocking problems of other kinds too
+        .filter(|violation| {
+            shown_kind(&violation.subject).is_none_or(|kind| kind == RecordKind::Evidence.as_str())
+        })
+        .map(reported)
+}
+
 /// The dynamic verdict-ledger [`crate::GateCheck`] (D3b) — surfaces
 /// every already-collected [`canon_model::EvidenceViolation`] as
 /// `malformed-evidence` (module doc). Never re-derives pass/fail —
@@ -349,39 +389,14 @@ impl GateCheck for LedgerCheck {
                     file.detail.clone(),
                 )
             });
-        ctx.every_violation()
-            .map(|violation| match violation.class {
-                // A file named by the 0.29 rule: its own code, its detail already carries the `canon migrate` hint.
-                canon_model::FailureClass::OldLayout => Violation::new(
-                    FailureClass::OldLayout,
-                    violation.subject.clone(),
-                    violation.detail.clone(),
-                ),
-                canon_model::FailureClass::RecordDigestMismatch => Violation::new(
-                    FailureClass::RecordDigestMismatch,
-                    violation.subject.clone(),
-                    violation.detail.clone(),
-                ),
-                canon_model::FailureClass::RecordMalformed => Violation::new(
-                    FailureClass::RecordMalformed,
-                    violation.subject.clone(),
-                    violation.detail.clone(),
-                ),
-                _ => Violation::new(
-                    FailureClass::MalformedEvidence,
-                    violation.subject.clone(),
-                    format!("{} ({})", violation.detail, violation.class.as_str()),
-                ),
-            })
-            .chain(unread)
-            .collect()
+        ctx.every_violation().map(reported).chain(unread).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use canon_model::evidence::FailureClass as EvidenceFailureClass;
-    use canon_model::{Actor, Envelope, EvidenceRecord, EvidenceViolation, RoleId, TaskId};
+    use canon_model::{Actor, Envelope, EvidenceRecord, RoleId, TaskId};
     use chrono::Duration;
 
     use super::*;
@@ -478,6 +493,37 @@ mod tests {
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].class, FailureClass::MalformedEvidence);
         assert_eq!(out[0].subject, "kind=evidence-record/bad.json");
+    }
+
+    /// The path of a violation has the separator of the machine it was read on.
+    #[test]
+    fn unread_evidence_is_told_from_other_kinds_with_either_separator() {
+        let violation = |subject: &str| {
+            EvidenceViolation::new(
+                EvidenceFailureClass::RecordDigestMismatch,
+                subject,
+                "changed",
+            )
+        };
+        let evidence = [
+            "kind=evidence/month=2026-12/20261224t000000000z_0a1b2c3d.jsonl:3",
+            r"kind=evidence\month=2026-12\20261224t000000000z_0a1b2c3d.jsonl:3",
+            "evidence",
+        ];
+        let others = [
+            "kind=review/area=cart/x_0a1b2c3d.json",
+            r"kind=review\area=cart\x_0a1b2c3d.json",
+        ];
+        let ctx = ctx_with(
+            Vec::new(),
+            evidence
+                .iter()
+                .chain(&others)
+                .map(|s| violation(s))
+                .collect(),
+        );
+        let unread: Vec<String> = unread_evidence(&ctx).map(|v| v.subject).collect();
+        assert_eq!(unread, evidence);
     }
 
     /// s44: the three spec-corpus reads `GateContext::load` performs are

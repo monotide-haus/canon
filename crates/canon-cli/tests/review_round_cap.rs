@@ -10,6 +10,8 @@
 mod advisory;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -264,22 +266,7 @@ fn finding(repo: &Path, change: &str, round: u32, seq: u32, extra: &[&str]) -> O
 }
 
 fn records_under(dir: &Path) -> Vec<Value> {
-    let mut found = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.extension().is_some_and(|ext| ext == "json") {
-                found.push(serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap());
-            }
-        }
-    }
-    found
+    records::records_below(dir)
 }
 
 /// Every stored review (ledger and archive).
@@ -383,7 +370,7 @@ fn plant_subject(repo: &Path, id: &str, status: &str, at: DateTime<Utc>, changes
     version["status"] = json!(status);
     version["at"] = json!(at.to_rfc3339_opts(SecondsFormat::Micros, true));
     version["change_ids"] = json!(changes);
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
         .unwrap();
     let digest: String = Sha256::digest(serde_json::to_vec(&version).unwrap())
         .iter()
@@ -1130,11 +1117,8 @@ fn an_unreadable_committed_finding_refuses_the_write_and_is_named_once_by_the_ga
     let first = finding(r, CHANGE, 1, 1, &[]);
     assert!(first.status.success(), "{}", text(&first));
     let ledger = r.join(".canon/ledger/kind=finding");
-    let file = std::fs::read_dir(&ledger)
-        .unwrap()
-        .flatten()
-        .map(|entry| entry.path())
-        .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+    let file = records::record_files(&ledger)
+        .pop()
         .expect("the committed finding");
     std::fs::write(&file, "{\"schema\": 3, 1: 2}").unwrap();
     let name = file.file_name().unwrap().to_string_lossy().to_string();
@@ -1177,11 +1161,8 @@ fn a_tampered_or_misnamed_committed_review_or_finding_refuses_the_ship_with_revi
             assert!(added.status.success(), "{}", text(&added));
         }
         let dir_of_kind = r.join(format!(".canon/ledger/kind={kind}"));
-        let file = std::fs::read_dir(&dir_of_kind)
-            .unwrap()
-            .flatten()
-            .map(|entry| entry.path())
-            .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+        let file = records::record_files(&dir_of_kind)
+            .pop()
             .expect("the committed record");
         if damage == "tampered" {
             let mut body: Value =
@@ -1193,7 +1174,7 @@ fn a_tampered_or_misnamed_committed_review_or_finding_refuses_the_ship_with_revi
             let stem = file.file_stem().unwrap().to_string_lossy().to_string();
             let last = if stem.ends_with('0') { '1' } else { '0' };
             let renamed = format!("{}{last}.json", &stem[..stem.len() - 1]);
-            std::fs::rename(&file, dir_of_kind.join(renamed)).unwrap();
+            std::fs::rename(&file, file.with_file_name(renamed)).unwrap();
         }
         plant_subject(r, "demo", "verifying", Utc::now(), &[CHANGE]);
         let ship = run(
@@ -1233,11 +1214,8 @@ fn an_unreadable_staged_finding_refuses_a_write_no_promote_follows() {
     let staged = finding(r, CHANGE, 1, 1, &[]);
     assert!(staged.status.success(), "{}", text(&staged));
     let staging = r.join(".canon/ledger/_staging/kind=finding");
-    let file = std::fs::read_dir(&staging)
-        .unwrap()
-        .flatten()
-        .map(|entry| entry.path())
-        .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+    let file = records::record_files(&staging)
+        .pop()
         .expect("the staged finding");
     std::fs::write(&file, "{\"schema\": 3, 1: 2}").unwrap();
 
@@ -1574,11 +1552,8 @@ fn review_round_cap_17_an_unreadable_old_version_of_a_finding_is_reported_and_re
         ],
     );
     let archive = r.join(".canon/archive/kind=finding");
-    let old = std::fs::read_dir(&archive)
-        .expect("the close archived the first version")
-        .flatten()
-        .map(|entry| entry.path())
-        .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+    let old = records::record_files(&archive)
+        .pop()
         .expect("an archived finding");
     std::fs::write(&old, "{").unwrap();
     assert!(cap_subjects(r).is_empty(), "a cap alone does not read it");

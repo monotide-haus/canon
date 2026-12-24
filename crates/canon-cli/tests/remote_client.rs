@@ -7,6 +7,8 @@
 mod harness;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::collections::{BTreeMap, HashMap};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -19,6 +21,8 @@ use serde_json::{json, Map, Value};
 use tempfile::TempDir;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef01234567";
+/// The ref the history of the served records hangs under, as `canon-server` names it to its canon.
+const RECORDS_REF: &str = "refs/canon/records";
 const REPOSITORY: &str = "acme/widget";
 
 /// What a test makes the server do, and what it saw.
@@ -32,6 +36,8 @@ struct Script {
     ran: Vec<String>,
     /// The names under which uploaded files were put for a run.
     placed: Vec<String>,
+    /// What each run printed on its standard output.
+    printed: Vec<String>,
 }
 
 struct Double {
@@ -39,6 +45,8 @@ struct Double {
     script: Arc<Mutex<Script>>,
     /// The served folder.
     folder: std::path::PathBuf,
+    /// The commit of the served code.
+    commit: String,
     home: TempDir,
     _scratch: TempDir,
     _served: TempDir,
@@ -104,6 +112,7 @@ fn document(
 /// The request as the front reads it, and what answers it.
 struct Front {
     folder: std::path::PathBuf,
+    commit: String,
     home: std::path::PathBuf,
     uploads: HashMap<String, Vec<u8>>,
     answered: HashMap<String, Reply>,
@@ -191,7 +200,13 @@ impl Front {
             .args(["--repo", "."])
             .current_dir(&self.folder)
             .env("HOME", &self.home)
-            .env("XDG_CONFIG_HOME", self.home.join(".config"));
+            .env("XDG_CONFIG_HOME", self.home.join(".config"))
+            .envs(served_env(&self.commit));
+        let sent = self.script.lock().unwrap().placed.clone();
+        if !placed.is_empty() {
+            let sent = &sent[sent.len() - placed.len()..];
+            command.env("CANON_REQUEST_FILES", json!(sent).to_string());
+        }
         if !input.is_empty() {
             command.args(["--input", &Value::Object(input).to_string()]);
         }
@@ -211,14 +226,25 @@ impl Front {
         for file in placed {
             std::fs::remove_file(file).unwrap();
         }
-        self.script.lock().unwrap().ran.push(id.to_string());
         let run = Run {
             exit: u8::try_from(output.status.code().expect("an exit status")).expect("a small one"),
             stdout: String::from_utf8(output.stdout).expect("text"),
             stderr: String::from_utf8(output.stderr).expect("text"),
         };
+        let mut script = self.script.lock().unwrap();
+        script.ran.push(id.to_string());
+        script.printed.push(run.stdout.clone());
         (200, serde_json::to_value(run).expect("serializes"))
     }
+}
+
+/// What `canon-server` tells the canon of every run.
+fn served_env(commit: &str) -> [(&'static str, &str); 3] {
+    [
+        ("CANON_SERVED", "1"),
+        ("CANON_CODE_COMMIT", commit),
+        ("CANON_RECORDS_REF", RECORDS_REF),
+    ]
 }
 
 impl Double {
@@ -227,12 +253,17 @@ impl Double {
         let home = TempDir::new().unwrap();
         let served = harness::fixture(home.path());
         let folder = served.path().canonicalize().unwrap();
+        harness::git(&folder, &["update-ref", RECORDS_REF, "HEAD"]);
+        let commit = harness::git(&folder, &["rev-parse", "HEAD"])
+            .trim()
+            .to_string();
         let scratch = TempDir::new().unwrap();
         let script = Arc::new(Mutex::new(Script::default()));
         let listener = tiny_http::Server::http("127.0.0.1:0").expect("a port");
         let url = format!("http://{}", listener.server_addr());
         let mut front = Front {
             folder: folder.clone(),
+            commit: commit.clone(),
             home: scratch.path().to_path_buf(),
             uploads: HashMap::new(),
             answered: HashMap::new(),
@@ -260,6 +291,7 @@ impl Double {
             url,
             script,
             folder,
+            commit,
             home: TempDir::new().unwrap(),
             _scratch: scratch,
             _served: served,
@@ -448,12 +480,27 @@ fn server_client_01_a_review_written_in_one_empty_folder_is_read_in_another_with
     assert_eq!(keyed, [true, false], "a write carries a key, a read none");
 }
 
-/// The reads and refusals people run every day print what they print in the folder itself, byte for byte.
+/// The reads and refusals people run every day print what they print in the folder itself, byte for byte, and end as they end
+/// there. Where local mode names a file or says nothing of a commit, a server's canon words its answer otherwise
+/// (`server.client.15`): there the client prints what the server's canon printed.
 #[test]
 fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
     let server = Double::start();
     server.login();
     let elsewhere = TempDir::new().unwrap();
+    // the served folder's canon run as the server runs it
+    let served = |folder: &Path, args: &[&str]| {
+        hermetic::canon()
+            .args(args)
+            .args(["--repo", "."])
+            .current_dir(folder)
+            .env("HOME", server.home.path())
+            .env("CANON_ACTOR", "alice")
+            .env("CANON_SESSION", "alice-session")
+            .envs(served_env(&server.commit))
+            .output()
+            .expect("run canon")
+    };
 
     // A read that finds the scenario index behind its feature files brings it up to date and says so, once for each folder:
     // the server's folder and a copy of it start from the same state.
@@ -470,14 +517,15 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
     for args in [
         &["changes", "list"][..],
         &["findings", "list", "--change", "add-login"],
+        &["findings", "list", "--change", "add-login", "--json"],
         &["scenarios", "list"],
-        &["scenarios", "list", "--limit", "1"],
         &["subjects", "get", "demo"],
-        &["briefs", "get", "add-login"],
+        &["subjects", "get", "demo", "--json"],
         &["briefs", "check", "add-login"],
         &["workflows", "status", "add-login"],
-        &["gate", "check"],
+        &["workflows", "status", "add-login", "--json"],
         &["query", "--kind", "evidence"],
+        &["query", "--kind", "evidence", "--json"],
         &[
             "findings",
             "close",
@@ -485,16 +533,35 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
             "--disposition",
             "rejected",
         ],
+        &[
+            "findings",
+            "close",
+            "add-login_9_9",
+            "--disposition",
+            "rejected",
+            "--json",
+        ],
     ] {
-        for json in [false, true] {
-            let args = if json {
-                [args, &["--json"]].concat()
-            } else {
-                args.to_vec()
-            };
-            let theirs = server.canon(elsewhere.path(), &args);
-            assert_same(&theirs, &server.local(&args), &args);
-        }
+        let theirs = server.canon(elsewhere.path(), args);
+        assert_same(&theirs, &server.local(args), args);
+    }
+    for args in [
+        &["changes", "list", "--json"][..],
+        &["briefs", "get", "add-login"],
+        &["briefs", "get", "add-login", "--json"],
+        &["briefs", "check", "add-login", "--json"],
+        &["status"],
+        &["status", "--json"],
+        &["gate", "check"],
+        &["gate", "check", "--json"],
+    ] {
+        let theirs = server.canon(elsewhere.path(), args);
+        assert_same(&theirs, &served(&server.folder, args), args);
+        assert_eq!(
+            theirs.status.code(),
+            server.local(args).status.code(),
+            "{args:?}"
+        );
     }
 }
 
@@ -502,16 +569,10 @@ fn server_client_02_a_command_prints_what_it_prints_in_local_mode() {
 /// record of that kind.
 fn writers(folder: &Path, kind: &str) -> BTreeMap<String, (String, String)> {
     let ledger = folder.join(".canon/ledger").join(format!("kind={kind}"));
-    let entries = match std::fs::read_dir(&ledger) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return BTreeMap::new(),
-        Err(error) => panic!("{}: {error}", ledger.display()),
-    };
-    entries
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| path.extension().is_some_and(|end| end == "json"))
+    records::record_files(&ledger)
+        .into_iter()
         .map(|path| {
-            let record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            let record = records::records_in(&path).remove(0);
             let who = |name: &str| {
                 record["actor"][name]
                     .as_str()
@@ -663,6 +724,11 @@ fn server_client_03_a_command_repeated_after_a_lost_answer_adds_nothing() {
 
     let again = server.canon(dir.path(), &args);
     assert!(again.status.success(), "{}", said(&again));
+    assert_eq!(
+        String::from_utf8_lossy(&again.stdout),
+        server.script.lock().unwrap().printed[0],
+        "the first answer"
+    );
     let after = server.canon(dir.path(), &args);
     let script = server.script.lock().unwrap();
     assert_eq!(script.ran, ["findings.create", "findings.create"]);
@@ -823,6 +889,7 @@ fn server_client_05_the_server_comes_from_the_options_the_environment_or_the_poi
     let run = |args: &[&str], env: &[(&str, &str)]| client(&below, server.home.path(), args, env);
     let pointed = run(list, &[]);
     assert!(pointed.status.success(), "{}", said(&pointed));
+    assert_eq!(server.script.lock().unwrap().ran, ["changes.list"]);
     let gadget = [("CANON_REPOSITORY", "acme/gadget")];
     assert_eq!(code(&run(list, &gadget)).1, "REPOSITORY_NOT_FOUND");
     let named = run(&[&["--repository", REPOSITORY], list].concat(), &gadget);
@@ -878,6 +945,35 @@ fn server_client_06_the_files_a_command_names_go_with_it() {
             .all(|path| path.starts_with(".canon") || path.starts_with("uploads")),
         "{changed:?}"
     );
+    let inside = canon_cli::brief_approve::sha256_hex(b"inside");
+    let attached: Vec<(String, String)> = records(&server.folder, &changed, "evidence")
+        .iter()
+        .flat_map(|record| record["attachments"].as_array().into_iter().flatten())
+        .map(|file| {
+            let text = |name: &str| file[name].as_str().unwrap_or_default().to_string();
+            (text("path"), text("sha256"))
+        })
+        .collect();
+    assert_eq!(
+        attached,
+        [
+            ("shot.png".to_string(), inside),
+            (format!("uploads/{}/log.txt", &digest[..8]), digest),
+        ],
+        "{changed:?}"
+    );
+}
+
+/// The records of `kind` among `changed` of the served folder.
+fn records(folder: &Path, changed: &[std::path::PathBuf], kind: &str) -> Vec<Value> {
+    let ledger = Path::new(".canon/ledger").join(format!("kind={kind}"));
+    changed
+        .iter()
+        .filter(|path| path.starts_with(&ledger))
+        .map(|path| folder.join(path))
+        .filter(|path| path.is_file())
+        .flat_map(|path| records::records_in(&path))
+        .collect()
 }
 
 /// A batch is one call for each element, which the server answers as it answers a single one.
@@ -887,6 +983,7 @@ fn server_client_07_a_batch_is_one_call_for_each_element() {
     server.login();
     let dir = TempDir::new().unwrap();
     let finding = |seq: u8| json!({"change": "add-login", "round": 3, "seq": seq, "severity": "note", "actor": "alice", "summary": "one of two"});
+    let before = harness::tree(&server.folder);
     let out = server.canon(
         dir.path(),
         &[
@@ -900,6 +997,14 @@ fn server_client_07_a_batch_is_one_call_for_each_element() {
     assert!(out.status.success(), "{}", said(&out));
     let items = harness::document(&out)["data"]["items"].clone();
     assert_eq!(items.as_array().map(Vec::len), Some(2), "{items}");
+    let changed = harness::changed(&before, &harness::tree(&server.folder));
+    let mut recorded: Vec<u64> = records(&server.folder, &changed, "finding")
+        .iter()
+        .filter(|record| record["summary"] == "one of two")
+        .filter_map(|record| record["seq"].as_u64())
+        .collect();
+    recorded.sort_unstable();
+    assert_eq!(recorded, [1, 2], "{changed:?}");
     let script = server.script.lock().unwrap();
     assert_eq!(script.ran, ["findings.create", "findings.create"]);
     assert_ne!(script.keys[0], script.keys[1]);
@@ -977,8 +1082,9 @@ fn server_client_12_a_damaged_credentials_file_is_refused_and_kept() {
     assert_eq!(kept, damaged);
 }
 
-/// A folder of the remote mode before 0.63 may hold the only copy of a record. Every command that would work in it, or on a
-/// server in its place, says where the records are and leaves each file as it is.
+/// A folder of the remote mode before 0.63 may hold the only copy of a record. Every command that would read or write records in it,
+/// or on a server in its place, says where the records are and leaves each file as it is. The commands that keep canon's
+/// instructions touch no record and are not stopped; neither is a repository whose `.canon/` is in its own git.
 #[test]
 fn server_client_09_a_folder_with_an_old_copy_is_refused_and_left_as_it_is() {
     let home = TempDir::new().unwrap();
@@ -989,6 +1095,7 @@ fn server_client_09_a_folder_with_an_old_copy_is_refused_and_left_as_it_is() {
         "canon.yaml",
         "storage: {mode: remote}\nremote: {url: 'https://canon.example.com'}\n",
     );
+    harness::put(root, ".canon/format", "0.58\n");
     harness::put(
         root,
         ".canon/ledger/kind=finding/draft.json",
@@ -1031,6 +1138,42 @@ fn server_client_09_a_folder_with_an_old_copy_is_refused_and_left_as_it_is() {
     harness::put(root, "canon.yaml", pointer);
     let out = client(root, home.path(), &["status", "--json"], &[]);
     assert_eq!(code(&out), (Some(2), "REMOTE_COPY_CONFLICT".into()));
+    for command in [
+        "init-check",
+        "skills-check",
+        "skills-doctor",
+        "skills-install",
+    ] {
+        let out = client(root, home.path(), &[command, "--json"], &[]);
+        assert!(out.status.success(), "{command}: {}", said(&out));
+    }
+    assert_eq!(
+        std::fs::read_to_string(root.join(".canon/ledger/kind=finding/draft.json")).unwrap(),
+        "{\"never\": \"sent\"}\n"
+    );
+
+    // a repository that moved to a server and keeps its old `.canon/` in its own git holds no copy
+    let server = Double::start();
+    server.login();
+    let moved = TempDir::new().unwrap();
+    let pointer = format!(
+        "remote: {{url: '{}', repository: {REPOSITORY}}}\n",
+        server.url
+    );
+    harness::put(moved.path(), "canon.yaml", &pointer);
+    harness::put(moved.path(), ".canon/format", "0.58\n");
+    harness::put(moved.path(), ".canon/ledger/kind=finding/kept.json", "{}\n");
+    harness::git(moved.path(), &["init", "-q", "."]);
+    harness::git(moved.path(), &["add", "-A"]);
+    harness::git(moved.path(), &["commit", "-q", "-m", "moved"]);
+    for args in [
+        &["skills-install", "--json"][..],
+        &["changes", "list", "--json"],
+    ] {
+        let out = client(moved.path(), server.home.path(), args, &[]);
+        assert!(out.status.success(), "{args:?}: {}", said(&out));
+    }
+    assert_eq!(server.script.lock().unwrap().ran, ["changes.list"]);
 }
 
 /// Once the old copy is out of the folder, the pointer is all it needs.
@@ -1055,6 +1198,8 @@ fn server_client_11_a_folder_without_its_old_copy_works_by_the_pointer() {
     std::fs::remove_dir_all(root.join(".canon")).unwrap();
     let out = run();
     assert!(out.status.success(), "{}", said(&out));
+    assert!(said(&out).contains("add-login"), "{}", said(&out));
+    assert_eq!(server.script.lock().unwrap().ran, ["changes.list"]);
     assert!(!root.join(".canon").exists());
 }
 
@@ -1103,4 +1248,25 @@ fn server_client_13_a_canon_yaml_of_the_old_remote_mode_is_refused() {
             Vec::<std::path::PathBuf>::new()
         );
     }
+}
+
+/// A command gives up a server that takes its call and never answers after the wait every command has, which the test shortens;
+/// how long that wait is, longer than a server lets one run take, is pinned beside it (`remote::http`).
+#[test]
+fn server_client_18_a_command_gives_up_a_silent_server_after_its_wait() {
+    let silent = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let url = format!("http://{}", silent.local_addr().unwrap());
+    let (home, dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    assert!(login(home.path(), &url, TOKEN).status.success());
+    let env = [
+        ("CANON_SERVER", url.as_str()),
+        ("CANON_REPOSITORY", REPOSITORY),
+        ("CANON_TEST_SERVER_WAIT_MS", "1000"),
+    ];
+    let out = client(dir.path(), home.path(), &["status", "--json"], &env);
+    assert_eq!(code(&out), (Some(2), "REMOTE_UNAVAILABLE".into()));
+    assert!(said(&out).contains("no answer within 1s"), "{}", said(&out));
+    silent.set_nonblocking(true).expect("a listener");
+    assert!(silent.accept().is_ok(), "the call arrived");
+    assert!(silent.accept().is_err(), "and was not sent again");
 }

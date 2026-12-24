@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -113,10 +115,7 @@ fn tree_state(repo: &Path) -> (Vec<PathBuf>, usize) {
 
 /// The committed evidence records.
 fn committed(repo: &Path) -> Vec<Value> {
-    files_under(&repo.join(".canon/ledger/kind=evidence"), ".json")
-        .into_iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(".canon/ledger/kind=evidence"))
 }
 
 fn recorded_ids(repo: &Path) -> Vec<String> {
@@ -364,7 +363,7 @@ fn evidence_add_126_a_batch_records_what_its_briefs_allow_and_reports_the_rest()
         );
     }
     assert_eq!(warnings(&doc, "BRIEF_SCENARIO_SKIPPED"), 2);
-    assert_eq!(doc["meta"]["schemaVersion"], "1.3");
+    assert_eq!(doc["meta"]["schemaVersion"], "1.4");
     assert_eq!(tree_state(repo).1, 1, "the report is stored once");
 
     let after = json(&ok(repo, &["status", "--json"]));

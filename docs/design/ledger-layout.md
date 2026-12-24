@@ -63,6 +63,34 @@ plain number 1. Example: today's review path is 48 tokens, the new one 18.
   2026-10-26: a directory level exists only in trees people author, i.e.
   `specs/kind=feature/area=<area>/`; an area's source is always the scenario
   id's first segment, which the name carries).
+  **Changed in 0.63.1** (`canon-0-63-1-evidence-storage`): the rule was made
+  for 3,145 files. Three kinds have one folder more, below which the name is
+  as R2 to R7 say, but for evidence:
+  - Evidence: `month=<yyyy-mm>/<time>_<digest8>.jsonl`, one file for each
+    command that records it, one record a line. `<time>` is that of the oldest
+    record in UTC, and the digest is of the file's bytes. A file is never
+    edited. It moves to the archive when each of its lines is superseded.
+    A server that sent an archived file to its lake leaves
+    `<time>_<digest8>.summary.jsonl` in its place, one line for each record
+    without `evidence` and `evidence_note`. Its `<digest8>` is of the
+    summary's own bytes, and the `digest` in a line is the original's. A
+    summary is read as archived records are, and only in the archive.
+  - Reviews: `area=<area>/`, the first segment of the scenario id, and
+    `area=-` for a review that names no scenario.
+  - Findings: `change=<change>/`: more than half of them name no scenario.
+
+  Every read holds a file against its name. A line that does not read but
+  says which scenario it is of still supersedes the older ones, so no older
+  verdict comes back in its place, and no evidence file moves to the archive
+  until it is mended; a line that names no scenario or is no JSON supersedes
+  nothing. The gate reports each by file and line. One that says no time that
+  reads counts as the newest. While any evidence of the ledger does not read,
+  no command decides on a verdict: a subject does not ship, and an audit, an
+  accepted divergence and a delegated decision are refused.
+
+  The name holds the file to its bytes, so git must not change them:
+  `.canon/.gitattributes` has the line `*.jsonl -text`. canon does not read
+  other line ends as its own; the gate says which line is missing.
 - **R2. Components are typed, escaping happens only at the path.** A table
   in `canon-model`, next to `RecordKind`, gives each kind's components as
   typed values (below). Folds, query output, cursors and error messages use

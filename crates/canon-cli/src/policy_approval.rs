@@ -212,6 +212,13 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
     }
 }
 
+/// [`advisory`] of a policy that changed since its approval, which the approval of a brief leaves as it is.
+pub(crate) fn changed_since_approval_warning(repo: &Path) -> Option<crate::json_out::Warning> {
+    matches!(approval_state(repo), ApprovalState::Changed { .. })
+        .then(|| advisory(repo))
+        .flatten()
+}
+
 /// The one advisory `canon gate check` and `canon status` print, or
 /// `None` when there is nothing to say (no policy, or an approval that
 /// still matches). Each line names the command that resolves it; the

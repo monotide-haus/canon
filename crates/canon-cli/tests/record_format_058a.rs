@@ -2,6 +2,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -204,17 +206,16 @@ fn seed_repo() -> TempDir {
 }
 
 fn ledger_files(repo: &Path, kind: &str) -> Vec<PathBuf> {
-    let dir = repo.join(".canon/ledger").join(format!("kind={kind}"));
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut out: Vec<PathBuf> = rd
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
-        .collect();
-    out.sort();
-    out
+    records::record_files(&repo.join(".canon/ledger").join(format!("kind={kind}")))
+}
+
+/// The bytes of a file that holds `record` alone: one line for evidence, indented JSON for any other kind.
+fn file_bytes(record: &Value) -> Vec<u8> {
+    if record["kind"] == "evidence" {
+        format!("{record}\n").into_bytes()
+    } else {
+        serde_json::to_vec_pretty(record).unwrap()
+    }
 }
 
 fn read_json(path: &Path) -> Value {
@@ -321,7 +322,7 @@ fn format_envelope_01_digest_authority_activity_and_tamper_failure() {
     // Failure path 2: tamper committed record body -> gate check reports `record-digest-mismatch`.
     let mut tampered = rec;
     tampered["evidence_note"]["summary"] = json!("tampered summary");
-    let tampered_bytes = serde_json::to_vec_pretty(&tampered).unwrap();
+    let tampered_bytes = file_bytes(&tampered);
     std::fs::write(&files[0], &tampered_bytes).unwrap();
     let gate_out = canon(r, &["gate", "check", "--json"]);
     assert!(!gate_out.status.success());
@@ -355,7 +356,7 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
         canon_store::partition::expected_relative_path(RecordKind::Evidence, &legacy).unwrap();
     let abs = r.join(".canon/ledger").join(&rel);
     std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
-    std::fs::write(&abs, serde_json::to_vec_pretty(&legacy).unwrap()).unwrap();
+    std::fs::write(&abs, file_bytes(&legacy)).unwrap();
 
     // Also satisfy auth.login.02 so gate passes cleanly.
     ok(
@@ -440,7 +441,7 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
 
     for (reason, kind, body) in cases {
         let p = canon_store::partition::expected_relative_path(kind, &body).unwrap();
-        let bytes = serde_json::to_vec_pretty(&body).unwrap();
+        let bytes = file_bytes(&body);
 
         // 1) Ledger route: gate check -> record-malformed, query -> RECORD_CORRUPT with reason.
         let target = r.join(".canon/ledger").join(&p);
@@ -530,11 +531,7 @@ fn format_envelope_02_legacy_generations_pass_and_malformed_fail_closed() {
             .unwrap();
     let staged_path = r.join(".canon/ledger/_staging").join(&staged_p);
     std::fs::create_dir_all(staged_path.parent().unwrap()).unwrap();
-    std::fs::write(
-        &staged_path,
-        serde_json::to_vec_pretty(&staged_unknown).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(&staged_path, file_bytes(&staged_unknown)).unwrap();
     let pr_u = canon(r, &["gate", "promote", "--json"]);
     assert_eq!(
         pr_u.status.code(),
@@ -1587,7 +1584,7 @@ fn format_pointer_02_finding_pointer_resolves_across_archive_and_refuses_bad_tar
         canon_store::partition::expected_relative_path(RecordKind::Evidence, &legacy).unwrap();
     let leg_abs = r.join(".canon/ledger").join(&leg_rel);
     std::fs::create_dir_all(leg_abs.parent().unwrap()).unwrap();
-    std::fs::write(&leg_abs, serde_json::to_vec_pretty(&legacy).unwrap()).unwrap();
+    std::fs::write(&leg_abs, file_bytes(&legacy)).unwrap();
     let leg_arg = format!(".canon/ledger/{}#/verdict", leg_rel.display());
     let legacy_ptr = canon(
         r,
@@ -1805,7 +1802,7 @@ fn format_consumer_01_mixed_057_058a_fixture_and_caller_audit() {
         canon_store::partition::expected_relative_path(RecordKind::Evidence, &legacy_ev).unwrap();
     let leg_abs = r.join(".canon/ledger").join(&leg_rel);
     std::fs::create_dir_all(leg_abs.parent().unwrap()).unwrap();
-    std::fs::write(&leg_abs, serde_json::to_vec_pretty(&legacy_ev).unwrap()).unwrap();
+    std::fs::write(&leg_abs, file_bytes(&legacy_ev)).unwrap();
 
     // 2. New 0.58a gen-2 verification + validation for auth.login.02.
     ok(
@@ -1911,7 +1908,7 @@ fn format_consumer_02_mixed_generation_corrupt_record_fails_gate_and_query() {
     let dir = seed_repo();
     let r = dir.path();
     // Write a corrupted 0.57 evidence record that carries a 0.58a field (`digest`) -> HYBRID_FIELDS.
-    let ledger_dir = r.join(".canon/ledger/kind=evidence");
+    let ledger_dir = r.join(".canon/ledger/kind=evidence/month=2026-06");
     std::fs::create_dir_all(&ledger_dir).unwrap();
     let bad = json!({
         "schema": 1,
@@ -1926,8 +1923,8 @@ fn format_consumer_02_mixed_generation_corrupt_record_fails_gate_and_query() {
         "run_seq": 1,
         "round": 1
     });
-    let bad_path = ledger_dir.join("root_auth.login.01_11112222.json");
-    std::fs::write(&bad_path, serde_json::to_vec_pretty(&bad).unwrap()).unwrap();
+    let bad_path = ledger_dir.join("20260601t000000000z_11112222.jsonl");
+    std::fs::write(&bad_path, file_bytes(&bad)).unwrap();
 
     let gate = canon(r, &["gate", "check", "--json"]);
     assert!(

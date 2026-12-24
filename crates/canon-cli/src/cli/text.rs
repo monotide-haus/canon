@@ -75,7 +75,7 @@ pub enum FileCommand {
     List(FileListArgs),
     /// Put a file beside a change's brief
     #[command(
-        after_help = "Examples:\n  canon files put design~receipt.json --parent add-login --file out/receipt.json\n\nThe id is the file's name beside the brief, with `/` written `~`. `--expected` (the `sha256` `files list` answered, or\n`none` for a new file) refuses the write (FILE_CONFLICT) when the file has moved since."
+        after_help = "Examples:\n  canon files put design~receipt.json --parent add-login --file out/receipt.json\n\nThe id is the file's name beside the brief, with `/` written `~`. `--expected` (the `sha256` `files list` answered, or\n`none` for a new file) refuses the write (FILE_CONFLICT) when the file has moved since.\n\nThe file lies in git as it is, also with `attachments: lfs`: attach videos and large pictures to evidence."
     )]
     Put(FilePutArgs),
 }

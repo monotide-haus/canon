@@ -1,0 +1,70 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="nextest-run" tests="43" skipped="0" failures="0" errors="0" uuid="9894b9bb-4445-4131-be4d-339738804d4d" timestamp="2026-12-24T21:14:48.858+00:00" time="14.282">
+    <testsuite name="canon-cli::brief_approve" tests="27" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_03_the_same_answer_after_a_materials_edit_writes_nothing" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:48.864+00:00" time="1.060" />
+        <testcase name="brief_contract_02_a_digest_shown_before_a_materials_edit_still_records_the_answer" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:48.864+00:00" time="1.196" />
+        <testcase name="brief_contract_01_a_materials_edit_and_a_rewrap_keep_the_approval" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:48.864+00:00" time="1.226" />
+        <testcase name="a_replace_ref_or_a_graft_added_or_removed_searches_the_history_again" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:48.864+00:00" time="1.689" />
+        <testcase name="brief_contract_04_a_changed_touches_list_stands_but_only_a_new_approval_records_it" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:49.927+00:00" time="1.414" />
+        <testcase name="brief_contract_06_reordered_flow_items_void_the_approval_and_are_named" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:50.090+00:00" time="1.369" />
+        <testcase name="brief_contract_05_a_changed_number_keeps_the_approval_and_is_named" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:50.060+00:00" time="1.401" />
+        <testcase name="brief_contract_07_a_renamed_section_voids_the_approval_and_both_sections_are_named" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:50.553+00:00" time="1.376" />
+        <testcase name="brief_contract_10_a_changed_kind_voids_the_approval_and_is_named" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:51.460+00:00" time="1.185" />
+        <testcase name="brief_contract_08_ship_refuses_a_changed_scope_naming_the_section" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:51.341+00:00" time="1.464" />
+        <testcase name="brief_contract_12_a_source_line_added_in_a_section_is_contract_text" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:51.929+00:00" time="1.165" />
+        <testcase name="brief_contract_14_an_outdated_digest_is_refused_naming_no_section_and_writes_nothing" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:52.805+00:00" time="1.184" />
+        <testcase name="brief_contract_13_an_approved_line_typed_in_a_section_is_contract_text" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:52.645+00:00" time="1.380" />
+        <testcase name="brief_contract_11_restored_text_leaves_no_warning" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:51.461+00:00" time="2.667" />
+        <testcase name="brief_contract_15_a_section_the_repository_requires_is_contract_and_is_named" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:53.094+00:00" time="1.419" />
+        <testcase name="brief_contract_17_an_unchanged_061_approval_stands_without_history" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:54.025+00:00" time="0.994" />
+        <testcase name="brief_contract_18_a_061_approval_stands_through_a_materials_edit_and_is_not_rewritten" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:54.129+00:00" time="1.049" />
+        <testcase name="brief_contract_16_a_requirement_added_after_the_approval_moves_nothing" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:53.990+00:00" time="1.217" />
+        <testcase name="brief_contract_19_a_contract_edit_keeps_a_061_approval_and_names_the_section" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:54.512+00:00" time="1.278" />
+        <testcase name="brief_contract_20_a_061_approval_of_an_uncommitted_text_holds_and_says_it_is_unrecoverable" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:55.020+00:00" time="1.018" />
+        <testcase name="brief_contract_21_a_shallow_clone_names_the_fetch_and_stands_after_it" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:55.178+00:00" time="1.056" />
+        <testcase name="brief_contract_22_repeating_a_standing_061_approval_writes_nothing" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:55.208+00:00" time="1.050" />
+        <testcase name="brief_contract_25_an_author_record_stands_until_the_contract_changes" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:55.790+00:00" time="1.112" />
+        <testcase name="brief_contract_26_briefs_get_reads_approved_after_a_one_line_materials_edit" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:56.038+00:00" time="0.986" />
+        <testcase name="brief_contract_47_a_history_git_cannot_read_is_asked_again" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:56.235+00:00" time="0.865" />
+        <testcase name="brief_contract_48_a_new_approval_covers_the_edited_text" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:56.258+00:00" time="1.752" />
+        <testcase name="brief_contract_49_a_relayed_answer_is_a_persons_own" classname="canon-cli::brief_approve" timestamp="2026-12-24T21:14:56.903+00:00" time="1.508" />
+    </testsuite>
+    <testsuite name="canon-cli::brief_design_refs" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="authoring_design_pin_12_a_commit_the_clone_does_not_yet_see_merged_passes_after_a_refresh" classname="canon-cli::brief_design_refs" timestamp="2026-12-24T21:14:57.025+00:00" time="1.420" />
+        <testcase name="authoring_design_pin_13_a_commit_not_found_is_told_to_refresh_and_merge_unmerged_design_first" classname="canon-cli::brief_design_refs" timestamp="2026-12-24T21:14:57.100+00:00" time="1.795" />
+    </testsuite>
+    <testsuite name="canon-cli::canon_059_workflow_gates" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_34_a_path_dropped_after_the_approval_still_requires_its_workflow" classname="canon-cli::canon_059_workflow_gates" timestamp="2026-12-24T21:14:58.410+00:00" time="1.063" />
+    </testsuite>
+    <testsuite name="canon-cli::dashboard_briefs" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_23_the_page_approves_a_brief_whose_materials_changed_since_it_loaded" classname="canon-cli::dashboard_briefs" timestamp="2026-12-24T21:14:58.445+00:00" time="1.118" />
+        <testcase name="brief_contract_24_an_approved_brief_returns_to_the_page_only_when_it_is_asked_again" classname="canon-cli::dashboard_briefs" timestamp="2026-12-24T21:14:58.895+00:00" time="1.135" />
+    </testsuite>
+    <testsuite name="canon-cli::divergence_accept" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="divergence_lifecycle_16_compaction_keeps_the_newer_record_of_one_run_and_round" classname="canon-cli::divergence_accept" timestamp="2026-12-24T21:14:59.563+00:00" time="0.450" />
+        <testcase name="divergence_lifecycle_17_the_newer_record_wins_whichever_file_name_sorts_first" classname="canon-cli::divergence_accept" timestamp="2026-12-24T21:15:00.014+00:00" time="0.467" />
+    </testsuite>
+    <testsuite name="canon-cli::delegated_digest" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_46_a_digest_read_before_a_materials_edit_still_approves" classname="canon-cli::delegated_digest" timestamp="2026-12-24T21:14:59.474+00:00" time="1.485" />
+    </testsuite>
+    <testsuite name="canon-cli::canon_058_scenario_lifecycle" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="evidence_test_target_01_binds_report_and_explicit_test_file_with_specific_symbol" classname="canon-cli::canon_058_scenario_lifecycle" timestamp="2026-12-24T21:14:58.011+00:00" time="3.157" />
+    </testsuite>
+    <testsuite name="canon-cli::reverify" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_38_materials_added_to_a_chore_brief_keep_its_review" classname="canon-cli::reverify" timestamp="2026-12-24T21:15:01.168+00:00" time="0.689" />
+        <testcase name="brief_contract_37_a_contract_edit_stops_a_chore_review_counting_until_the_text_is_restored" classname="canon-cli::reverify" timestamp="2026-12-24T21:15:00.959+00:00" time="0.899" />
+        <testcase name="brief_contract_44_a_0_61_chore_review_stands_on_its_committed_brief_after_a_materials_edit" classname="canon-cli::reverify" timestamp="2026-12-24T21:15:01.857+00:00" time="0.729" />
+    </testsuite>
+    <testsuite name="canon-cli::policy_approval_keep" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="format_approvals_06_a_crash_around_the_policy_target_is_reconciled_into_one_record_of_each" classname="canon-cli::policy_approval_keep" timestamp="2026-12-24T21:15:00.482+00:00" time="2.122" />
+    </testsuite>
+    <testsuite name="canon-cli::review_round_cap" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_45_a_round_canon_0_61_recorded_may_be_repeated_for_the_same_contract" classname="canon-cli::review_round_cap" timestamp="2026-12-24T21:15:01.858+00:00" time="0.933" />
+    </testsuite>
+    <testsuite name="canon-cli::subject" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_09_reopening_a_changed_brief_is_refused_naming_what_changed" classname="canon-cli::subject" timestamp="2026-12-24T21:15:02.588+00:00" time="0.533" />
+    </testsuite>
+    <testsuite name="canon-cli::governing_changes" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded" classname="canon-cli::governing_changes" timestamp="2026-12-24T21:15:00.031+00:00" time="3.110" />
+    </testsuite>
+</testsuites>

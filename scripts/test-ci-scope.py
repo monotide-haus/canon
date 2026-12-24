@@ -70,8 +70,9 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertEqual(got["affected_crates"], ["canon-server"])
         self.assertEqual(got["pkg_filter"], "package(canon-server)")
         self.assertEqual(got["changed_tests"], "--test dependencies --test store")
-        self.assertFalse(got["unit_duckdb"])
-        self.assertFalse(got["tests_duckdb"])
+        # one of its tests runs the DuckDB of the image
+        self.assertTrue(got["unit_duckdb"])
+        self.assertTrue(got["tests_duckdb"])
         self.assertFalse(got["atip_changed"])
         self.assertFalse(got["launcher_changed"])
         self.assertFalse(got["platformer_changed"])

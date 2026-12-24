@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -157,10 +159,7 @@ fn evidence_files(repo: &Path) -> Vec<PathBuf> {
 
 /// The committed evidence records of `scenario` (every one when `None`), oldest first.
 fn records(repo: &Path, scenario: Option<&str>) -> Vec<Value> {
-    let mut all: Vec<Value> = files_under(&repo.join(".canon/ledger/kind=evidence"), ".json")
-        .into_iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect();
+    let mut all = records::records_below(&repo.join(".canon/ledger/kind=evidence"));
     all.retain(|r| scenario.is_none_or(|id| r["scenario_id"] == id));
     all.sort_by(|a, b| a["at"].as_str().cmp(&b["at"].as_str()));
     all
@@ -734,8 +733,8 @@ fn evidence_ci_run_10_a_batch_says_how_many_cases_each_report_held() {
     );
     assert_eq!(
         json_of(&out)["meta"]["schemaVersion"],
-        "1.3",
-        "the answer of a batch that carries `reports` and `briefSkipped`"
+        "1.4",
+        "the answer of a batch that carries `reports`, `briefSkipped` and `unnamed`"
     );
 
     // Nothing about the counts is recorded without --from-ci.
@@ -941,13 +940,12 @@ fn red_of(repo: &Path) -> Vec<String> {
 /// Rewrite the committed record of `scenario` that is newest: `change` edits its body, and the file is renamed by the digest of the new body.
 fn rewrite_newest(repo: &Path, scenario: &str, change: impl FnOnce(&mut Value)) {
     let dir = repo.join(".canon/ledger/kind=evidence");
-    let mut files: Vec<(Value, PathBuf)> = files_under(&dir, ".json")
+    let mut files: Vec<(Value, PathBuf)> = records::record_files(&dir)
         .into_iter()
-        .map(|p| {
-            (
-                serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap(),
-                p,
-            )
+        .flat_map(|file| {
+            records::records_in(&file)
+                .into_iter()
+                .map(move |body| (body, file.clone()))
         })
         .collect();
     files.retain(|(body, _)| body["scenario_id"] == scenario);
@@ -958,14 +956,18 @@ fn rewrite_newest(repo: &Path, scenario: &str, change: impl FnOnce(&mut Value)) 
         let d = canon_model::jcs::record_jcs_digest(&body).unwrap();
         body["digest"] = json!(d);
     }
-    let name = path.file_name().unwrap().to_string_lossy().to_string();
-    let stem = name.rsplit_once('_').unwrap().0;
-    let renamed = dir.join(format!(
-        "{stem}_{}.json",
-        canon_store::partition::content_digest(&body)
-    ));
+    // the other records of its file stay as they are
+    let mut whole: Vec<Value> = records::records_in(&path);
+    let old = whole
+        .iter_mut()
+        .find(|record| record["scenario_id"] == scenario)
+        .expect("the record in its file");
+    *old = body;
+    let (renamed, bytes) = canon_store::evidence_files::file_of(&whole).unwrap();
     std::fs::remove_file(path).unwrap();
-    std::fs::write(renamed, serde_json::to_string_pretty(&body).unwrap()).unwrap();
+    let renamed = repo.join(".canon/ledger").join(renamed);
+    std::fs::create_dir_all(renamed.parent().unwrap()).unwrap();
+    std::fs::write(renamed, bytes).unwrap();
 }
 
 /// What `canon gate check` prints for `scenario`: the violation line, when there is one.

@@ -617,3 +617,62 @@ fn workflow_artifact_schema_11_no_schema_behaves_as_before() {
     let out = run(r, &["gate", "check"]);
     assert_eq!(body(&out)["data"]["violations"], serde_json::json!([]));
 }
+
+/// server.front.28: a served run reads no file of git's own folder for a schema a workflow names, for the receipt of a
+/// recorded event, or for the condition of a step that asks for it. In a folder each of them is read.
+#[test]
+fn server_front_28_no_path_of_a_record_or_a_workflow_leads_into_git_s_own_folder() {
+    let served = |r: &Path, args: &[&str]| {
+        let out = hermetic::canon()
+            .args(args)
+            .arg("--json")
+            .env("CANON_ACTOR", "doer")
+            .env("CANON_SESSION", "s-doer")
+            .env("CANON_SERVED", "1")
+            .current_dir(r)
+            .output()
+            .expect("spawn canon binary");
+        body(&out)
+    };
+    let mut read = Vec::new();
+
+    let named = defined(&workflow(
+        "{required: true, kind: artifact, schema: .git/receipt.schema.json}",
+    ));
+    let r = named.path();
+    write(r, ".git/receipt.schema.json", SCHEMA);
+    ok(r, &["workflows", "lock"]);
+    ok(r, &["workflows", "check"]);
+    let checked = served(r, &["workflows", "check"]).to_string();
+    if !checked.contains("`.git/receipt.schema.json` names no readable file") {
+        read.push(format!("the schema a workflow names: {checked}"));
+    }
+
+    let recorded = repo_with(
+        "schema: workflow/1\nid: review\nversion: 1.0.0\ntitle: Review\nsteps:\n  - id: receipt\n    title: Receipt\n    evidence: {required: true, kind: artifact, requiredKeys: [rubric.version]}\n    next: [later]\n  - id: later\n    title: Later\n    notNeededWhen: {step: receipt, key: rubric.version, equals: 1.4.0}\n    evidence: {required: false, kind: path}\n    next: []\n",
+    );
+    let r = recorded.path();
+    write(r, ".git/receipt.json", NEW);
+    let made = done(r, ".git/receipt.json", &[]);
+    assert!(made.status.success(), "{}", text(&made));
+    let later = |answer: &Value| {
+        answer["data"]["workflows"][0]["steps"][1]["status"]
+            .as_str()
+            .unwrap_or_else(|| panic!("no status of the step in {answer}"))
+            .to_string()
+    };
+    let status = ["workflows", "status", "a"];
+    assert_eq!(later(&ok(r, &status)), "not-needed");
+    let left_out = later(&served(r, &status));
+    if left_out == "not-needed" {
+        read.push("the receipt a condition asks for".to_string());
+    }
+    let refused = "artifact `.git/receipt.json` is missing or escapes the repository";
+    let check = ["gate", "check"];
+    assert!(!body(&run(r, &check)).to_string().contains(refused));
+    let gate = served(r, &check).to_string();
+    if !gate.contains(refused) {
+        read.push(format!("the receipt of a recorded event: {gate}"));
+    }
+    assert!(read.is_empty(), "{read:#?}");
+}

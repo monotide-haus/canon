@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 use std::fs;
 use std::path::Path;
@@ -260,13 +262,9 @@ fn report_generation_12_a_record_in_both_tiers_counts_once() {
         "tasks done",
     );
     let evidence_dir = repo.join(".canon/ledger/kind=evidence");
-    let files: Vec<_> = fs::read_dir(&evidence_dir)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .collect();
-    assert_eq!(files.len(), 1, "{files:?}");
-    let body: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(&files[0]).unwrap()).unwrap();
+    let mut found = records::records_below(&evidence_dir);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let body = found.remove(0);
     let progress =
         canon_store::sqlite_tier::SqliteTier::connect(&repo.join(".canon/progress.db")).unwrap();
     let receipt = progress

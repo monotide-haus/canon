@@ -9,6 +9,8 @@
 mod advisory;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 
 use std::collections::BTreeMap;
@@ -247,10 +249,9 @@ fn store(repo: &Path) -> BTreeMap<String, Vec<u8>> {
 
 /// The stored records of `kind`.
 fn records(repo: &Path, kind: &str) -> Vec<Value> {
-    store(repo)
-        .into_iter()
-        .filter(|(path, _)| path.ends_with(".json"))
-        .filter_map(|(_, bytes)| serde_json::from_slice::<Value>(&bytes).ok())
+    ["ledger", "archive"]
+        .iter()
+        .flat_map(|side| records::records_below(&repo.join(".canon").join(side)))
         .filter(|body| body["kind"] == kind)
         .collect()
 }

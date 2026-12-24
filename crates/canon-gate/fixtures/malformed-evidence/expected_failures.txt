@@ -2,4 +2,4 @@
 # A misfiled/invalid-JSON file under kind=evidence/ — the ledger's
 # own fail-loud collection (crate::LedgerCheck), surfaced by subject =
 # the git-tier-relative path of the offending file.
-malformed-evidence kind=evidence/broken.json
+malformed-evidence kind=evidence/month=2026-07/20260710t120000000z_00000000.jsonl:1

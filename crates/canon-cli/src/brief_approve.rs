@@ -2,10 +2,11 @@
 //! (0.19 D3, #46): the one call that records a human's answer to a brief.
 //!
 //! It writes `Approved: <who> <when> — "<words>" (brief sha256:<digest>)`
-//! into the change's `brief.md` and, when the policy has no approval or its
-//! approval names another digest, records the policy approval in the same call
-//! ([`crate::policy_approval`]; skipped when the repo has no policy file). An
-//! approval of the policy's current digest is kept byte for byte, whoever
+//! into the change's `brief.md` and, when the policy was never approved,
+//! records the policy approval in the same call ([`crate::policy_approval`];
+//! skipped when the repo has no policy file). A policy that changed since its
+//! approval is approved by `canon policy approve` alone, and the call says so.
+//! An approval of the policy's current digest is kept byte for byte, whoever
 //! approves the brief (0.61, #324), and an approval file that does not read
 //! refuses the call (`POLICY_APPROVAL_CORRUPT`, `_DENIED`, `_UNAVAILABLE`, the
 //! message naming the file, which is no input of the call and so no `field`)
@@ -51,7 +52,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::brief::approval_value;
-use crate::brief_check::{check, Severity, Waiver};
+use crate::brief_check::{check_to_read, Severity, Waiver};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::delegation::ApprovalDelegation;
@@ -198,7 +199,7 @@ pub(crate) fn brief_title(text: &str) -> Option<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Outcome {
-    /// The brief and the policy now carry the approval.
+    /// The brief, and the policy where this call approves it, now carry the approval.
     Written,
     /// They already carried this very approval: nothing was written.
     Unchanged,
@@ -344,8 +345,10 @@ pub struct Item<'a> {
 struct PolicyPlan {
     /// The policy is approved after the call, kept or written (`policyApproved`).
     approved: bool,
-    /// The call writes the policy approval with the brief's: the policy has no approval or one of another digest.
+    /// The call writes the policy approval with the brief's: the policy was never approved.
     co_approve: bool,
+    /// The policy changed since its approval, so it needs its own.
+    changed: bool,
     /// The policy keys that keep the call from approving the policy ([`held_note`]).
     held: Option<Vec<String>>,
     /// The refusal of an approval file that does not read ([`crate::policy_approval::unreadable_refusal`]).
@@ -420,7 +423,7 @@ fn check_one(
     opts: Opts<'_>,
     tree: Option<&str>,
 ) -> Result<Checked, CliError> {
-    let checked = check(repo, item.change)?;
+    let checked = check_to_read(repo, item.change)?;
     // A deferred or dropped change takes no approval (0.42 `canon changes defer|drop`): refused with nothing written.
     let states = crate::change_state::local_states(repo);
     if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
@@ -1157,6 +1160,8 @@ pub struct Many {
     pub policy_co_approval: bool,
     /// This call wrote the policy approval.
     pub policy_written: bool,
+    /// The policy changed since its approval, and this call leaves it so.
+    pub policy_changed: bool,
     pub relay: Option<RelayAnswer>,
     pub entries: Vec<(ApprovalEntry, Option<Approved>)>,
     /// The first write failure, when one stopped the call.
@@ -1343,6 +1348,7 @@ pub fn approve_all_with(
         policy_held: policy.held,
         policy_co_approval: policy.co_approve,
         policy_written: policy_co_approved_in_batch,
+        policy_changed: policy.changed,
         relay: opts
             .relay
             .map(|relay| RelayAnswer::new(relay, opts.relay_ref)),
@@ -1353,16 +1359,17 @@ pub fn approve_all_with(
 
 /// What the call does about the policy approval ([`PolicyPlan`]). An approval file that does not read refuses every call, delegated or
 /// not (0.61.6). Otherwise a delegated call records none (0.46): its delegation check refuses an unapproved or changed policy. For the
-/// rest, in order: the `code_scopes` keys (0.38), `delegation` (0.46) and `advisory` (0.62) hold the policy approval back, because a
-/// policy whose `code_scopes`, `delegation` or `advisory` is not the last approved policy's is not approved by the approval of a brief: a
-/// human re-approves it with `canon policy approve`, having been shown them, so an agent cannot widen the scopes, write itself a
-/// delegation or turn the checks into warnings with its next brief approval; an approval of the current digest is kept; a policy with none, or one of another digest, is approved with the brief.
-/// A click on the server's web page is the exception: the page shows the brief and no policy, so it approves the brief alone.
+/// rest: an approval of the current digest is kept; a policy that changed since its approval is never approved by the approval of a brief,
+/// because the person answered for the brief and the gate grades by the policy; a policy that was never approved is approved with the brief,
+/// unless its `code_scopes` (0.38), `delegation` (0.46) or `advisory` (0.62) keys hold that back, so that an agent cannot widen the scopes,
+/// write itself a delegation or turn the checks into warnings with its first brief approval, or unless the call is a click on the server's
+/// web page, which shows the brief and no policy.
 fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
     let state = crate::policy_approval::approval_state(repo);
     if delegated && !matches!(state, ApprovalState::Unreadable { .. }) {
         return PolicyPlan::default();
     }
+    let changed = matches!(state, ApprovalState::Changed { .. });
     let co_approve = match state {
         ApprovalState::Unreadable { detail } => {
             return PolicyPlan {
@@ -1373,9 +1380,9 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
                 ..PolicyPlan::default()
             }
         }
-        ApprovalState::NoPolicy => None,
+        ApprovalState::NoPolicy | ApprovalState::Changed { .. } => None,
         ApprovalState::Approved(_) => Some(false),
-        ApprovalState::Unapproved | ApprovalState::Changed { .. } => Some(true),
+        ApprovalState::Unapproved => Some(true),
     };
     if co_approve == Some(true) && crate::served::by_click() {
         return PolicyPlan::default();
@@ -1389,24 +1396,41 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
         held.dedup();
         return PolicyPlan {
             held: Some(held),
+            changed,
             ..PolicyPlan::default()
         };
     }
     PolicyPlan {
         approved: co_approve.is_some(),
         co_approve: co_approve == Some(true),
+        changed,
         ..PolicyPlan::default()
     }
 }
 
+/// The command that approves the policy, in the form whoever reads the answer can run: an agent that relays a human's answer
+/// records that answer, a person approves in their own name.
+fn policy_command(relayed: bool) -> &'static str {
+    if relayed {
+        "canon policy approve --approver <human> --note \"<their words>\" --relayed-via <tool> --relay-ref <source> --actor <your actor id>"
+    } else {
+        "canon policy approve --approver <human> --note \"<words>\""
+    }
+}
+
 /// What the output says when the policy approval was held back ([`policy_plan`]).
-fn held_note(keys: &[String]) -> String {
+fn held_note(keys: &[String], relayed: bool) -> String {
     let named = keys
         .iter()
         .map(|k| format!("`{k}`"))
         .collect::<Vec<_>>()
         .join(", ");
-    format!("; the policy approval was NOT recorded: the policy's `code_scopes`, `delegation` or `advisory` differs from the last approved policy ({named}), so the policy stays unapproved and the gate fails closed until a human reads it and runs `canon policy approve --approver <human> --note \"<words>\"`")
+    format!("; the policy needs its own approval: its `code_scopes`, `delegation` or `advisory` differs from the last approved policy ({named}), so it stays unapproved until a human reads it and `{}` records the approval", policy_command(relayed))
+}
+
+/// What the output says of a policy that changed since its approval.
+fn changed_note(relayed: bool) -> String {
+    format!("; the policy needs its own approval: it changed since it was approved, so the gate stays closed until a human reads it and `{}` records the approval", policy_command(relayed))
 }
 
 /// The findings that stop an approval: blockers, coverage rules and `brief.unattributed` excluded
@@ -1624,6 +1648,19 @@ pub fn run_approve(
         Ok(many) => many,
         Err(e) => return e.emit("canon briefs approve", json),
     };
+    // text says it on the printed line; an answer in JSON carries it as the warning `status` gives
+    if json && many.policy_changed {
+        if let Some(warning) = crate::policy_approval::advisory(&repo) {
+            let mut message = warning.message;
+            if many.relay.is_some() {
+                message = format!(
+                    "{message}; an agent records their answer with `{}`",
+                    policy_command(true)
+                );
+            }
+            crate::json_out::warn("POLICY_CHANGED_SINCE_APPROVAL", message);
+        }
+    }
     if let [(_, Some(approved))] = many.entries.as_slice() {
         let unchanged = many.entries[0].0.outcome == Outcome::Unchanged;
         if unchanged {
@@ -1631,13 +1668,14 @@ pub fn run_approve(
         }
         if !json {
             let policy = match (&approved.policy_held, approved.policy_approved) {
-                (Some(keys), _) => held_note(keys),
+                (Some(keys), _) => held_note(keys, approved.relay.is_some()),
                 (None, true) if many.policy_written => "; policy approval recorded too".to_string(),
                 // The approval of the policy's current digest was kept as it is.
                 (None, true) => String::new(),
                 (None, false) if approved.delegation.is_some() => {
                     "; a delegated approval records no policy approval".to_string()
                 }
+                (None, false) if many.policy_changed => changed_note(approved.relay.is_some()),
                 (None, false) => "; no policy file, so no policy approval".to_string(),
             };
             let verb = if unchanged {
@@ -1690,7 +1728,7 @@ pub fn run_approve(
     };
     if !json {
         let policy = match (&report.policy_held, report.policy_approved, &many.failure) {
-            (Some(keys), _, _) => held_note(keys),
+            (Some(keys), _, _) => held_note(keys, report.relay.is_some()),
             (None, true, _) if many.policy_written => "; policy approval recorded too".to_string(),
             (None, true, Some(_)) if many.policy_co_approval => {
                 "; the policy approval may not be recorded (see the error)".to_string()
@@ -1704,6 +1742,7 @@ pub fn run_approve(
             {
                 "; a delegated approval records no policy approval".to_string()
             }
+            (None, false, _) if many.policy_changed => changed_note(report.relay.is_some()),
             (None, false, _) => "; no policy file, so no policy approval".to_string(),
         };
         for entry in &report.approvals {

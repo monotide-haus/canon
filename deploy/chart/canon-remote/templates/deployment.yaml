@@ -70,6 +70,9 @@ spec:
             {{- if $settings.records }}
             - {name: records, mountPath: /etc/canon/records, readOnly: true}
             {{- end }}
+            {{- if $settings.archive }}
+            - {name: archive, mountPath: /etc/canon/archive, readOnly: true}
+            {{- end }}
             {{- if $settings.approversFile }}
             - {name: approvers, mountPath: /etc/canon/approvers, readOnly: true}
             {{- end }}
@@ -111,6 +114,18 @@ spec:
             items:
               - {key: {{ .usernameKey }}, path: username}
               - {key: {{ .tokenKey }}, path: token}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.secrets.archive }}
+        {{- if $settings.archive }}
+        - name: archive
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - {key: {{ .catalogKey }}, path: catalog}
+              - {key: {{ .accessKeyIdKey }}, path: access-key-id}
+              - {key: {{ .secretAccessKeyKey }}, path: secret-access-key}
         {{- end }}
         {{- end }}
         {{- with .Values.secrets.approvers }}

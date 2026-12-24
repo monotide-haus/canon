@@ -1,3 +1,3 @@
-promoted evidence implementer/it-circular run_seq=1 -> kind=evidence/-_task_it-circular+231.1_<digest8>.json
+promoted evidence implementer/it-circular run_seq=1 -> kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl
 canon gate promote: promoted evidence=1, finding=0, divergence=0
 next: canon subjects create --id <id> --domain <domain> --title "<title>" --actor <unit> --session <session> — no subject exists yet; a subject is the unit status, review and shipping track

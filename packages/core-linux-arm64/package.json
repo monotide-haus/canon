@@ -1,6 +1,6 @@
 {
   "name": "@monotide/canon-core-linux-arm64",
-  "version": "0.63.0",
+  "version": "0.63.1",
   "description": "canon CLI binary for linux arm64 (static musl, runs on any Linux libc)",
   "license": "MIT",
   "type": "module",

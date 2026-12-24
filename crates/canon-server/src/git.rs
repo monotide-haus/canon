@@ -16,11 +16,14 @@ pub const LOCAL: Duration = Duration::from_secs(120);
 /// Why a git call gave no answer.
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
-    #[error("cannot run git: {0}")]
-    Start(#[from] std::io::Error),
-    #[error("`git {command}` did not finish within {} s and was stopped", .limit.as_secs())]
+    #[error("cannot run {command}: {cause}")]
+    Start {
+        command: String,
+        cause: std::io::Error,
+    },
+    #[error("`{command}` did not finish within {} s and was stopped", .limit.as_secs())]
     Stopped { command: String, limit: Duration },
-    #[error("`git {command}` failed: {said}")]
+    #[error("`{command}` failed: {said}")]
     Refused { command: String, said: String },
 }
 
@@ -41,11 +44,29 @@ impl Git {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        Git::program("git", dir, args)
+    }
+
+    /// `git-lfs <args>` in `dir`, which runs under the same rules. Not `git lfs`: a deadline kills the process it started,
+    /// and that is to be the one that moves the bytes.
+    pub fn lfs<I, S>(dir: &Path, args: I) -> Git
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        Git::program("git-lfs", dir, args)
+    }
+
+    fn program<I, S>(program: &'static str, dir: &Path, args: I) -> Git
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
         let args: Vec<OsString> = args
             .into_iter()
             .map(|arg| arg.as_ref().to_owned())
             .collect();
-        let mut command = Command::new("git");
+        let mut command = Command::new(program);
         for (name, _) in std::env::vars_os() {
             if name.to_string_lossy().starts_with("GIT_") {
                 command.env_remove(name);
@@ -66,7 +87,7 @@ impl Git {
         command.args(args);
         Git {
             command,
-            name,
+            name: format!("{program} {name}"),
             config: Vec::new(),
             stdin: Vec::new(),
             limit: LOCAL,
@@ -110,12 +131,18 @@ impl Git {
                 .env(format!("GIT_CONFIG_KEY_{at}"), key)
                 .env(format!("GIT_CONFIG_VALUE_{at}"), value);
         }
+        let command = self.name.clone();
+        let broken = |cause| GitError::Start {
+            command: command.clone(),
+            cause,
+        };
         let mut child = self
             .command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .spawn()?;
+            .spawn()
+            .map_err(&broken)?;
         if let Some(mut pipe) = child.stdin.take() {
             let bytes = std::mem::take(&mut self.stdin);
             // git may end without reading it all; its exit status says whether that is a failure
@@ -125,10 +152,9 @@ impl Git {
         let stderr = collect(child.stderr.take());
         let stopped = |command: String, limit| GitError::Stopped { command, limit };
         let deadline = Instant::now() + self.limit;
-        let Some(ended) = wait(&mut child, deadline)? else {
+        let Some(ended) = wait(&mut child, deadline).map_err(&broken)? else {
             // only git itself is killed: its transport helper ends when the pipe between them closes
-            child.kill()?;
-            child.wait()?;
+            child.kill().and_then(|()| child.wait()).map_err(&broken)?;
             return Err(stopped(self.name, self.limit));
         };
         let left = || deadline.saturating_duration_since(Instant::now()) + Duration::from_secs(1);

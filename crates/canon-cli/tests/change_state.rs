@@ -3,6 +3,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -176,24 +178,7 @@ fn with<'a>(mut args: Vec<&'a str>, more: &[&'a str]) -> Vec<&'a str> {
 }
 
 fn records_under(dir: &Path) -> Vec<Value> {
-    let mut found = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.extension().is_some_and(|ext| ext == "json") {
-                found.push(
-                    serde_json::from_str::<Value>(&std::fs::read_to_string(&path).unwrap())
-                        .unwrap(),
-                );
-            }
-        }
-    }
+    let mut found = records::records_below(dir);
     found.sort_by(|a, b| a["at"].as_str().cmp(&b["at"].as_str()));
     found
 }
@@ -264,7 +249,7 @@ fn plant_subject(repo: &Path, id: &str, status: &str, at: DateTime<Utc>, changes
     version["status"] = json!(status);
     version["at"] = json!(at.to_rfc3339_opts(SecondsFormat::Micros, true));
     version["change_ids"] = json!(changes);
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
         .unwrap();
     let digest: String = Sha256::digest(serde_json::to_vec(&version).unwrap())
         .iter()

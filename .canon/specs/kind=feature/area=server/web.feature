@@ -187,3 +187,47 @@ Feature: server web
     When the operator revokes that token
     Then the very next request with it is refused with 401, with no restart and no wait
     And other tokens work as before
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.web.19
+  Scenario: The approval page shows a picture and plays a video in place
+    Given a change with a picture and a video, among its files and attached to its evidence
+    When a person opens its page on a phone
+    Then each is there under its name, the video with its controls, and nothing on the page moves when they load
+    And one that cannot be shown says so, and both fade in where they stand
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.web.20
+  Scenario: A part of a file is answered as a part
+    Given an attached video
+    When a browser asks for a range of its bytes
+    Then the server answers 206 with those bytes and where they lie in the whole
+    And a range past the end is answered 416 with the size, and a request without a range with the whole file
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.web.21
+  Scenario: A file that no person wrote runs no script on the server's pages
+    Given an attached file that is a web page or a drawing with a script, under any name
+    When a person opens its address
+    Then the browser saves it or shows it as plain text, and is told to run nothing of it
+    And a file of a repository the person may not read is not found
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.web.22
+  Scenario: Videos that nobody reads on do not stop a write
+    Given as many videos on their way to browsers as the server sends at a time, each of them paused
+    When an agent writes a record
+    Then the record is written, and a page still loads
+    And one more video is refused as unavailable until another one is closed

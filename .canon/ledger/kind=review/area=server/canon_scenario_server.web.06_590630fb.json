@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-0631",
+    "role": "reviewer",
+    "session_id": "01a2a5ca-f6c9-73e3-893d-b85712b594ac"
+  },
+  "at": "2026-12-24T21:10:15.967467892Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "56a09b3803323e4954a2606fcddcab2f11e077bd",
+  "digest": "sha256:b747cf916d3006b28dc4972f04d431b2eeef1fb7331ed1e6cf0283f7c467420c",
+  "kind": "review",
+  "pin": "5dd54799810f72fc9fcdbd6191b754f0734f4881",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server.web.06 a repository with no brief says what will be there",
+          "junit:server.web.06 on a phone the brief reads whole, what it says before its first step too, with no sideways scroll",
+          "junit:server.web.06 the list counts what waits and goes page by page, what waits first"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "4ba12bbff2b6ed6e6f9e67c72ed79a942b632b13f0eb7e14bec6993ecf63faa1",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "5dd54799810f72fc9fcdbd6191b754f0734f4881"
+  },
+  "review_id": "01MAMY7TMZPKSTBZ9E6F3BTV5J",
+  "reviewer": "scenario-reviewer-0631",
+  "scenario_id": "server.web.06",
+  "schema": 3,
+  "worktree_dirty": false
+}

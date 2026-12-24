@@ -2815,6 +2815,8 @@ mod tests {
         let outcome = run_sync(repo.path(), None).unwrap();
         assert_eq!(outcome.roots[0].tag_diagnostics.len(), 1);
         assert!(outcome.roots[0].tag_diagnostics[0].contains("@foo:"));
+        assert_eq!(outcome.roots[0].written, 1, "the scenario is still indexed");
+        assert!(outcome.is_clean(), "{:?}", outcome.roots);
     }
 
     #[test]

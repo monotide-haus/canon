@@ -1098,10 +1098,10 @@ fn authoring_change_08_change_new_writes_the_title_and_empty_headed_sections_wit
         let text = read_brief(r, "x");
         assert!(!text.contains("<!--"), "{text}");
         if kind == "chore" {
-            assert_eq!(text, "---\nkind: chore\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Category\n\n## Invariants\n\n## Checks\n\n## Out of scope\n", "{text}");
+            assert_eq!(text, "---\nkind: chore\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Category\n\n## Invariants\n\n## Checks\n\n## Out of scope\n", "{text}");
         } else {
             assert_eq!(
-                text, "# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n",
+                text, "---\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n",
                 "headings stay English with language {language:?}"
             );
         }
@@ -2279,7 +2279,7 @@ fn old_chore_with_review(r: &Path) -> Value {
         .as_str(),
     );
     body.as_object_mut().unwrap().remove("brief_read");
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Review, &mut body).unwrap();
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Review, &mut body).unwrap();
     fs::remove_file(r.join(&path)).unwrap();
     let ledger = Path::new(&path)
         .ancestors()
@@ -2413,7 +2413,7 @@ fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second
     expected["pins"]["scenario_digest"] = Value::from(new_pin.as_str());
     expected["brief_read"] =
         serde_json::to_value(canon_ingest::contract::read_of(&read_brief(r, "d"), &[])).unwrap();
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Review, &mut expected)
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Review, &mut expected)
         .unwrap();
     assert_eq!(
         new_versions[0].1, expected,

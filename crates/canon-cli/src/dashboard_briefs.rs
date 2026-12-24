@@ -454,12 +454,20 @@ fn approve_one(repo: &Path, id: &str, sha256: &str, request: &ApproveRequest) ->
                 "briefs approve",
                 &approved,
                 &after,
-                Value::Null,
+                policy_waits(repo),
             );
             Reply::ok(body)
         }
         Err(e) => refused_reply(e),
     }
+}
+
+/// What an answer that approved a brief carries of a policy which needs its own approval: the warning `status` gives.
+fn policy_waits(repo: &Path) -> Value {
+    let warnings: Vec<_> = crate::policy_approval::changed_since_approval_warning(repo)
+        .into_iter()
+        .collect();
+    crate::json_out::warnings_meta(&warnings)
 }
 
 fn approve_many(repo: &Path, briefs: &[ApproveBrief], request: &ApproveRequest) -> Reply {
@@ -519,7 +527,7 @@ fn approve_many(repo: &Path, briefs: &[ApproveBrief], request: &ApproveRequest) 
                 "briefs approve",
                 &report,
                 &after,
-                Value::Null,
+                policy_waits(repo),
             ))
         }
         Err(e) => refused_reply(e),

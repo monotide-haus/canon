@@ -11,6 +11,7 @@ A canon server keeps the canon records of your repositories: briefs, approvals, 
 | let the server read your code | [Code access](code-access.md) |
 | save and bring back the records | [Backup and restore](backup.md) |
 | keep the records safe on a git host | [Keep the records on a git host](records-host.md) |
+| move old evidence out of the records | [Move old evidence to a DuckLake](archive.md) |
 | see which records are missing after the git host was put back | [Records are missing](records-missing.md) |
 | come from the remote mode of 0.51 to 0.62 | [Move from the old remote mode](migrate.md) |
 | install a newer version | [Upgrade the server](upgrade.md) |

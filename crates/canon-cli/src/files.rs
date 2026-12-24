@@ -194,7 +194,7 @@ fn get(repo: &Path, args: &FileGetArgs) -> Result<(FileReport, Vec<u8>), CliErro
 }
 
 /// The bytes of the file `--file` names, refused when there is none or it is too large.
-fn source(file: &Path) -> Result<Vec<u8>, CliError> {
+fn source(repo: &Path, file: &Path) -> Result<Vec<u8>, CliError> {
     let shown = file.display();
     let refuse = |code: &'static str, message: String| {
         crate::cli_error::refused(code, message)
@@ -205,6 +205,8 @@ fn source(file: &Path) -> Result<Vec<u8>, CliError> {
     };
     let meta =
         std::fs::metadata(file).map_err(|e| refuse("FILE_NOT_FOUND", format!("`{shown}`: {e}")))?;
+    crate::served::sent(repo, file)
+        .map_err(|e| refuse("FILE_INVALID", format!("`{shown}`: {e}")))?;
     if !meta.is_file() || meta.len() > MAX_BYTES {
         return Err(refuse(
             "FILE_INVALID",
@@ -217,7 +219,7 @@ fn source(file: &Path) -> Result<Vec<u8>, CliError> {
 fn put(repo: &Path, args: &FilePutArgs) -> Result<(FilePutReport, bool), CliError> {
     change_dir(repo, &args.parent)?;
     let (name, path) = place(repo, &args.parent, &args.id)?;
-    let bytes = source(&args.file)?;
+    let bytes = source(repo, &args.file)?;
     let target: PathBuf = repo.join(&path);
     let held = match canon_store::eio::read(&target) {
         Ok(held) => Some(held),

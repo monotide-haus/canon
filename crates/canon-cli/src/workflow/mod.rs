@@ -5,9 +5,10 @@
 //! - [`define`]: reading `canon.yaml` `workflows:`, the definitions under `workflows.root`, the scale file and
 //!   `.canon/workflows.lock`; every problem `canon workflows check` reports, with its file and JSON Pointer; the
 //!   effective steps of a workflow that `extends` another.
-//! - [`progress`]: a change's progress, computed from its `workflow_event` records in `seq` order.
 //! - [`record`]: the write-time checks every command that names a workflow and step runs before it writes (an event of
 //!   `canon workflows done|skip|judge|verify`, or a tag of `evidence add`, `reviews …`, `findings …`).
+//! - [`progress`]: a change's progress, computed from its `workflow_event` records in one order every clone reads.
+//! - [`concurrent`]: what writers who did not see each other recorded, where it matters.
 //! - [`commands`]: `canon workflows check|show|status`, the workflow summary of `canon status`, and the tag checks.
 //! - [`write`]: `canon workflows lock|done|skip|judge|verify`.
 //! - [`retire`]: `canon workflows retire`, a previewed write that releases a version a change moved off.
@@ -19,6 +20,7 @@
 
 pub mod artifact;
 pub mod commands;
+pub mod concurrent;
 pub mod define;
 pub mod evidence_schema;
 pub mod progress;

@@ -367,7 +367,7 @@ fn finding_settle_02_a_present_unknown_or_unreadable_source_lists_nothing() {
         refused(r, &["findings", "settle", "--change", "never-there"]).0,
         "FINDING_NOT_FOUND"
     );
-    let broken = r.join(".canon/ledger/kind=review/broken.json");
+    let broken = r.join(".canon/ledger/kind=review/area=-/broken.json");
     std::fs::create_dir_all(broken.parent().unwrap()).unwrap();
     std::fs::write(&broken, "{not json").unwrap();
     assert_eq!(
@@ -781,8 +781,25 @@ fn a_finding_that_does_not_read_refuses_a_delegated_settlement() {
     let r = dir.path();
     set_policy(r, ENTRY);
     let plan = digest(r, &[]);
-    let record = r.join(".canon/ledger/kind=finding/a_1_9_0000000000000000.json");
+    let record = r.join(".canon/ledger/kind=finding/change=a/a_1_9_0000000000000000.json");
     std::fs::write(record, "{").unwrap();
+    let said = refused(
+        r,
+        &delegated(&plan, "orchestrator", "orch-1", "orch-session"),
+    );
+    assert_eq!(said.0, "RECORD_CORRUPT");
+}
+
+#[test]
+fn evidence_storage_16_evidence_that_does_not_read_refuses_a_delegated_settlement() {
+    let (dir, _) = lost();
+    let r = dir.path();
+    set_policy(r, ENTRY);
+    let plan = digest(r, &[]);
+    let file =
+        r.join(".canon/ledger/kind=evidence/month=2026-12/20261224t000000000z_0a1b2c3d.jsonl");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, "{").unwrap();
     let said = refused(
         r,
         &delegated(&plan, "orchestrator", "orch-1", "orch-session"),

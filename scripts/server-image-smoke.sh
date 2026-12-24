@@ -3,7 +3,8 @@
 #
 #   scripts/server-image-smoke.sh --image IMAGE --version X.Y.Z [--settings FILE]
 #
-# Both binaries have the version, git is there, the user is not root, the web pages are there; then the server runs with a
+# Both binaries have the version, git and git-lfs are there, DuckDB loads its extensions without a network, the user is not root, the
+# web pages are there; then the server runs with a
 # read-only root, no capabilities, a tmpfs and an empty volume, and `/healthz` answers with the version although the code host
 # in the settings does not exist. FILE replaces the
 # settings of this script, with the same paths. Exit 0 when all of it holds, 1 on the first that does not. Needs docker.
@@ -40,10 +41,17 @@ got=$(run canon-server --version)
 got=$(run canon --version)
 [ "$got" = "canon $VERSION" ] || fail "canon --version is '$got', not $VERSION"
 run git --version
+run git lfs version
+duckdb=/usr/lib/canon/duckdb
+load="SET autoinstall_known_extensions = false; SET autoload_known_extensions = false;"
+for extension in ducklake postgres_scanner httpfs; do load+=" LOAD '$duckdb/$extension.duckdb_extension';"; done
+got=$(docker run --rm --read-only --network none --cap-drop ALL --entrypoint "$duckdb/duckdb" "$IMAGE" -batch -bail -noheader -list -init /dev/null \
+  -c "$load SELECT count(*) FROM duckdb_extensions() WHERE loaded AND extension_name IN ('ducklake', 'postgres_scanner', 'httpfs')") || fail "DuckDB does not load its extensions"
+[ "$got" = 3 ] || fail "DuckDB loaded '$got' of its 3 extensions"
 [ "$(run id -u)" = 1000 ] || fail "the image does not run as uid 1000"
 run test -f /usr/share/canon/web/web.html || fail "the image has no web pages"
 
-mkdir -p "$WORK/etc/mirror" "$WORK/etc/approvers" "$WORK/etc/github"
+mkdir -p "$WORK/etc/mirror" "$WORK/etc/approvers" "$WORK/etc/github" "$WORK/etc/archive"
 if [ -n "$SETTINGS" ]; then
   cp "$SETTINGS" "$WORK/etc/canon-server.yaml"
 else
@@ -62,6 +70,8 @@ echo not-a-secret >"$WORK/etc/mirror/token"
 echo 'Ana=sub-1' >"$WORK/etc/approvers/approvers"
 echo 1 >"$WORK/etc/github/app-id"
 echo not-a-secret | tee "$WORK/etc/github/private-key.pem" >"$WORK/etc/github/webhook-secret"
+echo 'host=db.example.com dbname=lake user=canon password=not-a-secret' >"$WORK/etc/archive/catalog"
+echo not-a-secret | tee "$WORK/etc/archive/access-key-id" >"$WORK/etc/archive/secret-access-key"
 # the container's user is not the one who runs this
 chmod -R a+rX "$WORK"
 

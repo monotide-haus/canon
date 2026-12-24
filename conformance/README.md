@@ -76,12 +76,15 @@ rewritten, so anything a consumer could parse is compared exactly:
 4. **ULIDs** — exactly 26 Crockford base32 characters (`0-9`, `A-Z` without
    `I L O U`), the first `0`–`7`, standing alone (no ASCII letter/digit on
    either side) → `<ulid>`.
-5. **Ledger record digests** — the 12 lowercase hex characters of a ledger
-   record path `kind=<kind>/[area=<area>/]<natural_key>__<12 hex>.json`
-   → `__<digest12>.json`. `kind=` must begin a path segment (text start, or
+5. **Ledger record digests** — the 8 lowercase hex characters of a ledger
+   record path `kind=<kind>/[area=<area>/|change=<change>/]<components>_<8 hex>.json`
+   → `_<digest8>.json`. `kind=` must begin a path segment (text start, or
    after `/`, whitespace or a quote), `<kind>` is `[a-z0-9_.-]+`, and `.json`
    must end the filename (no following ASCII letter/digit, `_ - . / \`). A
-   `name__<12 hex>.json` outside a `kind=` directory is never rewritten.
+   `name_<8 hex>.json` outside a `kind=` directory is never rewritten.
+   The path of an evidence file, `kind=evidence/month=<yyyy-mm>/<time>_<8 hex>.jsonl`,
+   is rewritten to exactly those words: its month, time and digest are those
+   of the run.
 6. **The inputs digest of `canon status`** — the 64 hex characters of
    `"inputs":{"digest":"sha256:…` → `<inputs>`. The digest covers the bytes of the
    ledger records a run read, which carry the time they were written, so it

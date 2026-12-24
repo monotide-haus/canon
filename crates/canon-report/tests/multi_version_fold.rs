@@ -709,7 +709,7 @@ fn trust_matrix_breaks_an_equal_at_task_tie_the_same_way_canon_query_does() {
         })
         .find(|t| {
             let mut body = serde_json::to_value(t).unwrap();
-            canon_store::envelope_check::seal_record(RecordKind::Task, &mut body).unwrap();
+            canon_model::envelope_check::seal_record(RecordKind::Task, &mut body).unwrap();
             content_digest(&body) > stale_digest
         })
         .expect("a title whose content digest sorts after stale_digest");

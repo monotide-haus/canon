@@ -5,6 +5,9 @@
 //! kind=<kind>/<component>_<component>…_<digest8>.json
 //! ```
 //!
+//! In a git tier a review and a finding lie one folder deeper ([`folder`]), and the evidence of one command is one file of many
+//! records (`canon_store::evidence_files`).
+//!
 //! This module is the component table of the design: [`components`] gives
 //! each kind's name components as TYPED values ([`Component`]), read from
 //! the record's own body. Folds, query output, cursors and error messages
@@ -32,6 +35,17 @@ use crate::ids::RunId;
 /// A stem (components and digest, no extension) longer than this has its
 /// free-text components replaced by `h<16 hex>`.
 pub const MAX_STEM_BYTES: usize = 200;
+
+/// The folders and the name of a record's path as a message shows it. A machine shows it with its own separator, and no name of
+/// a record has either of the two in it (R6), so a comparison of the parts holds on every machine and one of the text does not.
+pub fn shown_parts(path: &str) -> impl DoubleEndedIterator<Item = &str> {
+    path.split(['/', '\\'])
+}
+
+/// The kind whose folder the shown path of a record starts with.
+pub fn shown_kind(path: &str) -> Option<&str> {
+    shown_parts(path).next()?.strip_prefix("kind=")
+}
 
 /// The hex digits of a content digest in a name (R7).
 pub const DIGEST_LEN: usize = 8;
@@ -324,6 +338,24 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
     })
 }
 
+/// The folder below `kind=<kind>/` a git tier keeps this record in: a review's area and a finding's change, so that no folder
+/// holds more files than a code host lists. `None` for every other kind. A review that names a change has no area (`area=-`).
+pub fn folder(kind: RecordKind, json: &Value) -> Result<Option<String>, EvidenceViolation> {
+    Ok(match kind {
+        RecordKind::Review => {
+            let area = if json.get("scenario_id").is_some() {
+                let scenario = text(json, "scenario_id")?;
+                escape(scenario.split_once('.').map_or(scenario, |(area, _)| area))
+            } else {
+                "-".to_string()
+            };
+            Some(format!("area={area}"))
+        }
+        RecordKind::Finding => Some(format!("change={}", escape(text(json, "change_id")?))),
+        _ => None,
+    })
+}
+
 /// The name template of `kind`, for `canon context` and error messages.
 pub fn template(kind: RecordKind) -> String {
     let parts = match kind {
@@ -332,14 +364,16 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::Scenario => "{project_id}_{scenario_id}",
         RecordKind::Run | RecordKind::Trajectory => "{run_id}",
         RecordKind::Handoff => "{id}",
-        RecordKind::Review => "{project_id}_(scenario_{scenario_id}|change_{change_id})",
+        RecordKind::Review => {
+            "area={area|-}/{project_id}_(scenario_{scenario_id}|change_{change_id})"
+        }
         RecordKind::Divergence => "{project_id}_{scenario_id}_{run_seq}_{round}",
         RecordKind::StrategyItem => "{regime_key}",
         RecordKind::Evidence => {
-            "{project_id|-}_(task_{task_id}|scenario_{scenario_id}|run_{run_id})"
+            return "kind=evidence/month={yyyy-mm}/{time}_{digest8}.jsonl".to_string()
         }
         RecordKind::Subject => "{subject_id}",
-        RecordKind::Finding => "{change_id}_{round}_{seq}",
+        RecordKind::Finding => "change={change_id}/{change_id}_{round}_{seq}",
         RecordKind::ChangeState => "{change_id}",
         RecordKind::WorkflowEvent => "{change_id}_{seq}",
         RecordKind::PreservationEvent => "{operation_id}",

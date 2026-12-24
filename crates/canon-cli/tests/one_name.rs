@@ -10,6 +10,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -274,13 +276,9 @@ fn context_capability_15_a_kind_value_never_carries_the_record_suffix() {
     );
     assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
     let ledger = repo.join(".canon/ledger/kind=evidence");
-    let files: Vec<_> = std::fs::read_dir(&ledger)
-        .expect("the ledger directory is named evidence")
-        .flatten()
-        .collect();
-    assert_eq!(files.len(), 1, "{files:?}");
-    let record: Value =
-        serde_json::from_str(&std::fs::read_to_string(files[0].path()).unwrap()).unwrap();
+    let found = records::records_below(&ledger);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let record = &found[0];
     assert_eq!(record["kind"], "evidence", "{record}");
     assert!(
         !std::fs::read_to_string(repo.join("canon.yaml"))

@@ -1428,6 +1428,12 @@ fn open_in_repo(
         )
         .caused_by(cause)
     })?;
+    if !crate::served::may_open(repo, &resolved) {
+        return Err(BindError::denied(
+            format!("{} is not a file of this call", path.display()),
+            "name a file the call uploads",
+        ));
+    }
     let relative = relative
         .components()
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
@@ -2209,6 +2215,9 @@ fn resolve_candidate_test_file(
             continue;
         };
         if !meta.is_file() {
+            continue;
+        }
+        if !crate::served::may_open(canonical_repo, &canonical) {
             continue;
         }
         let Ok(rel) = canonical.strip_prefix(canonical_repo) else {

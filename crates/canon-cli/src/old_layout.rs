@@ -1,6 +1,6 @@
 //! A 0.29 repo, seen by canon 0.30 (0.30 `ledger-naming`, F2).
 //!
-//! Record files named by the 0.29 rule (an `area=` level, a 12-hex digest
+//! Record files named by the 0.29 rule (a 12-hex digest
 //! suffix, the `kind=evidence_record/` directory) and the `.gitignore` negation that names
 //! that directory are what a 0.29 repo leaves. Canon 0.30 uses none of them for
 //! a verdict; `canon migrate` moves them. Until it runs:
@@ -118,8 +118,7 @@ fn files_under(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every record file under `root` named by the 0.29 rule: below an `area=`
-/// level, with a `__<12 hex>` stem, or under `kind=evidence_record/`.
+/// Every record file under `root` named by the 0.29 rule: with a `__<12 hex>` stem, or under `kind=evidence_record/`.
 fn old_files(root: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();
@@ -143,13 +142,7 @@ fn old_files(root: &Path) -> Vec<String> {
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or_default();
-            let under_area = relative
-                .components()
-                .any(|c| c.as_os_str().to_string_lossy().starts_with("area="));
-            if legacy_dir
-                || under_area
-                || (file.extension().is_some_and(|e| e == "json") && is_old_stem(stem))
-            {
+            if legacy_dir || (file.extension().is_some_and(|e| e == "json") && is_old_stem(stem)) {
                 found.push(relative.to_string_lossy().replace('\\', "/"));
             }
         }

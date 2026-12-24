@@ -88,14 +88,14 @@ impl ClientConnection {
 
         loop {
             let byte = self.next_header_source.by_ref().bytes().next();
-            self.head_left = self.head_left.checked_sub(1).ok_or_else(|| {
-                IoError::new(ErrorKind::InvalidData, "The request's head is too long")
-            })?;
-
             let byte = match byte {
                 Some(b) => b?,
                 None => return Err(IoError::new(ErrorKind::ConnectionAborted, "Unexpected EOF")),
             };
+            // counts what has arrived of the head
+            self.head_left = self.head_left.checked_sub(1).ok_or_else(|| {
+                IoError::new(ErrorKind::InvalidData, "The request's head is too long")
+            })?;
 
             if byte == b'\n' && prev_byte_was_cr {
                 buf.pop(); // removing the '\r'
@@ -233,7 +233,11 @@ impl Iterator for ClientConnection {
                              // se we have to close
             }
 
-            Err(ReadError::ReadIoError(ref err)) if err.kind() == ErrorKind::TimedOut => {
+            // a head that began and did not arrive whole in time; a socket's own timeout reads `WouldBlock` on Linux
+            Err(ReadError::ReadIoError(ref err))
+                if matches!(err.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock)
+                    && self.head_left < HEAD_BYTES =>
+            {
                 // request timeout
                 let writer = self.sink.next().unwrap();
                 let response = Response::new_empty(StatusCode(408));

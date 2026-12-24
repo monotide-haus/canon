@@ -585,6 +585,8 @@ jobs:
           SKIPS: not (test(~a_declared_idempotent_write_leaf_is_a_no_op_the_second_time) | test(~every_batch_leaf_answers_a_one_element_batch_with_its_batch_report) | test(~ledger_naming_14_a_file_name_that_disagrees_with_its_body_changes_no_count) | test(~every_leaf_has_an_example_and_it_runs_in_a_scratch_repo))
         run: |
           set -euo pipefail
+          # without it the test of the server's real lake says that it did not run, and passes
+          : "${CANON_TEST_DUCKLAKE:?setup-duckdb names the folder of the DuckDB of the server image}"
           mkdir -p "$CANON_WITNESS_DIR"
           corpus=$(python3 scripts/ci_reuse.py corpus-tests filter)
           scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/2" -E "$SKIPS and not ($corpus)"

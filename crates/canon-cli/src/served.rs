@@ -22,6 +22,52 @@ pub(crate) fn by_click() -> bool {
     served() && std::env::var_os("CANON_TOKEN_NAME").is_none()
 }
 
+/// Whether this run may open `file`, a canonical path in `repo`, for what it binds. In a folder, any file of it; on a
+/// server, one the call brought (`CANON_REQUEST_FILES`). A file of the code is read from its commit, not opened here.
+pub(crate) fn may_open(repo: &Path, file: &Path) -> bool {
+    if !served() {
+        return true;
+    }
+    let sent = std::env::var("CANON_REQUEST_FILES").unwrap_or_default();
+    serde_json::from_str::<Vec<String>>(&sent)
+        .unwrap_or_default()
+        .iter()
+        .any(|sent| {
+            repo.join(sent)
+                .canonicalize()
+                .is_ok_and(|sent| sent == file)
+        })
+}
+
+/// That this run may open `path`, a file its caller names for the call alone: the bytes are read, and no path is kept.
+///
+/// # Errors
+/// On a server, for a file the call did not bring ([`may_open`]).
+pub(crate) fn sent(repo: &Path, path: &Path) -> std::io::Result<()> {
+    if served() && !may_open(&repo.canonicalize()?, &path.canonicalize()?) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "not a file of this call",
+        ));
+    }
+    Ok(())
+}
+
+/// Whether this run may read `file`, a canonical path in `repo` that a record or a workflow names: on a server, no file of git's
+/// own folder.
+pub(crate) fn may_read(repo: &Path, file: &Path) -> bool {
+    !served() || !file.strip_prefix(repo).is_ok_and(paths::names_git_folder)
+}
+
+/// Whether this run may take `file`, a canonical path in `repo`, as the receipt of a workflow step: what it may open, and what an
+/// earlier call left for later ones, beside a change (`canon files put`) or in the artifact store.
+pub(crate) fn may_cite(repo: &Path, file: &Path) -> bool {
+    may_open(repo, file)
+        || [paths::CHANGES_DIR, paths::ARTIFACTS_SHA256_DIR]
+            .iter()
+            .any(|kept| file.starts_with(repo.join(kept)))
+}
+
 /// Whether `value`, a path relative to the folder `repo`, is refused as a place of a served run: outside the folder or in
 /// git's own, links followed as far as it exists. A link that leads to nothing is refused too.
 pub(crate) fn leads_out(repo: &Path, value: impl AsRef<Path>) -> bool {

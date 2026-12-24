@@ -1,3 +1,3 @@
-canon evidence add: staged kind=evidence/root_scenario_cart.add.01_<digest8>.json for cart.add.01 (verdict not-applicable) — run `canon gate promote` to commit it, then `canon gate check`
+canon evidence add: staged kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl for cart.add.01 (verdict not-applicable) — run `canon gate promote` to commit it, then `canon gate check`
 canon evidence add: review by `reviewer-2` of cart.add.01 goes stale once this evidence is promoted (this record's verdict or checks differ from what it saw); re-pin it: canon reviews scenario cart.add.01 --project root --actor reviewer-2 --role reviewer --session sess-review --original-spec-ref specs/kind=feature/area=cart/add.feature
 next: canon gate promote — the record is staged, not in the ledger yet; promote it so status and the gate count it

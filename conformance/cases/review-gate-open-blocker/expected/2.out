@@ -1,3 +1,3 @@
-promoted finding -> kind=finding/c-cart_1_1_<digest8>.json
+promoted finding -> kind=finding/change=c-cart/c-cart_1_1_<digest8>.json
 canon gate promote: promoted evidence=0, finding=1, divergence=0
 next: canon evidence add-all --project root --report <junit|cucumber|swift-testing>:<path> --role implementer — cart: blocker finding c-cart#1.1 was closed fixed (since <ts>) and 1 evidenced scenario(s) (`cart.add.01`) have no evidence recorded after it; the ship guard refuses until each does. Run the whole suite again; a scenario last evidenced on the code as it stands needs nothing; a review stays current while the scenario's verdict and checks are unchanged

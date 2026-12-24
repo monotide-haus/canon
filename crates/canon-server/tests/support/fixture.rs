@@ -112,6 +112,49 @@ impl Fixture {
         }
     }
 
+    /// The repository with `attachments: lfs` and the files `attached` bound to evidence of the first scenario, whose commit
+    /// holds pointers. The code host has the files, beside the repository.
+    pub fn in_lfs(attached: &[(&str, &[u8])]) -> Fixture {
+        let fixture = Fixture::with(|work, reviewed| {
+            for args in [
+                ["config", "filter.lfs.clean", "git-lfs clean -- %f"],
+                ["config", "filter.lfs.smudge", "git-lfs smudge -- %f"],
+                ["config", "filter.lfs.required", "true"],
+                // the hooks git-lfs puts there: the test gives the host the files itself
+                ["config", "core.hooksPath", "/dev/null"],
+            ] {
+                git(work, &args);
+            }
+            records(work, reviewed);
+            attach_in_lfs(work);
+            if attached.is_empty() {
+                return;
+            }
+            let scenario = "auth.sign-in.01";
+            fs::write(work.join("junit.xml"), junit(&[scenario.to_string()])).expect("write it");
+            for (name, bytes) in attached {
+                fs::write(work.join(name), bytes).expect("write the file");
+            }
+            let names: Vec<&str> = attached.iter().map(|(name, _)| *name).collect();
+            let evidence = json!({"scenario": scenario, "rev": reviewed, "report": ["junit:junit.xml"],
+                "artifact": names, "ref": "ci:2"});
+            let (code, answer) = canon(work, &[], "evidence.add", "implementer", "impl", &evidence);
+            assert_eq!(code, 0, "{answer}");
+            for name in names.into_iter().chain(["junit.xml"]) {
+                fs::remove_file(work.join(name)).expect("remove what was bound");
+            }
+        });
+        let held = fixture.work().join(".git/lfs/objects");
+        if held.is_dir() {
+            for (name, bytes) in files(&held, |_| true) {
+                let place = fixture.host().join("lfs/objects").join(name);
+                fs::create_dir_all(place.parent().expect("a folder")).expect("make it");
+                fs::write(place, bytes).expect("give the host the file");
+            }
+        }
+        fixture
+    }
+
     /// The folder of the code host: `<owner>/<name>.git` below it.
     pub fn hosts(&self) -> PathBuf {
         self.dir.path().join("hosts")
@@ -169,6 +212,18 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
+/// Say in the settings of `work` that attached files go to git LFS.
+pub fn attach_in_lfs(work: &Path) {
+    let settings = work.join("canon.yaml");
+    let text = fs::read_to_string(&settings).expect("read the settings");
+    assert!(text.contains("attachments: git"), "{text}");
+    fs::write(
+        &settings,
+        text.replace("attachments: git", "attachments: lfs"),
+    )
+    .expect("write the settings");
 }
 
 fn commit(dir: &Path, message: &str) -> String {

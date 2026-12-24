@@ -238,6 +238,18 @@ pub(crate) fn scaffold_gitignore(repo: &Path) -> std::io::Result<Vec<&'static st
     Ok(missing.into_iter().map(|(_, line)| line).collect())
 }
 
+/// Whether `.canon/.gitattributes` lacks the line that keeps git's hands off the evidence files. A repository on a canon server
+/// lacks none: canon writes no record there.
+pub(crate) fn lacks_record_attributes(repo: &Path) -> std::io::Result<bool> {
+    Ok(!crate::remote::address::points(repo)
+        && canon_store::evidence_files::missing_attributes(repo)?.is_some())
+}
+
+/// Write that line; whether it was missing.
+pub(crate) fn ensure_record_attributes(repo: &Path) -> std::io::Result<bool> {
+    Ok(lacks_record_attributes(repo)? && canon_store::evidence_files::ensure_attributes(repo)?)
+}
+
 /// [`scaffold_gitignore`], or under `--dry-run` only the lines it would add.
 fn gitignore_step(repo: &Path, dry_run: bool) -> std::io::Result<Vec<&'static str>> {
     if dry_run {
@@ -278,7 +290,7 @@ Roles: if you were spawned as one (planner, implementer, reviewer, orchestrator)
 
 The loop:
 
-1. Brief: for a new subject or a scope change, write the PRD brief in the change's `.canon/changes/<slug>/brief.md` (intent, outcome, user flow `F1`, `F2`, …, step detail, acceptance, questions and assumptions, out of scope), in the `language:` of `canon.yaml` (unset: the request's language, with \"which language?\" in the questions). Run `canon briefs check` until it has no blockers, then show it to the human in that language with `canon briefs get <slug> --body` (their own view, never retyped) and ask with the harness question tool (`ask` in omp, `AskUserQuestion` in Claude Code, otherwise in the chat): build and attest nothing for that scope until the human answers. The approval is never assumed, even when the human said they cannot answer until you show it. Only an explicit approval counts; a question or a condition is a revision request, and no answer records nothing. One human answer approves the brief and the policy; record it in one call: `canon briefs approve <slug> --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human runs the call themselves, or approves on `canon dashboard`); never unset your role (`env -u CANON_ROLE`, no `--as`) to run it yourself. Never approve without a human answer. The one exception is a repository whose `.canon/policy.yaml` holds a `delegation:` grant for your role: once another session's independent `canon reviews brief` of the brief as it stands now ended in `approve` and no `blocker` finding is open, approve with `canon briefs approve <slug> --delegated`; a reviewer records its P0 and P1 findings as `blocker`. Where the grant says `requires: approver-reading`, no plan review is needed: a session of the granted role that wrote no version of the brief reads it and approves with `canon briefs approve <slug> --delegated --note \"<its own words>\"`. An approval holds until its change ends: an edit after it is a warning, and only a changed user flow, out of scope or kind of a brief a person approved, or a risk added to `touches` that the delegation keeps for a person, needs a new answer.
+1. Brief: for a new subject or a scope change, write the PRD brief in the change's `.canon/changes/<slug>/brief.md` (intent, outcome, user flow `F1`, `F2`, …, step detail, acceptance, questions and assumptions, out of scope), in the `language:` of `canon.yaml` (unset: the request's language, with \"which language?\" in the questions). Run `canon briefs check` until it has no blockers, then show it to the human in that language with `canon briefs get <slug> --body` (their own view, never retyped) and ask with the harness question tool (`ask` in omp, `AskUserQuestion` in Claude Code, otherwise in the chat): build and attest nothing for that scope until the human answers. The approval is never assumed, even when the human said they cannot answer until you show it. Only an explicit approval counts; a question or a condition is a revision request, and no answer records nothing. One human answer approves the brief, and with the first one the policy (a policy changed since its approval takes `canon policy approve`); record it in one call: `canon briefs approve <slug> --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human runs the call themselves, or approves on `canon dashboard`); never unset your role (`env -u CANON_ROLE`, no `--as`) to run it yourself. Never approve without a human answer. The one exception is a repository whose `.canon/policy.yaml` holds a `delegation:` grant for your role: once another session's independent `canon reviews brief` of the brief as it stands now ended in `approve` and no `blocker` finding is open, approve with `canon briefs approve <slug> --delegated`; a reviewer records its P0 and P1 findings as `blocker`. Where the grant says `requires: approver-reading`, no plan review is needed: a session of the granted role that wrote no version of the brief reads it and approves with `canon briefs approve <slug> --delegated --note \"<its own words>\"`. An approval holds until its change ends: an edit after it is a warning, and only a changed user flow, out of scope or kind of a brief a person approved, or a risk added to `touches` that the delegation keeps for a person, needs a new answer.
 2. Subject: `canon subjects create`, then `canon changes create` for the change (`--change-kind chore` for a refactor, dependency, build, CI or infra change that alters no behavior: short brief, no scenarios, the suite run again with `canon evidence add-all`, then one change-level review with `canon reviews change <slug>`; behavior-changing work is never a chore); it writes the brief skeleton `.canon/changes/<slug>/brief.md`. A change from an external plan (a superpowers plan document) gets its brief there too: a `brief.md` whose `Source: <path>` line points at the plan; canon never edits the plan.
 3. Scenarios: `canon scenarios create --flow <F-id>`, one per behavior of a flow step, failure paths included (`--case failure`).
 4. Units: split the work; one actor id and session per unit.
@@ -902,6 +914,20 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
     if !missing_gitignore_lines(repo).is_empty() {
         targets.push(&gitignore_path);
     }
+    let attributes_path = repo.join(paths::RECORD_ATTRIBUTES_FILE);
+    let lacks_attributes = match lacks_record_attributes(repo) {
+        Ok(lacks) => lacks,
+        Err(e) => {
+            return crate::read_cause::repo_error(format!(
+                "cannot read `{}`: {e}",
+                attributes_path.display()
+            ))
+            .emit(log.command(), json)
+        }
+    };
+    if lacks_attributes {
+        targets.push(&attributes_path);
+    }
     if agents
         .as_ref()
         .is_some_and(|(existing, merged)| existing.as_deref() != Some(merged.as_str()))
@@ -955,7 +981,7 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
             let missing = missing_gitignore_lines(repo);
             // `canon demo-init` (`emit_data` false) scaffolds a fresh repo and has nothing to refresh: any existing config refuses, before the policy it would overwrite.
-            if !emit_data || (agents.is_none() && missing.is_empty()) {
+            if !emit_data || (agents.is_none() && missing.is_empty() && !lacks_attributes) {
                 if emit_data {
                     log.step(
                         "config-exists",
@@ -1012,6 +1038,28 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
                 Err(e) => {
                     return crate::cli_error::refused("WRITE_FAILED", format!("failed to update `.gitignore`: {e}")).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit(log.command(), json);
                 }
+            }
+            let added = if dry_run {
+                Ok(lacks_attributes)
+            } else {
+                ensure_record_attributes(repo)
+            };
+            match added {
+                Ok(true) => {
+                    log.wrote = true;
+                    log.step(
+                        "attributes",
+                        paths::RECORD_ATTRIBUTES_FILE.to_string(),
+                        format!(
+                            "canon init: {} {}: {}",
+                            if dry_run { "would add to" } else { "added to" },
+                            paths::RECORD_ATTRIBUTES_FILE,
+                            paths::RECORD_ATTRIBUTES_LINE
+                        ),
+                    );
+                }
+                Ok(false) => {}
+                Err(e) => return crate::cli_error::refused("WRITE_FAILED", format!("failed to update `{}`: {e}", paths::RECORD_ATTRIBUTES_FILE)).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit(log.command(), json),
             }
             if let Some((existing, merged)) = agents {
                 if let Err(e) = write_agents_md(

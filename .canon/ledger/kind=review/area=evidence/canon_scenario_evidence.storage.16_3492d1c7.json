@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-0631",
+    "role": "reviewer",
+    "session_id": "01a2a5ca-f6c9-73e3-893d-b85712b594ac"
+  },
+  "at": "2026-12-24T21:08:47.560893679Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "56a09b3803323e4954a2606fcddcab2f11e077bd",
+  "digest": "sha256:464e0a79cf61c27c123ea56514237431e685275454e5ce97438453d54d0bd9c9",
+  "kind": "review",
+  "pin": "5dd54799810f72fc9fcdbd6191b754f0734f4881",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:evidence_storage_16_evidence_that_does_not_read_passes_no_pull_request",
+          "junit:evidence_storage_16_evidence_that_does_not_read_refuses_a_delegated_approval_and_no_persons",
+          "junit:evidence_storage_16_evidence_that_does_not_read_refuses_a_delegated_retirement",
+          "junit:evidence_storage_16_evidence_that_does_not_read_refuses_a_delegated_settlement",
+          "junit:evidence_storage_16_nothing_is_decided_on_an_older_verdict"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "a8c7cff31deb2a00bb1fa5d826da9be6f2b26c62711723ee5460803770539763",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "5dd54799810f72fc9fcdbd6191b754f0734f4881"
+  },
+  "review_id": "01MAMY54A8BPF8DD21NPVVAYYM",
+  "reviewer": "scenario-reviewer-0631",
+  "scenario_id": "evidence.storage.16",
+  "schema": 3,
+  "worktree_dirty": false
+}

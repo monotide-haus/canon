@@ -171,20 +171,20 @@ pub fn run_promote_with_options(
     let evidence = match (evaluation_path, approval_path) {
         (None, None) => None,
         (Some(eval), Some(approval)) => {
-            let evaluation: PromotionEvaluation = match read_json(eval) {
+            let evaluation: PromotionEvaluation = match read_json(&repo, eval) {
                 Ok(value) => value,
                 Err(error) => {
                     return ExitCode::from(crate::cli_error::failed("STRATEGY_FILE_INVALID", format!("invalid evaluation: {error}")).hint(atip::Hint::text("fix the JSON file the message names (`canon schema strategies.promote` documents the inputs), then run the command again")).emit("canon strategies promote", json));
                 }
             };
-            let mut approval: PromotionApproval = match read_json(approval) {
+            let mut approval: PromotionApproval = match read_json(&repo, approval) {
                 Ok(value) => value,
                 Err(error) => {
                     return ExitCode::from(crate::cli_error::failed("STRATEGY_FILE_INVALID", format!("invalid approval: {error}")).hint(atip::Hint::text("fix the JSON file the message names (`canon schema strategies.promote` documents the inputs), then run the command again")).emit("canon strategies promote", json));
                 }
             };
             if let Some(signature) = signature_path {
-                match canon_store::eio::read(signature) {
+                match read_signature(&repo, signature) {
                     Ok(bytes) => {
                         let sig_str = match String::from_utf8(bytes.clone()) {
                             Ok(s) => s,
@@ -601,9 +601,15 @@ fn already_promoted(
     }
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+fn read_json<T: serde::de::DeserializeOwned>(repo: &Path, path: &Path) -> Result<T, String> {
+    crate::served::sent(repo, path).map_err(|error| error.to_string())?;
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
     serde_json::from_str(&text).map_err(|error| error.to_string())
+}
+
+fn read_signature(repo: &Path, path: &Path) -> std::io::Result<Vec<u8>> {
+    crate::served::sent(repo, path)?;
+    canon_store::eio::read(path)
 }
 
 /// `canon strategies promote`: what was (or, with `--dry-run`, would be) promoted.
@@ -823,7 +829,7 @@ pub fn run_approval_payload_with_options(req: &StrategyApprovalPayloadRequest<'_
                 .emit("canon strategies approval-payload", req.json),
             );
         };
-        let evaluation: PromotionEvaluation = match read_json(evaluation_path) {
+        let evaluation: PromotionEvaluation = match read_json(&repo, evaluation_path) {
             Ok(value) => value,
             Err(error) => {
                 return ExitCode::from(crate::cli_error::failed("STRATEGY_FILE_INVALID", format!("invalid evaluation: {error}")).hint(atip::Hint::text("fix the JSON file the message names (`canon schema strategies.promote` documents the inputs), then run the command again")).emit("canon strategies approval-payload", req.json));
@@ -1025,7 +1031,7 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
             }
         }
     }
-    let signature = match canon_store::eio::read(signature_path) {
+    let signature = match read_signature(&repo, signature_path) {
         Ok(value) => value,
         Err(error) => {
             return ExitCode::from(

@@ -265,3 +265,60 @@ Feature: server front
     And the record says the server filled the commit in, to a person and in JSON, after a close and in an export too
     And a named commit wins
     And a scenario review, and a finding of one, that names no commit is refused as missing its commit, with no offer of the default branch's tip
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.front.26
+  Scenario: The operator sets how large one file may be
+    Given a server with `uploads.maxMib` in its settings
+    When a client names a file over that size
+    Then it is refused with REMOTE_FILE_TOO_LARGE, which says the server's limit, and nothing is sent
+    And a file over 25 MiB and under the limit is attached
+    And a file that a proxy refuses, or whose way is cut off, is reported as such, with the word that nothing was recorded
+    And a limit that is no whole number from 1 on stops the server before it listens
+
+  # canon: {"schema":1,"at":"2026-12-24T17:05:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F1
+  @server.front.27
+  Scenario: A signature, an evaluation and an approval are read only when the call brought them
+    Given a repository on the server with an evaluation, an approval and a signature in its folder
+    When a call names one of them and does not bring it
+    Then it is refused as not a file of the call and nothing is recorded
+    And a call that brings the file is answered
+
+  # canon: {"schema":1,"at":"2026-12-24T17:05:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F1
+  @server.front.28
+  Scenario: A path that a record or a workflow names is never read from git's own folder
+    Given a workflow that names a schema, and a recorded receipt, below git's own folder
+    When the server checks the workflow, asks the gate or reads the state of the steps
+    Then the schema and the receipt count as not there
+    And in a folder on the caller's machine they are read
+
+  # canon: {"schema":1,"at":"2026-12-24T17:05:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F1
+  @server.front.29
+  Scenario: A setting that leads out of the repository is refused whatever the command
+    Given a canon.yaml on the server with a setting that names a place outside the repository, in git's own folder, or through a link that leads there or to nothing
+    When any command runs, a purge and a promotion included
+    Then it is refused with CONFIG_INVALID, which names the setting and its value
+    And nothing outside the repository is changed
+
+  # canon: {"schema":1,"at":"2026-12-24T17:05:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F1
+  @server.front.30
+  Scenario: A finding quotes no file that lies outside the repository
+    Given a change on the server
+    When a finding names lines of a file outside the repository, in git's own folder, or behind a link that leads there
+    Then it is refused as unreadable and nothing is recorded
+    And a finding that names a line of the change's brief holds that line

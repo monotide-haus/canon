@@ -12,6 +12,8 @@ use atip::{Binding, Catalog};
 use canon_model::server::{serves, SURFACE};
 use serde_json::{json, Value};
 
+use crate::run::FILE_LIMIT;
+
 const SPEC: &str = include_str!("../../../docs/cli/canon.cli.json");
 
 /// The tool name the server answers as: canon's.
@@ -41,6 +43,8 @@ pub struct Operation {
     pub takes_key: bool,
     /// Whether it takes `rev`.
     pub takes_rev: bool,
+    /// Whether it binds files, up to the size its `maxArtifactMib` says.
+    pub takes_files: bool,
     /// The arguments whose values are paths.
     pub paths: Vec<String>,
 }
@@ -113,6 +117,7 @@ fn adapt_operation(document: &mut Value, shared_paths: &BTreeSet<String>) -> Ope
             let name = name_of(argument);
             facts.takes_key |= name == "idempotencyKey";
             facts.takes_rev |= name == "rev";
+            facts.takes_files |= name == FILE_LIMIT;
             if UNTYPED_PATHS.contains(&name)
                 || (argument.is_string() && shared_paths.contains(name))
             {

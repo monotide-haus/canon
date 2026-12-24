@@ -89,8 +89,8 @@ is attributed, and is fresh — never on a self-report. See
      past three review rounds of a stage, the next round needs an escalation
      to the human. The first line, `# canon policy level: <level>`,
      names it, and `canon status` shows it. The gate grades the work
-     against the policy, so a human approves it, in the same answer that
-     approves a subject's brief, and the agent records that answer with one
+     against the policy, so a human approves it, the first time in the same
+     answer that approves a subject's brief, and the agent records that answer with one
     call, `canon briefs approve --approver <the human> --note "<their words>"
     --relayed-via <the question tool> --relay-ref <source>` (the record says an agent relayed it),
      which records both; until then `canon gate check` and `canon status` print an advisory.
@@ -99,7 +99,8 @@ is attributed, and is fresh — never on a self-report. See
      with canon, lists the working loop, and points to `canon status` and
      the canon skill. The loop stops for a human once per scope: a new
      subject, or a change to an approved subject's scope, needs one answer
-     approving the brief and the policy. Inside an approved scope the
+     approving the brief, and the first such answer approves the policy too
+     (a policy changed since then takes `canon policy approve`). Inside an approved scope the
      agent fixes, follows up, gets each change independently reviewed and
      ships without stopping. The file is created if absent; otherwise only
      the text between the markers is canon's. Markers count only as
@@ -148,7 +149,7 @@ is attributed, and is fresh — never on a self-report. See
    digest to copy), writes the
    `Approved:` line, bound to the brief's contract sections (the ones that decide the
    work) and marked as relayed, and the
-   policy approval together. `approval: { relay: deny }` in `canon.yaml`
+   policy approval together when the policy was never approved. `approval: { relay: deny }` in `canon.yaml`
    refuses that, and the human runs the command. A
    later edit keeps the approval and is said as a warning; only an edit of the user flow,
    the out of scope or the kind of a brief a person approved waits for their answer again. Each scenario points at the step it proves

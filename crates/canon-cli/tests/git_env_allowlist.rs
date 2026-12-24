@@ -8,6 +8,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -227,9 +229,13 @@ fn pack(repo: &Path, env: &[(&str, String)]) -> (String, String) {
     (id, digest)
 }
 
-/// What 0.39 hashed for this tree: the plain `git diff` and `git status` of the two calls, joined as `context_pack.rs` joins them (a NUL after the diff).
-fn state_digest_of_0_39(repo: &Path) -> String {
-    let diff = git(repo, &["diff", "--no-ext-diff", "--binary", "HEAD"]);
+/// What canon hashes for this tree: git's `diff` with full object names and its `status`, with no pinned option, joined as
+/// `context_pack.rs` joins them (a NUL after the diff).
+fn state_digest_of_plain_git(repo: &Path) -> String {
+    let diff = git(
+        repo,
+        &["diff", "--no-ext-diff", "--binary", "--full-index", "HEAD"],
+    );
     let status = git(repo, &["status", "--porcelain=v1", "-z"]);
     // The registry's own paths are filtered out of the status by canon; this fixture has none that remain but `.canon/context-packs/`.
     let entries: Vec<&str> = status
@@ -323,8 +329,8 @@ fn gate_git_env_01_a_git_variable_off_the_list_does_not_change_the_id_or_digest_
     let plain = pack(repo, &[]);
     assert_eq!(
         plain.1,
-        state_digest_of_0_39(repo),
-        "the baseline is the digest of 0.39"
+        state_digest_of_plain_git(repo),
+        "the baseline is the digest of plain git"
     );
     let shells: [Vec<(&str, String)>; 4] = [
         vec![("GIT_DIFF_OPTS", "-u0".to_string())],
@@ -343,20 +349,21 @@ fn gate_git_env_01_a_git_variable_off_the_list_does_not_change_the_id_or_digest_
 
 // ── F2: the shape of what canon reads ──
 
-/// The state digest of `dirty_project()` as 0.39 made it with no gitconfig: the plain `git diff --no-ext-diff --binary HEAD` and `git status --porcelain=v1 -z`.
+/// The state digest of `dirty_project()` with no gitconfig: the plain `git diff --no-ext-diff --binary --full-index HEAD` and `git status --porcelain=v1 -z`.
+/// 0.63.1 asks for full object names (#409), which moved it once from the digest of 0.39.
 /// Fixed here, so that a change to the pinned options that moves a user's digest fails.
-const DIRTY_PROJECT_DIGEST_0_39: &str =
-    "sha256:6161226bf31349efe902741e022fd7770c7e09840bf9cc4db5e93bbef5f47631";
+const DIRTY_PROJECT_DIGEST: &str =
+    "sha256:9fd47bb4c8acd7c10e183f646ba1af393958c3d1a299c33560ed1cc669d0e2e7";
 
 /// gate.git-env.04 (F2): each setting of the matrix in the home gitconfig (`GIT_CONFIG_GLOBAL`) leaves the state digest and id of a dirty pack as they are with
-/// no setting, and that digest is the one 0.39 made.
+/// no setting, and that digest is the one of git's plain diff and status.
 #[test]
 fn gate_git_env_04_a_home_gitconfig_does_not_change_the_state_digest_of_a_dirty_pack() {
     let dir = dirty_project();
     let repo = dir.path();
     let plain = pack(repo, &[]);
-    assert_eq!(plain.1, DIRTY_PROJECT_DIGEST_0_39, "the digest of 0.39");
-    assert_eq!(plain.1, state_digest_of_0_39(repo));
+    assert_eq!(plain.1, DIRTY_PROJECT_DIGEST, "the pinned digest");
+    assert_eq!(plain.1, state_digest_of_plain_git(repo));
     let homes = TempDir::new().unwrap();
     for (key, value) in MATRIX {
         let value = matrix_value(homes.path(), value);
@@ -513,15 +520,8 @@ fn gate_git_env_07_core_autocrlf_is_not_pinned_and_a_crlf_file_is_no_change_wher
         ]
     };
     let record = |reference: &str| -> Value {
-        let mut paths: Vec<PathBuf> = std::fs::read_dir(repo.join(".canon/ledger/kind=evidence"))
-            .unwrap()
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .collect();
-        paths.sort();
-        paths
-            .iter()
-            .map(|p| serde_json::from_str::<Value>(&std::fs::read_to_string(p).unwrap()).unwrap())
+        records::records_below(&repo.join(".canon/ledger/kind=evidence"))
+            .into_iter()
             .find(|r| r["evidence"]["ref"] == reference)
             .unwrap_or_else(|| panic!("no record {reference}"))
     };
@@ -650,9 +650,8 @@ fn evidence_args(reference: &str) -> [&str; 12] {
 /// Record a test result under `env`; the code tree it was recorded with and whether that tree was dirty.
 fn recorded_tree(repo: &Path, reference: &str, env: &[(&str, String)]) -> (Value, Value) {
     ok_env(repo, &evidence_args(reference), env);
-    let record = contents(&repo.join(".canon/ledger/kind=evidence"))
-        .values()
-        .map(|bytes| serde_json::from_slice::<Value>(bytes).unwrap())
+    let record = records::records_below(&repo.join(".canon/ledger/kind=evidence"))
+        .into_iter()
         .find(|record| record["evidence"]["ref"] == reference)
         .unwrap_or_else(|| panic!("no record {reference}"));
     assert!(record["code_tree"].is_string(), "{record}");

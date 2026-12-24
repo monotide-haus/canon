@@ -17,7 +17,7 @@ secrets:
   records: {name: canon-records-writer}
 ```
 
-The server pushes the whole history to an empty repository when it starts. That happens once and can take minutes. Reads go on meanwhile, and writes are refused. The log has `{"event":"records-host",...}` with an `error` when the server and the host do not agree.
+The server pushes the whole history to an empty repository when it starts. That happens once and can take minutes. Reads go on meanwhile, and writes are refused. The log has `{"event":"records-host",...}` with an `error` when the server and the host do not agree. **No such line since the start means that they agree**: the server looks at the host at its start and once a minute, writes a line when something keeps the two apart, and one with `"ok":true` when that is over. A repository you did not name has the line `{"event":"records-here-only",...}` instead: its records are on no host.
 
 The host must take several refs in one push as a whole (`git push --atomic`). A host that cannot is refused.
 
@@ -32,6 +32,30 @@ The host must take several refs in one push as a whole (`git push --atomic`). A 
 **Protect `main` and `pins` against forced pushes and deletion.** The server only ever adds to them. A mirror that copies branches and tags has everything, but it copies after the fact: writes younger than its last copy are not in it.
 
 **Size:** the repository holds the product's history too, because canon asks whether a commit is an ancestor of another and what changed since. Look at the size before the first push when the product is large. Some hosts refuse a push over a limit; GitHub's is 2 GB.
+
+## Attached files
+
+With `storage.attachments: lfs` in a repository's `canon.yaml`, the files attached to its evidence and reviews go to the git host's file store (git LFS), and the commit holds a pointer with the file's hash. A test report is such a file, so evidence with a report needs the host's file store too; a finding, for example, does not. The host must have git LFS switched on for the repositories of the records. The server uses the same address, user and token as for the records.
+
+- **The file goes first.** A record is pushed after the host has its files. When they do not arrive within 45 seconds, or the host refuses one, the answer is `UPSTREAM_UNAVAILABLE` and nothing is written.
+- **Room on the volume:** each file takes twice its size, once where canon reads it and once for git LFS, and in its first day once more as an upload. A backup holds each file once.
+- A mirror that copies branches and tags does not copy these files. Set the mirror up for git LFS too, or back up the host's file store.
+
+What becomes of a file when something breaks:
+
+| what happened | the files |
+|---|---|
+| the server was killed in a write | a file may be on the host without a record. It does no harm, and the same command run again uses it |
+| the volume is lost | the server fetches them with the records |
+| the host was put back to an older state | the server sends the files of the missing writes there again, beside the `replaced/…` tags |
+| the host lost a file and still has the records | the server that has the file goes on as before. Run `canon-server publish` on it, and the host has the file again |
+| the host lost a file and the server starts on an empty volume | the records are served without it. The log has `{"event":"files-missing","files":[…]}`, and `canon gate check` reports evidence whose file is not there |
+
+`canon-server publish` sends what the host lacks and fetches what the server lacks. `missingFiles` in its answer names what neither has. If you can bring such a file back on the host, run it again.
+
+```sh
+canon-server publish --config /etc/canon/canon-server.yaml --repository acme/widget
+```
 
 ## What clients see
 

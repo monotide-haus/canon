@@ -5,6 +5,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -220,6 +222,10 @@ fn approving_binds_the_brief_and_any_later_edit_is_refused_until_reapproved() {
         "{json}"
     );
 
+    // An edit outside the contract changes nothing.
+    edit(repo, "# Add login", "# Sign in");
+    assert_stands(repo);
+
     // One word changes: the approval no longer covers this text.
     std::fs::write(
         brief_path(repo),
@@ -274,6 +280,45 @@ fn approving_binds_the_brief_and_any_later_edit_is_refused_until_reapproved() {
         status_text(repo)
     );
     ok(repo, &ATTEST);
+
+    // One call approves each brief it names.
+    ok(
+        repo,
+        &[
+            "changes",
+            "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+            "--id",
+            "add-logout",
+            "--subject",
+            "demo",
+            "--title",
+            "Add logout",
+        ],
+    );
+    let second = repo.join(".canon/changes/add-logout/brief.md");
+    std::fs::write(&second, en_brief("").replace("# Add login", "# Add logout")).unwrap();
+    ok(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            "add-login",
+            "add-logout",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go, both.",
+        ],
+    );
+    for path in [brief_path(repo), second] {
+        let brief = std::fs::read_to_string(path).unwrap();
+        assert_eq!(brief.matches("Approved:").count(), 1, "{brief}");
+        assert!(brief.contains("\"Go, both.\""), "{brief}");
+    }
 }
 
 #[test]
@@ -546,21 +591,9 @@ fn assert_status_carried(repo: &Path, sections: &[&str]) {
 
 /// The evidence records of `repo`.
 fn evidence_records(repo: &Path) -> Vec<Value> {
-    fn walk(dir: &Path, out: &mut Vec<Value>) {
-        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, out);
-                continue;
-            }
-            let record = std::fs::read(&path)
-                .ok()
-                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
-            out.extend(record.filter(|record| record["kind"] == "evidence"));
-        }
-    }
-    let mut out = Vec::new();
-    walk(&repo.join(".canon"), &mut out);
+    let mut out = records::records_below(&repo.join(".canon/ledger"));
+    out.extend(records::records_below(&repo.join(".canon/archive")));
+    out.retain(|record| record["kind"] == "evidence");
     out
 }
 

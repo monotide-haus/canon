@@ -397,7 +397,10 @@ impl App {
                 .map(str::to_string)
         };
         let number = |name: &str| header(name).and_then(|text| text.trim().parse::<i64>().ok());
-        let retry_after = number("retry-after");
+        // GitHub counts `Retry-After` from its answer, not from the call; the clock gives whole seconds, so one more
+        // second keeps the wait from ending early
+        let retry_after = number("retry-after")
+            .map(|seconds| self.now().saturating_add(seconds).saturating_add(1));
         let used_up = (number("x-ratelimit-remaining") == Some(0))
             .then(|| number("x-ratelimit-reset"))
             .flatten();
@@ -415,13 +418,10 @@ impl App {
         }
         let said = said(&body);
         if matches!(status, 403 | 429) {
-            let limited = retry_after
-                .map(|seconds| now.saturating_add(seconds))
-                .or(used_up)
-                .or_else(|| {
-                    (status == 429 || said.to_ascii_lowercase().contains("rate limit"))
-                        .then_some(now + UNNAMED_PAUSE)
-                });
+            let limited = retry_after.or(used_up).or_else(|| {
+                (status == 429 || said.to_ascii_lowercase().contains("rate limit"))
+                    .then_some(now + UNNAMED_PAUSE)
+            });
             if let Some(until) = limited {
                 return Err(Trouble::Limited {
                     until: paused(Some(until)),

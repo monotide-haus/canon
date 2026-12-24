@@ -2,6 +2,93 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.63.1 (2026-12-25)
+
+One run that records evidence, such as `canon evidence add-all`, writes one file, however many scenarios it covers (`canon-0-63-1-evidence-storage`). Before, each scenario had a file of its own, and a large repository collected tens of thousands. In canon's own repository 71,180 evidence files become 377, and `canon status` and `canon gate check` use less CPU and memory. A canon server takes videos and pictures, moves old evidence out of the way, and answers calls that come together one after the other instead of failing them all. A delegated approval looks at more before it approves; a person's own approval waits for none of it.
+
+### Before you upgrade
+
+- **Every repository with records needs `canon migrate` once.** Until then every command that reads or writes records answers `MIGRATION_REQUIRED`, `canon gate promote` included. Run `canon migrate`, then `canon migrate --commit --plan-digest <digest>`, and again as long as it names a next run. A repository older than 0.58 needs one run more than before. `.canon/format` then says `0.63.1`.
+- **On an open branch run `canon migrate` first, then merge the main branch.** If you merged first and have a conflict, keep the evidence files of both sides and run `canon migrate`. Records that stand in two files count once.
+- **On a server** whoever runs it runs `canon-server migrate --repository <owner/name>` once for each repository. `canon-server import` does it by itself.
+- **Staged records written before 0.58:** run `canon gate promote` with canon 0.63.0 or the version that staged them, before you upgrade.
+- **Upgrade every checkout and CI together.** An older canon refuses the new layout and a workflow definition with `notNeededWhen`, does not count a waiver recorded with `--one-pr`, and still fails two workflow events with one number.
+- **Someone relied on `canon briefs approve` to renew the approval of the policy:** a person now runs `canon policy approve` once after each change of `.canon/policy.yaml`.
+- **A policy with `untouched` in its `delegation:`** asks more of a delegated approval from now on: see Changed.
+
+### Changed
+
+Records:
+
+- Evidence lies in `kind=evidence/month=<yyyy-mm>/<time>_<digest>.jsonl`, one record a line. The records, their digests and their signatures stay as they are. Reviews lie in `kind=review/area=<area>/` and findings in `kind=finding/change=<change>/`.
+- All records of one command name the same file: `staged`, `committed` and the `wrote` and `staged` lines show one path for each of them.
+- `canon status --json`: `inputs` lists the new files, and its digest is of those. Nothing else in the answer changes.
+- `canon gate check` names a line that does not read as `<file>:<line>`.
+- A staged evidence file is promoted whole or not at all: one record that is refused keeps the others of its file staged.
+
+Approvals:
+
+- `canon briefs approve` never approves a policy that changed since its approval, on any path (`canon-0-63-1-policy-alone`). The brief is approved, `policyApproved` is false, and the call says that the policy needs its own approval: run `canon policy approve`. A policy that was never approved is still approved with the first brief on the command line.
+- A delegated approval waits for every open blocker of every plan review of the change, also of one that read an older text of the brief, and of an archived one (`canon-0-63-1-open-blockers`, #370). It counted only the reviews of the text as it is now. Fix what each names and close it (`canon findings close <id> --disposition fixed`, which the author may do for its own brief, as before), or a reviewer closes it as rejected. A person's approval is not held.
+- A delegated approval is refused with the reason `SAME_SESSION` when it is made in the session that recorded the plan review it rests on, whatever the two actor names are, and when that review names no session (`canon-0-63-1-review-session`). Another session approves, or an independent reviewer records a new plan review. Approvals already recorded are not judged again.
+- Where the policy keeps `deletion` or `contact` out of a delegation (`untouched`), a delegated approval asks about each line of the brief that speaks of it (`canon-0-63-1-delegated-words`). The brief answers with the kind in `touches`, or with a `waive` entry that names the line and gives a reason, and a plan review by another session reads the answer. Until then the refusal is `UNANSWERED_WORDS` and quotes the lines. `canon briefs check` names them beforehand, and `canon reviews brief` shows the reviewer each one with its answer. `briefs.risk_words` in the policy replaces the words.
+- `canon changes create` writes an empty `touches:` into a new brief. The planner fills it, with `[]` for nothing; `canon briefs check` names it until then.
+
+Workflows:
+
+- `canon gate check` no longer fails on two events of one change with one sequence number. Every clone reads them in one order: verifications and first settlements before what settles a step anew, a skip before a done, then the time written and the event id. What was recorded beside a new round of an earlier step is reopened by it.
+- Where one of two such records replaces the other (one step settled twice, or two scale judgements, of which the heavier level counts), `canon workflows status` lists both writers, which record counts and the call that records the other (`data.concurrent`, `schemaVersion` 1.2), and `canon gate check` says it in an advisory (`concurrent_events`).
+- A new `verify` names the `done` its writer read (`verifies`) and counts for that `done` alone. Earlier ones name none and count as before.
+- `canon gate check` judges evidence, independence, sessions and roles on the records of the current round of each step, so a `done`, `skip` or verification that a reopening or a new `done` ended no longer fails it. A later pass still does not hide an earlier one by the writer of the `done`.
+- One case that passed now fails: a step recorded `done` in one clone and, with a lower number, `done` and verified in another, where the verification has the highest number of the three. The `done` with the higher number counts and was never verified; `canon workflows status` names the call that verifies it.
+
+Reading:
+
+- A context pack reads the git objects a checkout borrows in `GIT_ALTERNATE_OBJECT_DIRECTORIES`, and names in `repo.unread` (and in the text answer) each changed file git could not read, with git's message less machine paths and secrets (`canon-0-63-1-pack-says-unread`, #409). Such a tree is not recorded as clean; the pack is made and a run starts. The state digest of a tree with uncommitted changes differs once from an earlier release's. 0.62 reports a pack that carries `repo.unread` as changed.
+- `canon status`, `canon gate check`, `canon changes list` and `canon changes get` ask git about all the base commits of evidence in two calls, where they started three git processes for each. What they answer is unchanged, but for the case below.
+- In a history with commit dates that run backwards, git can count more commits since evidence than there are. Where `canon status`, `canon gate check`, `canon changes list` and `canon changes get` ask about two or more base commits at once, they now count them exactly, so evidence near `max_commits_behind` may no longer be stale there.
+
+On a server:
+
+- Calls that come together wait in one line (`canon-0-63-1-server-line`). As many run at once as the container has CPUs, fewer where its memory does not hold them, and each has its whole time once it starts. A call that finds no place within a minute is refused with `UPSTREAM_UNAVAILABLE`: nothing was run, and the same command can be run again. The [install page](docs/remote/install.md) names measured times.
+- `testFile`, the paths in a report and the receipt of a workflow step name files of the call or of the code; a receipt may also be a file kept beside the change (`canon files put`). A signature, an evaluation and an approval file are read only when the call brought them.
+- On a server `findings create --file-ref <path>:<lines>` quotes files of the code and records of the repository; any other path is refused with `FILE_REF_UNREADABLE`.
+- `resolutionRev` is checked as `rev` is.
+- A key sent again for an answer in another form is a conflict.
+- A write that prints nothing is answered as an error, and nothing is written.
+
+### Fixed
+
+- A verdict that cannot be read no longer lets an older one count. While a line of the ledger's evidence does not read, `canon subjects move --to shipped` refuses and names the file and the line, and `--override-reason` does not waive it. An audit, an accepted divergence and a delegated approval, settlement or retirement refuse with `RECORD_CORRUPT`. A person's own approval of a brief goes on.
+- While a line of the evidence does not read, `canon subjects move` into a status that requires a review is refused and names the line, as a ship is: canon cannot tell whether the reviewer is the one who recorded it. `--override-reason` does not waive it.
+- A command that is killed while it writes evidence leaves nothing the gate complains about, and can be run again.
+- On a server, evidence git gives no answer about makes `canon gate check` `unverifiable` under `staleness.mode: warn` too, and `canon changes get` calls its freshness `unknown`, not `stale`.
+- The warning that evidence could not be checked against its commit names a record that is there.
+- `canon-server import` names, in `otherBranches`, unlanded records in a spec or workflow root outside `.canon/` too; before, only `.canon/` was compared.
+- The server waits the time GitHub names before it calls again, counted from GitHub's answer.
+- `canon-server` answers again once connections close when it ran out of open files, and answers 408 to a request whose head began and did not arrive whole in time.
+- `canon query --kind evidence --history` on a server waits at most 60 seconds for the old evidence and its turn together, and says so when other such queries have all the places.
+- An empty volume is filled from the git host in seconds when the records name thousands of commits; before, each of them was flushed to the disk on its own.
+
+### Added
+
+- **Videos and pictures on a server.** With `storage.attachments: lfs` the files attached to evidence and reviews go to the git host's file store, before the record that names them: a file that does not arrive leaves no record, and the answer is `UPSTREAM_UNAVAILABLE`. `canon-server import` takes repositories whose attached files are in git LFS and names a file that is nowhere. Backups hold the files too. The image has `git-lfs`; a server you run without the image needs it on its `PATH`. See [Attached files](docs/remote/records-host.md#attached-files).
+- The page of a change shows attached pictures and plays videos in place, and the server answers a request for a part of a file.
+- `uploads.maxMib` in the server's settings: how large one file may be, 25 MiB unless you say otherwise. A proxy in front of the server must let as much through.
+- `canon-server publish` also sends attached files the git host has lost, and fetches those the server does not have.
+- **Old evidence in a DuckLake.** With `archive` in the server's settings, evidence that was superseded 30 days ago moves to an S3 bucket with a Postgres catalogue, and a summary stays in the records. `canon gate check` and `canon status` answer as before, also while the lake is down. `canon query --kind evidence --history` on the server shows the originals, or answers `UPSTREAM_UNAVAILABLE`. The number of files and the history of git stay as they are. `canon-server archive` runs the move by hand, and `--refill` fills a lost lake again. Without the setting nothing changes. It frees little room: 54.0 MB of canon's own evidence become 45.9 MB of summaries. The image has DuckDB for it and grows from 34 to 103 MB to download. See [Move old evidence to a DuckLake](docs/remote/archive.md).
+- `canon-server migrate --repository <owner/name>` moves the records of a repository on the server, in one commit.
+- `.canon/.gitattributes` with the line `*.jsonl -text`, written by `canon init`, `canon migrate`, `canon-server export` and the first write in a repository that has no records to move; commit it. Without it, git on a machine with `core.autocrlf` writes other line ends into evidence files, and canon refuses them. Lines of your own in the file are kept.
+- A step of a workflow may set `notNeededWhen` (`canon-0-63-2-workflow-conditions`, #329, #372). `{ step }`: once that step is done in its place, unless this path was already recorded; the two paths never both close. `{ step, key, equals }`: once every artifact of that step's `done` and verifications holds the value; when in doubt the step is needed, and the refusal of its skip names the event whose receipt asks for it. Such a step is settled with nothing to record: status `not needed` (`not-needed` in JSON, with `decidedBy`), never counted as done.
+- `canon workflows check` warns (`WORKFLOW_CONDITION_UNCHECKED`) when a condition can leave out a step with a `verify` or a `role`, and `workflows done` warns (`WORKFLOW_BOTH_PATHS`) when both paths are recorded.
+- `canon workflows waive --one-pr` waives for one pull request (#371). `canon gate check --diff` counts it only in the pull request that adds it, and for the files a later one changes asks again; it still stands for the files the change's brief lists. Without `--diff` and at the move to `shipped` it counts like any waiver. A waiver without the option and a workflow file without `notNeededWhen` mean what they meant, and no record is rewritten.
+- `evidence add-all` lists in `unnamed` (and the ten furthest behind in the text answer) the scenarios of the project that hold evidence and that no case of its reports named, each with how many commits HEAD is past its latest evidence; retired and superseded scenarios are left out, and git is asked once (`canon-0-63-1-unnamed-scenarios`, #222). Nothing new is refused.
+
+### Known limits
+
+- On a server, reading the whole evidence of a very large repository at once (`canon query --kind evidence --history` without `--since`) takes much of the server's memory: about 1.5 GB at 70,000 records. Give `--since`.
+- A batch of `canon evidence add --input` is a run for each element, so it writes a file for each. `canon evidence add-all` writes one.
+
 ## 0.63.0 (2026-12-24)
 
 canon can work as a server, and a client needs nothing local (`canon-0-63-server`, #412). A review written in an empty folder on one machine is read at once in an empty folder on another: no checkout, no git, no copy to sync. Without a server canon works as before.

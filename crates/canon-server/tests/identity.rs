@@ -7,7 +7,7 @@ mod fixture;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::io::{BufRead as _, BufReader};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -906,7 +906,14 @@ fn server_web_13_a_token_with_no_scope_or_of_an_owner_not_served_is_refused() {
     ] {
         let output = setup.run(&[&["tokens", "create"][..], arguments].concat());
         assert_eq!(output.status.code(), Some(2), "{arguments:?}");
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(!said.contains("canon_"), "{arguments:?} answers a token");
     }
+    let listed = setup.run(&["tokens", "list"]);
+    let answer: Value = serde_json::from_slice(&listed.stdout).expect("JSON");
+    let tokens = answer["data"]["tokens"].as_array().expect("tokens");
+    assert_eq!(tokens.len(), 1, "{answer}");
+    assert_eq!(tokens[0]["name"], "host-a");
 }
 
 #[test]
@@ -1229,4 +1236,194 @@ fn web_shots() {
     let out =
         std::env::var("WEB_SHOTS_DIR").expect("WEB_SHOTS_DIR names the folder of the pictures");
     built_pages(Some(&out));
+}
+
+/// The status, the headers and the bytes a page gets for `path` with `headers`.
+fn fetch(
+    server: &Server,
+    token: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+) -> (u16, BTreeMap<String, String>, Vec<u8>) {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(60)))
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let mut request = agent
+        .get(format!("{}/web/api/repos/{path}", server.base))
+        .header("X-Id-Token", token);
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let mut response = request.call().expect("an answer");
+    let held = response
+        .headers()
+        .iter()
+        .map(|(name, value)| {
+            let value = value.to_str().expect("text").to_string();
+            (name.as_str().to_ascii_lowercase(), value)
+        })
+        .collect();
+    let bytes = response.body_mut().with_config().read_to_vec();
+    (response.status().as_u16(), held, bytes.expect("the bytes"))
+}
+
+/// Put `bytes` where the server keeps the files records name: the hash.
+fn keep(setup: &Setup, bytes: &[u8]) -> String {
+    let store = Store::open(&setup.data()).expect("the store");
+    let repository = Repository::parse(REPOSITORY).expect("a repository");
+    let folder = store.folder(&repository).expect("the folder");
+    let hash = ring::digest::digest(&ring::digest::SHA256, bytes);
+    let name: String = hash.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    let place = folder.join(".canon/artifacts/sha256");
+    std::fs::create_dir_all(&place).expect("the folder of the files");
+    std::fs::write(place.join(&name), bytes).expect("write the file");
+    name
+}
+
+#[test]
+fn server_web_20_a_part_of_a_file_is_answered_as_a_part() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let video: Vec<u8> = (0..200_000u32).flat_map(u32::to_le_bytes).collect();
+    let sha256 = keep(&setup, &video);
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+    let path = format!("{REPOSITORY}/attachments/{sha256}/run.mp4");
+    let get = |headers: &[(&str, &str)]| fetch(&server, &ana, &path, headers);
+
+    let whole = get(&[]);
+    assert_eq!(whole.0, 200);
+    assert_eq!(whole.1["content-type"], "video/mp4");
+    assert_eq!(whole.1["accept-ranges"], "bytes");
+    assert_eq!(whole.1["content-length"], "800000");
+    assert!(whole.2 == video);
+    // what a phone asks first, then the rest, then the end
+    for (range, from, to) in [
+        ("bytes=0-1", 0, 2),
+        ("bytes=70000-", 70_000, 800_000),
+        ("bytes=-500", 799_500, 800_000),
+    ] {
+        let part = get(&[("Range", range)]);
+        assert_eq!(part.0, 206, "{range}");
+        assert_eq!(
+            part.1["content-range"],
+            format!("bytes {from}-{}/800000", to - 1)
+        );
+        assert_eq!(part.1["content-length"], (to - from).to_string());
+        assert!(part.2 == video[from..to], "{range}");
+    }
+    let past = get(&[("Range", "bytes=800000-")]);
+    assert_eq!(
+        (past.0, past.1["content-range"].as_str()),
+        (416, "bytes */800000")
+    );
+    let tag = whole.1["etag"].as_str();
+    assert_eq!(get(&[("Range", "bytes=0-1"), ("If-Range", tag)]).0, 206);
+    let other = get(&[("Range", "bytes=0-1"), ("If-Range", "\"another\"")]);
+    assert!(other.0 == 200 && other.2 == video);
+}
+
+/// A paused video holds its connection for as long as its page is open.
+#[test]
+fn server_web_22_videos_that_nobody_reads_on_do_not_stop_a_write() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    // more than the buffers of a connection take
+    let video = keep(&setup, &vec![7u8; 24 << 20]);
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+    let path = format!("{REPOSITORY}/attachments/{video}/run.mp4");
+    let address = server.base.strip_prefix("http://").expect("an address");
+    let paused: Vec<std::net::TcpStream> = (0..128)
+        .map(|n| {
+            let mut held = std::net::TcpStream::connect(address).expect("a connection");
+            held.set_read_timeout(Some(Duration::from_secs(30)))
+                .expect("a limit");
+            let request = format!(
+                "GET /web/api/repos/{path} HTTP/1.1\r\nHost: {address}\r\nX-Id-Token: {ana}\r\n\r\n"
+            );
+            held.write_all(request.as_bytes()).expect("ask");
+            let mut begin = [0; 12];
+            held.read_exact(&mut begin).expect("the answer begins");
+            assert_eq!(&begin, b"HTTP/1.1 200", "video {n}");
+            held
+        })
+        .collect();
+    assert_eq!(fetch(&server, &ana, &path, &[]).0, 503);
+
+    let token = setup.token("host-a", "acme/*", &[]);
+    let (_, digest) = setup.waiting_brief();
+    let approval = relayed(&digest);
+    let answer = server.repos(&token, "orchestrator", "briefs/approve", Some(&approval));
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(server.me(&ana).0, 200, "a page loads");
+
+    // they are closed, and the next video plays
+    drop(paused);
+    let begun = Instant::now();
+    while fetch(&server, &ana, &path, &[("Range", "bytes=0-1")]).0 != 206 {
+        assert!(begun.elapsed() < Duration::from_secs(30), "still taken");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn server_web_21_a_file_no_person_wrote_runs_no_script() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let page = b"<!doctype html><script>alert(1)</script>";
+    let sha256 = keep(&setup, page);
+    let pointer = keep(
+        &setup,
+        format!(
+            "version https://git-lfs.github.com/spec/v1\noid sha256:{}\nsize 9\n",
+            "4".repeat(64)
+        )
+        .as_bytes(),
+    );
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+    for (name, kind, shown) in [
+        ("page.html", "application/octet-stream", "attachment"),
+        ("drawing.svg", "application/octet-stream", "attachment"),
+        ("script.js", "application/octet-stream", "attachment"),
+        ("no-ending", "application/octet-stream", "attachment"),
+        ("page.txt", "text/plain; charset=utf-8", "inline"),
+        // the name lies: the browser is told not to look for itself
+        ("page.png", "image/png", "inline"),
+        ("a%22%0D%0Ab.html", "application/octet-stream", "attachment"),
+    ] {
+        let path = format!("{REPOSITORY}/attachments/{sha256}/{name}");
+        let (status, headers, bytes) = fetch(&server, &ana, &path, &[]);
+        assert_eq!((status, bytes.as_slice()), (200, page.as_slice()), "{name}");
+        assert_eq!(headers["content-type"], kind, "{name}");
+        assert!(headers["content-disposition"].starts_with(shown), "{name}");
+        assert_eq!(headers["x-content-type-options"], "nosniff");
+        assert!(headers["content-security-policy"].starts_with("sandbox; default-src 'none'"));
+    }
+    for (path, why) in [
+        (
+            format!("{REPOSITORY}/attachments/{}/a.png", "0".repeat(64)),
+            "no such file",
+        ),
+        (
+            format!("{REPOSITORY}/attachments/{pointer}/a.png"),
+            "a pointer",
+        ),
+        (
+            format!("{REPOSITORY}/attachments/..%2F..%2Fpolicy.yaml/a.txt"),
+            "no hash",
+        ),
+        (
+            format!("acme/other/attachments/{sha256}/a.png"),
+            "another repository",
+        ),
+    ] {
+        assert_eq!(fetch(&server, &ana, &path, &[]).0, 404, "{why}");
+    }
+    // without a sign-on there is nothing at all
+    let path = format!("{REPOSITORY}/attachments/{sha256}/page.txt");
+    assert_eq!(fetch(&server, "", &path, &[]).0, 401);
 }

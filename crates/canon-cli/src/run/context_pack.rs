@@ -31,6 +31,7 @@ fn run_context_pack_add(args: ContextPackAddArgs) -> ExitCode {
             if json {
                 crate::json_out::data("context-packs create", &pack);
             } else {
+                say_unread(&pack);
                 // Pasted into a response file, where the whole id is what stands.
                 std::println!("{}", pack.id);
             }
@@ -44,6 +45,13 @@ fn run_context_pack_add(args: ContextPackAddArgs) -> ExitCode {
     }
 }
 
+/// The text answer's lines for what git could not read of the uncommitted changes, on stderr: stdout stays the pack id.
+fn say_unread(pack: &crate::context_pack::ContextPack) {
+    for note in &pack.repo.unread {
+        crate::human_err!("canon context-packs: git could not read {note}");
+    }
+}
+
 fn run_context_pack_show(repo: &std::path::Path, id: &str, json: bool) -> ExitCode {
     if let Some(error) = crate::context_pack::pack_id_usage_error(id) {
         return ExitCode::from(error.emit("canon context-packs get", json));
@@ -54,6 +62,7 @@ fn run_context_pack_show(repo: &std::path::Path, id: &str, json: bool) -> ExitCo
             if json {
                 crate::json_out::data("context-packs get", &pack);
             } else {
+                say_unread(&pack);
                 // Pasted into a response file, where the whole id is what stands.
                 std::println!("{}", pack.id);
             }

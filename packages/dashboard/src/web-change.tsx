@@ -28,6 +28,7 @@ import { langOf, type Section } from "./briefs-render";
 import { approveBrief, fileHref, openAgain, type ChangeView, type Me, type Part } from "./web-api";
 import { ApprovalBox } from "./web-approve";
 import { repositoryHref, StatusBadge } from "./web-list";
+import { Gallery } from "./web-media";
 import { Notice } from "./web-notice";
 import { TARGET } from "./web-target";
 import {
@@ -35,12 +36,16 @@ import {
   approvalLine,
   count,
   day,
+  evidenceMedia,
   evidenceResult,
   evidenceSummary,
+  fileMedia,
   FRESHNESS_WORDS,
+  mediaText,
   moment,
   openFindings,
   openText,
+  reviewMedia,
   reviewText,
   SEVERITY_WORDS,
   short,
@@ -232,10 +237,11 @@ function Findings({ change }: { change: ChangeView }) {
   );
 }
 
-function Reviews({ change }: { change: ChangeView }) {
+function Reviews({ repository, change }: { repository: string; change: ChangeView }) {
   const items = [...change.reviews.items].sort((a, b) => b.record.at.localeCompare(a.record.at));
   return (
-    <Block title="Reviews" part={change.reviews}>
+    <Block id="reviews" title="Reviews" part={change.reviews}>
+      <Gallery media={reviewMedia(repository, change)} />
       <ul className="flex flex-col gap-2">
         {items.map(({ id, record }) => {
           const { subject, answer, outcome } = reviewText(record);
@@ -254,9 +260,10 @@ function Reviews({ change }: { change: ChangeView }) {
   );
 }
 
-function Evidence({ change }: { change: ChangeView }) {
+function Evidence({ repository, change }: { repository: string; change: ChangeView }) {
   return (
-    <Block title="Evidence" part={change.evidence}>
+    <Block id="evidence" title="Evidence" part={change.evidence}>
+      <Gallery media={evidenceMedia(repository, change)} />
       <Folded summary={evidenceSummary(change.evidence.items)}>
         <ul className="flex flex-col gap-2">
           {change.evidence.items.map(({ id, commit, freshness, record }) => {
@@ -280,10 +287,14 @@ function Evidence({ change }: { change: ChangeView }) {
 }
 
 function Files({ repository, change }: { repository: string; change: ChangeView }) {
+  const media = fileMedia(repository, change);
+  const shown = new Set(media.map((medium) => medium.name));
+  const others = change.files.items.filter((file) => !shown.has(file.name));
   return (
-    <Block title="Files" part={change.files}>
+    <Block id="files" title="Files" part={change.files}>
+      <Gallery media={media} />
       <ul className="flex flex-col gap-2">
-        {change.files.items.map((file) => (
+        {others.map((file) => (
           <li key={file.name} className="flex flex-wrap items-baseline justify-between gap-x-3">
             {file.state === "present" ? (
               <a className={TEXT_LINK} href={fileHref(repository, change.change, file.id)}>
@@ -326,8 +337,13 @@ function Links({ change }: { change: ChangeView }) {
  * What stands beside the brief: who approved it, there from the start so that nothing moves when it is filled in, and
  * what else holds something and is not said elsewhere.
  */
-function Summary({ change }: { change: ChangeView }) {
+function Summary({ repository, change }: { repository: string; change: ChangeView }) {
   const { approval, brief } = change;
+  const media = [
+    { href: "#reviews", items: reviewMedia(repository, change) },
+    { href: "#evidence", items: evidenceMedia(repository, change) },
+    { href: "#files", items: fileMedia(repository, change) },
+  ].filter(({ items }) => items.length > 0);
   const by = [approval.approver, approval.at && moment(approval.at)].filter(Boolean).join(", ");
   const items: { label: string; value: ReactNode }[] = [
     {
@@ -346,6 +362,15 @@ function Summary({ change }: { change: ChangeView }) {
     });
   if (change.evidence.items.length > 0)
     items.push({ label: "Evidence", value: evidenceSummary(change.evidence.items) });
+  if (media.length > 0)
+    items.push({
+      label: "To look at",
+      value: (
+        <a className={TEXT_LINK} href={media[0]!.href}>
+          {mediaText(media.flatMap((part) => part.items))}
+        </a>
+      ),
+    });
   if (change.links.items.length > 0)
     items.push({ label: "Links", value: count(change.links.items.length, "link") });
   return (
@@ -472,7 +497,7 @@ export function ChangePage({
       )}
       <div className="@container">
         <div className="grid gap-gutter lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
-          <Summary change={change} />
+          <Summary repository={repository} change={change} />
           <div className="flex min-w-0 flex-col gap-4 lg:order-1">
             <Brief change={change} before={before} />
             <Blockers change={change} />
@@ -495,8 +520,8 @@ export function ChangePage({
               onApproved={onApproved}
               onRead={onRead}
             />
-            <Reviews change={change} />
-            <Evidence change={change} />
+            <Reviews repository={repository} change={change} />
+            <Evidence repository={repository} change={change} />
             <Files repository={repository} change={change} />
             <Links change={change} />
           </div>

@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use harness::step;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -249,7 +251,10 @@ fn masked(text: &str) -> String {
     let mut out = String::new();
     let mut word = String::new();
     let flush = |word: &mut String, out: &mut String| {
-        let suffix = if word.ends_with(".json") { ".json" } else { "" };
+        let suffix = [".jsonl", ".json"]
+            .into_iter()
+            .find(|end| word.ends_with(end))
+            .unwrap_or("");
         let bare = word.strip_suffix(suffix).unwrap_or(word).to_string();
         let word_text = std::mem::replace(word, bare);
         let digits = word.len();
@@ -269,7 +274,12 @@ fn masked(text: &str) -> String {
                         .chars()
                         .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
             });
-        out.push_str(&if timestamp {
+        // the time in the name of an evidence file: `20261224t092754153z`
+        let file_time = digits == 19
+            && word.as_bytes()[8] == b't'
+            && word.ends_with('z')
+            && word.bytes().filter(u8::is_ascii_digit).count() == 17;
+        out.push_str(&if timestamp || file_time {
             format!("<time>{suffix}")
         } else if ulid {
             format!("<ulid>{suffix}")
@@ -293,14 +303,7 @@ fn masked(text: &str) -> String {
 }
 
 fn stored_records(repo: &Path, tier: &str, kind: &str) -> Vec<Value> {
-    let dir = repo.join(format!(".canon/{tier}/kind={kind}"));
-    let mut files: Vec<PathBuf> =
-        std::fs::read_dir(&dir).map_or_default(|d| d.flatten().map(|e| e.path()).collect());
-    files.sort();
-    files
-        .iter()
-        .map(|f| serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(format!(".canon/{tier}/kind={kind}")))
 }
 
 // ── F1 ───────────────────────────────────────────────────────────────────

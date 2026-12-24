@@ -1,3 +1,3 @@
-promoted evidence implementer/cart-add run_seq=1 -> kind=evidence/root_scenario_cart.add.01_<digest8>.json
+promoted evidence implementer/cart-add run_seq=1 -> kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl
 canon gate promote: promoted evidence=1, finding=0, divergence=0
 next: canon subjects create --id <id> --domain <domain> --title "<title>" --actor <unit> --session <session> — no subject exists yet; a subject is the unit status, review and shipping track (+1 more)

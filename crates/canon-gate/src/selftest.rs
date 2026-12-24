@@ -278,11 +278,18 @@ fn build_stale_evidence(dir: &Path) {
     git(dir, &["commit", "-q", "-m", "surface changed"]);
 }
 
-fn build_malformed_evidence(dir: &Path) {
-    let path = ledger_root(dir).join("kind=evidence").join("broken.json");
+/// The evidence file the fixtures below plant, with one line.
+const PLANTED_EVIDENCE: &str = "kind=evidence/month=2026-07/20260710t120000000z_00000000.jsonl";
+
+fn plant_evidence(dir: &Path, line: &str) {
+    let path = ledger_root(dir).join(PLANTED_EVIDENCE);
     std::fs::create_dir_all(path.parent().expect("has a parent dir"))
         .expect("create fixture ledger dir");
-    std::fs::write(&path, b"{ this is not valid json").expect("write malformed fixture file");
+    std::fs::write(&path, format!("{line}\n")).expect("write fixture evidence");
+}
+
+fn build_malformed_evidence(dir: &Path) {
+    plant_evidence(dir, "{ this is not valid json");
 }
 
 fn build_old_layout(dir: &Path) {
@@ -425,8 +432,6 @@ fn build_fabricated_evidence(dir: &Path) -> (String, TaskId, Vec<EvidenceNote>) 
 /// A committed newest-generation evidence record whose body was edited after sealing
 /// so its JCS `digest` no longer matches (0.58a F1).
 fn build_record_digest_mismatch(dir: &Path) {
-    let kind_dir = ledger_root(dir).join("kind=evidence");
-    std::fs::create_dir_all(&kind_dir).expect("create kind=evidence dir");
     let mut body = serde_json::json!({
         "schema": 2,
         "kind": "evidence",
@@ -440,17 +445,11 @@ fn build_record_digest_mismatch(dir: &Path) {
     canon_store::seal_record(RecordKind::Evidence, &mut body).expect("seal fixture");
     // Tamper with a field without re-sealing `digest`.
     body["verification"] = serde_json::Value::String("divergent".to_string());
-    std::fs::write(
-        kind_dir.join("tampered.json"),
-        serde_json::to_vec_pretty(&body).expect("serialize tampered"),
-    )
-    .expect("write tampered fixture");
+    plant_evidence(dir, &body.to_string());
 }
 
 /// A committed newest-generation evidence record missing its required `digest` (0.58a F1).
 fn build_record_malformed(dir: &Path) {
-    let kind_dir = ledger_root(dir).join("kind=evidence");
-    std::fs::create_dir_all(&kind_dir).expect("create kind=evidence dir");
     let body = serde_json::json!({
         "schema": 2,
         "kind": "evidence",
@@ -461,11 +460,7 @@ fn build_record_malformed(dir: &Path) {
         "task_id": "s5-selftest-malformed#1",
         "verification": "faithful"
     });
-    std::fs::write(
-        kind_dir.join("missing_digest.json"),
-        serde_json::to_vec_pretty(&body).expect("serialize malformed"),
-    )
-    .expect("write malformed fixture");
+    plant_evidence(dir, &body.to_string());
 }
 
 /// Two gen-3 `change_state` records for the same change with no `supersedes` link (0.58b F4).

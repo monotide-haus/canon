@@ -181,6 +181,9 @@ pub struct ServerConfig {
 
     /// If `Some`, then the server will use SSL to encode the communications.
     pub ssl: Option<SslConfig>,
+
+    /// The most that is read from one connection; `None` for 32 MiB.
+    pub most_bytes: Option<u64>,
 }
 
 /// Configuration of the server for SSL.
@@ -202,6 +205,7 @@ impl Server {
         Server::new(ServerConfig {
             addr: ConfigListenAddr::from_socket_addrs(addr)?,
             ssl: None,
+            most_bytes: None,
         })
     }
 
@@ -218,6 +222,7 @@ impl Server {
         Server::new(ServerConfig {
             addr: ConfigListenAddr::from_socket_addrs(addr)?,
             ssl: Some(config),
+            most_bytes: None,
         })
     }
 
@@ -230,13 +235,14 @@ impl Server {
         Server::new(ServerConfig {
             addr: ConfigListenAddr::unix_from_path(path),
             ssl: None,
+            most_bytes: None,
         })
     }
 
     /// Builds a new server that listens on the specified address.
     pub fn new(config: ServerConfig) -> Result<Server, Box<dyn Error + Send + Sync + 'static>> {
         let listener = config.addr.bind()?;
-        Self::from_listener(listener, config.ssl)
+        Self::listening(listener.into(), config.ssl, config.most_bytes)
     }
 
     /// Builds a new server using the specified TCP listener.
@@ -247,7 +253,15 @@ impl Server {
         listener: L,
         ssl_config: Option<SslConfig>,
     ) -> Result<Server, Box<dyn Error + Send + Sync + 'static>> {
-        let listener = listener.into();
+        Self::listening(listener.into(), ssl_config, None)
+    }
+
+    fn listening(
+        listener: Listener,
+        ssl_config: Option<SslConfig>,
+        most_bytes: Option<u64>,
+    ) -> Result<Server, Box<dyn Error + Send + Sync + 'static>> {
+        let most_bytes = most_bytes.unwrap_or(util::refined_tcp_stream::MOST_BYTES);
         // building the "close" variable
         let close_trigger = Arc::new(AtomicBool::new(false));
 
@@ -326,8 +340,8 @@ impl Server {
                         match kept {
                             Err(e) => Err(e),
                             Ok(()) => {
-                                let (read_closable, write_closable) = match ssl {
-                                    None => RefinedTcpStream::new(sock, place),
+                                let halves = match ssl {
+                                    None => RefinedTcpStream::new(sock, place, most_bytes),
                                     #[cfg(any(feature = "ssl-openssl", feature = "ssl-rustls"))]
                                     Some(ref ssl) => {
                                         // trying to apply SSL over the connection
@@ -337,7 +351,7 @@ impl Server {
                                             Err(_) => continue,
                                         };
 
-                                        RefinedTcpStream::new(sock, place)
+                                        RefinedTcpStream::new(sock, place, most_bytes)
                                     }
                                     #[cfg(not(any(
                                         feature = "ssl-openssl",
@@ -346,7 +360,7 @@ impl Server {
                                     Some(ref _ssl) => unreachable!(),
                                 };
 
-                                Ok(ClientConnection::new(write_closable, read_closable))
+                                halves.map(|(read, write)| ClientConnection::new(write, read))
                             }
                         }
                     }

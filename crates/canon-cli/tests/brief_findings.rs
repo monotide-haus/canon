@@ -487,7 +487,7 @@ fn plant_status(repo: &Path, status: &str, at: DateTime<Utc>) {
     version["status"] = json!(status);
     version["at"] = json!(at.to_rfc3339_opts(SecondsFormat::Micros, true));
     version["change_ids"] = json!(["a", "b"]);
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
         .unwrap();
     let digest: String = Sha256::digest(serde_json::to_vec(&version).unwrap())
         .iter()

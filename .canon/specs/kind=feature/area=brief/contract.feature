@@ -639,3 +639,83 @@ Feature: brief contract
     Given an unapproved draft that names code and waives the code-citation rule
     When canon briefs check runs
     Then it exits 1 with the code citation and the invalid waiver as blockers
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:17Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-open-blockers.F1
+  @brief.contract.67
+  Scenario: A deferred blocker holds the delegated approval
+    Given a delegated approval asks for a plan review, and a blocker of round 1 is open on a text of the contract that round 2 has since approved anew, and the blocker was deferred
+    When the orchestrator approves by delegation
+    Then it is refused with OPEN_BLOCKER naming the blocker
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:21Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-open-blockers.F1
+  @brief.contract.68
+  Scenario: A blocker about the code does not hold the brief
+    Given a blocker about the code of the change is open and a plan review approved the brief
+    When the orchestrator approves by delegation
+    Then the approval is recorded
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:26Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-open-blockers.F1
+  @brief.contract.69
+  Scenario: Under the approver's own reading an old blocker warns and the approval is given
+    Given the delegation asks for the approver's own reading, and a blocker of an older text is open
+    When the orchestrator approves with its own words
+    Then the approval is recorded and warns, naming the blocker
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:31Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-open-blockers.F2
+  @brief.contract.71
+  Scenario: One of two blockers closed leaves the other holding
+    Given two blockers of an older text are open and a reviewer rejected the first
+    When the orchestrator approves by delegation
+    Then it is refused with OPEN_BLOCKER naming the second alone
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:42Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-open-blockers.F1
+  @brief.contract.65
+  Scenario: A blocker of a review that read an older text holds the delegated approval
+    Given a delegated approval asks for a plan review, and a blocker of round 1 is open on a text of the contract that round 2 has since approved anew
+    When the orchestrator approves by delegation
+    Then it is refused with OPEN_BLOCKER naming the blocker, and briefs get says the delegation is not ready
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:47Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-open-blockers.F1
+  @brief.contract.66
+  Scenario: An old blocker does not hold a person's approval
+    Given a delegated approval asks for a plan review, and a blocker of round 1 is open on a text of the contract that round 2 has since approved anew
+    When a person reads the brief and approves it
+    Then briefs get offers the approval and it is recorded
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:51Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-open-blockers.F2
+  @brief.contract.70
+  Scenario: Closing the blocker clears the approval with no further review
+    Given a delegated approval asks for a plan review, and a blocker of round 1 is open on a text of the contract that round 2 has since approved anew, and the author closed the blocker as fixed
+    When the orchestrator approves by delegation
+    Then the approval is recorded with no further review
+
+  # canon: {"schema":1,"at":"2026-12-23T17:35:55Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-open-blockers.F1
+  @brief.contract.72
+  Scenario: A blocker of an archived plan review holds
+    Given a delegated approval asks for a plan review, and a blocker of round 1 is open on a text of the contract that round 2 has since approved anew, and the review of round 1 was moved to the archive
+    When the orchestrator approves by delegation
+    Then it is refused with OPEN_BLOCKER naming the blocker

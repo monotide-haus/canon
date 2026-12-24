@@ -16,7 +16,7 @@ use serde_json::json;
 
 use crate::checks::{commit_task, Checks, Task};
 use crate::github::App;
-use crate::run::{Hook, Repository, WebResponse};
+use crate::run::{Body, Hook, Repository, WebResponse};
 
 /// GitHub sends no larger body (<https://docs.github.com/en/webhooks/webhook-events-and-payloads#payload-cap>).
 const LIMIT: u64 = 25 * 1024 * 1024;
@@ -291,7 +291,7 @@ impl Hook for Webhook {
         WebResponse {
             status,
             headers: answered,
-            body: body.to_string().into_bytes(),
+            body: Body::Bytes(body.to_string().into_bytes()),
         }
     }
 }

@@ -242,3 +242,81 @@ Feature: server store
     When its default branch is imported
     Then the import runs, and its answer names the first branch only, with its number of files and the changes they belong to
     And one line of the answer warns of it
+
+  # canon: {"schema":1,"at":"2026-12-24T03:03:25Z","actor":{"agent_id":"SrvClient","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F1
+  @server.store.24
+  Scenario: A write that was committed is never answered as not written
+    Given a write whose record was committed
+    When a step after the commit fails
+    Then the write is answered as done with its revision
+    And the next request finds the record
+
+  # canon: {"schema":1,"at":"2026-12-24T09:30:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F2
+  @server.store.26
+  Scenario: A repository of an older canon is moved in one commit
+    Given a repository on the server whose records are laid out as before
+    When a command is run on it
+    Then canon answers MIGRATION_REQUIRED and names canon-server migrate
+    And canon-server migrate moves the records in one commit, with the same record digests and the same answer of the gate
+    And a second run changes nothing
+
+  # canon: {"schema":1,"at":"2026-12-24T09:30:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-1-evidence-storage.F2
+  @server.store.25
+  Scenario: An import moves the records of an older canon before its first commit
+    Given a commit whose records are laid out as before
+    When it is imported
+    Then the first commit of the records has them in the new layout, with the same record digests
+    And the commits the records name are fetched
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.store.27
+  Scenario: An import brings the attached files that lie in git LFS
+    Given a product repository whose attached files are pointers into git LFS
+    When it is imported
+    Then the server has the files, each with the hash its pointer names
+    And an export, and a restore from a backup, hold the same bytes
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.store.28
+  Scenario: An import names the attached files that are nowhere
+    Given a product repository with a pointer whose file its host does not have
+    When it is imported
+    Then the import is refused, names the file, and the server has nothing of the repository
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.store.29
+  Scenario: Two backups at once leave whole files, and a restore checks each
+    Given attached files in git LFS
+    When the hourly backup and an operator's own run at the same time
+    Then both end well and every file in the backup has the hash of its name
+    And a file that was cut is written again by the next backup
+    And a restore from a file with other bytes is refused, names it, and leaves nothing on the server
+
+  # canon: {"schema":1,"at":"2026-12-24T17:05:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-63-server.F6
+  @server.store.30
+  Scenario: An import takes no link among the records
+    Given a commit with a symbolic link below .canon or as the workflow folder
+    When it is imported
+    Then the import is refused and names the link
+    And the server has nothing of the repository

@@ -3,6 +3,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 #[path = "support/step.rs"]
 mod step;
 use std::collections::BTreeMap;
@@ -518,13 +520,9 @@ fn artifacts_prune_05_records_that_cannot_be_read_delete_nothing_and_are_refused
 
     // A committed evidence record that is not where its own content puts it.
     let dir = repo.path().join(".canon/ledger/kind=evidence");
-    let record = std::fs::read_dir(&dir)
-        .unwrap()
-        .flatten()
-        .next()
-        .unwrap()
-        .path();
-    let moved = dir.join("root_scenario_game.run.01_00000000.json");
+    let record = records::record_files(&dir).remove(0);
+    let moved = dir.join("month=2020-01").join(record.file_name().unwrap());
+    std::fs::create_dir_all(moved.parent().unwrap()).unwrap();
     std::fs::rename(&record, &moved).unwrap();
     let out = repo.canon(&["artifacts", "prune", "--json"]);
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
@@ -543,10 +541,12 @@ fn artifacts_prune_05_records_that_cannot_be_read_delete_nothing_and_are_refused
     );
 
     // A staged record that is no record.
-    let staging = repo.path().join(".canon/ledger/_staging/kind=evidence");
+    let staging = repo
+        .path()
+        .join(".canon/ledger/_staging/kind=evidence/month=2026-10");
     std::fs::create_dir_all(&staging).unwrap();
     std::fs::write(
-        staging.join("root_scenario_game.run.01_deadbeef.json"),
+        staging.join("20261010t000000000z_deadbeef.jsonl"),
         b"{ not json",
     )
     .unwrap();
@@ -712,13 +712,7 @@ fn artifacts_prune_07_a_delete_that_stops_part_way_says_what_was_deleted_and_the
 /// the archive (a superseded version: only its time can keep its blob).
 fn aged_copy(repo: &Repo, days: i64, digest: &str) {
     let archive = repo.path().join(".canon/archive/kind=evidence");
-    let source = std::fs::read_dir(&archive)
-        .unwrap()
-        .flatten()
-        .next()
-        .expect("an archived (superseded) record")
-        .path();
-    let mut record: Value = serde_json::from_slice(&std::fs::read(&source).unwrap()).unwrap();
+    let mut record = records::records_below(&archive).remove(0);
     record["at"] = Value::String(
         (chrono::Utc::now() - chrono::Duration::days(days))
             .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
@@ -726,11 +720,11 @@ fn aged_copy(repo: &Repo, days: i64, digest: &str) {
     record["attachments"][0]["sha256"] = Value::String(digest.to_string());
     canon_store::seal_record(canon_model::RecordKind::Evidence, &mut record)
         .expect("re-seal aged evidence record");
-    let relative =
-        canon_store::partition::expected_relative_path(canon_model::RecordKind::Evidence, &record)
-            .expect("the aged record has a layout name");
+    let (relative, bytes) =
+        canon_store::evidence_files::file_of(&[record]).expect("the aged record has a layout name");
     let target = repo.path().join(".canon/archive").join(relative);
-    std::fs::write(&target, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    std::fs::write(&target, bytes).unwrap();
 }
 
 /// artifacts.prune.08: `--keep-days` keeps the blobs the records written in that many days bind (a superseded record's among them) and deletes the

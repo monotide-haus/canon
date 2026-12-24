@@ -3,6 +3,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -116,22 +118,14 @@ fn review_ids(doc: &Value) -> Vec<(String, String)> {
 }
 
 fn records(dir: PathBuf) -> Vec<(PathBuf, Value)> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut all: Vec<(PathBuf, Value)> = entries
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "json"))
-        .map(|p| {
-            (
-                p.clone(),
-                serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap(),
-            )
+    records::record_files(&dir)
+        .into_iter()
+        .flat_map(|file| {
+            records::records_in(&file)
+                .into_iter()
+                .map(move |body| (file.clone(), body))
         })
-        .collect();
-    all.sort_by(|a, b| a.0.cmp(&b.0));
-    all
+        .collect()
 }
 
 fn ledger(repo: &Path, kind: &str) -> Vec<(PathBuf, Value)> {

@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -78,13 +80,7 @@ fn repo() -> TempDir {
 
 /// The ledger's record files of `kind`.
 fn files(repo: &Path, kind: &str) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(repo.join(".canon/ledger").join(format!("kind={kind}")))
-    else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = entries.map(|entry| entry.unwrap().path()).collect();
-    files.sort();
-    files
+    records::record_files(&repo.join(".canon/ledger").join(format!("kind={kind}")))
 }
 
 /// A finding of round 1. An item of a batch names its actor itself: `CANON_ACTOR` fills none in.

@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -62,31 +64,11 @@ fn git(repo: &Path, args: &[&str]) -> String {
 }
 
 fn ledger_files(repo: &Path, kind: &str) -> Vec<PathBuf> {
-    let dir = repo.join(".canon/ledger").join(format!("kind={kind}"));
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "json"))
-        .collect();
-    paths.sort();
-    paths
+    records::record_files(&repo.join(".canon/ledger").join(format!("kind={kind}")))
 }
 
 fn archive_files(repo: &Path, kind: &str) -> Vec<PathBuf> {
-    let dir = repo.join(".canon/archive").join(format!("kind={kind}"));
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "json"))
-        .collect();
-    paths.sort();
-    paths
+    records::record_files(&repo.join(".canon/archive").join(format!("kind={kind}")))
 }
 
 /// Initializes a 0.58b-ready repo with one subject (`demo`), one scenario (`demo.flow.01`),

@@ -141,6 +141,38 @@
         "output"
       ]
     },
+    "NotNeededWhen": {
+      "description": "When a step is not needed. With `step` alone, once that step is done, unless a step that names it was recorded done\nfirst. With `key` and `equals` too, once that step is done and every artifact of its `done` and verifications holds\n`equals` under `key`.",
+      "type": "object",
+      "properties": {
+        "equals": {
+          "description": "The value, as a string, that every receipt holds under `key`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "A dot-separated or JSON Pointer key the named step's `requiredKeys` holds. Given with `equals`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "step": {
+          "description": "Another step of the workflow, one without a `notNeededWhen` of its own.",
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "step"
+      ]
+    },
     "RoleGroup": {
       "description": "Two or more workflow roles kept apart in a change.",
       "type": "array",
@@ -247,6 +279,17 @@
           "items": {
             "type": "string"
           }
+        },
+        "notNeededWhen": {
+          "description": "When the step is not needed: once another step was done in its place, or by what an earlier step's receipts say.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotNeededWhen"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "outputs": {
           "description": "What the step produces; `handsTo` names one of them.",

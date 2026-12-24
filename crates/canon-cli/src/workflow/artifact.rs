@@ -6,6 +6,7 @@
 
 use std::path::Path;
 
+use canon_model::WorkflowEvent;
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
@@ -73,7 +74,7 @@ pub fn verify_at_write(
             "pass --evidence as a repository-relative path without `..`",
         )));
     }
-    let bytes = read_confined_file(repo, value).map_err(|msg| {
+    let bytes = read_kept_file(repo, value, crate::served::may_cite).map_err(|msg| {
         super::define::refusal(
             "WORKFLOW_EVIDENCE_INVALID",
             "WORKFLOW_EVIDENCE_MISSING",
@@ -82,9 +83,10 @@ pub fn verify_at_write(
             ),
         )
         .field("/evidence")
-        .hint(atip::Hint::text(
+        .hint(atip::Hint::text(crate::served::or(
             "commit or create the artifact file inside the repository and pass its repository-relative path",
-        ))
+            "name a file of the commit, or keep the artifact beside the change with `canon files put` and pass its path, `.canon/changes/<change>/<name>`",
+        )))
     })?;
     check_content(value, &bytes, required_keys, schema).map_err(|msg| {
         let mut wanted = Vec::new();
@@ -165,10 +167,41 @@ pub fn verify_at_gate(
     Ok(())
 }
 
+/// Whether the artifact `event` recorded is still the file it digested and holds `equals` under `key`.
+pub fn holds(repo: &Path, event: &WorkflowEvent, key: &str, equals: &str) -> bool {
+    let (Some(path), Some(digest)) = (&event.evidence, &event.evidence_digest) else {
+        return false;
+    };
+    let Ok(bytes) = read_confined_file(repo, path) else {
+        return false;
+    };
+    if format!("sha256:{:x}", Sha256::digest(&bytes)) != *digest {
+        return false;
+    }
+    let Ok(doc) = parse_structured(path, &bytes) else {
+        return false;
+    };
+    match lookup_key(&doc, key) {
+        Some(Value::String(value)) => value == equals,
+        Some(Value::Bool(value)) => equals == if *value { "true" } else { "false" },
+        Some(Value::Number(value)) => value.to_string() == equals,
+        _ => false,
+    }
+}
+
 /// Resolve `rel` under `repo`, canonicalize both, verify containment inside the canonical repository root,
 /// verify the target is a regular file, and read its bytes. On a server the product's file is the named commit's
 /// ([`crate::git_rev::committed_file`]).
 pub fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    read_kept_file(repo, rel, crate::served::may_read)
+}
+
+/// [`read_confined_file`] of a file that is the product's, or that `may` takes: both paths it is given are canonical.
+fn read_kept_file(
+    repo: &Path,
+    rel: &str,
+    may: fn(&Path, &Path) -> bool,
+) -> Result<Vec<u8>, String> {
     if let Some(bytes) = crate::git_rev::committed_file(repo, rel)
         .map_err(|e| format!("cannot read `{rel}`: {e}"))?
     {
@@ -181,6 +214,9 @@ pub fn read_confined_file(repo: &Path, rel: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("file does not exist or cannot be resolved: {e}"))?;
     if !canonical_target.starts_with(&canonical_repo) {
         return Err("resolved path escapes the repository root".to_string());
+    }
+    if !may(&canonical_repo, &canonical_target) {
+        return Err("it is no file of the code and none kept beside a change".to_string());
     }
     let meta =
         std::fs::metadata(&canonical_target).map_err(|e| format!("cannot stat `{rel}`: {e}"))?;

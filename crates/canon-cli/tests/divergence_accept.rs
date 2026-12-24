@@ -21,6 +21,8 @@ use chrono::{Duration, TimeZone, Utc};
 use serde_json::Value;
 use tempfile::TempDir;
 
+#[path = "support/records.rs"]
+mod records;
 mod support;
 
 const CANON_YAML: &str = "storage:\n  mode: local\n  attachments: git\n";
@@ -112,6 +114,178 @@ fn attest_binding(repo: &Path, verdict: EvidenceVerdict, binding: Option<&str>) 
         });
     }
     ledger(repo).write(&record).unwrap();
+}
+
+/// What was done to a line, and the line after it.
+type Damage = (&'static str, fn(&str) -> String);
+
+/// `text` with the string of `field` replaced.
+fn with_field(text: &str, field: &str, value: &str) -> String {
+    let key = format!("\"{field}\":\"");
+    let start = text.find(&key).unwrap() + key.len();
+    let end = start + text[start..].find('"').unwrap();
+    format!("{}{value}{}", &text[..start], &text[end..])
+}
+
+const DAMAGES: [Damage; 5] = [
+    ("cut off", |text| text[..text.len() / 2].to_string()),
+    ("made older", |text| {
+        with_field(text, "at", "2020-01-01T00:00:00Z")
+    }),
+    ("without a time", |text| with_field(text, "at", "yesterday")),
+    ("of another scenario", |text| {
+        with_field(text, "scenario_id", "world.demo.02")
+    }),
+    ("of another role", |text| {
+        with_field(text, "role", "operator")
+    }),
+];
+
+/// An older faithful verdict that stays in the ledger beside a newer divergent one: the file of the newer.
+fn faithful_then_divergent(repo: &Path) -> std::path::PathBuf {
+    let files = || {
+        let below = repo.join(".canon/ledger/kind=evidence");
+        std::fs::read_dir(below)
+            .into_iter()
+            .flatten()
+            .flat_map(|month| std::fs::read_dir(month.unwrap().path()).unwrap())
+            .map(|file| file.unwrap().path())
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let evidence = |scenario: &str, verdict| {
+        let actor = Actor::new("impl-agent", role("implementer"))
+            .with_session(SessionId::parse("impl-session").unwrap());
+        EvidenceRecord::new(
+            Envelope::current(RecordKind::Evidence, Utc::now(), actor)
+                .with_activity(RecordActivity::Verification),
+            None,
+            Some(ScenarioId::parse(scenario).unwrap()),
+            None,
+            verdict,
+        )
+        .with_project_id(ProjectId::parse("demo").unwrap())
+    };
+    let faithful = EvidenceVerdict::Faithful;
+    ledger(repo)
+        .write_batch(&[
+            &evidence(SCENARIO, faithful),
+            &evidence("world.other.01", faithful),
+        ])
+        .unwrap();
+    let before = files();
+    attest(repo, EvidenceVerdict::Divergent);
+    let after = files();
+    assert_eq!(
+        (before.len(), after.len()),
+        (1, 2),
+        "both lie in the ledger"
+    );
+    after.difference(&before).next().unwrap().clone()
+}
+
+/// A verdict nobody can read is no reason to go back to the one before it.
+#[test]
+fn evidence_storage_15_a_newest_verdict_that_does_not_read_stops_the_ship() {
+    for (damage, break_it) in DAMAGES {
+        let dir = repo();
+        let repo = dir.path();
+        let file = faithful_then_divergent(repo);
+        let whole = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, break_it(&whole)).unwrap();
+
+        let place = format!("{}:1", file.file_name().unwrap().to_str().unwrap());
+        let said = out(&canon(repo, &["gate", "check"]));
+        assert!(said.contains(&place), "{damage}: {said}");
+        for more in [&[][..], &["--override-reason", "the owner says so"]] {
+            let args = ["subjects", "move", "demo-subject", "--to", "shipped"];
+            let refused = canon(repo, &[&args, more].concat());
+            let said = out(&refused);
+            assert_eq!(refused.status.code(), Some(2), "{damage}: {said}");
+            assert!(said.contains(&place), "{damage}: {said}");
+        }
+
+        // mended, the newest verdict counts again; once it is faithful the subject ships
+        std::fs::write(&file, &whole).unwrap();
+        let said = out(&ship(repo));
+        assert!(!said.contains(&place), "{damage}: {said}");
+        assert!(
+            said.contains("latest verdict is divergent"),
+            "{damage}: {said}"
+        );
+        attest(repo, EvidenceVerdict::Faithful);
+        let shipped = ship(repo);
+        assert!(shipped.status.success(), "{damage}: {}", out(&shipped));
+    }
+}
+
+#[test]
+fn evidence_storage_16_nothing_is_decided_on_an_older_verdict() {
+    let dir = repo();
+    let repo = dir.path();
+    for args in [
+        &["init", "-q"][..],
+        &["add", "-A"],
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "a",
+        ],
+    ] {
+        let git = std::process::Command::new("git")
+            .current_dir(repo)
+            .args(args)
+            .status();
+        assert!(git.unwrap().success(), "git {args:?}");
+    }
+    let file = faithful_then_divergent(repo);
+    let whole = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, &whole[..40]).unwrap();
+    let audit = [
+        "evidence",
+        "audit",
+        SCENARIO,
+        "--project",
+        "demo",
+        "--ref",
+        "run 42",
+        "--role",
+        "auditor",
+        "--actor",
+        "auditor-1",
+        "--evaluator",
+        "auditor-1",
+        "--evaluator-version",
+        "1.4.0",
+        "--evaluator-digest",
+        &"0f".repeat(32),
+        "--audit-result",
+        "confirmed",
+    ];
+    let place = format!("{}:1", file.file_name().unwrap().to_str().unwrap());
+    let held = || -> Vec<_> {
+        records::files_below(&repo.join(".canon/ledger"))
+            .into_iter()
+            .map(|path| (std::fs::read(&path).unwrap(), path))
+            .collect()
+    };
+    let before = held();
+    for refused in [canon(repo, &audit), accept(repo, &[])] {
+        let said = out(&refused);
+        assert_eq!(refused.status.code(), Some(2), "{said}");
+        assert!(said.contains("RECORD_CORRUPT"), "{said}");
+        assert!(said.contains(&place), "{said}");
+        assert_eq!(held(), before, "{said}");
+    }
+    std::fs::write(&file, &whole).unwrap();
+    for done in [canon(repo, &audit), accept(repo, &[])] {
+        assert!(done.status.success(), "{}", out(&done));
+    }
 }
 
 /// `canon divergence accept` with the defaults below; each `(flag, value)` in
@@ -411,6 +585,51 @@ fn divergence_status_counts_the_acceptance() {
     assert_eq!(body["data"]["summary"]["accepted"], 1, "{body}");
     assert_eq!(body["data"]["items"][0]["state"], "accepted", "{body}");
     assert_eq!(body["data"]["items"][0]["tracking"], TRACKING, "{body}");
+}
+
+fn git(repo: &Path, args: &[&str]) {
+    let done = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    assert!(done.status.success(), "git {args:?}: {}", out(&done));
+}
+
+/// divergence.lifecycle.04: what `divergences resolve` recorded is what `divergences list` prints.
+#[test]
+fn status_reflects_a_resolved_divergence() {
+    let dir = TempDir::new().unwrap();
+    let repo = dir.path();
+    std::fs::write(repo.join("canon.yaml"), CANON_YAML).unwrap();
+    support::declare_scenario(repo, "demo", SCENARIO, None);
+    git(repo, &["init", "-q"]);
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "a scenario"]);
+
+    let resolved = canon(
+        repo,
+        &[
+            "divergences",
+            "resolve",
+            SCENARIO,
+            "--actor",
+            "reviewer-2",
+            "--role",
+            "reviewer",
+        ],
+    );
+    assert_eq!(resolved.status.code(), Some(0), "{}", out(&resolved));
+
+    let listed = canon(repo, &["divergences", "list"]);
+    assert_eq!(listed.status.code(), Some(0), "{}", out(&listed));
+    let printed = out(&listed);
+    assert!(printed.contains("resolved=1"), "{printed}");
+    assert!(
+        printed.contains("  demo/world.demo.01: resolved\n"),
+        "{printed}"
+    );
 }
 
 /// `accept` as an agent role (`CANON_ROLE`), with the flags a relay needs on top of the defaults.

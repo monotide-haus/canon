@@ -1,3 +1,3 @@
-promoted finding -> kind=finding/c-cart_1_1_<digest8>.json
+promoted finding -> kind=finding/change=c-cart/c-cart_1_1_<digest8>.json
 canon gate promote: promoted evidence=0, finding=1, divergence=0
 next: canon findings close c-cart_1_1 --disposition fixed --actor <unit> --session <session> — cart: 1 open blocker finding(s) (first: a second add leaves two rows); fix it, commit, then close it

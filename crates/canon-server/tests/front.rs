@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{SocketAddr, TcpStream};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,6 +19,7 @@ use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::http::Front;
 use canon_server::import::{export, import, Request};
+use canon_server::line::Line;
 use canon_server::run::{
     Caller, Identify, Kind, Operations, Repositories, Repository, RECORDS_REF,
 };
@@ -226,7 +228,25 @@ struct Server {
 }
 
 fn start(moved: &Moved, binary: PathBuf, timeout: Duration) -> Server {
-    let server = tiny_http::Server::http("127.0.0.1:0").expect("listen on loopback");
+    start_with(moved, binary, timeout, 25)
+}
+
+/// [`start`], with files of up to `mib` MiB.
+fn start_with(moved: &Moved, binary: PathBuf, timeout: Duration, mib: u64) -> Server {
+    // two runs at once whatever machine the tests run on
+    start_in_line(moved, binary, timeout, mib, (2, Duration::from_secs(60)))
+}
+
+/// [`start_with`], with as many places for runs at the same time as `line` says, for which a call waits as long as it says.
+fn start_in_line(
+    moved: &Moved,
+    binary: PathBuf,
+    timeout: Duration,
+    mib: u64,
+    (places, patience): (usize, Duration),
+) -> Server {
+    let uploads = Uploads::new(&moved.data).of_at_most(mib);
+    let server = canon_server::http::listen("127.0.0.1:0", &uploads).expect("listen on loopback");
     let address = server.server_addr().to_ip().expect("an address");
     let operations = Arc::new(
         Operations::new(
@@ -235,13 +255,19 @@ fn start(moved: &Moved, binary: PathBuf, timeout: Duration) -> Server {
             binary,
             canon_server::VERSION,
         )
-        .with_timeout(timeout),
+        .with_timeout(timeout)
+        .with_files_of(mib)
+        .with_line(Line::new(
+            NonZeroUsize::new(places).expect("a place"),
+            u64::MAX,
+            patience,
+        )),
     );
     let front = Arc::new(Front::new(
         operations,
         Arc::new(Tokens),
         None,
-        Uploads::new(&moved.data),
+        uploads,
         &format!("http://{address}"),
     ));
     std::thread::spawn(move || canon_server::http::serve(&front, &server));
@@ -502,6 +528,20 @@ fn canon_in(
     input: &Value,
     json: bool,
 ) -> (i32, String) {
+    let (exit, stdout, _) = canon_printed(folder, operation, options, commit, caller, input, json);
+    (exit, stdout)
+}
+
+/// As `canon_in`, with what was printed on both streams.
+fn canon_printed(
+    folder: &Path,
+    operation: &str,
+    options: &[&str],
+    commit: &str,
+    caller: As,
+    input: &Value,
+    json: bool,
+) -> (i32, String, String) {
     let mut command = Command::new(canon_binary());
     command
         .args(operation.split('.'))
@@ -524,6 +564,14 @@ fn canon_in(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    let brought: Vec<&str> = ["approval", "evaluation", "file", "signatureFile"]
+        .iter()
+        .filter_map(|name| input[name].as_str())
+        .filter(|path| folder.join(path).is_file())
+        .collect();
+    if !brought.is_empty() {
+        command.env("CANON_REQUEST_FILES", json!(brought).to_string());
+    }
     if json {
         command.arg("--json");
     }
@@ -533,6 +581,7 @@ fn canon_in(
     (
         output.status.code().expect("an exit code"),
         String::from_utf8(output.stdout).expect("UTF-8"),
+        String::from_utf8(output.stderr).expect("UTF-8"),
     )
 }
 
@@ -574,8 +623,14 @@ fn masked_text(text: &str) -> String {
         // `<name>_<8 hex>.json`: `_` ends a word, so the suffix stands alone
         let record = found
             .strip_suffix(".json")
+            .or_else(|| found.strip_suffix(".jsonl"))
             .is_some_and(|made| made.len() == 8 && made.bytes().all(|b| b.is_ascii_hexdigit()));
-        time || ulid || digest || record
+        // the time an evidence file's name starts with: `20261224t092754153z`
+        let file_time = bytes.len() == 19
+            && bytes[8] == b't'
+            && bytes[18] == b'z'
+            && bytes.iter().filter(|b| b.is_ascii_digit()).count() == 17;
+        time || ulid || digest || record || file_time
     };
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -836,6 +891,7 @@ fn server_front_01_each_daily_operation_answers_as_the_same_call_run_in_the_fold
 fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
     let moved = moved();
     let server = serving(&moved);
+    let mut failed = 0;
     for (operation, route, input, local_input) in [
         ("status", "status".to_string(), json!({}), json!({})),
         (
@@ -843,6 +899,13 @@ fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
             format!("briefs/{CHANGE}"),
             json!({"body": true}),
             json!({"id": CHANGE, "body": true}),
+        ),
+        // a command that fails answers its exit status and what it says, not an HTTP refusal
+        (
+            "briefs.get",
+            "briefs/no-such-change".to_string(),
+            json!({"body": true}),
+            json!({"id": "no-such-change", "body": true}),
         ),
     ] {
         for (output, as_json) in [("text", false), ("json", true)] {
@@ -865,7 +928,7 @@ fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
                 answered.headers["content-type"],
                 "application/vnd.canon.run+json"
             );
-            let (exit, stdout) = canon_in(
+            let (exit, stdout, stderr) = canon_printed(
                 &moved.folder(),
                 operation,
                 &[],
@@ -875,13 +938,17 @@ fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
                 as_json,
             );
             assert_eq!(answered.json()["exit"], exit, "{operation} {output}");
-            assert_eq!(
-                masked_text(answered.json()["stdout"].as_str().unwrap_or_default()),
-                masked_text(&stdout),
-                "{operation} {output}"
-            );
+            for (name, printed) in [("stdout", &stdout), ("stderr", &stderr)] {
+                assert_eq!(
+                    masked_text(answered.json()[name].as_str().unwrap_or_default()),
+                    masked_text(printed),
+                    "{operation} {output} {name}"
+                );
+            }
+            failed += usize::from(exit != 0);
         }
     }
+    assert_eq!(failed, 2, "the failing command, in text and in JSON");
 }
 
 #[test]
@@ -911,9 +978,33 @@ fn server_front_03_a_repeated_key_adds_nothing_and_another_input_under_it_confli
     assert_eq!(again.status, first.status);
     assert_eq!(said(&again.json()), said(&first.json()));
     assert_eq!(moved.state(), kept, "the repeat wrote something");
-    let other = send(&with(found, "seq", json!(2)));
+    let other = send(&with(found.clone(), "seq", json!(2)));
     assert_eq!(other.code(), (409, "IDEMPOTENCY_KEY_CONFLICT".to_string()));
     assert_eq!(moved.state(), kept);
+
+    // the stored outcome is what one run printed: the other form that prints the same gets it, any other a conflict
+    let asked = |input: &Value, form: Form, key: &str| {
+        server.request("POST", "findings", input, REVIEWER, form, Some(key), &[])
+    };
+    let run = asked(&found, Form::Run("json"), "finding-3-1");
+    assert_eq!(run.status, 200, "{}", run.json());
+    assert_eq!(run.json()["exit"], 0);
+    let text = asked(&found, Form::Run("text"), "finding-3-1");
+    assert_eq!(text.code(), (409, "IDEMPOTENCY_KEY_CONFLICT".to_string()));
+    assert_eq!(moved.state(), kept);
+
+    let second = with(found, "seq", json!(3));
+    let printed = asked(&second, Form::Run("text"), "finding-3-3");
+    assert_eq!(printed.json()["exit"], 0, "{}", printed.json());
+    let kept = moved.state();
+    let envelope = asked(&second, Form::Envelope, "finding-3-3");
+    assert_eq!(
+        envelope.code(),
+        (409, "IDEMPOTENCY_KEY_CONFLICT".to_string())
+    );
+    let again = asked(&second, Form::Run("text"), "finding-3-3");
+    assert_eq!(again.json()["stdout"], printed.json()["stdout"]);
+    assert_eq!(moved.state(), kept, "a repeat wrote something");
 }
 
 #[test]
@@ -945,12 +1036,33 @@ fn server_front_05_the_openapi_document_is_derived_without_the_arguments_of_a_ma
     let scenario = &document["paths"]["/v2/reviews/scenario"]["post"];
     let body = &scenario["requestBody"]["content"]["application/json"]["schema"]["properties"];
     assert!(body["rev"].is_object(), "{body}");
-    for dropped in ["repo", "as", "branch"] {
-        assert!(body[dropped].is_null(), "{dropped}");
+    let mut writes = 0;
+    for (route, item) in document["paths"].as_object().expect("the paths") {
+        for method in ["get", "query", "post", "patch", "delete"] {
+            let Some(operation) = item.get(method) else {
+                continue;
+            };
+            let parameters = operation["parameters"].as_array().expect("the parameters");
+            let body = &operation["requestBody"]["content"]["application/json"]["schema"];
+            for dropped in ["repo", "as", "branch"] {
+                assert!(
+                    body["properties"][dropped].is_null()
+                        && parameters.iter().all(|held| held["name"] != dropped),
+                    "{method} {route}: {dropped}"
+                );
+            }
+            if matches!(method, "post" | "patch" | "delete") {
+                writes += 1;
+                assert!(
+                    parameters
+                        .iter()
+                        .any(|held| held["name"] == "Idempotency-Key"),
+                    "{method} {route}"
+                );
+            }
+        }
     }
-    assert!(scenario["parameters"]
-        .as_array()
-        .is_some_and(|all| all.iter().any(|held| held["name"] == "Idempotency-Key")));
+    assert!(writes > 10, "{writes} writes");
 }
 
 #[test]
@@ -1076,10 +1188,94 @@ fn canon_server_keeps_at_most_256_connections() {
     assert_eq!(server.get("/nothing").status, 404);
 }
 
+/// A head that does not arrive whole in time is answered 408.
+#[test]
+fn a_head_that_does_not_arrive_whole_is_answered_408() {
+    let moved = moved();
+    let server = serving(&moved);
+    let mut socket = TcpStream::connect(server.address).expect("connect to the server");
+    socket
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .expect("a read timeout");
+    socket
+        .write_all(b"GET /healthz HTTP/1.1\r\n")
+        .expect("send a part of the head");
+    let mut answer = Vec::new();
+    socket
+        .read_to_end(&mut answer)
+        .expect("the server answers and closes");
+    assert!(
+        answer.starts_with(b"HTTP/1.1 408"),
+        "{}",
+        String::from_utf8_lossy(&answer)
+    );
+}
+
+/// canon-server answers again once connections close, whatever its limit of open files.
+#[test]
+fn canon_server_answers_again_at_any_limit_of_open_files() {
+    let moved = moved();
+    let settings = settings_of(&moved, &canon_binary());
+    // a connection takes two files, so an odd and an even number left end in different calls
+    for limit in ["48", "49"] {
+        let mut child = Command::new("sh")
+            .args([
+                "-c",
+                "ulimit -n \"$1\" && shift && exec \"$@\"",
+                "sh",
+                limit,
+            ])
+            .arg(env!("CARGO_BIN_EXE_canon-server"))
+            .args(["serve", "--listen", "127.0.0.1:0", "--config"])
+            .arg(&settings)
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("start the server");
+        // kept open to the end: the server logs to it
+        let mut log = BufReader::new(child.stderr.take().expect("a pipe"));
+        let _served = Running(child);
+        let mut line = String::new();
+        log.read_line(&mut line)
+            .expect("the server says it listens");
+        let started: Value = serde_json::from_str(&line).expect("one JSON line");
+        let address: SocketAddr = started["listen"]
+            .as_str()
+            .and_then(|listen| listen.parse().ok())
+            .expect("an address");
+
+        let waiting: Vec<TcpStream> = (0..40)
+            .map(|_| TcpStream::connect(address).expect("connect to the server"))
+            .collect();
+        std::thread::sleep(Duration::from_millis(500));
+        drop(waiting);
+
+        let started = Instant::now();
+        let answered = loop {
+            let mut socket = TcpStream::connect(address).expect("connect to the server");
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .expect("a read timeout");
+            let mut answer = Vec::new();
+            let asked = socket
+                .write_all(b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n")
+                .and_then(|()| socket.read_to_end(&mut answer));
+            if asked.is_ok() && answer.starts_with(b"HTTP/1.1 200") {
+                break true;
+            }
+            if started.elapsed() > Duration::from_secs(15) {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        assert!(answered, "with {limit} files");
+    }
+}
+
 #[test]
 fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
     let moved = moved();
     let server = serving(&moved);
+    let kept = moved.state();
     let report = junit(&["auth.sign-in.02".to_string()]);
     let (sha256, first) = server.upload(report.as_bytes());
     assert_eq!(first.status, 201);
@@ -1112,6 +1308,24 @@ fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
         &[(&sha256, "target/junit.xml")],
     );
     assert_eq!(gone.code(), (404, "UPLOAD_NOT_FOUND".to_string()));
+    assert_eq!(moved.state(), kept);
+
+    // the server sweeps by itself, from its start
+    let (sha256, _) = server.upload(report.as_bytes());
+    let path = Uploads::new(&moved.data)
+        .find(&widget(), &sha256)
+        .expect("the upload");
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .and_then(|file| file.set_modified(SystemTime::now() - Duration::from_hours(25)))
+        .expect("age the upload");
+    let _second = serving(&moved);
+    let started = Instant::now();
+    while path.exists() && started.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!path.exists(), "an upload a day old is still there");
 }
 
 #[test]
@@ -1154,6 +1368,97 @@ fn server_front_08_no_call_reads_or_places_a_file_of_the_server() {
         );
     }
     assert_eq!(moved.state(), kept);
+
+    // a test file is one of the code: no path to a file of the server's folder is taken, not through a link either
+    let link = moved.folder().join("linked");
+    let tested = |path: &str| json!({"scenario": "auth.sign-in.02", "rev": moved.fixture.reviewed, "ref": "ci:4", "testFile": path});
+    for path in [
+        "/etc/hostname",
+        "../../tokens.json",
+        "canon.yaml",
+        "./canon.yaml",
+        ".git/config",
+        ".canon/policy.yaml",
+        "linked/hostname",
+    ] {
+        // a refused call puts the folder back, and the link with it
+        if link.symlink_metadata().is_err() {
+            std::os::unix::fs::symlink("/etc", &link).expect("make a link");
+        }
+        let answered = server.write("evidence/add", &tested(path), IMPLEMENTER);
+        assert_eq!(
+            (answered.code(), &answered.json()["error"]["field"]),
+            ((422, "INPUT_INVALID".to_string()), &json!("/testFile")),
+            "{path}"
+        );
+    }
+    drop(fs::remove_file(&link));
+    assert_eq!(moved.state(), kept);
+    let report = junit(&["auth.sign-in.02".to_string()]);
+    let (report_sha256, _) = server.upload(report.as_bytes());
+    let taken = server.request(
+        "POST",
+        "evidence/add",
+        &with(
+            tested("src/lib.rs"),
+            "report",
+            json!(["junit:target/junit.xml"]),
+        ),
+        IMPLEMENTER,
+        Form::Envelope,
+        Some("tested"),
+        &[(&report_sha256, "target/junit.xml")],
+    );
+    assert!(taken.status < 300, "{}", taken.json());
+
+    // a path inside a report opens a file of the call or of the code, never another one of the server's folder
+    fs::write(moved.folder().join("own.txt"), "kept by the server\n").expect("write a file");
+    let reported = |attributes: &str, inside: &str, key: &str| {
+        let report = format!(
+            "<testsuites><testsuite name=\"page\" tests=\"1\" failures=\"0\"><testcase classname=\"page\" \
+             name=\"auth_sign_in_02\" time=\"0.1\"{attributes}>{inside}</testcase></testsuite></testsuites>\n"
+        );
+        let (sha256, _) = server.upload(report.as_bytes());
+        let input = json!({
+            "scenario": "auth.sign-in.02", "rev": moved.fixture.reviewed, "ref": "ci:6",
+            "report": ["junit:target/junit.xml"],
+        });
+        let uploads = [(sha256.as_str(), "target/junit.xml")];
+        server.request(
+            "POST",
+            "evidence/add",
+            &input,
+            IMPLEMENTER,
+            Form::Envelope,
+            Some(key),
+            &uploads,
+        )
+    };
+    let kept = moved.state();
+    for (path, key) in [
+        ("../own.txt", "attached-own"),
+        ("../canon.yaml", "attached-settings"),
+        ("../.git/config", "attached-git"),
+    ] {
+        let attached = format!("<system-out>[[ATTACHMENT|{path}]]</system-out>");
+        let answered = reported("", &attached, key);
+        assert_eq!(
+            answered.code().1,
+            "EVIDENCE_BINDING_DENIED",
+            "{path}: {}",
+            answered.json()
+        );
+        assert_eq!(moved.state(), kept, "{path}");
+    }
+    for (path, key) in [("own.txt", "source-own"), (".git/config", "source-git")] {
+        let answered = reported(&format!(" file=\"{path}\""), "", key);
+        assert!(answered.status < 300, "{}", answered.json());
+        let quoted = format!("\"{path}\"");
+        for (name, record) in moved.state().0 {
+            let record = String::from_utf8_lossy(&record);
+            assert!(!record.contains(&quoted), "{name}: {record}");
+        }
+    }
 }
 
 /// Every check of who calls, in both forms: the status and the code are the same.
@@ -1219,6 +1524,27 @@ fn server_front_09_role_token_and_scope_are_checked_alike_in_both_forms() {
     }
     let dropped = server.write("findings", &with(found, "as", json!("planner")), REVIEWER);
     assert_eq!(dropped.code(), (422, "INPUT_INVALID".to_string()));
+    // no token at all, in each form
+    let body = serde_json::to_vec(&fixture::finding(4, 1, &moved.fixture.reviewed))
+        .expect("the finding serializes");
+    for output in [None, Some("json"), Some("text")] {
+        let mut headers = vec![
+            ("Content-Type", "application/json"),
+            ("Canon-Role", "reviewer"),
+            ("Canon-Actor", "rev"),
+        ];
+        if let Some(output) = output {
+            headers.push(("Accept", "application/vnd.canon.run+json"));
+            headers.push(("Canon-Output", output));
+        }
+        let path = format!("/repos/{REPOSITORY}/v2/findings");
+        let answered = send(server.address, "POST", &path, &headers, &body, None);
+        assert_eq!(
+            answered.code(),
+            (401, "AUTHENTICATION_REQUIRED".to_string()),
+            "{output:?}"
+        );
+    }
     assert_eq!(moved.state(), kept);
 }
 
@@ -1235,9 +1561,27 @@ fn server_client_17_a_read_asks_for_neither_a_role_nor_an_actor() {
     let status = server.read("status", &json!({}), nobody);
     assert_eq!(status.status, 200, "{}", status.json());
     let told = |answered: &Answered| answered.json()["data"].get("waitingOn").is_some();
+    // JSON lists as `meta.next` only what runs as it stands, as in local mode: the steps are counted in the text
+    let listed = |who: As| {
+        let form = Form::Run("text");
+        let answered = server.request("GET", "status", &json!({}), who, form, None, &[]);
+        let text = answered.json()["stdout"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        let shown = text.lines().filter(|line| line.starts_with("  # ")).count();
+        let more = text
+            .lines()
+            .find_map(|line| line.strip_prefix("  … ")?.split(' ').next()?.parse().ok());
+        shown + more.unwrap_or(0_usize)
+    };
     assert!(
-        !told(&status) && told(&server.read("status", &json!({}), REVIEWER)),
-        "without a role no step is held back for another role"
+        !told(&status)
+            && told(&server.read("status", &json!({}), REVIEWER))
+            && listed(nobody) > listed(REVIEWER),
+        "without a role no step is held back for another role: {} and {}",
+        listed(nobody),
+        listed(REVIEWER)
     );
     for (who, logged) in [(nobody, "agent"), (REVIEWER, "rev")] {
         let answered = server.read("query", &json!({"kind": "evidence"}), who);
@@ -1298,6 +1642,22 @@ fn server_front_20_a_record_about_code_names_a_commit_the_host_has() {
         );
         assert_eq!(moved.state(), kept, "{route} wrote something");
     }
+    // the commit a finding names as its resolution is judged by the same rule
+    let resolved = |sha: String| {
+        let finding = fixture::finding(4, 1, &moved.fixture.reviewed);
+        with(finding, "resolutionRev", json!(sha))
+    };
+    let answered = server.write("findings", &resolved("3".repeat(40)), REVIEWER);
+    assert_eq!(
+        (answered.code(), &answered.json()["error"]["field"]),
+        (
+            (404, "COMMIT_NOT_FOUND".to_string()),
+            &json!("/resolutionRev")
+        )
+    );
+    let answered = server.write("findings", &resolved("3".repeat(8)), REVIEWER);
+    assert_eq!(answered.code(), (422, "INPUT_INVALID".to_string()));
+    assert_eq!(moved.state(), kept, "a resolution nobody has was written");
 
     // while the code host does not answer, a commit the server does not have yet cannot be judged
     let mut moved = moved;
@@ -1315,6 +1675,18 @@ fn server_front_20_a_record_about_code_names_a_commit_the_host_has() {
     let answered = server.write("findings", &finding, REVIEWER);
     assert_eq!(answered.code(), (503, "UPSTREAM_UNAVAILABLE".to_string()));
     assert_eq!(moved.state(), kept, "written without the code host");
+    let finding = with(
+        fixture::finding(4, 1, &moved.fixture.reviewed),
+        "resolutionRev",
+        json!("2".repeat(40)),
+    );
+    let answered = server.write("findings", &finding, REVIEWER);
+    assert_eq!(answered.code(), (503, "UPSTREAM_UNAVAILABLE".to_string()));
+    assert_eq!(
+        moved.state(),
+        kept,
+        "a resolution written without the code host"
+    );
 }
 
 #[test]
@@ -1542,7 +1914,26 @@ fn server_front_23_a_list_is_paged_and_a_plan_is_previewed_and_committed() {
     let route = format!("workflows/retire?commit=true&planDigest={plan}");
     let committed = server.write(&route, &relayed, LEAD).json();
     assert_eq!(committed["data"]["committed"], true, "{committed}");
-    assert_eq!(committed["data"]["events"][0]["event"], "retire");
+    // what was recorded is what the preview listed
+    let previewed = &preview["data"]["changes"];
+    assert_eq!(&committed["data"]["changes"], previewed, "{committed}");
+    let events = committed["data"]["events"].as_array().expect("the events");
+    let named: Vec<&Value> = previewed
+        .as_array()
+        .expect("the changes")
+        .iter()
+        .map(|item| &item["change"])
+        .collect();
+    assert!(!named.is_empty(), "{preview}");
+    let recorded: Vec<&Value> = events.iter().map(|event| &event["change_id"]).collect();
+    assert_eq!(recorded, named, "{committed}");
+    for event in events {
+        assert_eq!(
+            [&event["event"], &event["workflow"], &event["successor"]],
+            ["retire", "smoke@1.0.0", "smoke@2.0.0"],
+            "{committed}"
+        );
+    }
     assert_ne!(moved.state().0, records);
 }
 
@@ -1714,9 +2105,13 @@ fn server_front_13_an_agent_s_waiver_names_the_agent_and_no_person() {
     let server = serving(&moved);
     let kept = moved.state().0;
     let waiver = json!({
-        "change": SECOND, "trigger": "ui", "workflowRole": "lead", "rationale": "there is no screen", "actor": "lead",
+        "change": SECOND, "trigger": "ui", "workflowRole": "lead", "rationale": "there is no screen", "actor": "waiver-agent",
     });
-    let answered = server.write("workflows/waive", &waiver, LEAD);
+    let answered = server.write(
+        "workflows/waive",
+        &waiver,
+        As::agent("orchestrator", "waiver-agent"),
+    );
     assert_eq!(answered.status, 200, "{}", answered.json());
     let made: Vec<String> = moved
         .state()
@@ -1727,7 +2122,7 @@ fn server_front_13_an_agent_s_waiver_names_the_agent_and_no_person() {
         .collect();
     assert!(!made.is_empty(), "no record of the waiver");
     for record in made {
-        assert!(record.contains("\"lead\""), "{record}");
+        assert!(record.contains("\"waiver-agent\""), "{record}");
         assert!(!record.contains("approver"), "{record}");
     }
 }
@@ -1765,6 +2160,23 @@ fn server_front_15_a_failing_gate_is_never_answered_as_a_pass() {
     let gate = server.read("gate/check", &json!({}), LEAD);
     assert_eq!(gate.status, 422, "{}", gate.json());
     assert_eq!(gate.json()["ok"], false);
+    // for this scenario, and in the run form as an exit status that is not 0
+    assert!(
+        gate.json().to_string().contains("auth.sign-in.13"),
+        "{}",
+        gate.json()
+    );
+    let form = Form::Run("json");
+    let run = server.request("GET", "gate/check", &json!({}), LEAD, form, None, &[]);
+    assert_eq!(run.status, 200);
+    assert_ne!(run.json()["exit"], 0, "{}", run.json());
+    assert!(
+        run.json()["stdout"]
+            .as_str()
+            .is_some_and(|out| out.contains("auth.sign-in.13")),
+        "{}",
+        run.json()
+    );
 
     // as the repositories this serves are set: every scenario reviewed, and an open blocker blocks
     let moved = moved_with(true);
@@ -1829,6 +2241,36 @@ fn server_front_16_a_killed_or_broken_canon_is_a_5xx_and_keeps_nothing() {
         assert_eq!(read.code(), (status, code.to_string()), "{name}");
         assert_eq!(moved.state(), kept, "{name}");
         assert!(!moved.folder().join(".canon/ledger/half.json").exists());
+        // in text a write that prints nothing is no answer either, and a read that finds nothing prints nothing
+        if name == "silent" {
+            let text = Form::Run("text");
+            let key = Some("silent-text");
+            let write = server.request("POST", "findings", &found, REVIEWER, text, key, &[]);
+            assert_eq!(write.code(), (500, "INTERNAL".to_string()));
+            let message = write.json()["error"]["message"].to_string();
+            assert!(message.contains("printed nothing"), "{message}");
+            assert_eq!(moved.state(), kept);
+            let read = server.request("GET", "status", &json!({}), PLANNER, text, None, &[]);
+            assert_eq!(read.status, 200, "{}", read.json());
+            assert_eq!(read.json()["stdout"], "", "{}", read.json());
+        }
+    }
+
+    // an empty file and an empty text print nothing, and that is their content
+    let server = serving(&moved);
+    let change = moved.folder().join(".canon/changes").join(fixture::CHANGE);
+    for name in ["empty.txt", "brief.md"] {
+        fs::write(change.join(name), "").expect("empty the file");
+    }
+    for route in [
+        format!("changes/{}/files/empty.txt", fixture::CHANGE),
+        format!("texts/.canon~changes~{}~brief.md", fixture::CHANGE),
+    ] {
+        let text = Form::Run("text");
+        let run = server.request("GET", &route, &json!({}), LEAD, text, None, &[]);
+        assert_eq!(run.status, 200, "{route}: {}", run.json());
+        assert_eq!(run.json()["exit"], 0, "{route}: {}", run.json());
+        assert_eq!(run.json()["stdout"], "", "{route}");
     }
 }
 
@@ -1915,6 +2357,112 @@ fn server_front_18_two_reads_run_together() {
     assert_eq!(statuses, [200, 200]);
 }
 
+#[test]
+fn a_call_in_line_has_the_whole_time_of_a_run_once_it_starts() {
+    let moved = moved();
+    // four runs of a second each, one at a time, with three seconds for each: the last one starts after its time
+    let body = format!(
+        "sleep 1\nexec {canon} \"$@\"",
+        canon = canon_binary().display()
+    );
+    let server = start_in_line(
+        &moved,
+        script(&moved, "second", &body),
+        Duration::from_secs(3),
+        25,
+        (1, Duration::from_secs(60)),
+    );
+    let began = Instant::now();
+    let statuses: Vec<u16> = std::thread::scope(|scope| {
+        let reads: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| server.read("status", &json!({}), PLANNER).status))
+            .collect();
+        reads
+            .into_iter()
+            .map(|read| read.join().expect("the read ends"))
+            .collect()
+    });
+    assert_eq!(statuses, [200; 4]);
+    assert!(
+        began.elapsed() >= Duration::from_secs(4),
+        "they ran together"
+    );
+}
+
+#[test]
+fn a_write_that_waits_for_the_writes_before_it_keeps_its_whole_time() {
+    let moved = moved();
+    // three writes of two seconds each, with four seconds for a run and one for the wait in line: the last one waits longer
+    // than both for the repository's lock
+    let body = format!(
+        "sleep 2\nexec {canon} \"$@\"",
+        canon = canon_binary().display()
+    );
+    let server = start_in_line(
+        &moved,
+        script(&moved, "writes", &body),
+        Duration::from_secs(4),
+        25,
+        (2, Duration::from_secs(1)),
+    );
+    let began = Instant::now();
+    let answers: Vec<Answered> = std::thread::scope(|scope| {
+        let writes: Vec<_> = (1..=3)
+            .map(|seq| {
+                let found = fixture::finding(3, seq, &moved.fixture.reviewed);
+                let server = &server;
+                scope.spawn(move || server.write("findings", &found, REVIEWER))
+            })
+            .collect();
+        writes
+            .into_iter()
+            .map(|write| write.join().expect("the write ends"))
+            .collect()
+    });
+    for answered in &answers {
+        assert!(answered.status < 300, "{}", answered.json());
+    }
+    assert!(
+        began.elapsed() >= Duration::from_secs(6),
+        "they ran together"
+    );
+}
+
+#[test]
+fn a_call_that_waited_too_long_reads_that_the_server_is_busy() {
+    let moved = moved();
+    let body = format!(
+        "sleep 4\nexec {canon} \"$@\"",
+        canon = canon_binary().display()
+    );
+    let server = start_in_line(
+        &moved,
+        script(&moved, "long", &body),
+        Duration::from_secs(30),
+        25,
+        (1, Duration::from_secs(1)),
+    );
+    let mut answers: Vec<Answered> = std::thread::scope(|scope| {
+        let reads: Vec<_> = (0..2)
+            .map(|_| scope.spawn(|| server.read("status", &json!({}), PLANNER)))
+            .collect();
+        reads
+            .into_iter()
+            .map(|read| read.join().expect("the read ends"))
+            .collect()
+    });
+    answers.sort_by_key(|answer| answer.status);
+    assert_eq!(answers[0].status, 200);
+    assert_eq!(answers[1].code(), (503, "UPSTREAM_UNAVAILABLE".to_string()));
+    let error = &answers[1].json()["error"];
+    assert_eq!(
+        error["message"],
+        "the server is busy: this call waited 1 seconds for its turn and was not run"
+    );
+    assert_eq!(error["retryable"], true);
+    assert_eq!(error["hint"]["text"], "run the same command again");
+}
+
 /// The running `canon-server`, stopped when the test ends.
 struct Running(Child);
 
@@ -1955,10 +2503,14 @@ fn server_front_22_a_canon_with_other_operations_stops_the_server_before_it_list
         .output()
         .expect("ask canon for its operations");
     let mut answer: Value = serde_json::from_slice(&made.stdout).expect("canon answers JSON");
-    answer["data"]["operations"]
+    answer["meta"]["toolVersion"] = json!("0.0.1");
+    let operations = answer["data"]["operations"]
         .as_array_mut()
-        .expect("the operations")
-        .retain(|entry| entry["operation"] != "status");
+        .expect("the operations");
+    let mut extra = operations[0].clone();
+    extra["operation"] = json!("extra.thing");
+    operations.retain(|entry| entry["operation"] != "status");
+    operations.push(extra);
     let list = moved.fixture.scratch("older").join("list.json");
     fs::write(&list, answer.to_string()).expect("write the list");
     let older = script(&moved, "canon", &format!("cat {}", list.display()));
@@ -1966,12 +2518,15 @@ fn server_front_22_a_canon_with_other_operations_stops_the_server_before_it_list
     let refused = |ended: std::process::Output| {
         assert_eq!(ended.status.code(), Some(2));
         let report: Value = serde_json::from_slice(&ended.stdout).expect("one JSON line");
-        assert!(
-            report["error"]
-                .as_str()
-                .is_some_and(|error| error.contains("only the server has status")),
-            "{report}"
-        );
+        let error = report["error"].as_str().expect("an error");
+        for part in [
+            "only the server has status",
+            "only the binary has extra.thing",
+            "(0.0.1)",
+            concat!("this server (", env!("CARGO_PKG_VERSION"), ")"),
+        ] {
+            assert!(error.contains(part), "{part}: {report}");
+        }
     };
     refused(
         Command::new(server)
@@ -2934,4 +3489,88 @@ fn server_client_15_gate_violations_ask_for_nothing_an_empty_folder_lacks() {
         assert_eq!((code, said(&answer)), (status, said(&there)), "{operation}");
     }
     assert!(fs::read_dir(&here).expect("list it").next().is_none());
+}
+
+#[test]
+fn server_front_26_the_operator_sets_how_large_one_file_may_be() {
+    let moved = moved();
+    let server = start_with(&moved, canon_binary(), Duration::from_secs(60), 41);
+    let dir = moved.fixture.scratch("empty");
+    let login = client(
+        &moved,
+        &server,
+        &dir,
+        LEAD,
+        ("login", &["--token-stdin"]),
+        LEAD.token,
+    );
+    assert_eq!(login.0, 0, "{login:?}");
+    let scenario = "auth.sign-in.03";
+    fs::write(dir.join("junit.xml"), junit(&[scenario.to_string()])).unwrap();
+    let attach = |server: &Server, name: &str, mib: usize| {
+        fs::write(dir.join(name), vec![7; mib << 20]).unwrap();
+        let options = [
+            "--scenario",
+            scenario,
+            "--rev",
+            &moved.fixture.reviewed,
+            "--report",
+            "junit:junit.xml",
+            "--artifact",
+            name,
+            "--ref",
+            "ci:9",
+            "--json",
+        ];
+        client(
+            &moved,
+            server,
+            &dir,
+            IMPLEMENTER,
+            ("evidence.add", &options),
+            "",
+        )
+    };
+    let before = moved.state();
+    let refused = attach(&server, "long.mp4", 42);
+    let answer: Value = serde_json::from_str(&refused.1).unwrap();
+    assert_eq!(answer["error"]["code"], "REMOTE_FILE_TOO_LARGE", "{answer}");
+    assert_eq!(answer["error"]["field"], "/artifact", "{answer}");
+    let said = answer["error"]["message"].as_str().unwrap();
+    assert!(said.contains("up to 42991616"), "{said}");
+    assert_eq!(moved.state(), before);
+    let uploads = moved.data.join("uploads");
+    assert!(!uploads.exists() || files(&uploads, |_| true).is_empty());
+
+    // over what canon itself takes, and what the server reads of a request, when nobody says more
+    let taken = attach(&server, "run.mp4", 40);
+    assert_eq!(taken.0, 0, "{taken:?}");
+    let kept = files(&moved.folder().join(".canon/artifacts"), |_| true);
+    assert!(kept.values().any(|bytes| bytes.len() == 40 << 20));
+
+    // a lower limit than the usual one
+    let small = start_with(&moved, canon_binary(), Duration::from_secs(60), 2);
+    let login = client(
+        &moved,
+        &small,
+        &dir,
+        LEAD,
+        ("login", &["--token-stdin"]),
+        LEAD.token,
+    );
+    assert_eq!(login.0, 0, "{login:?}");
+    let refused = attach(&small, "short.mp4", 3);
+    assert!(refused.1.contains("REMOTE_FILE_TOO_LARGE"), "{refused:?}");
+
+    let settings = settings_of(&moved, &canon_binary());
+    let text = fs::read_to_string(&settings).unwrap();
+    fs::write(&settings, format!("{text}uploads: {{maxMib: 0}}\n")).unwrap();
+    let stopped = Command::new(env!("CARGO_BIN_EXE_canon-server"))
+        .args(["serve", "--listen", "127.0.0.1:0", "--config"])
+        .arg(&settings)
+        .output()
+        .unwrap();
+    assert_eq!(stopped.status.code(), Some(2));
+    let said = String::from_utf8_lossy(&stopped.stdout).into_owned();
+    assert!(said.contains("uploads.maxMib"), "{said}");
 }

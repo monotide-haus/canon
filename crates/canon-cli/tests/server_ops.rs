@@ -495,6 +495,8 @@ fn server_ops_06_what_was_written_since_the_approval_is_named_with_actor_and_tok
     assert_eq!(moved[0]["token"], "host-b", "{moved}");
     assert!(moved[0]["at"].is_string(), "{moved}");
     assert_eq!(moved[1]["kind"], "link", "{moved}");
+    assert_eq!(moved[1]["actor"], "a3", "{moved}");
+    assert!(moved[1]["at"].is_string(), "{moved}");
     assert!(moved[1].get("token").is_none(), "{moved}");
 }
 
@@ -577,6 +579,22 @@ fn server_ops_08_a_change_holds_files_beside_its_brief() {
     assert_eq!(got["content"], "eyJvayI6dHJ1ZX0=", "{got}");
 }
 
+/// Every file below `dir` with its bytes, by path.
+fn files_below(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(files_below(&path));
+        } else {
+            let bytes = std::fs::read(&path).unwrap();
+            found.push((path, bytes));
+        }
+    }
+    found.sort();
+    found
+}
+
 #[test]
 fn server_ops_09_a_file_canon_writes_or_one_that_moved_is_not_written() {
     let dir = repo();
@@ -584,11 +602,22 @@ fn server_ops_09_a_file_canon_writes_or_one_that_moved_is_not_written() {
     let (_outside, source) = outside(b"{\"ok\":true}");
     ok(r, &put("design~receipt.json", &source));
     std::fs::write(&source, b"{\"ok\":false}").unwrap();
+    // every file of the changes and the settings, with its bytes
+    let held = || {
+        let mut held = files_below(&r.join(".canon/changes"));
+        held.push((
+            r.join("canon.yaml"),
+            std::fs::read(r.join("canon.yaml")).unwrap(),
+        ));
+        held
+    };
+    let before = held();
     refused(r, &put("design~receipt.json", &source), "FILE_CONFLICT");
-    let brief_before = std::fs::read(brief_path(r)).unwrap();
     refused(r, &put("brief.md", &source), "FILE_INVALID");
     refused(r, &put("..~..~canon.yaml", &source), "FILE_INVALID");
-    assert_eq!(std::fs::read(brief_path(r)).unwrap(), brief_before);
+    assert_eq!(held(), before);
+    // where the path that leaves the change leads
+    assert!(!r.join(".canon/canon.yaml").exists());
     refused(
         r,
         &["files", "list", "--parent", "no-such-change"],
@@ -1019,4 +1048,241 @@ fn a_server_names_the_spec_root_it_cannot_read_by_its_key() {
     for folder in ["canon migrate", ".canon/specs"] {
         assert!(!there.contains(folder), "{folder}: {there}");
     }
+}
+
+#[test]
+fn gate_risk_words_13_a_served_delegated_approval_waits_for_a_read_answer() {
+    let dir = repo();
+    let r = dir.path();
+    let policy = r.join(".canon/policy.yaml");
+    let current = std::fs::read_to_string(&policy).unwrap();
+    std::fs::write(
+        &policy,
+        format!("{current}\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n    untouched: [deletion]\n"),
+    )
+    .unwrap();
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    let served = [("CANON_SERVED", "1")];
+    let text = |front: &str| {
+        format!(
+            "---\n{front}\n---\n\n{}",
+            brief("A visitor's saved cart is deleted on request.")
+        )
+    };
+    let put = |front: &str| {
+        std::fs::write(brief_path(r), text(front)).unwrap();
+        ok(
+            r,
+            &[
+                "briefs",
+                "attribute",
+                CHANGE,
+                "--actor",
+                "a1",
+                "--session",
+                "s1",
+            ],
+        );
+    };
+    let review = |round: &str| {
+        let digest = approval_digest(r);
+        ok_env(
+            r,
+            &[
+                "reviews",
+                "brief",
+                CHANGE,
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+                "--session",
+                "s-rev-1",
+                "--round",
+                round,
+                "--verdict",
+                "approve",
+                "--digest",
+                &digest,
+            ],
+            &served,
+        );
+    };
+    let approve = [
+        "briefs",
+        "approve",
+        CHANGE,
+        "--as",
+        "orchestrator",
+        "--actor",
+        "orch-1",
+        "--session",
+        "orch-session",
+        "--delegated",
+    ];
+    put("touches: []");
+    review("1");
+    let (exit, body) = run_env(r, &approve, &served);
+    assert_ne!(exit, Some(0), "{body}");
+    assert_eq!(body["error"]["reason"], "UNANSWERED_WORDS", "{body}");
+
+    put("touches: []\nwaive:\n  - rule: brief.deletion-word\n    section: outcome\n    match: \"saved cart is deleted\"\n    reason: \"The visitor asks for it\"");
+    review("2");
+    ok_env(r, &approve, &served);
+}
+
+/// On a server a workflow's receipt is a file of the code, one of the call, or one an earlier call kept beside the change.
+#[test]
+fn a_server_takes_a_receipt_kept_beside_the_change_and_no_other_file_of_its_folder() {
+    let dir = repo();
+    let r = dir.path();
+    let settings = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    std::fs::write(
+        r.join("canon.yaml"),
+        format!("workflows:\n  root: workflows\n{settings}"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(r.join("workflows/review")).unwrap();
+    std::fs::write(
+        r.join("workflows/review/1.0.0.yaml"),
+        "schema: workflow/1\nid: review\nversion: 1.0.0\ntitle: Review\nsteps:\n  - id: receipt\n    title: Receipt\n    requires: []\n    evidence: {required: true, kind: artifact}\n    next: []\n",
+    )
+    .unwrap();
+    ok(r, &["workflows", "lock"]);
+    let (_kept, source) = outside(b"{}\n");
+    ok(r, &put("receipt.json", &source));
+
+    let served = [("CANON_SERVED", "1")];
+    let done = |evidence: &str| {
+        let args = [
+            "workflows",
+            "done",
+            CHANGE,
+            "--workflow",
+            "review@1.0.0",
+            "--step",
+            "receipt",
+            "--evidence",
+            evidence,
+            "--actor",
+            "a1",
+            "--session",
+            "s1",
+        ];
+        run_env(r, &args, &served)
+    };
+    for path in [
+        "canon.yaml",
+        ".canon/policy.yaml",
+        ".git/config",
+        "workflows/review/1.0.0.yaml",
+    ] {
+        let (exit, body) = done(path);
+        assert_eq!(exit, Some(2), "{path}: {body}");
+        assert_eq!(
+            body["error"]["code"], "WORKFLOW_EVIDENCE_INVALID",
+            "{path}: {body}"
+        );
+        assert_eq!(body["error"]["field"], "/evidence", "{path}: {body}");
+    }
+    let (exit, body) = done(&format!(".canon/changes/{CHANGE}/receipt.json"));
+    assert_eq!(exit, Some(0), "{body}");
+}
+
+/// The files a call names for itself are the ones it brought: no other file of the server's folder is read for an evaluation, an
+/// approval or a kept file.
+#[test]
+fn a_server_reads_only_the_files_a_call_brought_for_what_the_call_names() {
+    let dir = repo();
+    let r = dir.path();
+    let served = [("CANON_SERVED", "1")];
+    let id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    for args in [
+        &put("copy.yaml", ".canon/policy.yaml")[..],
+        &[
+            "strategies",
+            "promote",
+            id,
+            "--evaluation",
+            "canon.yaml",
+            "--approval",
+            "canon.yaml",
+        ],
+    ] {
+        let (exit, body) = run_env(r, args, &served);
+        assert!(exit.is_some_and(|exit| exit != 0), "{args:?}: {body}");
+        assert!(
+            string(&body["error"]["message"]).contains("not a file of this call"),
+            "{args:?}: {body}"
+        );
+    }
+    std::fs::write(r.join("receipt.json"), "{}\n").unwrap();
+    let brought = [
+        ("CANON_SERVED", "1"),
+        ("CANON_REQUEST_FILES", r#"["receipt.json"]"#),
+    ];
+    ok_env(r, &put("receipt.json", "receipt.json"), &brought);
+}
+
+/// server.front.30: a finding quotes a line of a record on the server, and none from outside the repository or from git's own
+/// folder.
+#[cfg(unix)]
+#[test]
+fn server_front_30_a_finding_quotes_no_file_that_lies_outside_the_repository() {
+    let dir = repo();
+    let r = dir.path();
+    let (other, elsewhere) = outside(b"one line\n");
+    std::os::unix::fs::symlink(other.path(), r.join("folder-link")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, r.join("file-link")).unwrap();
+    std::os::unix::fs::symlink(".git", r.join("git-link")).unwrap();
+    let mut seq = 0;
+    let mut quote = |path: &str, env: &[(&str, &str)]| {
+        seq += 1;
+        let (number, file) = (seq.to_string(), format!("{path}:1-1"));
+        #[rustfmt::skip]
+        let args = [
+            "findings", "create", "--change", CHANGE, "--round", "1", "--seq", &number, "--severity", "note",
+            "--actor", "a1", "--summary", "a line", "--file-ref", &file,
+        ];
+        run_env(r, &args, env).1
+    };
+    let head = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(r)
+        .output()
+        .expect("spawn git");
+    let head = String::from_utf8(head.stdout).unwrap();
+    let served = [("CANON_SERVED", "1"), ("CANON_CODE_COMMIT", head.trim())];
+    let mut read = Vec::new();
+    for path in [
+        ".git/config",
+        "git-link/config",
+        "folder-link/receipt.json",
+        "file-link",
+        &elsewhere,
+    ] {
+        let answer = quote(path, &served);
+        if answer["error"]["reason"] != "FILE_REF_UNREADABLE" {
+            read.push(format!("{path}: {answer}"));
+        }
+    }
+    assert!(read.is_empty(), "{read:#?}");
+    let findings = || {
+        let mut held = files_below(&r.join(".canon"));
+        held.retain(|(path, _)| path.to_str().unwrap().contains("kind=finding"));
+        held
+    };
+    assert_eq!(findings(), [], "nothing is recorded");
+    let brief = format!(".canon/changes/{CHANGE}/brief.md");
+    let answer = quote(&brief, &served);
+    assert_eq!(answer["ok"], true, "{answer}");
+    let recorded: Value = serde_json::from_slice(&findings()[0].1).unwrap();
+    let text = std::fs::read_to_string(r.join(&brief)).unwrap();
+    let line = recorded["file_quote"]["exact"].as_str().unwrap();
+    assert_eq!(line.trim_end(), text.lines().next().unwrap(), "{recorded}");
+    let answer = quote("file-link", &[]);
+    assert_eq!(answer["ok"], true, "a folder reads it as before: {answer}");
 }
