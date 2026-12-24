@@ -183,6 +183,13 @@ fn pointer(text: &str) -> Result<Option<Address>, CliError> {
     Ok(Some(Address { server, repository }))
 }
 
+/// Whether the `canon.yaml` of `root` itself says that the records are on a canon server; what one command line or the
+/// environment names does not count.
+pub fn points(root: &Path) -> bool {
+    std::fs::read_to_string(root.join("canon.yaml"))
+        .is_ok_and(|config| !asks_for_old_mode(&config) && matches!(pointer(&config), Ok(Some(_))))
+}
+
 /// The refusal of a folder that still holds the local copy of the remote mode before 0.63: that copy may hold records no
 /// server ever got, so canon neither uses, hides nor removes it.
 fn refuse_old_copy(root: &Path) -> Result<(), CliError> {

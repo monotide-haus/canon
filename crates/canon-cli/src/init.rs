@@ -45,6 +45,7 @@
 //! invocation never intended to touch); `<repo>/canon.yaml` (spec.md's
 //! own literal join) is used exactly as given, default `.` meaning cwd.
 
+use std::borrow::Cow;
 use std::fs;
 use std::io::Write as _;
 use std::path::Path;
@@ -150,8 +151,12 @@ fn skeleton_yaml() -> String {
 }
 
 /// The [`GITIGNORE_LINES`] entries `<repo>/.gitignore` lacks, as
-/// `(comment, line)`, in order. A missing or unreadable file lacks all.
+/// `(comment, line)`, in order. A missing or unreadable file lacks all. A repository on a canon server lacks none: canon writes
+/// no record there.
 pub(crate) fn missing_gitignore_lines(repo: &Path) -> Vec<(&'static str, &'static str)> {
+    if crate::remote::address::points(repo) {
+        return Vec::new();
+    }
     let existing = fs::read_to_string(repo.join(".gitignore")).unwrap_or_default();
     GITIGNORE_LINES
         .iter()
@@ -244,7 +249,9 @@ fn gitignore_step(repo: &Path, dry_run: bool) -> std::io::Result<Vec<&'static st
     let added = scaffold_gitignore(repo)?;
     // The repository write lock's file is made with the `.gitignore` line that names it, so a repository set up by this canon is
     // locked from its first call without a refused call ever having to make it (`write_lock`).
-    let _ = crate::write_lock::create_file(repo);
+    if !crate::remote::address::points(repo) {
+        let _ = crate::write_lock::create_file(repo);
+    }
     Ok(added)
 }
 
@@ -285,6 +292,36 @@ Done when `canon gate check` exits 0 and `canon status` names no next step for t
 Inside an approved scope, never stop for a human: fixes, follow-ups and review rounds stay in the approved change, never `canon changes create` (a new change is a new scope), and go straight to scenario, implement, evidence and review; a corrected brief keeps its approval, and only a follow-up that adds or changes a flow step of a brief a person approved needs a new answer. `tasks.md` is an optional work note nothing gates on. When no human can answer one of the brief's questions, write your assumption into the brief and proceed on it; that covers the brief's questions and work inside an approved scope, never the approval. `.canon/policy.yaml` is what the gate grades against.
 <!-- canon:end -->";
 
+/// What [`AGENTS_BLOCK`] says of files a repository on a canon server does not have, and what is true there.
+const ON_A_SERVER: [(&str, &str); 2] = [
+    (
+        "write the PRD brief in the change's `.canon/changes/<slug>/brief.md`",
+        "write the PRD brief as the text `.canon~changes~<slug>~brief.md` on the server (`canon texts put`)",
+    ),
+    (
+        "it writes the brief skeleton `.canon/changes/<slug>/brief.md`",
+        "it writes the brief skeleton, the text `.canon~changes~<slug>~brief.md` on the server",
+    ),
+];
+
+/// The canon block of `repo`: [`AGENTS_BLOCK`], and where `canon.yaml` points to a canon server also what the storage guide
+/// says about working there.
+pub(crate) fn agents_block(repo: &Path) -> Cow<'static, str> {
+    if !crate::remote::address::points(repo) {
+        return Cow::Borrowed(AGENTS_BLOCK);
+    }
+    let block = ON_A_SERVER
+        .iter()
+        .fold(AGENTS_BLOCK.to_string(), |block, (here, there)| {
+            block.replacen(here, there, 1)
+        });
+    let section = format!(
+        "### On a canon server\n\n{}\n\n### The loop\n",
+        crate::guide::on_a_server()
+    );
+    Cow::Owned(block.replacen("The loop:\n", &section, 1))
+}
+
 /// The byte span `[start, end)` of every standalone `marker` line (the
 /// line's trimmed text is exactly the marker) outside fenced code
 /// blocks, with `end` before the line's newline. `Err` when the text
@@ -319,7 +356,7 @@ pub(crate) fn marker_lines(text: &str) -> Result<(MarkerSpans, MarkerSpans), Str
 
 type MarkerSpans = Vec<(usize, usize)>;
 
-/// `AGENTS.md`'s content with the canon block merged in. `existing` is
+/// `AGENTS.md`'s content with the canon block `block` ([`agents_block`]) merged in. `existing` is
 /// the current file (`None` when absent). Only standalone marker lines
 /// outside fenced code blocks count as markers, so a file that quotes
 /// them in a code sample is not mistaken for one canon owns. With no
@@ -330,9 +367,9 @@ type MarkerSpans = Vec<(usize, usize)>;
 /// than guessed at, before anything is written. Bytes outside the
 /// markers are never changed, and merging the result again is a
 /// byte-identical no-op.
-pub(crate) fn merge_agents_md(existing: Option<&str>) -> Result<String, String> {
+pub(crate) fn merge_agents_md(existing: Option<&str>, block: &str) -> Result<String, String> {
     let Some(text) = existing else {
-        return Ok(format!("{AGENTS_BLOCK}\n"));
+        return Ok(format!("{block}\n"));
     };
     match marker_lines(text)? {
         (begins, ends) if begins.is_empty() && ends.is_empty() => {
@@ -343,12 +380,12 @@ pub(crate) fn merge_agents_md(existing: Option<&str>) -> Result<String, String> 
                 }
                 out.push('\n');
             }
-            out.push_str(AGENTS_BLOCK);
+            out.push_str(block);
             out.push('\n');
             Ok(out)
         }
         (begins, ends) if begins.len() == 1 && ends.len() == 1 && begins[0].1 <= ends[0].0 => {
-            Ok(format!("{}{AGENTS_BLOCK}{}", &text[..begins[0].0], &text[ends[0].1..]))
+            Ok(format!("{}{block}{}", &text[..begins[0].0], &text[ends[0].1..]))
         }
         (begins, ends) => Err(format!(
             "AGENTS.md must hold exactly one `{AGENTS_BEGIN}` line followed by one `{AGENTS_END}` line outside code fences (found {} begin, {} end); fix the markers by hand and rerun",
@@ -835,7 +872,7 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
                 return crate::read_cause::repo_io_error(format!("failed to read `{}`: {e}", agents_path.display())).hint(atip::Hint::text("check that the repository is readable from here, or pass --repo <path> for its root")).emit(log.command(), json);
             }
         };
-        match merge_agents_md(existing.as_deref()) {
+        match merge_agents_md(existing.as_deref(), &agents_block(repo)) {
             Ok(merged) => Some((existing, merged)),
             Err(e) => {
                 return crate::cli_error::refused("INIT_AGENTS_MD_CONFLICT", e).hint(atip::Hint::text("resolve the conflict in AGENTS.md by hand, or run `canon init --no-agents-md`")).emit(log.command(), json);
@@ -932,7 +969,9 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
                 }
                 return crate::cli_error::refused("CONFIG_EXISTS", format!("`{}` already exists; never overwriting an existing config", canon_yaml_path.display())).hint(atip::Hint::text("keep the existing canon.yaml and check it with `canon init-check`, or remove it first to start over")).emit(log.command(), json);
             }
-            let what = if agents.is_some() {
+            let what = if crate::remote::address::points(repo) {
+                "the AGENTS.md block"
+            } else if agents.is_some() {
                 "the AGENTS.md block and the canon .gitignore lines"
             } else {
                 "the canon .gitignore lines"
@@ -1449,27 +1488,30 @@ spec_coverage:
 
     #[test]
     fn merge_agents_md_creates_appends_and_is_idempotent() {
-        let fresh = merge_agents_md(None).unwrap();
+        let fresh = merge_agents_md(None, AGENTS_BLOCK).unwrap();
         assert!(
             fresh.starts_with(AGENTS_BEGIN) && fresh.ends_with(&format!("{AGENTS_END}\n")),
             "{fresh}"
         );
-        assert_eq!(merge_agents_md(Some(&fresh)).unwrap(), fresh);
+        assert_eq!(merge_agents_md(Some(&fresh), AGENTS_BLOCK).unwrap(), fresh);
 
         let existing = "# Project\n\nOur rules.";
-        let merged = merge_agents_md(Some(existing)).unwrap();
+        let merged = merge_agents_md(Some(existing), AGENTS_BLOCK).unwrap();
         assert!(
             merged.starts_with("# Project\n\nOur rules.\n\n"),
             "{merged}"
         );
-        assert_eq!(merge_agents_md(Some(&merged)).unwrap(), merged);
+        assert_eq!(
+            merge_agents_md(Some(&merged), AGENTS_BLOCK).unwrap(),
+            merged
+        );
     }
 
     #[test]
     fn merge_agents_md_replaces_only_the_marked_span() {
         let existing =
             format!("before\n{AGENTS_BEGIN}\nstale text\n{AGENTS_END}\nafter {AGENTS_END}\n");
-        let merged = merge_agents_md(Some(&existing)).unwrap();
+        let merged = merge_agents_md(Some(&existing), AGENTS_BLOCK).unwrap();
         assert_eq!(
             merged,
             format!("before\n{AGENTS_BLOCK}\nafter {AGENTS_END}\n")
@@ -1486,24 +1528,30 @@ spec_coverage:
             format!("{AGENTS_END}\nx\n{AGENTS_BEGIN}\n"),
             format!("{AGENTS_BEGIN}\na\n{AGENTS_END}\n{AGENTS_BEGIN}\nb\n{AGENTS_END}\n"),
         ] {
-            assert!(merge_agents_md(Some(&text)).is_err(), "must refuse: {text}");
+            assert!(
+                merge_agents_md(Some(&text), AGENTS_BLOCK).is_err(),
+                "must refuse: {text}"
+            );
         }
     }
 
     #[test]
     fn merge_agents_md_ignores_markers_inside_code_fences() {
         let existing = format!("# Docs\n\n```md\n{AGENTS_BEGIN}\nquoted\n{AGENTS_END}\n```\n\n~~~~\n{AGENTS_BEGIN}\n~~~\nstill fenced\n~~~~\n");
-        let merged = merge_agents_md(Some(&existing)).unwrap();
+        let merged = merge_agents_md(Some(&existing), AGENTS_BLOCK).unwrap();
         assert_eq!(
             merged,
             format!("{existing}\n{AGENTS_BLOCK}\n"),
             "fenced markers are text, so the block is appended"
         );
-        assert_eq!(merge_agents_md(Some(&merged)).unwrap(), merged);
+        assert_eq!(
+            merge_agents_md(Some(&merged), AGENTS_BLOCK).unwrap(),
+            merged
+        );
     }
 
     #[test]
     fn merge_agents_md_refuses_a_trailing_unclosed_fence() {
-        merge_agents_md(Some("# Docs\n\n```\nnever closed\n")).unwrap_err();
+        merge_agents_md(Some("# Docs\n\n```\nnever closed\n"), AGENTS_BLOCK).unwrap_err();
     }
 }

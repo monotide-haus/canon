@@ -273,6 +273,7 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
             "check the repository name, `{}`; whoever runs the server adds one with `canon-server import`",
             address.repository
         ),
+        "ROLE_INVALID" => "set CANON_ROLE to planner, implementer, reviewer or orchestrator for every command, or pass it to this one with `--as <role>`".to_string(),
         // a write by nobody: an operation without an `actor` argument is refused by the server alone
         _ if body["field"] == "/actor" && body["reason"] == "MISSING_ARGUMENT" => {
             super::client::NAME_THE_ACTOR.to_string()

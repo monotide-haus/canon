@@ -492,7 +492,8 @@ pub fn agents_file(repo: &Path) -> Option<AgentsFile> {
     if begins.len() != 1 || ends.len() != 1 {
         return None;
     }
-    let merged = crate::init::merge_agents_md(Some(&current)).ok()?;
+    let merged =
+        crate::init::merge_agents_md(Some(&current), &crate::init::agents_block(repo)).ok()?;
     (merged != current).then_some(AgentsFile { text: merged })
 }
 
@@ -515,7 +516,7 @@ fn agents_left(repo: &Path) -> Option<String> {
     let current = fs::read_to_string(repo.join("AGENTS.md")).ok()?;
     match crate::init::marker_lines(&current) {
         Ok((begins, ends)) if begins.is_empty() && ends.is_empty() => None,
-        Ok(_) => crate::init::merge_agents_md(Some(&current))
+        Ok(_) => crate::init::merge_agents_md(Some(&current), crate::init::AGENTS_BLOCK)
             .err()
             .map(|why| format!("AGENTS.md: the canon block is left as it is: {why}")),
         Err(why) => Some(format!(

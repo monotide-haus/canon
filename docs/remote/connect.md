@@ -94,7 +94,11 @@ In a pull request, delete `.canon/` from the product repository and replace its 
 remote:
   url: https://canon.example.com
   repository: acme/widget
+skills:
+  providers: [claude]
 ```
+
+Keep the `skills:` block the file had: `canon skills-install` reads it here. Then run `canon init` and `canon skills-install` in the checkout and commit what they change. In a repository with a pointer, `init` rewrites canon's block in `AGENTS.md` for work on a server.
 
 Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts put`. Every canon command run in the checkout now works on the server. Outside a checkout, name both as [Clients and tokens](clients.md) shows.
 
