@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T01:44:14.480326440Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-1-delegated-words",
+  "code_tree": "3e1e026ecd00df940baa38a75ae630ae0b03529e",
+  "digest": "sha256:20f632a3ddd232d7d2895c7bda2c1539f6b9ceaa2954b158cb8c8b8429181907",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAJVGNHEP4T70QQE91X84Y7Y",
+  "reviewed_sha": "64dcb4992d68b70b10c9e2bd1d6932b3993629d0",
+  "reviewer": "reviewer-0621",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Secretariat lines of brief.md, judged one by one. Line 5: this line does not newly delete or end a person's data or credential, because it is the title of a check that holds back an approval. Line 11: this line does not newly delete or end a person's data or credential, because it reports how delegation treats such briefs today and changes nothing by saying so. Line 15: this line does not newly delete or end a person's data or credential, because the outcome it asks for is a withheld approval, which leaves every stored record and account as it was. Line 23: this line does not newly delete or end a person's data or credential, because it only lists the names of rules and of a refusal reason. Line 49: this line does not newly delete or end a person's data or credential, because it defines which text canon quotes back, and reading a line for a word acts on nothing. Line 50: this line does not newly delete or end a person's data or credential, because these are strings canon searches briefs for; none of them is run as a command. Line 53: this line does not newly delete or end a person's data or credential, because both rules only report advisories about the wording of a draft. Line 64: this line does not newly delete or end a person's data or credential, because it names a rule inside a sample waiver, which is text about a finding. Line 66: this line does not newly delete or end a person's data or credential, because the draft is an invented example of a phrase some other brief might contain, and this change builds no draft removal. Line 72: this line does not newly delete or end a person's data or credential, because the key holds word lists that canon reads, not anything a person stored or signs in with. Line 107: this line does not newly delete or end a person's data or credential, because it tests which entry asks about which words. Line 108: this line does not newly delete or end a person's data or credential, because it tests a refusal that writes nothing. Line 119: this line does not newly delete or end a person's data or credential, because it says canon will not even judge the meaning of a line, so it performs no act on it.",
+  "worktree_dirty": false
+}
