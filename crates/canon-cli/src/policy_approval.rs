@@ -840,7 +840,7 @@ pub fn run_approve_with_options(
                 }
                 PolicyApprovalError::BlankApprover => "APPROVAL_INVALID",
             };
-            let refusal = crate::cli_error::refused(code, e.to_string()).hint(atip::Hint::text(crate::served::or("with no policy, `canon init` writes a starter one; otherwise check that .canon/policy.yaml is readable and writable, then run `canon policy approve --approver <name>` again", "with no policy, save one with `canon texts put .canon~policy.yaml --content=<text> --expected none`, then run `canon policy approve --approver <name>` again")));
+            let refusal = crate::cli_error::refused(code, e.to_string()).hint(atip::Hint::text(crate::served::or("with no policy, `canon init` writes a starter one; otherwise check that .canon/policy.yaml is readable and writable, then run `canon policy approve --approver <name>` again", "with no policy, save one with `canon texts put .canon~policy.yaml --content <text> --expected none`, then run `canon policy approve --approver <name>` again")));
             let refusal = if matches!(e, PolicyApprovalError::BlankApprover) {
                 refusal.field("/approver")
             } else {
