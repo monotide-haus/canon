@@ -67,8 +67,8 @@
 //! Where two or more base commits are to be asked about, `cat-file --batch-check` says which are commits and one
 //! `rev-list --parents` of HEAD and those gives the graph in which canon counts what `merge-base --is-ancestor` and
 //! `rev-list --count` would say of each. Every base the first call does not confirm, and every base where one of the two
-//! fails, is asked singly, so that `base_missing` and `git_unavailable` come from the same questions whatever their
-//! number; a batch that runs past its deadline counts as a git that was stopped. Nothing is kept between commands.
+//! fails, its deadline and its output limit included, is asked singly, so that `base_missing` and `git_unavailable` come
+//! from the same questions whatever their number. Nothing is kept between commands.
 //!
 //! # The commit a server judges (0.63)
 //! With `CANON_CODE_COMMIT` ([`canon_store::code_commit`]) every `HEAD` above is that commit. A base commit that is not
@@ -529,7 +529,7 @@ impl GitMemo {
             .chain(asked.iter().copied())
             .map(|name| format!("{name}^{{commit}}\n"))
             .collect();
-        let Some(said) = self.batch(repo, &["cat-file", "--batch-check"], &names) else {
+        let Some(said) = batch(repo, &["cat-file", "--batch-check"], &names) else {
             return;
         };
         let said: Vec<Option<&str>> = said.lines().map(commit_of).collect();
@@ -553,27 +553,12 @@ impl GitMemo {
             .map(|id| format!("{id}\n"))
             .collect();
         let walk = ["rev-list", "--topo-order", "--parents", "--stdin"];
-        let Some(graph) = self.batch(repo, &walk, &tips) else {
+        let Some(graph) = batch(repo, &walk, &tips) else {
             return;
         };
         for (sha, base, behind) in standing(&graph, head, &there) {
             self.base.insert(sha.to_string(), base);
             self.behind.insert(sha.to_string(), Some(behind));
-        }
-    }
-
-    /// One call of [`Self::prefill`]: what it wrote, when it succeeded. A git that ran out of time is not asked again, as
-    /// after a single question; one that wrote past the limit is asked singly.
-    fn batch(&mut self, repo: &Path, args: &[&str], stdin: &str) -> Option<String> {
-        #[cfg(test)]
-        tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
-        let call = GitCall::new(repo).args(args).stdin(stdin.as_bytes());
-        match call.no_lazy_fetch().run() {
-            Ok(output) => String::from_utf8(output.stdout).ok(),
-            Err(error) => {
-                self.stopped = matches!(error, GitError::Deadline { .. });
-                None
-            }
         }
     }
 
@@ -693,6 +678,16 @@ impl GitMemo {
         let out = self.run_git(repo, &["rev-list", "--count", &range])?;
         out.trim().parse().ok()
     }
+}
+
+/// One call of [`GitMemo::prefill`]: what it wrote, when it succeeded. Whatever else it did says nothing: the batch is
+/// more work than a single question, and one that ran out of time or size does not show that those would.
+fn batch(repo: &Path, args: &[&str], stdin: &str) -> Option<String> {
+    #[cfg(test)]
+    tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
+    let call = GitCall::new(repo).args(args).stdin(stdin.as_bytes());
+    let output = call.no_lazy_fetch().run().ok()?;
+    String::from_utf8(output.stdout).ok()
 }
 
 /// The id a line of `cat-file --batch-check` says is a commit, `<id> commit <size>`; nothing of any other line.

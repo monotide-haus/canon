@@ -632,10 +632,10 @@ fn gate_staleness_scope_10_a_range_diff_that_runs_past_its_deadline_is_counted_a
 }
 
 /// gate.staleness-scope.10 (F3, F4, failure path): a git that hangs on the question about all base commits at once is
-/// stopped at its deadline and not asked again: every cell is `git_unavailable`, said by `gate check` and `status` alike.
+/// stopped at its deadline, and every commit is then asked about singly: `gate check` and `status` answer as they do of
+/// a git that does not hang. One that hangs on a single question too leaves every cell `git_unavailable`.
 #[test]
-fn gate_staleness_scope_10_a_batch_that_runs_past_its_deadline_counts_every_cell_as_git_unavailable(
-) {
+fn gate_staleness_scope_10_a_batch_that_runs_past_its_deadline_is_asked_singly() {
     let dir = project(2, &["src/main.rs"]);
     let repo = dir.path();
     add_evidence_ok(repo, 1, "src/");
@@ -647,9 +647,30 @@ fn gate_staleness_scope_10_a_batch_that_runs_past_its_deadline_counts_every_cell
     write(repo, "src/main.rs", "3");
     commit_all(repo, "code moved again");
 
+    let env = [("CANON_TEST_GIT_DEADLINE_MS", "1000")];
+    let judged = |path: Option<&std::ffi::OsStr>| {
+        let gate = body(&canon_with(repo, &["gate", "check"], path, &env));
+        (
+            gate["data"]["violations"].clone(),
+            gate["data"]["advisories"].clone(),
+        )
+    };
+    let healthy = judged(None);
+    assert!(
+        healthy.0.to_string().contains("stale-evidence"),
+        "{healthy:?}"
+    );
+
     let bin = TempDir::new().unwrap();
     let path = git_that_sleeps_on(bin.path(), "*\" cat-file --batch-check \"");
-    let env = [("CANON_TEST_GIT_DEADLINE_MS", "1000")];
+    assert_eq!(judged(Some(&path)), healthy);
+    assert_eq!(said_with(repo, Some(&path), &env), (None, None));
+
+    let bin = TempDir::new().unwrap();
+    let path = git_that_sleeps_on(
+        bin.path(),
+        "*\" cat-file --batch-check \"|*\" merge-base \"*",
+    );
     let (advisory, warning) = said_with(repo, Some(&path), &env);
     assert!(
         advisory

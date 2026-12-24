@@ -6,7 +6,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ### Changed
 
-- `canon status`, `canon gate check` and the other commands that judge staleness ask git about all the base commits of evidence in two calls, where they started three git processes for each. What they answer is unchanged.
+- `canon status` and `canon gate check` ask git about all the base commits of evidence in two calls, where they started three git processes for each. What they answer is unchanged.
 
 ## 0.63.0 (2026-12-25)
 
