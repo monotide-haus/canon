@@ -188,3 +188,43 @@ Feature: server client
     And neither do the violations of a repository whose policy, settings, tags and evidence the gate refuses
     And only a record about one commit asks for that commit's name
     And an operation that is neither run by the server nor listed with the reason fails the check
+
+  # canon: {"schema":1,"at":"2026-12-24T00:40:56Z","actor":{"agent_id":"SrvClient","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F1
+  @server.client.16
+  Scenario: A repository that points to a server gets instructions that are true there
+    Given a canon.yaml that points to a server, and an AGENTS.md with the canon block of local mode
+    When canon init runs, once and again
+    Then the block says how to work on a server in the words of the storage guide, and names the brief as a text of the server
+    And the text around the block stays, and the second run changes nothing
+    And init adds no .gitignore line and no lock file
+
+  # canon: {"schema":1,"at":"2026-12-24T00:41:00Z","actor":{"agent_id":"SrvClient","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-63-server.F1
+  @server.client.17
+  Scenario: A read asks for neither a role nor an actor
+    Given a server and a valid token
+    When a read is sent without a role and an actor
+    Then it is answered, and status shows the next steps of every role
+    And the access log names the token, or the actor when the read names one
+    And a role that does not exist is refused with ROLE_INVALID, for a read too
+    And a write without a role or an actor is refused, and nothing is recorded
+
+  # canon: {"schema":1,"at":"2026-12-24T00:41:03Z","actor":{"agent_id":"SrvClient","role":"implementer"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-63-server.F1
+  @server.client.18
+  Scenario: A server that takes a call and never answers is given up after a stated time
+    Given a server that accepts a call and does not answer
+    When a command runs on it
+    Then it fails with REMOTE_UNAVAILABLE, which says how long canon waited, and the call is not sent again
+    And a read waits 30 seconds
+    And a write, the gate, a read that names a commit and a read that sends files wait 150 seconds

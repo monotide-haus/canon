@@ -89,10 +89,12 @@ fn store_code(error: &RetentionError) -> &'static str {
     }
 }
 
+/// Who reads: the actor, else on a canon server the token the caller signed in with, else the user of this machine.
 fn actor() -> String {
     std::env::var("CANON_ACTOR")
         .ok()
         .filter(|s| !s.trim().is_empty())
+        .or_else(crate::write_log::token_name)
         .or_else(|| std::env::var("USER").ok())
         .or_else(|| std::env::var("USERNAME").ok())
         .unwrap_or_else(|| "unknown".to_string())

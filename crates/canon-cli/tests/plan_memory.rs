@@ -262,7 +262,7 @@ fn atip_memory_07_words_added_at_the_commit_get_the_finished_call() {
         digest.as_str(),
         "{body}"
     );
-    let finished = [&added[..], &["--plan-digest", &digest]].concat();
+    let finished = [&*added, &["--plan-digest", &digest]].concat();
     ok(dir.path(), "a", &finished);
     let (code, _, body) = refused(dir.path(), "a", &[&RETIRE[..], &["--commit"]].concat());
     assert_eq!(code, "INPUT_INVALID", "{body}");

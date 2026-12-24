@@ -550,14 +550,17 @@ fn permit(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Error> {
             "a CI identity reads, asks the gate and adds evidence",
         ));
     }
-    // canon takes a call without a role for a person's own
-    if !role.is_some_and(|role| ROLES.contains(&role)) {
+    // canon takes a write without a role for a person's own; a read without one shows what every role would see
+    if !role.map_or(!facts.writes, |role| ROLES.contains(&role)) {
         return Err(error(
             "ROLE_INVALID",
             "name a role: planner, implementer, reviewer or orchestrator",
         ));
     }
-    if call.caller.kind == Kind::Agent && actor.is_none_or(|actor| actor.trim().is_empty()) {
+    if facts.writes
+        && call.caller.kind == Kind::Agent
+        && actor.is_none_or(|actor| actor.trim().is_empty())
+    {
         return Err(error("INPUT_INVALID", "name the actor of the call")
             .reason("MISSING_ARGUMENT")
             .field("/actor"));

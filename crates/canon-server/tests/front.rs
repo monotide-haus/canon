@@ -1114,15 +1114,58 @@ fn server_front_09_role_token_and_scope_are_checked_alike_in_both_forms() {
             );
         }
     }
-    // a read needs a role as well, and no sign-on is taken for one
+    // a read needs no role, but a wrong one is refused, and no sign-on is taken for one
     for (as_who, code) in [
-        (caller("agent-secret", None), "ROLE_INVALID"),
+        (caller("agent-secret", Some("human")), "ROLE_INVALID"),
         (caller("person-secret", Some("reviewer")), "OWNER_DENIED"),
     ] {
         assert_eq!(server.read("status", &json!({}), as_who).code().1, code);
     }
     let dropped = server.write("findings", &with(found, "as", json!("planner")), REVIEWER);
     assert_eq!(dropped.code(), (422, "INPUT_INVALID".to_string()));
+    assert_eq!(moved.state(), kept);
+}
+
+#[test]
+fn server_client_17_a_read_asks_for_neither_a_role_nor_an_actor() {
+    let moved = moved();
+    let server = serving(&moved);
+    let kept = moved.state();
+    let nobody = As {
+        token: "agent-secret",
+        role: None,
+        actor: None,
+    };
+    let status = server.read("status", &json!({}), nobody);
+    assert_eq!(status.status, 200, "{}", status.json());
+    let told = |answered: &Answered| answered.json()["data"].get("waitingOn").is_some();
+    assert!(
+        !told(&status) && told(&server.read("status", &json!({}), REVIEWER)),
+        "without a role no step is held back for another role"
+    );
+    for (who, logged) in [(nobody, "agent"), (REVIEWER, "rev")] {
+        let answered = server.read("query", &json!({"kind": "evidence"}), who);
+        assert_eq!(answered.status, 200, "{}", answered.json());
+        let log = std::fs::read_to_string(moved.folder().join(".canon/audit/access.jsonl"))
+            .expect("the access log");
+        let last: Value = serde_json::from_str(log.lines().last().expect("a line")).expect("JSON");
+        assert_eq!(last["actor"], logged, "{last}");
+    }
+    let stranger = As {
+        role: Some("human"),
+        ..nobody
+    };
+    let refused = server.read("status", &json!({}), stranger);
+    assert_eq!(refused.code(), (422, "ROLE_INVALID".to_string()));
+    let found = fixture::finding(4, 1, &moved.fixture.reviewed);
+    let no_actor = As {
+        actor: None,
+        ..REVIEWER
+    };
+    for (who, code) in [(nobody, "ROLE_INVALID"), (no_actor, "INPUT_INVALID")] {
+        let refused = server.write("findings", &found, who);
+        assert_eq!(refused.code(), (422, code.to_string()));
+    }
     assert_eq!(moved.state(), kept);
 }
 

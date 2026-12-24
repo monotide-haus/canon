@@ -133,7 +133,7 @@ A change also holds files: receipts, images, and what a workflow step names. The
 
 | caller | proof | may |
 |---|---|---|
-| agent | a token per host, stored hashed, made for named repositories, read-only or not; actor and role are required | everything but a direct approval, within the token's repositories; it relays a person's answer |
+| agent | a token per host, stored hashed, made for named repositories, read-only or not; a write needs actor and role, a read neither | everything but a direct approval, within the token's repositories; it relays a person's answer |
 | person | the ID token of a single sign-on in front of the server: signature, issuer, audience and expiry are checked on each request | read; approve if their `sub` is on the approvers list |
 | CI | GitHub's identity token | read, add evidence and ask for the gate, for its own repository |
 

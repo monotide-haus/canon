@@ -729,6 +729,11 @@ fn server_client_04_what_keeps_a_command_from_its_server_has_a_code_of_its_own()
         (Some(2), "ROLE_INVALID".into()),
         "a refusal of the server's own keeps its code"
     );
+    let hint = harness::document(&server.canon(dir.path(), &purge))["error"]["hint"].to_string();
+    assert!(
+        hint.contains("CANON_ROLE") && hint.contains("orchestrator") && hint.contains("--as"),
+        "{hint}"
+    );
     server.script.lock().unwrap().surface = Some("v9");
     assert_eq!(
         code(&at(&server.url, REPOSITORY)),
@@ -754,6 +759,48 @@ fn server_client_04_what_keeps_a_command_from_its_server_has_a_code_of_its_own()
     let half = client(dir.path(), home, status, &[("CANON_SERVER", &server.url)]);
     assert_eq!(code(&half), (Some(2), "REMOTE_SETTINGS_REQUIRED".into()));
     assert!(is_empty(dir.path()));
+}
+
+/// `canon init` in a repository that points to a server writes the instructions that are true there, those of the storage
+/// guide, and none of the files of local mode.
+#[test]
+fn server_client_16_init_writes_the_instructions_of_a_server_where_canon_yaml_points_to_one() {
+    let (here, there) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let home = TempDir::new().unwrap();
+    let init = |dir: &TempDir| {
+        let out = client(dir.path(), home.path(), &["init", "--json"], &[]);
+        assert!(out.status.success(), "{}", said(&out));
+        std::fs::read_to_string(dir.path().join("AGENTS.md")).unwrap()
+    };
+    harness::put(here.path(), "canon.yaml", "storage: { mode: local }\n");
+    let local = init(&here);
+    assert_eq!(local, format!("{}\n", canon_cli::init::AGENTS_BLOCK));
+
+    harness::put(
+        there.path(),
+        "canon.yaml",
+        "remote:\n  url: https://canon.example.com\n  repository: acme/widget\n",
+    );
+    harness::put(
+        there.path(),
+        "AGENTS.md",
+        &format!("# Ours\n\n{local}\nafter\n"),
+    );
+    let served = init(&there);
+    assert!(
+        served.starts_with("# Ours\n\n<!-- canon:begin -->\n") && served.ends_with("\nafter\n")
+    );
+    assert!(served.contains(canon_cli::guide::on_a_server()), "{served}");
+    for file in [
+        "in the change's `.canon/changes/<slug>/brief.md`",
+        "skeleton `.canon/changes/<slug>/brief.md`",
+    ] {
+        assert!(local.contains(file), "the block no longer says {file}");
+        assert!(!served.contains(file), "{served}");
+    }
+    assert_eq!(init(&there), served, "a second run changes nothing");
+    assert!(!there.path().join(".gitignore").exists());
+    assert!(!there.path().join(".canon/repo-write.lock").exists());
 }
 
 /// The options win over the environment, which wins over the pointer, each of the two values on its own.
