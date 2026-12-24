@@ -50,6 +50,7 @@ Each stops with an error that names what to use now. `canon migrate` rewrites `w
 
 - The chart `canon-remote` holds the new server only. It refuses to upgrade a release that runs the old git host: install it under a new release name.
 - `canon briefs approve --digest <change>=<digest>` from a person's own call is accepted and checked, in local mode too: the digest of an earlier text is refused (`BRIEF_PAGE_STALE`). Before, the flag itself was refused.
+- `canon evidence add`, `add-all` and `audit` store a `--report junit:` file without the `hostname` attribute of its test suites, which names the machine the tests ran on (#411). The digest on the record is of the stored copy, so a report that named its machine gets another digest than before. Reports already stored stay as they are, and a file bound with `--artifact` is stored as it is: binding the same report both ways warns `REPORT_COPY_NAMES_MACHINE`.
 
 ### Fixed
 
