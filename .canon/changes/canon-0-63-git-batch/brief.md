@@ -19,6 +19,7 @@ infra
 User names: `base_missing`, `git_unavailable`.
 
 - ==**Every command gives the same answer as before: the same text, the same JSON, the same exit codes, the same records.**==
+  - One exception. Where a history has commit dates that run backwards, git's own count of the commits since evidence can be too high. The batch counts exactly, so such evidence may no longer be called too old. `canon changes list` and `canon changes get` still use git's count.
 - A commit that is not there is still `base_missing`, and a question git does not answer is still `git_unavailable`, never the other way.
 - Nothing is kept between two commands.
 - One base commit alone is asked about as before.

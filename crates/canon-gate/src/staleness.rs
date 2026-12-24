@@ -2105,6 +2105,45 @@ mod tests {
         answered
     }
 
+    /// The one answer the two differ in (#374): where commit dates run backwards, `git rev-list --count base..HEAD` stops
+    /// too early and counts commits that the base holds too. The batch walks the whole history and counts the 3 that are
+    /// there, where git says 5.
+    #[test]
+    fn commit_dates_that_run_backwards_are_counted_exactly_by_the_batch() {
+        let dir = TempDir::new().unwrap();
+        let repo = dir.path();
+        init_repo(repo);
+        let tree = said(repo, &["write-tree"]);
+        let made = |date: u64, parent: Option<&str>| {
+            let parent = parent.map_or_else(String::new, |id| format!("parent {id}\n"));
+            let who = format!("t <t@example.com> {date} +0000");
+            let commit = format!("tree {tree}\n{parent}author {who}\ncommitter {who}\n\nm\n");
+            GitCall::new(repo)
+                .args(["hash-object", "-t", "commit", "-w", "--stdin"])
+                .stdin(commit.as_bytes())
+                .run()
+                .unwrap()
+                .stdout_trimmed()
+        };
+        let chain = |from: &str, date: u64, n: u64| {
+            (0..n).fold(from.to_string(), |parent, i| made(date + i, Some(&parent)))
+        };
+        let x = made(1_700_000_100, Some(&made(1_700_000_000, None)));
+        // ten commits dated before the one they stand on
+        let base = chain(&x, 1_600_000_001, 10);
+        let head = chain(&x, 1_700_001_001, 3);
+        git(repo, &["update-ref", "refs/heads/main", &head]);
+        git(repo, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+
+        let mut singly = GitMemo::default();
+        assert_eq!(singly.base(repo, &base), Base::NotAncestor);
+        assert_eq!(singly.commits_behind(repo, &base), Some(5));
+        let mut batched = GitMemo::default();
+        batched.prefill(repo, [base.as_str(), x.as_str()].into_iter());
+        assert_eq!(batched.base(repo, &base), Base::NotAncestor);
+        assert_eq!(batched.commits_behind(repo, &base), Some(3));
+    }
+
     /// The batch says of every base commit what the single questions say, whatever the repository is like.
     #[cfg(unix)]
     #[test]
