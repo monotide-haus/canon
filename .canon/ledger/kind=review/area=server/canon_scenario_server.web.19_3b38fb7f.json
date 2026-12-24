@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-0631",
+    "role": "reviewer",
+    "session_id": "01a2a5ca-f6c9-73e3-893d-b85712b594ac"
+  },
+  "at": "2026-12-24T21:09:34.918095662Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "56a09b3803323e4954a2606fcddcab2f11e077bd",
+  "digest": "sha256:9ba8e7877b85934daeccd1f955455e25b52b210447ef068faa56909b5d4ccb33",
+  "kind": "review",
+  "pin": "5dd54799810f72fc9fcdbd6191b754f0734f4881",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server.web.19 a picture, and what says that one cannot be shown, come over several frames, with reduced motion too",
+          "junit:server.web.19 on a phone a picture is shown and a video plays in place, and nothing moves when they load"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "21690754ad6a3b751fde478eb24e29f193ba3271ed1bfd9a6faf737254c5b65c",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "5dd54799810f72fc9fcdbd6191b754f0734f4881"
+  },
+  "review_id": "01MAMY6JJ6F0B99NDA8257HX1R",
+  "reviewer": "scenario-reviewer-0631",
+  "scenario_id": "server.web.19",
+  "schema": 3,
+  "worktree_dirty": false
+}
