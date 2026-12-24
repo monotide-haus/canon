@@ -2,6 +2,12 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.63.1 (2026-12-24)
+
+### Changed
+
+- `canon status`, `canon gate check` and the other commands that judge staleness ask git about all the base commits of evidence in two calls, where they started three git processes for each. What they answer is unchanged.
+
 ## 0.63.0 (2026-12-25)
 
 canon can work as a server, and a client needs nothing local (`canon-0-63-server`, #412). A review written in an empty folder on one machine is read at once in an empty folder on another: no checkout, no git, no copy to sync. Without a server canon works as before.
