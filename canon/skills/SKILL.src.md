@@ -512,7 +512,7 @@ The canonical list of these names is `docs/cli/canon.cli.json`.
 | `canon-subject` | Status, subjects and changes: `canon subjects create|adopt|show|move`, `canon changes create`. |
 | `canon-authoring` | Write or reorganize `.feature` specs; the scaffold. |
 | `canon-context` | `canon context`: fields, enums, policy bindings, context packs and prompts. |
-| `canon-vocab` | Typed authoring vocabulary and the handoff template. |
+| `canon-vocab` | Typed authoring vocabulary for task atoms. |
 | `canon-fmt` | `canon format`: validate a spec or artifact corpus. |
 | `canon-inventory` | `canon inventory sync`: index specs into scenario records. |
 | `canon-gate` | Evidence, gates, task checkboxes, hooks. |

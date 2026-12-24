@@ -7,11 +7,11 @@
 //! `effects`/`bridge`/`lower` fields are dropped: they express scene-DSL
 //! lowering-to-engine-state concepts (a directive's declared state slots, its
 //! effect writes, its bridge-service call, its compile target) with no
-//! task-atom/handoff-template analog (D2 Non-Goals: "only the manifest
+//! task-atom analog (D2 Non-Goals: "only the manifest
 //! declaration format + resolution + validation algorithm are lifted, not
 //! the scene-script surface syntax"). Canon's own compile step (task 4.2/4.3)
-//! is a dedicated Rust function against `canon_model::Task`/`HandoffBody`
-//! ([`crate::compile`]/[`crate::handoff_compile`]), not a manifest-declared
+//! is a dedicated Rust function against `canon_model::Task`
+//! ([`crate::compile`]), not a manifest-declared
 //! `lower:` mapping. `semantics` (the donor's closed `writes.sceneState`/…
 //! vocabulary) is dropped for the same
 //! reason — no canon directive semantics-flag vocabulary exists.

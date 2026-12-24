@@ -1,5 +1,5 @@
 //! The checker (design.md D2/D6): validates one `{tag, attrs}` record (a
-//! task atom's or handoff body's shape, `crate::atom::AtomRecord`) against a
+//! task atom's shape, `crate::atom::AtomRecord`) against a
 //! resolved [`crate::manifest::snapshot::CapabilitySnapshot`]. Retargeted
 //! from the donor checker's `check_directive` — INSPIRE-only per design.md
 //! open-Q1 (no donor checker crate dependency; the algorithm and diagnostic

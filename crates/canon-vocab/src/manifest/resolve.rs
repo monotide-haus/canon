@@ -6,7 +6,7 @@
 //! `resolve_snapshot(project_dir, profile)` signature has no third,
 //! per-document override parameter; the donor's own `scene_profile`/
 //! `scene_plugins` exist because a donor scene can locally override its
-//! project's defaults, which canon's flat task-atom/handoff-body files never
+//! project's defaults, which canon's flat task-atom files never
 //! do). `canon.core` plays the donor core plugin's "always first,
 //! language-required" role — always active regardless
 //! of what a profile declares.

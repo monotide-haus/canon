@@ -8,7 +8,7 @@
 //! `StableId`. Those exist in the donor vocabulary system to carry a `Span`
 //! produced by the donor's byte-accurate scene-text parser — D2 explicitly
 //! does not
-//! lift that parser (canon's task-atom/handoff-body records are validated
+//! lift that parser (canon's task-atom records are validated
 //! YAML *values*, already deserialized by `serde_yaml`, which does not carry
 //! per-value byte spans in its `Value` type). `crate::checker::Diagnostic`
 //! is therefore canon-vocab's own type: it identifies its subject by atom id

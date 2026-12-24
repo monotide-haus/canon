@@ -2,9 +2,8 @@
 
 Canon's typed authoring layer replaces a freeform `tasks.md` checkbox's
 implicit evidence with a structured, checker-validated, policy-resolved
-attribute — and gives handoff bodies a declared, rendered template. You
-declare a vocabulary in a `.canon/vocab/<id>/` plugin, then author atoms
-that the checker validates against it.
+attribute. You declare a vocabulary in a `.canon/vocab/<id>/` plugin,
+then author atoms that the checker validates against it.
 
 ## Run `canon context` FIRST
 
@@ -84,32 +83,6 @@ canon `Task`. A wrong tag, an unknown attr, a missing required attr, an
 out-of-domain `status`, or an evidence `kind` absent from `policy.yaml`
 each produces a checker diagnostic (the "expected one of: …" shape) — the
 atom is rejected at author time, never compiled into a malformed Task.
-
-## Authoring a vocabulary-defined handoff body
-
-A handoff body tags `handoff-<domain>` (the domain selects the directive,
-NOT an attr value) and satisfies that directive's attrs:
-
-```yaml
-- id: my-handoff-1
-  tag: handoff-dev              # dev | design | content | test (canon.core)
-  attrs:
-    title: "wire the vocabulary into the CLI"
-    summary: "the foundation is ready for CLI integration"
-    verification-steps:
-      - "cargo build"
-      - "cargo test"
-```
-
-When the body carries a continuation for another session, `summary` holds
-the next command and the claims already verified; reference artifacts and
-record ids instead of pasting them, and redact secrets.
-
-It's validated and compiled to a canon handoff body. Each
-`handoff-<domain>` directive declares its own attrs (e.g. `design` /
-`content` domains may require `acceptance-criteria` instead of
-`verification-steps`) — read the domain's directive (or `canon context`)
-for the exact required set.
 
 ## What this skill does NOT cover
 

@@ -182,8 +182,7 @@ same schema, no hand-maintained second copy.
 
 - `canon format`'s full violation taxonomy — see `canon-fmt`;
   this skill only covers reading its enum diagnostic against the surface.
-- Authoring a typed task atom / handoff body — see
-  `canon-vocab`; `canon context`'s `vocab`/`cel` sections
+- Authoring a typed task atom — see `canon-vocab`; `canon context`'s `vocab`/`cel` sections
   tell you what's declarable, not how to declare it.
 - `policy.yaml` CEL authoring semantics — see `canon-policy`; this skill
   only surfaces the bindable identifier/function set per kind.

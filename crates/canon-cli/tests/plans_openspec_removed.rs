@@ -425,10 +425,6 @@ const ALLOWLIST: &[(&str, &str)] = &[
         "reads `openspec_change_slug`",
     ),
     (
-        "crates/canon-vocab/src/handoff_compile.rs",
-        "reads `openspec_change_slug`",
-    ),
-    (
         "crates/canon-cli/tests/query_plugin.rs",
         "builds a handoff with the field",
     ),
@@ -609,7 +605,6 @@ fn plans_release054_03_the_handoff_files_keep_only_the_field_name() {
     for path in [
         "crates/canon-model/src/handoff.rs",
         "crates/canon-cli/src/search/graph.rs",
-        "crates/canon-vocab/src/handoff_compile.rs",
         "crates/canon-cli/tests/query_plugin.rs",
         "crates/canon-cli/tests/support/mod.rs",
     ] {
