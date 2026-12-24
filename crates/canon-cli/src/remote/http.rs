@@ -320,5 +320,6 @@ mod tests {
         listener.set_nonblocking(true).expect("a listener");
         assert!(listener.accept().is_ok(), "the call arrived");
         assert!(listener.accept().is_err(), "and was not sent again");
+        assert_eq!(WAIT.as_secs(), 150, "what docs/remote/clients.md says");
     }
 }
