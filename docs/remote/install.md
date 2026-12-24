@@ -56,8 +56,8 @@ Give the pod CPUs for the largest repository. A call reads the records anew, on 
 
 | record files | limits | the last of ten reads | the last of ten writes |
 |---|---|---|---|
-| 10,000 | 1 CPU, 2Gi | not above 26 s | not above 22 s |
-| 26,000 | 1 CPU, 2Gi | 60 s, one of ten refused as busy | 85 s |
+| 10,000 | 1 CPU, 2Gi | 26 s | 22 s |
+| 26,000 | 1 CPU, 2Gi | 67 s, and one of ten refused as busy | 85 s |
 | 26,000 | 4 CPUs, 4Gi | 23 s | 56 s |
 
 With a memory limit and no CPU limit the server runs as many calls at once as the memory holds, at 256 MiB for each.
