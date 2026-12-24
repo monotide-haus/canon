@@ -491,7 +491,7 @@ const DOMAIN_ENUM: &str = "domain";
 /// (`canon query --kind subject --domain …`, `canon report`'s Subjects
 /// panel) then disagreed about how many categories the repo has.
 /// `task-status` is checked through `Type::Domain` and `handoff-domain`
-/// through its directive tag plus `canon.yaml`'s `handoff_templates`;
+/// through its directive tag;
 /// this closes the third case at its single write point, and `lane`
 /// reuses the closure.
 ///

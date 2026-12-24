@@ -218,6 +218,13 @@ usage: canon inventory sync [--spec-root <DIR>] [--dry-run]
 canon inventory sync --json
 ```
 ```text
+# List what a work can be about
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon items list --json
+```
+```text
 # Keep a token for a canon server, read from stdin
 usage: canon login [--server <URL>] [--token-stdin]
 ```

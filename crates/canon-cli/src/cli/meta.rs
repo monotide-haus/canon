@@ -4,9 +4,9 @@
 use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DispatchCommand,
     DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand, FindingCommand,
-    GateCommand, InventoryCommand, LedgerCommand, PluginCommand, PolicyCommand, PromptCommand,
-    RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand,
-    SubjectCommand, TaskCommand, TextCommand, WorkflowCommand,
+    GateCommand, InventoryCommand, ItemCommand, LedgerCommand, PluginCommand, PolicyCommand,
+    PromptCommand, RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand,
+    StrategyCommand, SubjectCommand, TaskCommand, TextCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -79,6 +79,9 @@ pub fn path(cmd: &Command) -> &'static str {
             FileCommand::Get(_) => "files get",
             FileCommand::List(_) => "files list",
             FileCommand::Put(_) => "files put",
+        },
+        Command::Item { action } => match action {
+            ItemCommand::List(_) => "items list",
         },
         Command::Inventory { action } => match action {
             InventoryCommand::Sync(_) => "inventory sync",

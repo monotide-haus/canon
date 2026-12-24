@@ -599,6 +599,9 @@ const REMOVED_TOP_LEVEL_KEYS: [&str; 1] = ["ingest"];
 /// conforms, or does not parse (each reader refuses that as it always has).
 pub fn canon_yaml_problems(text: &str) -> Option<(&'static str, String)> {
     use crate::file_schema::{self, File};
+    if let Some(message) = crate::migrate_storage::handoff_templates_in(text) {
+        return Some(("CANON_YAML", message));
+    }
     let mut yaml: serde_yaml::Value = serde_yaml::from_str(text).ok()?;
     if let serde_yaml::Value::Mapping(top) = &mut yaml {
         for key in canon_store::storage::OLD_KEYS
@@ -670,6 +673,14 @@ pub fn validate_config(root: &Path) -> Result<(), CliError> {
                     crate::served::within("canon.yaml")
                 ))),
         );
+    }
+    if let Some(message) = crate::migrate_storage::handoff_templates_in(&text) {
+        return Err(crate::cli_error::refused("CONFIG_INVALID", message)
+            .reason("CANON_YAML")
+            .hint(atip::Hint::text(crate::served::or(
+                "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`",
+                "remove the key from the repository's canon.yaml, then run the command again",
+            ))));
     }
     match canon_yaml_problems(&text) {
         Some((reason, message)) => Err(crate::cli_error::refused("CONFIG_INVALID", format!("`{}`: {message}", path.display()))

@@ -284,7 +284,6 @@ mod tests {
 
     /// Every section of canon.yaml with a valid value: the fixture of format.files.03.
     const EVERY_SECTION: &str = "\
-handoff_templates: [gihoek]
 storage:
   mode: local
   attachments: git
@@ -346,9 +345,13 @@ roadmap:
   status_path: spec/status.json
   max_status_age_hours: 48
   require_present: true
+items:
+  sources:
+    - {id: design, headings: \"docs/*.md\"}
+    - {id: screens, json: docs/screens.json, list: /screens, item: id, title: name, parent: section}
 ";
 
-    /// format.files.03 (F1, failure path): one canon.yaml carrying all seventeen sections (0.58 added `workflows`, 0.60 added `roadmap`) validates against
+    /// format.files.03 (F1, failure path): one canon.yaml carrying all seventeen sections (0.58 added `workflows`, 0.60 added `roadmap`, 0.64 `items`) validates against
     /// `canon-yaml.schema.json` and every section's reader reads it; a key a reader reads but the schema lacks would
     /// fail the validation here.
     #[test]
@@ -377,7 +380,6 @@ roadmap:
             "# Modules\n\n```yaml\nmodules:\n  - name: cli\n```\n",
         )
         .unwrap();
-        canon_model::TemplateRegistry::from_manifest(EVERY_SECTION, Vec::new()).unwrap();
         canon_store::storage::StorageConfig::from_yaml(EVERY_SECTION).unwrap();
         let plans = crate::plans::load_plan_sources_from_config(&canon_yaml, repo).unwrap();
         assert_eq!(plans.len(), 1);
@@ -417,6 +419,17 @@ roadmap:
         assert!(workflows.required);
         assert_eq!(workflows.patterns.len(), 1);
         assert_eq!(workflows.scale.as_deref(), Some("scale/1.0.0.yaml"));
+        std::fs::write(repo.join("docs/screens.json"), r#"{"screens": []}"#).unwrap();
+        assert!(std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success());
+        assert_eq!(
+            crate::works::items::Items::read(repo).unwrap().sources[0].headings_without_id,
+            Some(1)
+        );
         let roadmap = crate::roadmap::load_roadmap_section(repo).unwrap();
         assert!(roadmap.is_some());
     }

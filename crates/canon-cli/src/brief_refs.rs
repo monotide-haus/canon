@@ -608,27 +608,103 @@ fn html_anchors(line: &str) -> Vec<String> {
     found
 }
 
+/// The lines of a markdown file outside its fenced blocks, each with its 0-based index.
+fn outside_fences(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut fence: Option<(char, usize)> = None;
+    text.lines().enumerate().filter(move |(_, line)| {
+        match (fence, canon_ingest::markdown::fence_of(line)) {
+            (None, Some((ch, run, _))) => fence = Some((ch, run)),
+            (Some((open_ch, open_run)), Some((ch, run, true)))
+                if ch == open_ch && run >= open_run =>
+            {
+                fence = None;
+            }
+            (Some(_), _) => {}
+            (None, None) => return true,
+        }
+        false
+    })
+}
+
+/// One heading of a markdown file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Heading {
+    /// 0-based.
+    pub line: usize,
+    /// `##` is 2.
+    pub level: usize,
+    pub title: String,
+    /// The explicit `{#id}`.
+    pub id: Option<String>,
+}
+
+/// The headings of a markdown file, those in a fenced block left out.
+pub(crate) fn headings_of(text: &str) -> Vec<Heading> {
+    outside_fences(text)
+        .filter_map(|(line, content)| {
+            let level = heading_level(content)?;
+            let (title, id) = heading_of(content)?;
+            Some(Heading {
+                line,
+                level,
+                title,
+                id,
+            })
+        })
+        .collect()
+}
+
+/// The parts of files the brief `text` in the directory `brief_dir` links in its `Source:` line and `## Materials`, each as
+/// its path from the repository's root and the anchor. A commit a citation is pinned to is left out.
+pub(crate) fn linked_parts(brief_dir: &str, text: &str) -> Vec<(String, String)> {
+    let brief = canon_ingest::brief::parse(text);
+    let source = canon_ingest::markdown::field_index(text, "Source:");
+    cited_targets(&brief, source)
+        .iter()
+        .filter_map(|(_, target)| {
+            let (path, anchor) = file_and_anchor(target)?;
+            let path = match path.rsplit_once('@') {
+                Some((path, rev)) if crate::brief_pin::is_commit_id(rev) => path,
+                _ => path,
+            };
+            Some((resolve_from(brief_dir, path)?, percent_decoded(anchor)))
+        })
+        .collect()
+}
+
+/// The `(line, target)` of every link in the line at `source` and in the `## Materials` sections.
+fn cited_targets(brief: &Brief, source: Option<usize>) -> Vec<(usize, String)> {
+    let mut targets: Vec<(usize, String)> = Vec::new();
+    if let Some(line) = source.and_then(|index| brief.lines.get(index)) {
+        targets.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
+    }
+    for section in brief.sections.iter().filter(|s| s.key == "materials") {
+        for line in brief.section_lines(section).iter().skip(1) {
+            targets.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
+        }
+    }
+    targets
+}
+
+/// The path from the repository's root of a link in a brief of the directory `brief_dir`; `None` for a URL and for a path
+/// that climbs out.
+fn resolve_from(brief_dir: &str, path: &str) -> Option<String> {
+    if path.is_empty() || path.contains("://") || path.starts_with("mailto:") {
+        return None;
+    }
+    if path.starts_with("../") {
+        normalize(&format!("{brief_dir}/{path}"))
+    } else {
+        normalize(path)
+    }
+}
+
 /// The anchors of a markdown file with the 0-based line each is on: an explicit `{#id}` and the GitHub slug of every heading outside
 /// a fence (a repeated slug gets `-1`, `-2`, ... as GitHub gives it), and the `id` or `name` of an `<a>` tag.
 pub fn anchors_of(text: &str) -> Vec<(String, usize)> {
     let mut anchors: Vec<(String, usize)> = Vec::new();
     let mut slugs: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    let mut fence: Option<(char, usize)> = None;
-    for (index, line) in text.lines().enumerate() {
-        match (fence, canon_ingest::markdown::fence_of(line)) {
-            (None, Some((ch, run, _))) => {
-                fence = Some((ch, run));
-                continue;
-            }
-            (Some((open_ch, open_run)), Some((ch, run, true)))
-                if ch == open_ch && run >= open_run =>
-            {
-                fence = None;
-                continue;
-            }
-            (Some(_), _) => continue,
-            (None, None) => {}
-        }
+    for (index, line) in outside_fences(text) {
         if let Some((heading, explicit)) = heading_of(line) {
             if let Some(id) = explicit {
                 anchors.push((id, index));
@@ -1010,16 +1086,10 @@ impl Refs {
         } else {
             canon_ingest::markdown::field_index(text, "Source:")
         };
-        let mut targets: Vec<(usize, String)> = Vec::new();
-        if let Some(line) = source.and_then(|index| brief.lines.get(index)) {
-            targets.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
+        Citations {
+            source,
+            targets: cited_targets(brief, source),
         }
-        for section in brief.sections.iter().filter(|s| s.key == "materials") {
-            for line in brief.section_lines(section).iter().skip(1) {
-                targets.extend(link_targets(&line.text).into_iter().map(|t| (line.no, t)));
-            }
-        }
-        Citations { source, targets }
     }
 
     /// `path@commit` of a file a pinned block covers, split and resolved. A branch or tag name is split off too, so it is
@@ -1240,14 +1310,7 @@ impl Refs {
 
     /// The repository-relative path a link names: `../` is the brief's directory, anything else the repository root.
     fn resolve(&self, path: &str) -> Option<String> {
-        if path.is_empty() || path.contains("://") || path.starts_with("mailto:") {
-            return None;
-        }
-        if path.starts_with("../") {
-            normalize(&format!("{}/{path}", self.brief_dir))
-        } else {
-            normalize(path)
-        }
+        resolve_from(&self.brief_dir, path)
     }
 
     fn modules(
@@ -1384,9 +1447,9 @@ fn has_non_empty_section(brief: &Brief, title: &str) -> bool {
     false
 }
 
-/// Whether the design glob matches `path`; `docs/**/*.md` matches `docs/a.md` too (the matcher's `**` needs the `/` after it to be there,
+/// Whether a glob over design files matches `path`; `docs/**/*.md` matches `docs/a.md` too (the matcher's `**` needs the `/` after it to be there,
 /// a person reads it as "any depth, none included").
-fn glob_matches(glob: &str, path: &str) -> bool {
+pub(crate) fn glob_matches(glob: &str, path: &str) -> bool {
     path_glob::matches_rooted(glob, path)
         || (glob.contains("**/") && path_glob::matches_rooted(&glob.replace("**/", ""), path))
 }

@@ -1,0 +1,664 @@
+//! The items of a repository: what a work can be about. An item is read from the file that holds it, and nobody keeps a list
+//! of items beside those files.
+//!
+//! | source | an item is | above it |
+//! |---|---|---|
+//! | `headings` of `items.sources` | a heading that ends in `{#name}` | the nearest heading around it that is an item |
+//! | `json` of `items.sources` | an entry of a list | the entry or item its `parent` member names |
+//! | [`SCENARIOS`] | a scenario of a spec root, `scenario#<root>/<id>` | the sections the brief of its flow step links |
+//! | [`STANDING`] | a standing subject of every repository | nothing |
+//!
+//! An id is on one item: the second one is refused with both places. A source that cannot be read as it is configured is
+//! refused with the file and the place, so that no item is missing without a word.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::Path;
+
+use canon_model::files::canon_yaml::{ItemSource, ItemsSection};
+use canon_model::paths;
+use canon_store::code_commit;
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::brief_refs::{anchors_of, glob_matches, headings_of, linked_parts};
+use crate::cli::items::ItemListArgs;
+use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::context::resolve_repo_root;
+use crate::json_out::Report;
+
+/// The source of the scenarios.
+const SCENARIOS: &str = "scenario";
+/// The source of the standing subjects.
+const STANDING: &str = "standing";
+
+/// The standing subjects every repository has: what a survey or a cleanup is about.
+const SUBJECTS: [(&str, &str); 10] = [
+    ("branches", "Branches"),
+    ("issues", "Issues"),
+    ("design-docs", "Design documents"),
+    ("features", "Features"),
+    ("tests", "Tests"),
+    ("releases", "Releases"),
+    ("records", "Records"),
+    ("search", "Search"),
+    ("budget", "Budget"),
+    ("capacity", "Capacity"),
+];
+
+/// One item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Item {
+    /// `<source>#<item>`.
+    pub id: String,
+    pub source: String,
+    pub title: String,
+    /// The items right above it.
+    pub above: Vec<String>,
+    /// The file that holds it, from the repository's root; absent for a standing subject.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// The line of its heading, from 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+    /// Its place inside a JSON file, as a JSON pointer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<String>,
+}
+
+impl Item {
+    fn place(&self) -> String {
+        match (&self.path, self.line, &self.pointer) {
+            (Some(path), Some(line), _) => format!("{path}:{line}"),
+            (Some(path), None, Some(pointer)) => format!("{path} {pointer}"),
+            (Some(path), None, None) => path.clone(),
+            (None, ..) => format!("the source `{}`", self.source),
+        }
+    }
+}
+
+/// What a source reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SourceKind {
+    Headings,
+    Json,
+    Scenarios,
+    Standing,
+}
+
+/// One source and how much it holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Source {
+    pub id: String,
+    pub kind: SourceKind,
+    /// How many items it holds, whatever this answer lists of them.
+    pub items: usize,
+    /// How many headings carry no id and are no items; for a source of headings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub headings_without_id: Option<usize>,
+}
+
+/// The `items list` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemListReport {
+    pub items: Vec<Item>,
+    pub sources: Vec<Source>,
+}
+
+impl Report for ItemListReport {}
+
+/// The items of a repository, those of the configured sources first.
+#[derive(Debug, Default)]
+pub struct Items {
+    pub items: Vec<Item>,
+    pub sources: Vec<Source>,
+}
+
+fn invalid(place: &str, why: impl std::fmt::Display) -> CliError {
+    refused("ITEM_SOURCE_INVALID", format!("{place}: {why}")).hint(atip::Hint::text(
+        "fix the file or the entry of `items.sources` in canon.yaml the message names, then run the command again",
+    ))
+}
+
+/// Whether `id` can stand behind the `#` of an item's id.
+fn is_item_name(id: &str) -> bool {
+    !id.is_empty() && !id.contains(|c: char| c == '#' || c.is_whitespace() || c.is_control())
+}
+
+/// Reads `--below`: `<source>#<item>`.
+pub(crate) fn parse_item_id(text: &str) -> Result<String, String> {
+    match text.split_once('#') {
+        Some((source, item)) if is_item_name(source) && is_item_name(item) => Ok(text.to_string()),
+        _ => Err("an item is `<source>#<item>`, as `canon items list` shows it".to_string()),
+    }
+}
+
+/// `items.sources` of the `canon.yaml` in `repo`.
+fn configured(repo: &Path) -> Result<Vec<ItemSource>, CliError> {
+    let text = match canon_store::eio::read_to_string(repo.join("canon.yaml")) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => {
+            return Err(crate::read_cause::config_error(format!(
+                "canon.yaml could not be read: {e}"
+            )))
+        }
+    };
+    let document = crate::one_answer::parse_config(&text)
+        .map_err(|e| crate::read_cause::config_error(format!("canon.yaml is not YAML: {e}")))?;
+    let section: Option<ItemsSection> = document
+        .get("items")
+        .map(|section| serde_yaml::from_value(section.clone()))
+        .transpose()
+        .map_err(|e| {
+            crate::read_cause::config_error(format!("canon.yaml `items:` is malformed: {e}"))
+        })?
+        .flatten();
+    Ok(section.unwrap_or_default().sources)
+}
+
+/// The files the sources are read from: the working tree's, or on a server those of the commit that is judged.
+struct Files<'r> {
+    repo: &'r Path,
+    links: Vec<String>,
+}
+
+impl<'r> Files<'r> {
+    fn new(repo: &'r Path) -> Result<Files<'r>, CliError> {
+        let links = match (code_commit::named(), code_commit::links(repo)) {
+            (None, _) => Vec::new(),
+            (Some(_), Some(links)) => links,
+            (Some(commit), None) => {
+                return Err(crate::read_cause::repo_error(format!(
+                    "git cannot list the files of the commit {commit}"
+                )))
+            }
+        };
+        Ok(Files { repo, links })
+    }
+
+    /// The files `glob` matches, sorted. The records under `.canon/` hold no items of this kind.
+    fn matching(&self, glob: &str, place: &str) -> Result<Vec<String>, CliError> {
+        let Some(files) = crate::git_rev::worktree_files(self.repo) else {
+            return Err(invalid(
+                place,
+                "git cannot list the files of the repository, so nothing can match",
+            ));
+        };
+        let records = format!("{}/", paths::CANON_DIR);
+        let matched: BTreeSet<String> = files
+            .into_iter()
+            .filter(|file| !file.starts_with(&records) && glob_matches(glob, file))
+            .collect();
+        if matched.is_empty() {
+            return Err(invalid(
+                place,
+                format!("`{glob}` matches no file of the repository"),
+            ));
+        }
+        Ok(matched.into_iter().collect())
+    }
+
+    /// Whether a symbolic link of the commit is on the way to `path`.
+    fn through_a_link(&self, path: &str) -> bool {
+        self.links.iter().any(|link| {
+            path.strip_prefix(link.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    }
+
+    fn read(&self, path: &str, place: &str) -> Result<String, CliError> {
+        if !crate::texts::contained(self.repo, path) || self.through_a_link(path) {
+            return Err(invalid(
+                place,
+                format!("`{path}` is not a plain path to a file of the repository: it leaves it, or a symbolic link is on the way"),
+            ));
+        }
+        crate::git_rev::read_text(self.repo, path).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => invalid(place, format!("`{path}` does not exist")),
+            std::io::ErrorKind::InvalidData => {
+                invalid(place, format!("`{path}` is not UTF-8 text"))
+            }
+            std::io::ErrorKind::IsADirectory => invalid(place, format!("`{path}` is a directory")),
+            _ => crate::change_read::read_failed(path, &e),
+        })
+    }
+}
+
+/// The section of an anchor: the item it is in, by the file and the anchor's name.
+type Sections = HashMap<(String, String), Vec<String>>;
+
+/// The items the configured sources hold, while they are read.
+struct Reading<'r> {
+    files: Files<'r>,
+    found: Items,
+    sections: Sections,
+}
+
+impl Reading<'_> {
+    fn source(&mut self, source: &ItemSource, place: &str) -> Result<(), CliError> {
+        let before = self.found.items.len();
+        let (kind, headings_without_id) = match (&source.headings, &source.json) {
+            (Some(glob), None) => {
+                for (key, value) in [
+                    ("list", &source.list),
+                    ("item", &source.item),
+                    ("title", &source.title),
+                    ("parent", &source.parent),
+                ] {
+                    if value.is_some() {
+                        return Err(invalid(
+                            &format!("{place}.{key}"),
+                            "only a `json` source has this key",
+                        ));
+                    }
+                }
+                let without = self.headings(&source.id, glob, &format!("{place}.headings"))?;
+                (SourceKind::Headings, Some(without))
+            }
+            (None, Some(path)) => {
+                self.entries(source, path, place)?;
+                (SourceKind::Json, None)
+            }
+            _ => {
+                return Err(invalid(
+                    place,
+                    "a source has either `headings` or `json`, and not both",
+                ))
+            }
+        };
+        self.found.sources.push(Source {
+            id: source.id.clone(),
+            kind,
+            items: self.found.items.len() - before,
+            headings_without_id,
+        });
+        Ok(())
+    }
+
+    /// Reads the headings of the files `glob` matches; how many of them carry no id.
+    fn headings(&mut self, source: &str, glob: &str, place: &str) -> Result<usize, CliError> {
+        let mut without = 0;
+        for path in self.files.matching(glob, place)? {
+            let text = self.files.read(&path, place)?;
+            let headings = headings_of(&text);
+            let mut around: Vec<(usize, String)> = Vec::new();
+            // the innermost item at each heading: the heading itself, or the item around it
+            let mut item_at: Vec<(usize, Option<String>)> = Vec::with_capacity(headings.len());
+            for heading in headings {
+                around.retain(|(level, _)| *level < heading.level);
+                let Some(name) = heading.id else {
+                    without += 1;
+                    item_at.push((heading.line, around.last().map(|(_, id)| id.clone())));
+                    continue;
+                };
+                let line = heading.line + 1;
+                if !is_item_name(&name) {
+                    return Err(invalid(
+                        &format!("{path}:{line}"),
+                        format!("`{{#{name}}}` is no id of an item: it holds a `#` or a control character"),
+                    ));
+                }
+                let id = format!("{source}#{name}");
+                self.found.items.push(Item {
+                    title: if heading.title.is_empty() {
+                        name
+                    } else {
+                        heading.title
+                    },
+                    above: around
+                        .last()
+                        .map(|(_, id)| id.clone())
+                        .into_iter()
+                        .collect(),
+                    id: id.clone(),
+                    source: source.to_string(),
+                    path: Some(path.clone()),
+                    line: Some(line),
+                    pointer: None,
+                });
+                around.push((heading.level, id.clone()));
+                item_at.push((heading.line, Some(id)));
+            }
+            for (anchor, line) in anchors_of(&text) {
+                let at = item_at.partition_point(|(heading, _)| *heading <= line);
+                if let Some((_, Some(item))) = at.checked_sub(1).and_then(|at| item_at.get(at)) {
+                    self.sections
+                        .entry((path.clone(), anchor))
+                        .or_default()
+                        .push(item.clone());
+                }
+            }
+        }
+        Ok(without)
+    }
+
+    fn entries(&mut self, source: &ItemSource, path: &str, place: &str) -> Result<(), CliError> {
+        let text = self.files.read(path, &format!("{place}.json"))?;
+        let document: Value = serde_json::from_str(&text)
+            .map_err(|e| invalid(path, format!("it is not JSON: {e}")))?;
+        let list = source.list.as_deref().unwrap_or_default();
+        let Some(entries) = document.pointer(list).and_then(Value::as_array) else {
+            return Err(invalid(
+                &format!("{place}.list"),
+                format!("`{path}` holds no list at `{list}`"),
+            ));
+        };
+        for (index, entry) in entries.iter().enumerate() {
+            let pointer = format!("{list}/{index}");
+            let at = format!("{path} {pointer}");
+            let member = |name: &str| match entry.get(name) {
+                Some(Value::String(text)) => Ok(Some(text.clone())),
+                Some(Value::Number(number)) => Ok(Some(number.to_string())),
+                None | Some(Value::Null) => Ok(None),
+                Some(_) => Err(invalid(
+                    &at,
+                    format!("`{name}` is neither text nor a number"),
+                )),
+            };
+            let required = |name: &str| {
+                member(name)?.ok_or_else(|| invalid(&at, format!("the entry has no `{name}`")))
+            };
+            let key = source.item.as_deref().unwrap_or("id");
+            let name = required(key)?;
+            if !is_item_name(&name) {
+                return Err(invalid(
+                    &at,
+                    format!("`{key}` is `{name}`, which is no id of an item: it is empty or holds white space, a `#` or a control character"),
+                ));
+            }
+            let title = match &source.title {
+                Some(member) => required(member)?,
+                None => name.clone(),
+            };
+            let above = match &source.parent {
+                Some(parent) => member(parent)?,
+                None => None,
+            };
+            self.found.items.push(Item {
+                id: format!("{}#{name}", source.id),
+                source: source.id.clone(),
+                title,
+                above: above
+                    .map(|above| {
+                        if above.contains('#') {
+                            above
+                        } else {
+                            format!("{}#{above}", source.id)
+                        }
+                    })
+                    .into_iter()
+                    .collect(),
+                path: Some(path.to_string()),
+                line: None,
+                pointer: Some(pointer),
+            });
+        }
+        Ok(())
+    }
+
+    /// Reads the scenarios of every spec root.
+    fn scenarios(&mut self) -> Result<(), CliError> {
+        let repo = self.files.repo;
+        let before = self.found.items.len();
+        let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))
+            .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
+        let mut linked: HashMap<String, Vec<String>> = HashMap::new();
+        for root in roots {
+            let mut files: Vec<_> = canon_fmt::util::feature_files(&root.root).collect();
+            files.sort();
+            for file in files {
+                let shown = file
+                    .strip_prefix(repo)
+                    .unwrap_or(&file)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let scanned = crate::inventory::feature_file_scan(&file).ok_or_else(|| {
+                    invalid(&shown, "the feature file cannot be read as UTF-8 text")
+                })?;
+                for scenario in &scanned.scan.scenarios {
+                    let mut above: Vec<String> = Vec::new();
+                    for flow in &scenario.flow_tags {
+                        let Some((change, _)) = flow.split_once('.') else {
+                            continue;
+                        };
+                        if !linked.contains_key(change) {
+                            let sections = sections_of_brief(repo, change, &self.sections)?;
+                            linked.insert(change.to_string(), sections);
+                        }
+                        for section in &linked[change] {
+                            if !above.contains(section) {
+                                above.push(section.clone());
+                            }
+                        }
+                    }
+                    self.found.items.push(Item {
+                        id: format!("{SCENARIOS}#{}/{}", root.id, scenario.scenario_id),
+                        source: SCENARIOS.to_string(),
+                        title: scenario.title.clone(),
+                        above,
+                        path: Some(shown.clone()),
+                        line: None,
+                        pointer: None,
+                    });
+                }
+            }
+        }
+        self.found.sources.push(Source {
+            id: SCENARIOS.to_string(),
+            kind: SourceKind::Scenarios,
+            items: self.found.items.len() - before,
+            headings_without_id: None,
+        });
+        Ok(())
+    }
+
+    fn standing(&mut self) {
+        self.found
+            .items
+            .extend(SUBJECTS.iter().map(|(name, title)| Item {
+                id: format!("{STANDING}#{name}"),
+                source: STANDING.to_string(),
+                title: (*title).to_string(),
+                above: Vec::new(),
+                path: None,
+                line: None,
+                pointer: None,
+            }));
+        self.found.sources.push(Source {
+            id: STANDING.to_string(),
+            kind: SourceKind::Standing,
+            items: SUBJECTS.len(),
+            headings_without_id: None,
+        });
+    }
+}
+
+/// The items whose sections the brief of `change` links; none for a change without a brief.
+fn sections_of_brief(
+    repo: &Path,
+    change: &str,
+    sections: &Sections,
+) -> Result<Vec<String>, CliError> {
+    if sections.is_empty() || canon_model::ChangeId::parse(change).is_err() {
+        return Ok(Vec::new());
+    }
+    let directory = format!("{}/{change}", paths::CHANGES_DIR);
+    let path = format!("{directory}/brief.md");
+    let text = match canon_store::eio::read_to_string(repo.join(&path)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(crate::change_read::read_failed(&path, &e)),
+    };
+    Ok(linked_parts(&directory, &text)
+        .iter()
+        .filter_map(|part| sections.get(part))
+        .flatten()
+        .cloned()
+        .collect())
+}
+
+impl Items {
+    /// The items of the repository at `repo`.
+    ///
+    /// # Errors
+    /// `ITEM_SOURCE_INVALID` for a source that cannot be read as it is configured, an id on two items, or an entry whose
+    /// parent is no item or is below itself.
+    pub fn read(repo: &Path) -> Result<Items, CliError> {
+        let configured = configured(repo)?;
+        let mut reading = Reading {
+            files: Files::new(repo)?,
+            found: Items::default(),
+            sections: Sections::new(),
+        };
+        let mut seen = HashSet::from([SCENARIOS, STANDING]);
+        for (index, source) in configured.iter().enumerate() {
+            let place = format!("canon.yaml `items.sources[{index}]`");
+            if !seen.insert(&source.id) {
+                return Err(invalid(
+                    &place,
+                    format!("the id `{}` is another source's; `{SCENARIOS}` and `{STANDING}` are canon's own", source.id),
+                ));
+            }
+            reading.source(source, &place)?;
+        }
+        reading.scenarios()?;
+        reading.standing();
+        reading.found.check()?;
+        Ok(reading.found)
+    }
+
+    /// Refuses an id on two items, an item above that is none, and an item above itself.
+    fn check(&self) -> Result<(), CliError> {
+        let mut by_id: HashMap<&str, &Item> = HashMap::with_capacity(self.items.len());
+        for item in &self.items {
+            if let Some(first) = by_id.insert(&item.id, item) {
+                return Err(invalid(
+                    &item.place(),
+                    format!(
+                        "the id `{}` is on another item too, at {}",
+                        item.id,
+                        first.place()
+                    ),
+                ));
+            }
+        }
+        for item in self.items.iter().filter(|item| item.pointer.is_some()) {
+            let mut on_the_way = HashSet::from([item.id.as_str()]);
+            let mut at = item;
+            while let Some(above) = at.above.first() {
+                at = by_id.get(above.as_str()).ok_or_else(|| {
+                    invalid(&at.place(), format!("its parent `{above}` is no item"))
+                })?;
+                if !on_the_way.insert(&at.id) {
+                    return Err(invalid(
+                        &item.place(),
+                        format!("the parents of `{}` lead back to `{}`", item.id, at.id),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The ids of the items below `id`, at any depth.
+    pub fn below(&self, id: &str) -> HashSet<&str> {
+        let mut right_below: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for item in &self.items {
+            for above in &item.above {
+                right_below.entry(above).or_default().push(&item.id);
+            }
+        }
+        let mut found = HashSet::new();
+        let mut open = vec![id];
+        while let Some(at) = open.pop() {
+            for below in right_below.get(at).into_iter().flatten() {
+                if found.insert(*below) {
+                    open.push(below);
+                }
+            }
+        }
+        found
+    }
+
+    /// The items of `source`, and of them those below the item `below`; the sources they come from.
+    fn select(
+        mut self,
+        source: Option<&str>,
+        below: Option<&str>,
+    ) -> Result<ItemListReport, CliError> {
+        if let Some(id) = source {
+            if !self.sources.iter().any(|held| held.id == id) {
+                return Err(
+                    refused("ITEM_NOT_FOUND", format!("there is no source `{id}`"))
+                        .field("/source")
+                        .expected(self.sources.iter().map(|held| held.id.clone())),
+                );
+            }
+        }
+        if let Some(id) = below {
+            if !self.items.iter().any(|item| item.id == id) {
+                return Err(
+                    refused("ITEM_NOT_FOUND", format!("there is no item `{id}`"))
+                        .field("/below")
+                        .hint(atip::Hint::text(
+                            "`canon items list` shows the items there are",
+                        )),
+                );
+            }
+            let kept: HashSet<String> = self.below(id).into_iter().map(str::to_string).collect();
+            self.items.retain(|item| kept.contains(&item.id));
+        }
+        if let Some(id) = source {
+            self.items.retain(|item| item.source == id);
+            self.sources.retain(|held| held.id == id);
+        }
+        Ok(ItemListReport {
+            items: self.items,
+            sources: self.sources,
+        })
+    }
+}
+
+pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
+    let repo = resolve_repo_root(&args.repo);
+    let listed = Items::read(&repo)
+        .and_then(|items| items.select(args.source.as_deref(), args.below.as_deref()))
+        .and_then(|report| {
+            let (items, meta) = crate::paging::paginate(
+                "items list",
+                report.items,
+                |item| item.id.clone(),
+                &args.page.page(),
+            )?;
+            Ok((ItemListReport { items, ..report }, meta))
+        });
+    match listed {
+        Ok((report, meta)) => {
+            if args.json {
+                crate::json_out::data_with_meta("items list", &report, meta.to_json());
+                return 0;
+            }
+            for item in &report.items {
+                match &item.path {
+                    Some(_) => println!("{}  {}  ({})", item.id, item.title, item.place()),
+                    None => println!("{}  {}", item.id, item.title),
+                }
+            }
+            if let Some(line) = meta.human_line() {
+                println!("{line}");
+            }
+            for source in &report.sources {
+                if let Some(without @ 1..) = source.headings_without_id {
+                    println!("{without} heading(s) of `{}` have no id and are no items: `## Title {{#name}}` makes one", source.id);
+                }
+            }
+            0
+        }
+        Err(e) => e.emit("canon items list", args.json),
+    }
+}

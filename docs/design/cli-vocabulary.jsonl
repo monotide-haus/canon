@@ -16,6 +16,7 @@
 {"id": "backup", "valueName": "DIR", "concept": "with migrate-revert: the backup directory to restore"}
 {"id": "before", "valueName": "TIMESTAMP", "concept": "upper time bound, exclusive"}
 {"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
+{"id": "below", "valueName": "ITEM_ID", "concept": "item the listed ones lie below, as <source>#<item>"}
 {"id": "by", "valueName": "SCENARIO_ID", "concept": "replacement scenario that supersedes another"}
 {"id": "case", "valueName": "NAME", "concept": "case tag of a scenario"}
 {"id": "change", "valueName": "CHANGE_ID", "concept": "change"}

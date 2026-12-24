@@ -20,6 +20,7 @@ pub mod finding;
 pub mod gate;
 pub mod ingest;
 pub mod inventory;
+pub mod items;
 pub mod ledger;
 pub mod meta;
 pub mod plugin;
@@ -54,6 +55,7 @@ pub use finding::FindingCommand;
 pub use gate::GateCommand;
 pub use ingest::IngestCommand;
 pub use inventory::InventoryCommand;
+pub use items::ItemCommand;
 pub use ledger::LedgerCommand;
 pub use plugin::PluginCommand;
 pub use policy::PolicyCommand;
@@ -287,6 +289,12 @@ pub enum Command {
     File {
         #[command(subcommand)]
         action: FileCommand,
+    },
+    /// What a work can be about, read from the files that hold it
+    #[command(name = "items")]
+    Item {
+        #[command(subcommand)]
+        action: ItemCommand,
     },
     /// Index a validated .feature corpus into the scenario ledger
     Inventory {

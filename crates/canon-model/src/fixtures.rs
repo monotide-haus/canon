@@ -72,9 +72,8 @@ fn validate_malformed_fixture(filename: &str, json: &serde_json::Value) -> Failu
         }
         "unregistered-handoff-domain.json" => {
             let handoff: Handoff = serde_json::from_value(json.clone()).expect("handoff fixture itself must be well-formed");
-            let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-            let canon_yaml = std::fs::read_to_string(repo_root.join("canon.yaml")).expect("repo root canon.yaml");
-            let registry = TemplateRegistry::from_manifest(&canon_yaml, vec![Box::new(GihoekTemplate)]).unwrap();
+            let mut registry = TemplateRegistry::new();
+            registry.register(Box::new(GihoekTemplate));
             assert!(!registry.is_registered(&handoff.body.domain), "fixture's domain is unexpectedly registered");
             registry.validate_body(&handoff.body).expect_err("expected a violation").class
         }

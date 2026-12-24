@@ -37,8 +37,8 @@ pub enum FailureClass {
     /// (`done`/`abandoned`) or otherwise outside the closed state
     /// machine (handoff-state-machine spec).
     InvalidStateTransition,
-    /// A `Handoff.body.domain` is not registered in the active
-    /// `canon.yaml`'s `handoff_templates:` (handoff-state-machine spec).
+    /// No template is registered for a `Handoff.body.domain`
+    /// (handoff-state-machine spec).
     UnregisteredHandoffDomain,
     /// A registered domain's template rejected `Handoff.body.fields`
     /// (missing/invalid field).

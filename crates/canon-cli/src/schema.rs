@@ -110,6 +110,7 @@ pub const META: &[CommandMeta] = &[
     row("files get", Read, &[P, I, R]),
     row("files list", Read, &[P, I, R]),
     row("files put", Write, &[P, I, R]),
+    row("items list", Read, EVERYONE),
     row("context", Read, EVERYONE),
     row("context-packs create", Write, &[O, I]),
     row("context-packs get", Read, &[O, I]),
