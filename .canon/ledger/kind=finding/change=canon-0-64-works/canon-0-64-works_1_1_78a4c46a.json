@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-064",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T22:12:05.518201820Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-64-works",
+  "code_tree": "56a09b3803323e4954a2606fcddcab2f11e077bd",
+  "digest": "sha256:389b697a20586bf8edd2ddbe5c5cb031e1766000129cdbfac9e7f80cdde24bd9",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- ==**같은 항목, 절반 넘게 겹치는 목록, 같은 항목의 같은 산출물이면 답을 받는다.**== 위아래 항목과 조금 겹치는 목록은 보이기만 한다.",
+    "prefix": " 기록에서 「없다」는 찾은 곳과 쓴 말이 있어야 받는다.\n",
+    "suffix": "\n- 답은 합친다, 그 결과를 쓴다, 남은 것만 한다, 나"
+  },
+  "file_ref": ".canon/changes/canon-0-64-works/brief.md:58",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAN1S0FCFN3G0FG3GVV1J3R1",
+  "reviewed_sha": "9c92a972b44ef82c33a63d19703e49c74d7eb6b3",
+  "reviewer": "plan-reviewer-064",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "목록의 선이 설계와 다르다: 설계(What the server compares)는 「짧은 쪽 목록의 절반 이상」이면 답을 받는데, 브리프는 「절반 넘게」라고 쓰고 어느 목록의 절반인지 적지 않는다. 「짧은 쪽 목록의 절반 이상」으로 고친다",
+  "worktree_dirty": false
+}
