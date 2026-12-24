@@ -266,6 +266,39 @@ test("server.web.03 an approval that is recorded stays approved when the page ca
   await page.close();
 }, 30_000);
 
+test(
+  "server.web.03 the approval box does not move in any frame while the approval is shown, on a phone and a wide window",
+  async () => {
+    api.approve = () => {
+      const change = waitingChange();
+      change.status = "approved";
+      change.approval = {
+        state: "present",
+        approver: "Ana",
+        at: "2026-12-24T03:00:00Z",
+        current: true,
+      };
+      api.change = change;
+      return Response.json({ ok: true, data: {} });
+    };
+    for (const width of [375, 1280]) {
+      api.change = waitingChange();
+      const page = await open(width);
+      await still(page);
+      await watchFromHere(page, { box: "#approval", header: "[data-change] > header" });
+      await page.locator("[data-approval] button").click();
+      await says(page, "Approved by Ana");
+      const frames = await framesUntilStill(page);
+      const places = (name: string) =>
+        new Set(frames.flatMap((frame) => frame[name]!.map((one) => `${one.top}+${one.height}`)));
+      expect([width, ...places("header")]).toHaveLength(2);
+      expect([width, ...places("box")]).toHaveLength(2);
+      await page.close();
+    }
+  },
+  { timeout: 60_000, retry: 2 },
+);
+
 test("server.web.03 a click that gets no answer does not say that nothing was approved", async () => {
   api.approve = () => new Response("bad gateway", { status: 502 });
   const page = await open();
