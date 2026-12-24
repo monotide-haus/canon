@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.63.1 (2026-12-24)
+## 0.63.1 (2026-12-25)
 
 ### Changed
 
