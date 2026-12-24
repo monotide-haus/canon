@@ -411,10 +411,10 @@ fn server_code_03_a_missing_commit_is_unverifiable_and_a_squashed_one_is_judged(
     }
 }
 
-/// Evidence recorded on a commit that never reached the server: a clone says it cannot check it and stays green, a
-/// server has no reason to believe it.
+/// Evidence on a commit the server does not have keeps its verdict, as in a clone that lacks it, and the gate says that
+/// it could not be checked: a repository that squashes and deletes branches stays green when it moves to a server.
 #[test]
-fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_stale() {
+fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_warned_about_and_not_stale() {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     // The same evidence, on code only its author has.
@@ -436,8 +436,17 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_stale() {
     );
 
     let judged = gate(&world.server, Some(&world.first), &["--pull-request", "57"]);
-    assert_eq!(judged.verdict(), (Some(1), "fail"), "{judged:?}");
-    assert_eq!(judged.violations(), ["stale-evidence core.engine.01"]);
+    assert_eq!(judged.verdict(), (Some(0), "pass"), "{judged:?}");
+    let warned = judged.data["advisories"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|advisory| advisory["kind"] == "staleness_unresolvable");
+    assert_eq!(
+        warned.map(|advisory| advisory["items"].to_string()),
+        Some(r#"["base_missing: 1 cell(s)","first subjects: core.engine.01"]"#.to_string()),
+        "{judged:?}"
+    );
 }
 
 /// The settings a server keeps in the folder are no code: saving them makes no evidence stale, and a record made there

@@ -45,10 +45,10 @@ Feature: server code
   @case:failure
   @flow:canon-0-63-server.F4
   @server.code.04
-  Scenario: Evidence on a commit the server does not have is stale
-    Given evidence whose commit was never pushed
+  Scenario: Evidence on a commit the server does not have is warned about and not stale
+    Given evidence whose commit the server does not have
     When the pull request is judged
-    Then the verdict is fail with stale-evidence for that scenario
+    Then the verdict is pass, and the gate warns that the evidence of that scenario could not be checked, base_missing
 
   # canon: {"schema":1,"at":"2026-12-23T16:37:57Z","actor":{"agent_id":"SrvCode","role":"implementer"}}
   @subject:remote-mode
