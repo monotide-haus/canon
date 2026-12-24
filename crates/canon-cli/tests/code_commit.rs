@@ -424,6 +424,7 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_warned_about_
     );
     write(&world.local, "core/lib.rs", "pub fn mine() {}\n");
     git(&world.local, &["commit", "-qam", "not pushed"]);
+    let unpushed = git(&world.local, &["rev-parse", "HEAD"]);
     std::fs::remove_dir_all(world.local.join(".canon/ledger")).unwrap();
     copy_dir(
         &world.server.join(".canon/ledger"),
@@ -441,11 +442,20 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_warned_about_
         .as_array()
         .into_iter()
         .flatten()
-        .find(|advisory| advisory["kind"] == "staleness_unresolvable");
-    assert_eq!(
-        warned.map(|advisory| advisory["items"].to_string()),
-        Some(r#"["base_missing: 1 cell(s)","first subjects: core.engine.01"]"#.to_string()),
-        "{judged:?}"
+        .find(|advisory| advisory["kind"] == "staleness_unresolvable")
+        .unwrap_or_else(|| panic!("no warning: {judged:?}"));
+    // the sentence names the record and the commit, so that the reader can look for that commit
+    let message = warned["message"].as_str().unwrap();
+    assert!(
+        message.contains("base_missing 1): `core.engine.01` (record ")
+            && message.contains(&format!(", commit {})", &unpushed[..8])),
+        "{message}"
+    );
+    assert!(
+        warned["items"][1].as_str().is_some_and(|item| item
+            .starts_with("base_missing: core.engine.01 record ")
+            && item.ends_with(&unpushed)),
+        "{warned}"
     );
 }
 

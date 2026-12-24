@@ -60,8 +60,8 @@
 //! neither yes nor no), the cell adds nothing, as before. The same goes for the later queries: the changed paths
 //! (`git diff --name-only -z <base>..HEAD`) and the commits behind that git does not answer in time, or answers with a name that is
 //! not UTF-8, make the cell `git_unavailable` (counted once, by `gate check` and `status` alike); a base that is there but not an ancestor of HEAD (`base_not_ancestor`) is computed as
-//! `<base>..HEAD`, as before. [`Unresolvable`] counts the cells of each reason so `canon gate check` and
-//! `canon status` can say so: the verdicts, and the exit status, do not change.
+//! `<base>..HEAD`, as before. [`Unresolvable`] counts the cells of each reason and names each with its record and the
+//! commit, so `canon gate check` and `canon status` can say so: the verdicts, and the exit status, do not change.
 //!
 //! # The commit a server judges (0.63)
 //! With `CANON_CODE_COMMIT` ([`canon_store::code_commit`]) every `HEAD` above is that commit. A base commit that is not
@@ -116,6 +116,19 @@ struct GreenCell {
     code_tree: Option<String>,
     surface_ref: Vec<String>,
     raw: serde_json::Value,
+    /// The record's digest, the one its file name ends in.
+    record: String,
+}
+
+impl GreenCell {
+    fn unread(&self, commit: &Sha, why: Unresolved) -> UnreadCell {
+        UnreadCell {
+            why,
+            subject: self.subject.clone(),
+            record: self.record.clone(),
+            commit: commit.clone(),
+        }
+    }
 }
 
 /// One `ctx.evidence` record folded to its (subject, role) cell — the
@@ -251,6 +264,7 @@ fn fold_latest_green_cells(ctx: &GateContext) -> Vec<GreenCell> {
         code_tree: c.record.code_tree.clone(),
         surface_ref: c.record.surface_ref.clone(),
         raw: serde_json::to_value(c.record).unwrap_or(serde_json::Value::Null),
+        record: c.digest,
     })
     .collect()
 }
@@ -280,8 +294,31 @@ impl Unresolved {
 /// The reason of the violation of evidence git gave the server no answer for (module doc).
 pub const GIT_UNAVAILABLE: &str = Unresolved::GitUnavailable.as_str();
 
-/// How many subjects a report names before it counts the rest.
+/// How many cells a text names before it counts the rest.
 const SHOWN: usize = 3;
+
+/// One cell whose base commit git could not read: which record of what names which commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnreadCell {
+    pub why: Unresolved,
+    pub subject: String,
+    /// The record's digest, the one its file name ends in.
+    pub record: String,
+    /// The commit the record names.
+    pub commit: Sha,
+}
+
+impl UnreadCell {
+    fn named(&self) -> String {
+        let commit = self.commit.as_str();
+        format!(
+            "`{}` (record {}, commit {})",
+            self.subject,
+            self.record,
+            commit.get(..8).unwrap_or(commit)
+        )
+    }
+}
 
 /// The cells of passing evidence whose base commit git could not read, counted by reason (module doc).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -289,14 +326,10 @@ pub struct Unresolvable {
     pub base_missing: usize,
     pub base_not_ancestor: usize,
     pub git_unavailable: usize,
-    /// How many subjects the cells are of.
-    pub subjects: usize,
-    /// The first three of them, in subject order.
-    pub first: Vec<String>,
     /// The repository is a shallow clone.
     pub shallow: bool,
-    /// The subject and the reason of each cell counted.
-    pub cells: Vec<(String, Unresolved)>,
+    /// Each cell counted: by reason in the order of [`Unresolved`], then by subject.
+    pub cells: Vec<UnreadCell>,
 }
 
 impl Unresolvable {
@@ -306,41 +339,33 @@ impl Unresolvable {
             base_missing: 0,
             base_not_ancestor: 0,
             git_unavailable: 0,
-            subjects: 0,
-            first: Vec::new(),
             shallow: false,
             cells: Vec::new(),
         }
     }
 
-    fn counted(cells: Vec<(String, Unresolved)>, shallow: bool) -> Self {
+    fn counted(mut cells: Vec<UnreadCell>, shallow: bool) -> Self {
+        cells.sort_by(|a, b| {
+            (a.why as u8, &a.subject, &a.record).cmp(&(b.why as u8, &b.subject, &b.record))
+        });
         let mut counted = Self {
             shallow,
             ..Self::none()
         };
-        for (_, why) in &cells {
-            match why {
+        for cell in &cells {
+            match cell.why {
                 Unresolved::BaseMissing => counted.base_missing += 1,
                 Unresolved::BaseNotAncestor => counted.base_not_ancestor += 1,
                 Unresolved::GitUnavailable => counted.git_unavailable += 1,
             }
         }
-        let mut subjects: Vec<&str> = cells.iter().map(|(subject, _)| subject.as_str()).collect();
-        subjects.sort_unstable();
-        subjects.dedup();
-        counted.subjects = subjects.len();
-        counted.first = subjects
-            .iter()
-            .take(SHOWN)
-            .map(|subject| (*subject).to_string())
-            .collect();
         counted.cells = cells;
         counted
     }
 
     /// The cells of the subjects `keep` takes, counted alone.
     pub fn of(&self, keep: impl Fn(&str) -> bool) -> Self {
-        let cells = self.cells.iter().filter(|(subject, _)| keep(subject));
+        let cells = self.cells.iter().filter(|cell| keep(&cell.subject));
         Self::counted(cells.cloned().collect(), self.shallow)
     }
 
@@ -366,40 +391,46 @@ impl Unresolvable {
         .collect()
     }
 
-    /// The lines under the advisory of `canon gate check`: the cells of each reason, then the first subjects.
+    /// The lines under the advisory of `canon gate check`: the cells of each reason, then every cell.
     pub fn items(&self) -> Vec<String> {
         let mut lines: Vec<String> = self
             .reasons()
             .iter()
             .map(|(reason, count)| format!("{}: {count} cell(s)", reason.as_str()))
             .collect();
-        let more = if self.first.len() < self.subjects {
-            ", ..."
-        } else {
-            ""
-        };
-        lines.push(format!("first subjects: {}{more}", self.first.join(", ")));
+        lines.extend(self.cells.iter().map(|cell| {
+            format!(
+                "{}: {} record {} commit {}",
+                cell.why.as_str(),
+                cell.subject,
+                cell.record,
+                cell.commit
+            )
+        }));
         lines
     }
 
-    /// The sentence `canon gate check` (its advisory) and `canon status` (its warning) both say.
-    pub fn message(&self) -> String {
+    /// The sentence `canon gate check` (its advisory) and `canon status` (its warning) both say. It names each cell's
+    /// subject, record and commit, so that a commit that never existed can be told from one deleted with its branch: the
+    /// first three and how many more, or with `every` all of them.
+    pub fn message(&self, every: bool) -> String {
         let reasons = self
             .reasons()
             .iter()
             .map(|(reason, count)| format!("{} {count}", reason.as_str()))
             .collect::<Vec<_>>()
             .join(", ");
+        let shown = if every { self.cells.len() } else { SHOWN };
         let named = self
-            .first
+            .cells
             .iter()
-            .map(|subject| format!("`{subject}`"))
+            .take(shown)
+            .map(UnreadCell::named)
             .collect::<Vec<_>>()
             .join(", ");
-        let more = if self.first.len() < self.subjects {
-            ", ..."
-        } else {
-            ""
+        let more = match self.cells.len().saturating_sub(shown) {
+            0 => String::new(),
+            more => format!(", and {more} more"),
         };
         let hint = if self.shallow {
             " This is a shallow clone: run `git fetch --unshallow` to read the base commits."
@@ -415,7 +446,7 @@ impl Unresolvable {
             }
         };
         format!(
-            "{} (subject, role) cell(s) of passing evidence could not be checked against their base commit ({reasons}); first: {named}{more}.{hint} {verdicts}",
+            "{} (subject, role) cell(s) of passing evidence could not be checked against their base commit ({reasons}): {named}{more}.{hint} {verdicts}",
             self.total()
         )
     }
@@ -725,7 +756,7 @@ fn evaluate(
     let repo = &ctx.ctx.repo;
     let now = ctx.now;
     let mut violations = Vec::new();
-    let mut unread: Vec<(String, Unresolved)> = Vec::new();
+    let mut unread: Vec<UnreadCell> = Vec::new();
 
     for cell in cells {
         // No `evidence_sha` at all: neither tier has a starting
@@ -745,16 +776,16 @@ fn evaluate(
         match base {
             // Nothing to compare: as it always was, the cell adds nothing.
             Base::Missing => {
-                unread.push((cell.subject.clone(), Unresolved::BaseMissing));
+                unread.push(cell.unread(sha, Unresolved::BaseMissing));
                 continue;
             }
             Base::Unavailable => {
-                unread.push((cell.subject.clone(), Unresolved::GitUnavailable));
+                unread.push(cell.unread(sha, Unresolved::GitUnavailable));
                 violations.extend(unread_violation(&cell.subject, sha));
                 continue;
             }
             // Computed as `<base>..HEAD`, as it always was.
-            Base::NotAncestor => unread.push((cell.subject.clone(), Unresolved::BaseNotAncestor)),
+            Base::NotAncestor => unread.push(cell.unread(sha, Unresolved::BaseNotAncestor)),
             Base::Ancestor => {}
         }
         // A cell is counted once: a base that is not an ancestor and a range git cannot answer is one `git_unavailable` cell.
@@ -806,8 +837,8 @@ fn evaluate(
         if unanswered {
             violations.extend(unread_violation(&cell.subject, sha));
             match not_ancestor_at {
-                Some(at) => unread[at].1 = Unresolved::GitUnavailable,
-                None => unread.push((cell.subject.clone(), Unresolved::GitUnavailable)),
+                Some(at) => unread[at].why = Unresolved::GitUnavailable,
+                None => unread.push(cell.unread(sha, Unresolved::GitUnavailable)),
             }
         }
 
@@ -1678,8 +1709,43 @@ mod tests {
             ),
             (2, 0, 0)
         );
-        assert_eq!(unresolvable.first, ["s1#1.1", "s1#1.2"]);
+        let subjects: Vec<&str> = unresolvable
+            .cells
+            .iter()
+            .map(|cell| cell.subject.as_str())
+            .collect();
+        assert_eq!(subjects, ["s1#1.1", "s1#1.2"]);
         assert!(!unresolvable.shallow);
+    }
+
+    /// A text names three cells and how many more, those of a missing commit first; `--json` names every one.
+    #[test]
+    fn a_warning_names_the_record_and_the_commit_of_three_cells_or_of_every_cell() {
+        let cell = |why, n: u8| UnreadCell {
+            why,
+            subject: format!("s1#1.{n}"),
+            record: format!("record{n}"),
+            commit: Sha::parse(n.to_string().repeat(40)).unwrap(),
+        };
+        let unresolvable = Unresolvable::counted(
+            vec![
+                cell(Unresolved::BaseNotAncestor, 1),
+                cell(Unresolved::BaseMissing, 4),
+                cell(Unresolved::BaseMissing, 2),
+                cell(Unresolved::BaseMissing, 3),
+            ],
+            false,
+        );
+        let text = unresolvable.message(false);
+        assert!(
+            text.contains("): `s1#1.2` (record record2, commit 22222222), `s1#1.3` (record record3, commit 33333333), `s1#1.4` (record record4, commit 44444444), and 1 more."),
+            "{text}"
+        );
+        let every = unresolvable.message(true);
+        assert!(
+            every.contains("`s1#1.1` (record record1, commit 11111111)."),
+            "{every}"
+        );
     }
 
     #[test]

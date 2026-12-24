@@ -622,6 +622,8 @@ impl Plan {
         json: bool,
         report: &R,
     ) {
+        // a server remembers no plan: there the commit names the digest of its preview, whatever words it adds
+        let same_words = crate::served::or(" (a preview given the same words needs no digest)", "");
         let commit = self.printed_commit_step();
         let held = |name: &str| self.arguments.contains_key(name);
         // a commit that adds words is another request than this preview, so the call a person types then names the digest
@@ -640,7 +642,7 @@ impl Plan {
                 report,
                 &After::fixed(vec![NextStep {
                     command: crate::next::command_line(&commit),
-                    why: format!("a person reads the list and decides, then commits it with {words} and --approver (a preview given the same words needs no digest); a role the policy delegates to passes --delegated and --actor <its id> instead of --approver"),
+                    why: format!("a person reads the list and decides, then commits it with {words} and --approver{same_words}; a role the policy delegates to passes --delegated and --actor <its id> instead of --approver"),
                     actor: StepActor::Human,
                     role: None,
                 }]),

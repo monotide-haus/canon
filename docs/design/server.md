@@ -71,7 +71,7 @@ The gate takes a pull request and its head commit, not the temporary merge commi
 | `unverifiable` | a commit is not there or the code host does not answer; it fails |
 | `none` | no change is linked: nothing was judged, and nothing is blocked |
 
-Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
+Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), naming the record and the commit, so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
 
 ## Code facts
 
