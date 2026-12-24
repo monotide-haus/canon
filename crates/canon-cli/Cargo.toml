@@ -87,8 +87,6 @@ tikv-jemallocator = "0.6"
 flate2 = { workspace = true }
 
 [dev-dependencies]
-# The `jsonschema` that `atip` links: `atip::schema::compile` answers with its validator.
-atip-jsonschema = { package = "jsonschema", version = "0.67.0", default-features = false }
 # the old-name scan (tests/old_names.rs)
 regex = "1.13"
 # signing keys of the tests

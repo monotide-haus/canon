@@ -580,7 +580,6 @@ dependencies = [
  "clap_mangen",
  "flate2",
  "jsonschema 0.47.0",
- "jsonschema 0.67.0",
  "libc",
  "quick-xml",
  "regex",

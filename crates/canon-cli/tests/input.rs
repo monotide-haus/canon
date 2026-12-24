@@ -335,7 +335,7 @@ fn report_of(output: &Value) -> String {
 }
 
 /// A validator of the schema `name` of the `--schemas` answer `doc`: its `$ref`s resolve inside the answer, and the contract's schemas by `$id`.
-fn schema_validator(doc: &Value, name: &str) -> atip_jsonschema::Validator {
+fn schema_validator(doc: &Value, name: &str) -> jsonschema::Validator {
     atip::schema::compile(
         &serde_json::json!({ "$ref": format!("#/schemas/{name}"), "schemas": doc["schemas"] }),
     )
