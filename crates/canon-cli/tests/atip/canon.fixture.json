@@ -84,7 +84,7 @@
       "sh",
       "-eu",
       "-c",
-      "mkdir -p retire-seed/workflows/retired && cd retire-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && for v in 1.0.0 2.0.0; do printf '%s\\n' 'schema: workflow/1' 'id: retired' \"version: $v\" 'title: Retired' 'steps:' '  - {id: check, title: Check, requires: [], next: []}' > workflows/retired/$v.yaml; done"
+      "mkdir -p retire-seed/workflows/retired && cd retire-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && for v in 1.0.0 2.0.0; do printf '%s\\n' 'schema: workflow/1' 'id: retired' \"version: $v\" 'title: Retired' 'steps:' '  - {id: check, title: Check, requires: [], evidence: {required: false, kind: command}, next: []}' > workflows/retired/$v.yaml; done && git add . && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
     ]
   ],
   "env": {},

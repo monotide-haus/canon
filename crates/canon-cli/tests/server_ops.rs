@@ -269,7 +269,21 @@ fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
             Some(_) => string(&ok(r, &["texts", "get", id])["data"]["sha256"]),
             None => "none".to_string(),
         };
-        refused(r, &save(id, broken, &expected, "writer-a"), "TEXT_INVALID");
+        // Joined to its option: the front matter of a brief starts with `-`.
+        let content = format!("--content={broken}");
+        let args = [
+            "texts",
+            "put",
+            id,
+            &content,
+            "--expected",
+            &expected,
+            "--actor",
+            "writer-a",
+            "--session",
+            "writer-a",
+        ];
+        refused(r, &args, "TEXT_INVALID");
         assert_eq!(std::fs::read(&file).ok(), before, "{path}");
     }
 

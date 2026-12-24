@@ -277,8 +277,8 @@ fn how_to_edit(path: &str) -> String {
         .extension()
         .and_then(|_| crate::texts::id_of(path).ok());
     match id {
-        Some(id) => format!("the text `{id}` (read it with `canon texts get {id}`, save it with `canon texts put {id} --content <text> --expected <sha256>`)"),
-        None => "the text (`canon texts list` names its id; read it with `canon texts get <id>`, save it with `canon texts put <id> --content <text> --expected <sha256>`)".to_string(),
+        Some(id) => format!("the text `{id}` (read it with `canon texts get {id}`, save it with `canon texts put {id} --content=<text> --expected <sha256>`)"),
+        None => "the text (`canon texts list` names its id; read it with `canon texts get <id>`, save it with `canon texts put <id> --content=<text> --expected <sha256>`)".to_string(),
     }
 }
 
