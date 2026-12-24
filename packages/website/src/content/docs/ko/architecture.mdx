@@ -41,8 +41,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   참고하세요.
 - **canon-store** — 레코드 종류마다 git으로 추적되는 ledger 또는 sqlite 진행 상태
   데이터베이스로 보내는 `Store` 하나입니다.
-- **canon-ingest** — 아티팩트 증거(ledger, divergences,
-  handoffs)와 플랜 dialect를 canon-model 레코드로 정규화하는 어댑터
+- **canon-ingest** — 아티팩트 증거(ledger, divergences)와 플랜 dialect를 canon-model 레코드로 정규화하는 어댑터
   레지스트리입니다.
 - **canon-gate** — 트러스트 스파인입니다: covered/green 증거 게이팅,
   `FAILURE_CLASSES`, 트러스트 래더, 정책 해석, 서명된 effect-aware
@@ -52,7 +51,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   검증합니다.
 - **canon-vocab** — 타입이 있는 저작 어휘입니다. `plugin.yaml`/directives/
   enums 매니페스트, capability-snapshot 해석, canon-model에 대한 타입
-  task-atom / handoff-body 컴파일을 담당합니다.
+  task-atom 컴파일을 담당합니다.
 - **canon-plugin** — ledger-overlay 플러그인 매니페스트 표면입니다.
   `plugin.yaml` 스키마/로더, capability-snapshot 해석, overlay 구조 형태
   검사기를 담당합니다 — canon-model의 고정된 레코드 종류 집합을 넓히지
@@ -102,7 +101,7 @@ Git history는 이 lifecycle의 대상이 아닙니다.
 ## 플라이휠
 
 ```
-team runs agents → ingest (plans, reviews, handoffs, CI/PR)
+team runs agents → ingest (plans, reviews, divergences)
                  → trajectories + verdicts (per role)
                  → distill (성공 → quarantine 전략, review-finding → guardrail)
                  → occurrence/paired-CRN 자격

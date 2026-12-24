@@ -8,16 +8,6 @@ enums:
   task-status:
     - open
     - done
-  # Documents the vocabulary-defined handoff domains (S10 design.md D5) for
-  # `canon context`-style consumers. Not currently referenced by a
-  # `Type::Domain` attr type -- a handoff's domain is selected via its
-  # DIRECTIVE TAG (`handoff-<domain>`), not an attr value the checker
-  # validates against this list.
-  handoff-domain:
-    - dev
-    - design
-    - content
-    - test
   # The s36 `Subject.domain` base vocabulary (s36 design D2). canon-model
   # validates a `domain` value's SHAPE only (a kebab-case slug); the
   # CLOSED base membership lives HERE, in the vocab plugin, and a consumer

@@ -1,7 +1,7 @@
 # canon-artifact-ingest
 
 `canon ingest-records` turns a repo's canon-native ARTIFACTS — the
-outputs of review/divergence/task/handoff work — into the regime-keyed
+outputs of review and divergence work — into the regime-keyed
 verdict trajectories that strategy memory and the reward gate consume
 (see `canon-learn`). One pass runs the adapters, normalizes, derives
 verdicts, and writes idempotently.
@@ -37,7 +37,6 @@ family's join key:
   trust-level tag (`@reviewed`/`@ratified`) rides through as a
   passthrough `trust_level` field, not collapsed into one "success"
   bucket. (The other adapters carry no trust-level concept.)
-- **`handoff`** — handoff transitions, keyed by `handoff_id`.
 
 ## Verdict derivation
 
@@ -45,9 +44,8 @@ Verdict derivation is a pure function from a normalized event to an
 optional verdict `{role, polarity, becomes}`:
 
 - A matched mapping row → a verdict for that role.
-- No mapped row → NO verdict. A prose-only task flip, a deferred/dropped
-  task, or a handoff transition alone produces none — deliberate, not a
-  gap.
+- No mapped row → NO verdict. A ledger `run` record, for one, produces
+  none — deliberate, not a gap.
 
 ## Idempotence — a re-ingest is a no-op
 

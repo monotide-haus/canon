@@ -3,14 +3,14 @@
 //! and markdown readers the workflow shares.
 //!
 //! [`artifact_adapter::ArtifactAdapter`] is a DISTINCT, verdict-deriving
-//! adapter family (S4): reads a review/CI/handoff/task-state artifact
+//! adapter family (S4): reads a review/CI artifact
 //! -> normalized [`artifact_adapter::ArtifactEvent`]s keyed by the S1
 //! join spine, which [`verdict::derive_verdict`] folds into an optional
 //! `{role, polarity, becomes}` verdict. [`artifact_registry`] is its
 //! adapter registry — S4's FOUNDATION wave freezes
 //! this trait + the verdict-mapping table + `canon_model::ids::regime_key`;
-//! wave-2 appended the concrete adapters (ledger, divergence,
-//! handoff) without touching any of it.
+//! wave-2 appended the concrete adapters (ledger, divergence)
+//! without touching any of it.
 //!
 //! `artifact_adapters` holds the concrete implementations themselves,
 //! registered in [`artifact_registry`].

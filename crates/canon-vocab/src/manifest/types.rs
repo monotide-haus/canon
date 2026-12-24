@@ -6,7 +6,7 @@
 //!
 //! - [`Type::Domain`] (lifted from the donor's `Type::Domain(String)`): a named
 //!   reference into `enums.yaml`'s shared vocabulary (D1: "`enums.yaml`
-//!   declares shared enums (task `status`, ... handoff domain names)"),
+//!   declares shared enums (task `status`, ...)"),
 //!   resolved against [`crate::manifest::snapshot::CapabilitySnapshot::enums`]
 //!   at check time — distinct from an inline `Type::Enum`, whose members are
 //!   embedded in the attr declaration itself.
@@ -18,7 +18,7 @@
 //! `Type::EnumFromOption`/`Type::ProviderRef`/`Type::SlotId`/`Type::AssetKind`
 //! and their `shape:`/state-slot machinery — every one of those exists to
 //! express the donor's scene-state/provider-catalog/asset-id domain, which has no
-//! task-atom or handoff-template analog (D2 Non-Goals).
+//! task-atom analog (D2 Non-Goals).
 //!
 //! `Type::AppliesWhen` (D7): reserved, NOT a variant here. D7 records the
 //! pointer only — "a future attribute-type addition is `Type::AppliesWhen`
@@ -237,6 +237,15 @@ mod tests {
         let ty = Type::Enum(vec!["open".into(), "done".into()]);
         assert!(type_accepts(&ty, &Literal::Str("open".into())));
         assert!(!type_accepts(&ty, &Literal::Str("closed".into())));
+    }
+
+    #[test]
+    fn type_accepts_checks_every_item_of_a_list() {
+        let ty = Type::List(Box::new(Type::Str));
+        let text = Literal::Str("a".into());
+        assert!(type_accepts(&ty, &Literal::List(vec![text.clone(), text.clone()])));
+        assert!(!type_accepts(&ty, &Literal::List(vec![text.clone(), Literal::Num(1.0)])));
+        assert!(!type_accepts(&ty, &text));
     }
 
     #[test]

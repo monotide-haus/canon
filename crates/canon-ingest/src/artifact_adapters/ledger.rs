@@ -104,7 +104,7 @@ impl ArtifactAdapter for LedgerAdapter {
             ArtifactSourceHandle::Path(p) => p,
             // This adapter is exclusively path-based — an
             // already-fetched-records handle is simply not this
-            // adapter's shape (that is the handoff adapter's
+            // adapter's shape (that is the native adapters'
             // territory), never this adapter's malformed count.
             ArtifactSourceHandle::Records(_) => return ArtifactParseOutcome::empty(),
         };

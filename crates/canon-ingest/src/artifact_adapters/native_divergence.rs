@@ -18,8 +18,7 @@
 //! simultaneously without a collision, mirroring how `review` (this
 //! wave) and any future ledger-sourced review adapter would coexist.
 //!
-//! **Handle-based, exactly like [`crate::artifact_adapters::handoff`]**
-//! (that module's own doc comment, mirrored here):
+//! **Handle-based** (see [`crate::artifact_adapter::ArtifactAdapter`]):
 //! [`resolve_source`](NativeDivergenceFlywheelAdapter::resolve_source)
 //! always returns `None` — there is no `ArtifactSourceConfig` PATH
 //! field this adapter resolves a source from (its gate is the boolean
@@ -29,16 +28,12 @@
 //! `crate::artifact_registry::resolve_and_parse`'s generic
 //! config-driven scan path never calls
 //! [`parse`](NativeDivergenceFlywheelAdapter::parse) for this adapter
-//! either (`crate::artifact_registry::ArtifactSourceKind::Records`,
-//! same as `handoff`). `canon-cli::artifact_ingest::run` resolves
+//! either (`crate::artifact_registry::ArtifactSourceKind::Records`).
+//! `canon-cli::artifact_ingest::run` resolves
 //! canon's own `Divergence` table through `canon_store::Tier::read`,
 //! converts each `RawRecord` it returns, and calls `parse` directly
-//! with `ArtifactSourceHandle::Records(..)` — `canon-ingest` gains no
-//! *production* `canon-store` dependency from this adapter either; this
-//! crate's `canon-store` dev-dependency (already present for
-//! `handoff.rs`'s own fixture) is reused, never duplicated, by this
-//! module's own `#[cfg(test)]` fixtures — `cargo build -p canon-ingest`
-//! never touches it.
+//! with `ArtifactSourceHandle::Records(..)` — `canon-ingest` has no
+//! `canon-store` dependency.
 //!
 //! **This adapter never folds the `run_seq`/`round` fold-ordering
 //! machinery** ([`crate::artifact_adapter`]'s [`canon_model::fold`]
@@ -86,9 +81,8 @@ pub struct NativeDivergenceFlywheelAdapter;
 
 impl NativeDivergenceFlywheelAdapter {
     /// One `Divergence` record normalizes to exactly one
-    /// `ArtifactEvent` — this adapter does not replay a transition
-    /// history the way `handoff.rs`'s `events_for` does; each stored
-    /// `Divergence` row IS one review-round observation already.
+    /// `ArtifactEvent`: each stored `Divergence` row IS one
+    /// review-round observation already.
     fn event(record: &Divergence) -> ArtifactEvent {
         let status =
             serde_json::to_value(&record.status).expect("DivergenceStatus always serializes");
@@ -141,7 +135,7 @@ impl ArtifactAdapter for NativeDivergenceFlywheelAdapter {
     }
 
     /// Malformed/unparseable content is skipped AND counted, never a
-    /// crash (design §7, mirrors `handoff.rs`). A candidate that fails
+    /// crash (design §7). A candidate that fails
     /// to deserialize as a `Divergence`, or whose own `kind` field
     /// disagrees with `RecordKind::Divergence`, is one such skip —
     /// this adapter's source is always `ArtifactSourceHandle::Records`

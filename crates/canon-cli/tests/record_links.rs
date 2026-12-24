@@ -1122,8 +1122,8 @@ fn authoring_init_102_init_check_fails_a_progress_store_it_cannot_open() {
     }
 }
 
-/// ingest.plans.14: ingest-plans imports a change whose tasks it writes to the progress database, ingest-records reads the handoffs
-/// kept there, runs create writes a run there: each output names the progress store.
+/// ingest.plans.14: ingest-plans imports a change whose tasks it writes to the progress database and runs create writes a run there:
+/// each output names the progress store. ingest-records, which writes none, does not.
 #[test]
 fn ingest_plans_14_the_other_progress_writers_print_the_progress_store_location_too() {
     fn change(repo: &Path, id: &str) {
@@ -1163,7 +1163,7 @@ fn ingest_plans_14_the_other_progress_writers_print_the_progress_store_location_
 
     let records = canon(&["ingest-records"], repo);
     assert!(
-        records.status.success() && text(&records).contains(LINE),
+        records.status.success() && !text(&records).contains("progress"),
         "{}",
         text(&records)
     );

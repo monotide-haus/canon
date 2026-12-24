@@ -2,7 +2,7 @@
 //! s10-typed-authoring-vocabulary change): canon's typed authoring vocabulary —
 //! the donor vocabulary system's plugin/manifest/resolution/checker
 //! architecture retargeted at
-//! canon's task-atom + handoff-template domain (design doc §5 S10, design.md
+//! canon's task-atom domain (design doc §5 S10, design.md
 //! D1-D6).
 //!
 //! # Lift mechanism (design.md open-Q1, RESOLVED)
@@ -18,7 +18,7 @@
 //! INSPIRE-only: [`checker`] and [`resolve_snapshot`] port their ARCHITECTURE
 //! against canon's own types, taking NO crate dependency on the donor
 //! checker/CLI. The donor's syntax/CEL/tree-sitter/LSP layers are skipped
-//! entirely — no task-atom/handoff-template analog exists for a scene-script
+//! entirely — no task-atom analog exists for a scene-script
 //! DSL parser or an embedded CEL expression layer (D2 Non-Goals).
 //!
 //! # The one resolution entry point (D3)
@@ -44,12 +44,10 @@
 //!   entry point (D3).
 //! - [`checker`]: `check_directive`-lineage validation + [`checker::
 //!   Diagnostic`] (D2/D6).
-//! - [`atom`]: the `{id, tag, attrs}` YAML atom/handoff-body record + file
+//! - [`atom`]: the `{id, tag, attrs}` YAML atom record + file
 //!   parser (D2 — NOT the donor vocabulary system's scene-DSL grammar).
 //! - [`compile`]: typed task atom -> S1 [`canon_model::Task`] compile +
 //!   decompile + round-trip (D2/D4).
-//! - [`handoff_compile`]: vocabulary-defined handoff body -> S1
-//!   [`canon_model::HandoffBody`] compile + render (D5).
 //! - [`selftest`]: [`selftest::selftest`], the fail-soft `Result<usize,
 //!   Vec<String>>` fixture-suite entry point a `canon selftest` aggregator
 //!   (S10 wave contract, not built by this crate) registers this crate's
@@ -67,7 +65,6 @@
 pub mod atom;
 pub mod checker;
 pub mod compile;
-pub mod handoff_compile;
 pub mod manifest;
 pub mod policy_bridge;
 pub mod resolve_snapshot;
@@ -77,7 +74,6 @@ pub mod span;
 pub use atom::{AtomRecord, ParseError};
 pub use checker::Diagnostic;
 pub use compile::{compile_task, decompile_task, DecompileError};
-pub use handoff_compile::{compile_handoff_body, render_handoff_body};
 pub use manifest::snapshot::CapabilitySnapshot;
 pub use resolve_snapshot::resolve_snapshot;
 pub use selftest::selftest;

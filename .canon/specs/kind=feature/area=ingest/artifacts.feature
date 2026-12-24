@@ -6,22 +6,21 @@ Feature: ingest artifacts
   @ingest.artifacts.01
   Scenario: Every artifact adapter declares which shape of input it reads
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
-    Given the registered artifact adapters for reviews, divergences, tasks and handoffs
+    Given the registered artifact adapters for reviews and divergences
     When each entry is inspected
-    Then the handoff adapter is tagged as reading canon's own records
+    Then the review and native divergence adapters are each tagged as reading canon's own records
     And the divergence and ledger adapters are each tagged as reading a raw path
     And the tag is a property of the adapter, not something a caller chooses per run
 
   @subject:ingest-pipelines
   @case:happy
   @ingest.artifacts.02
-  Scenario: One pass drives both input shapes and lands one regime-keyed trajectory
+  Scenario: One pass reads the review ledger and lands one regime-keyed trajectory
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
-    Given a repository holding a committed handoff and a review ledger carrying one open finding
+    Given a repository holding a review ledger carrying one open finding
     When canon ingest-records is run
-    Then the records-source handoff adapter reports read, not unavailable, and parses one event per state transition it implies
-    And the path-source ledger adapter reports read and parses the finding
-    And exactly one verdict is derived, because a handoff transition carries no verdict by design
+    Then the path-source ledger adapter reports read and parses the finding
+    And exactly one verdict is derived
     And one trajectory is persisted under a regime key naming the role, the repository and the area
     And that trajectory is readable back as a dev-role failure-polarity verdict
 
@@ -88,9 +87,9 @@ Feature: ingest artifacts
   @subject:ingest-pipelines
   @case:failure
   @ingest.artifacts.09
-  Scenario: A source with nowhere to write degrades to unavailable and the rest of the pass still runs
+  Scenario: A source that cannot be read degrades to unavailable and the rest of the pass still runs
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
-    Given a repository whose `.canon/progress.db` cannot be opened, the store of the handoff kind, while its other artifact sources are ledger kinds
+    Given a repository that reads its native records, whose folder of reviews in the ledger cannot be read while its divergences can
     When canon ingest-records is run
     Then that source is reported unavailable rather than silently read as empty
     And the remaining sources are still driven to completion in the same pass
