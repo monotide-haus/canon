@@ -892,8 +892,15 @@ fn evidence_add_141_an_audit_stores_its_report_without_the_machine_name() {
             "junit:reports/audit.xml",
         ],
     );
+    ok(repo, &["gate", "promote"]);
     assert_eq!(std::fs::read(blob(repo, stored)).unwrap(), stored);
     assert!(!blob(repo, report.as_bytes()).exists());
+    let bound: Vec<_> = committed_records(repo)
+        .iter()
+        .filter(|record| record["attachments"][0]["path"] == "reports/audit.xml")
+        .map(|record| record["attachments"][0]["sha256"].clone())
+        .collect();
+    assert_eq!(bound, [sha(stored)], "the audit's record is of the copy");
 }
 
 /// evidence.add.142 (#411): an `--artifact` is stored as it is, so the same report bound both ways keeps the name in

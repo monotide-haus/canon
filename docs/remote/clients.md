@@ -24,7 +24,7 @@ canon-server tokens revoke --config /etc/canon/canon-server.yaml --name build-ho
 
 - `--repositories` is required: a comma-separated list of `acme/widget`, `acme/*` for a whole owner, or `*` alone for every repository.
 - `--read-only` makes a token that cannot write.
-- `create` prints the token once. The server keeps only its hash, so a lost token is revoked and made again.
+- `create` prints the token once, as `data.token` of its JSON answer: `| jq -r .data.token > token` keeps it alone in a file. The server keeps only its hash, so a lost token is revoked and made again.
 - The running server sees a new or revoked token at the next request.
 
 On the host, keep the token and say who is working:

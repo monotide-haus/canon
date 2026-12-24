@@ -100,7 +100,7 @@ skills:
 
 Keep the `skills:` block the file had: `canon skills-install` reads it here. Then run `canon init` and `canon skills-install` in the checkout and commit what they change. In a repository with a pointer, `init` rewrites canon's block in `AGENTS.md` for work on a server.
 
-Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts put`. Every canon command run in the checkout now works on the server. Outside a checkout, name both as [Clients and tokens](clients.md) shows.
+Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts put`. Commands that read or write records, and the gate, now work on the server when run in the checkout. A command the server does not run, such as `canon export` or `canon report check`, answers `REMOTE_OPERATION_UNSUPPORTED`. Outside a checkout, name both as [Clients and tokens](clients.md) shows.
 
 Remove canon's own steps from the product's CI, except those that send test reports. A job that cannot reach the server cannot ask it for the gate; an agent does.
 

@@ -61,13 +61,14 @@ Send `/repos/` to the Service without a login page, and `/web/` through your sin
 ```sh
 kubectl -n canon exec deploy/canon-server -- \
   canon-server import --config /etc/canon/canon-server.yaml --repository acme/widget
-kubectl -n canon exec deploy/canon-server -- \
-  canon-server tokens create --config /etc/canon/canon-server.yaml --name build-host --repositories acme/widget
+(umask 077; kubectl -n canon exec deploy/canon-server -- \
+  canon-server tokens create --config /etc/canon/canon-server.yaml --name build-host --repositories acme/widget \
+  | jq -r .data.token > token)
 ```
 
 The import takes the default branch only: when `otherBranches` in its answer names branches whose records you need, [collect them into one commit](connect.md#collect-the-records-of-open-branches) and import that before anybody writes to the server.
 
-The second command prints a token, this once. On the machine that will use it:
+The second command makes a token, which the server shows only this once, and keeps it in the file `token`. On the machine that will use it:
 
 ```sh
 canon login --server https://canon.example.com --token-stdin < token

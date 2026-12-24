@@ -12,14 +12,14 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 
 - **You run the release candidate `0.63.0-rc.1`:** replace it with 0.63.0 now, a server first of all. A request body is limited in size and time.
 - **You install `@monotide/canon@next`:** it still gives `0.63.0-rc.1`. Install `@monotide/canon@latest` or `@monotide/canon@0.63.0`.
-- **You do not use remote mode:** nothing changes.
+- **You do not use remote mode:** your records and your work with them stay as they are. Two spellings are gone: see "Removed" below for `workflows show` and `-o`.
 - **You use the old remote mode:** move first, with [Move from the old remote mode](docs/remote/migrate.md). Land the records of open branches with canon 0.62, install the new server beside the old one, and import. The import refuses while a branch holds records that never landed. The old host's repositories are archived, not deleted.
 - A client before 0.63 and a server of 0.63, or the reverse, refuse each other with `REMOTE_SERVER_UNSUPPORTED`.
 
 ### Added
 
 - The canon server: the image `ghcr.io/monotide-haus/canon-server`, the chart `canon-remote`, and a setup for one machine to [try it](docs/remote/try.md). It keeps the records of each repository, commits every write before it answers, and backs up every hour.
-- Any command works on a server with `--server` and `--repository`, with `CANON_SERVER` and `CANON_REPOSITORY`, or with a `remote:` pointer in `canon.yaml`. `canon login` and `canon logout` keep the token.
+- The commands that read and write records, and the gate, work on a server with `--server` and `--repository`, with `CANON_SERVER` and `CANON_REPOSITORY`, or with a `remote:` pointer in `canon.yaml`. `canon login` and `canon logout` keep the token. Commands of one machine are not run on a server, and answer `REMOTE_OPERATION_UNSUPPORTED`: `dashboard`, `export`, `migrate`, `ingest-plans`, `ingest-records`, `gate install-hooks`, and the groups `context-packs`, `prompts`, `report` and `runs`.
 - `canon changes get` and `canon changes list` answer everything about a change at once: brief, approval, reviews, findings, evidence, files and links. A part that cannot be read says so and is never reported as missing.
 - `canon changes link` and `unlink` put a pull request, branch or commit on a change. `canon gate check --pull-request <n> --rev <commit>` judges the changes linked to it, at that commit.
 - On a server, a review of a brief, and a finding of one, may leave out the commit: the server takes the tip of the default branch. The answer says which commit it took, and the record says that the server filled it in (`commit_defaulted`). Whatever judges code still has to name its commit.
@@ -33,10 +33,11 @@ This is remote mode made new. The remote mode of 0.51 to 0.62, with a records re
 ### Removed
 
 - `canon remote …`, and `--branch` on the commands that record or read: records live on the server.
+- `--from-ci` of `canon gate check`: leave it out. It read the branch for the old remote mode, and is refused as an unknown option. `canon evidence add-all --from-ci` stays.
 - `canon workflows show`: it is `canon workflows get`, as every command that reads one item (`canon-0-63-cli-grammar`, #385).
 - `-o` of `canon export`: write `--output`. No option of canon has a one-letter form.
 
-Each stops with an error that names what to use now. `canon migrate` rewrites `workflows show` in the scripts it already rewrites, and lists the lines that type a removed option.
+Each of the others stops with an error that names what to use now. `canon migrate` rewrites `workflows show` in the scripts it already rewrites, and lists the lines that type a removed option.
 
 ### Removed spellings (0.63)
 
