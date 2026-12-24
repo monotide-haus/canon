@@ -476,7 +476,7 @@ fn tier_retired_20_unreadable_bodies_in_the_retired_directories_change_nothing_a
 
     // The same truncated body under a live kind is not ignored: the reading above is not a reader that reads nothing.
     repo.write(
-        ".canon/ledger/kind=evidence/truncated.json",
+        ".canon/ledger/kind=evidence/month=2026-10/20261010t000000000z_00000000.jsonl",
         "{\"kind\":\"evidence\",\"at\":",
     );
     let (doc, out) = repo.json(&["gate", "check"]);

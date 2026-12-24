@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
+use serde_json::{json, Value};
 
 /// What becomes of one push.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +28,25 @@ pub enum Push {
     Lost(bool),
 }
 
+/// How the host's file store takes a file.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Files {
+    #[default]
+    Taken,
+    /// The store's own rule says no.
+    Refused,
+    /// The store answers nothing.
+    Down,
+}
+
+/// Where the file `sha256` of a bare repository lies, as git LFS keeps it.
+pub fn file_at(bare: &Path, sha256: &str) -> PathBuf {
+    bare.join("lfs/objects")
+        .join(&sha256[..2])
+        .join(&sha256[2..4])
+        .join(sha256)
+}
+
 /// How the host behaves; as a good one until a test says more.
 #[derive(Debug, Default)]
 pub struct Manner {
@@ -38,6 +58,10 @@ pub struct Manner {
     pub shuts: AtomicBool,
     /// The pushes that arrived.
     pub pushes: AtomicUsize,
+    /// What the file store of git LFS does.
+    pub files: Mutex<Files>,
+    /// The files that do not come when they are fetched, although the store says it has them.
+    pub stuck: Mutex<Vec<String>>,
 }
 
 /// The server; it stops when this is dropped.
@@ -110,6 +134,11 @@ impl Host {
         {
             manner.down.store(true, Ordering::SeqCst);
             return broken(request, 503);
+        }
+        if let Some((repository, call)) = path.split_once("/info/lfs/") {
+            let (repository, call) = (repository.to_string(), call.to_string());
+            let bare = root.join(repository.trim_start_matches('/'));
+            return Host::file(&bare, &repository, &call, manner, request);
         }
         let mut push = None;
         if path.ends_with("/git-receive-pack") {
@@ -187,6 +216,84 @@ impl Host {
             response.add_header(header);
         }
         // git may have closed the connection
+        drop(request.respond(response));
+    }
+}
+
+impl Host {
+    /// One call of git LFS for the repository `bare`: its batch call, and a file sent or fetched as it says.
+    fn file(
+        bare: &Path,
+        repository: &str,
+        call: &str,
+        manner: &Manner,
+        mut request: tiny_http::Request,
+    ) {
+        let files = *manner.files.lock().unwrap();
+        let mut body = Vec::new();
+        request.as_reader().read_to_end(&mut body).unwrap();
+        let header = |name: &'static str| {
+            let mut held = request.headers().iter();
+            held.find(|header| header.field.equiv(name))
+                .map(|header| header.value.to_string())
+        };
+        let (status, said) = match call.strip_prefix("objects/") {
+            _ if files == Files::Down => (503, Vec::new()),
+            Some("batch") => {
+                let asked: Value = serde_json::from_slice(&body).unwrap();
+                let sends = asked["operation"] == "upload";
+                let base = format!("http://{}{repository}/info/lfs", header("Host").unwrap());
+                let signed = json!({"Authorization": header("Authorization")});
+                let mut objects = Vec::new();
+                for object in asked["objects"].as_array().unwrap() {
+                    let sha256 = object["oid"].as_str().unwrap();
+                    let held = file_at(bare, sha256).is_file();
+                    let step =
+                        json!({"href": format!("{base}/objects/{sha256}"), "header": signed});
+                    let mut answer = object.clone();
+                    match (sends, held) {
+                        (true, false) if files == Files::Refused => {
+                            answer["error"] = json!({"code": 422, "message": "over the quota"});
+                        }
+                        (true, false) => answer["actions"] = json!({"upload": step}),
+                        (true, true) => {}
+                        (false, true) => answer["actions"] = json!({"download": step}),
+                        (false, false) => {
+                            answer["error"] =
+                                json!({"code": 404, "message": "Object does not exist"});
+                        }
+                    }
+                    objects.push(answer);
+                }
+                let answer = json!({"transfer": "basic", "objects": objects});
+                (200, answer.to_string().into_bytes())
+            }
+            Some(sha256) if request.method() == &tiny_http::Method::Put => {
+                let place = file_at(bare, sha256);
+                std::fs::create_dir_all(place.parent().unwrap()).unwrap();
+                std::fs::write(place, body).unwrap();
+                (200, Vec::new())
+            }
+            Some(sha256)
+                if manner
+                    .stuck
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|held| held == sha256) =>
+            {
+                (500, Vec::new())
+            }
+            Some(sha256) => match std::fs::read(file_at(bare, sha256)) {
+                Ok(bytes) => (200, bytes),
+                Err(_) => (404, Vec::new()),
+            },
+            None => (404, Vec::new()),
+        };
+        let kind = tiny_http::Header::from_bytes("Content-Type", "application/vnd.git-lfs+json");
+        let response = tiny_http::Response::from_data(said)
+            .with_status_code(status)
+            .with_header(kind.unwrap());
         drop(request.respond(response));
     }
 }

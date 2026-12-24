@@ -34,7 +34,7 @@ Feature: gate git-env
   @case:happy
   @flow:canon-0-40-git-env-allowlist.F2
   @gate.git-env.04
-  Scenario: A home gitconfig that changes the shape of a diff or status does not change the state digest or id of a dirty context pack, and the digest is the one 0.39 made
+  Scenario: A home gitconfig that changes the shape of a diff or status does not change the state digest or id of a dirty context pack, and the digest is that of git's plain diff with full object names and its status
     Given a step
 
   # canon: {"schema":1,"at":"2026-11-09T10:12:42Z","actor":{"agent_id":"Impl40_git_env","role":"planner"}}

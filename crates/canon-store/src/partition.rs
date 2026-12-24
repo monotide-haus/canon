@@ -20,6 +20,7 @@
 use std::borrow::Borrow;
 
 use canon_model::envelope::RecordKind;
+use canon_model::envelope_check::validate_kind_matches_content;
 use canon_model::evidence::EvidenceViolation;
 use canon_model::layout::{self, Component, Name};
 use canon_model::{FailureClass, RawRecord};
@@ -44,18 +45,11 @@ fn malformed(subject: &str, detail: impl Into<String>) -> EvidenceViolation {
     EvidenceViolation::new(FailureClass::Malformed, subject, detail)
 }
 
-fn get_str<'a>(json: &'a Value, field: &str) -> Result<&'a str, EvidenceViolation> {
-    json.get(field)
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| malformed(field, format!("missing or non-string `{field}` field")))
-}
-
 /// Extract this record's [`PartitionKey`] from its own body — the ONLY
 /// input; never the directory it happened to be found in. `kind` is the
 /// caller's already-confirmed kind (the containing `kind=<kind>/` directory
 /// for a read, or `T::KIND` for a write) —
-/// [`validate_kind_matches_content`] is the separate check that the JSON
+/// [`canon_model::envelope_check::validate_kind_matches_content`] is the separate check that the JSON
 /// body's own `kind` field agrees with it.
 pub fn resolve_partition(
     kind: RecordKind,
@@ -67,28 +61,6 @@ pub fn resolve_partition(
         components,
         natural_key,
     })
-}
-
-/// The JSON body's own `kind` field must agree with the caller's
-/// already-known kind (a containing `kind=<kind>/` directory on read, or
-/// `T::KIND` on write) — a directory/content kind mismatch is itself a
-/// layout violation, distinct from (and checked before) path-shape
-/// agreement.
-pub fn validate_kind_matches_content(
-    expected: RecordKind,
-    json: &Value,
-) -> Result<(), EvidenceViolation> {
-    let found = get_str(json, "kind")?;
-    if found != expected.as_str() {
-        return Err(malformed(
-            "layout",
-            format!(
-                "directory `kind={}/` but record body's own `kind` is `{found}`",
-                expected.as_str()
-            ),
-        ));
-    }
-    Ok(())
 }
 
 /// First 8 lowercase-hex characters of SHA-256 over the canonical
@@ -168,32 +140,56 @@ pub fn hive_object_key(
     Ok(resolve_name(kind, json)?.relative_path(kind.as_str(), extension))
 }
 
-/// `GitTier`'s `.json`-specific alias of [`hive_object_key`] — kept as
-/// a separate name at git-tier call sites since "the path a git-tier
-/// record resolves to" is the concept those call sites reason about,
-/// not "some object key at some extension".
+/// The path a git tier keeps a file of this one record at: the name of [`hive_object_key`], for a review and a finding in
+/// their folder ([`layout::folder`]). For evidence it is the file a command that recorded this record alone would write; a
+/// record that already stands in a file is where the scan found it.
 pub fn expected_relative_path(
     kind: RecordKind,
     json: &Value,
 ) -> Result<std::path::PathBuf, EvidenceViolation> {
-    hive_object_key(kind, json, "json")
+    if kind == RecordKind::Evidence {
+        validate_kind_matches_content(kind, json)?;
+        layout::components(kind, json)?;
+        return Ok(crate::evidence_files::file_of(std::slice::from_ref(json))?.0);
+    }
+    let flat = hive_object_key(kind, json, "json")?;
+    Ok(
+        match (layout::folder(kind, json)?, flat.parent(), flat.file_name()) {
+            (Some(folder), Some(dir), Some(name)) => dir.join(folder).join(name),
+            _ => flat,
+        },
+    )
 }
 
 /// The 0.29 directory of evidence records (0.30 names the kind `evidence`).
 pub const LEGACY_KIND_DIR: &str = "kind=evidence_record";
 
-/// Whether `relative` (a path under a tier root) is shaped like a 0.29
-/// name: an `area=` level, a `__<digest12>` stem, or the `evidence_record`
-/// directory. Such a file is what `canon migrate` moves; a reader reports it
-/// as [`FailureClass::OldLayout`] and never uses it for a verdict.
+/// Whether `relative` (a path under a tier root) is a name an earlier canon gave: a `__<digest12>` stem or the
+/// `evidence_record` directory (0.29), or one file for each evidence record, or a review or a finding directly in its kind's
+/// directory (before 0.63.1). Such a file is what `canon migrate` moves; a reader reports it as [`FailureClass::OldLayout`]
+/// and never uses it for a verdict.
 pub fn is_old_layout_path(relative: &std::path::Path) -> bool {
+    is_029_path(relative)
+        || (relative.extension().is_some_and(|e| e == "json") && is_one_record_a_file(relative))
+}
+
+/// Whether `relative` is a record file named by canon 0.29 or older: its stem, or the `evidence_record` directory.
+pub fn is_029_path(relative: &std::path::Path) -> bool {
     let mut components = relative.components().filter_map(|c| c.as_os_str().to_str());
-    components.any(|c| c == LEGACY_KIND_DIR || c.starts_with("area="))
+    components.any(|c| c == LEGACY_KIND_DIR)
         || relative
             .file_name()
             .and_then(|n| n.to_str())
             .and_then(|n| n.strip_suffix(".json"))
             .is_some_and(is_old_stem)
+}
+
+/// Whether `relative`, a `.json` file, lies where canon 0.30 to 0.63.0 kept it and 0.63.1 does not.
+pub fn is_one_record_a_file(relative: &std::path::Path) -> bool {
+    let Some(parent) = relative.parent().and_then(|dir| dir.file_name()?.to_str()) else {
+        return false;
+    };
+    ["kind=evidence", "kind=review", "kind=finding"].contains(&parent)
 }
 
 /// `<key>__<12 lowercase hex>`: the 0.29 stem.
@@ -243,13 +239,36 @@ pub fn validate_layout(
     Ok(())
 }
 
-/// The violation of a file named by the 0.29 rule (F2): its hint is
+/// [`validate_layout`] for a tier that keeps one file for each record ([`crate::git_tier::GitTier::before_0631`]).
+pub(crate) fn validate_flat_layout(
+    kind: RecordKind,
+    actual_path: &std::path::Path,
+    json: &Value,
+) -> Result<(), EvidenceViolation> {
+    let expected = hive_object_key(kind, json, "json")?;
+    if expected == actual_path {
+        return Ok(());
+    }
+    if !is_one_record_a_file(actual_path) && is_old_layout_path(actual_path) {
+        return Err(old_layout(actual_path));
+    }
+    Err(malformed(
+        "layout",
+        format!(
+            "expected `{}`, found `{}`",
+            expected.display(),
+            actual_path.display()
+        ),
+    ))
+}
+
+/// The violation of a file an earlier canon named (F2): its hint is
 /// `canon migrate`, and the file is not used for any judgement.
 pub fn old_layout(actual_path: &std::path::Path) -> EvidenceViolation {
     EvidenceViolation::new(
         FailureClass::OldLayout,
         actual_path.display().to_string(),
-        "named by the 0.29 rule (an `area=` level, a 12-hex digest or `kind=evidence_record/`); canon 0.30 does not read it. Hint: run `canon migrate` (a bare run only previews)",
+        "named by the rule of an earlier canon (one file for each evidence record, a review or a finding directly in its kind's directory, a 12-hex digest or `kind=evidence_record/`); this canon does not read it. Hint: run `canon migrate` (a bare run only previews)",
     )
 }
 
@@ -262,12 +281,12 @@ pub fn old_layout(actual_path: &std::path::Path) -> EvidenceViolation {
 pub fn validate_body(kind: RecordKind, raw: &RawRecord) -> Result<(), EvidenceViolation> {
     // 0.58a F1: strict generation-dispatch envelope, JCS digest, authority, activity and
     // hybrid-field validation runs uniformly on every closed-kind read route.
-    crate::envelope_check::validate_record(kind, raw)?;
+    canon_model::envelope_check::validate_record(kind, raw)?;
     validate_body_after_envelope(kind, raw)
 }
 
 /// Deserialization-only half of [`validate_body`] for callers that already ran
-/// [`crate::envelope_check::validate_record`] (avoiding duplicate JCS hashing).
+/// [`canon_model::envelope_check::validate_record`] (avoiding duplicate JCS hashing).
 pub(crate) fn validate_body_after_envelope(
     kind: RecordKind,
     raw: &RawRecord,
@@ -466,7 +485,7 @@ mod tests {
             expected
                 .to_str()
                 .unwrap()
-                .starts_with("kind=review/root_scenario_promise-date.play.03_"),
+                .starts_with("kind=review/area=promise-date/root_scenario_promise-date.play.03_"),
             "{}",
             expected.display()
         );
@@ -481,8 +500,9 @@ mod tests {
                 .unwrap_err();
             assert!(!err.detail.is_empty(), "{guess}");
         }
-        let wrong =
-            std::path::Path::new("kind=review/root_scenario_world.play.03_0123456789ab.json");
+        let wrong = std::path::Path::new(
+            "kind=review/area=world/root_scenario_world.play.03_01234567.json",
+        );
         let err = validate_layout(RecordKind::Review, wrong, &review).unwrap_err();
         assert_eq!(err.class, FailureClass::Malformed);
         assert!(
@@ -493,7 +513,7 @@ mod tests {
     }
 
     #[test]
-    fn scenario_review_divergence_keys_start_with_the_project_and_have_no_area() {
+    fn scenario_review_divergence_keys_start_with_the_project() {
         let scenario = json!({"kind": "scenario", "project_id": "app-a", "scenario_id": "world.firstbuy-hotdeal.26"});
         assert_eq!(
             resolve_partition(RecordKind::Scenario, &scenario)
@@ -516,17 +536,45 @@ mod tests {
             "app-a_world.firstbuy-hotdeal.26_3_1"
         );
         let path = expected_relative_path(RecordKind::Review, &review).unwrap();
-        assert_eq!(
-            path.components().count(),
-            2,
-            "one directory level, no area=: {}",
-            path.display()
-        );
         assert!(path
             .to_str()
             .unwrap()
-            .starts_with("kind=review/app-a_scenario_world.firstbuy-hotdeal.26_"));
+            .starts_with("kind=review/area=world/app-a_scenario_world.firstbuy-hotdeal.26_"));
+        let of_a_change = json!({"kind": "review", "project_id": "app-a", "change_id": "add-login", "pin": "abc123", "reviewer": "r"});
+        let path = expected_relative_path(RecordKind::Review, &of_a_change).unwrap();
+        assert!(path
+            .to_str()
+            .unwrap()
+            .starts_with("kind=review/area=-/app-a_change_add-login_"));
+        let finding = json!({"kind": "finding", "change_id": "add-login", "round": 1, "seq": 2});
+        let path = expected_relative_path(RecordKind::Finding, &finding).unwrap();
+        assert!(path
+            .to_str()
+            .unwrap()
+            .starts_with("kind=finding/change=add-login/add-login_1_2_"));
     }
+
+    /// What 0.30 to 0.63.0 wrote is the old layout, and only where 0.63.1 keeps it elsewhere.
+    #[test]
+    fn one_file_a_record_directly_in_the_kind_directory_is_the_old_layout() {
+        let old = |path: &str| is_old_layout_path(std::path::Path::new(path));
+        for path in [
+            "kind=evidence/root_scenario_cart.add.01_0a1b2c3d.json",
+            "kind=review/root_scenario_cart.add.01_0a1b2c3d.json",
+            "kind=finding/add-login_1_2_0a1b2c3d.json",
+        ] {
+            assert!(old(path), "{path}");
+        }
+        for path in [
+            "kind=evidence/month=2026-03/20260301t120000000z_0a1b2c3d.jsonl",
+            "kind=review/area=cart/root_scenario_cart.add.01_0a1b2c3d.json",
+            "kind=finding/change=add-login/add-login_1_2_0a1b2c3d.json",
+            "kind=divergence/root_cart.add.01_1_1_0a1b2c3d.json",
+        ] {
+            assert!(!old(path), "{path}");
+        }
+    }
+
     /// [`sort_records`] gives the order of [`record_order`], for records that tie on `at`, on the components, and on both.
     #[test]
     fn sort_records_orders_ties_by_the_digest() {

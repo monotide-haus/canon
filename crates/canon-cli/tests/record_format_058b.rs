@@ -164,18 +164,36 @@ fn init_clean_repo() -> TempDir {
     dir
 }
 
+/// The record files of `kind` in the ledger, in either layout. Here an evidence file holds one record.
 fn ledger_files(repo: &Path, kind: &str) -> Vec<PathBuf> {
-    let dir = repo.join(".canon/ledger").join(format!("kind={kind}"));
-    let Ok(rd) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = rd
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("json"))
-        .collect();
+    fn below(dir: &Path, files: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                below(&path, files);
+            } else if path
+                .extension()
+                .is_some_and(|e| e == "json" || e == "jsonl")
+            {
+                files.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    below(
+        &repo.join(".canon/ledger").join(format!("kind={kind}")),
+        &mut files,
+    );
     files.sort();
     files
+}
+
+/// `record` as an evidence file of its own in the ledger.
+fn put_evidence(repo: &Path, record: Value) {
+    let (path, bytes) = canon_store::evidence_files::file_of(&[record]).unwrap();
+    let path = repo.join(".canon/ledger").join(path);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, bytes).unwrap();
 }
 
 fn read_json(path: &Path) -> Value {
@@ -379,10 +397,10 @@ fn seed_legacy_057_repo() -> TempDir {
 
 #[test]
 fn format_cutover_01_admission_gate_gates_unmigrated_repos_and_self_heals_clean_format_marker() {
-    // 1. Fresh `canon init` writes `.canon/format` containing `0.58`
+    // 1. Fresh `canon init` writes `.canon/format` containing the format it writes
     let clean = init_clean_repo();
     let fmt = std::fs::read_to_string(clean.path().join(".canon/format")).unwrap();
-    assert_eq!(fmt.trim(), "0.58");
+    assert_eq!(fmt.trim(), canon_model::paths::FORMAT_VERSION);
 
     // 2. Deleting `.canon/format` from a clean repo with no unmigrated items allows ordinary
     //    commands AND the next writing command recreates `.canon/format`.
@@ -406,12 +424,12 @@ fn format_cutover_01_admission_gate_gates_unmigrated_repos_and_self_heals_clean_
         std::fs::read_to_string(clean.path().join(".canon/format"))
             .unwrap()
             .trim(),
-        "0.58",
+        canon_model::paths::FORMAT_VERSION,
         "next writing command must recreate `.canon/format` on a clean repo"
     );
 
     // 3. Unmigrated 0.57 repo refuses `canon status` with `MIGRATION_REQUIRED` while
-    //    `canon gate promote`, `canon init-check`, `canon context`, and `canon migrate` stay open.
+    //    `canon init-check`, `canon context`, and `canon migrate` stay open.
     let legacy = seed_legacy_057_repo();
     let refused = canon(legacy.path(), &["status", "--json"]);
     assert_eq!(refused.status.code(), Some(2));
@@ -419,10 +437,10 @@ fn format_cutover_01_admission_gate_gates_unmigrated_repos_and_self_heals_clean_
     assert_eq!(doc["error"]["code"], "MIGRATION_REQUIRED", "{doc}");
 
     let promote = canon(legacy.path(), &["gate", "promote", "--json"]);
-    assert!(
-        promote.status.code() != Some(2)
-            || json_of(&promote)["error"]["code"] != "MIGRATION_REQUIRED",
-        "gate promote must stay allowed while gated"
+    assert_eq!(
+        json_of(&promote)["error"]["code"],
+        "MIGRATION_REQUIRED",
+        "a promotion would lay new files beside the old ones"
     );
     let preview = ok(legacy.path(), &["migrate", "--json"]);
     assert_eq!(json_of(&preview)["ok"], true);
@@ -1319,36 +1337,44 @@ fn format_dsse_01_ed25519_dsse_approvals_verify_in_process_and_pass_gate_reverif
     assert_eq!(raw_sig.len(), 64);
     std::fs::write(r.join("risk.sig"), &raw_sig).unwrap();
 
-    ok(
-        r,
-        &[
-            "evidence",
-            "add",
-            "--scenario",
-            "core.auth.01",
-            "--class",
-            "test-run",
-            "--verification",
-            "faithful",
-            "--ref",
-            "cargo test",
-            "--role",
-            "implementer",
-            "--rev",
-            &rev,
-            "--surface-ref",
-            "src/lib.rs",
-            "--approver",
-            "alice",
-            "--approval-role",
-            "human",
-            "--signature-file",
-            "risk.sig",
-            "--approval-at",
-            at,
-            "--json",
-        ],
+    let add = [
+        "evidence",
+        "add",
+        "--scenario",
+        "core.auth.01",
+        "--class",
+        "test-run",
+        "--verification",
+        "faithful",
+        "--ref",
+        "cargo test",
+        "--role",
+        "implementer",
+        "--rev",
+        &rev,
+        "--surface-ref",
+        "src/lib.rs",
+        "--approver",
+        "alice",
+        "--approval-role",
+        "human",
+        "--signature-file",
+        "risk.sig",
+        "--approval-at",
+        at,
+        "--json",
+    ];
+    // server.front.27: a served run reads the signature only when the call brought it
+    let refused = json_of(&canon_env(r, &add, &[("CANON_SERVED", "1")]));
+    assert_eq!(
+        refused["error"]["code"], "EVIDENCE_APPROVAL_INVALID",
+        "{refused}"
     );
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(message.contains("not a file of this call"), "{message}");
+    assert!(ledger_files(r, "evidence").is_empty());
+
+    ok(r, &add);
     let ev_files = ledger_files(r, "evidence");
     assert_eq!(ev_files.len(), 1);
     let ev = read_json(&ev_files[0]);
@@ -1529,12 +1555,7 @@ fn format_dsse_02_f5_refusal_table_transplanted_and_corrupt_envelopes_fail_close
         }
     });
     canon_store::seal_record(RecordKind::Evidence, &mut bad_ev).unwrap();
-    let ev_name = canon_store::partition::resolve_name(RecordKind::Evidence, &bad_ev).unwrap();
-    let ev_path = r
-        .join(".canon/ledger")
-        .join(ev_name.relative_path("evidence", "json"));
-    std::fs::create_dir_all(ev_path.parent().unwrap()).unwrap();
-    std::fs::write(&ev_path, serde_json::to_vec_pretty(&bad_ev).unwrap()).unwrap();
+    put_evidence(r, bad_ev);
 
     let gate_invalid = canon(r, &["gate", "check", "--json"]);
     assert_eq!(gate_invalid.status.code(), Some(1));
@@ -1956,18 +1977,7 @@ fn format_dsse_regression_envelope_transplant_onto_other_evidence_is_rejected() 
     transplanted.as_object_mut().unwrap().remove("digest");
     let dig = record_jcs_digest(&transplanted).unwrap();
     transplanted["digest"] = json!(dig);
-    let resolved =
-        canon_store::partition::resolve_name(RecordKind::Evidence, &transplanted).unwrap();
-    write_file(
-        r,
-        &format!(
-            ".canon/ledger/{}",
-            resolved
-                .relative_path(RecordKind::Evidence.as_str(), "json")
-                .display()
-        ),
-        &serde_json::to_string_pretty(&transplanted).unwrap(),
-    );
+    put_evidence(r, transplanted);
 
     let gate = canon(r, &["gate", "check", "--json"]);
     assert_eq!(
@@ -2871,7 +2881,7 @@ const SKILLS_NOW: [&str; 2] = [
     "# (`[]` for none). `canon skills-install`, `canon skills-check` and `canon skills-doctor`",
     "# follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.",
 ];
-const SECOND_RUN: &str = "run `canon migrate` again; it migrates the ledger to format 0.58";
+const SECOND_RUN: &str = "run `canon migrate` again; it migrates the ledger to format 0.63.1";
 const SECOND_RUN_WHY: &str = "the earlier-format steps are done";
 
 fn digest_of(preview: &Value) -> String {
@@ -3008,7 +3018,7 @@ fn format_stages_01_first_run_says_a_second_run_follows_and_the_second_run_migra
 
 #[test]
 fn format_stages_02_no_second_run_line_when_one_stage_is_left_or_stage_one_does_not_finish() {
-    // `.canon/format` reads 0.58 already: a scaffold step alone says nothing of a second run.
+    // `.canon/format` is the current one already: a scaffold step alone says nothing of a second run.
     let dir = init_clean_repo();
     let r = dir.path();
     let yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
@@ -3030,7 +3040,7 @@ fn format_stages_02_no_second_run_line_when_one_stage_is_left_or_stage_one_does_
         std::fs::read_to_string(r.join(".canon/format"))
             .unwrap()
             .trim(),
-        "0.58"
+        canon_model::paths::FORMAT_VERSION
     );
     let preview = json_of(&ok(r, &["migrate", "--json"]));
     assert!(!steps_text(&preview).contains(SECOND_RUN), "{preview}");
@@ -3143,6 +3153,14 @@ fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_r
 
     git(r, &["add", "-A"]);
     git(r, &["commit", "-q", "-m", "migrated"]);
+    // the files of the records, then
+    let layout = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
+    ok(
+        r,
+        &["migrate", "--commit", "--plan-digest", &layout, "--json"],
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "one file for each command"]);
     // The seed's short `.gitignore` is earlier-format work the ledger stage does not do: finish it, then a migrated
     // repository reports nothing to migrate and its two events stay as the ledger stage wrote them.
     let rest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));

@@ -232,6 +232,9 @@ pub struct WorkflowWaiveArgs {
     /// Why the trigger is waived for this change (one non-empty line)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub rationale: String,
+    /// Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it
+    #[arg(long = "one-pr")]
+    pub one_pr: bool,
     #[command(flatten)]
     pub writer: EventWriterArgs,
     #[command(flatten)]

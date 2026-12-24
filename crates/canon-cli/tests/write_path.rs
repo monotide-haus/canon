@@ -175,7 +175,7 @@ fn promote_flag_commits_in_the_same_run_and_a_later_gate_promote_is_a_no_op() {
         "one success line:\n{text}"
     );
     assert!(
-        text.contains("kind=evidence/root_scenario_game.run.01_"),
+        text.contains("kind=evidence/month="),
         "the success line names the committed record:\n{text}"
     );
     assert!(

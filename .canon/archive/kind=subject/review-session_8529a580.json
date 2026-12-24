@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-24T01:58:02.755965057Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "digest": "sha256:0b566c721020b4614424dcf893064668bc36b2d55851033047168ead77e9b5c8",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "review-session",
+  "summary": "",
+  "title": "A delegated approval and the session of the review it rests on"
+}

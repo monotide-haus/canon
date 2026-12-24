@@ -306,14 +306,17 @@ pub struct Derived {
     pub(crate) verdicts: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     pub(crate) validations: OnceLock<BTreeMap<CellKey, LedgerEntry>>,
     archive: OnceLock<Archive>,
-    /// The archived evidence files by name, for a rule that asks about one scenario ([`crate::history::archived_evidence_naming`]).
-    archived_evidence_names: OnceLock<Option<canon_store::git_tier::RecordNames>>,
+    /// Where the archived evidence names each scenario, for a rule that asks about one ([`crate::history::archived_evidence_naming`]).
+    archived_scenario_lines: OnceLock<Option<canon_store::evidence_files::ScenarioLines>>,
     archived_reviews: OnceLock<crate::history::Archived<canon_model::Review>>,
     archived_findings: OnceLock<crate::history::Archived<canon_model::Finding>>,
     /// What [`GateContext::judge_brief_review`] said of each blocker closed `fixed` it was asked about, by the finding's
     /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
     pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
     staleness: OnceLock<crate::staleness::Staleness>,
+    /// What git said of many base commits at once ([`GateContext::ask_about_all_bases`]); read from git, not from a
+    /// corpus vector.
+    pub(crate) ahead: OnceLock<crate::staleness::Ahead>,
     /// Read from the disk, not from a corpus vector.
     deferred: OnceLock<Vec<EvidenceViolation>>,
     /// Read from the disk too: the walk of the archive for files that do not read, and why it failed.
@@ -355,6 +358,7 @@ impl GateContext {
             archive: std::mem::take(&mut self.derived.archive),
             deferred: std::mem::take(&mut self.derived.deferred),
             archive_unreadable: std::mem::take(&mut self.derived.archive_unreadable),
+            ahead: std::mem::take(&mut self.derived.ahead),
             ..Derived::default()
         };
     }
@@ -491,11 +495,13 @@ impl GateContext {
         self.derived.archive.get()
     }
 
-    /// The names of the archived evidence files, listed once; `None` without an archive or one that cannot be listed.
-    pub(crate) fn archived_evidence_names(&self) -> Option<&canon_store::git_tier::RecordNames> {
+    /// Where the archived evidence names each scenario, looked up once; `None` without an archive or one that cannot be read.
+    pub(crate) fn archived_scenario_lines(
+        &self,
+    ) -> Option<&canon_store::evidence_files::ScenarioLines> {
         self.derived
-            .archived_evidence_names
-            .get_or_init(|| crate::history::list_archived_evidence(self))
+            .archived_scenario_lines
+            .get_or_init(|| self.records().archived_scenario_lines().ok().flatten())
             .as_ref()
     }
 
@@ -554,19 +560,20 @@ impl GateContext {
     }
 
     /// What [`crate::staleness::StalenessCheck`] reports for this context under `staleness.mode`: the cells it
-    /// degrades under `require`, nothing under `warn` (see [`Self::staleness_advisories`]) and `off`, which does not
-    /// run the check at all.
+    /// degrades under `require`; under `warn` those git gave no answer about, the others being advisories (see
+    /// [`Self::staleness_advisories`]); nothing under `off`, which does not run the check at all.
     pub fn staleness_violations(&self) -> &[Violation] {
         match self.policy.staleness.mode {
             StalenessMode::Require => self.commit_staleness(),
-            StalenessMode::Warn | StalenessMode::Off => &[],
+            StalenessMode::Warn => &self.commit_staleness()[..self.staleness().unanswered],
+            StalenessMode::Off => &[],
         }
     }
 
     /// What `staleness.mode: warn` reports as an advisory instead of violations; empty in the other modes.
     pub fn staleness_advisories(&self) -> &[Violation] {
         match self.policy.staleness.mode {
-            StalenessMode::Warn => self.commit_staleness(),
+            StalenessMode::Warn => &self.commit_staleness()[self.staleness().unanswered..],
             StalenessMode::Require | StalenessMode::Off => &[],
         }
     }

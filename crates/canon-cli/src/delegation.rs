@@ -33,13 +33,29 @@
 //! approving actor nor its session wrote the brief (`SELF_APPROVAL`: any author record of the change; it needs no review), a plan review
 //! stands for the brief, its contract being the one the review read (0.62, [`crate::brief_bind`]; `NO_REVIEW`), the latest one is an
 //! `approve` (`REVIEW_REVISE`), its reviewer is not the approving
-//! actor (`SAME_ACTOR`), neither its reviewer's actor nor session wrote the brief (`SELF_REVIEW`: any author record), and none of the
-//! review's findings is an open `blocker` (`OPEN_BLOCKER`). `SAME_ACTOR` and `SELF_APPROVAL` need the caller, so a reader that does not
-//! know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` does not, and is shown.
+//! actor (`SAME_ACTOR`), its session is another than the approving one (`SAME_SESSION`, 0.63.1, also for a review that names none),
+//! neither its reviewer's actor nor session wrote the brief (`SELF_REVIEW`: any author record), no plan review of the change, of
+//! this text of the brief or an older one, holds an open `blocker` finding (`OPEN_BLOCKER`, #370), and every asked line has an
+//! answer that review read (`UNANSWERED_WORDS`, below). `SAME_ACTOR`, `SELF_APPROVAL` and a session that matches need the caller,
+//! so a reader that does not know who will approve (`briefs get`, `status`) does not tell them; `SELF_REVIEW` and a review with no
+//! session do not, and are shown. Recorded approvals are not judged by it.
 //!
-//! Under `requires: approver-reading` (0.61.3) the plan review is not asked for: after `SELF_APPROVAL` the condition is met, and what a
-//! plan review of the brief still holds against it (a `revise`, an open `blocker`) comes back as [`Met::concerns`], which the approval
-//! says as warnings. The approver gives its own words (`--note`), since no review says what was read.
+//! Before the condition an approval passes what every approval does, in this order: the brief has no blocker of `canon briefs
+//! check`, the approval file of the policy reads (`POLICY_APPROVAL_*`), the policy's word list reads (`POLICY_*`), and every review,
+//! finding and evidence record the decision could stand on reads ([`crate::round_cap::whole_history`], `RECORD_CORRUPT`): what
+//! cannot be read may be the very record that forbids it, so it is asked before any condition is judged. Of all this a person's
+//! own approval meets the first alone, and of an approval file of the policy that does not read; the rest is said as a warning
+//! or not at all.
+//!
+//! Under an entry whose `untouched` holds `deletion` or `contact`, every line of the brief that holds a word of that kind
+//! ([`crate::brief_words`]) needs a `waive` entry that the review read, and an entry with `untouched` asks the same of a
+//! `touches` that names paths and no kind (0.63.1, `UNANSWERED_WORDS`). The review is the latest one, an approve by
+//! another: an entry that requires only `approver-reading` needs one too where a line is asked about, and `SAME_SESSION` holds
+//! for it then.
+//!
+//! Under `requires: approver-reading` (0.61.3) the plan review is not asked for: after `SELF_APPROVAL` the condition is met, and what the
+//! plan reviews of the change still hold against it (a `revise` of the brief, an open `blocker`) comes back as [`Met::concerns`], which the
+//! approval says as warnings. The approver gives its own words (`--note`), since no review says what was read.
 //!
 //! # The scope
 //! An entry may add `kinds` (the brief's kind), `untouched` (what the brief's frontmatter `touches` must not hold; a brief with no
@@ -58,12 +74,14 @@
 
 use std::path::Path;
 
+use canon_gate::history::archived_reviews;
+use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::GateContext;
 use canon_ingest::contract::{self, Standing as BriefStanding};
-use canon_model::files::brief::{Kind, Touch, TouchEntry};
+use canon_model::files::brief::{Kind, Touch, TouchEntry, Waiver};
 use canon_model::{
-    paths, ChangeDecision, ChangeId, ChangeState, FindingDisposition, FindingSeverity, PlanVerdict,
-    RecordKind, Review,
+    paths, ChangeDecision, ChangeId, ChangeState, FindingDisposition, FindingSeverity,
+    FindingStage, PlanVerdict, RecordKind, Review,
 };
 use canon_policy::{BindingSet, CompiledPolicy, EvalBudget, PolicyValue};
 use chrono::{DateTime, Utc};
@@ -71,6 +89,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::brief_bind::{self, Judge};
+use crate::brief_words::{self, Asked, Words};
 use crate::cli_error::CliError;
 use crate::policy_approval::{self, ApprovalState};
 use crate::role::Role;
@@ -139,7 +158,7 @@ impl Requires {
 }
 
 /// The reasons of `DELEGATION_REQUIRED`, in the order [`check`] reads them.
-pub const REASONS: [&str; 13] = [
+pub const REASONS: [&str; 15] = [
     "NO_GRANT",
     "SCOPE_KINDS",
     "SCOPE_UNDECLARED",
@@ -151,9 +170,14 @@ pub const REASONS: [&str; 13] = [
     "NO_REVIEW",
     "REVIEW_REVISE",
     "SAME_ACTOR",
+    "SAME_SESSION",
     "SELF_REVIEW",
     "OPEN_BLOCKER",
+    "UNANSWERED_WORDS",
 ];
+
+/// How many unanswered lines a refusal quotes; the rest are counted.
+const QUOTED_LINES: usize = 20;
 
 /// The keys every entry has.
 const REQUIRED_KEYS: [&str; 4] = ["approver", "to", "acts", "requires"];
@@ -773,9 +797,11 @@ pub struct Unmet {
     /// The plan review the condition read, when it got that far.
     pub review_id: Option<String>,
     /// For `OPEN_BLOCKER`: each open finding as `(<change>_<round>_<seq>, summary)`.
-    pub findings: Vec<(String, String)>,
+    pub findings: Box<[(String, String)]>,
     /// For `UNATTRIBUTED`: `authors.jsonl` is unreadable or has a corrupt line, which `canon briefs attribute` cannot repair.
     pub corrupt_authors: Option<CorruptAuthors>,
+    /// For `UNANSWERED_WORDS`: the brief answers every line, and no plan review has read the answers.
+    pub unread: bool,
 }
 
 /// Why `authors.jsonl` cannot be repaired by `canon briefs attribute`.
@@ -794,8 +820,9 @@ impl Unmet {
             field,
             message: message.into(),
             review_id: None,
-            findings: Vec::new(),
+            findings: Box::default(),
             corrupt_authors: None,
+            unread: false,
         }
     }
 
@@ -818,7 +845,10 @@ impl Unmet {
             "REVIEW_REVISE" => format!("fix the brief{} for each blocker finding (`canon findings list {id}`), close the findings (`canon findings close {id}_<n>_<k> --disposition fixed`), run `canon briefs check {id}`, then an independent reviewer records the next round with `canon reviews brief {id}`; after a fix outside the contract (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records that round", crate::served::in_brief(id)),
             "UNATTRIBUTED" => format!("the planner who wrote the brief records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>`; a brief edited without it, and a change created before 0.56, has no author record of its text, and recording one does not change the brief or a plan review bound to it"),
             "SAME_ACTOR" => "the plan review must be by another actor than the one approving: have an independent reviewer record it".to_string(),
+            "SAME_SESSION" if self.field.is_some() => format!("another session holding the delegated role approves the brief, or an independent reviewer in another session records a new plan review (`canon reviews brief {id}`)"),
+            "SAME_SESSION" => format!("an independent reviewer records a new plan review, which records its session: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`"),
             "SELF_APPROVAL" => "another session holding the delegated role approves the brief: the actor and the session that wrote any version of it (`authors.jsonl` of the change) are third parties to the approval, whatever actor id is used".to_string(),
+            "UNANSWERED_WORDS" => format!("answer each line in the brief's frontmatter{}: a `waive` entry (`rule`: `brief.deletion-word`, `brief.contact-word` or `brief.no-kind`; `section`; `match`, a text of the line; `reason`), or the kind in `touches` when the change does that, which leaves the brief to a person; then another session records a new plan review (`canon reviews brief {id}`) and the call runs again. `canon briefs check {id}` lists the lines. Or a person approves (`canon briefs approve {id} --approver <name> --note <words>`)", crate::served::in_brief(id)),
             "SELF_REVIEW" => format!("an independent reviewer, whose actor and session wrote no version of the brief, reads `canon briefs get {id} --body` and records a new plan review: `canon reviews brief {id} --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`; a reviewer started as a child process of the author's harness inherits the author's session variables, so its spawner clears them (`env -u {} -u {}`) and the reviewer passes its own --session", crate::authors::HARNESS_SESSION_ENV.join(" -u "), crate::authors::SESSION_ENV),
             _ => format!("fix the brief{} for each open blocker finding (`canon findings list {id}`) and close it (`canon findings close {id}_<n>_<k> --disposition fixed`, or rejected with a reason), then run the call again; with the brief changed, an independent reviewer records a new plan review first", crate::served::in_brief(id)),
         };
@@ -1009,20 +1039,12 @@ pub(crate) fn round_call(ctx: &GateContext, change: &ChangeId, round: u32) -> (S
     }
 }
 
-/// The open blocker findings of `reviews` (the plan reviews that stand for one brief): the latest version of each finding of any of them that is a
-/// `blocker` and is neither `fixed` nor `rejected` (`deferred` is a problem that is still there), as `(<change>_<round>_<seq>, summary)`. A
-/// verdict is the latest review's alone, but an open blocker holds until it is closed, whichever reviewer recorded a review later, and two
-/// findings of two reviewers under one id are two ([`canon_model::Finding::identity_key`]).
-fn open_blockers(
-    ctx: &GateContext,
-    change: &ChangeId,
-    reviews: &[&Review],
-) -> Vec<(String, String)> {
-    let review_ids: Vec<canon_model::ReviewId> = reviews
-        .iter()
-        .filter_map(|review| review.review_id)
-        .collect();
-    let latest = canon_gate::spec_coverage::latest_by_key(&ctx.findings, |finding| {
+/// The open blocker findings of the plan reviews of `change`, whichever text of the brief each read (#370): the latest version of each
+/// finding of the plan stage that is a `blocker` and is neither `fixed` nor `rejected` (`deferred` is a problem that is still there), as
+/// `(<change>_<round>_<seq>, summary)`. A verdict is the latest review's alone, but an open blocker holds until it is closed, whichever
+/// reviewer recorded a review later, and two findings of two reviewers under one id are two ([`canon_model::Finding::identity_key`]).
+fn open_blockers(ctx: &GateContext, change: &ChangeId) -> Vec<(String, String)> {
+    let mut latest = canon_gate::spec_coverage::latest_by_key(&ctx.findings, |finding| {
         (
             finding.change_id.as_str().to_string(),
             finding.round,
@@ -1030,21 +1052,29 @@ fn open_blockers(
             finding.identity_key(),
         )
     });
+    latest.retain(|finding| {
+        &finding.change_id == change
+            && finding.severity == FindingSeverity::Blocker
+            && matches!(
+                finding.disposition(),
+                FindingDisposition::Open | FindingDisposition::Deferred
+            )
+    });
+    // A finding that states no stage is of the plan stage when its review is a plan review, archived ones too. The archive is read only
+    // for a review the ledger does not hold, so that `canon status` opens it for nothing else.
+    let mut plan_ids = plan_review_ids(&ctx.reviews);
+    let unheld = latest.iter().any(|finding| {
+        finding.stage.is_none()
+            && finding
+                .review_id
+                .is_some_and(|id| !ctx.reviews.iter().any(|r| r.review_id == Some(id)))
+    });
+    if unheld {
+        plan_ids.extend(plan_review_ids(archived_reviews(ctx)));
+    }
     latest
         .into_iter()
-        .filter(|finding| {
-            &finding.change_id == change
-                && finding
-                    .review_id
-                    .is_some_and(|review_id| review_ids.contains(&review_id))
-        })
-        .filter(|finding| {
-            finding.severity == FindingSeverity::Blocker
-                && matches!(
-                    finding.disposition(),
-                    FindingDisposition::Open | FindingDisposition::Deferred
-                )
-        })
+        .filter(|finding| stage_of(finding, &plan_ids) == FindingStage::Plan)
         .map(|finding| {
             (
                 format!(
@@ -1282,6 +1312,28 @@ pub fn check(
         .filter(|review| matches!(brief.standing_of(review), BriefStanding::Stands { .. }))
         .collect();
     if grant.requires == Requires::ApproverReading {
+        let approving = reviews.last().copied().filter(|latest| {
+            latest
+                .plan
+                .as_ref()
+                .is_some_and(|plan| plan.verdict == PlanVerdict::Approve)
+        });
+        // Where a line is asked about, the approval rests on that review for the answer, so its session counts.
+        if unanswered(brief, change, grant, None).is_some() {
+            if let Some(unmet) = approving.and_then(|review| same_session(review, who)) {
+                return Err(unmet);
+            }
+        }
+        // The answers to the asked lines still take a review: an approve by another, with no open blocker.
+        let clean = approving.filter(|latest| {
+            !who.is_some_and(|who| {
+                who.actor == latest.reviewer || who.actor == latest.envelope.actor.agent_id
+            }) && crate::authors::of_reviewer(&authors, latest).is_none()
+                && open_blockers(ctx, change).is_empty()
+        });
+        if let Some(unmet) = unanswered(brief, change, grant, clean) {
+            return Err(unmet);
+        }
         return Ok(Met {
             review: None,
             concerns: concerns(ctx, change, &reviews),
@@ -1318,10 +1370,13 @@ pub fn check(
     {
         return Err(unmet("SAME_ACTOR", Some("/actor"), format!("the plan review, round {} by `{}`, is by the actor approving (`{actor}`); the reviewer must be another actor", plan.round, latest.reviewer)));
     }
+    if let Some(unmet) = same_session(latest, who) {
+        return Err(unmet);
+    }
     if let Some(record) = crate::authors::of_reviewer(&authors, latest) {
         return Err(unmet("SELF_REVIEW", None, format!("the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief", review_id.as_deref().unwrap_or("(unrecorded)"), plan.round, latest.reviewer, record.describe())));
     }
-    let open = open_blockers(ctx, change, &reviews);
+    let open = open_blockers(ctx, change);
     if !open.is_empty() {
         let named = open
             .iter()
@@ -1329,16 +1384,19 @@ pub fn check(
             .collect::<Vec<_>>()
             .join(", ");
         return Err(Unmet {
-            findings: open,
+            findings: open.into(),
             ..unmet(
                 "OPEN_BLOCKER",
                 None,
                 format!(
-                    "a plan review of the brief as it is now (round {} by `{}` is the latest) has open blocker finding(s): {named}",
+                    "plan reviews of the change have open blocker finding(s), of this text of the brief or an older one: {named} (the latest review, round {} by `{}`, approves)",
                     plan.round, latest.reviewer
                 ),
             )
         });
+    }
+    if let Some(unmet) = unanswered(brief, change, grant, Some(latest)) {
+        return Err(unmet);
     }
     Ok(Met {
         review: Some(PlanReview {
@@ -1350,8 +1408,114 @@ pub fn check(
     })
 }
 
-/// What `reviews` (the plan reviews that stand for the brief, newest last) still hold against it: the latest one's `revise`, and every
-/// blocker finding of any of them that is not closed.
+/// The refusal when `review`, the one an approval would rest on, is not told apart from the caller by its session (0.63.1):
+/// it names none, whoever asks, or it names the caller's.
+fn same_session(review: &Review, who: Option<Who<'_>>) -> Option<Unmet> {
+    let plan = review.plan.as_ref()?;
+    let (field, why) = match &review.envelope.actor.session_id {
+        None => (
+            None,
+            "names no session, so it cannot be told from the approving one".to_string(),
+        ),
+        Some(session) if who.is_some_and(|who| who.session == session.as_str()) => (
+            Some("/session"),
+            format!("was recorded in the approving session `{session}`, whatever the actor names"),
+        ),
+        Some(_) => return None,
+    };
+    Some(Unmet {
+        review_id: review.review_id.map(|id| id.to_string()),
+        ..Unmet::new(
+            "SAME_SESSION",
+            field,
+            format!(
+                "the plan review, round {} by `{}`, {why}",
+                plan.round, review.reviewer
+            ),
+        )
+    })
+}
+
+/// What the brief of `change` leaves unanswered under `grant` (0.63.1): each line of a kind its `untouched` holds, and a
+/// `touches` that names paths and no kind, with no `waive` entry that `review`, the clean review there is, has read.
+fn unanswered(
+    brief: &BriefFacts,
+    change: &ChangeId,
+    grant: &Grant,
+    review: Option<&Review>,
+) -> Option<Unmet> {
+    let untouched = grant.scope.untouched.as_deref()?;
+    let read = review
+        .and_then(|review| review.brief_read.as_ref())
+        .and_then(|read| read.answers.as_deref())
+        .unwrap_or_default();
+    // `None` when a written answer was read, else whether one is written at all.
+    let open_answer = |covers: &dyn Fn(&Waiver) -> bool| {
+        let mut written = brief
+            .answers
+            .iter()
+            .filter(|answer| covers(answer))
+            .peekable();
+        let any = written.peek().is_some();
+        (!written.any(|answer| read.contains(answer))).then_some(any)
+    };
+    let mut open = Vec::new();
+    let mut unread = true;
+    for line in brief
+        .asked
+        .iter()
+        .filter(|line| untouched.contains(&line.touch))
+    {
+        if let Some(written) = open_answer(&|answer| brief_words::covers(answer, line)) {
+            unread &= written;
+            open.push(format!(
+                "{} line {} ({}): {}",
+                line.section,
+                line.line,
+                line.touch.as_str(),
+                crate::brief_check::excerpt(&line.text)
+            ));
+        }
+    }
+    if brief.no_kind {
+        if let Some(written) = open_answer(&|answer| {
+            answer.rule == brief_words::NO_KIND_RULE && answer.section == brief_words::WHOLE_BRIEF
+        }) {
+            unread &= written;
+            open.push("`touches` names paths and no kind".to_string());
+        }
+    }
+    if open.is_empty() {
+        return None;
+    }
+    let rest = open.len().saturating_sub(QUOTED_LINES);
+    let rest = if rest == 0 {
+        String::new()
+    } else {
+        format!("; and {rest} more")
+    };
+    let quoted = open[..open.len().min(QUOTED_LINES)].join("; ");
+    let kept: Vec<&str> = untouched.iter().map(|touch| touch.as_str()).collect();
+    Some(Unmet {
+        unread,
+        review_id: review
+            .and_then(|review| review.review_id)
+            .map(|id| id.to_string()),
+        ..Unmet::new(
+            "UNANSWERED_WORDS",
+            None,
+            format!(
+                "entry {} of `{KEY}:` keeps [{}] for a person, and {} line(s) of the brief of `{change}` have no answer a plan review read: {quoted}{rest}",
+                grant.index,
+                kept.join(", "),
+                open.len()
+            ),
+        )
+    })
+}
+
+/// What the plan reviews of the change still hold against the brief: the `revise` of the latest of `reviews` (those that stand for the
+/// brief, newest last), and every blocker finding of any plan review of the change that is not closed.
 fn concerns(ctx: &GateContext, change: &ChangeId, reviews: &[&Review]) -> Vec<String> {
     let revise = reviews.last().and_then(|latest| {
         let plan = latest.plan.as_ref()?;
@@ -1365,7 +1529,7 @@ fn concerns(ctx: &GateContext, change: &ChangeId, reviews: &[&Review]) -> Vec<St
     revise
         .into_iter()
         .chain(
-            open_blockers(ctx, change, reviews)
+            open_blockers(ctx, change)
                 .into_iter()
                 .map(|(finding, summary)| {
                     format!("`{change}`: blocker finding `{finding}` is open: {summary}")
@@ -1399,7 +1563,7 @@ pub fn evaluate(
     who: Who<'_>,
     note: Option<&str>,
 ) -> Result<Granted, CliError> {
-    crate::round_cap::whole_history(&ctx.ctx.repo, &[change.as_str()])?;
+    crate::round_cap::whole_history(ctx, &[change.as_str()])?;
     let grant = standing.grant_for(role, Act::BriefApprove);
     let met = check(ctx, standing, change, brief, grant, Some(who))
         .map_err(|unmet| unmet.error(change))?;
@@ -1512,6 +1676,11 @@ pub struct BriefFacts {
     released: Vec<Touch>,
     /// The brief declares an empty `touches` where what was read of it had none.
     declared_since: bool,
+    /// The lines that speak of deleting or contacting, the brief's own answers to them, and whether its `touches` names
+    /// paths and no kind (0.63.1).
+    asked: Vec<Asked>,
+    answers: Vec<Waiver>,
+    no_kind: bool,
     text: String,
     judge: Judge,
 }
@@ -1537,12 +1706,18 @@ impl BriefFacts {
                 (kept.filter(|_| !declared_since), released, declared_since)
             }
         };
+        let words = Words::read(repo)?;
+        let unix = text.replace("\r\n", "\n").replace('\r', "\n");
+        let parsed = canon_ingest::brief::parse(&unix);
         Ok(Self {
             digest,
             kind,
             touches: entries.map(|entries| risks(&entries)),
             released,
             declared_since,
+            asked: brief_words::asked(&unix, &parsed, &words),
+            answers: brief_words::answers(&parsed),
+            no_kind: brief_words::names_no_kind(&parsed),
             text: text.to_string(),
             judge,
         })
@@ -1794,7 +1969,7 @@ pub fn steps(
     else {
         return Vec::new();
     };
-    if unmet.reason == "SELF_REVIEW" {
+    if unmet.reason == "SELF_REVIEW" || unmet.reason == "SAME_SESSION" {
         let (round, cap) = next_round_call(ctx, change);
         return vec![NextStep {
             command: format!("canon briefs get {id} --body"),
@@ -1823,6 +1998,25 @@ pub fn steps(
             role: Some(Role::Planner),
         }];
     }
+    if unmet.reason == "UNANSWERED_WORDS" {
+        let (round, cap) = next_round_call(ctx, change);
+        let review = format!("an independent reviewer, in another session, reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}");
+        return vec![if unmet.unread {
+            NextStep {
+                command: format!("canon briefs get {id} --body"),
+                why: format!("`{id}`: {}; the brief answers them, and no review has read the answers: {review}", unmet.message),
+                actor: StepActor::Agent,
+                role: Some(Role::Reviewer),
+            }
+        } else {
+            NextStep {
+                command: format!("canon briefs check {id}"),
+                why: format!("`{id}`: {}; answer each in the brief{} (a `waive` entry with `match` and `reason`, or the kind in `touches`, which leaves the brief to a person), then {review}", unmet.message, crate::served::in_brief(id)),
+                actor: StepActor::Agent,
+                role: Some(Role::Planner),
+            }
+        }];
+    }
     if unmet.reason == "NO_REVIEW" {
         return vec![NextStep {
             command: format!("canon briefs get {id} --body"),
@@ -1832,6 +2026,16 @@ pub fn steps(
             },
             actor: StepActor::Agent,
             role: Some(Role::Reviewer),
+        }];
+    }
+    if unmet.reason == "OPEN_BLOCKER" {
+        // The latest review approves, so closing what it left open is all there is to do while the contract stays.
+        let (round, cap) = next_round_call(ctx, change);
+        return vec![NextStep {
+            command: format!("canon findings list --change {id} --open"),
+            why: format!("`{id}`: the delegated approval waits for an open blocker ({}); fix what each names and close it (`canon findings close {id}_<n>_<k> --disposition fixed`), or a reviewer closes it as rejected; the approving review still counts while the contract stays as it is, and after an edit of it an independent reviewer records the next round with `canon reviews brief {id} {round}`{cap}", unmet.message),
+            actor: StepActor::Agent,
+            role: Some(Role::Planner),
         }];
     }
     vec![NextStep {

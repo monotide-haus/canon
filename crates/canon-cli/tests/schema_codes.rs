@@ -222,6 +222,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
     ("brief.rs", &["evidence add", "evidence audit"]),
     ("brief_approve.rs", &["briefs approve"]),
+    // the policy's `briefs` section, read by what says or judges a brief's asked lines
+    (
+        "brief_words.rs",
+        &["briefs approve", "briefs check", "reviews brief"],
+    ),
     // `write_failed` and `not_found`: the writers of a change's own files.
     (
         "change_read.rs",
@@ -287,6 +292,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("links.rs", &["changes link", "changes unlink"]),
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
+    // The layout stage's own refusals; `refusal` is the admission check's, which `derive` gives to every leaf it can stop.
+    ("migrate_layout.rs", &["migrate"]),
     ("write_log.rs", &["changes link", "changes unlink"]),
     ("texts.rs", &["texts put"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).

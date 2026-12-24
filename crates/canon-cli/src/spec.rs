@@ -62,13 +62,14 @@ const ENV_VARS: &[EnvVar] = &[
 /// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the
 /// commit whose code is read; `CANON_RECORDS_REF`, the ref that holds the history of `.canon/`; `CANON_TOKEN_NAME`, the name of
 /// the token the caller signed in with; `CANON_SERVED`, set on every call, so that no text tells the caller to write a file of a
-/// folder), a build input,
+/// folder; `CANON_REQUEST_FILES`, the files a call brought, the only ones of the folder a served run opens for what it binds;
+/// `CANON_MOVED_EVIDENCE`, a file with the originals of moved evidence that `query --history` shows), a build input,
 /// the roots canon points its own DuckDB views at, and debug-build test seams (`CANON_WITNESS_DIR`:
 /// where a debug build records which (command, report) pairs it emitted, for the T9 witness; `CANON_TEST_PANIC`:
 /// a debug build panics at start, for the test of the `INTERNAL` error; `CANON_TEST_REPO_LOCK_WAIT_MS`: how long a debug
 /// build waits for the repository write lock, in milliseconds; `CANON_TEST_HOLD_AFTER_RUN_MS`: how long a debug build keeps
 /// the lock after its run; `CANON_TEST_PAUSE_AFTER_GATE_MS`: how long a debug build pauses between the check of a plan's
-/// digest and its first effect: the three seams of the test of the lock; `CANON_TEST_INDEX_LOCK_WAIT_MS`: how long a debug build waits for the scenario-index lock, in milliseconds;
+/// digest and its first effect: the three seams of the test of the lock; `CANON_TEST_INDEX_LOCK_WAIT_MS`: how long a debug build waits for the scenario-index lock, in milliseconds; `CANON_TEST_SERVER_WAIT_MS`: how long a debug build waits for a canon server's answer, in milliseconds;
 /// `CANON_TEST_STOP_AT`: a debug build fails the named step of a command
 /// that works in steps with an I/O error after the steps before it made their effects, for the tests of the `<SUBJECT>_INCOMPLETE` codes; `CANON_TEST_EIO`: a debug build fails the reads of the paths a glob names with
 /// `EIO`, the error a repeat can pass, for the tests of every `_UNAVAILABLE` call site (`canon_store::eio`); `CANON_TEST_GIT_DEADLINE_MS`: how long a debug build lets one git call run before it stops the git process, in milliseconds
@@ -87,7 +88,9 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_GIT_ROOT",
     "CANON_PROGRESS_ROOT",
     "CANON_LEARN_ROOT",
+    "CANON_MOVED_EVIDENCE",
     "CANON_RECORDS_REF",
+    "CANON_REQUEST_FILES",
     "CANON_SERVED",
     "CANON_TEST_BATCH_ITEM",
     "CANON_TEST_EIO",
@@ -102,6 +105,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_READS_TO",
     "CANON_TEST_READS_UNDER",
     "CANON_TEST_REPO_LOCK_WAIT_MS",
+    "CANON_TEST_SERVER_WAIT_MS",
     "CANON_TEST_STOP_AT",
     "CANON_TOKEN_NAME",
     "CANON_WITNESS_DIR",

@@ -743,6 +743,29 @@ fn report_dashboard_06_approving_from_the_page_equals_canon_brief_approve() {
     assert_eq!(ids, ["blocked"]);
 }
 
+/// format.approvals.09 (F1): an approval through the dashboard leaves a policy that changed since its approval as it was, and its
+/// answer says so.
+#[test]
+fn format_approvals_09_the_dashboard_leaves_a_changed_policy_and_says_so() {
+    let dir = repo_with_briefs();
+    let policy = dir.path().join(".canon/policy.yaml");
+    let mut changed = std::fs::read_to_string(&policy).unwrap();
+    changed.push_str("# changed since its approval\n");
+    std::fs::write(&policy, changed).unwrap();
+    let kept = policy_approval(dir.path());
+    let live = serve(dir.path());
+
+    let reply = post_approval(&live, &approval_request(&live, "ready"));
+    assert_eq!(reply.code, 200, "{}", reply.body);
+    let answer = reply.json();
+    assert_eq!(answer["data"]["policyApproved"], false, "{answer}");
+    assert_eq!(
+        answer["meta"]["warnings"][0]["code"], "POLICY_CHANGED_SINCE_APPROVAL",
+        "{answer}"
+    );
+    assert_eq!(policy_approval(dir.path()), kept);
+}
+
 /// report.dashboard.07: a contract that changed since the page loaded is refused.
 #[test]
 fn report_dashboard_07_refuses_a_brief_that_changed_since_the_page_loaded() {

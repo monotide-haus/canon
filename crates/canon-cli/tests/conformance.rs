@@ -162,6 +162,7 @@ fn base_env(home: &Path) -> BTreeMap<String, String> {
 // 5. 12-hex record digests in ledger record paths
 //    (`kind=<kind>/<components>_<8 hex>.json`) ->
 //    `_<digest8>.json`.
+//    An evidence file's path (`kind=evidence/month=<yyyy-mm>/<time>_<8 hex>.jsonl`) -> those words for its month, time and digest.
 // 6. The digest of `canon status`'s `data.inputs` -> `<inputs>` (it covers record bytes that carry their write time).
 // 7. JCS record `"digest":"sha256:<64 hex>"` -> `"digest":"sha256:<record>"` (it covers the live wall-clock `"at"` timestamp).
 
@@ -172,7 +173,9 @@ fn normalize(text: &str, repo_paths: &[String]) -> String {
     }
     let out = replace_rfc3339(&out);
     let out = replace_ulids(&out);
-    replace_record_digests(&replace_inputs_digest(&replace_ledger_digests(&out)))
+    replace_record_digests(&replace_inputs_digest(&replace_ledger_digests(
+        &replace_evidence_files(&out),
+    )))
 }
 /// `"inputs":{"digest":"sha256:<64 hex>` -> `"inputs":{"digest":"sha256:<inputs>`.
 fn replace_inputs_digest(text: &str) -> String {
@@ -386,6 +389,40 @@ fn replace_ledger_digests(text: &str) -> String {
     out
 }
 
+/// An evidence file's path, `kind=evidence/month=<yyyy-mm>/<time>_<8 lowercase hex>.jsonl`: the month, the time and the digest are
+/// those of the run.
+fn replace_evidence_files(text: &str) -> String {
+    const FOLDER: &str = "kind=evidence/month=";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(FOLDER) {
+        let (before, found) = rest.split_at(at + FOLDER.len());
+        out.push_str(before);
+        rest = found;
+        let b = found.as_bytes();
+        let named = b.len() >= 42
+            && digits(b, 0, 4)
+            && b[4] == b'-'
+            && digits(b, 5, 2)
+            && b[7] == b'/'
+            && digits(b, 8, 8)
+            && b[16] == b't'
+            && digits(b, 17, 9)
+            && &b[26..28] == b"z_"
+            && b[28..36]
+                .iter()
+                .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+            && &b[36..42] == b".jsonl"
+            && b.get(42).is_none_or(|&c| !continues_filename(c));
+        if named {
+            out.push_str("<yyyy-mm>/<time>_<digest8>.jsonl");
+            rest = &found[42..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn continues_filename(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'/' | b'\\')
 }
@@ -411,8 +448,17 @@ fn in_ledger_record_path(bytes: &[u8], suffix: usize) -> bool {
     if stem == suffix || stem == 0 || bytes[stem - 1] != b'/' || bytes[stem] == b'.' {
         return false;
     }
-    let dir_end = stem - 1;
-    let dir = component_start(bytes, dir_end);
+    let mut dir_end = stem - 1;
+    let mut dir = component_start(bytes, dir_end);
+    // reviews and findings lie in folders below their kind
+    let folder = &bytes[dir..dir_end];
+    if (folder.starts_with(b"area=") || folder.starts_with(b"change="))
+        && dir > 0
+        && bytes[dir - 1] == b'/'
+    {
+        dir_end = dir - 1;
+        dir = component_start(bytes, dir_end);
+    }
     let Some(kind) = bytes[dir..dir_end].strip_prefix(b"kind=") else {
         return false;
     };
@@ -767,14 +813,16 @@ fn normalization_rules_rewrite_only_the_documented_values() {
     let short = "/var/folders/x/T/.tmpAbC/repo".to_string();
     let text = "at /private/var/folders/x/T/.tmpAbC/repo/a and /var/folders/x/T/.tmpAbC/repo/b\n\
                 id 01J9Z3Q4W5E6R7T8Y9V0P1A2SX stamped 2026-10-09T12:34:56.123456789Z / 2026-10-09T12:34:56+09:00\n\
-                file kind=evidence/01J9Z3Q4W5E6R7T8Y9V0P1A2SD_01234567.json\n\
+                file kind=evidence/month=2026-10/20261009t123456123z_01234567.jsonl\n\
+                run kind=run/01J9Z3Q4W5E6R7T8Y9V0P1A2SD_01234567.json\n\
                 kept: not-a-ulid 01J9Z3Q4W5E6R7T8Y9U0P1A2SX sha 0123456789abcdef0123 task seed-change#1 2026-10-09\n";
     let got = normalize(text, &[repo, short]);
     assert_eq!(
         got,
         "at <repo>/a and <repo>/b\n\
          id <ulid> stamped <ts> / <ts>\n\
-         file kind=evidence/<ulid>_<digest8>.json\n\
+         file kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl\n\
+         run kind=run/<ulid>_<digest8>.json\n\
          kept: not-a-ulid 01J9Z3Q4W5E6R7T8Y9U0P1A2SX sha 0123456789abcdef0123 task seed-change#1 2026-10-09\n"
     );
 }
@@ -782,14 +830,14 @@ fn normalization_rules_rewrite_only_the_documented_values() {
 #[test]
 fn ledger_digest_rule_rewrites_only_ledger_record_paths() {
     let text = "wrote .canon/ledger/kind=task/seed-change+231_01234567.json\n\
-                {\"location\":\"kind=review/root_scenario_world.hotdeal.01_fedcba98.json\"}\n\
+                {\"location\":\"kind=review/area=world/root_scenario_world.hotdeal.01_fedcba98.json\"}\n\
                 {\"cache\":\"cache_01234567.json\"}\n\
                 plain cache_01234567.json and tmp/cache_01234567.json\n\
                 not a filename end: kind=task/x_01234567.json.bak kind=Task/x__0123456789ab.json\n";
     assert_eq!(
         replace_ledger_digests(text),
         "wrote .canon/ledger/kind=task/seed-change+231_<digest8>.json\n\
-         {\"location\":\"kind=review/root_scenario_world.hotdeal.01_<digest8>.json\"}\n\
+         {\"location\":\"kind=review/area=world/root_scenario_world.hotdeal.01_<digest8>.json\"}\n\
          {\"cache\":\"cache_01234567.json\"}\n\
          plain cache_01234567.json and tmp/cache_01234567.json\n\
          not a filename end: kind=task/x_01234567.json.bak kind=Task/x__0123456789ab.json\n"

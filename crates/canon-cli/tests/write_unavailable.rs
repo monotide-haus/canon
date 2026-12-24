@@ -683,7 +683,7 @@ fn atip_l0_24_ledger_compact_refuses_a_read_only_ledger_before_moving_a_version(
     let mut older: Value = serde_json::from_slice(&fs::read(&current).unwrap()).unwrap();
     older["at"] = Value::from("2020-01-01T00:00:00Z");
     older["title"] = Value::from("Demo, older");
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut older).unwrap();
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut older).unwrap();
     // A ledger file is named by its key and the digest of its content; one named otherwise is misfiled and left out of the fold.
     let name = format!(
         "demo_{}.json",

@@ -229,6 +229,13 @@ fn gate_check_and_status_advise_until_the_current_policy_is_approved() {
             );
             assert!(policy_codes.is_empty(), "status --json: {doc}");
         }
+        // The gate's own advisory: for a policy never approved, and in no other state.
+        assert_eq!(
+            stdout(&gate).contains("advisory: policy not approved: .canon/policy.yaml has no"),
+            expect == Some("POLICY_NOT_APPROVED"),
+            "gate check: {}",
+            stdout(&gate)
+        );
     };
 
     check(Some("POLICY_NOT_APPROVED"), 0);

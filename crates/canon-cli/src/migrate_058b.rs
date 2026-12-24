@@ -88,12 +88,12 @@ use sha2::{Digest as _, Sha256};
 
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::migrate::RelayArgs;
+use crate::migrate_layout;
 use crate::safety::{self, Effect, Mode};
 
 /// Commands permitted while a repo is unmigrated or has an unfinished migration journal.
 const ALWAYS_ALLOWED_COMMANDS: &[&str] = &[
     "migrate",
-    "gate promote",
     "init-check",
     "context",
     "selftest",
@@ -202,10 +202,20 @@ pub fn refuse_if_newer_format(matches: &clap::ArgMatches) -> Option<ExitCode> {
     Some(ExitCode::from(err.emit(&format!("canon {cmd}"), json)))
 }
 
-/// Atomically write `.canon/format` with `"0.58\n"`.
+/// Atomically write `.canon/format` with [`paths::FORMAT_VERSION`], and before it the line of `.canon/.gitattributes` that
+/// evidence files need: no repository has this format without it.
 pub fn write_format_marker(repo: &Path) -> Result<(), CliError> {
     // Also for `init`, which may write into another folder than the one the entry gate looked at.
     check_known_format(repo)?;
+    crate::init::ensure_record_attributes(repo).map_err(|e| {
+        refused(
+            "WRITE_FAILED",
+            format!("failed to update `{}`: {e}", paths::RECORD_ATTRIBUTES_FILE),
+        )
+        .hint(atip::Hint::text(
+            "check that the path is writable and the disk has room, then run the command again",
+        ))
+    })?;
     let target = repo.join(paths::FORMAT_FILE);
     let body = format!("{}\n", paths::FORMAT_VERSION);
     write_atomic(&target, body.as_bytes()).map_err(|e| {
@@ -227,7 +237,7 @@ pub fn ensure_format_marker_if_clean(repo: &Path) {
     // Auto-clear a `complete` migration journal only on writing commands once HEAD moved past baseline_commit.
     if let Ok(Some(journal)) = read_journal(repo) {
         if journal.state == JournalState::Complete
-            && read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION)
+            && migrate_layout::records_are_current(read_format_marker(repo).as_deref())
         {
             let head = git_head_sha(repo);
             if head.is_some() && head != journal.baseline_commit {
@@ -242,7 +252,9 @@ pub fn ensure_format_marker_if_clean(repo: &Path) {
     if repo.join(paths::MIGRATE_JOURNAL_FILE).is_file() {
         return;
     }
-    if matches!(find_unmigrated_item(repo), Ok(None)) {
+    let records_current = migrate_layout::records_are_current(read_format_marker(repo).as_deref())
+        || matches!(find_unmigrated_item(repo), Ok(None));
+    if records_current && matches!(migrate_layout::found(repo), Ok(None)) {
         let _ = write_format_marker(repo);
     }
 }
@@ -344,7 +356,7 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
             | JournalState::SqliteWritten => {
                 return Err(refused(
                     "MIGRATION_CONFLICT",
-                    "an unfinished 0.58 migration journal exists at `.canon/migrate/journal.json`; resume with `canon migrate --commit --plan-digest <digest>` or roll back with `canon migrate --abort`",
+                    "an unfinished migration journal exists at `.canon/migrate/journal.json`; resume with `canon migrate --commit --plan-digest <digest>` or roll back with `canon migrate --abort`",
                 )
                 .reason("MIGRATION_IN_PROGRESS")
                 .hint(atip::Hint::text(
@@ -354,10 +366,10 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
         }
     }
 
-    // If `.canon/format` already reads `0.58`, pass admission.
-    let local_ok = read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION);
-    if local_ok {
-        return Ok(());
+    // Records of format 0.58 or later: only their layout can be old, also when the marker says the current format, since a merge
+    // can bring files of the old layout into a migrated tree.
+    if migrate_layout::records_are_current(read_format_marker(repo).as_deref()) {
+        return refuse_old_layout(repo, command);
     }
 
     // `migrate-revert` reverts a pre-0.58b structural migration (0.29 -> 0.30) from
@@ -372,7 +384,7 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
             "MIGRATION_REQUIRED",
             format!(
                 "this repository holds pre-0.58b state ({offender}) and `.canon/format` is not `{}`; run `canon migrate` to preview and `canon migrate --commit --plan-digest <digest>` to migrate",
-                paths::FORMAT_VERSION
+                migrate_layout::RECORDS_058
             ),
         )
         .hint(atip::Hint::text(
@@ -381,7 +393,19 @@ pub fn check_admission(repo: &Path, command: &str) -> Result<(), CliError> {
     }
 
     // Clean repository with no unmigrated items and missing `.canon/format`: allowed!
-    Ok(())
+    refuse_old_layout(repo, command)
+}
+
+/// Refuse `command` over records in the old layout, unless it touches no record. A ledger that cannot be listed is no old layout: the
+/// command's own read of it answers, with its own code.
+fn refuse_old_layout(repo: &Path, command: &str) -> Result<(), CliError> {
+    if NO_RECORD_COMMANDS.contains(&command) {
+        return Ok(());
+    }
+    match migrate_layout::found(repo) {
+        Ok(Some((count, first))) => Err(migrate_layout::refusal(count, &first)),
+        Ok(None) | Err(_) => Ok(()),
+    }
 }
 
 /// Inspect all local surfaces (ledger, archive, briefs, approval-relay.json, learn strategies,
@@ -709,6 +733,9 @@ pub struct MigrateJournal {
     /// Map of `rel_path` -> relative backup path under `.canon/migrate/before/` for rollback.
     #[serde(default)]
     pub backup_map: BTreeMap<String, String>,
+    /// The paths under `.canon/` with uncommitted changes when the layout stage began: a merge that is not committed yet is one.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub uncommitted: BTreeSet<String>,
 }
 
 pub fn read_journal(repo: &Path) -> Result<Option<MigrateJournal>, CliError> {
@@ -875,26 +902,13 @@ fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Result<(), Cli
                     .reason("JOURNAL_MISMATCH"));
                 }
             }
-            let out = GitCall::new(repo)
-                .args(["status", "--porcelain=v1", "-uall", "--", ".canon"])
-                .run()
-                .map_err(|e| {
-                    refused(
-                        "PLAN_STALE",
-                        format!(
-                            "cannot inspect git status under `.canon/` during reconciliation: {}",
-                            e.stderr_text()
-                        ),
-                    )
-                    .reason("JOURNAL_MISMATCH")
-                })?;
-            let stdout = String::from_utf8_lossy(&out.stdout);
-            for line in stdout.lines() {
-                if line.len() < 4 {
-                    continue;
-                }
-                let path = line[3..].trim().trim_matches('"');
-                if is_excluded_control_path(path) || owned.contains(path) {
+            for path in changed_under_canon(repo)? {
+                let path = path.as_str();
+                if is_excluded_control_path(path)
+                    || owned.contains(path)
+                    || is_unfinished_write(&owned, path)
+                    || journal.uncommitted.contains(path)
+                {
                     continue;
                 }
                 return Err(refused(
@@ -908,6 +922,73 @@ fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Result<(), Cli
         }
     }
 
+    Ok(())
+}
+
+/// The paths under `.canon/` that git reports as changed, staged or untracked. A move counts as both of its paths.
+fn changed_under_canon(repo: &Path) -> Result<Vec<String>, CliError> {
+    let out = GitCall::new(repo)
+        .args([
+            "status",
+            "--porcelain=v1",
+            "--no-renames",
+            "-uall",
+            "--",
+            ".canon",
+        ])
+        .run()
+        .map_err(|e| {
+            refused(
+                "PLAN_STALE",
+                format!(
+                    "cannot inspect git status under `.canon/` during reconciliation: {}",
+                    e.stderr_text()
+                ),
+            )
+            .reason("JOURNAL_MISMATCH")
+        })?;
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|line| line.get(3..))
+        .map(|path| path.trim().trim_matches('"').to_string())
+        .filter(|path| !path.is_empty())
+        .collect())
+}
+
+/// Whether `rel_path` is what a write of an owned file left when it was killed.
+fn is_unfinished_write(owned: &BTreeSet<&str>, rel_path: &str) -> bool {
+    canon_store::atomic::finished_name(rel_path).is_some_and(|finished| owned.contains(finished))
+}
+
+/// Remove what killed writes left of the files `journal` owns: a run that is finished or taken back leaves none.
+fn remove_unfinished_writes(repo: &Path, journal: &MigrateJournal) -> Result<(), CliError> {
+    let owned: BTreeSet<&str> = journal.files.iter().map(|f| f.rel_path.as_str()).collect();
+    let folders: BTreeSet<&Path> = owned
+        .iter()
+        .filter_map(|path| Path::new(path).parent())
+        .collect();
+    let failed = |path: &Path, e: std::io::Error| {
+        refused(
+            "WRITE_FAILED",
+            format!("cannot clear `{}`: {e}", path.display()),
+        )
+    };
+    for folder in folders {
+        let entries = match fs::read_dir(repo.join(folder)) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(failed(folder, e)),
+        };
+        for entry in entries {
+            let entry = entry.map_err(|e| failed(folder, e))?;
+            let below = folder.join(entry.file_name());
+            let below = below.to_string_lossy().replace('\\', "/");
+            if is_unfinished_write(&owned, &below) {
+                let path = entry.path();
+                fs::remove_file(&path).map_err(|e| failed(&path, e))?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -947,7 +1028,9 @@ pub fn run_abort(repo: &Path, json: bool) -> u8 {
         return e.emit("canon migrate", json);
     }
 
-    if let Err(e) = rollback_journal(repo, &journal) {
+    if let Err(e) =
+        remove_unfinished_writes(repo, &journal).and_then(|()| rollback_journal(repo, &journal))
+    {
         return e.emit("canon migrate", json);
     }
 
@@ -1428,6 +1511,8 @@ pub struct Plan058b {
     pub sqlite_after_rows: Vec<SqliteRowFingerprint>,
     pub pre_approval_states: BTreeMap<String, EffectiveApprovalState>,
     pub summary_effects: Vec<Effect>,
+    /// Set for the layout stage ([`migrate_layout`]): the fingerprint of the records, the same before and after.
+    pub layout: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1472,6 +1557,8 @@ struct PersistedPlan058b {
     sqlite_before_rows: Vec<SqliteRowFingerprint>,
     sqlite_after_rows: Vec<SqliteRowFingerprint>,
     pre_approval_states: BTreeMap<String, EffectiveApprovalState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layout: Option<String>,
 }
 
 fn save_persisted_plan(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
@@ -1508,6 +1595,7 @@ fn save_persisted_plan(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
         sqlite_before_rows: plan.sqlite_before_rows.clone(),
         sqlite_after_rows: plan.sqlite_after_rows.clone(),
         pre_approval_states: plan.pre_approval_states.clone(),
+        layout: plan.layout.clone(),
     };
     let bytes = serde_json::to_vec(&persisted)
         .map_err(|e| refused("WRITE_FAILED", format!("cannot encode migration plan: {e}")))?;
@@ -1570,11 +1658,19 @@ fn load_persisted_plan(repo: &Path, expected_digest: &str) -> Result<Plan058b, C
         });
     }
     let mut summary_effects = Vec::new();
-    for w in &writes {
-        summary_effects.push(Effect::path("write", w.rel_path.clone()));
-    }
-    for r in &persisted.removals {
-        summary_effects.push(Effect::path("delete", r.clone()));
+    if persisted.layout.is_some() {
+        summary_effects.push(Effect::record("rewrite", "record files").detail(format!(
+            "{} file(s) written, {} removed; the rest of the run that was cut off",
+            writes.len(),
+            persisted.removals.len()
+        )));
+    } else {
+        for w in &writes {
+            summary_effects.push(Effect::path("write", w.rel_path.clone()));
+        }
+        for r in &persisted.removals {
+            summary_effects.push(Effect::path("delete", r.clone()));
+        }
     }
     if persisted.sqlite_upgrades > 0 {
         summary_effects.push(
@@ -1612,10 +1708,20 @@ fn load_persisted_plan(repo: &Path, expected_digest: &str) -> Result<Plan058b, C
         sqlite_after_rows: persisted.sqlite_after_rows,
         pre_approval_states: persisted.pre_approval_states,
         summary_effects,
+        layout: persisted.layout,
     })
 }
 
 impl Plan058b {
+    /// The format the repository has once this is done.
+    fn format(&self) -> &'static str {
+        if self.layout.is_some() {
+            paths::FORMAT_VERSION
+        } else {
+            migrate_layout::RECORDS_058
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         !self.needs_work
     }
@@ -1659,6 +1765,52 @@ pub fn maybe_run(repo: &Path, mode: &Mode, relay_args: &RelayArgs, json: bool) -
     Some(run_with_058b(repo, mode, relay_args, None, json))
 }
 
+/// The layout stage, when it is its turn: the records have the format of 0.58 and no earlier stage renames them. `None` when it
+/// has nothing to do. `more_left` says that other steps of `canon migrate` wait for the next run.
+pub fn maybe_run_layout(repo: &Path, mode: &Mode, more_left: bool, json: bool) -> Option<u8> {
+    if crate::old_layout::detect(repo).is_some() {
+        return None;
+    }
+    if !migrate_layout::records_are_current(read_format_marker(repo).as_deref()) {
+        match find_unmigrated_item(repo) {
+            Ok(None) => {}
+            Ok(Some(_)) => return None,
+            Err(err) => return Some(err.emit("canon migrate", json)),
+        }
+    }
+    match layout_plan(repo) {
+        Ok(None) => None,
+        Ok(Some(plan)) => Some(run_plan(repo, mode, plan, None, more_left, json)),
+        Err(err) => Some(err.emit("canon migrate", json)),
+    }
+}
+
+/// `canon migrate` that a server runs: the layout stage alone. The stages before it change files of the product's checkout,
+/// which a server does not have.
+pub fn run_served(repo: &Path, mode: &Mode, json: bool) -> u8 {
+    if let Some(code) = maybe_run_layout(repo, mode, false, json) {
+        return code;
+    }
+    // the records are older than format 0.58
+    if let Err(err) = check_admission(repo, "status") {
+        return err.emit("canon migrate", json);
+    }
+    crate::json_out::mark_unchanged();
+    if json {
+        crate::json_out::data(
+            "migrate",
+            &Migrate058bReport {
+                format: Some(paths::FORMAT_VERSION.to_string()),
+                changed: Some(false),
+                ..Migrate058bReport::default()
+            },
+        );
+    } else {
+        println!("canon migrate: nothing to move");
+    }
+    0
+}
+
 fn run_with_058b(
     repo: &Path,
     mode: &Mode,
@@ -1689,6 +1841,9 @@ fn run_with_058b(
                 .reason("JOURNAL_MISMATCH")
                 .emit("canon migrate", json);
             }
+            if let Err(e) = remove_unfinished_writes(repo, journal) {
+                return e.emit("canon migrate", json);
+            }
         }
         match load_persisted_plan(repo, &journal.plan_digest) {
             Ok(p) => p,
@@ -1708,7 +1863,7 @@ fn run_with_058b(
             crate::json_out::data(
                 "migrate",
                 &Migrate058bReport {
-                    format: Some(paths::FORMAT_VERSION.to_string()),
+                    format: Some(migrate_layout::RECORDS_058.to_string()),
                     changed: Some(false),
                     plan_digest: Some(plan.plan_digest),
                     ..Migrate058bReport::default()
@@ -1717,19 +1872,31 @@ fn run_with_058b(
         } else {
             println!(
                 "canon migrate: repository is already at format {}",
-                paths::FORMAT_VERSION
+                migrate_layout::RECORDS_058
             );
         }
         return 0;
     }
+    run_plan(repo, mode, plan, existing_journal, false, json)
+}
 
+/// Preview `plan`, or commit it: a new one, or the one `existing_journal` was cut off in.
+fn run_plan(
+    repo: &Path,
+    mode: &Mode,
+    plan: Plan058b,
+    existing_journal: Option<MigrateJournal>,
+    more_left: bool,
+    json: bool,
+) -> u8 {
+    let format = plan.format();
     match mode {
         Mode::Preview => {
             if json {
                 crate::json_out::data(
                     "migrate",
                     &Migrate058bReport {
-                        format: Some(paths::FORMAT_VERSION.to_string()),
+                        format: Some(format.to_string()),
                         plan_digest: Some(plan.plan_digest.clone()),
                         effects: plan
                             .summary_effects
@@ -1747,7 +1914,7 @@ fn run_with_058b(
                 );
             } else {
                 println!(
-                    "canon migrate (0.58b preview, planDigest={}):",
+                    "canon migrate ({format} preview, planDigest={}):",
                     plan.plan_digest
                 );
                 for effect in &plan.summary_effects {
@@ -1771,22 +1938,46 @@ fn run_with_058b(
                 )
                 .emit("canon migrate", json);
             }
-            if let Err(e) = commit_prechecks(repo, existing_journal.is_some()) {
+            if let Err(e) =
+                commit_prechecks(repo, existing_journal.is_some(), plan.layout.is_some())
+            {
                 return e.emit("canon migrate", json);
             }
             match execute_plan(repo, &plan, existing_journal) {
                 Ok(report) => {
+                    let left = if plan.layout.is_some() {
+                        more_left.then_some("it does the other steps that are left")
+                    } else {
+                        (!matches!(migrate_layout::found(repo), Ok(None))).then_some(
+                            "it moves the evidence, reviews and findings to the layout of format 0.63.1",
+                        )
+                    };
                     if json {
-                        crate::json_out::data("migrate", &report);
+                        match left {
+                            Some(why) => crate::json_out::data_with_next(
+                                "migrate",
+                                &report,
+                                &crate::migrate::run_again(why),
+                            ),
+                            None => crate::json_out::data("migrate", &report),
+                        }
+                    } else if plan.layout.is_some() {
+                        println!("canon migrate: migrated repository to format {format}");
+                        for effect in &report.effects {
+                            println!("  {effect}");
+                        }
                     } else {
                         println!(
                             "canon migrate: migrated repository to format {} (records={}, approvals={}, sqlite={}, refs={})",
-                            paths::FORMAT_VERSION,
+                            format,
                             plan.record_upgrades,
                             plan.brief_approvals_folded,
                             plan.sqlite_upgrades,
                             plan.references_rewritten
                         );
+                    }
+                    if let Some(why) = left.filter(|_| !json) {
+                        println!("canon migrate: run `canon migrate` again; {why}");
                     }
                     0
                 }
@@ -1857,7 +2048,12 @@ fn validate_relay_args(relay: &RelayArgs) -> Result<(), CliError> {
 }
 
 /// Commit-time operational pre-checks (F2): clean `.canon/` working tree and empty `_staging/`.
-fn commit_prechecks(repo: &Path, resuming: bool) -> Result<(), CliError> {
+fn commit_prechecks(repo: &Path, resuming: bool, layout: bool) -> Result<(), CliError> {
+    // The layout stage moves the staged records too, and copies what is not committed before it touches it.
+    if layout {
+        return Ok(());
+    }
+
     // 1. No records in `_staging` or `_staging_divergence`
     let ledger = canon_gate::GateCtx::from_repo(repo).ledger_root;
     for staging in [ledger.join("_staging"), ledger.join("_staging_divergence")] {
@@ -1866,13 +2062,13 @@ fn commit_prechecks(repo: &Path, resuming: bool) -> Result<(), CliError> {
             return Err(refused(
                 "MIGRATION_CONFLICT",
                 format!(
-                    "staged records exist under `{}`; run `canon gate promote` first",
+                    "staged records exist under `{}`; run `canon gate promote` with the canon that staged them first",
                     rel_slash(repo, &staging)
                 ),
             )
             .reason("STAGED_RECORDS")
             .hint(atip::Hint::text(
-                "run `canon gate promote` to clear staged records, then run `canon migrate` again",
+                "run `canon gate promote` with canon 0.63.0 or the older version that staged the records, then run `canon migrate` again",
             )));
         }
     }
@@ -1982,7 +2178,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         let schema = val.get("schema").and_then(Value::as_u64).unwrap_or(0);
         let is_post_058a = val.get("digest").is_some()
             || parsed_kind.is_some_and(|k| {
-                !canon_store::envelope_check::is_pre_058a_generation(
+                !canon_model::envelope_check::is_pre_058a_generation(
                     k,
                     u32::try_from(schema).unwrap_or(u32::MAX),
                 )
@@ -2714,7 +2910,8 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         writes_map.insert(".gitignore".to_string(), updated.into_bytes());
     }
 
-    let format_marker_needed = read_format_marker(repo).as_deref() != Some(paths::FORMAT_VERSION);
+    let format_marker_needed =
+        !migrate_layout::records_are_current(read_format_marker(repo).as_deref());
 
     let has_data_changes = record_upgrades > 0
         || brief_approvals_folded > 0
@@ -2828,7 +3025,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
             PreservationOutcome::Success,
             format!(
                 "migrated repository to format {}: {} record(s), {} brief approval(s), {} SSH retirement(s), {} SQLite row(s)",
-                paths::FORMAT_VERSION,
+                migrate_layout::RECORDS_058,
                 upgraded_rels.iter().filter(|rel| kept(rel)).count(),
                 folded_rels.iter().filter(|rel| kept(rel)).count(),
                 ssh_retirements,
@@ -2900,7 +3097,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     if format_marker_needed {
         writes_map.insert(
             paths::FORMAT_FILE.to_string(),
-            format!("{}\n", paths::FORMAT_VERSION).into_bytes(),
+            format!("{}\n", migrate_layout::RECORDS_058).into_bytes(),
         );
     }
 
@@ -2958,7 +3155,69 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         sqlite_after_rows,
         pre_approval_states,
         summary_effects,
+        layout: None,
     })
+}
+
+/// The plan of the layout stage ([`migrate_layout::plan`]) for the same journal, and `None` when it has nothing to do.
+fn layout_plan(repo: &Path) -> Result<Option<Plan058b>, CliError> {
+    let Some(planned) = migrate_layout::plan(repo)? else {
+        return Ok(None);
+    };
+    let mut writes: Vec<PlannedWrite> = planned
+        .writes
+        .into_iter()
+        .map(|(rel_path, bytes)| PlannedWrite { rel_path, bytes })
+        .collect();
+    let mut summary_effects = planned.effects;
+    let attributes = canon_store::evidence_files::missing_attributes(repo).map_err(|e| {
+        crate::read_cause::repo_error(format!(
+            "cannot read `{}`: {e}",
+            paths::RECORD_ATTRIBUTES_FILE
+        ))
+    })?;
+    if let Some(text) = attributes {
+        summary_effects.push(migrate_layout::attributes_effect());
+        writes.push(PlannedWrite {
+            rel_path: paths::RECORD_ATTRIBUTES_FILE.to_string(),
+            bytes: text.into_bytes(),
+        });
+    }
+    let format_marker_needed = read_format_marker(repo).as_deref() != Some(paths::FORMAT_VERSION);
+    if format_marker_needed {
+        writes.push(PlannedWrite {
+            rel_path: paths::FORMAT_FILE.to_string(),
+            bytes: format!("{}\n", paths::FORMAT_VERSION).into_bytes(),
+        });
+    }
+    let mut hash = Sha256::new();
+    for write in &writes {
+        hash.update(format!("write {} ", write.rel_path));
+        hash.update(Sha256::digest(&write.bytes));
+    }
+    for removal in &planned.removals {
+        hash.update(format!("remove {removal}\n"));
+    }
+    Ok(Some(Plan058b {
+        plan_digest: format!("sha256:{:x}", hash.finalize()),
+        needs_work: true,
+        record_upgrades: 0,
+        brief_approvals_folded: 0,
+        ssh_retirements: 0,
+        sqlite_upgrades: 0,
+        relay_files_removed: 0,
+        references_rewritten: 0,
+        format_marker_needed,
+        gitignore_needed: false,
+        writes,
+        removals: planned.removals,
+        sqlite_rekeys: Vec::new(),
+        sqlite_before_rows: Vec::new(),
+        sqlite_after_rows: Vec::new(),
+        pre_approval_states: BTreeMap::new(),
+        summary_effects,
+        layout: Some(planned.records),
+    }))
 }
 
 /// Execute the 0.58b plan under the crash-safe journal with pre/post verification and automatic
@@ -2975,12 +3234,24 @@ fn execute_plan(
         let baseline_canon_tracked = baseline_commit
             .as_deref()
             .map_or_default(|sha| git_tree_paths_under_canon(repo, sha));
+        // a server puts its folder back from the records' own history
+        let served = crate::served::served();
+        let uncommitted: BTreeSet<String> =
+            if plan.layout.is_some() && !served && in_git_work_tree(repo) {
+                changed_under_canon(repo)?.into_iter().collect()
+            } else {
+                BTreeSet::new()
+            };
+        // what git cannot give back is copied first
+        let in_git = |rel: &str| {
+            served || (baseline_canon_tracked.contains(rel) && !uncommitted.contains(rel))
+        };
         let mut intents = Vec::new();
         let mut backup_map = BTreeMap::new();
         for w in &plan.writes {
             let full = repo.join(&w.rel_path);
             let before_sha = sha256_file(&full)?;
-            if before_sha.is_some() && !baseline_canon_tracked.contains(&w.rel_path) {
+            if before_sha.is_some() && !in_git(&w.rel_path) {
                 let backup_rel = format!(".canon/migrate/before/{}", w.rel_path);
                 let orig = fs::read(&full).map_err(|e| {
                     refused(
@@ -3007,7 +3278,7 @@ fn execute_plan(
         for r in &plan.removals {
             let full = repo.join(r);
             let before_sha = sha256_file(&full)?;
-            if before_sha.is_some() && !baseline_canon_tracked.contains(r) {
+            if before_sha.is_some() && !in_git(r) {
                 let backup_rel = format!(".canon/migrate/before/{r}");
                 let orig = fs::read(&full)
                     .map_err(|e| refused("WRITE_FAILED", format!("cannot back up `{r}`: {e}")))?;
@@ -3037,6 +3308,7 @@ fn execute_plan(
             sqlite_before_rows: plan.sqlite_before_rows.clone(),
             sqlite_after_rows: plan.sqlite_after_rows.clone(),
             backup_map,
+            uncommitted,
         };
         save_persisted_plan(repo, plan)?;
         write_journal(repo, &j)?;
@@ -3269,9 +3541,17 @@ fn execute_plan(
     cleanup_completed_migrate_scratch(repo);
 
     Ok(Migrate058bReport {
-        format: Some(paths::FORMAT_VERSION.to_string()),
+        format: Some(plan.format().to_string()),
         plan_digest: Some(plan.plan_digest.clone()),
         changed: Some(true),
+        effects: if plan.layout.is_some() {
+            plan.summary_effects
+                .iter()
+                .map(safety::effect_line)
+                .collect()
+        } else {
+            Vec::new()
+        },
         record_upgrades: Some(plan.record_upgrades),
         brief_approvals_folded: Some(plan.brief_approvals_folded),
         ssh_retirements: Some(plan.ssh_retirements),
@@ -3283,6 +3563,17 @@ fn execute_plan(
 }
 
 fn verify_post_migration(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
+    if let Some(before) = &plan.layout {
+        return if migrate_layout::fingerprint(repo)? == *before {
+            Ok(())
+        } else {
+            Err(refused(
+                "MIGRATION_INVALID",
+                "the records after the move are not the records before it; everything was put back",
+            )
+            .reason("FIXITY_FAILED"))
+        };
+    }
     // 1. Verify every written record JSON passes JCS digest verification.
     for w in &plan.writes {
         if !w.rel_path.ends_with(".json")
@@ -3310,7 +3601,7 @@ fn verify_post_migration(repo: &Path, plan: &Plan058b) -> Result<(), CliError> {
                 .reason("FIXITY_FAILED")
             })?;
             if let Some(kind) = parse_record_kind(kind_str) {
-                canon_store::envelope_check::validate_record(
+                canon_model::envelope_check::validate_record(
                     kind,
                     &canon_model::evidence::RawRecord(val),
                 )

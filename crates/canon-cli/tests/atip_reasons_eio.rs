@@ -13,6 +13,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -772,15 +774,10 @@ fn atip_reasons_12_the_files_a_migrate_plan_and_its_preview_read_are_migration_u
     let d = dir.path();
     // A record in the 0.29 layout: `kind=evidence_record/<key>__<12 hex>.json`, its body's kind `evidence_record`.
     let ledger = d.join(".canon/ledger/kind=evidence");
-    let record = fs::read_dir(&ledger)
-        .unwrap()
-        .flatten()
-        .next()
-        .unwrap()
-        .path();
+    let record = records::record_files(&ledger).remove(0);
     let legacy = d.join(".canon/ledger/kind=evidence_record");
     fs::create_dir_all(&legacy).unwrap();
-    let text = fs::read_to_string(&record)
+    let text = serde_json::to_string_pretty(&records::records_in(&record)[0])
         .unwrap()
         .replace("\"kind\": \"evidence\"", "\"kind\": \"evidence_record\"");
     fs::write(

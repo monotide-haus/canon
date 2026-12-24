@@ -1,0 +1,303 @@
+//! The lines of a brief that speak of deleting or contacting (0.63.1). A delegation whose `untouched` keeps one of the
+//! two for a person asks for an answer to each such line: the kind in the frontmatter's `touches`, which leaves the brief
+//! to a person, or a `waive` entry that an approving plan review has read.
+//!
+//! Every line of the body is read, whatever its section: fenced code and the title too, the frontmatter, HTML comments
+//! and canon's `Approved:` line not. A line is asked about when it holds a word of a kind's list, ignoring letter case,
+//! negated or quoted as well: telling what a sentence means is the reader's part.
+
+use std::path::Path;
+
+use canon_ingest::brief::Brief;
+use canon_model::files::brief::{Touch, Waiver};
+use canon_model::files::policy_yaml::BriefsSection;
+use canon_model::paths;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::cli_error::CliError;
+
+pub const DELETION_RULE: &str = "brief.deletion-word";
+pub const CONTACT_RULE: &str = "brief.contact-word";
+/// A `touches` that names paths and no kind.
+pub const NO_KIND_RULE: &str = "brief.no-kind";
+pub const TOUCHES_MISSING_RULE: &str = "brief.touches-missing";
+/// The section a waiver names for a line above the first `## ` heading, and for a finding of the whole brief.
+pub const WHOLE_BRIEF: &str = "brief";
+
+const DELETION: [&str; 24] = [
+    "delet",
+    "destroy",
+    "erase",
+    "purge",
+    "revok",
+    "wipe",
+    "drop table",
+    "drop column",
+    "sign out",
+    "sign-out",
+    "signout",
+    "end every",
+    "end all",
+    "삭제",
+    "파기",
+    "폐기",
+    "지우",
+    "지운",
+    "지워",
+    "지웁",
+    "없애",
+    "끝내",
+    "끊",
+    "로그아웃",
+];
+const CONTACT: [&str; 9] = [
+    "email",
+    "e-mail",
+    "notif",
+    "send a message",
+    "sends a message",
+    "연락",
+    "메일",
+    "발송",
+    "알림",
+];
+
+/// The words of each kind, in lower case: canon's own, or those of the policy's `briefs.risk_words`.
+#[derive(Debug, Clone)]
+pub struct Words {
+    deletion: Vec<String>,
+    contact: Vec<String>,
+    /// What the `untouched` of some `delegation:` entry holds. Nothing is asked about a brief where no entry has one.
+    kept: Vec<Touch>,
+}
+
+impl Default for Words {
+    /// canon's own words, under a policy that keeps nothing out.
+    fn default() -> Self {
+        Self {
+            deletion: DELETION.map(str::to_string).to_vec(),
+            contact: CONTACT.map(str::to_string).to_vec(),
+            kept: Vec::new(),
+        }
+    }
+}
+
+impl Words {
+    /// The words of the repository at `repo`. A list the policy has replaces canon's of its kind, and an empty one turns
+    /// the kind off. A `briefs` section that does not read is refused; a policy that is no YAML is the gate's to report.
+    pub fn read(repo: &Path) -> Result<Self, CliError> {
+        let raw = match std::fs::read_to_string(repo.join(paths::POLICY_FILE)) {
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => {
+                return Err(crate::cli_error::failed(
+                    crate::read_cause::policy_code(&e),
+                    format!("cannot read `{}`: {e}", paths::POLICY_FILE),
+                )
+                .hint(atip::Hint::text(crate::served::operators(
+                    "make the policy file readable by this user, then run the command again",
+                ))))
+            }
+        };
+        let Ok(serde_yaml::Value::Mapping(policy)) = serde_yaml::from_str(&raw) else {
+            return Ok(Self::default());
+        };
+        let mut words = Self {
+            kept: crate::delegation::declared_in(&raw)
+                .grants
+                .into_iter()
+                .filter_map(|grant| grant.scope.untouched)
+                .flatten()
+                .collect(),
+            ..Self::default()
+        };
+        let Some(section) = policy.get("briefs") else {
+            return Ok(words);
+        };
+        let section: BriefsSection = serde_yaml::from_value(section.clone()).map_err(|e| {
+            crate::cli_error::refused(
+                "POLICY_INVALID",
+                format!("`briefs` in {} does not read: {e}", paths::POLICY_FILE),
+            )
+            .hint(atip::Hint::text("`briefs.risk_words` has the optional keys `deletion` and `contact`, each a list of words; fix it, then the owner approves the policy again (`canon policy approve`)"))
+        })?;
+        let listed = section.risk_words.unwrap_or_default();
+        let lower = |list: Vec<String>| -> Vec<String> {
+            list.iter()
+                .map(|word| word.trim().to_lowercase())
+                .filter(|word| !word.is_empty())
+                .collect()
+        };
+        if let Some(list) = listed.deletion {
+            words.deletion = lower(list);
+        }
+        if let Some(list) = listed.contact {
+            words.contact = lower(list);
+        }
+        Ok(words)
+    }
+
+    /// Whether some entry keeps anything out, so that a brief is asked what it touches.
+    pub fn any_kept(&self) -> bool {
+        !self.kept.is_empty()
+    }
+}
+
+/// The rule that reports a line of `touch`'s words.
+pub fn rule_of(touch: Touch) -> &'static str {
+    match touch {
+        Touch::Contact => CONTACT_RULE,
+        _ => DELETION_RULE,
+    }
+}
+
+/// Whether a `waive` entry of `rule` needs `match`: none answers a whole section unseen.
+pub fn needs_match(rule: &str) -> bool {
+    rule == DELETION_RULE || rule == CONTACT_RULE
+}
+
+/// A line that holds a word of a kind's list; a line with words of both kinds is asked about twice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub touch: Touch,
+    /// The key of the section the line is in, or [`WHOLE_BRIEF`].
+    pub section: &'static str,
+    pub line: usize,
+    /// The line, its runs of white space made one: what a `match` is looked for in.
+    pub text: String,
+}
+
+/// The asked lines of the brief `text`, parsed as `brief`, in file order. `text` has `\n` line endings.
+pub fn asked(text: &str, brief: &Brief, words: &Words) -> Vec<Asked> {
+    let approved = canon_ingest::contract::approval_line(text).map(|index| index + 1);
+    let mut found = Vec::new();
+    for line in canon_ingest::brief::body_lines(text) {
+        if line.text.is_empty() || approved == Some(line.no) {
+            continue;
+        }
+        let flat = line.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let lower = flat.to_lowercase();
+        for (touch, list) in [
+            (Touch::Deletion, &words.deletion),
+            (Touch::Contact, &words.contact),
+        ] {
+            if !words.kept.contains(&touch)
+                || !list.iter().any(|word| lower.contains(word.as_str()))
+            {
+                continue;
+            }
+            let section = brief
+                .sections
+                .iter()
+                .find(|section| (section.start..section.end).contains(&(line.no - 1)))
+                .map_or(WHOLE_BRIEF, |section| section.key);
+            found.push(Asked {
+                touch,
+                section,
+                line: line.no,
+                text: flat.clone(),
+            });
+        }
+    }
+    found
+}
+
+/// The `waive` entries of `brief` that answer an asked line or a `touches` without a kind: the ones a review records.
+pub fn answers(brief: &Brief) -> Vec<Waiver> {
+    let filled = |value: &Option<String>| {
+        value
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+    };
+    brief
+        .frontmatter
+        .iter()
+        .flat_map(|front| &front.waivers)
+        .filter(|entry| entry.unknown_keys.is_empty() && entry.not_text.is_empty())
+        .filter_map(|entry| {
+            let rule = filled(&entry.rule)?;
+            let needs = needs_match(&rule);
+            if !needs && rule != NO_KIND_RULE {
+                return None;
+            }
+            let match_text = entry.match_text.clone();
+            match &match_text {
+                Some(text) if text.trim().is_empty() => return None,
+                None if needs => return None,
+                _ => {}
+            }
+            Some(Waiver {
+                rule,
+                section: filled(&entry.section)?,
+                reason: filled(&entry.reason)?,
+                match_text,
+            })
+        })
+        .collect()
+}
+
+/// Whether the entry `answer` answers the asked line.
+pub fn covers(answer: &Waiver, line: &Asked) -> bool {
+    answer.rule == rule_of(line.touch)
+        && answer.section == line.section
+        && answer
+            .match_text
+            .as_deref()
+            .is_some_and(|text| line.text.contains(text))
+}
+
+/// Whether `brief` names paths in `touches` and none of the four kinds.
+pub fn names_no_kind(brief: &Brief) -> bool {
+    brief.frontmatter.as_ref().is_some_and(|front| {
+        front.touches.as_ref().is_some_and(Vec::is_empty) && !front.touched_paths.is_empty()
+    })
+}
+
+/// An asked line and what answers it, as `canon reviews brief` shows it to the reviewer.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AskedLine {
+    pub kind: Touch,
+    pub section: &'static str,
+    pub line: usize,
+    pub text: String,
+    /// `touches` when the frontmatter declares the kind, `waive` when an entry answers the line, else `none`.
+    pub answered_by: &'static str,
+    /// The reason of the `waive` entry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// Every asked line of `brief` with its answer.
+pub fn with_answers(text: &str, brief: &Brief, words: &Words) -> Vec<AskedLine> {
+    let answers = answers(brief);
+    let declared = brief
+        .frontmatter
+        .as_ref()
+        .and_then(|front| front.touches.as_deref())
+        .unwrap_or_default();
+    asked(text, brief, words)
+        .into_iter()
+        .map(|line| {
+            let waived = answers.iter().find(|answer| covers(answer, &line));
+            let (answered_by, reason) = if declared.contains(&line.touch) {
+                ("touches", None)
+            } else if let Some(answer) = waived {
+                ("waive", Some(answer.reason.clone()))
+            } else {
+                ("none", None)
+            };
+            AskedLine {
+                kind: line.touch,
+                section: line.section,
+                line: line.line,
+                text: line.text,
+                answered_by,
+                reason,
+            }
+        })
+        .collect()
+}

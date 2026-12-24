@@ -85,7 +85,6 @@
 //! the SAME exit code this module's contract above assigns the same
 //! condition — see [`TypedContractError`].
 
-use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use canon_gate::staleness::Unresolvable;
@@ -130,7 +129,7 @@ pub struct GateViolation<'a> {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `record-unreadable`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -770,6 +769,19 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory("advisory_records", message, Vec::new()));
     }
+    let concurrent = crate::workflow::commands::concurrent_notes(&repo, &gate_context);
+    if !concurrent.is_empty() {
+        let message = format!(
+            "{} record(s) written by writers who did not see each other, to read over; none fails the gate",
+            concurrent.len()
+        );
+        let lines: String = concurrent
+            .iter()
+            .map(|note| format!("  {note}\n"))
+            .collect();
+        crate::say_raw!(json, "\nadvisory: {message}\n{lines}");
+        advisories.push(advisory("concurrent_events", message, concurrent));
+    }
     if let Some(count) = canon_gate::spec_coverage::coverage_off_scenarios(&gate_context) {
         crate::say_raw!(json, "{}", format_coverage_off_advisory(count));
         advisories.push(advisory(
@@ -837,10 +849,10 @@ pub fn run_check(
     // The cells of passing evidence whose base commit git could not read (0.39): staleness could not be judged for them, and the verdicts above are what they were.
     let all = gate_context.staleness_unresolvable();
     let unresolvable = match &scope {
-        None => Cow::Borrowed(all),
+        None => all.named(&gate_context),
         // a server that judges a part, a pull request, says it of that part
-        Some(_) if code_commit::named().is_some() => Cow::Owned(all.of(ours)),
-        Some(_) => Cow::Owned(Unresolvable::none()),
+        Some(_) if code_commit::named().is_some() => all.of(ours).named(&gate_context),
+        Some(_) => Unresolvable::none(),
     };
     if !unresolvable.is_empty() {
         let message = crate::served::unresolvable(&unresolvable);
@@ -2451,28 +2463,14 @@ pub(crate) fn try_promote(
     ledger_root: &Path,
     location: &str,
 ) -> Result<String, Box<PromoteRefusal>> {
-    promotion_outcome(promote_staged(
+    let promoted = promote_staged(
         &GitTier::new(evidence_staging_dir(ledger_root)),
         &GitTier::new(ledger_root),
         Path::new(location),
-    ))
-}
-
-/// [`try_promote`] for one record of a batch, promoted through the batch's
-/// own `EvidencePromoter` (one committed-history read for the batch).
-pub(crate) fn try_promote_in(
-    promoter: &mut canon_gate::promote::EvidencePromoter<'_>,
-    location: &str,
-) -> Result<String, Box<PromoteRefusal>> {
-    promotion_outcome(promoter.promote(Path::new(location)))
-}
-
-fn promotion_outcome(
-    promoted: Result<PromoteReport, canon_store::tier::StoreError>,
-) -> Result<String, Box<PromoteRefusal>> {
+    );
     match promoted {
-        // The report carries exactly this one candidate: committed or
-        // recovered, or refused.
+        // The report carries exactly the records of this one file: committed or
+        // recovered in one ledger file, or refused.
         Ok(report) => match report.promoted.iter().chain(&report.recovered).next().filter(|_| report.is_clean()) {
             Some(landed) => Ok(landed.target.display().to_string()),
             None => Err(Box::new(PromoteRefusal {

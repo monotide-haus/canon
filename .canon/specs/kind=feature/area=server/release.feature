@@ -60,3 +60,25 @@ Feature: server release
     Given values written for the chart before 0.63
     When the chart is rendered
     Then it is refused, and the message names the guide for moving
+
+  # canon: {"schema":1,"at":"2026-12-24T13:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-1-evidence-storage.F3
+  @server.release.07
+  Scenario: The chart passes on how large a file may be, and the image has git LFS
+    Given values with `settings.uploads.maxMib`
+    When the chart is rendered and the image is started
+    Then the settings file has the limit
+    And git-lfs runs in the image as the server's user
+
+  # canon: {"schema":1,"at":"2026-12-24T16:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-63-1-evidence-storage.F4
+  @server.release.08
+  Scenario: The chart passes on the lake, and the image has DuckDB
+    Given values with settings.archive and the Secret of the lake
+    When the chart is rendered and the image is started
+    Then the settings name the files of the Secret, which are mounted read-only
+    And DuckDB loads its three extensions in the image as the server's user, without a network

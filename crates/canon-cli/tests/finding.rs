@@ -17,6 +17,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -60,14 +62,7 @@ fn repo() -> tempfile::TempDir {
 /// read — this file deliberately owns no in-process knowledge of
 /// canon's layout beyond the one path the CLI documents.
 fn files(root: PathBuf) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(&root) else {
-        return Vec::new();
-    };
-    let mut paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).collect();
-    // Total, data-derived order so an assertion never depends on
-    // filesystem walk order.
-    paths.sort();
-    paths
+    records::files_below(&root)
 }
 
 fn staged_findings(repo: &Path) -> Vec<PathBuf> {
@@ -1887,9 +1882,11 @@ fn finding_close_86_a_staged_close_with_a_reason_promotes_and_a_bare_reason_chan
     let mut tampered = promoted_close;
     tampered["reason"] = "a different story".into();
     tampered["at"] = "2030-01-01T00:00:00Z".into();
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Finding, &mut tampered)
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Finding, &mut tampered)
         .unwrap();
-    let staging = repo.join(".canon/ledger/_staging/kind=finding");
+    let staging = repo
+        .join(".canon/ledger/_staging/kind=finding")
+        .join(format!("change={CHANGE}"));
     std::fs::create_dir_all(&staging).unwrap();
     std::fs::write(
         staging.join(&promoted_name),
@@ -1901,7 +1898,7 @@ fn finding_close_86_a_staged_close_with_a_reason_promotes_and_a_bare_reason_chan
     let layout = run_canon(&["gate", "promote"], repo);
     let layout_text = format!("{}{}", stdout(&layout), stderr(&layout));
     let wanted = layout_text
-        .split("expected `kind=finding/")
+        .split(&format!("expected `kind=finding/change={CHANGE}/"))
         .nth(1)
         .and_then(|r| r.split('`').next())
         .expect("the layout refusal names the file")

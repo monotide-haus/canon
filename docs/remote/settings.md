@@ -8,12 +8,19 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 |---|---|
 | `url` | the address clients and browsers use. An approval must come from it, and it is the audience of a CI job's identity token |
 | `data` (chart) | the folder of the records, uploads and hashed tokens. One server process owns it |
+| `uploads.maxMib` | optional: how large one file a client sends may be, in MiB, a whole number from 1 on. Default 25. A file put beside a brief (`canon files put`) lies in git as it is, also with `attachments: lfs`, and is at most 25 MiB whatever this says: attach videos and large pictures to evidence. A file must arrive within 150 seconds, and each write waits at most 45 seconds for its files to reach the [git host](records-host.md#attached-files). How much room they take: [Attached files](records-host.md#attached-files) |
 | `owners` | the GitHub accounts served, each `{name, code}` with `code: mirror` or `code: github-app` |
 | `mirror.url` | a git host that serves `<url>/<owner>/<name>.git`; needed by an owner on the mirror |
 | `mirror.usernameFile`, `mirror.tokenFile` (chart) | files with its user name and token |
 | `records.url` | optional: the git host that keeps the records, an address with `{owner}` and `{name}`. See [Keep the records on a git host](records-host.md) |
 | `records.repositories` | the repositories whose records it keeps, each `<owner>/<name>`; the others keep theirs in `data` alone |
 | `records.usernameFile`, `records.tokenFile` (chart) | files with a user name and token that may write there. The server reads them at each use |
+| `archive.dataPath` | optional: the S3 bucket that takes superseded evidence, `s3://<bucket>/` or a folder in it. Without `archive` the evidence stays in the records. See [Move old evidence to a DuckLake](archive.md) |
+| `archive.endpoint`, `archive.region` | optional: the address of the S3 store, by default AWS, and its region, by default `us-east-1` |
+| `archive.keepDays` | optional: how many days superseded evidence stays before it is moved. Default 30 |
+| `archive.catalogFile` (chart) | a file with the address of the DuckLake's Postgres database, `host=... dbname=... user=... password=...`. The server reads it at each use |
+| `archive.accessKeyIdFile`, `archive.secretAccessKeyFile` (chart) | files with the key of the bucket, one value in each. The server reads them at each use |
+| `archive.duckdb` | optional: the folder with `duckdb` and its extensions `ducklake`, `postgres_scanner` and `httpfs`. The image has it in the default place |
 | `githubApp.webhookPath` | optional: the path GitHub sends its news to, by default `/webhooks/github`. It cannot be `/web`, `/healthz` or under `/repos/` |
 | `githubApp.appIdFile`, `.privateKeyFile`, `.webhookSecretFile` (chart) | files with the app's id, key and webhook secret; needed by an owner on the app |
 | `githubApp.apiUrl`, `githubApp.gitUrl` | optional: the addresses of GitHub's API and of its repositories, by default `https://api.github.com` and `https://github.com`. Set them for GitHub Enterprise Server |
@@ -36,7 +43,7 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 | the `webhookPath` | GitHub, `POST` only | nothing; the one path that must be public |
 | `/healthz` | probes | nothing; do not route it from outside |
 
-The proxy in front must remove the sign-on headers from requests that come from outside, allow bodies of 25 MiB, and wait two minutes for an answer. It must also provide TLS: the server speaks plain HTTP. The server keeps at most 256 connections at a time.
+The proxy in front must remove the sign-on headers from requests that come from outside, allow bodies of `uploads.maxMib`, 25 MiB by default, and wait two minutes for an answer. It must also provide TLS: the server speaks plain HTTP. The server keeps at most 256 connections at a time, and sends at most 128 attached files at once: a paused video counts, and never stops a write.
 
 ## Subcommands
 
@@ -46,7 +53,8 @@ The proxy in front must remove the sign-on headers from requests that come from 
 | `import --repository <owner/name> [--commit <sha>]` | [moves a repository in](connect.md); `--records` and `--leave` are for [the old remote mode](migrate.md) |
 | `export --repository <owner/name> --out <dir>` | writes the records as a folder for local mode |
 | `backup --out <dir>`, `restore --repository <owner/name> --from <dir>` | [backup and restore](backup.md) |
-| `publish --repository <owner/name>` | [puts the records on a git host](records-host.md#the-branch-is-gone) that lost its branch |
+| `publish --repository <owner/name>` | [puts the records on a git host](records-host.md#the-branch-is-gone) that lost its branch, and makes the [attached files](records-host.md#attached-files) whole on both sides |
+| `archive [--repository <owner/name>] [--refill]` | [moves old evidence to the lake](archive.md) now, for one repository or all; `--refill` gives [a lake that was lost](backup.md#the-lake-is-lost) its records again |
 | `replaced --repository <owner/name> [--confirmed <commit> --by <name>]` | lists the writes that are missing after [the git host was put back](records-host.md#the-host-was-put-back), and ends the notice |
 | `tokens create`, `tokens list`, `tokens revoke` | [agent tokens](clients.md) |
 | `github-app --name <name>` | prints the manifest to [create the GitHub App](code-access.md#create-the-github-app) from |

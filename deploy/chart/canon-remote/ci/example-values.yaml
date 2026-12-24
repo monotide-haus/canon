@@ -9,6 +9,12 @@ settings:
   records:
     url: https://git.example.com/canon/{owner}-{name}.git
     repositories: [widgets/gear]
+  archive:
+    dataPath: s3://records-archive/
+    endpoint: https://s3.example.com
+    keepDays: 60
+  uploads:
+    maxMib: 100
   githubApp:
     webhookPath: /hooks/github
   signOn:
@@ -19,6 +25,7 @@ settings:
 secrets:
   mirror: {name: canon-code-reader}
   records: {name: canon-records-writer}
+  archive: {name: canon-lake}
   approvers: {name: canon-approvers}
   githubApp: {name: canon-github-app}
 backup:

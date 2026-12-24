@@ -5,7 +5,8 @@
 //! objects they are, and each one on the disk is hashed again before the repository is there. With [`OldHost`] the records
 //! come from the records repository of canon 0.51 to 0.62 instead, and only the settings from the product commit.
 //! canon's scenario index is in no product commit, so canon builds it before the first commit is made: every command works
-//! at once, and a rollback or a backup brings the index back with the records.
+//! at once, and a rollback or a backup brings the index back with the records. Record files in the layout of an earlier
+//! canon are moved before that commit too ([`crate::migrate`]).
 //!
 //! **Out** ([`export`]): the last commit's files as a plain folder for local mode, with the progress database.
 //!
@@ -22,6 +23,7 @@ use serde_json::{json, Map, Value};
 
 use crate::code::{self, Code, CredentialFiles, Credentials as _, Failed, Remote, FIRST_FETCH};
 use crate::git::Git;
+use crate::lfs;
 use crate::run::{
     Acting, Caller, Code as Commits, Folder, Found, Invocation, Kind, Operations, Output, Placed,
     Records, Repositories, Repository, StoreError, Writer, RECORDS_REF,
@@ -132,10 +134,26 @@ pub fn import(
             .into_iter()
             .partition(|file| !is_left_out(&file.path));
         check(&files)?;
-        check_out(folder, &files)?;
+        let mut hosts = Vec::new();
+        if let Some(old) = &request.records {
+            hosts.push(old_host(old)?);
+        }
+        hosts.push(remote);
+        check_out(folder, &files, &hosts)?;
+        let remote = &hosts[hosts.len() - 1];
         no_pointers(folder, &files)?;
-        let (commits, missing) = bring_named(folder, &remote, &files)?;
-        let others = other_branches(folder, &commit, &files)?;
+        let (commits, missing) = bring_named(folder, remote, &files)?;
+        let places: Vec<String> = record_places(&settings)?
+            .into_iter()
+            .filter(|place| place != CANON_YAML)
+            .collect();
+        let others = other_branches(folder, &commit, &files, &places)?;
+        let imported = Folder {
+            path: folder,
+            commit: &commit,
+            history: RECORDS_REF,
+        };
+        let moved = crate::migrate::move_files(request.canon, &imported)?;
         index_scenarios(repository, request.canon, folder, &commit)?;
         save(folder, &commit, &taken.left)?;
         store.publish_new(repository, folder)?;
@@ -149,6 +167,9 @@ pub fn import(
             "commits": commits,
             "missingCommits": missing,
         });
+        if let Some(effects) = moved {
+            report["migrated"] = json!(effects);
+        }
         if let Some(warning) = warning(&others) {
             report["warning"] = json!(warning);
         }
@@ -314,16 +335,7 @@ fn from_old_host(
     settings: &str,
     old: &OldHost<'_>,
 ) -> Result<Taken, StoreError> {
-    let credential = old
-        .credentials
-        .as_ref()
-        .map(|files| files.credential(""))
-        .transpose()
-        .map_err(unavailable)?;
-    let host = Remote {
-        url: old.url.to_string(),
-        credential,
-    };
+    let host = old_host(old)?;
     let branches = format!("+refs/heads/*:{OLD_REFS}*");
     let fetch = [
         "fetch",
@@ -376,6 +388,19 @@ fn from_old_host(
         Git::new(folder, ["update-ref", "-d", &format!("{OLD_REFS}{name}")]).run()?;
     }
     Ok(Taken { files, left })
+}
+
+fn old_host(old: &OldHost<'_>) -> Result<Remote, StoreError> {
+    let credential = old
+        .credentials
+        .as_ref()
+        .map(|files| files.credential(""))
+        .transpose()
+        .map_err(unavailable)?;
+    Ok(Remote {
+        url: old.url.to_string(),
+        credential,
+    })
 }
 
 /// The branches of the old records repository.
@@ -488,17 +513,19 @@ fn warning(others: &[OtherBranch]) -> Option<String> {
     ))
 }
 
-/// The branches of the product, as fetched, that hold files below `.canon/` which the import did not take.
+/// The branches of the product, as fetched, that hold records which the import did not take: files at `places`, where the
+/// records of this repository are (`.canon/`, and a spec or workflow root outside it).
 ///
 /// A file counts by its path and its bytes. One that `commit` or a commit before it had does not count, so a branch that is
 /// merely behind is not named; neither does a record that lies in the archive on one side and in the ledger on the other.
 ///
-/// At most five git calls whatever the number of branches, and no file is read: trees are compared, equal folders by their
+/// At most four git calls whatever the number of branches, and no file is read: trees are compared, equal folders by their
 /// id alone, and the history of `commit` is walked only when a branch differs.
 fn other_branches(
     folder: &Path,
     commit: &str,
     files: &[Entry],
+    places: &[String],
 ) -> Result<Vec<OtherBranch>, StoreError> {
     let refs = Git::new(
         folder,
@@ -517,7 +544,7 @@ fn other_branches(
         .collect();
     let mut asked = String::new();
     for tip in std::iter::once(commit).chain(branches.iter().map(|(tip, _)| *tip)) {
-        asked.push_str(&format!("{tip}:{}\n", paths::CANON_DIR));
+        asked.push_str(&format!("{tip}^{{tree}}\n"));
     }
     let trees = Git::new(
         folder,
@@ -525,13 +552,12 @@ fn other_branches(
     )
     .stdin(asked)
     .text()?;
-    // one line for each question; a commit without the folder has another word there
+    // one line for each question
     let mut trees = trees.lines().map(|line| line.strip_prefix("tree "));
-    let taken = match trees.next().flatten() {
-        Some(tree) => tree.to_string(),
-        // the empty tree
-        None => Git::new(folder, ["mktree"]).text()?,
-    };
+    let taken = trees
+        .next()
+        .flatten()
+        .ok_or_else(|| unavailable(format!("the commit {commit} cannot be read")))?;
     let held: Vec<(&str, &str)> = branches
         .iter()
         .zip(trees)
@@ -547,30 +573,34 @@ fn other_branches(
         .into_iter()
         .map(|tree| format!("{taken} {tree}\n"))
         .collect();
+    // the pathspec of both comparisons
+    let of_records: Vec<&str> = std::iter::once("--")
+        .chain(places.iter().map(String::as_str))
+        .collect();
     let compare = ["diff-tree", "--stdin", "-r"];
-    let differ = Git::new(folder, compare.iter().chain(&RAW))
-        .stdin(pairs)
-        .run()?;
+    let differ = Git::new(
+        folder,
+        compare
+            .into_iter()
+            .chain(RAW)
+            .chain(of_records.iter().copied()),
+    )
+    .env("GIT_LITERAL_PATHSPECS", "1")
+    .stdin(pairs)
+    .run()?;
     let differ = String::from_utf8_lossy(&differ);
     let mut of_tree: BTreeMap<&str, Vec<(&str, String)>> = BTreeMap::new();
     let mut wanted: HashSet<(&str, String)> = HashSet::new();
     for file in changed(&differ) {
-        let path = format!("{}/{}", paths::CANON_DIR, file.path);
-        if is_left_out(&path) || SERVER_ONLY.iter().any(|dir| path.starts_with(dir)) {
+        if is_left_out(file.path) || SERVER_ONLY.iter().any(|dir| file.path.starts_with(dir)) {
             continue;
         }
         let version = (file.blob, place(file.path));
         wanted.insert(version.clone());
         of_tree.entry(file.tree).or_default().push(version);
     }
-    let below = |path: &str| -> Option<String> {
-        let path = path.strip_prefix(paths::CANON_DIR)?.strip_prefix('/')?;
-        Some(place(path))
-    };
     for file in files {
-        if let Some(path) = below(&file.path) {
-            wanted.remove(&(file.blob.as_str(), path));
-        }
+        wanted.remove(&(file.blob.as_str(), place(&file.path)));
     }
     if wanted.is_empty() {
         return Ok(Vec::new());
@@ -582,13 +612,13 @@ fn other_branches(
         "--diff-merges=first-parent",
         "--format=",
     ];
-    let which = [commit, "--", paths::CANON_DIR];
-    let history = Git::new(folder, walk.iter().chain(&RAW).chain(&which)).run()?;
+    let which = std::iter::once(commit).chain(of_records.iter().copied());
+    let history = Git::new(folder, walk.into_iter().chain(RAW).chain(which))
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .run()?;
     let history = String::from_utf8_lossy(&history);
     for file in changed(&history) {
-        if let Some(path) = below(file.path) {
-            wanted.remove(&(file.blob, path));
-        }
+        wanted.remove(&(file.blob, place(file.path)));
     }
 
     Ok(held
@@ -605,7 +635,8 @@ fn other_branches(
                 files: files.len(),
                 changes: files
                     .iter()
-                    .filter_map(|path| change_of(path))
+                    .filter_map(|path| path.strip_prefix(paths::CANON_DIR)?.strip_prefix('/'))
+                    .filter_map(change_of)
                     .map(str::to_string)
                     .collect(),
             })
@@ -652,11 +683,11 @@ fn changed(said: &str) -> Vec<Changed<'_>> {
     found
 }
 
-/// Where a file below `.canon/` counts as lying: canon moves a record to the archive when a newer version takes its place, so
-/// both places are one.
+/// Where a file counts as lying: canon moves a record to the archive when a newer version takes its place, so both places
+/// are one.
 fn place(path: &str) -> String {
-    match path.strip_prefix("archive/") {
-        Some(record) => format!("ledger/{record}"),
+    match path.strip_prefix(".canon/archive/") {
+        Some(record) => format!(".canon/ledger/{record}"),
         None => path.to_string(),
     }
 }
@@ -667,6 +698,8 @@ fn change_of(path: &str) -> Option<&str> {
         return rest.split_once('/').map(|(change, _)| change);
     }
     let (kind, name) = path.strip_prefix("ledger/kind=")?.split_once('/')?;
+    // a review and a finding lie one folder deeper
+    let name = name.rsplit('/').next()?;
     let mut parts = name.split('_');
     match kind {
         "change" | "change_state" | "finding" => parts.next(),
@@ -690,8 +723,8 @@ pub(crate) fn check(files: &[Entry]) -> Result<(), StoreError> {
     }
 }
 
-/// Write `files` to the disk and compare every hash.
-fn check_out(folder: &Path, files: &[Entry]) -> Result<(), StoreError> {
+/// Write `files` to the disk, those in git LFS from the first of `hosts` that has them, and compare every hash.
+fn check_out(folder: &Path, files: &[Entry], hosts: &[Remote]) -> Result<(), StoreError> {
     let mut index = String::new();
     for file in files {
         index.push_str(&format!("{} {}\t{}\0", file.mode, file.blob, file.path));
@@ -700,6 +733,24 @@ fn check_out(folder: &Path, files: &[Entry]) -> Result<(), StoreError> {
         .stdin(index)
         .run()?;
     let tree = history(folder, &["write-tree"]).text()?;
+    let mut missing = Ok(Vec::new());
+    for host in hosts {
+        missing = lfs::bring(folder, host, &tree, FIRST_FETCH);
+        if missing.as_ref().is_ok_and(Vec::is_empty) {
+            break;
+        }
+    }
+    let missing = missing?;
+    if !missing.is_empty() {
+        return Err(invalid(
+            "commit",
+            format!(
+                "names {} in git LFS that the git host does not have: {}; push them there with `git lfs push --all <remote>` from a checkout that has them, and import again",
+                if missing.len() == 1 { "a file" } else { "files" },
+                missing.join(", ")
+            ),
+        ));
+    }
     history(folder, &["read-tree", "--reset", "-u", &tree]).run()?;
     unchanged(folder, folder, files)
 }
@@ -853,18 +904,18 @@ pub(crate) fn unchanged(folder: &Path, dir: &Path, files: &[Entry]) -> Result<()
     }
 }
 
-/// Refuse stored evidence that is a pointer into git LFS: the bytes it stands for are not in the commit.
+/// Refuse stored evidence that is a pointer into git LFS while no attribute of the records says so: git would never put the
+/// file in its place.
 fn no_pointers(folder: &Path, files: &[Entry]) -> Result<(), StoreError> {
     for file in files
         .iter()
         .filter(|file| file.path.starts_with(paths::ARTIFACTS_SHA256_DIR))
     {
         let path = folder.join(&file.path);
-        let small = at("read", &path, path.metadata())?.len() < 1024;
-        if small && at("read", &path, fs::read(&path))?.starts_with(b"version https://git-lfs") {
+        if lfs::is_pointer(&path)? {
             return Err(invalid(
                 &file.path,
-                "is a git LFS pointer; commit the stored evidence as plain files (`storage.attachments: git`) and import that commit",
+                "is a git LFS pointer, and `.canon/artifacts/.gitattributes` does not say that its folder is in git LFS; add the line `sha256/* filter=lfs diff=lfs merge=lfs -text` there, commit it, and import that commit",
             ));
         }
     }
@@ -912,9 +963,17 @@ fn named(folder: &Path, files: &[Entry]) -> Result<BTreeMap<String, (String, boo
         }
         let path = folder.join(&file.path);
         let bytes = at("read", &path, fs::read(&path))?;
+        if file.path.ends_with(".jsonl") {
+            // an evidence file: a record on each line
+            let lines = serde_json::Deserializer::from_slice(&bytes).into_iter::<Value>();
+            for record in lines.map_while(Result::ok) {
+                walk(&mut found, &record, "", &file.path);
+            }
+            continue;
+        }
         match serde_json::from_slice(&bytes) {
             Ok(value) => walk(&mut found, &value, "", &file.path),
-            // a brief, a feature file, a settings file, lines of JSON
+            // a brief, a feature file, a settings file
             Err(_) => note(
                 &mut found,
                 &String::from_utf8_lossy(&bytes),
@@ -988,14 +1047,31 @@ pub fn export(store: &Store, repository: &Repository, out: &Path) -> Result<Valu
     drop(fs::remove_file(&index));
     written?;
     unchanged(&folder, &out, &files)?;
+    // the folder is for a checkout: git must not write other line ends into the evidence files
+    let attributes = out.join(paths::RECORD_ATTRIBUTES_FILE);
+    let held = if at("read", &attributes, attributes.try_exists())? {
+        at("read", &attributes, fs::read_to_string(&attributes))?
+    } else {
+        String::new()
+    };
+    if let Some(text) = paths::with_record_attributes(&held) {
+        at("write", &attributes, fs::write(&attributes, text))?;
+    }
     let progress = store.exclusive(repository, |folder| {
         copy_progress(&folder.join(paths::CANON_DIR), &out.join(paths::CANON_DIR))
     })?;
+    let mut missing = Vec::new();
+    for (path, _) in lfs::of_tree(&folder, &tip)? {
+        if lfs::is_pointer(&out.join(&path))? {
+            missing.push(path);
+        }
+    }
     Ok(json!({
         "repository": repository.to_string(),
         "out": out.display().to_string(),
         "records": tip,
         "files": files.len(),
+        "missingFiles": missing,
         "progress": progress,
     }))
 }
@@ -1084,7 +1160,8 @@ mod tests {
         assert_eq!(files.len(), RECORDS);
 
         let start = std::time::Instant::now();
-        let others = other_branches(dir.path(), &commit, &files).unwrap();
+        let places = [paths::CANON_DIR.to_string()];
+        let others = other_branches(dir.path(), &commit, &files, &places).unwrap();
         let took = start.elapsed();
         println!("{BRANCHES} branches beside {RECORDS} records and {COMMITS} commits: {took:?}");
         assert_eq!(others.len(), BRANCHES);

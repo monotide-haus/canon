@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -195,17 +197,12 @@ fn record(repo: &Path, args: &[&str]) {
 }
 
 fn staged(repo: &Path) -> usize {
-    std::fs::read_dir(repo.join(".canon/ledger/_staging/kind=evidence"))
-        .map_or(0, std::iter::Iterator::count)
+    records::records_below(&repo.join(".canon/ledger/_staging/kind=evidence")).len()
 }
 
 fn committed(repo: &Path) -> Vec<serde_json::Value> {
     let dir = repo.join(".canon/ledger/kind=evidence");
-    let mut records: Vec<serde_json::Value> = std::fs::read_dir(dir)
-        .unwrap()
-        .filter_map(Result::ok)
-        .map(|e| serde_json::from_str(&std::fs::read_to_string(e.path()).unwrap()).unwrap())
-        .collect();
+    let mut records = records::records_below(&dir);
     records.sort_by(|a, b| a["at"].as_str().cmp(&b["at"].as_str()));
     records
 }

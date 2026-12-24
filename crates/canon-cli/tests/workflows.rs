@@ -9,6 +9,8 @@
 mod advisory;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -125,11 +127,9 @@ fn state(r: &Path) -> (Files, Files, Vec<u8>) {
 
 /// Every record body under `.canon/ledger` and `.canon/archive` (the superseded versions).
 fn records(r: &Path) -> Vec<Value> {
-    tree(&r.join(".canon/ledger"))
-        .into_iter()
-        .chain(tree(&r.join(".canon/archive")))
-        .filter(|(path, _)| path.ends_with(".json"))
-        .filter_map(|(_, bytes)| serde_json::from_slice::<Value>(&bytes).ok())
+    ["ledger", "archive"]
+        .iter()
+        .flat_map(|side| records::records_below(&r.join(".canon").join(side)))
         .filter(|body| body.get("kind").is_some())
         .collect()
 }
@@ -1087,16 +1087,15 @@ fn workflow_event_03_an_unknown_workflow_or_step_is_refused_by_each_command() {
     assert_eq!(state(r), before);
 }
 
-/// workflow.event.04 (F3, failure path): two events of one change carrying one sequence number (two checkouts) fail
-/// `gate check`.
+/// workflow.event.04 (F3): two events of one change carrying one sequence number (two checkouts) are both read and fail
+/// nothing; the one that does not count is named.
 #[test]
-fn workflow_event_04_two_events_with_one_sequence_fail_the_gate() {
+fn workflow_event_04_two_events_with_one_sequence_are_both_read() {
     let dir = repo();
     let r = dir.path();
     assert_ok(&done(r, "plan", &[]));
     ok(r, &["gate", "promote"]);
-    let clean = run(r, &["gate", "check"]);
-    assert!(!text(&clean).contains("carry seq 1"), "{}", text(&clean));
+    assert_eq!(gate_on(r, "workflow"), (vec![], 0));
 
     // A second checkout recorded its own first event of `a`; both land after a merge.
     let other = repo();
@@ -1112,9 +1111,28 @@ fn workflow_event_04_two_events_with_one_sequence_fail_the_gate() {
     let ours = r.join(".canon/ledger/kind=workflow_event");
     assert!(!ours.join(name).exists());
     std::fs::write(ours.join(name), bytes).unwrap();
-    let out = run(r, &["gate", "check"]);
-    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
-    assert!(text(&out).contains("carry seq 1"), "{}", text(&out));
+    assert_eq!(gate_on(r, "workflow"), (vec![], 1));
+    // the later one counts
+    let mut events = of_kind(r, "workflow_event");
+    events.sort_by_key(|e| (e["at"].to_string(), e["event_id"].to_string()));
+    let [other, counted] = [0, 1].map(|n| events[n]["event_id"].as_str().unwrap());
+    let gate = json(&run(r, &["gate", "check"]));
+    let advised = gate["data"]["advisories"].as_array().unwrap();
+    let named = advised
+        .iter()
+        .find(|a| a["kind"] == "concurrent_events")
+        .unwrap()["items"][0]
+        .as_str()
+        .unwrap();
+    assert!(
+        named.contains(&format!("(event {counted}) counts")),
+        "{named}"
+    );
+    assert!(
+        named.contains(&format!("(event {other}) does not")),
+        "{named}"
+    );
+    assert_eq!(status_of(r, "plan"), "done");
 }
 
 /// workflow.event.05 (F3, failure path): a brief's `workflow:`/`step:` keys are checked by `briefs check`; an unknown
@@ -4401,4 +4419,804 @@ fn workflow_handoff_09_a_waiver_discards_no_record_and_overrides_no_scale_level(
         text(&out)
     );
     assert!(all_say(&found, "a waiver discards no record"), "{found:?}");
+}
+
+// ------------------------------------------------------------------------------------- 0.63.1 two writers
+
+/// A second writer's clone of `r` as it stands.
+fn clone_of(r: &Path) -> TempDir {
+    let dir = TempDir::new().unwrap();
+    git(dir.path(), &["clone", "-q", &r.display().to_string(), "."]);
+    git(dir.path(), &["config", "user.name", "u"]);
+    git(dir.path(), &["config", "user.email", "u@example.com"]);
+    dir
+}
+
+/// Records `args` in `repo` as `actor` in `session`, moves it into the ledger and commits: the event's id.
+fn record(repo: &Path, actor: &str, session: &str, args: &[&str]) -> String {
+    let body = assert_ok(&run_as(repo, actor, session, args));
+    ok(repo, &["gate", "promote"]);
+    commit(repo);
+    body["data"]["event"]["event_id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// `ours` takes what `theirs` committed, as a pull does.
+fn merge(ours: &Path, theirs: &Path) {
+    let theirs = theirs.display().to_string();
+    git(
+        ours,
+        &["pull", "-q", "--no-rebase", "--no-edit", &theirs, "main"],
+    );
+}
+
+fn done_args<'a>(step: &'a str, evidence: &'a str) -> [&'a str; 9] {
+    [
+        "workflows",
+        "done",
+        "a",
+        "--workflow",
+        WF,
+        "--step",
+        step,
+        "--evidence",
+        evidence,
+    ]
+}
+
+const SKIP_CHECK: [&str; 9] = [
+    "workflows",
+    "skip",
+    "a",
+    "--workflow",
+    "delivery@1.0.0",
+    "--step",
+    "check",
+    "--rationale",
+    "nothing to check",
+];
+
+const WRITE: [&str; 9] = [
+    "workflows",
+    "done",
+    "a",
+    "--workflow",
+    RW,
+    "--step",
+    "write",
+    "--workflow-role",
+    "writer",
+];
+
+fn verify_args<'a>(role: &'a str, verdict: &'a str) -> [&'a str; 11] {
+    [
+        "workflows",
+        "verify",
+        "a",
+        "--workflow",
+        RW,
+        "--step",
+        "write",
+        "--result",
+        verdict,
+        "--workflow-role",
+        role,
+    ]
+}
+
+/// What `workflows status a` lists as recorded by writers who did not see each other.
+fn concurrent(r: &Path) -> Vec<String> {
+    ok(r, &["workflows", "status", "a"])["data"]["concurrent"]
+        .as_array()
+        .map_or_default(|notes| {
+            notes
+                .iter()
+                .map(|note| note.as_str().unwrap().to_string())
+                .collect()
+        })
+}
+
+/// The violations of `gate check` on the subject prefix `subject`, and the items of its `concurrent_events` advisory.
+fn gate_on(r: &Path, subject: &str) -> (Vec<String>, usize) {
+    let body = json(&run(r, &["gate", "check"]));
+    let violations = body["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["subject"].as_str().unwrap().starts_with(subject))
+        .map(|v| v["message"].as_str().unwrap().to_string())
+        .collect();
+    let advised = body["data"]["advisories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["kind"] == "concurrent_events")
+        .map_or(0, |a| a["items"].as_array().unwrap().len());
+    (violations, advised)
+}
+
+/// Rewrites the ledger's one `workflow_event` of kind `event` as `change` leaves it, under the name of its new content.
+fn rewrite(r: &Path, event: &str, change: impl FnOnce(&mut serde_json::Map<String, Value>)) {
+    let (path, mut body) = tree(&r.join(".canon/ledger/kind=workflow_event"))
+        .into_iter()
+        .map(|(path, bytes)| (path, serde_json::from_slice::<Value>(&bytes).unwrap()))
+        .find(|(_, body)| body["event"] == event)
+        .unwrap();
+    change(body.as_object_mut().unwrap());
+    let kind = canon_model::RecordKind::WorkflowEvent;
+    canon_store::seal_record(kind, &mut body).expect("seal the rewritten event");
+    let name = canon_store::partition::resolve_name(kind, &body).expect("canonical name");
+    std::fs::remove_file(path).unwrap();
+    let written = r
+        .join(".canon/ledger")
+        .join(name.relative_path("workflow_event", "json"));
+    std::fs::write(written, serde_json::to_vec_pretty(&body).unwrap()).unwrap();
+}
+
+/// workflow.merge.01 (F1): two clones each record a step and merge: both read the same status, and the gate says nothing
+/// about the number the two events share.
+#[test]
+fn workflow_merge_01_two_clones_read_the_same_after_a_merge() {
+    let dir = repo_files("", &[("workflows/art/1.0.0.yaml", ART)]);
+    let r = dir.path();
+    record(r, "impl-1", "s-impl", &done_args("plan", "plan.md"));
+    let other = clone_of(r);
+    record(r, "impl-1", "s-impl", &done_args("build", "make test"));
+    let draft = [
+        "workflows",
+        "done",
+        "a",
+        "--workflow",
+        "art@1.0.0",
+        "--step",
+        "draft",
+    ];
+    record(other.path(), "impl-2", "s-2", &draft);
+    merge(r, other.path());
+    merge(other.path(), r);
+    for workflow in [WF, "art@1.0.0"] {
+        assert_eq!(statuses(r, workflow), statuses(other.path(), workflow));
+    }
+    assert_eq!(status_of(r, "build"), "done");
+    assert_eq!(statuses(r, "art@1.0.0")[0].1, "done");
+    assert_eq!(gate_on(r, "workflow"), (vec![], 0));
+}
+
+/// workflow.merge.02 (F1, failure path): a skip and a done of one step with one number leave it done, though the skip was
+/// written later.
+#[test]
+fn workflow_merge_02_a_done_beside_a_skip_is_not_skipped() {
+    let dir = repo();
+    let r = dir.path();
+    record(r, "impl-1", "s-impl", &done_args("plan", "plan.md"));
+    record(r, "impl-1", "s-impl", &done_args("build", "make test"));
+    let other = clone_of(r);
+    record(other.path(), "impl-2", "s-2", &done_args("check", "out.md"));
+    record(r, "impl-1", "s-impl", &SKIP_CHECK);
+    merge(r, other.path());
+    assert_eq!(status_of(r, "check"), "done");
+}
+
+/// workflow.merge.03 (F2): one step recorded done in two clones: status names both and the call that records the other,
+/// and the gate says it without failing.
+#[test]
+fn workflow_merge_03_a_step_done_twice_is_named_with_its_call() {
+    let dir = repo();
+    let r = dir.path();
+    record(r, "impl-1", "s-impl", &done_args("plan", "plan.md"));
+    let other = clone_of(r);
+    let first = record(r, "impl-1", "s-impl", &done_args("build", "make test"));
+    let second = record(
+        other.path(),
+        "impl-2",
+        "s-2",
+        &done_args("build", "make all"),
+    );
+    merge(r, other.path());
+    let notes = concurrent(r);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].contains(&first) && notes[0].contains(&second),
+        "{notes:?}"
+    );
+    assert!(notes[0].contains("canon workflows done a "), "{notes:?}");
+    assert!(notes[0].contains("'make test'"), "{notes:?}");
+    assert_eq!(gate_on(r, "workflow"), (vec![], 1));
+}
+
+/// workflow.merge.04 (F2, failure path): events of different steps with one number are named by nobody, and what was
+/// recorded beside a new round of an earlier step is reopened by it.
+#[test]
+fn workflow_merge_04_different_steps_are_not_named() {
+    let dir = repo();
+    let r = dir.path();
+    record(r, "impl-1", "s-impl", &done_args("plan", "plan.md"));
+    let other = clone_of(r);
+    record(r, "impl-1", "s-impl", &done_args("build", "make test"));
+    record(
+        other.path(),
+        "impl-2",
+        "s-2",
+        &done_args("plan", "plan-2.md"),
+    );
+    merge(r, other.path());
+    assert_eq!(concurrent(r), Vec::<String>::new());
+    assert_eq!(status_of(r, "build"), "reopened");
+}
+
+/// workflow.merge.05 (F3): a verification counts for the `done` its writer read: merged under another `done` that was
+/// written later, the step waits for its own.
+#[test]
+fn workflow_merge_05_a_verification_counts_for_the_done_it_read() {
+    let dir = verify_repo();
+    let r = dir.path();
+    let other = clone_of(r);
+    record(other.path(), "impl-2", "s-2", &WRITE);
+    let pass = record(
+        other.path(),
+        "rev-1",
+        "s-rev",
+        &verify_args("reviewer", "pass"),
+    );
+    record(r, "impl-1", "s-impl", &WRITE);
+    merge(r, other.path());
+    assert_eq!(
+        statuses(r, RW)[0],
+        ("write".into(), "awaiting-verification".into())
+    );
+    let notes = concurrent(r);
+    assert!(
+        notes
+            .iter()
+            .any(|note| note.contains(&pass) && note.contains("canon workflows verify a ")),
+        "{notes:?}"
+    );
+}
+
+/// workflow.merge.06 (F3, failure path): a verification written before this release names no `done`, and counts as it
+/// did.
+#[test]
+fn workflow_merge_06_a_verification_that_names_no_done_still_counts() {
+    let dir = verify_repo();
+    let r = dir.path();
+    record(r, "impl-1", "s-impl", &WRITE);
+    record(r, "rev-1", "s-rev", &verify_args("reviewer", "pass"));
+    rewrite(r, "verify", |body| {
+        assert!(body.remove("verifies").is_some());
+    });
+    assert_eq!(statuses(r, RW)[0], ("write".into(), "done".into()));
+}
+
+const ART: &str = "schema: workflow/1
+id: art
+version: 1.0.0
+title: Art
+steps:
+  - id: draft
+    title: Draft
+    evidence: {required: false, kind: path}
+    next: [build]
+  - id: build
+    title: Build
+    evidence: {required: true, kind: artifact}
+    next: [draft, ship]
+  - id: ship
+    title: Ship
+    evidence: {required: false, kind: path}
+    next: []
+";
+
+/// workflow.merge.07 (F4): the gate judges the events progress counts: a `done` a new round reopened has no artifact to
+/// verify any more.
+#[test]
+fn workflow_merge_07_a_reopened_done_is_not_judged() {
+    let dir = repo_files("", &[("workflows/art/1.0.0.yaml", ART)]);
+    let r = dir.path();
+    write(r, "out/report.json", "{\"ok\": true}\n");
+    let call = |step: &str, extra: &[&str]| {
+        let mut args = vec![
+            "workflows",
+            "done",
+            "a",
+            "--workflow",
+            "art@1.0.0",
+            "--step",
+            step,
+        ];
+        args.extend_from_slice(extra);
+        record(r, "impl-1", "s-impl", &args);
+    };
+    call("draft", &[]);
+    call("build", &["--evidence", "out/report.json"]);
+    write(r, "out/report.json", "{\"ok\": false}\n");
+    let subject = "workflow a:art@1.0.0:build";
+    assert_eq!(gate_on(r, subject).0.len(), 1);
+    call("draft", &[]);
+    assert_eq!(gate_on(r, subject).0, Vec::<String>::new());
+}
+
+/// workflow.merge.08 (F4, failure path): a counted verification by the writer of its `done` still fails the gate.
+#[test]
+fn workflow_merge_08_a_counted_self_verification_still_fails_the_gate() {
+    let dir = verify_repo();
+    let r = dir.path();
+    record(r, "impl-1", "s-impl", &WRITE);
+    record(r, "rev-1", "s-rev", &verify_args("reviewer", "pass"));
+    rewrite(r, "verify", |body| {
+        body["actor"]["agent_id"] = Value::String("impl-1".into());
+        body["actor"]["session_id"] = Value::String("s-impl".into());
+    });
+    let (violations, _) = gate_on(r, "workflow a:reviewed@1.0.0:write");
+    assert!(
+        violations
+            .iter()
+            .any(|v| v.contains("WORKFLOW_SELF_VERIFY")),
+        "{violations:?}"
+    );
+}
+
+/// workflow.merge.09 (F1, failure path): a fail and a pass of one `done` with one number leave the step reopened,
+/// whichever was written first.
+#[test]
+fn workflow_merge_09_a_fail_beside_a_pass_reopens_the_step_in_either_order() {
+    for (first, second) in [("pass", "fail"), ("fail", "pass")] {
+        let dir = verify_repo();
+        let r = dir.path();
+        record(r, "impl-1", "s-impl", &WRITE);
+        let other = clone_of(r);
+        record(r, "rev-1", "s-rev", &verify_args("reviewer", first));
+        record(
+            other.path(),
+            "lead-1",
+            "s-lead",
+            &verify_args("lead", second),
+        );
+        merge(r, other.path());
+        assert_eq!(
+            statuses(r, RW)[0],
+            ("write".into(), "reopened".into()),
+            "{first} then {second}"
+        );
+    }
+}
+
+/// workflow.merge.10 (F2): two steps that depend on each other, both done again with one number, are named: the time
+/// written decides which was read first.
+#[test]
+fn workflow_merge_10_two_new_rounds_of_dependent_steps_are_named() {
+    let dir = repo();
+    let r = dir.path();
+    record(r, "impl-1", "s-impl", &done_args("plan", "plan.md"));
+    record(r, "impl-1", "s-impl", &done_args("build", "make test"));
+    let other = clone_of(r);
+    let plan = record(r, "impl-1", "s-impl", &done_args("plan", "plan-2.md"));
+    let build = record(
+        other.path(),
+        "impl-2",
+        "s-2",
+        &done_args("build", "make all"),
+    );
+    merge(r, other.path());
+    let notes = concurrent(r);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].contains(&plan) && notes[0].contains(&build),
+        "{notes:?}"
+    );
+}
+
+/// workflow.merge.11 (F2): of two scale judgements with one number the heavier level counts, though it was written first,
+/// and both are named.
+#[test]
+fn workflow_merge_11_the_heavier_of_two_judgements_counts() {
+    let dir = scale_repo("");
+    let r = dir.path();
+    let other = clone_of(r);
+    let judge = |level: &'static str, answer: &'static str| {
+        [
+            "workflows",
+            "judge",
+            "a",
+            "--level",
+            level,
+            "--answer",
+            answer,
+        ]
+    };
+    let full = record(r, "impl-1", "s-impl", &judge("full", "touches-users=yes"));
+    let quick = record(
+        other.path(),
+        "impl-2",
+        "s-2",
+        &judge("quick", "touches-users=no"),
+    );
+    merge(r, other.path());
+    let status = ok(r, &["workflows", "status", "a"]);
+    assert_eq!(status["data"]["judgement"]["level"], "full", "{status}");
+    let notes = concurrent(r);
+    assert!(
+        notes[0].contains(&full) && notes[0].contains(&quick),
+        "{notes:?}"
+    );
+}
+
+/// Two paths: `screen` and `polish` are done, or `none` is done in their place.
+const PATHS: &str = "schema: workflow/1
+id: paths
+version: 1.0.0
+title: Paths
+steps:
+  - id: intake
+    title: Intake
+    evidence: {required: false, kind: path}
+    next: [screen, none]
+  - id: screen
+    title: Screen
+    notNeededWhen: {step: none}
+    evidence: {required: false, kind: path}
+    next: [polish]
+  - id: polish
+    title: Polish
+    notNeededWhen: {step: none}
+    evidence: {required: false, kind: path}
+    next: []
+  - id: none
+    title: No screen change
+    requires: [intake]
+    evidence: {required: false, kind: path}
+    next: []
+";
+
+const PW: &str = "paths@1.0.0";
+
+/// `ui-check` is needed unless every receipt of `review`, one from each role, says `ui.verdict: none`.
+const RECEIPTS: &str = "schema: workflow/1
+id: receipts
+version: 1.0.0
+title: Receipts
+steps:
+  - id: review
+    title: Review
+    verify:
+      role: [reviewer, lead]
+      mode: all
+      evidence: {required: true, kind: artifact, requiredKeys: [ui.verdict]}
+    evidence: {required: false, kind: path}
+    next: [ui-check]
+  - id: ui-check
+    title: UI check
+    notNeededWhen: {step: review, key: ui.verdict, equals: none}
+    evidence: {required: false, kind: path}
+    next: []
+";
+
+const RC: &str = "receipts@1.0.0";
+
+fn paths_repo() -> TempDir {
+    repo_files("", &[("workflows/paths/1.0.0.yaml", PATHS)])
+}
+
+fn receipts_repo() -> TempDir {
+    repo_files("", &[("workflows/receipts/1.0.0.yaml", RECEIPTS)])
+}
+
+/// Change `a`'s `done` of `step`, its event id.
+fn take(r: &Path, workflow: &str, step: &str) -> String {
+    let body = assert_ok(&done_in(r, "a", workflow, step, None));
+    body["data"]["event"]["event_id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn skip_in(r: &Path, workflow: &str, step: &str) -> Output {
+    run(
+        r,
+        &[
+            "workflows",
+            "skip",
+            "a",
+            "--workflow",
+            workflow,
+            "--step",
+            step,
+            "--rationale",
+            "not this time",
+        ],
+    )
+}
+
+/// Each step's status of change `a` in `workflow`, in step order.
+fn states(r: &Path, workflow: &str) -> Vec<String> {
+    statuses(r, workflow)
+        .into_iter()
+        .map(|(_, status)| status)
+        .collect()
+}
+
+/// The deciding event of each step of `workflow`, `""` for a step that has none.
+fn deciders(r: &Path, workflow: &str) -> Vec<String> {
+    let body = ok(r, &["workflows", "status", "a"]);
+    body["data"]["workflows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["workflow"] == workflow)
+        .unwrap_or_else(|| panic!("no {workflow} in {body}"))["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["decidedBy"].as_str().unwrap_or_default().to_string())
+        .collect()
+}
+
+/// The subjects `canon gate check --change a` names among the workflow violations.
+fn asked(r: &Path) -> Vec<String> {
+    demands(&run(r, &["gate", "check", "--change", "a"]))
+        .into_iter()
+        .map(|(subject, _)| subject)
+        .collect()
+}
+
+/// A passing verification of `review` for `role`, with a receipt that says `verdict`; its event id.
+fn receipt_of(r: &Path, role: &str, verdict: &str) -> String {
+    let path = format!("receipts/{role}.json");
+    write(
+        r,
+        &path,
+        &format!("{{\"ui\": {{\"verdict\": \"{verdict}\"}}}}\n"),
+    );
+    let session = format!("s-{role}");
+    let body = assert_ok(&run_as(
+        r,
+        role,
+        &session,
+        &[
+            "workflows",
+            "verify",
+            "a",
+            "--workflow",
+            RC,
+            "--step",
+            "review",
+            "--result",
+            "pass",
+            "--workflow-role",
+            role,
+            "--evidence",
+            &path,
+        ],
+    ));
+    body["data"]["event"]["event_id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// workflow.condition.01 (F1): the replacing step is done, and the replaced steps are settled with nothing to record.
+#[test]
+fn workflow_condition_01_the_replacing_step_settles_the_replaced_ones() {
+    let dir = paths_repo();
+    let r = dir.path();
+    take(r, PW, "intake");
+    take(r, PW, "none");
+    assert_eq!(states(r, PW), ["done", "not-needed", "not-needed", "done"]);
+    assert_eq!(asked(r), [""; 0]);
+    assert_eq!(of_kind(r, "workflow_event").len(), 2);
+}
+
+/// workflow.condition.02 (F1, failure path): with both paths recorded, in either order, the whole path is asked.
+#[test]
+fn workflow_condition_02_both_paths_recorded_ask_the_whole_path() {
+    for (first, second) in [("screen", "none"), ("none", "screen")] {
+        let dir = paths_repo();
+        let r = dir.path();
+        take(r, PW, "intake");
+        take(r, PW, first);
+        let body = assert_ok(&done_in(r, "a", PW, second, None));
+        assert_eq!(warned(&body), ["WORKFLOW_BOTH_PATHS"], "{first} first");
+        assert_eq!(states(r, PW), ["done", "done", "pending", "done"]);
+        assert_eq!(asked(r), ["workflow a:paths@1.0.0:polish"]);
+    }
+}
+
+/// workflow.condition.03 (F2): every receipt says so and the step is not asked; a redone review that says otherwise
+/// asks for it again.
+#[test]
+fn workflow_condition_03_every_receipt_leaves_the_step_out_until_the_review_is_redone() {
+    let dir = receipts_repo();
+    let r = dir.path();
+    take(r, RC, "review");
+    receipt_of(r, "reviewer", "none");
+    assert_eq!(states(r, RC), ["awaiting-verification", "pending"]);
+    receipt_of(r, "lead", "none");
+    assert_eq!(states(r, RC), ["done", "not-needed"]);
+    assert_eq!(asked(r), [""; 0]);
+    take(r, RC, "review");
+    assert_eq!(states(r, RC), ["awaiting-verification", "pending"]);
+    receipt_of(r, "reviewer", "interactive");
+    receipt_of(r, "lead", "none");
+    assert_eq!(states(r, RC), ["done", "pending"]);
+}
+
+/// workflow.condition.04 (F2, failure path): one receipt differs: the skip is refused and names it, and the check asks
+/// for the step. A skip written while a step was not needed settles nothing once it is needed again.
+#[test]
+fn workflow_condition_04_a_differing_receipt_refuses_the_skip() {
+    let dir = receipts_repo();
+    let r = dir.path();
+    take(r, RC, "review");
+    receipt_of(r, "reviewer", "none");
+    let differing = receipt_of(r, "lead", "interactive");
+    let before = state(r);
+    let refused = skip_in(r, RC, "ui-check");
+    assert_eq!(
+        refusal(&refused),
+        (
+            Some(2),
+            "WORKFLOW_STEP_CONFLICT".into(),
+            "WORKFLOW_STEP_NOT_SKIPPABLE".into()
+        )
+    );
+    assert!(text(&refused).contains(&differing), "{}", text(&refused));
+    assert_eq!(state(r), before);
+    assert_eq!(asked(r), ["workflow a:receipts@1.0.0:ui-check"]);
+
+    let dir = paths_repo();
+    let r = dir.path();
+    take(r, PW, "intake");
+    take(r, PW, "none");
+    assert_ok(&skip_in(r, PW, "screen"));
+    assert_eq!(states(r, PW)[1], "not-needed");
+    take(r, PW, "polish");
+    assert_eq!(states(r, PW)[1], "pending");
+}
+
+/// workflow.condition.05 (F3): a condition over a step with a role is warned about, and the check passes.
+#[test]
+fn workflow_condition_05_a_condition_over_a_role_is_warned_and_passes() {
+    let guarded = PATHS.replace(
+        "    title: Screen\n",
+        "    title: Screen\n    role: designer\n",
+    );
+    let dir = repo_files("", &[("workflows/paths/1.0.0.yaml", &guarded)]);
+    let body = ok(dir.path(), &["workflows", "check"]);
+    assert_eq!(warned(&body), ["WORKFLOW_CONDITION_UNCHECKED"]);
+    assert_eq!(
+        body["data"]["warnings"][0]["pointer"],
+        "/steps/1/notNeededWhen"
+    );
+}
+
+/// workflow.condition.06 (F3, failure path): an unknown step, a named step with a condition of its own, a key without a
+/// value and a key no receipt must hold are each reported at their pointer.
+#[test]
+fn workflow_condition_06_a_condition_that_cannot_be_answered_is_reported() {
+    let at = |from: &str, to: &str| {
+        let body = PATHS.replace(from, to);
+        check_problems("workflows/paths/1.0.0.yaml", &body, "")
+            .into_iter()
+            .map(|(_, pointer)| pointer)
+            .collect::<Vec<_>>()
+    };
+    let screen = "title: Screen\n    notNeededWhen: {step: none}";
+    assert_eq!(
+        at(screen, "title: Screen\n    notNeededWhen: {step: nowhere}"),
+        ["/steps/1/notNeededWhen/step"]
+    );
+    let none = "title: No screen change";
+    assert_eq!(
+        at(
+            none,
+            "title: No screen change\n    notNeededWhen: {step: intake}"
+        ),
+        ["/steps/1/notNeededWhen/step", "/steps/2/notNeededWhen/step"]
+    );
+    assert_eq!(
+        at(
+            screen,
+            "title: Screen\n    notNeededWhen: {step: none, key: a}"
+        ),
+        [
+            "/steps/1/notNeededWhen",
+            "/steps/1/notNeededWhen/step",
+            "/steps/1/notNeededWhen/key"
+        ]
+    );
+    let body = RECEIPTS.replace("key: ui.verdict", "key: ui.other");
+    let found = check_problems("workflows/receipts/1.0.0.yaml", &body, "");
+    assert_eq!(found[0].1, "/steps/1/notNeededWhen/key", "{found:?}");
+}
+
+/// workflow.condition.07 (F4): status names the deciding event of each step not needed.
+#[test]
+fn workflow_condition_07_status_names_the_deciding_event() {
+    let dir = paths_repo();
+    let r = dir.path();
+    take(r, PW, "intake");
+    let none = take(r, PW, "none");
+    assert_eq!(deciders(r, PW), ["", &none, &none, ""]);
+
+    let dir = paths_repo();
+    let r = dir.path();
+    take(r, PW, "intake");
+    let screen = take(r, PW, "screen");
+    assert_eq!(deciders(r, PW), ["", "", "", &screen]);
+}
+
+/// workflow.condition.08 (F4, failure path): a step not needed has no event of its own and is never counted as done:
+/// there is nothing to verify.
+#[test]
+fn workflow_condition_08_a_step_not_needed_is_not_done() {
+    let dir = paths_repo();
+    let r = dir.path();
+    take(r, PW, "intake");
+    take(r, PW, "screen");
+    let body = ok(r, &["workflows", "status", "a"]);
+    let none = body["data"]["workflows"][0]["steps"][3].clone();
+    assert_eq!(none["status"], "not-needed", "{body}");
+    assert!(none["event"].is_null(), "{body}");
+}
+
+fn waive_ui_once(r: &Path, change: &str) -> Value {
+    assert_ok(&run(
+        r,
+        &[
+            "workflows",
+            "waive",
+            change,
+            "--trigger",
+            "ui",
+            "--workflow-role",
+            "lead",
+            "--rationale",
+            "this slice moves no screen",
+            "--one-pr",
+        ],
+    ))
+}
+
+/// workflow.condition.09 (F5): the pull request that adds a one-pull-request waiver passes, and a later one that edits
+/// none of the requirement's files is not asked.
+#[test]
+fn workflow_condition_09_a_limited_waiver_serves_its_pull_request() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    write(r, "apps/view.txt", "view\n");
+    let body = waive_ui_once(r, "b");
+    assert_eq!(body["data"]["event"]["waived_once"], "ui", "{body}");
+    assert!(body["data"]["event"]["waived_trigger"].is_null(), "{body}");
+    let out = pr_check(r, &base);
+    assert_eq!(demands(&out), Vec::<(String, String)>::new());
+    assert_eq!(waivers_named(&out), ["b"]);
+    let next = head(r);
+    edit_brief(r, "b");
+    write(r, "docs/notes.txt", "notes\n");
+    assert_eq!(demands(&pr_check(r, &next)), Vec::<(String, String)>::new());
+}
+
+/// workflow.condition.10 (F5, failure path): the next pull request that edits those files is asked again, and the report
+/// says which waiver no longer answers.
+#[test]
+fn workflow_condition_10_a_limited_waiver_answers_no_later_pull_request() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    write(r, "apps/view.txt", "view\n");
+    waive_ui_once(r, "b");
+    assert_eq!(demands(&pr_check(r, &base)), Vec::<(String, String)>::new());
+    let next = head(r);
+    edit_brief(r, "b");
+    write(r, "apps/view.txt", "another view\n");
+    let found = demands(&pr_check(r, &next));
+    assert_eq!(subjects(&found), UI_STEPS_B);
+    assert!(
+        all_say(&found, "covered only the pull request that added it"),
+        "{found:?}"
+    );
 }

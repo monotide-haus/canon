@@ -51,6 +51,21 @@ pub fn write_rebuildable(path: &Path, bytes: &[u8]) -> io::Result<()> {
     replace(path, bytes, new_directory)
 }
 
+/// Whether `name` is one [`write_atomic`] gives a file it has not finished: what a killed process leaves of its write.
+pub fn is_unfinished(name: &str) -> bool {
+    finished_name(name).is_some()
+}
+
+/// The name [`write_atomic`] would have given the file it calls `name` until it is finished; `None` for any other name.
+pub fn finished_name(name: &str) -> Option<&str> {
+    let mut parts = name.rsplitn(4, '.');
+    let (nanos, pid, tmp, of) = (parts.next(), parts.next(), parts.next(), parts.next()?);
+    let digits = |part: Option<&str>, radix| {
+        part.is_some_and(|part| !part.is_empty() && part.chars().all(|c| c.is_digit(radix)))
+    };
+    (tmp == Some("tmp") && digits(pid, 10) && digits(nanos, 16)).then_some(of)
+}
+
 fn replace(path: &Path, bytes: &[u8], synced: bool) -> io::Result<()> {
     let dir = path.parent().ok_or_else(|| {
         io::Error::new(

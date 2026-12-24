@@ -1688,7 +1688,7 @@ fn plant_shipped(repo: &Path) {
         .to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
         .into();
     version["change_ids"] = serde_json::json!(["add-login"]);
-    canon_store::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Subject, &mut version)
         .unwrap();
     let name: String = sha2::Sha256::digest(serde_json::to_vec(&version).unwrap())
         .iter()

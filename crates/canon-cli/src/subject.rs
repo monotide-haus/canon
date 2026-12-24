@@ -71,6 +71,9 @@
 //! gate. With `block_on_findings`, a Finding row the ledger read refused
 //! is a `malformed-evidence` refusal naming its file
 //! ([`canon_gate::review_gate::malformed_findings`]), never waivable.
+//! So is evidence of the ledger that does not read
+//! ([`canon_gate::ledger::unread_evidence`]): nobody can tell whether the
+//! reviewer is the one who recorded it.
 //! `--override-reason` lets ONLY the review checks through; the
 //! reason, the waived classes, and the actor are recorded on the new
 //! Subject record ([`canon_model::StatusOverride`]), and `canon gate
@@ -1439,6 +1442,16 @@ pub fn run_move(
     if let (true, Some(ctx)) = (reviews, &gate_context) {
         let (rr, exclude_lanes) =
             active_require_review(ctx).expect("`reviews` implies an active require_review");
+        if !ships {
+            // the ship guard has them already
+            blocking.extend(
+                canon_gate::ledger::unread_evidence(ctx).map(|mut violation| {
+                    let from_to = format!("{} → {}: ", status_str(current), status_str(target));
+                    violation.detail.insert_str(0, &from_to);
+                    violation
+                }),
+            );
+        }
         let (unwaivable, gaps) = review_checks(ctx, rr, exclude_lanes, &subject);
         blocking.extend(unwaivable);
         waivable.extend(gaps);
@@ -1706,8 +1719,8 @@ const ADVISORY_HINT: &str =
 const SHIP_PREFIX: &str = "verifying → shipped: ";
 
 /// The part of the `verifying → shipped` guard `--override-reason` does not waive, for a subject that answers for the
-/// changes `judged`: [`ship_gate_violations`], the roots whose index cannot be refreshed, the brief check, the chores,
-/// CI runs, proofs, the review round cap and the workflows.
+/// changes `judged`: evidence of the ledger that does not read, of whatever scenario; [`ship_gate_violations`], the roots
+/// whose index cannot be refreshed, the brief check, the chores, CI runs, proofs, the review round cap and the workflows.
 fn ship_blocking(
     repo: &Path,
     ctx: &GateContext,
@@ -1717,7 +1730,13 @@ fn ship_blocking(
     judged: &[ChangeId],
 ) -> Vec<Violation> {
     let subject_id = &subject.subject_id;
-    let mut blocking = ship_gate_violations(ctx, subject_id);
+    let mut blocking: Vec<Violation> = canon_gate::ledger::unread_evidence(ctx)
+        .map(|mut violation| {
+            violation.detail.insert_str(0, SHIP_PREFIX);
+            violation
+        })
+        .collect();
+    blocking.extend(ship_gate_violations(ctx, subject_id));
     // The same decision `canon gate check` fails on (0.16 M6): shipping on
     // an index the `.feature` edits are not in would ship ungraded specs.
     blocking.extend(

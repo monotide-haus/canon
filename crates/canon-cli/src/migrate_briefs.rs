@@ -47,8 +47,7 @@ use canon_ingest::brief::{self as reader, Brief};
 use canon_ingest::contract::{self, Standing};
 use canon_model::files::brief::{Kind, Role};
 use canon_model::{paths, ChangeId, PinnedSpec, RecordKind, Review, SpecDigest};
-use canon_store::git_tier::GitTier;
-use canon_store::partition::expected_relative_path;
+use canon_store::snapshot::Snapshot;
 use canon_store::tier::{StoredRecord, Tier, TierQuery};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -611,7 +610,7 @@ fn rel_slash(path: &Path) -> String {
 
 /// The committed reviews of the ledger at `ledger_root`, with the ledger-relative path each is filed at.
 fn committed_reviews(ledger_root: &Path) -> Result<Vec<(Review, String)>, String> {
-    let tier = GitTier::new(ledger_root);
+    let tier = crate::migrate_layout::tier(ledger_root);
     let read = tier
         .read(&TierQuery::kind(RecordKind::Review))
         .map_err(|e| format!("cannot read the review ledger: {e}"))?;
@@ -621,7 +620,7 @@ fn committed_reviews(ledger_root: &Path) -> Result<Vec<(Review, String)>, String
         .filter_map(|raw| {
             Some((
                 serde_json::from_value::<Review>(raw.0.clone()).ok()?,
-                rel_slash(&expected_relative_path(RecordKind::Review, &raw.0).ok()?),
+                rel_slash(&tier.path_of(RecordKind::Review, &raw.0).ok()?),
             ))
         })
         .collect())
@@ -739,13 +738,14 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
                 }
                 new_review.brief_read = Some(new_read.clone());
                 let mut body = serde_json::to_value(&new_review).map_err(|e| e.to_string())?;
-                canon_store::envelope_check::seal_record(RecordKind::Review, &mut body)
+                canon_model::envelope_check::seal_record(RecordKind::Review, &mut body)
                     .map_err(|e| e.detail)?;
                 if let Some(d) = body.get("digest").and_then(serde_json::Value::as_str) {
                     new_review.envelope.digest = Some(d.to_string());
                 }
                 let to = rel_slash(
-                    &expected_relative_path(RecordKind::Review, &body)
+                    &crate::migrate_layout::tier(ledger_root)
+                        .path_of(RecordKind::Review, &body)
                         .map_err(|e| e.to_string())?,
                 );
                 plan.reviews.push(ReviewEntry {
@@ -800,8 +800,10 @@ fn reviews_elsewhere(
     use canon_gate::{GateContext, GateCtx};
     let mut ctx = GateCtx::from_repo(repo);
     ctx.ledger_root = ledger_root.to_path_buf();
-    let Ok(ctx) = GateContext::load(
+    let records = Snapshot::of(crate::migrate_layout::tier(ledger_root));
+    let Ok(ctx) = GateContext::load_over(
         ctx,
+        records,
         &canon_policy::SchemaRegistry::load(),
         chrono::Utc::now(),
     ) else {
@@ -931,7 +933,7 @@ pub fn apply(
     )?;
 
     let ledger_root = canon_gate::GateCtx::from_repo(repo).ledger_root;
-    let tier = GitTier::new(&ledger_root);
+    let tier = crate::migrate_layout::tier(&ledger_root);
     let archive = canon_store::archive::archive_root_of(&ledger_root);
     for (review, bytes) in plan.reviews.iter().zip(&new_review_bytes) {
         let old_file = ledger_root.join(&review.from);

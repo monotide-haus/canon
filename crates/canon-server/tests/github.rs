@@ -186,6 +186,10 @@ impl Held {
             ("POST" | "PATCH", _) if rest.starts_with("check-runs") => {
                 if !self.write_failures.is_empty() {
                     let (status, wait) = self.write_failures.remove(0);
+                    // an answer that is long on the way: the named time starts when it arrives
+                    if wait.is_some() {
+                        std::thread::sleep(SLOW);
+                    }
                     let headers = wait.map(|wait| ("Retry-After", wait.to_string()));
                     let said = json!({"message": "You have exceeded a secondary rate limit"});
                     return (status, said, headers.into_iter().collect());
@@ -645,6 +649,8 @@ fn asked_again(repository: &str, sha: &str) -> Value {
 }
 
 const QUIET: Duration = Duration::from_secs(4);
+/// How long GitHub takes to answer a call it limits.
+const SLOW: Duration = Duration::from_secs(3);
 
 // ── the tests ──
 
@@ -677,7 +683,17 @@ fn server_github_02_open_pull_requests_get_their_check_at_the_start_with_no_webh
             .any(|(_, call)| *call == looked)
     });
     std::thread::sleep(QUIET);
-    assert_eq!(server.github.held().runs.len(), posted);
+    let held = server.github.held();
+    assert_eq!(held.runs.len(), posted);
+    let written: Vec<&str> = held
+        .requests
+        .iter()
+        .map(|(_, call)| call.as_str())
+        .filter(|call| {
+            call.starts_with("PATCH ") || call.starts_with("POST ") && call.ends_with("/check-runs")
+        })
+        .collect();
+    assert!(written.is_empty(), "{written:?}");
 }
 
 #[test]
@@ -694,6 +710,8 @@ fn server_github_01_the_check_follows_the_link_the_review_and_the_unlink() {
     found["summary"] = json!("words of a private record");
     server.act(REPOSITORY, "findings.create", "reviewer", "rev", found);
     server.wait_for(&head, "failure", "Fail: ");
+    let said = server.github.held().runs[0]["output"].to_string();
+    assert!(said.contains(CHANGE), "{said}");
 
     server.link("changes.unlink", 1);
     server.wait_for(&head, "success", "Nothing judged");
@@ -827,7 +845,7 @@ fn server_github_05_a_pull_request_no_webhook_spoke_of_is_found_by_the_next_requ
         server
             .github
             .check(&head)
-            .is_some_and(|(_, title)| !title.starts_with("Nothing"))
+            .is_some_and(|(_, title)| title.starts_with("Pass: ") || title.starts_with("Fail: "))
     };
     server.wait(
         "a verdict on pull request 5",
@@ -956,7 +974,7 @@ fn server_github_06_a_check_github_does_not_take_is_posted_later_and_the_writer_
     );
     server.wait_for(&head, "success", "Pass: 1 change");
 
-    // GitHub asked for 14 seconds, longer than the pause the server would make by itself
+    // GitHub asked for 14 seconds, longer than the pause the server would make by itself, counted from its answer
     let held = server.github.held();
     let writes: Vec<usize> = (0..held.requests.len())
         .filter(|at| held.requests[*at].1.contains("PATCH "))
@@ -965,7 +983,7 @@ fn server_github_06_a_check_github_does_not_take_is_posted_later_and_the_writer_
         panic!("{:?}", held.requests);
     };
     let pause = held.requests[limited + 1].0 - held.requests[*limited].0;
-    assert!(pause >= Duration::from_secs(13), "{pause:?}");
+    assert!(pause >= SLOW + Duration::from_secs(14), "{pause:?}");
 }
 
 #[test]

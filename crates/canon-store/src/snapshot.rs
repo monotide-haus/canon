@@ -15,11 +15,12 @@
 //! A scan that fails is not kept: the caller gets the error, and the next question scans again.
 
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use canon_model::envelope::RecordKind;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
 
+use crate::evidence_files::{LedgerEvidence, ScenarioLines};
 use crate::git_tier::{GitTier, SharedRead};
 use crate::tier::{StoreError, TierQuery};
 
@@ -66,15 +67,23 @@ impl Side {
 pub struct Snapshot {
     ledger: Side,
     archive: Option<Side>,
+    /// The ledger's evidence files as read, and what of them does not read. The archive's side of evidence is what these leave
+    /// over, so both sides stand on one listing.
+    evidence: OnceLock<(Arc<LedgerEvidence>, Vec<EvidenceViolation>)>,
 }
 
 impl Snapshot {
     /// The records under `ledger_root`. Nothing is read yet.
     pub fn new(ledger_root: &Path) -> Self {
-        let tier = GitTier::new(ledger_root);
+        Self::of(GitTier::new(ledger_root))
+    }
+
+    /// The records of the ledger `tier` and of the archive beside it. Nothing is read yet.
+    pub fn of(tier: GitTier) -> Self {
         Self {
             archive: tier.archive_tier().map(Side::new),
             ledger: Side::new(tier),
+            evidence: OnceLock::new(),
         }
     }
 
@@ -92,15 +101,78 @@ impl Snapshot {
     /// Every record of `kind` the ledger holds, and the files that do not read, as
     /// [`crate::tier::Tier::read`] returns them.
     pub fn ledger(&self, kind: RecordKind) -> Result<&SharedRead, StoreError> {
-        self.ledger.read(kind)
+        if !self.is_divided(kind) {
+            return self.ledger.read(kind);
+        }
+        let slot = &self.ledger.kinds[Side::at(kind)];
+        if let Some(read) = slot.get() {
+            return Ok(read);
+        }
+        let (evidence, violations) = self.evidence()?;
+        let read = SharedRead {
+            records: evidence.located().map(|(_, raw)| raw).collect(),
+            violations: violations.clone(),
+        };
+        Ok(slot.get_or_init(|| read))
+    }
+
+    /// Whether a file of `kind` can hold records of both sides: evidence beside an archive.
+    fn is_divided(&self, kind: RecordKind) -> bool {
+        self.archive.is_some() && self.ledger.tier.keeps_lines(kind)
+    }
+
+    fn evidence(&self) -> Result<&(Arc<LedgerEvidence>, Vec<EvidenceViolation>), StoreError> {
+        if let Some(read) = self.evidence.get() {
+            return Ok(read);
+        }
+        let read = self.ledger.tier.ledger_evidence_checked()?;
+        Ok(self.evidence.get_or_init(|| read))
     }
 
     /// The archive's side of `kind`; `None` without an archive.
     pub fn archive(&self, kind: RecordKind) -> Result<Option<&SharedRead>, StoreError> {
-        self.archive
-            .as_ref()
-            .map(|side| side.read(kind))
-            .transpose()
+        let Some(side) = &self.archive else {
+            return Ok(None);
+        };
+        if !self.is_divided(kind) {
+            return side.read(kind).map(Some);
+        }
+        let slot = &side.kinds[Side::at(kind)];
+        if let Some(read) = slot.get() {
+            return Ok(Some(read));
+        }
+        let mut records = Vec::new();
+        let violations = self.pass(side, kind, |record| records.push(Arc::new(record)))?;
+        let read = SharedRead {
+            records,
+            violations,
+        };
+        Ok(Some(slot.get_or_init(|| read)))
+    }
+
+    /// Hands every record of `kind` in the archive `side` to `each` and returns what does not read.
+    fn pass(
+        &self,
+        side: &Side,
+        kind: RecordKind,
+        mut each: impl FnMut(RawRecord),
+    ) -> Result<Vec<EvidenceViolation>, StoreError> {
+        if self.is_divided(kind) {
+            let (ledger, _) = self.evidence()?;
+            side.tier
+                .archived_evidence_beside(Some(ledger), None, &mut |_, record| each(record))
+        } else {
+            side.tier.visit(&TierQuery::kind(kind), each)
+        }
+    }
+
+    /// Where the archived evidence names each scenario; `None` without an archive.
+    pub fn archived_scenario_lines(&self) -> Result<Option<ScenarioLines>, StoreError> {
+        let Some(archive) = &self.archive else {
+            return Ok(None);
+        };
+        let (ledger, _) = self.evidence()?;
+        ScenarioLines::of(Some(ledger), archive.tier.evidence_files()?).map(Some)
     }
 
     /// Hands every record of `kind` the archive holds to `each` and keeps none, so what the caller makes of it is the only
@@ -120,9 +192,7 @@ impl Snapshot {
                 each(record);
             }
         } else {
-            let unreadable = side
-                .tier
-                .visit(&TierQuery::kind(kind), |record| each(&record))?;
+            let unreadable = self.pass(side, kind, |record| each(&record))?;
             side.passed[at].get_or_init(|| unreadable);
         }
         Ok(())
@@ -146,6 +216,9 @@ impl Snapshot {
             match (slot.get(), passed.get()) {
                 (Some(read), _) => found.extend_from_slice(&read.violations),
                 (None, Some(unreadable)) => found.extend_from_slice(unreadable),
+                (None, None) if self.is_divided(kind) => {
+                    found.extend(self.pass(archive, kind, |_| {})?);
+                }
                 (None, None) => found.extend(archive.tier.unreadable_of(kind)?),
             }
         }

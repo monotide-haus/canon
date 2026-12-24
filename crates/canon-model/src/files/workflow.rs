@@ -110,6 +110,9 @@ pub struct StepEntry {
     /// Whether `canon workflows skip` may skip the step (default false).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skippable: Option<bool>,
+    /// When the step is not needed: once another step was done in its place, or by what an earlier step's receipts say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_needed_when: Option<NotNeededWhen>,
     /// Steps that must be done, skipped or not selected first. Default: the previous step in the array (none for the
     /// first); a workflow with `extends` states it on every step it adds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -142,6 +145,24 @@ pub struct StepEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(pattern(ID_PATTERN))]
     pub before: Option<String>,
+}
+
+/// When a step is not needed. With `step` alone, once that step is done, unless a step that names it was recorded done
+/// first. With `key` and `equals` too, once that step is done and every artifact of its `done` and verifications holds
+/// `equals` under `key`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct NotNeededWhen {
+    /// Another step of the workflow, one without a `notNeededWhen` of its own.
+    #[schemars(pattern(ID_PATTERN), length(min = 1, max = 60))]
+    pub step: String,
+    /// A dot-separated or JSON Pointer key the named step's `requiredKeys` holds. Given with `equals`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub key: Option<String>,
+    /// The value, as a string, that every receipt holds under `key`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equals: Option<String>,
 }
 
 /// What a step's evidence is.

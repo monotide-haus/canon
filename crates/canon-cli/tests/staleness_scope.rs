@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -333,14 +335,9 @@ fn gate_staleness_scope_04_a_surface_that_matches_no_file_is_saved_with_a_warnin
             .contains("`src/nope/**`"),
         "{unmatched:?}"
     );
-    let saved = std::fs::read_dir(repo.join(".canon/ledger/kind=evidence"))
-        .unwrap()
-        .filter_map(Result::ok)
-        .any(|entry| {
-            std::fs::read_to_string(entry.path())
-                .unwrap()
-                .contains("src/nope/**")
-        });
+    let saved = records::records_below(&repo.join(".canon/ledger/kind=evidence"))
+        .iter()
+        .any(|record| record.to_string().contains("src/nope/**"));
     assert!(saved, "the value is recorded as given");
 
     for (n, surface) in [(2, "src/"), (3, "effect:payments")] {
@@ -365,13 +362,7 @@ fn gate_staleness_scope_05_a_surface_outside_the_repository_is_still_refused_as_
     let out = add_evidence(repo, 1, "../x");
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
     assert!(text(&out).contains("INPUT_INVALID"), "{}", text(&out));
-    assert!(
-        !repo.join(".canon/ledger/kind=evidence").exists()
-            || std::fs::read_dir(repo.join(".canon/ledger/kind=evidence"))
-                .unwrap()
-                .next()
-                .is_none()
-    );
+    assert!(records::files_below(&repo.join(".canon/ledger/kind=evidence")).is_empty());
 }
 
 // ── F3 and F4: the cells git could not read ──
@@ -577,12 +568,20 @@ fn gate_staleness_scope_10_no_git_on_the_path_is_counted_as_git_unavailable() {
 
 /// A `git` ahead on the `PATH` that sleeps on `diff ... ..HEAD` and runs the real one otherwise.
 fn git_that_sleeps_on_the_range_diff(dir: &Path) -> std::ffi::OsString {
+    git_that_sleeps_on(dir, "*\" diff \"*\"..HEAD\"*")
+}
+
+/// A `git` ahead on the `PATH` that sleeps when its arguments match the `case` pattern `when`.
+fn git_that_sleeps_on(dir: &Path, when: &str) -> std::ffi::OsString {
     let original = std::env::var_os("PATH").unwrap();
     let real = std::env::split_paths(&original)
         .map(|d| d.join("git"))
         .find(|p| p.is_file())
         .expect("git is on the PATH");
-    let script = format!("#!/bin/sh\ncase \" $* \" in\n  *\" diff \"*\"..HEAD\"*) sleep 30 ;;\nesac\nexec '{}' \"$@\"\n", real.display());
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in\n  {when}) sleep 30 ;;\nesac\nexec '{}' \"$@\"\n",
+        real.display()
+    );
     let wrapper = dir.join("git");
     std::fs::write(&wrapper, script).unwrap();
     use std::os::unix::fs::PermissionsExt;
@@ -620,6 +619,56 @@ fn gate_staleness_scope_10_a_range_diff_that_runs_past_its_deadline_is_counted_a
     assert_eq!(
         stale, 0,
         "a query with no answer is not a stale verdict: {gate}"
+    );
+}
+
+/// gate.staleness-scope.10 (F3, F4, failure path): a git that hangs on the question about all base commits at once is
+/// stopped at its deadline, and every commit is then asked about singly: `gate check` and `status` answer as they do of
+/// a git that does not hang. One that hangs on a single question too leaves every cell `git_unavailable`.
+#[test]
+fn gate_staleness_scope_10_a_batch_that_runs_past_its_deadline_is_asked_singly() {
+    let dir = project(2, &["src/main.rs"]);
+    let repo = dir.path();
+    add_evidence_ok(repo, 1, "src/");
+    commit_all(repo, "evidence");
+    write(repo, "src/main.rs", "2");
+    commit_all(repo, "code moved");
+    add_evidence_ok(repo, 2, "src/");
+    commit_all(repo, "more evidence");
+    write(repo, "src/main.rs", "3");
+    commit_all(repo, "code moved again");
+
+    let env = [("CANON_TEST_GIT_DEADLINE_MS", "1000")];
+    let judged = |path: Option<&std::ffi::OsStr>| {
+        let gate = body(&canon_with(repo, &["gate", "check"], path, &env));
+        (
+            gate["data"]["violations"].clone(),
+            gate["data"]["advisories"].clone(),
+        )
+    };
+    let healthy = judged(None);
+    assert!(
+        healthy.0.to_string().contains("stale-evidence"),
+        "{healthy:?}"
+    );
+
+    let bin = TempDir::new().unwrap();
+    let path = git_that_sleeps_on(bin.path(), "*\" cat-file --batch-check \"");
+    assert_eq!(judged(Some(&path)), healthy);
+    assert_eq!(said_with(repo, Some(&path), &env), (None, None));
+
+    let bin = TempDir::new().unwrap();
+    let path = git_that_sleeps_on(
+        bin.path(),
+        "*\" cat-file --batch-check \"|*\" merge-base \"*",
+    );
+    let (advisory, warning) = said_with(repo, Some(&path), &env);
+    assert!(
+        advisory
+            .as_deref()
+            .is_some_and(|m| m.contains("git_unavailable 2"))
+            && advisory == warning,
+        "{advisory:?} vs {warning:?}"
     );
 }
 

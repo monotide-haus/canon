@@ -972,7 +972,7 @@ fn format_newer_01_a_read_a_write_the_gate_and_migrate_stop_at_it() {
     let repo = dir.path();
     let records = files(repo, ".canon/ledger");
     // A newer version, text that is none, an empty file and bytes that are no text: none of them is a missing file.
-    let markers: [&[u8]; 5] = [b"0.59\n", b"1.0\n", b"next\n", b"", b"\xff\xfe"];
+    let markers: [&[u8]; 5] = [b"0.64\n", b"1.0\n", b"next\n", b"", b"\xff\xfe"];
     for marker in markers {
         std::fs::write(repo.join(".canon/format"), marker).unwrap();
         for args in [
@@ -1000,20 +1000,20 @@ fn format_newer_01_a_read_a_write_the_gate_and_migrate_stop_at_it() {
         assert_eq!(files(repo, ".canon/ledger"), records, "nothing was written");
     }
     // What needs no record still answers, and leaves the format as it is.
-    write(repo, ".canon/format", "0.59\n");
+    write(repo, ".canon/format", "0.64\n");
     ok(repo, &["skills-install", "--harness", "claude"]);
-    assert_eq!(read(repo, ".canon/format"), "0.59\n");
+    assert_eq!(read(repo, ".canon/format"), "0.64\n");
     ok(repo, &["schema", "query"]);
     ok(repo, &["context"]);
     // `canon init` in a folder below a repository writes into that folder, which the entry gate did not look at.
     write(repo, ".canon/format", "0.58\n");
-    write(repo, "sub/.canon/format", "0.59\n");
+    write(repo, "sub/.canon/format", "0.64\n");
     let out = canon(
         &repo.join("sub"),
         &["init", "--no-agents-md", "--no-policy", "--no-harness"],
     );
     assert!(!out.status.success(), "{}", text(&out));
-    assert_eq!(read(repo, "sub/.canon/format"), "0.59\n");
+    assert_eq!(read(repo, "sub/.canon/format"), "0.64\n");
 }
 
 #[test]

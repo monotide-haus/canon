@@ -1,5 +1,5 @@
 canon evidence add: reports/junit.xml: 2 passed, 0 failed, 0 skipped
 canon evidence add: artifact store holds 4 bound file(s) under .canon/artifacts/sha256/ (4 newly stored) — commit them with the ledger
-canon evidence add: staged kind=evidence/root_scenario_cart.add.01_<digest8>.json for cart.add.01 (verdict faithful) — run `canon gate promote` to commit it, then `canon gate check`
-canon evidence add: staged kind=evidence/root_scenario_cart.add.02_<digest8>.json for cart.add.02 (verdict faithful) — run `canon gate promote` to commit it, then `canon gate check`
+canon evidence add: staged kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl for cart.add.01 (verdict faithful) — run `canon gate promote` to commit it, then `canon gate check`
+canon evidence add: staged kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl for cart.add.02 (verdict faithful) — run `canon gate promote` to commit it, then `canon gate check`
 next: canon gate promote — the record is staged, not in the ledger yet; promote it so status and the gate count it

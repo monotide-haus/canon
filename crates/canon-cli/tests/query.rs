@@ -95,14 +95,14 @@ fn two_reviews_of_one_scenario_at_two_pins_are_two_records_and_both_read_back() 
     assert!(
         first
             .location
-            .starts_with("kind=review/app-a_scenario_world.place-lock.01_"),
+            .starts_with("kind=review/area=world/app-a_scenario_world.place-lock.01_"),
         "{}",
         first.location
     );
     assert!(
         second
             .location
-            .starts_with("kind=review/app-a_scenario_world.place-lock.01_"),
+            .starts_with("kind=review/area=world/app-a_scenario_world.place-lock.01_"),
         "{}",
         second.location
     );

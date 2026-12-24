@@ -214,12 +214,36 @@ pub const INDEX_FILE: &str = ".canon/index/search.db";
 /// The `.gitignore` line covering [`INDEX_DIR`].
 pub const INDEX_GITIGNORE: &str = ".canon/index/";
 
-/// The 0.58b format-version marker written by `canon init` and `canon migrate --commit`.
-/// Tracked in git; contains `"0.58\n"`.
+/// The format-version marker written by `canon init` and `canon migrate --commit`. Tracked in git; one line, the version of
+/// canon that last changed how the records are laid out ([`FORMAT_VERSION`]).
 pub const FORMAT_FILE: &str = ".canon/format";
 
 /// Current repository format version string stored in [`FORMAT_FILE`].
-pub const FORMAT_VERSION: &str = "0.58";
+pub const FORMAT_VERSION: &str = "0.63.1";
+
+/// Tells git to leave the bytes of an evidence file alone: a file is held against the hash in its name, and with
+/// `core.autocrlf` git would write another line end. Tracked in git.
+pub const RECORD_ATTRIBUTES_FILE: &str = ".canon/.gitattributes";
+
+/// The line of [`RECORD_ATTRIBUTES_FILE`].
+pub const RECORD_ATTRIBUTES_LINE: &str = "*.jsonl -text";
+
+/// What a [`RECORD_ATTRIBUTES_FILE`] that holds `text` has to hold: [`RECORD_ATTRIBUTES_LINE`] added at its end, the rest kept;
+/// `None` when the line is there.
+pub fn with_record_attributes(text: &str) -> Option<String> {
+    let line = RECORD_ATTRIBUTES_LINE;
+    let is_there = text
+        .lines()
+        .any(|held| held.split_whitespace().eq(line.split_whitespace()));
+    (!is_there).then(|| {
+        let end = if text.is_empty() || text.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        format!("{text}{end}{line}\n")
+    })
+}
 
 /// Local runtime directory for `canon migrate` crash-safe journal and pre-migration backups (gitignored).
 pub const MIGRATE_DIR: &str = ".canon/migrate";

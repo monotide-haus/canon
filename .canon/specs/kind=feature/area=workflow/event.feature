@@ -39,10 +39,10 @@ Feature: workflow event
   @case:failure
   @flow:canon-0-58-workflow-step.F3
   @workflow.event.04
-  Scenario: Two events of one change with one sequence number fail gate check
+  Scenario: Two events of one change with one sequence number are both read and fail nothing
     Given a change whose first event was recorded in two checkouts
     When both event files are in the ledger and canon gate check runs
-    Then the gate fails naming the change and the shared sequence number
+    Then the gate passes, naming in an advisory the record that does not count
 
   # canon: {"schema":1,"at":"2026-12-16T18:47:19Z","actor":{"agent_id":"canon-implementer-wf","session_id":"wf058-impl"}}
   @subject:workflows

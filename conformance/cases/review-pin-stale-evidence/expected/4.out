@@ -1,3 +1,3 @@
-promoted evidence implementer/cart-add run_seq=2 -> kind=evidence/root_scenario_cart.add.01_<digest8>.json
+promoted evidence implementer/cart-add run_seq=2 -> kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl
 canon gate promote: promoted evidence=1, finding=0, divergence=0
 next: canon reviews scenario cart.add.01 --project root --actor <reviewer> --session <review-session> --role reviewer --original-spec-ref "<feature file>" — cart: 1 of 1 scenario(s) lack a qualifying review (1 with a stale review (spec or evidence changed since it was reviewed)); review from another session (--session must differ from every evidence session), as an actor other than the evidence actor

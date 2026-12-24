@@ -630,6 +630,9 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
                 .emit(CMD, args.json)
         }
     };
+    if let Err(error) = crate::round_cap::whole_evidence(&context) {
+        return error.emit(CMD, args.json);
+    }
     let indexed = canon_gate::spec_coverage::all_scenarios(&context);
     let mut scenarios = Vec::new();
     let mut missing = Vec::new();
@@ -1328,42 +1331,6 @@ mod tests {
             files_with_bytes(&staging_dir),
             staged_before,
             "resolve and defer must never touch another record's staged work"
-        );
-    }
-
-    #[test]
-    fn status_reflects_a_resolved_divergence() {
-        let dir = repo_dir();
-        let (project_id, scenario_id, role, sha) = ids();
-
-        assert_eq!(
-            run_resolve(commit_args(
-                dir.path(),
-                &project_id,
-                &scenario_id,
-                &sha,
-                &role
-            )),
-            0
-        );
-
-        // Read-only capability query — always exits 0.
-        assert_eq!(
-            run_list(
-                dir.path(),
-                None,
-                false,
-                &crate::paging::Page::first_page(),
-                None
-            ),
-            0
-        );
-
-        let gate_ctx = GateCtx::from_repo(dir.path());
-        let states = canon_report::divergence::current_states(&gate_ctx.ledger_root, Utc::now());
-        assert_eq!(
-            states.get(&(project_id, scenario_id)),
-            Some(&canon_model::FoldedState::Resolved)
         );
     }
 

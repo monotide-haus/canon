@@ -42,12 +42,11 @@
 
 use std::borrow::Cow;
 
-use canon_model::layout::{name, split_key, Component};
 use canon_model::{
     validate_evidence_batch, EvidenceRecord, EvidenceViolation, FailureClass, Finding, RawRecord,
     RecordKind, Review, Scenario, ScenarioId,
 };
-use canon_store::git_tier::{GitTier, RecordNames};
+use canon_store::git_tier::GitTier;
 use serde::Deserialize as _;
 
 use crate::context::GateContext;
@@ -98,9 +97,8 @@ pub fn archived_evidence(ctx: &GateContext) -> &[EvidenceRecord] {
     &ctx.archive().records
 }
 
-/// The archive's declared evidence records that can name `scenario`, for a write that asks about one scenario (#374): the
-/// files under that scenario's name and the task-keyed ones, whose bodies may name it. The names are listed once per context
-/// and no other file is opened; a context that already holds the whole archive, or that judges every record and so reads it
+/// The archive's declared evidence records that can name `scenario`, for a write that asks about one scenario (#374): only a
+/// record whose text names the scenario is parsed, and where each stands is looked up once per context; a context that already holds the whole archive, or that judges every record and so reads it
 /// whole anyway, answers from it. A record naming another scenario may be among them. As [`archived_evidence`], an archive
 /// that cannot be listed or read contributes none.
 pub fn archived_evidence_naming<'a>(
@@ -113,31 +111,10 @@ pub fn archived_evidence_naming<'a>(
     if let Some(archive) = ctx.built_archive() {
         return Cow::Borrowed(&archive.records);
     }
-    let own = name(
-        &[
-            Component::Tag("scenario"),
-            Component::Id(scenario.to_string()),
-        ],
-        "",
-    )
-    .key;
-    let Some(names) = ctx.archived_evidence_names() else {
-        return Cow::Borrowed(&[]);
-    };
-    let Ok(read) = names.read(|key| {
-        split_key(key).is_some_and(|(_, subject)| {
-            subject == own || split_key(subject).is_some_and(|(tag, _)| tag == "task")
-        })
-    }) else {
-        return Cow::Borrowed(&[]);
-    };
-    Cow::Owned(declared(&read.records))
-}
-
-/// What [`GateContext::archived_evidence_names`] caches.
-pub(crate) fn list_archived_evidence(ctx: &GateContext) -> Option<RecordNames> {
-    let archive = ctx.records().archive_tier()?;
-    archive.record_names(RecordKind::Evidence).ok()
+    let read = ctx
+        .archived_scenario_lines()
+        .and_then(|lines| lines.read(scenario.as_str()).ok());
+    Cow::Owned(read.map_or_else(Vec::new, |records| declared(&records)))
 }
 
 /// Every declared evidence record of `scenario`, ledger first then archive:

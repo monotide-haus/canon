@@ -325,7 +325,7 @@ canon workflows verify add-login --workflow delivery@1.0.0 --step build --result
 ```
 ```text
 # Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted
-usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> --rationale <TEXT> --actor <ACTOR_ID> [--one-pr] [--session <SESSION_ID>] [--dry-run]
 ```
 ```bash
 canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json
@@ -480,6 +480,10 @@ that users used, `contact` for any message, mail or public post to a person, `ha
 for a paid service or payment. A value the brief needs and `touches` lacks, or a `touches: []` on a brief that has one, is a
 `blocker`: canon cannot verify the declaration, so a wrong `touches` lets a brief past the delegation's `untouched` scope. A
 `delegation:` entry with `untouched` refuses a brief with no `touches` at all.
+
+`canon reviews brief` prints each line a delegated approval asks about, with what answers it (0.63.1), and your approving
+review records the `waive` entries it read. Read each against its line: a reason that does not hold for that line, or a line
+that does newly delete data or contact a person, is a `blocker`. An answer added after your review is not counted.
 
 The brief is a PRD only, and `briefs check` cannot judge every name. Read each name on its `User names:` line and each
 camel-case word written in plain text: it must be one the user types or reads (an exported file, a product), never an

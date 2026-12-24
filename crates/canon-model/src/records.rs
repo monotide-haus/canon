@@ -3553,10 +3553,10 @@ impl VerifyVerdict {
 }
 
 /// One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows
-/// done|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state
-/// is kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two
-/// checkouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`
-/// reports.
+/// done|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is
+/// assigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that
+/// did not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order
+/// (0.63.1).
 ///
 /// `workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and
 /// carries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names
@@ -3595,6 +3595,10 @@ pub struct WorkflowEvent {
     /// `verify`: `pass` or `fail`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<VerifyVerdict>,
+    /// `verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the
+    /// `done` current where it is read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verifies: Option<WorkflowEventId>,
     /// `done`, `verify`: the workflow role the writer acted as.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workflow_role: Option<String>,
@@ -3607,6 +3611,11 @@ pub struct WorkflowEvent {
     /// `skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waived_trigger: Option<String>,
+    /// `skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event
+    /// (0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no
+    /// `waived_trigger`, so an older canon counts no waiver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waived_once: Option<String>,
     /// `retire`: the newer version of `workflow` the change follows instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub successor: Option<String>,
@@ -3649,9 +3658,11 @@ impl WorkflowEvent {
             answers: BTreeMap::new(),
             verdict: None,
             workflow_role: None,
+            verifies: None,
             from: None,
             evidence_digest: None,
             waived_trigger: None,
+            waived_once: None,
             successor: None,
             approver: None,
             relay: None,

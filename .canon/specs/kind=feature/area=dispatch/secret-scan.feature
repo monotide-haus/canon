@@ -336,3 +336,103 @@ Feature: Context pack secret scan and repository state
     When context-pack add runs on the manifest
     Then it is refused with CONTEXT_INPUT_INVALID, reason SECRET, naming the second file and its line and no value
     And the plain document alone becomes a pack, and the refused selection left no pack behind
+
+  # canon: {"schema":1,"at":"2026-12-23T17:41:54Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-pack-says-unread.F1
+  @dispatch.secret-scan.31
+  Scenario: Old content that is only lent gives the digest of a full clone
+    Given a repository with a commit and a changed file, whose old content is only lent through the object directory variable
+    When a context pack is created with the variable
+    Then its state digest is the one a full clone gave, for each of two edits
+
+  # canon: {"schema":1,"at":"2026-12-23T17:41:59Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-pack-says-unread.F1
+  @dispatch.secret-scan.32
+  Scenario: Without the lent directory the pack names the file
+    Given a repository with a commit and a changed file, whose old content is lent
+    When a context pack is created without the variable
+    Then the pack is made and names the file
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:02Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-pack-says-unread.F2
+  @dispatch.secret-scan.33
+  Scenario: A missing object is named and the rest is still hashed
+    Given a repository with a commit and a changed file whose old object is gone
+    When a context pack is created and read back
+    Then it names the file with git's message, and an edit of another file changes the digest
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:06Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-pack-says-unread.F2
+  @dispatch.secret-scan.34
+  Scenario: A required filter that cannot run is not a clean tree
+    Given a changed file whose required content filter cannot run
+    When a context pack is created
+    Then the pack is not said to be clean and carries a note
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:10Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-pack-says-unread.F2
+  @dispatch.secret-scan.35
+  Scenario: A run starts and its pack carries the note
+    Given a repository with a commit and a changed file whose old object is gone
+    When a run is started
+    Then it starts, and its pack carries the note
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:14Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-pack-says-unread.F2
+  @dispatch.secret-scan.36
+  Scenario: A readable tree has no note
+    Given a repository with a commit and a changed file
+    When a context pack is created
+    Then the record has no field for unread changes
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:18Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-63-1-pack-says-unread.F3
+  @dispatch.secret-scan.37
+  Scenario: Before the first commit there is no note
+    Given a repository with no commit
+    When a context pack is created
+    Then there is no note
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:22Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-63-1-pack-says-unread.F3
+  @dispatch.secret-scan.38
+  Scenario: After the first commit the same folder carries the note
+    Given a repository that had no commit when it was first packed
+    When it has a commit and an unreadable change
+    Then the next pack carries the note
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:26Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:edge
+  @flow:canon-0-63-1-pack-says-unread.F2
+  @dispatch.secret-scan.39
+  Scenario: A reader that does not know the note reports the pack as changed
+    Given a stored pack that carries a note
+    When a reader that does not know the field verifies it
+    Then it reports that the pack does not verify
+
+  # canon: {"schema":1,"at":"2026-12-23T17:42:30Z","actor":{"agent_id":"canon-owner-per-soo","role":"planner"}}
+  @subject:authoring-scaffold
+  @case:edge
+  @flow:canon-0-63-1-pack-says-unread.F2
+  @dispatch.secret-scan.40
+  Scenario: A stored message names no path of this machine and no secret
+    Given git's message names absolute paths and a token
+    When the message is stored in a pack
+    Then neither the paths nor the token are in it

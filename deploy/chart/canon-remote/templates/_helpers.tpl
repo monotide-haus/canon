@@ -39,6 +39,10 @@ app.kubernetes.io/part-of: canon-remote
 {{- $_ := required "settings.records needs who may write to the git host: name its Secret in secrets.records.name" .Values.secrets.records.name -}}
 {{- $_ := set $settings "records" (merge (dict "usernameFile" "/etc/canon/records/username" "tokenFile" "/etc/canon/records/token") $settings.records) -}}
 {{- end -}}
+{{- if $settings.archive -}}
+{{- $_ := required "settings.archive needs the lake's address and key: name their Secret in secrets.archive.name" .Values.secrets.archive.name -}}
+{{- $_ := set $settings "archive" (merge (dict "catalogFile" "/etc/canon/archive/catalog" "accessKeyIdFile" "/etc/canon/archive/access-key-id" "secretAccessKeyFile" "/etc/canon/archive/secret-access-key") $settings.archive) -}}
+{{- end -}}
 {{- if has "github-app" $sources -}}
 {{- $_ := required "an owner takes its code from the GitHub App: name its Secret in secrets.githubApp.name" .Values.secrets.githubApp.name -}}
 {{- $_ := set $settings "githubApp" (merge (dict "appIdFile" "/etc/canon/github/app-id" "privateKeyFile" "/etc/canon/github/private-key.pem" "webhookSecretFile" "/etc/canon/github/webhook-secret") ($settings.githubApp | default dict) (dict "webhookPath" "/webhooks/github")) -}}

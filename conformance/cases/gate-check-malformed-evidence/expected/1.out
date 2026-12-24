@@ -1,9 +1,9 @@
 canon gate check: 2 violation(s)
 
 malformed-evidence (2):
-  malformed-evidence kind=evidence/root_scenario_cart.add.01_<digest8>.json — unknown variant `maybe`, expected one of `faithful`, `not_applicable`, `divergent` (malformed)
-  malformed-evidence kind=evidence/root_scenario_cart.add.02_<digest8>.json — EOF while parsing an object at line 8 column 4 (malformed)
+  malformed-evidence kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl:1 — EOF while parsing an object at line 1 column 103 (malformed)
+  malformed-evidence kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl:1 — unknown variant `maybe`, expected one of `faithful`, `not_applicable`, `divergent` (malformed)
 
 advisory: spec_coverage is off — 2 scenario(s) are not checked for evidence; see .canon/policy.yaml
 
-alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=1, no-digest=0) complete(verified=1/2, unverified=1)
+alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=1, no-digest=0) complete(verified=0/2, unverified=2)

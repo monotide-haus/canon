@@ -115,13 +115,13 @@ export function BriefsPage({ data }: { data: BriefsData }) {
     });
   }
 
-  function afterApproval(answer: ApprovalsData): void {
+  function afterApproval(answer: ApprovalsData, policyWaits: boolean): void {
     const done = new Set(approvedChanges(answer));
     setApproved((before) => new Set([...before, ...done]));
     setSelected((before) => new Set([...before].filter((id) => !done.has(id))));
     setNotices((before) => [
       ...before,
-      `Approved ${[...done].join(", ")} by ${answer.approvedBy}${answer.policyApproved ? "; the policy approval is recorded too." : "."}`,
+      `Approved ${[...done].join(", ")} by ${answer.approvedBy}${answer.policyApproved ? "; the policy approval is recorded too." : "."}${policyWaits ? " The policy needs its own approval: run canon policy approve." : ""}`,
     ]);
   }
 
@@ -144,10 +144,14 @@ export function BriefsPage({ data }: { data: BriefsData }) {
       });
       const json = (await response.json()) as {
         data?: ApprovalsData;
+        meta?: { warnings?: { code: string }[] };
       } & Partial<ApiError>;
       const answer = json.data;
       if (response.ok && answer?.approvals) {
-        answered = () => afterApproval(answer);
+        const policyWaits =
+          json.meta?.warnings?.some(({ code }) => code === "POLICY_CHANGED_SINCE_APPROVAL") ??
+          false;
+        answered = () => afterApproval(answer, policyWaits);
       } else {
         const refusal = approveFailure(
           json,

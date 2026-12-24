@@ -1,6 +1,8 @@
 //! The store: what a write that failed or was cut off leaves (nothing), reads beside writes, the product's commits and the
 //! secret that fetches them, and moving a repository in, out and back from a backup. Loopback and local files only.
 
+#[path = "../../canon-cli/tests/support/before_0631.rs"]
+mod before_0631;
 #[path = "support/fixture.rs"]
 mod fixture;
 #[path = "support/git_host.rs"]
@@ -21,6 +23,7 @@ use canon_server::code::{
 };
 use canon_server::config::Config;
 use canon_server::import::{export, import, OldHost, Request};
+use canon_server::migrate::migrate;
 use canon_server::run::{
     Code as _, Folder, Found, Placed, Records as _, Repository, StoreError, Writer, RECORDS_REF,
 };
@@ -158,7 +161,7 @@ fn without_index(mut records: BTreeMap<String, Vec<u8>>) -> BTreeMap<String, Vec
 
 /// What a killed canon leaves: a half-written temporary file, a record it had written already, one it had removed.
 fn half_a_write(folder: &Path) {
-    let findings = folder.join(".canon/ledger/kind=finding");
+    let findings = folder.join(format!(".canon/ledger/kind=finding/change={CHANGE}"));
     fs::write(findings.join("new_2_1_0.json.tmp.77.18a"), "{\"schema\":").unwrap();
     fs::write(findings.join("new_2_2_0.json"), "{\"schema\":").unwrap();
     let record = fs::read_dir(&findings)
@@ -358,7 +361,11 @@ fn server_store_04_a_server_killed_in_a_write_starts_again_as_if_the_write_never
 #[test]
 fn server_store_05_sixty_reads_during_writes_all_succeed() {
     let moved = moved();
-    let (code, _, first) = moved.gate();
+    let (code, found, first) = moved.gate();
+    let judged =
+        |found: &Value| ["verdict", "violations", "reasons"].map(|member| found[member].clone());
+    let alone = judged(&found);
+    assert!(found["violations"].is_array(), "{found}");
     let writing = AtomicBool::new(true);
     std::thread::scope(|scope| {
         let readers: Vec<_> = (0..6)
@@ -368,7 +375,7 @@ fn server_store_05_sixty_reads_during_writes_all_succeed() {
                     for _ in 0..10 {
                         during += u32::from(writing.load(Ordering::Relaxed));
                         let (now, found, _) = moved.gate();
-                        assert_eq!(now, code, "{found}");
+                        assert_eq!((now, judged(&found)), (code, alone.clone()), "{found}");
                     }
                     during
                 })
@@ -598,6 +605,34 @@ fn server_store_07_two_repositories_do_not_wait_for_each_other() {
 }
 
 #[test]
+fn server_store_24_a_write_that_was_committed_is_never_answered_as_not_written() {
+    let moved = moved();
+    let before = moved.gate().2;
+    let input = finding(2, 1, &moved.fixture.reviewed);
+    let mark = moved.folder().join(".git/canon-writing");
+    let answered = moved.store.write(
+        &widget(),
+        &moved.fixture.main,
+        &WRITER,
+        "findings.create",
+        &[],
+        &mut |folder| {
+            let (code, answer) = run(folder, "findings.create", "reviewer", "rev", &input);
+            assert_eq!(code, 0, "{answer}");
+            // the mark cannot be removed as a file any more, which is the step after the commit
+            fs::remove_file(&mark).unwrap();
+            fs::create_dir(&mark).unwrap();
+            true
+        },
+    );
+    assert_eq!(answered.unwrap(), before + 1);
+    let last = ["log", "-1", "--format=%s", RECORDS_REF];
+    assert_eq!(git(&moved.folder(), &last), "findings.create");
+    fs::remove_dir(&mark).unwrap();
+    assert_eq!(moved.gate().2, before + 1);
+}
+
+#[test]
 fn server_store_17_two_writers_at_once_are_both_kept_and_the_second_is_judged_on_the_first() {
     let moved = moved();
     let start = moved.gate().2;
@@ -651,7 +686,7 @@ fn server_store_17_two_writers_at_once_are_both_kept_and_the_second_is_judged_on
         assert_eq!(refused[0].3["error"]["code"], "FINDING_EXISTS");
         let held: Vec<Value> = records
             .iter()
-            .filter(|(path, _)| path.contains(&format!("kind=finding/sign-in-page_2_{seq}_")))
+            .filter(|(path, _)| path.contains(&format!("/sign-in-page_2_{seq}_")))
             .map(|(_, bytes)| serde_json::from_slice(bytes).unwrap())
             .collect();
         assert_eq!(held.len(), 1, "finding {seq}");
@@ -723,6 +758,11 @@ fn server_store_09_github_can_say_that_a_commit_does_not_exist_and_a_mirror_cann
         panic!("a mirror may lag")
     };
     assert!(why.contains("may lag"), "{why}");
+    // which of the two a code host is follows from the settings
+    let settings = "url: https://canon.example.com\ndata: /srv/canon\nowners: [{name: acme, code: github-app}, {name: widgets, code: mirror}]\ngithubApp:\n  appIdFile: /app-id\n  privateKeyFile: /key\n  webhookSecretFile: /secret\n  webhookPath: /webhooks/github\nmirror:\n  url: https://git.example.com\n  usernameFile: /user\n  tokenFile: /token\n";
+    let named = sources_of(&Config::parse(settings, "server.yaml").unwrap(), None);
+    assert!(named["acme"].proves_absence && !named["widgets"].proves_absence);
+
     let github = Code::new(Arc::clone(&moved.store), local(&moved.fixture, true));
     assert_eq!(github.ensure(&widget(), &nowhere).unwrap(), Found::NotThere);
     assert_eq!(github.ensure(&widget(), "main").unwrap(), Found::NotThere);
@@ -1050,6 +1090,33 @@ fn an_import_whose_settings_name_a_place_outside_the_repository_is_refused() {
 }
 
 #[test]
+fn server_store_30_an_import_takes_no_link_among_the_records() {
+    for (link, to) in [
+        (".canon/learn", "../../other"),
+        (".canon/specs/kind=feature/area=a/b.feature", "/other"),
+        ("flows", ".canon"),
+    ] {
+        let fixture = Fixture::with(|work, _| {
+            fs::create_dir_all(work.join(".canon")).unwrap();
+            fs::write(work.join(".canon/kept"), "x").unwrap();
+            fs::write(work.join("canon.yaml"), "workflows:\n  root: flows\n").unwrap();
+            let link = work.join(link);
+            fs::create_dir_all(link.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(to, link).unwrap();
+        });
+        let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+        let code = Code::new(Arc::clone(&store), local(&fixture, false));
+        let refused = import(&store, &code, &widget(), &plain());
+        assert!(
+            matches!(&refused, Err(StoreError::Invalid { what, problem })
+                if what == link && problem.contains("holds no link")),
+            "{link}: {refused:?}"
+        );
+        assert!(store.repositories().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn server_store_14_a_backup_never_replaces_one_whose_records_the_repository_does_not_have() {
     let moved = moved();
     moved.note(2, 1);
@@ -1078,6 +1145,50 @@ fn server_store_14_a_backup_never_replaces_one_whose_records_the_repository_does
         names[0] == "widget" && names[1].starts_with("widget@"),
         "{names:?}"
     );
+    // the new state took the place, and what was there lies beside it
+    for (name, store) in names.iter().zip([&fresh, &moved.store]) {
+        let folder = store.folder(&widget()).unwrap();
+        let bundle = backups.join("acme").join(name).join("repository.bundle");
+        let saved = git(
+            &folder,
+            &[
+                "bundle",
+                "list-heads",
+                bundle.to_str().unwrap(),
+                RECORDS_REF,
+            ],
+        );
+        let tip = git(&folder, &["rev-parse", RECORDS_REF]);
+        assert!(saved.starts_with(&tip), "{name}: {saved} is not {tip}");
+    }
+}
+
+#[test]
+fn an_import_refuses_stored_evidence_that_is_a_git_lfs_pointer() {
+    let fixture = Fixture::new();
+    let work = fixture.work();
+    let name = "ef".repeat(32);
+    let stored = work.join(".canon/artifacts/sha256").join(&name);
+    fs::create_dir_all(stored.parent().unwrap()).unwrap();
+    let pointer =
+        format!("version https://git-lfs.github.com/spec/v1\noid sha256:{name}\nsize 12345\n");
+    fs::write(&stored, pointer).unwrap();
+    git(&work, &["add", "-f", ".canon/artifacts"]);
+    git(&work, &["commit", "-q", "-m", "canon: stored in LFS"]);
+    let to = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &to, "main"]);
+
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let refused = import(&store, &code, &widget(), &plain());
+    let Err(StoreError::Invalid { what, problem }) = refused else {
+        panic!("{refused:?}")
+    };
+    assert!(
+        what.ends_with(&name) && problem.contains("git LFS pointer"),
+        "{what}: {problem}"
+    );
+    assert!(store.repositories().unwrap().is_empty());
 }
 
 /// The records of the fixture as the old remote mode kept them: a repository whose top is `.canon/`, and the product with a
@@ -1102,7 +1213,10 @@ fn old_host(fixture: &Fixture) -> (PathBuf, String) {
     for (branch, count) in [("landed", 1), ("later", 2)] {
         git(&host, &["switch", "-q", "-c", branch, "main"]);
         for n in 1..=count {
-            let record = host.join(format!("ledger/kind=finding/{branch}_9_{n}.json"));
+            let record = host.join(format!(
+                "ledger/kind=finding/change={branch}/{branch}_9_{n}.json"
+            ));
+            fs::create_dir_all(record.parent().unwrap()).unwrap();
             fs::write(record, "{}\n").unwrap();
         }
         commit("canon: write");
@@ -1179,7 +1293,7 @@ fn server_store_15_an_import_from_the_old_git_host_names_the_branches_it_would_l
     );
     let taken = files(&folder, |_| true);
     assert_eq!(taken["canon.yaml"], settings.as_bytes());
-    let findings = |name: &str| taken.contains_key(&format!(".canon/ledger/kind=finding/{name}"));
+    let findings = |name: &str| taken.keys().any(|path| path.ends_with(&format!("/{name}")));
     assert!(findings("landed_9_1.json") && !findings("later_9_1.json"));
     assert!(!taken.contains_key(".canon/canon-layout.json"));
     assert_eq!(
@@ -1201,7 +1315,7 @@ fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_thos
     let work = fixture.work();
     // a finding about a commit that was never pushed
     let lost = "cd".repeat(20);
-    let finding = fs::read_dir(work.join(".canon/ledger/kind=finding"))
+    let finding = fs::read_dir(work.join(format!(".canon/ledger/kind=finding/change={CHANGE}")))
         .unwrap()
         .next()
         .unwrap()
@@ -1222,6 +1336,8 @@ fn server_store_16_an_import_brings_every_commit_the_records_name_and_lists_thos
     let missing = report["missingCommits"].as_array().unwrap();
     assert_eq!(missing.len(), 1, "{report}");
     assert_eq!(missing[0]["commit"], json!(lost));
+    let named_by = finding.strip_prefix(&work).unwrap().to_str().unwrap();
+    assert_eq!(missing[0]["namedBy"], json!(named_by));
     git(
         &store.folder(&widget()).unwrap(),
         &[
@@ -1245,7 +1361,14 @@ fn server_store_23_an_import_names_the_branches_whose_records_it_did_not_take() 
         git(&work, &["add", "-A"]);
         git(&work, &["commit", "-q", "-m", message]);
     };
-    let record = format!(".canon/ledger/kind=finding/{CHANGE}_8_1_0a1b2c3d.json");
+    // the settings keep the workflows outside `.canon/`: their definitions are records all the same
+    let settings = fs::read_to_string(work.join("canon.yaml")).unwrap();
+    write(
+        "canon.yaml",
+        &format!("{settings}workflows:\n  root: flows\n"),
+    );
+    commit("canon: write");
+    let record = format!(".canon/ledger/kind=finding/change={CHANGE}/{CHANGE}_8_1_0a1b2c3d.json");
     let archived = record.replace("ledger", "archive");
 
     // landed as a squash, and main went on: it moved the record to the archive and changed the brief
@@ -1267,13 +1390,14 @@ fn server_store_23_an_import_names_the_branches_whose_records_it_did_not_take() 
     git(&work, &["switch", "-q", "-c", "later"]);
     write(".canon/changes/sign-out/brief.md", "# Signing out\n");
     write(
-        ".canon/ledger/kind=review/root_change_sign-out_0a1b2c3d.json",
+        ".canon/ledger/kind=review/area=-/root_change_sign-out_0a1b2c3d.json",
         "{}\n",
     );
     write(
-        &format!(".canon/ledger/kind=finding/{CHANGE}_9_1_0a1b2c3d.json"),
+        &format!(".canon/ledger/kind=finding/change={CHANGE}/{CHANGE}_9_1_0a1b2c3d.json"),
         "{}\n",
     );
+    write("flows/later.yaml", "name: later\n");
     commit("canon: write");
     git(&work, &["switch", "-q", "main"]);
     fs::create_dir_all(work.join(&archived).parent().unwrap()).unwrap();
@@ -1293,11 +1417,11 @@ fn server_store_23_an_import_names_the_branches_whose_records_it_did_not_take() 
     assert_eq!(report["commit"], json!(main));
     assert_eq!(
         report["otherBranches"],
-        json!([{"branch": "later", "files": 3, "changes": [CHANGE, "sign-out"]}])
+        json!([{"branch": "later", "files": 4, "changes": [CHANGE, "sign-out"]}])
     );
     let warning = report["warning"].as_str().unwrap();
     assert!(
-        warning.contains("later (3 files)") && !warning.contains('\n'),
+        warning.contains("later (4 files)") && !warning.contains('\n'),
         "{warning}"
     );
 }
@@ -1503,4 +1627,271 @@ fn server_store_22_an_import_whose_scenarios_cannot_be_indexed_says_why_and_leav
     };
     import(&store, &code, &widget(), &good).unwrap();
     signs(&store, &fixture);
+}
+
+fn digest8(bytes: &[u8]) -> String {
+    let hash = ring::digest::digest(&ring::digest::SHA256, bytes);
+    hash.as_ref()[..4]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// How many commits the records' history has.
+fn commits(folder: &Path) -> usize {
+    let count = git(
+        folder,
+        &["rev-list", "--first-parent", "--count", RECORDS_REF],
+    );
+    count.parse().unwrap()
+}
+
+#[test]
+fn server_store_26_a_repository_of_an_older_canon_is_moved_in_one_commit() {
+    let moved = moved();
+    let folder = moved.folder();
+    let canon = folder.join(".canon");
+    let (held, gate) = (before_0631::digests(&canon), moved.gate());
+    // the records as the server of canon 0.63.0 kept them, as one write
+    moved
+        .store
+        .write(
+            &widget(),
+            &moved.fixture.main,
+            &WRITER,
+            "findings.create",
+            &[],
+            &mut |folder| {
+                before_0631::take_apart(&folder.path.join(".canon"), digest8);
+                true
+            },
+        )
+        .unwrap();
+    assert_eq!(before_0631::digests(&canon), held);
+
+    let mut answer = (0, Value::Null);
+    moved
+        .store
+        .read(&widget(), &moved.fixture.main, &mut |folder| {
+            let served = [
+                ("CANON_CODE_COMMIT", folder.commit),
+                ("CANON_RECORDS_REF", folder.history),
+                ("CANON_SERVED", "1"),
+            ];
+            answer = fixture::canon(
+                folder.path,
+                &served,
+                "gate.check",
+                "orchestrator",
+                "lead",
+                &json!({}),
+            );
+        })
+        .unwrap();
+    assert_eq!(answer.0, 2, "{}", answer.1);
+    assert_eq!(answer.1["error"]["code"], "MIGRATION_REQUIRED");
+    let hint = answer.1["error"]["hint"]["text"].as_str().unwrap();
+    assert!(hint.contains("canon-server migrate --repository"), "{hint}");
+
+    let before = commits(&folder);
+    let done = migrate(&moved.store, &CANON, &widget()).unwrap();
+    assert_eq!(done["changed"], true, "{done}");
+    assert_eq!(commits(&folder), before + 1, "one commit");
+    assert_eq!(before_0631::digests(&canon), held);
+    let (code, found, _) = moved.gate();
+    assert_eq!((code, found), (gate.0, gate.1));
+    assert!(
+        !moved
+            .records()
+            .keys()
+            .any(|path| path.starts_with(".canon/migrate/")),
+        "what the move needed for itself is not kept"
+    );
+
+    let again = migrate(&moved.store, &CANON, &widget()).unwrap();
+    assert_eq!(again["changed"], false, "{again}");
+    assert_eq!(commits(&folder), before + 1);
+    moved.note(2, 1);
+}
+
+#[test]
+fn server_store_25_an_import_moves_the_records_of_an_older_canon_before_its_first_commit() {
+    let fixture = Fixture::new();
+    let work = fixture.work();
+    let held = before_0631::digests(&work.join(".canon"));
+    before_0631::take_apart(&work.join(".canon"), digest8);
+    git(&work, &["add", "-A"]);
+    git(&work, &["commit", "-q", "-m", "records of canon 0.63.0"]);
+    let host = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &host, "main"]);
+
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let report = import(&store, &code, &widget(), &plain()).unwrap();
+    assert!(
+        report["migrated"]
+            .as_array()
+            .is_some_and(|did| !did.is_empty()),
+        "{report}"
+    );
+    assert_eq!(report["revision"], 1, "{report}");
+    let folder = store.folder(&widget()).unwrap();
+    assert_eq!(before_0631::digests(&folder.join(".canon")), held);
+    assert_eq!(
+        migrate(&store, &CANON, &widget()).unwrap()["changed"],
+        false
+    );
+    // the commit the records name is not on main, and was found in them all the same
+    git(&folder, &["cat-file", "-e", &fixture.reviewed]);
+}
+
+#[test]
+fn server_store_27_an_import_brings_the_files_in_git_lfs_and_an_export_and_a_backup_hold_them() {
+    let (video, shot) = (vec![7u8; 70_000], b"\x89PNG not a pointer".to_vec());
+    let fixture = Fixture::in_lfs(&[("run.mp4", &video), ("shot.png", &shot)]);
+    let records = committed(&fixture.work(), &fixture.main);
+    let pointers = |folder: &Path, tree: &str| -> usize {
+        let args = [
+            "grep",
+            "-l",
+            "^version https://git-lfs",
+            tree,
+            "--",
+            ".canon/artifacts",
+        ];
+        git(folder, &args).lines().count()
+    };
+    let expected = pointers(&fixture.work(), &fixture.main);
+    assert!(expected >= 2, "the product's commit holds pointers");
+
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let report = import(&store, &code, &widget(), &plain()).unwrap();
+    let moved = Moved {
+        fixture: Arc::new(fixture),
+        store,
+        code,
+        report,
+    };
+    assert!(
+        without_index(moved.records()) == records,
+        "the files themselves"
+    );
+    assert!(records.values().any(|bytes| *bytes == video));
+    assert_eq!(pointers(&moved.folder(), RECORDS_REF), expected);
+    let gate = moved.gate();
+
+    let out = moved.fixture.scratch("out");
+    let report = export(&moved.store, &widget(), &out).unwrap();
+    assert_eq!(report["missingFiles"], json!([]));
+    assert_eq!(files(&out, |_| true), records);
+
+    let backups = moved.fixture.scratch("backups");
+    assert_eq!(
+        backup::backup(&moved.store, &backups).unwrap()["backups"][0]["newFiles"],
+        expected
+    );
+    // the next one adds what is new and nothing else
+    assert_eq!(
+        backup::backup(&moved.store, &backups).unwrap()["backups"][0]["newFiles"],
+        0
+    );
+    let empty = Arc::new(Store::open(&moved.fixture.scratch("after")).unwrap());
+    let report = backup::restore(&empty, &widget(), &backups).unwrap();
+    assert_eq!(report["missingFiles"], json!([]));
+    let restored = Moved {
+        code: Code::new(Arc::clone(&empty), Sources::new()),
+        store: empty,
+        fixture: Arc::clone(&moved.fixture),
+        report,
+    };
+    assert_eq!(restored.records(), moved.records());
+    assert_eq!(restored.gate(), gate);
+}
+
+#[test]
+fn server_store_29_two_backups_at_once_leave_whole_files_and_a_restore_checks_each() {
+    let videos: Vec<Vec<u8>> = (1..=6u8).map(|n| vec![n; 4 << 20]).collect();
+    let names: Vec<String> = (1..=6).map(|n| format!("run-{n}.mp4")).collect();
+    let attached: Vec<(&str, &[u8])> = names
+        .iter()
+        .zip(&videos)
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    let fixture = Fixture::in_lfs(&attached);
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    import(&store, &code, &widget(), &plain()).unwrap();
+    let backups = fixture.scratch("backups");
+    let kept = backups.join("acme/widget@files");
+    // one that was killed left this
+    fs::create_dir_all(&kept).unwrap();
+    fs::write(kept.join(".part-7-0"), b"cut").unwrap();
+
+    // the hourly one and an operator's own
+    std::thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| backup::backup(&store, &backups).unwrap());
+        }
+    });
+    let whole = |folder: &Path| {
+        let held = files(folder, |_| true);
+        assert!(held.len() > videos.len(), "{:?}", held.keys());
+        for (name, bytes) in held {
+            let digest = ring::digest::digest(&ring::digest::SHA256, &bytes);
+            let hash: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+            assert!(name.ends_with(&hash), "{name} is not whole");
+        }
+    };
+    whole(&kept);
+
+    // a file that was cut is written again by the next backup
+    let held: Vec<PathBuf> = files(&kept, |_| true)
+        .into_iter()
+        .filter(|(_, bytes)| videos.contains(bytes))
+        .map(|(name, _)| kept.join(name))
+        .collect();
+    fs::write(&held[0], b"cut").unwrap();
+    backup::backup(&store, &backups).unwrap();
+    whole(&kept);
+
+    // one of the right size and other bytes stops a restore, which leaves nothing
+    fs::write(&held[1], vec![0u8; 4 << 20]).unwrap();
+    let after = Store::open(&fixture.scratch("after")).unwrap();
+    let refused = backup::restore(&after, &widget(), &backups).unwrap_err();
+    let name = held[1].file_name().unwrap().to_str().unwrap();
+    assert!(refused.to_string().contains(name), "{refused}");
+    assert!(after.repositories().unwrap().is_empty());
+}
+
+#[test]
+fn server_store_28_an_import_names_the_files_in_git_lfs_that_are_nowhere() {
+    let (video, shot) = (vec![7u8; 70_000], vec![8u8; 9_000]);
+    let fixture = Fixture::in_lfs(&[("run.mp4", &video), ("shot.png", &shot)]);
+    let held = fixture.host().join("lfs/objects");
+    let lost: Vec<String> = files(&held, |_| true)
+        .into_iter()
+        .filter(|(_, bytes)| *bytes == shot)
+        .map(|(name, _)| name)
+        .collect();
+    let [lost] = lost.as_slice() else {
+        panic!("one file: {lost:?}");
+    };
+    fs::remove_file(held.join(lost)).unwrap();
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let refused = import(&store, &code, &widget(), &plain()).unwrap_err();
+    let said = refused.to_string();
+    assert!(matches!(refused, StoreError::Invalid { .. }), "{said}");
+    let name = lost.rsplit('/').next().unwrap();
+    assert!(
+        said.contains(&format!(".canon/artifacts/sha256/{name}")),
+        "{said}"
+    );
+    assert_eq!(said.matches("sha256/").count(), 1, "{said}");
+    assert!(store.repositories().unwrap().is_empty());
+
+    // back on the host, the same import runs
+    fs::write(held.join(lost), &shot).unwrap();
+    import(&store, &code, &widget(), &plain()).unwrap();
 }

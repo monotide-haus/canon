@@ -110,7 +110,8 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
      넘으면 다음 라운드에는 사람에게 올린 escalation이 필요합니다. 첫 줄
      `# canon policy level: <level>`이 수준을 밝히고 `canon status`가
      보여 줍니다. gate가 이 정책으로 작업을 채점하므로 사람이 승인합니다.
-     서브젝트의 brief를 승인하는 같은 답변으로 함께 승인하며, 에이전트가
+     처음에는 서브젝트의 brief를 승인하는 같은 답변으로 함께 승인하며
+     (승인 뒤에 바뀐 정책은 `canon policy approve`로 따로 승인합니다), 에이전트가
     그 답변을 `canon briefs approve --approver <human> --note "<their words>"
     --relayed-via <질문 도구> --relay-ref <출처>` 한 번으로 기록합니다(둘 다 기록되고, 에이전트가
      대리 기록했다는 표시가 남습니다). `briefs approve`와 `policy approve`는
@@ -120,8 +121,8 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
      `<!-- canon:end -->` 사이에 씁니다. 어떤 에이전트에게든 기능을
      canon으로 관리한다는 것, 작업 루프, `canon status`와 canon 스킬을
      알려 줍니다. 루프는 범위마다 한 번만 사람을 기다립니다: 새
-     서브젝트나 승인된 서브젝트의 범위 변경에는 brief와 정책을 함께
-     승인하는 답변 하나가 필요합니다. 승인된 범위 안에서는 에이전트가
+     서브젝트나 승인된 서브젝트의 범위 변경에는 brief를 승인하는
+     답변 하나가 필요하고, 첫 답변은 정책도 함께 승인합니다. 승인된 범위 안에서는 에이전트가
      멈추지 않고 수정·후속 작업을 하고, 변경마다 독립 리뷰를 받고,
      ship까지 진행합니다. 파일이 없으면 만들고, 있으면 마커 사이의
      텍스트만 canon이 관리합니다. 마커는 코드 펜스 밖의 단독 줄일 때만
@@ -165,7 +166,7 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    승인으로 세고, 질문이나 조건이 붙은 답은 수정 요청입니다. 사람이 승인하면 에이전트가
    `canon briefs approve add-login --approver <human> --note "<their words>" --relayed-via <질문 도구>
    --relay-ref <출처>`로 답을 기록합니다. 방금 보여 준 본문이 그대로 쓰이므로 다이제스트를 옮겨 적지 않습니다. 이 명령이 brief의 계약 섹션(작업을 정하는 섹션)에 묶이고
-   대리 표시가 붙은 `Approved:` 줄과 정책 승인을 함께 씁니다. `canon.yaml`의
+   대리 표시가 붙은 `Approved:` 줄을 쓰고, 정책이 아직 승인된 적이 없으면 정책 승인도 함께 씁니다. `canon.yaml`의
    `approval: { relay: deny }`는 이를 거부하고, 사람이 명령을 직접 칩니다. 승인한 뒤 brief를 고쳐도 승인은 유지되고, canon은 고친 섹션을 경고로 알립니다.
    사람이 직접 승인한 brief의 사용자 흐름, 범위 밖, 종류를 고쳤을 때만 다시 묻습니다. 각 시나리오는 자신이 증명하는 단계를 가리키고
    (`canon scenarios create --flow F1`), `canon status`는 단계마다 시나리오를

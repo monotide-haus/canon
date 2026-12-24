@@ -820,7 +820,7 @@ fn a_chore_brief_is_written_and_judged_by_the_chore_rule_set() {
     let path = dir.path().join(".canon/changes/bump-client/brief.md");
     let brief = std::fs::read_to_string(&path).unwrap();
     assert!(
-        brief.starts_with("---\nkind: chore\n---\n\n")
+        brief.starts_with("---\nkind: chore\ntouches:\n---\n\n")
             && brief.contains("## Invariants")
             && brief.contains("## Category"),
         "{brief}"
@@ -831,7 +831,7 @@ fn a_chore_brief_is_written_and_judged_by_the_chore_rule_set() {
     );
     let (code, report) = check(dir.path(), &["bump-client"]);
     assert_eq!(code, 1);
-    assert_eq!(rules(&report), vec!["brief.placeholder"; 4], "{report}");
+    assert_eq!(rules(&report), vec!["brief.placeholder"; 5], "{report}");
 
     let en = |name: &str, brief: String| {
         std::fs::write(&path, brief).unwrap();

@@ -454,9 +454,10 @@ ids); the human step comes after it. A policy that no longer matches its approva
 4. **Show, ask, count only an explicit approval.** Build nothing for that
    scope (no scenarios, code or evidence) until the human has answered. The
    approval is never assumed, even when the human said they cannot answer
-   until you show the brief. The one answer approves the brief and the policy
-   (`.canon/policy.yaml`, written by `canon init`), which is what the gate
-   grades the work against.
+   until you show the brief. The one answer approves the brief and, with the
+   first one, the policy (`.canon/policy.yaml`, written by `canon init`), which
+   is what the gate grades the work against. A policy changed since its
+   approval is not approved with a brief: the human runs `canon policy approve`.
    - **Show.** `canon briefs get <slug> --body` prints the brief file's bytes
      as they are and, as its last line, `digest: <8 hex digits>`, the short form
      of the value `briefs approve` records. Send that output to the human's own view; never
@@ -533,14 +534,22 @@ report to the owner. The orchestrator then approves with `canon briefs approve <
 When the entry says `requires: approver-reading` (0.61.3), no plan review is needed: another session with the delegated role reads the
 brief and approves it with the same call and its own `--note`.
 
-Write the brief's frontmatter `touches` (0.53) from what the brief says: a list of `deletion` (it deletes or retires data, or a
+`canon changes create` writes `touches:` with no value (0.63.1), and `briefs check` blocks on it until you fill it: write
+the brief's frontmatter `touches` (0.53) from what the brief says, a list of `deletion` (it deletes or retires data, or a
 feature, command, option or record kind users used; a chore that removes an internal source file is not that), `contact` (it
 sends a message, mail, public issue or post to a person), `hands` (a step only the owner can do: run on a device, log in, click an
 approval) and `money` (a paid service, a purchased limit, a payment setting). `touches: []` says none of the four; no key says
 nothing was declared, and a `delegation:` entry with `untouched` refuses such a brief (`SCOPE_UNDECLARED`) until you add the key. The
 key is outside the contract, so a plan review stands, but one that read no `touches` does not accept the declaration: a new plan
 review does, or, once the brief has been approved, only a new approval by the human. No later edit drops a value an approval or
-approving plan review read. `canon changes create` never writes `touches` for you: read the brief, then write it.
+approving plan review read. canon never writes a value of `touches` for you: read the brief, then write it.
+
+A delegation whose `untouched` holds `deletion` or `contact` also asks about words (0.63.1). Every body line that holds one
+(`brief.deletion-word`, `brief.contact-word` in `briefs check`) needs an answer: the kind in `touches` when the change does
+that, which leaves the brief to the human, else a `waive` entry with `rule`, `section`, `match` (a text of the line) and
+`reason` (why the line does not newly delete data or contact a person). A `touches` that names paths and no kind
+(`brief.no-kind`) takes a `waive` of `section: brief`. An approving plan review by another session must have read each
+answer (`UNANSWERED_WORDS`), so write them before the review.
 A brief outside the entry's scope (`SCOPE_KINDS`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`) waits for the human.
 
 When no human can answer one of the brief's questions, write the question

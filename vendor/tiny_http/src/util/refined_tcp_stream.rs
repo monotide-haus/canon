@@ -15,8 +15,9 @@ pub(crate) const IDLE: Duration = Duration::from_secs(30);
 const HEAD_WAIT: Duration = Duration::from_secs(10);
 /// The longest a request's head and body take to arrive.
 const WHOLE: Duration = Duration::from_secs(150);
-/// The most that is read from one connection: the largest body the server takes, its head and its framing.
-const MOST_BYTES: u64 = 32 * 1024 * 1024;
+/// The most that is read from one connection unless the server says otherwise ([`crate::ServerConfig::most_bytes`]): the
+/// largest body it takes, its head and its framing.
+pub(crate) const MOST_BYTES: u64 = 32 * 1024 * 1024;
 /// The most the request line and the headers take.
 pub(crate) const HEAD_BYTES: usize = 64 * 1024;
 /// The most that is read and dropped before a connection closes, and for how long.
@@ -53,13 +54,14 @@ pub(crate) enum Stream {
     Https(SslStream),
 }
 
-impl Clone for Stream {
-    fn clone(&self) -> Self {
-        match self {
-            Stream::Http(tcp_stream) => Stream::Http(tcp_stream.try_clone().unwrap()),
+impl Stream {
+    /// A second handle of the same socket.
+    fn try_clone(&self) -> IoResult<Stream> {
+        Ok(match self {
+            Stream::Http(tcp_stream) => Stream::Http(tcp_stream.try_clone()?),
             #[cfg(any(feature = "ssl-openssl", feature = "ssl-rustls"))]
             Stream::Https(ssl_stream) => Stream::Https(ssl_stream.clone()),
-        }
+        })
     }
 }
 
@@ -137,13 +139,17 @@ pub struct RefinedTcpStream {
 }
 
 impl RefinedTcpStream {
-    pub(crate) fn new<S>(stream: S, place: Option<Open>) -> (RefinedTcpStream, RefinedTcpStream)
+    pub(crate) fn new<S>(
+        stream: S,
+        place: Option<Open>,
+        most_bytes: u64,
+    ) -> IoResult<(RefinedTcpStream, RefinedTcpStream)>
     where
         S: Into<Stream>,
     {
         let stream: Stream = stream.into();
 
-        let (read, write) = (stream.clone(), stream);
+        let (read, write) = (stream.try_clone()?, stream);
         let now = Instant::now();
         let (until, whole) = (now + HEAD_WAIT, now + WHOLE);
         let place = place.map(Arc::new);
@@ -153,7 +159,7 @@ impl RefinedTcpStream {
             close_read: true,
             close_write: false,
             until,
-            left: MOST_BYTES,
+            left: most_bytes,
             whole,
             place: place.clone(),
         };
@@ -168,7 +174,7 @@ impl RefinedTcpStream {
             place,
         };
 
-        (read, write)
+        Ok((read, write))
     }
 
     /// Returns true on a place kept for health checks.

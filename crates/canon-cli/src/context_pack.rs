@@ -6,7 +6,7 @@
 //! adds only the bounded capability surface and policy file.  Verification
 //! re-reads registry objects and checks every digest, so replay does not
 //! resolve today's documents.
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
 use canon_model::records::StrategyRef;
@@ -123,6 +123,10 @@ pub struct RepoIdentity {
     pub commit: Option<String>,
     pub dirty: bool,
     pub state_digest: String,
+    /// What of the uncommitted changes git could not read, each as `<file or git command>: <git's message>`; left out when it read
+    /// everything.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unread: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -251,7 +255,10 @@ pub struct ContextPack {
     pub non_replayable: bool,
 }
 
-impl Report for ContextPack {}
+impl Report for ContextPack {
+    /// 1.1: `repo.unread`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -796,9 +803,10 @@ fn filter_registry_status(status: &[u8]) -> Vec<u8> {
         .collect()
 }
 
-/// The diff whose bytes are hashed into the state digest: the same line whatever gitconfig the host holds ([`DIFF_SHAPE`]).
+/// The diff whose bytes are hashed into the state digest: the same line whatever gitconfig the host holds ([`DIFF_SHAPE`]) and
+/// however many objects git sees (object ids are written in full, so lent objects change nothing).
 fn state_diff_args() -> Vec<&'static str> {
-    let mut args = vec!["diff", "--no-ext-diff", "--binary"];
+    let mut args = vec!["diff", "--no-ext-diff", "--binary", "--full-index"];
     args.extend(DIFF_SHAPE);
     args.push("HEAD");
     args
@@ -813,9 +821,23 @@ fn state_status_args() -> Vec<&'static str> {
 
 fn repo_identity(repo: &Path) -> Result<RepoIdentity, ContextPackError> {
     let commit = git_output(repo, &["rev-parse", "HEAD"], false)?;
-    let diff = git_bytes(repo, &state_diff_args())?;
-    let status = filter_registry_status(&git_bytes(repo, &state_status_args())?);
-    let dirty = !diff.is_empty() || !status.is_empty();
+    // Before the first commit and outside git there is nothing to compare with: what git does not answer there is not noted.
+    let mut unread = Vec::new();
+    let status = match git_bytes(repo, &state_status_args())? {
+        Ok(bytes) => filter_registry_status(&bytes),
+        Err(said) => {
+            if commit.is_some() {
+                unread.push(unread_note(repo, "git status", &said));
+            }
+            Vec::new()
+        }
+    };
+    let diff = match git_bytes(repo, &state_diff_args())? {
+        Ok(bytes) => bytes,
+        Err(said) if commit.is_some() => diff_by_file(repo, &status, &said, &mut unread)?,
+        Err(_) => Vec::new(),
+    };
+    let dirty = !diff.is_empty() || !status.is_empty() || !unread.is_empty();
     let state_digest = if dirty {
         let mut state = Vec::with_capacity(diff.len() + status.len() + 1);
         state.extend_from_slice(&diff);
@@ -829,7 +851,111 @@ fn repo_identity(repo: &Path) -> Result<RepoIdentity, ContextPackError> {
         commit,
         dirty,
         state_digest,
+        unread,
     })
+}
+
+/// The diff of each changed file of `status` on its own, when git does not give it for the whole tree: what git can read is
+/// still hashed, and each file it cannot is noted. `said`, git's answer for the whole tree, is noted when no one file gives it.
+fn diff_by_file(
+    repo: &Path,
+    status: &[u8],
+    said: &str,
+    unread: &mut Vec<String>,
+) -> Result<Vec<u8>, ContextPackError> {
+    let noted = unread.len();
+    let mut diff = Vec::new();
+    for path in changed_paths(status) {
+        let mut only = OsString::from(":(top,literal)");
+        only.push(crate::git_rev::os_path(path).map_or(OsStr::new(""), Path::as_os_str));
+        let mut args: Vec<&OsStr> = state_diff_args().into_iter().map(OsStr::new).collect();
+        args.push(OsStr::new("--"));
+        args.push(&only);
+        match git_bytes(repo, &args)? {
+            Ok(bytes) => diff.extend(bytes),
+            Err(said) => unread.push(unread_note(repo, &String::from_utf8_lossy(path), &said)),
+        }
+    }
+    if unread.len() == noted {
+        unread.push(unread_note(repo, "git diff", said));
+    }
+    Ok(diff)
+}
+
+/// The tracked files the status entries name as changed, both names of a renamed one.
+fn changed_paths(status: &[u8]) -> Vec<&[u8]> {
+    let mut paths = Vec::new();
+    let mut entries = status.split(|byte| *byte == 0);
+    while let Some(entry) = entries.next() {
+        let Some((code, path)) = entry.split_at_checked(3) else {
+            continue;
+        };
+        if code.starts_with(b"??") {
+            continue;
+        }
+        paths.push(path);
+        if code.iter().any(|byte| matches!(byte, b'R' | b'C')) {
+            paths.extend(entries.next());
+        }
+    }
+    paths
+}
+
+/// The longest message of git a note keeps, in characters.
+const NOTE_CHARS: usize = 300;
+
+/// One note of `repo.unread`: `<what>: <git's message>`, the message on one line, with no secret in it and no path of this
+/// machine: a path under the repository is written from its root, any other as `[path]`.
+fn unread_note(repo: &Path, what: &str, said: &str) -> String {
+    let mut said = said.replace(&format!("{}/", repo.display()), "");
+    for span in secret_scan::scan(&said).iter().rev() {
+        said.replace_range(span.start..span.end, "[secret]");
+    }
+    let lines: Vec<&str> = said
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    let message: String = without_machine_paths(&lines.join("; "))
+        .chars()
+        .take(NOTE_CHARS)
+        .collect();
+    format!("{what}: {message}")
+}
+
+/// `said` with `[path]` for every absolute or home-relative path: up to its closing quote when it is quoted, else up to the next
+/// white space.
+fn without_machine_paths(said: &str) -> String {
+    let bytes = said.as_bytes();
+    let opens = |at: usize| {
+        at == 0
+            || matches!(
+                bytes[at - 1],
+                b' ' | b'\'' | b'"' | b'(' | b'=' | b':' | b'[' | b'<' | b'`'
+            )
+    };
+    let mut kept = String::with_capacity(said.len());
+    let mut copied = 0;
+    for at in 0..bytes.len() {
+        let unix = matches!(bytes[at], b'/' | b'~') && opens(at);
+        let windows =
+            bytes[at].is_ascii_alphabetic() && opens(at) && bytes[at + 1..].starts_with(b":\\");
+        if at < copied || !(unix || windows) {
+            continue;
+        }
+        let quote = said[..at]
+            .chars()
+            .next_back()
+            .filter(|c| matches!(c, '\'' | '"'));
+        let end = said[at..]
+            .find(|c: char| quote.map_or(c.is_whitespace(), |quote| c == quote))
+            .map_or(said.len(), |length| at + length);
+        kept.push_str(&said[copied..at]);
+        kept.push_str("[path]");
+        copied = end;
+    }
+    kept.push_str(&said[copied..]);
+    kept
 }
 
 /// A git answer that is a line of text. A call git answered with an exit status is `None` (or an error when
@@ -848,13 +974,14 @@ fn git_output(
     }
 }
 
-/// The bytes git wrote; nothing for a call git answered with an exit status (see [`git_output`] for the rest). Its two
-/// callers hash what they read, so no lent object directory is named to git: the diff abbreviates object ids more the
-/// more objects git sees (0.62.3).
-fn git_bytes(repo: &Path, args: &[&str]) -> Result<Vec<u8>, ContextPackError> {
-    match GitCall::new(repo).args(args).without_lent_objects().run() {
-        Ok(output) => Ok(output.stdout),
-        Err(e) if e.is_exit() => Ok(Vec::new()),
+/// The bytes git wrote, or for a call git answered with an exit status what it said (see [`git_output`] for the rest).
+fn git_bytes(
+    repo: &Path,
+    args: &[impl AsRef<OsStr>],
+) -> Result<Result<Vec<u8>, String>, ContextPackError> {
+    match GitCall::new(repo).args(args).run() {
+        Ok(output) => Ok(Ok(output.stdout)),
+        Err(e) if e.is_exit() => Ok(Err(e.stderr_text())),
         Err(e) => Err(ContextPackError::Git(e.to_string())),
     }
 }
@@ -1063,6 +1190,30 @@ mod tests {
             Err(ContextPackError::MissingInput(_))
         ));
         assert!(!dir.path().join(CONTEXT_PACK_DIR).exists());
+    }
+
+    /// dispatch.secret-scan.40 (F2): a stored message of git names no path of this machine and no secret.
+    #[test]
+    fn dispatch_secret_scan_40_a_note_of_git_carries_no_machine_path_and_no_secret() {
+        let repo = Path::new("/srv/ci/repo");
+        assert_eq!(
+            unread_note(repo, "a b.txt", "error: open(\"/srv/ci/repo/a b.txt\"): Permission denied\nfatal: cannot hash a b.txt"),
+            "a b.txt: error: open(\"a b.txt\"): Permission denied; fatal: cannot hash a b.txt"
+        );
+        let token = format!("ghp_{}", "a1B2".repeat(9));
+        let said = format!("fatal: unable to access 'https://ann:{token}@example.com/x/': no; see /home/ann/.gitconfig, ~/keys and C:\\Users\\ann\\x {token}");
+        let note = unread_note(repo, "git diff", &said);
+        for gone in ["ann", "example.com", "a1B2", ".gitconfig", "keys"] {
+            assert!(!note.contains(gone), "{gone}: {note}");
+        }
+        assert!(
+            note.starts_with("git diff: fatal: unable to access '"),
+            "{note}"
+        );
+        assert!(
+            note.contains("[path]") && note.contains("[secret]"),
+            "{note}"
+        );
     }
 
     #[test]

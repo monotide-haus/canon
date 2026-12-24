@@ -6,7 +6,8 @@
 //! attestation `evidence add` would refuse, and the guards never refuse
 //! a subjects move reads as needing no brief.
 //!
-//! One human answer approves a change's brief and the policy. The human
+//! One human answer approves a change's brief, and with the first one the
+//! policy; a policy changed since its approval needs its own. The human
 //! records it, from that answer only, as an `Approved:` line in canon's own
 //! file for the change, `.canon/changes/<change>/brief.md` (no record kind),
 //! read outside HTML comments and code fences

@@ -19,7 +19,7 @@ Options:
       --digest <DIGEST>        The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it. A person who approves in their own name may give it, as a click on a page does: the approval is refused (BRIEF_PAGE_STALE) when the brief has changed since
       --delegated              Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written
       --session <SESSION_ID>   With --delegated, the approving session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. The approval is refused (SELF_APPROVAL) when this session or the actor wrote the brief [env: CANON_SESSION=]
-      --idempotency-key <KEY>  Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy has no approval or one of another digest (an approval of the current digest is kept, and no event is written)
+      --idempotency-key <KEY>  Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy was never approved (otherwise the policy approval on file is left as it is, and no event is written)
       --repo <DIR>             The repo to act on (default: the nearest ancestor directory holding a canon.yaml)
   -h, --help                   Print help
   -V, --version                Print version
@@ -36,8 +36,9 @@ detail for each) and nothing is
 written. Writes `Approved: <who> <when> — "<words>" (code tree <id>) (brief sha256:<digest>)` into the
 brief (the digest covers the brief without its `Approved:` lines; the code tree is the work
 tree's as it is now, uncommitted code included, and is left out outside git or with no commit: a
-chore whose approval saw the code tree that is still the current one asks for no evidence) and records
-`canon policy approve` in the same call. Edit the brief afterwards and it reads as
+chore whose approval saw the code tree that is still the current one asks for no evidence) and, when the
+policy was never approved, records `canon policy approve` in the same call; a policy
+changed since its approval stays as it is, for `canon policy approve`. Edit the brief afterwards and it reads as
 not approved (BRIEF_APPROVAL_STALE) until a human answers again and this
 runs again. Run it only from the human's answer, with their words as --note.
 

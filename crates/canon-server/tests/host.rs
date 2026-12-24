@@ -23,8 +23,8 @@ use canon_server::run::{
     Repositories, Repository, StoreError, Writer, RECORDS_REF,
 };
 use canon_server::store::{is_left_out, Store};
-use fixture::{canon, canon_binary, files, finding, git, Fixture, CHANGE, REPOSITORY};
-use git_host::{Host, Push};
+use fixture::{canon, canon_binary, files, finding, git, junit, Fixture, CHANGE, REPOSITORY};
+use git_host::{file_at, Files, Host, Push};
 use serde_json::{json, Value};
 
 const MAIN: &str = "refs/heads/main";
@@ -105,28 +105,15 @@ impl World {
 
     /// [`World::server`], with the git host in its settings or without.
     fn server_with(&self, data: &str, hosted: bool) -> Server {
-        let url = format!("{}/{{owner}}-{{name}}.git", self.host.url);
-        let records = RecordsHost::new(&url, Some(Arc::new(Signed)), [widget()]);
-        let store = Store::open(&self.fixture.scratch(data)).unwrap();
-        let store = Arc::new(store.on_host(hosted.then_some(records)));
-        let source = Source {
-            base: format!("file://{}", self.fixture.hosts().display()),
-            credentials: None,
-            proves_absence: false,
-        };
-        let sources = BTreeMap::from([("acme".to_string(), source)]);
-        let code = Arc::new(Code::new(Arc::clone(&store), sources));
-        let operations = Operations::new(
-            Arc::<Store>::clone(&store),
-            Arc::<Code>::clone(&code),
-            canon_binary(),
-            canon_server::VERSION,
-        );
-        Server {
-            store,
-            code,
-            operations,
-        }
+        Server::on(
+            &self.fixture.scratch(data),
+            hosted.then_some(&*self.host.url),
+            &self.code_host(),
+        )
+    }
+
+    fn code_host(&self) -> String {
+        format!("file://{}", self.fixture.hosts().display())
     }
 
     /// The world with the fixture imported by a first server.
@@ -191,6 +178,33 @@ fn text(run: &canon_model::server::Run) -> Value {
 }
 
 impl Server {
+    /// A server that starts on the folder `data`.
+    fn on(data: &Path, records_host: Option<&str>, code_host: &str) -> Server {
+        let records = records_host.map(|url| {
+            let url = format!("{url}/{{owner}}-{{name}}.git");
+            RecordsHost::new(&url, Some(Arc::new(Signed)), [widget()])
+        });
+        let store = Arc::new(Store::open(data).unwrap().on_host(records));
+        let source = Source {
+            base: code_host.to_string(),
+            credentials: None,
+            proves_absence: false,
+        };
+        let sources = BTreeMap::from([("acme".to_string(), source)]);
+        let code = Arc::new(Code::new(Arc::clone(&store), sources));
+        let operations = Operations::new(
+            Arc::<Store>::clone(&store),
+            Arc::<Code>::clone(&code),
+            canon_binary(),
+            canon_server::VERSION,
+        );
+        Server {
+            store,
+            code,
+            operations,
+        }
+    }
+
     fn folder(&self) -> PathBuf {
         self.store.folder(&widget()).unwrap()
     }
@@ -219,14 +233,27 @@ impl Server {
         self.store.tend(&self.code, &widget())
     }
 
+    /// [`Server::asked`], with the code alone of a refusal.
     fn call(
+        &self,
+        operation: &str,
+        who: Who,
+        input: &Value,
+        key: Option<&str>,
+        files: Vec<Placed>,
+    ) -> Result<Answer, String> {
+        self.asked(operation, who, input, key, files)
+            .map_err(|refusal| refusal.code().to_string())
+    }
+
+    fn asked(
         &self,
         operation: &str,
         (role, actor, session): Who,
         input: &Value,
         key: Option<&str>,
         files: Vec<Placed>,
-    ) -> Result<Answer, String> {
+    ) -> Result<Answer, atip::Error> {
         let caller = Caller {
             kind: Kind::Agent,
             name: "host-a".to_string(),
@@ -235,23 +262,21 @@ impl Server {
             may_write: true,
         };
         let repository = widget();
-        self.operations
-            .call(Invocation {
-                repository: &repository,
-                operation,
-                input: input.as_object().unwrap().clone(),
-                commit: None,
-                caller: &caller,
-                acting: Acting::Agent {
-                    actor: Some(actor),
-                    session: Some(session),
-                    role: Some(role),
-                },
-                key,
-                files,
-                output: Output::Json,
-            })
-            .map_err(|refusal| refusal.code().to_string())
+        self.operations.call(Invocation {
+            repository: &repository,
+            operation,
+            input: input.as_object().unwrap().clone(),
+            commit: None,
+            caller: &caller,
+            acting: Acting::Agent {
+                actor: Some(actor),
+                session: Some(session),
+                role: Some(role),
+            },
+            key,
+            files,
+            output: Output::Json,
+        })
     }
 
     /// One finding as a client writes it, whose key is made of the request: canon's answer, or the server's code.
@@ -597,6 +622,117 @@ fn server_host_10_an_empty_volume_is_filled_from_the_host_with_every_answered_wr
     assert_eq!(world.notes(), ["1", "2"]);
 }
 
+/// This test binary again, as a server on the folder `data` that looks at the git host: its log can be read.
+fn other_process(world: &World, data: &str) -> std::process::Command {
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["the_other_process", "--exact", "--nocapture"])
+        .env("CANON_HOST_TEST_DATA", world.fixture.scratch(data))
+        .env("CANON_HOST_TEST_RECORDS", &world.host.url)
+        .env("CANON_HOST_TEST_CODE", world.code_host());
+    command
+}
+
+/// What the server of [`other_process`] logs and fails with, and whether its look ended well.
+fn looked(server: &mut std::process::Command) -> (bool, String) {
+    let ended = server.output().unwrap();
+    let said = String::from_utf8(ended.stderr).unwrap();
+    (ended.status.success(), said)
+}
+
+/// A `PATH` whose `program` runs `first`, lines of shell, before the real one, which is `$real`.
+fn with_program(world: &World, program: &str, first: &str) -> String {
+    let path = std::env::var("PATH").unwrap();
+    let real = std::env::split_paths(&path)
+        .map(|dir| dir.join(program))
+        .find(|real| real.is_file())
+        .unwrap();
+    let bin = world.fixture.scratch("bin");
+    let script = format!(
+        "#!/bin/sh\nreal='{}'\n{first}\nexec \"$real\" \"$@\"\n",
+        real.display()
+    );
+    fs::write(bin.join(program), script).unwrap();
+    let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    fs::set_permissions(bin.join(program), runs).unwrap();
+    format!("{}:{path}", bin.display())
+}
+
+/// This test binary again, as a server that fills its volume and is killed where its git does `at`, before or after that.
+fn killed_in_a_fill(world: &World, data: &str, at: &str, after: bool) {
+    let done = if after { "\"$real\" \"$@\"; " } else { "" };
+    // the parent of git is the server
+    let first = format!("case \"$*\" in '{at}') {done}kill -9 $PPID; exit 1;; esac");
+    let ended = other_process(world, data)
+        .env("PATH", with_program(world, "git", &first))
+        .output()
+        .unwrap();
+    let signal = std::os::unix::process::ExitStatusExt::signal(&ended.status);
+    assert_eq!(signal, Some(9), "{at}: {ended:?}");
+}
+
+/// The server of [`other_process`]; nothing when the suite runs it.
+#[test]
+fn the_other_process() {
+    let Some(data) = std::env::var_os("CANON_HOST_TEST_DATA") else {
+        return;
+    };
+    let url = |name: &str| std::env::var(name).unwrap();
+    let server = Server::on(
+        Path::new(&data),
+        Some(&url("CANON_HOST_TEST_RECORDS")),
+        &url("CANON_HOST_TEST_CODE"),
+    );
+    if let Ok(attached) = std::env::var("CANON_HOST_TEST_ATTACHES") {
+        let attached: Value = serde_json::from_str(&attached).unwrap();
+        let files = attached["files"].as_array().unwrap().iter();
+        let files = files
+            .map(|file| Placed {
+                path: file[0].as_str().unwrap().to_string(),
+                source: file[1].as_str().unwrap().into(),
+            })
+            .collect();
+        let key = attached["key"].as_str();
+        let answer = server.asked("evidence.add", IMPLEMENTER, &attached["input"], key, files);
+        panic!("{:?}", answer.map(|answer| answer.run.stdout));
+    }
+    server.look().unwrap();
+}
+
+#[test]
+fn server_host_32_a_fill_that_was_cut_off_is_done_again_from_its_start() {
+    let (world, server) = World::imported();
+    server.write(&world.note(1)).unwrap();
+    server.look().unwrap();
+    let refs = |server: &Server| {
+        let args = [
+            "for-each-ref",
+            "--format=%(refname) %(objectname)",
+            "refs/canon/code/",
+        ];
+        git(&server.folder(), &args)
+    };
+    let (records, held) = (server.records(), refs(&server));
+    assert!(!held.is_empty());
+    for (data, at, after) in [
+        ("before-the-refs", "update-ref --stdin", false),
+        ("before-the-flush", "pack-refs --all", false),
+        ("after-the-flush", "pack-refs --all", true),
+    ] {
+        killed_in_a_fill(&world, data, at, after);
+        let started = world.server(data);
+        let place = started.store.folder(&widget());
+        assert!(
+            matches!(place, Err(StoreError::Awaited)),
+            "{data}: {place:?}"
+        );
+        started.look().unwrap();
+        assert_eq!(started.records(), records, "{data}");
+        assert_eq!(started.tip(), world.tip(), "{data}");
+        assert_eq!(refs(&started), held, "{data}");
+    }
+}
+
 #[test]
 fn server_host_11_with_the_host_down_reads_answer_and_no_write_is_taken() {
     let (world, server) = World::imported();
@@ -750,17 +886,24 @@ fn server_host_16_a_commit_pushed_by_hand_is_taken_when_it_holds_records() {
     assert_eq!(world.notes(), ["1", "3"]);
 
     let (kept, records) = (server.tip(), server.records());
-    // settings that name a place outside the repository come in no other way either
-    let clone = world.fixture.scratch("by-hand");
+    // settings that name a place outside the repository come in no other way either, and no link does
     let bare = world.bare.display().to_string();
-    git(&clone, &["clone", "-q", &bare, "."]);
-    outside(&clone);
-    git(&clone, &["commit", "-q", "-a", "-m", "by hand"]);
-    git(&clone, &["push", "-q", &bare, &format!("HEAD:{MAIN}")]);
-    server.look().unwrap_err();
-    assert!(unwritten(&server.write(&world.note(2))));
-    assert_eq!((server.tip(), server.records()), (kept.clone(), records));
-    git(&world.bare, &["update-ref", MAIN, &kept]);
+    for (name, edit) in [("settings", outside as fn(&Path)), ("link", linked)] {
+        let clone = world.fixture.scratch(name);
+        git(&clone, &["clone", "-q", &bare, "."]);
+        edit(&clone);
+        git(&clone, &["add", "-A", "-f"]);
+        git(&clone, &["commit", "-q", "-m", "by hand"]);
+        git(&clone, &["push", "-q", &bare, &format!("HEAD:{MAIN}")]);
+        assert!(server.look().is_err(), "{name}");
+        assert!(unwritten(&server.write(&world.note(2))), "{name}");
+        assert_eq!(
+            (server.tip(), server.records()),
+            (kept.clone(), records.clone()),
+            "{name}"
+        );
+        git(&world.bare, &["update-ref", MAIN, &kept]);
+    }
     server.look().unwrap();
     server.write(&world.note(2)).unwrap();
     assert_eq!(world.notes(), ["1", "2", "3"]);
@@ -779,6 +922,11 @@ fn server_host_16_a_commit_pushed_by_hand_is_taken_when_it_holds_records() {
     server.look().unwrap();
     server.write(&world.note(4)).unwrap();
     assert_eq!(world.notes(), ["1", "2", "3", "4"]);
+}
+
+/// Put a link that leads out of `folder` among its records.
+fn linked(folder: &Path) {
+    std::os::unix::fs::symlink("/other", folder.join(".canon/learn")).unwrap();
 }
 
 /// Make the settings in `folder` name a place outside it.
@@ -1350,4 +1498,439 @@ fn server_host_22_the_operators_command_beside_the_live_server_takes_no_write_aw
     }
     assert_eq!(world.notes(), ["1", "2", "3", "4", "90"]);
     assert_eq!(world.tip(), server.tip());
+}
+
+// ── files in git LFS ──
+
+const IMPLEMENTER: Who = ("implementer", "impl", "impl-2");
+/// Where a record's files lie.
+const FILES: &str = ".canon/artifacts/sha256";
+
+fn sha256(bytes: &[u8]) -> String {
+    let hash = ring::digest::digest(&ring::digest::SHA256, bytes);
+    hash.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// `size` bytes that no compression makes small, another file for each `seed`.
+fn film(seed: u8, size: usize) -> Vec<u8> {
+    let mut state = u32::from(seed) + 1;
+    std::iter::repeat_with(|| {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state.to_le_bytes()[0]
+    })
+    .take(size)
+    .collect()
+}
+
+impl World {
+    /// The world of a repository with `attachments: lfs`, imported by a first server.
+    fn in_lfs() -> (World, Server) {
+        World::of(Fixture::in_lfs(&[])).import()
+    }
+
+    fn files(&self, files: Files) {
+        *self.host.manner.files.lock().unwrap() = files;
+    }
+
+    /// Evidence for the scenario `n` with the files `attached`, each by its name.
+    fn attach(
+        &self,
+        server: &Server,
+        n: usize,
+        attached: &[(&str, &[u8])],
+    ) -> Result<Answer, String> {
+        let (input, key, files) = self.evidence(n, attached);
+        server.call("evidence.add", IMPLEMENTER, &input, Some(&key), files)
+    }
+
+    /// The input, the key and the files of [`World::attach`].
+    fn evidence(&self, n: usize, attached: &[(&str, &[u8])]) -> (Value, String, Vec<Placed>) {
+        let scenario = format!("auth.sign-in.{n:02}");
+        let report = junit(std::slice::from_ref(&scenario));
+        let sent = self.fixture.scratch(&format!("sent-{n}"));
+        let place = |(name, bytes): (&str, &[u8])| {
+            let source = sent.join(name);
+            fs::write(&source, bytes).unwrap();
+            Placed {
+                path: format!("out/{name}"),
+                source,
+            }
+        };
+        let files = attached
+            .iter()
+            .copied()
+            .chain([("junit.xml", report.as_bytes())])
+            .map(place)
+            .collect();
+        let names: Vec<String> = attached
+            .iter()
+            .map(|(name, _)| format!("out/{name}"))
+            .collect();
+        let input = json!({"scenario": scenario, "rev": self.fixture.reviewed,
+            "report": ["junit:out/junit.xml"], "artifact": names, "ref": "ci:7"});
+        (input, format!("attach-{n}"), files)
+    }
+
+    /// How many records of the host name the file `sha256`.
+    fn naming(&self, sha256: &str) -> usize {
+        let args = [
+            "grep",
+            "-h",
+            "-e",
+            sha256,
+            MAIN,
+            "--",
+            ".canon/ledger/kind=evidence",
+        ];
+        let found = std::process::Command::new("git")
+            .current_dir(&self.bare)
+            .args(args)
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&found.stdout).lines().count()
+    }
+
+    /// The file `sha256` in the host's file store.
+    fn held(&self, sha256: &str) -> Option<Vec<u8>> {
+        fs::read(file_at(&self.bare, sha256)).ok()
+    }
+}
+
+impl Server {
+    fn file(&self, sha256: &str) -> Option<Vec<u8>> {
+        fs::read(self.folder().join(FILES).join(sha256)).ok()
+    }
+
+    /// What the gate finds.
+    fn gate(&self) -> Value {
+        let answer = self
+            .call("gate.check", REVIEWER, &json!({}), None, Vec::new())
+            .unwrap();
+        text(&answer.run)["data"].clone()
+    }
+}
+
+#[test]
+fn server_host_23_an_attached_file_is_on_the_host_before_its_record() {
+    let (world, server) = World::in_lfs();
+    let (video, shot) = (film(1, 3 << 20), film(2, 40_000));
+    let answer = world.attach(&server, 1, &[("run.mp4", &video), ("shot.png", &shot)]);
+    let answer = answer.unwrap();
+    assert_eq!(answer.run.exit, 0, "{}", answer.run.stdout);
+    for bytes in [&video, &shot] {
+        let name = sha256(bytes);
+        assert_eq!(world.held(&name).as_ref(), Some(bytes), "the host's file");
+        assert_eq!(server.file(&name).as_ref(), Some(bytes), "the server's");
+        assert_eq!(world.naming(&name), 1);
+        let committed = git(&world.bare, &["show", &format!("{MAIN}:{FILES}/{name}")]);
+        assert_eq!(
+            committed,
+            format!(
+                "version https://git-lfs.github.com/spec/v1\noid sha256:{name}\nsize {}",
+                bytes.len()
+            )
+        );
+    }
+    assert_eq!(world.tip(), server.tip());
+    let (records, gate) = (server.records(), server.gate());
+    // the repeat finds its answer
+    let again = world.attach(&server, 1, &[("run.mp4", &video), ("shot.png", &shot)]);
+    assert_eq!(again.unwrap().run, answer.run);
+    drop(server);
+    let restarted = world.server("data");
+    restarted.write(&world.note(1)).unwrap();
+    restarted.look().unwrap();
+    assert_eq!(restarted.file(&sha256(&video)).as_ref(), Some(&video));
+    assert_eq!(restarted.gate(), gate);
+    assert_eq!(
+        restarted.records().len(),
+        records.len() + 2,
+        "a finding and its receipt"
+    );
+}
+
+#[test]
+fn server_host_24_a_file_the_host_does_not_take_leaves_no_record_and_takes_no_other_write_along() {
+    let (world, server) = World::in_lfs();
+    let video = film(3, 200_000);
+    let name = sha256(&video);
+    let attach = || world.attach(&server, 2, &[("run.mp4", &video)]);
+    let (before, records) = (world.tip(), server.records());
+    for files in [Files::Refused, Files::Down] {
+        world.files(files);
+        let refused = attach();
+        assert!(unwritten(&refused), "{files:?}: {refused:?}");
+        assert_eq!(
+            (world.tip(), server.tip()),
+            (before.clone(), before.clone())
+        );
+        assert_eq!(server.records(), records, "{files:?}");
+        assert_eq!((world.naming(&name), world.held(&name)), (0, None));
+    }
+
+    // between two others that share a push
+    world.next(&[HOLD]);
+    let (first, refused, last) = std::thread::scope(|scope| {
+        let holding = scope.spawn(|| server.write(&world.note(90)));
+        let pushes = world.host.manner.pushes.load(Ordering::SeqCst);
+        let begun = Instant::now();
+        while world.host.manner.pushes.load(Ordering::SeqCst) == pushes {
+            assert!(begun.elapsed() < Duration::from_secs(30), "no push came");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let mut waiting = Vec::new();
+        for n in 1..=2 {
+            let (world, server) = (&world, &server);
+            waiting.push(scope.spawn(move || server.write(&world.note(n))));
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let attached = scope.spawn(attach);
+        std::thread::sleep(Duration::from_millis(100));
+        let last = scope.spawn(|| server.write(&world.note(3)));
+        holding.join().unwrap().unwrap();
+        for writer in waiting {
+            writer.join().unwrap().unwrap();
+        }
+        (true, attached.join().unwrap(), last.join().unwrap())
+    });
+    assert!(first);
+    assert!(unwritten(&refused), "{refused:?}");
+    last.unwrap();
+    assert_eq!(world.notes(), ["1", "2", "3", "90"]);
+    assert_eq!((world.tip(), world.naming(&name)), (server.tip(), 0));
+
+    world.files(Files::Taken);
+    attach().unwrap();
+    assert_eq!(world.held(&name).as_ref(), Some(&video));
+    assert_eq!(world.naming(&name), 1);
+}
+
+#[test]
+fn server_host_25_a_push_that_fails_after_its_file_leaves_no_record_and_the_repeat_is_there_once() {
+    let (world, server) = World::in_lfs();
+    let video = film(4, 90_000);
+    let name = sha256(&video);
+    let attach = |server: &Server| world.attach(server, 3, &[("run.mp4", &video)]);
+    let before = world.tip();
+    world.next(&[Push::Refused]);
+    let refused = attach(&server);
+    assert!(unwritten(&refused), "{refused:?}");
+    assert_eq!((world.tip(), server.file(&name)), (before, None));
+    assert!(
+        world.held(&name).is_some(),
+        "a file no record names is no harm"
+    );
+    // nobody knows what became of the next one, and the server is another one by then
+    world.next(&[Push::Lost(true)]);
+    let lost = attach(&server);
+    assert!(unknown(&lost), "{lost:?}");
+    drop(server);
+    world.down(false);
+    let restarted = world.server("data");
+    attach(&restarted).unwrap();
+    assert_eq!(world.naming(&name), 1);
+    assert_eq!(restarted.file(&name).as_ref(), Some(&video));
+    assert_eq!(world.tip(), restarted.tip());
+}
+
+#[test]
+fn server_host_26_an_empty_volume_gets_the_attached_files_back() {
+    let (world, server) = World::in_lfs();
+    let (video, shot) = (film(5, 300_000), film(6, 20_000));
+    world
+        .attach(&server, 4, &[("run.mp4", &video), ("shot.png", &shot)])
+        .unwrap();
+    let anew = world.server("anew");
+    anew.look().unwrap();
+    assert_eq!(anew.tip(), server.tip());
+    assert_eq!(anew.records(), server.records(), "the same files");
+    assert_eq!(anew.gate(), server.gate());
+    world.attach(&anew, 5, &[("run.mp4", &video)]).unwrap();
+}
+
+#[test]
+fn server_host_27_a_file_the_host_lost_is_missing_until_publish_puts_it_right() {
+    let (world, server) = World::in_lfs();
+    let video = film(7, 60_000);
+    let name = sha256(&video);
+    world.attach(&server, 6, &[("run.mp4", &video)]).unwrap();
+    let gate = server.gate();
+    fs::remove_file(file_at(&world.bare, &name)).unwrap();
+
+    let (well, log) = looked(&mut other_process(&world, "anew"));
+    assert!(well, "{log}");
+    let missing = log.lines().find(|line| line.contains("files-missing"));
+    assert!(
+        missing.is_some_and(|line| line.contains(&format!("{FILES}/{name}"))),
+        "{log}"
+    );
+    let anew = world.server("anew");
+    assert_eq!(anew.tip(), server.tip());
+    let left = String::from_utf8(anew.file(&name).unwrap()).unwrap();
+    assert!(left.starts_with("version https://git-lfs"), "{left}");
+    let said = anew.gate().to_string();
+    assert!(
+        said.contains(&name[..8]) || said.contains("run.mp4"),
+        "{said}"
+    );
+    let still = publish(&anew.store, &widget()).unwrap();
+    assert_eq!(still["missingFiles"], json!([format!("{FILES}/{name}")]));
+
+    // the server that has it, then the one that does not
+    let sent = publish(&server.store, &widget()).unwrap();
+    assert_eq!(sent["missingFiles"], json!([]));
+    assert_eq!(world.held(&name).as_ref(), Some(&video));
+    let fetched = publish(&anew.store, &widget()).unwrap();
+    assert_eq!(fetched["missingFiles"], json!([]));
+    assert_eq!(anew.file(&name).as_ref(), Some(&video));
+    assert_eq!(anew.gate(), gate);
+}
+
+#[test]
+fn server_host_31_a_file_that_only_failed_to_arrive_is_not_called_lost() {
+    let (world, server) = World::in_lfs();
+    let (video, shot) = (film(11, 60_000), film(12, 5_000));
+    let (stuck, lost) = (sha256(&video), sha256(&shot));
+    world
+        .attach(&server, 6, &[("run.mp4", &video), ("shot.png", &shot)])
+        .unwrap();
+    fs::remove_file(file_at(&world.bare, &lost)).unwrap();
+    *world.host.manner.stuck.lock().unwrap() = vec![stuck.clone()];
+
+    // nothing is served that a second look would find whole
+    let calls = world.fixture.scratch("calls").join("fetches");
+    let first = format!("[ \"$1\" != fetch ] || echo fetch >> '{}'", calls.display());
+    let path = with_program(&world, "git-lfs", &first);
+    let (well, said) = looked(other_process(&world, "anew").env("PATH", path));
+    assert!(!well, "{said}");
+    let asked = fs::read_to_string(&calls).unwrap();
+    assert_eq!(asked.lines().count(), 2, "{said}");
+    assert!(said.contains("the git host gave no answer"), "{said}");
+    assert!(said.contains(&stuck), "{said}");
+    assert!(!said.contains("files-missing"), "{said}");
+    assert!(!said.contains(&lost), "{said}");
+
+    world.host.manner.stuck.lock().unwrap().clear();
+    let (well, log) = looked(&mut other_process(&world, "anew"));
+    assert!(well, "{log}");
+    let missing = log.lines().find(|line| line.contains("files-missing"));
+    assert!(
+        missing.is_some_and(|line| line.contains(&lost) && !line.contains(&stuck)),
+        "{log}"
+    );
+    let anew = world.server("anew");
+    assert_eq!(anew.file(&stuck).as_ref(), Some(&video));
+    let still = publish(&anew.store, &widget()).unwrap();
+    assert_eq!(still["missingFiles"], json!([format!("{FILES}/{lost}")]));
+}
+
+#[test]
+fn server_host_28_a_host_that_was_put_back_keeps_the_files_of_the_missing_writes() {
+    let (world, server) = World::in_lfs();
+    let video = film(8, 60_000);
+    let name = sha256(&video);
+    server.write(&world.note(1)).unwrap();
+    let older = world.tip();
+    world.attach(&server, 7, &[("run.mp4", &video)]).unwrap();
+    let kept = world.tip();
+    git(&world.bare, &["update-ref", MAIN, &older]);
+    fs::remove_file(file_at(&world.bare, &name)).unwrap();
+    server.look().unwrap();
+    server.look().unwrap();
+    assert_eq!(server.tip(), older);
+    assert!(server.told().contains("1 write "), "{}", server.told());
+    git(
+        &world.bare,
+        &[
+            "rev-parse",
+            "--verify",
+            &format!("refs/tags/replaced/{kept}"),
+        ],
+    );
+    assert_eq!(world.held(&name).as_ref(), Some(&video));
+}
+
+#[test]
+fn server_host_29_the_credential_reaches_the_file_store_of_the_settings_alone() {
+    let fixture = Fixture::in_lfs(&[]);
+    let elsewhere = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/lfs", elsewhere.server_addr().to_ip().unwrap());
+    let work = fixture.work();
+    let own = format!("[lfs]\n\turl = {address}\n\tpushurl = {address}\n[remote \"origin\"]\n\tlfsurl = {address}\n");
+    fs::write(work.join(".lfsconfig"), own).unwrap();
+    git(&work, &["add", ".lfsconfig"]);
+    git(
+        &work,
+        &["commit", "-q", "-m", "a file store of the product"],
+    );
+    let to = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &to, "main"]);
+
+    let (world, server) = World::of(fixture).import();
+    let video = film(9, 50_000);
+    world.attach(&server, 8, &[("run.mp4", &video)]).unwrap();
+    assert!(world.held(&sha256(&video)).is_some());
+    world.files(Files::Down);
+    let refused = world.attach(&server, 9, &[("run.mp4", &film(10, 5_000))]);
+    assert!(unwritten(&refused), "{refused:?}");
+    let asked = elsewhere.try_recv().unwrap();
+    assert!(asked.is_none(), "the product's own address was asked");
+
+    // "canon:records" as a request carries it
+    let signed = "Y2Fub246cmVjb3Jkcw";
+    let secrets = [signed, "password=", "canon:records"];
+    // what a server logs and answers when the file store takes a file, and when it does not
+    for (n, manner, ends) in [
+        (10_u8, Files::default(), "Ok("),
+        (11, Files::Down, "UPSTREAM_UNAVAILABLE"),
+    ] {
+        world.files(manner);
+        let video = film(n, 5_000);
+        let (input, key, files) = world.evidence(n.into(), &[("run.mp4", &video)]);
+        let files: Vec<_> = files
+            .iter()
+            .map(|file| (&file.path, &file.source))
+            .collect();
+        let attached = json!({"input": input, "key": key, "files": files});
+        let ended = other_process(&world, "data")
+            .env("CANON_HOST_TEST_ATTACHES", attached.to_string())
+            .output()
+            .unwrap();
+        let said = String::from_utf8(ended.stderr).unwrap();
+        assert!(said.contains(ends), "{said}");
+        for secret in secrets {
+            assert!(!said.contains(secret), "{secret}: {said}");
+        }
+    }
+    let mut folders = vec![server.folder().join(".git")];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let bytes = String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned();
+            for secret in secrets {
+                assert!(!bytes.contains(secret), "{} holds {secret}", path.display());
+            }
+        }
+    }
+}
+
+#[test]
+fn server_host_30_a_pointer_without_its_file_is_not_taken() {
+    let (world, server) = World::in_lfs();
+    let before = world.tip();
+    let pointer = format!(
+        "version https://git-lfs.github.com/spec/v1\noid sha256:{}\nsize 1234\n",
+        "5".repeat(64)
+    );
+    let refused = world.attach(&server, 10, &[("shot.png", pointer.as_bytes())]);
+    assert_eq!(refused.unwrap_err(), "INPUT_INVALID");
+    assert_eq!((world.tip(), server.tip()), (before.clone(), before));
+    server.write(&world.note(1)).unwrap();
+    assert_eq!(world.notes(), ["1"]);
 }

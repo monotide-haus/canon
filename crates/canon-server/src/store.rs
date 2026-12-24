@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
-use std::io;
+use std::io::{self, Read as _};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -27,8 +27,9 @@ use serde_json::json;
 
 use crate::git::{Git, GitError, LOCAL};
 use crate::host::{Hosting, Job, ASIDE};
+use crate::lfs;
 use crate::run::{
-    log_problem, Folder, Placed, Records, Repository, StoreError, Writer, RECORDS_REF,
+    log_problem, Folder, Placed, Records, Repository, StoreError, Writer, ARCHIVE_DIR, RECORDS_REF,
 };
 
 /// What of a folder is not in the history: local process state and databases canon derives or keeps by itself. A rollback
@@ -68,6 +69,8 @@ const ORPHAN: Duration = Duration::from_secs(65);
 
 /// The key of the commit message that counts the writes.
 pub(crate) const REVISION: &str = "Canon-Revision";
+/// The bytes of a line of evidence. Measured: 796 on average in 68,000 lines.
+const EVIDENCE_LINE: u64 = 800;
 
 pub(crate) fn unavailable(what: impl std::fmt::Display) -> StoreError {
     StoreError::Unavailable(what.to_string())
@@ -110,7 +113,12 @@ impl Store {
         }
         store.sweep_unfinished()?;
         for repository in store.repositories()? {
-            if !store.path(&repository).join(MARK).exists() {
+            let folder = store.path(&repository);
+            // one made by an earlier version; one that cannot be set up says so when it needs it
+            if let Err(failure) = lfs::set_up(&folder) {
+                log_problem("a repository is not set up for git LFS", &failure);
+            }
+            if !folder.join(MARK).exists() {
                 continue;
             }
             let outcome = store.exclusive(&repository, |_| Ok(()));
@@ -120,6 +128,11 @@ impl Store {
             );
         }
         Ok(store)
+    }
+
+    /// The folder of the server's data.
+    pub(crate) fn data(&self) -> &Path {
+        &self.data
     }
 
     fn repos(&self) -> PathBuf {
@@ -469,6 +482,25 @@ pub(crate) fn put_on(folder: &Path, to: &str) -> Result<(), StoreError> {
     unmark(folder)
 }
 
+/// Fill the files at `paths` anew that are still a pointer into git LFS although their file came since.
+pub(crate) fn refill(folder: &Path, paths: &[String]) -> Result<(), StoreError> {
+    let mut left = Vec::new();
+    for path in paths {
+        let path = folder.join(path);
+        if path.is_file() && lfs::is_pointer(&path)? {
+            left.push(path);
+        }
+    }
+    if left.is_empty() {
+        return Ok(());
+    }
+    mark(folder)?;
+    for path in left {
+        at("remove", &path, fs::remove_file(&path))?;
+    }
+    settle(folder)
+}
+
 fn lock_file(folder: &Path) -> Result<File, StoreError> {
     let path = folder.join(LOCK);
     at(
@@ -644,6 +676,41 @@ fn line(text: &str) -> String {
     }
 }
 
+/// About how many records `folder` holds, without reading one: each file of the history is one, by the count in the head of its
+/// index, and evidence is a line of [`EVIDENCE_LINE`] bytes in a file of many. `None` when it cannot be told.
+pub(crate) fn records_held(folder: &Path) -> Option<u64> {
+    let mut head = [0; 12];
+    File::open(folder.join(INDEX))
+        .and_then(|mut index| index.read_exact(&mut head))
+        .ok()?;
+    let [b'D', b'I', b'R', b'C', _, _, _, _, count @ ..] = head else {
+        return None;
+    };
+    let mut bytes = 0_u64;
+    for side in [paths::LEDGER_DIR, ARCHIVE_DIR] {
+        bytes += bytes_below(&folder.join(side).join("kind=evidence")).ok()?;
+    }
+    Some(u64::from(u32::from_be_bytes(count)) + bytes / EVIDENCE_LINE)
+}
+
+/// The bytes of the files below `folder`; none where there is no such folder.
+fn bytes_below(folder: &Path) -> io::Result<u64> {
+    let entries = match fs::read_dir(folder) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        entries => entries?,
+    };
+    let mut bytes = 0;
+    for entry in entries {
+        let entry = entry?;
+        bytes += if entry.file_type()?.is_dir() {
+            bytes_below(&entry.path())?
+        } else {
+            entry.metadata()?.len()
+        };
+    }
+    Ok(bytes)
+}
+
 /// A git call on the history's index, whose objects and refs are on the disk when it returns.
 pub(crate) fn history(folder: &Path, args: &[&str]) -> Git {
     Git::new(folder, args)
@@ -725,7 +792,9 @@ fn commit_of_folder(
         return Ok(None);
     }
     let parent = named("commit")?;
-    commit_object(folder, &tree, &parent, revision_at(folder, base)? + 1, note).map(Some)
+    let made = commit_object(folder, &tree, &parent, revision_at(folder, base)? + 1, note)?;
+    lfs::save(folder, &[&made, &format!("^{parent}")])?;
+    Ok(Some(made))
 }
 
 /// Make `tree` the next commit of the history, on top of `parent`.
@@ -867,24 +936,15 @@ pub(crate) fn unlock(repository: &Repository, folder: &Path) {
 
 // ── making and comparing folders ──
 
-/// The empty git folder of a repository: no hook, no conversion of a file's bytes, no clean-up behind a request's back.
+/// The empty git folder of a repository: no hook, no conversion of a file's bytes but that of git LFS, no clean-up behind a
+/// request's back.
 pub(crate) fn init(folder: &Path, origin: &str) -> Result<(), StoreError> {
     Git::new(
         folder,
         ["init", "-q", "--template=", "--initial-branch=main"],
     )
     .run()?;
-    let info = folder.join(".git/info");
-    at("make", &info, fs::create_dir_all(&info))?;
-    let attributes = info.join("attributes");
-    at(
-        "write",
-        &attributes,
-        fs::write(
-            &attributes,
-            "* -text -filter -ident -working-tree-encoding\n",
-        ),
-    )?;
+    lfs::set_up(folder)?;
     for (key, value) in [
         ("core.autocrlf", "false"),
         ("core.hooksPath", "/dev/null"),
@@ -938,7 +998,8 @@ pub(crate) fn entries(
 }
 
 /// Read every file of `entries` below `dir` again and compare its hash with the one git has: the paths that differ or are
-/// not there. `folder` is any git folder of the same hash.
+/// not there. A file in git LFS has the hash its pointer names, or is that pointer still. `folder` is the git folder the
+/// entries are of.
 pub(crate) fn differing(
     folder: &Path,
     dir: &Path,
@@ -960,12 +1021,41 @@ pub(crate) fn differing(
             .into_iter()
             .filter(|entry| hashes.next() != Some(entry.blob.as_str())),
     );
-    Ok(wrong.into_iter().map(|entry| entry.path.clone()).collect())
+    let pointers = lfs::pointers(folder, wrong.iter().map(|entry| entry.blob.as_str()))?;
+    let mut differ = Vec::new();
+    for entry in wrong {
+        let path = dir.join(&entry.path);
+        let same = match pointers.get(&entry.blob) {
+            Some(pointer) if path.is_file() => pointer.is_at(&path)?,
+            _ => false,
+        };
+        if !same {
+            differ.push(entry.path.clone());
+        }
+    }
+    Ok(differ)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_line_of_evidence_is_counted_as_a_record_whatever_file_it_stands_in() {
+        let folder = tempfile::tempdir().unwrap();
+        let folder = folder.path();
+        assert_eq!(records_held(folder), None);
+        let index = [b"DIRC".as_slice(), &[0, 0, 0, 2, 0, 0, 0, 7]].concat();
+        fs::create_dir_all(folder.join(".git")).unwrap();
+        fs::write(folder.join(INDEX), index).unwrap();
+        assert_eq!(records_held(folder), Some(7));
+        for (side, lines) in [("ledger", 3), ("archive", 5)] {
+            let month = folder.join(format!(".canon/{side}/kind=evidence/month=2026-12"));
+            fs::create_dir_all(&month).unwrap();
+            fs::write(month.join("a.jsonl"), vec![b'x'; 800 * lines]).unwrap();
+        }
+        assert_eq!(records_held(folder), Some(15));
+    }
 
     #[test]
     fn a_root_outside_the_repository_is_refused_and_one_inside_canon_needs_no_place_of_its_own() {

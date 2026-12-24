@@ -1,3 +1,3 @@
 canon reviews scenario: pinned cart.add.01 at scenario digest 6db75b9e and the verdict and checks of its 1 role(s) of evidence; the review counts only while they are unchanged
-canon reviews scenario: wrote kind=review/root_scenario_cart.add.01_<digest8>.json (new) — written directly; nothing to promote; review id <short> of cart.add.01
+canon reviews scenario: wrote kind=review/area=cart/root_scenario_cart.add.01_<digest8>.json (new) — written directly; nothing to promote; review id <short> of cart.add.01
 next: canon subjects move cart --to verifying --actor <unit> --session <session> — cart: every scenario is evidenced and reviewed, with no blocker or case gap

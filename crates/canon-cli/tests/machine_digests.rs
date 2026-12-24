@@ -10,6 +10,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -220,7 +222,7 @@ fn approved(repo: &Path, change: &str) -> bool {
 
 /// The reviews recorded in `repo`, of any brief.
 fn reviews(repo: &Path) -> usize {
-    std::fs::read_dir(repo.join(".canon/ledger/kind=review")).map_or(0, Iterator::count)
+    records::records_below(&repo.join(".canon/ledger/kind=review")).len()
 }
 
 /// The digest `approve` or `review` recorded.
@@ -677,9 +679,9 @@ fn subject_short_number_09_json_and_records_keep_the_long_values() {
     assert_eq!(data["digest"], digest.as_str());
     let id = data["reviewId"].as_str().expect("a review id");
     assert_eq!(id.len(), 26, "{data}");
-    let written: String = std::fs::read_dir(r.join(".canon/ledger/kind=review"))
-        .unwrap()
-        .map(|record| std::fs::read_to_string(record.unwrap().path()).unwrap())
+    let written: String = records::record_files(&r.join(".canon/ledger/kind=review"))
+        .iter()
+        .map(|record| std::fs::read_to_string(record).unwrap())
         .collect();
     assert!(written.contains(id), "{written}");
     assert!(written.contains(&digest["sha256:".len()..]), "{written}");

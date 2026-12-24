@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
-use canon_model::server::UPLOAD_MAX_BYTES;
+use canon_model::server::{MIB, UPLOAD_MAX_MIB};
 use ring::digest::{Context, SHA256};
 
 use crate::errors::error;
@@ -20,6 +20,8 @@ pub const KEEP: Duration = Duration::from_hours(24);
 #[derive(Debug)]
 pub struct Uploads {
     directory: PathBuf,
+    /// The most bytes one of them may hold.
+    limit: u64,
     /// Numbers the part files of this process.
     next: AtomicU64,
 }
@@ -32,14 +34,14 @@ pub fn is_sha256(text: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn too_large() -> atip::Error {
+fn too_large(limit: u64) -> atip::Error {
     error(
         "INPUT_TOO_LARGE",
-        format!("an upload is at most {UPLOAD_MAX_BYTES} bytes"),
+        format!("an upload is at most {limit} bytes"),
     )
     .reason("TOO_MANY_BYTES")
     .field("")
@@ -58,8 +60,21 @@ impl Uploads {
     pub fn new(data: &Path) -> Uploads {
         Uploads {
             directory: data.join("uploads"),
+            limit: UPLOAD_MAX_MIB * MIB,
             next: AtomicU64::new(0),
         }
+    }
+
+    /// The same, each of at most `mib` MiB.
+    #[must_use]
+    pub fn of_at_most(mut self, mib: u64) -> Uploads {
+        self.limit = mib.saturating_mul(MIB);
+        self
+    }
+
+    /// The most bytes one upload may hold.
+    pub fn limit(&self) -> u64 {
+        self.limit
     }
 
     fn folder(&self, repository: &Repository) -> PathBuf {
@@ -83,7 +98,7 @@ impl Uploads {
     /// Keeps what `body` holds as the upload `sha256`; `true` when it was not held before.
     ///
     /// # Errors
-    /// `INPUT_TOO_LARGE` past [`UPLOAD_MAX_BYTES`], `INPUT_INVALID` when the bytes have another hash.
+    /// `INPUT_TOO_LARGE` past [`Uploads::limit`], `INPUT_INVALID` when the bytes have another hash.
     pub fn put(
         &self,
         repository: &Repository,
@@ -104,7 +119,7 @@ impl Uploads {
             std::process::id(),
             self.next.fetch_add(1, Ordering::Relaxed)
         ));
-        let kept = receive(&part, sha256, body).and_then(|()| {
+        let kept = receive(&part, sha256, body, self.limit).and_then(|()| {
             let path = folder.join(sha256);
             let new = !path.exists();
             std::fs::rename(&part, path).map_err(|e| failed(&e))?;
@@ -145,7 +160,7 @@ impl Uploads {
 }
 
 /// Writes `body` to `part` and checks its size and hash.
-fn receive(part: &Path, sha256: &str, body: &mut dyn Read) -> Result<(), atip::Error> {
+fn receive(part: &Path, sha256: &str, body: &mut dyn Read, limit: u64) -> Result<(), atip::Error> {
     let mut file = File::create(part).map_err(|e| failed(&e))?;
     let mut hash = Context::new(&SHA256);
     let mut chunk = vec![0; 64 * 1024];
@@ -161,8 +176,8 @@ fn receive(part: &Path, sha256: &str, body: &mut dyn Read) -> Result<(), atip::E
             break;
         }
         size = size.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
-        if size > UPLOAD_MAX_BYTES {
-            return Err(too_large());
+        if size > limit {
+            return Err(too_large(limit));
         }
         hash.update(&chunk[..read]);
         file.write_all(&chunk[..read]).map_err(|e| failed(&e))?;

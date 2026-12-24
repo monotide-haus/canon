@@ -48,6 +48,9 @@ pub enum QueryError {
     Store(#[from] StoreError),
     #[error("{}: {}", .0.subject, .0.detail)]
     Corrupt(canon_model::EvidenceViolation),
+    /// Originals of old evidence that are not here; the answer would lack them.
+    #[error("{0}")]
+    Moved(String),
 }
 
 #[derive(Debug)]
@@ -629,6 +632,16 @@ fn rollup_for(kind: RecordKind, records: &[RawRecord]) -> Option<(usize, usize)>
     Some((done, records.len()))
 }
 
+/// The refusal of a history whose originals are not all here ([`QueryError::Moved`]).
+pub(crate) fn originals_missing(missing: &str) -> CliError {
+    crate::cli_error::failed("UPSTREAM_UNAVAILABLE", missing).hint(atip::Hint::text(
+        crate::served::or(
+            "ask the canon server these records come from; without `--history` the query answers from the records here",
+            "run the same query again later; without `--history` it answers from the records in force",
+        ),
+    ))
+}
+
 /// `history`: every version of the kind, the ledger's and the archive's
 /// ([`canon_store::git_tier::GitTier::read_history`]), unfolded, oldest
 /// first. Without it, the current records only: the ledger holds one
@@ -657,9 +670,17 @@ pub fn run(
 
     let mut result = registry.query(&query)?;
     if let Some(archive) = archive {
-        let archived = canon_store::tier::Tier::read(&archive, &query)?;
-        result.records.extend(archived.records);
-        result.violations.extend(archived.violations);
+        if kind == RecordKind::Evidence {
+            let archived = archive.read_whole_evidence(since)?;
+            result.records.extend(archived.records);
+            result.violations.extend(archived.violations);
+            crate::moved_evidence::add(archived.moved, &mut result.records)
+                .map_err(QueryError::Moved)?;
+        } else {
+            let archived = canon_store::tier::Tier::read(&archive, &query)?;
+            result.records.extend(archived.records);
+            result.violations.extend(archived.violations);
+        }
         canon_store::partition::sort_records(kind, &mut result.records);
     }
     if let Some(corrupt) = result

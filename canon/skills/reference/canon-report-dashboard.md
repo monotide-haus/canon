@@ -152,7 +152,7 @@ blockers and advisories. Each brief that has no blocker has a selection box
 and the page shows how many are selected. The human types their name and their
 answer once and clicks Approve: one request carries every selected brief with
 the sha256 of the file the page read, and records exactly what `canon briefs approve <id>+ --approver <name> --note <text>` records, the `Approved:` line
-bound to the brief digest and the policy approval, for each. A brief that
+bound to the brief digest, and the policy approval when the policy was never approved, for each. A brief that
 changed after the page loaded (`BRIEF_PAGE_STALE`) or that has
 blockers refuses the whole request (409, the first refused brief's own code such as `BRIEF_INVALID`, with an
 `error.details` entry for each refused brief): nothing is written and the page says to read it again. A request

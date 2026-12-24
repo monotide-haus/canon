@@ -6,11 +6,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use canon_model::envelope::RecordKind;
+use canon_model::envelope_check::validate_kind_matches_content;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
+use canon_model::evidence_file::is_summary;
 use canon_model::FailureClass;
 
+use crate::evidence_files::{self, EvidenceFile, LedgerEvidence, Located};
 use crate::partition::{
-    content_digest, expected_relative_path, validate_kind_matches_content, validate_layout,
+    content_digest, expected_relative_path, is_old_layout_path, validate_layout,
 };
 use crate::storage::Placement;
 use crate::tier::{StoreError, StoredRecord, Tier, TierQuery, TierReadResult, WriteReceipt};
@@ -103,7 +106,7 @@ pub struct NamespacedWriteReceipt {
 }
 
 /// F1's store-layer defense-in-depth: the namespaced-kind generalization
-/// of [`crate::partition::validate_kind_matches_content`]'s
+/// of [`validate_kind_matches_content`]'s
 /// directory/content-kind invariant for the twelve closed core kinds --
 /// an overlay body's OWN top-level `kind` field must equal
 /// `namespaced_kind`, the `kind=<namespaced_kind>/` directory a caller
@@ -135,9 +138,10 @@ fn validate_namespaced_kind_matches_content(
     }
 }
 
-/// One write checked and ready: where it lands and the bytes that go there.
+/// One file checked and ready: where it lands and the bytes that go there. A file of evidence holds many records.
 struct PlannedWrite {
     kind: RecordKind,
+    /// One of the file's records, for the archive pass that follows.
     raw: RawRecord,
     relative: PathBuf,
     absolute: PathBuf,
@@ -145,11 +149,11 @@ struct PlannedWrite {
 }
 
 impl PlannedWrite {
-    fn receipt(&self) -> WriteReceipt {
+    fn receipt(&self, digest: String) -> WriteReceipt {
         WriteReceipt {
             kind: self.kind,
             location: self.relative.display().to_string(),
-            digest: content_digest(&self.raw.0),
+            digest,
             deduped: false,
         }
     }
@@ -158,6 +162,8 @@ impl PlannedWrite {
 #[derive(Debug)]
 pub struct GitTier {
     root: PathBuf,
+    /// [`GitTier::before_0631`].
+    one_file_a_record: bool,
 }
 
 /// Re-anchor a per-record violation on the file that holds the record.
@@ -184,6 +190,7 @@ fn validate_file(
     kind: RecordKind,
     relative: &Path,
     bytes: &[u8],
+    one_file_a_record: bool,
 ) -> Result<RawRecord, EvidenceViolation> {
     let json: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| {
         EvidenceViolation::new(
@@ -194,9 +201,14 @@ fn validate_file(
     })?;
     validate_kind_matches_content(kind, &json).map_err(|violation| at_file(violation, relative))?;
     let raw = RawRecord(json);
-    crate::envelope_check::validate_record(kind, &raw)
+    canon_model::envelope_check::validate_record(kind, &raw)
         .map_err(|violation| at_file(violation, relative))?;
-    validate_layout(kind, relative, &raw.0).map_err(|violation| {
+    let placed = if one_file_a_record {
+        crate::partition::validate_flat_layout(kind, relative, &raw.0)
+    } else {
+        validate_layout(kind, relative, &raw.0)
+    };
+    placed.map_err(|violation| {
         if violation.class == FailureClass::OldLayout {
             violation
         } else {
@@ -206,6 +218,13 @@ fn validate_file(
     crate::partition::validate_body_after_envelope(kind, &raw)
         .map_err(|violation| at_file(violation, relative))?;
     Ok(raw)
+}
+
+/// Whether two record files hold the same record: `canon migrate` writes a review or a finding it moves as one line, every
+/// other write as indented JSON.
+pub(crate) fn same_record(a: &[u8], b: &[u8]) -> bool {
+    let read = |bytes| serde_json::from_slice::<serde_json::Value>(bytes).ok();
+    a == b || read(a).is_some_and(|a| Some(a) == read(b))
 }
 
 /// A walk of `dir` that failed: the entry it failed on (`dir` itself when the walk names none) and the system's error.
@@ -226,6 +245,7 @@ struct Candidate {
     absolute: PathBuf,
     relative: PathBuf,
     stamp: Option<FileStamp>,
+    one_file_a_record: bool,
 }
 
 /// The record files of one kind on one tier: their names, listed once, none of them opened. A write reads the versions of its own
@@ -236,8 +256,9 @@ struct Candidate {
 pub struct RecordNames {
     kind: RecordKind,
     root: PathBuf,
-    /// `(file name, is a symlink)` of every entry of the kind directory named `<key>_<digest8>.json`.
-    files: Vec<(String, bool)>,
+    one_file_a_record: bool,
+    /// `(path below the kind directory, is a symlink)` of every entry named `<key>_<digest8>.json`.
+    files: Vec<(PathBuf, bool)>,
 }
 
 impl RecordNames {
@@ -246,6 +267,7 @@ impl RecordNames {
         Self {
             kind,
             root: PathBuf::new(),
+            one_file_a_record: false,
             files: Vec::new(),
         }
     }
@@ -253,10 +275,14 @@ impl RecordNames {
     /// The records of the files whose name key `wanted` accepts, validated and cached as [`Tier::read`]'s scan does it, in path
     /// order. A symlink among them is refused, as the scan refuses one. No other file is opened or `stat`ed.
     pub fn read(&self, wanted: impl Fn(&str) -> bool) -> Result<SharedRead, StoreError> {
-        let mut names: Vec<&(String, bool)> = self
+        let mut names: Vec<&(PathBuf, bool)> = self
             .files
             .iter()
-            .filter(|(name, _)| name_key(name).is_some_and(&wanted))
+            .filter(|(path, _)| {
+                path.file_name()
+                    .and_then(|name| name_key(name.to_str()?))
+                    .is_some_and(&wanted)
+            })
             .collect();
         names.sort_unstable();
         let kind_dir = PathBuf::from(format!("kind={}", self.kind.as_str()));
@@ -274,6 +300,7 @@ impl RecordNames {
                 absolute,
                 relative,
                 stamp,
+                one_file_a_record: self.one_file_a_record,
             });
         }
         let mut read = SharedRead::default();
@@ -332,7 +359,7 @@ type Loaded = Result<Arc<RawRecord>, EvidenceViolation>;
 /// new or changed file is, so the result is always what a fresh scan
 /// returns.
 type FileMemo =
-    std::sync::Mutex<std::collections::HashMap<(PathBuf, RecordKind), (FileStamp, Loaded)>>;
+    std::sync::Mutex<std::collections::HashMap<(PathBuf, RecordKind, bool), (FileStamp, Loaded)>>;
 static FILE_MEMO: std::sync::LazyLock<FileMemo> = std::sync::LazyLock::new(Default::default);
 
 /// How many record files this process has read, and their bytes, by the directory that holds them ([`reads_under`]).
@@ -363,6 +390,18 @@ pub fn reads_under(root: &Path) -> Reads {
 /// The bytes of one record file, counted.
 fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
     let bytes = crate::eio::read(absolute)?;
+    count_read(absolute, &bytes);
+    Ok(bytes)
+}
+
+/// [`read_counted`] into `bytes`, whose memory one read lends the next.
+pub(crate) fn read_counted_into(absolute: &Path, bytes: &mut Vec<u8>) -> std::io::Result<()> {
+    crate::eio::read_into(absolute, bytes)?;
+    count_read(absolute, bytes);
+    Ok(())
+}
+
+fn count_read(absolute: &Path, bytes: &[u8]) {
     if let Some(dir) = absolute.parent() {
         let read = bytes.len() as u64;
         let mut reads = READS.lock().expect("read count lock poisoned");
@@ -379,7 +418,6 @@ fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
             );
         }
     }
-    Ok(bytes)
 }
 
 /// One file read and validated, uncached.
@@ -388,14 +426,23 @@ fn read_validated(
     candidate: &Candidate,
 ) -> Result<Result<RawRecord, EvidenceViolation>, StoreError> {
     let bytes = read_counted(&candidate.absolute)?;
-    Ok(validate_file(kind, &candidate.relative, &bytes))
+    Ok(validate_file(
+        kind,
+        &candidate.relative,
+        &bytes,
+        candidate.one_file_a_record,
+    ))
 }
 
 /// The file as this process read it before, when it has not changed since.
 fn remembered(kind: RecordKind, candidate: &Candidate) -> Option<Loaded> {
     let stamp = candidate.stamp?;
     let memo = FILE_MEMO.lock().expect("file memo lock poisoned");
-    let (seen, loaded) = memo.get(&(candidate.absolute.clone(), kind))?;
+    let (seen, loaded) = memo.get(&(
+        candidate.absolute.clone(),
+        kind,
+        candidate.one_file_a_record,
+    ))?;
     (*seen == stamp).then(|| loaded.clone())
 }
 
@@ -405,10 +452,14 @@ fn load_candidate(kind: RecordKind, candidate: &Candidate) -> Result<Loaded, Sto
     }
     let loaded = read_validated(kind, candidate)?.map(Arc::new);
     if let Some(stamp) = candidate.stamp {
-        FILE_MEMO
-            .lock()
-            .expect("file memo lock poisoned")
-            .insert((candidate.absolute.clone(), kind), (stamp, loaded.clone()));
+        FILE_MEMO.lock().expect("file memo lock poisoned").insert(
+            (
+                candidate.absolute.clone(),
+                kind,
+                candidate.one_file_a_record,
+            ),
+            (stamp, loaded.clone()),
+        );
     }
     Ok(loaded)
 }
@@ -470,13 +521,61 @@ fn load_candidates(
         .collect()
 }
 
+/// What [`GitTier::read_whole_evidence`] found.
+#[derive(Debug)]
+pub struct WholeEvidence {
+    pub records: Vec<RawRecord>,
+    /// The records whose originals are elsewhere.
+    pub moved: std::collections::HashSet<String>,
+    pub violations: Vec<EvidenceViolation>,
+}
+
 impl GitTier {
     /// `root` is `canon.yaml`'s `tiers.git.root` (design D3), an
     /// ordinary directory on local disk — no network, no credentials,
     /// works identically in a fixture tmpdir or a real consumer repo
     /// checkout.
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            one_file_a_record: false,
+        }
+    }
+
+    /// The tier at `root` as canon 0.30 to 0.63.0 laid it out: one file for each record, directly in its kind's directory. Only
+    /// for the stages of `canon migrate` that bring an older repository to format 0.58 before the layout stage; every other
+    /// reader refuses such files.
+    pub fn before_0631(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: root.into(),
+            one_file_a_record: true,
+        }
+    }
+
+    /// The tier at `root` in the layout of this one.
+    pub(crate) fn beside(&self, root: PathBuf) -> Self {
+        Self {
+            root,
+            one_file_a_record: self.one_file_a_record,
+        }
+    }
+
+    /// Whether `kind` is kept as evidence files here.
+    pub(crate) fn keeps_lines(&self, kind: RecordKind) -> bool {
+        kind == RecordKind::Evidence && !self.one_file_a_record
+    }
+
+    /// Where this tier keeps a record of `kind` with this body.
+    pub fn path_of(
+        &self,
+        kind: RecordKind,
+        json: &serde_json::Value,
+    ) -> Result<PathBuf, EvidenceViolation> {
+        if self.one_file_a_record {
+            crate::partition::hive_object_key(kind, json, "json")
+        } else {
+            expected_relative_path(kind, json)
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -534,30 +633,40 @@ impl GitTier {
         Ok(kind_metadata.is_dir().then_some(kind_dir))
     }
 
-    /// The record file names of `kind` in this tier, without opening any of them ([`RecordNames`]). The directory is not
-    /// descended: a record sits directly in it.
+    /// The record file names of `kind` in this tier, without opening any of them ([`RecordNames`]): those directly in the kind's
+    /// directory and in the folders below it. Evidence has none, since its files hold many records ([`Self::evidence_with`]).
     pub fn record_names(&self, kind: RecordKind) -> Result<RecordNames, StoreError> {
         let mut listed = RecordNames {
             kind,
             root: self.root.clone(),
+            one_file_a_record: self.one_file_a_record,
             files: Vec::new(),
         };
         let Some(kind_dir) = self.kind_directory(kind)? else {
             return Ok(listed);
         };
-        let unlisted = |source| StoreError::Scan {
-            path: kind_dir.clone(),
-            source,
-        };
-        for entry in crate::eio::read_dir(&kind_dir).map_err(unlisted)? {
-            let entry = entry.map_err(unlisted)?;
-            let file_type = entry.file_type().map_err(unlisted)?;
-            if file_type.is_dir() {
-                continue;
-            }
-            if let Ok(name) = entry.file_name().into_string() {
-                if name_key(&name).is_some() {
-                    listed.files.push((name, file_type.is_symlink()));
+        let mut folders = vec![PathBuf::new()];
+        while let Some(folder) = folders.pop() {
+            // joined with nothing it would end in a slash
+            let dir = if folder.as_os_str().is_empty() {
+                kind_dir.clone()
+            } else {
+                kind_dir.join(&folder)
+            };
+            let unlisted = |source| StoreError::Scan {
+                path: dir.clone(),
+                source,
+            };
+            for entry in crate::eio::read_dir(&dir).map_err(unlisted)? {
+                let entry = entry.map_err(unlisted)?;
+                let file_type = entry.file_type().map_err(unlisted)?;
+                let path = folder.join(entry.file_name());
+                if file_type.is_dir() {
+                    if folder.as_os_str().is_empty() {
+                        folders.push(path);
+                    }
+                } else if entry.file_name().to_str().and_then(name_key).is_some() {
+                    listed.files.push((path, file_type.is_symlink()));
                 }
             }
         }
@@ -597,6 +706,7 @@ impl GitTier {
                 absolute,
                 relative,
                 stamp,
+                one_file_a_record: self.one_file_a_record,
             });
         }
         Ok(candidates)
@@ -610,6 +720,11 @@ impl GitTier {
         kind: RecordKind,
         keep: impl Fn(chrono::DateTime<chrono::Utc>) -> bool,
     ) -> Result<SharedScanResult, StoreError> {
+        if self.keeps_lines(kind) {
+            let (mut found, violations) = self.scan_evidence()?;
+            found.retain(|(_, raw)| keep(crate::tier::raw_record_at(raw)));
+            return Ok((found, violations));
+        }
         let mut records = Vec::new();
         let mut violations = Vec::new();
         for (relative, loaded) in load_candidates(kind, self.candidates(kind)?)? {
@@ -656,6 +771,24 @@ impl GitTier {
         /// Files read ahead of the visit: bounds the bodies alive at once.
         const BATCH: usize = 256;
         let kind = query.kind;
+        if self.keeps_lines(kind) {
+            let mut each = |raw: RawRecord| {
+                if query
+                    .since
+                    .is_none_or(|since| crate::tier::raw_record_at(&raw) >= since)
+                {
+                    each(raw);
+                }
+            };
+            if self.ledger_beside().is_some() {
+                return self.archived_evidence(None, &mut |_, raw| each(raw));
+            }
+            let (found, violations) = self.scan_evidence()?;
+            for (_, raw) in found {
+                each(Arc::unwrap_or_clone(raw));
+            }
+            return Ok(violations);
+        }
         let mut violations = Vec::new();
         for batch in self.candidates(kind)?.chunks(BATCH) {
             for loaded in load_each(batch, |candidate| read_validated(kind, candidate)) {
@@ -682,6 +815,13 @@ impl GitTier {
         &self,
         kind: RecordKind,
     ) -> Result<Vec<EvidenceViolation>, StoreError> {
+        if self.keeps_lines(kind) {
+            return if self.ledger_beside().is_some() {
+                self.archived_evidence(None, &mut |_, _| {})
+            } else {
+                Ok(self.scan_evidence()?.1)
+            };
+        }
         let mut found = Vec::new();
         for problem in load_each(&self.candidates(kind)?, |candidate| {
             Ok(match remembered(kind, candidate) {
@@ -706,21 +846,20 @@ impl GitTier {
             Err(violation) => return Some(violation),
         };
         let bytes = serde_json::to_vec(body).ok()?;
-        validate_file(kind, &relative, &bytes).err()
+        if kind == RecordKind::Evidence {
+            return evidence_files::check_record(&relative, &bytes).err();
+        }
+        validate_file(kind, &relative, &bytes, false).err()
     }
 
-    /// The ONE `kind` record at tier-relative `relative`, validated
+    /// The records of the `kind` file at tier-relative `relative` (one, but for evidence), validated
     /// exactly as [`Tier::read`]'s scan validates each file it walks
-    /// (`validate_file`). `Ok(Err(violation))` is a file the scan
+    /// (`validate_file`). A violation is a file, or a line of an evidence file, the scan
     /// would have reported instead of returning; a missing file is
     /// `StoreError::Io` with `NotFound`. A path that leaves the root
     /// (`..`, absolute) or is a symlink is refused, as the scan refuses
     /// to traverse one.
-    pub fn read_at(
-        &self,
-        kind: RecordKind,
-        relative: &Path,
-    ) -> Result<Result<RawRecord, EvidenceViolation>, StoreError> {
+    pub fn read_at(&self, kind: RecordKind, relative: &Path) -> Result<TierReadResult, StoreError> {
         if !relative
             .components()
             .all(|component| matches!(component, std::path::Component::Normal(_)))
@@ -740,14 +879,40 @@ impl GitTier {
                 relative.display()
             )));
         }
+        if self.keeps_lines(kind) {
+            if is_old_layout_path(relative) {
+                return Ok(TierReadResult {
+                    records: Vec::new(),
+                    violations: vec![crate::partition::old_layout(relative)],
+                });
+            }
+            let (records, violations) = evidence_files::read_whole(&EvidenceFile {
+                absolute,
+                relative: relative.to_path_buf(),
+                stamp: None,
+            })?;
+            return Ok(TierReadResult {
+                records,
+                violations,
+            });
+        }
         let bytes = read_counted(&absolute)?;
-        Ok(validate_file(kind, relative, &bytes))
+        let (records, violations) =
+            match validate_file(kind, relative, &bytes, self.one_file_a_record) {
+                Ok(raw) => (vec![raw], Vec::new()),
+                Err(violation) => (Vec::new(), vec![violation]),
+            };
+        Ok(TierReadResult {
+            records,
+            violations,
+        })
     }
 
     /// The body of the `kind` file at tier-relative `relative`, for a reader that asks every file of a kind and leaves the
     /// damaged ones to the gate check (a write looking for the record it would repeat). A file that reads as a record is
     /// judged and kept as a scan keeps it, so a process reads it once for both; one that does not is the JSON it holds, read
-    /// each time. `None` when it cannot be read or is no JSON.
+    /// each time. `None` when it cannot be read or is no JSON. Evidence, whose files hold many records, is asked with
+    /// [`Self::read_located`].
     pub fn read_body(&self, kind: RecordKind, relative: &Path) -> Option<Arc<RawRecord>> {
         let absolute = self.absolute(relative);
         let stamp = std::fs::symlink_metadata(&absolute)
@@ -757,6 +922,7 @@ impl GitTier {
             absolute,
             relative: relative.to_path_buf(),
             stamp,
+            one_file_a_record: self.one_file_a_record,
         };
         if let Ok(record) = load_candidate(kind, &candidate).ok()? {
             return Some(record);
@@ -1066,7 +1232,9 @@ impl GitTier {
                 ));
                 continue;
             };
-            if let Err(violation) = crate::envelope_check::validate_optional_overlay_digest(&json) {
+            if let Err(violation) =
+                canon_model::envelope_check::validate_optional_overlay_digest(&json)
+            {
                 violations.push(at_file(violation, &relative));
                 continue;
             }
@@ -1135,9 +1303,9 @@ impl GitTier {
         kind: RecordKind,
         relative: &Path,
         absolute: &Path,
-        raw: &RawRecord,
+        bytes: &[u8],
     ) -> Result<StoreError, StoreError> {
-        let same = std::fs::read(absolute)? == serde_json::to_vec_pretty(&raw.0)?;
+        let same = same_record(&std::fs::read(absolute)?, bytes);
         Ok(if same {
             StoreError::DuplicatePath {
                 kind,
@@ -1155,7 +1323,7 @@ impl GitTier {
     /// later write of its batch fails: it must not have archived the
     /// versions a record it is about to remove superseded.
     pub fn write_unarchived(&self, record: &dyn StoredRecord) -> Result<WriteReceipt, StoreError> {
-        let planned = self.plan_write(record)?;
+        let (planned, digest) = self.plan_write(record)?;
         // The scenario index is made from the `.feature` files and is not tracked: a file a crash cut short does not parse,
         // so its scenario counts as not indexed and is written again. Every other record is synced.
         let write = if planned.kind == RecordKind::Scenario {
@@ -1164,7 +1332,7 @@ impl GitTier {
             crate::atomic::write_atomic
         };
         write(&planned.absolute, &planned.bytes)?;
-        Ok(planned.receipt())
+        Ok(planned.receipt(digest))
     }
 
     /// Everything [`Self::write_unarchived`] checks before it writes: the
@@ -1172,22 +1340,50 @@ impl GitTier {
     /// taken path is a duplicate write for the same bytes and a
     /// [`StoreError::KeyConflict`] for other bytes), and that the archive does
     /// not hold that path with other bytes (R7).
-    fn plan_write(&self, record: &dyn StoredRecord) -> Result<PlannedWrite, StoreError> {
+    fn plan_write(&self, record: &dyn StoredRecord) -> Result<(PlannedWrite, String), StoreError> {
         let kind = record.kind();
         let mut raw = record.to_raw();
-        crate::envelope_check::seal_record(kind, &mut raw.0)?;
-        let relative = expected_relative_path(kind, &raw.0)?;
-        let absolute = self.absolute(&relative);
+        canon_model::envelope_check::seal_record(kind, &mut raw.0)?;
+        let digest = content_digest(&raw.0);
+        if self.keeps_lines(kind) {
+            return Ok((self.plan_evidence(vec![raw.0])?, digest));
+        }
+        let relative = self.path_of(kind, &raw.0)?;
         let bytes = serde_json::to_vec_pretty(&raw.0)?;
+        Ok((self.plan_file(kind, raw, relative, bytes)?, digest))
+    }
 
+    /// The one file the sealed evidence records of a command make.
+    fn plan_evidence(
+        &self,
+        mut records: Vec<serde_json::Value>,
+    ) -> Result<PlannedWrite, StoreError> {
+        let kind = RecordKind::Evidence;
+        for json in &records {
+            validate_kind_matches_content(kind, json)?;
+            canon_model::layout::components(kind, json)?;
+        }
+        let (relative, bytes) = evidence_files::file_of(&records)?;
+        let last = records.pop().expect("an evidence file holds a record");
+        self.plan_file(kind, RawRecord(last), relative, bytes)
+    }
+
+    fn plan_file(
+        &self,
+        kind: RecordKind,
+        raw: RawRecord,
+        relative: PathBuf,
+        bytes: Vec<u8>,
+    ) -> Result<PlannedWrite, StoreError> {
+        let absolute = self.absolute(&relative);
         if absolute.exists() {
-            return Err(Self::occupied(kind, &relative, &absolute, &raw)?);
+            return Err(Self::occupied(kind, &relative, &absolute, &bytes)?);
         }
         // A path the archive already holds with other bytes would make the
         // later move refuse; refuse before anything is written.
         if let Some(archive) = self.archive_tier() {
             let archived = archive.absolute(&relative);
-            if archived.exists() && std::fs::read(&archived)? != bytes {
+            if archived.exists() && !same_record(&std::fs::read(&archived)?, &bytes) {
                 return Err(StoreError::KeyConflict {
                     location: relative.display().to_string(),
                 });
@@ -1200,6 +1396,223 @@ impl GitTier {
             absolute,
             bytes,
         })
+    }
+
+    /// The evidence files of this tier in path order, and the refusal of every other file below `kind=evidence/`.
+    fn evidence_listing(&self) -> Result<(Vec<EvidenceFile>, Vec<EvidenceViolation>), StoreError> {
+        let mut files = Vec::new();
+        let mut violations = Vec::new();
+        let is_archive = self.ledger_beside().is_some();
+        for found in self.evidence_candidates()? {
+            if !is_archive && is_summary(&found.relative) {
+                violations.push(EvidenceViolation::new(
+                    FailureClass::Malformed,
+                    found.relative.display().to_string(),
+                    "a summary of evidence that was moved away lies in the archive alone",
+                ));
+            } else if found
+                .relative
+                .extension()
+                .is_some_and(|extension| extension == evidence_files::EXTENSION)
+            {
+                files.push(EvidenceFile {
+                    absolute: found.absolute,
+                    relative: found.relative,
+                    stamp: found.stamp,
+                });
+            } else if is_old_layout_path(&found.relative) {
+                violations.push(crate::partition::old_layout(&found.relative));
+            } else {
+                violations.push(EvidenceViolation::new(
+                    FailureClass::Malformed,
+                    found.relative.display().to_string(),
+                    format!(
+                        "layout: expected `{}`",
+                        RecordKind::Evidence.partition_template()
+                    ),
+                ));
+            }
+        }
+        Ok((files, violations))
+    }
+
+    /// Every file below `kind=evidence/`, less what a killed command left of a file it had not finished: that write never
+    /// happened, and the command run again makes the file whole.
+    fn evidence_candidates(&self) -> Result<Vec<Candidate>, StoreError> {
+        let mut found = self.candidates(RecordKind::Evidence)?;
+        found.retain(|file| {
+            !file
+                .relative
+                .file_name()
+                .and_then(std::ffi::OsStr::to_str)
+                .is_some_and(crate::atomic::is_unfinished)
+        });
+        Ok(found)
+    }
+
+    /// The path of every file below `kind=evidence/` in this tier, those no read accepts included.
+    pub fn evidence_paths(&self) -> Result<Vec<PathBuf>, StoreError> {
+        Ok(self
+            .evidence_candidates()?
+            .into_iter()
+            .map(|found| found.relative)
+            .collect())
+    }
+
+    /// This ledger's evidence in force ([`evidence_files`]).
+    pub(crate) fn ledger_evidence(&self) -> Result<Arc<LedgerEvidence>, StoreError> {
+        Ok(self.ledger_evidence_checked()?.0)
+    }
+
+    /// [`Self::ledger_evidence`], and everything below `kind=evidence/` that does not read.
+    pub(crate) fn ledger_evidence_checked(
+        &self,
+    ) -> Result<(Arc<LedgerEvidence>, Vec<EvidenceViolation>), StoreError> {
+        let (files, mut violations) = self.evidence_listing()?;
+        let read = evidence_files::read_ledger(&self.root, files)?;
+        violations.extend(read.violations.iter().cloned());
+        Ok((read, violations))
+    }
+
+    /// The evidence files of this tier.
+    pub(crate) fn evidence_files(&self) -> Result<Vec<EvidenceFile>, StoreError> {
+        Ok(self.evidence_listing()?.0)
+    }
+
+    /// What this tier holds of evidence, each record once: a ledger's records in force, an archive's superseded ones, and of any
+    /// other root every record.
+    fn scan_evidence(&self) -> Result<SharedScanResult, StoreError> {
+        if self.archive_root().is_some() {
+            let (read, violations) = self.ledger_evidence_checked()?;
+            return Ok((read.located().collect(), violations));
+        }
+        let mut found: Vec<Located> = Vec::new();
+        let violations = if self.ledger_beside().is_some() {
+            self.archived_evidence(None, &mut |relative, raw| {
+                found.push((relative.to_path_buf(), Arc::new(raw)));
+            })?
+        } else {
+            let (files, mut refusals) = self.evidence_listing()?;
+            let mut seen = std::collections::HashSet::new();
+            for file in &files {
+                let (records, refused) = evidence_files::read_whole(file)?;
+                refusals.extend(refused);
+                found.extend(
+                    records
+                        .into_iter()
+                        .filter(|raw| seen.insert(evidence_files::identity(&raw.0)))
+                        .map(|raw| (file.relative.clone(), Arc::new(raw))),
+                );
+            }
+            refusals
+        };
+        Ok((found, violations))
+    }
+
+    /// The archive's evidence, streamed: [`evidence_files::each_archived`] of this archive and the ledger beside it.
+    fn archived_evidence(
+        &self,
+        wanted: Option<&evidence_files::Wanted<'_>>,
+        each: &mut dyn FnMut(&Path, RawRecord),
+    ) -> Result<Vec<EvidenceViolation>, StoreError> {
+        let ledger = self
+            .ledger_beside()
+            .map(|ledger| ledger.ledger_evidence())
+            .transpose()?;
+        self.archived_evidence_beside(ledger.as_deref(), wanted, each)
+    }
+
+    /// [`Self::archived_evidence`] beside a reading of the ledger the caller holds.
+    pub(crate) fn archived_evidence_beside(
+        &self,
+        ledger: Option<&LedgerEvidence>,
+        wanted: Option<&evidence_files::Wanted<'_>>,
+        each: &mut dyn FnMut(&Path, RawRecord),
+    ) -> Result<Vec<EvidenceViolation>, StoreError> {
+        let (files, mut violations) = self.evidence_listing()?;
+        violations.extend(evidence_files::each_archived(ledger, &files, wanted, each)?);
+        Ok(violations)
+    }
+
+    /// The archived evidence whose line `wanted` accepts, each with the file it stands in, for a reader that asks about a few
+    /// records of a long history: a line it does not want is not parsed. Every record of a tier without an archive is in the
+    /// ledger's own read, so there it is empty.
+    pub fn evidence_with(
+        &self,
+        wanted: &evidence_files::Wanted<'_>,
+    ) -> Result<SharedScanResult, StoreError> {
+        let mut found = Vec::new();
+        let Some(archive) = self.archive_tier() else {
+            return Ok((found, Vec::new()));
+        };
+        let violations = archive.archived_evidence(Some(wanted), &mut |relative, raw| {
+            found.push((relative.to_path_buf(), Arc::new(raw)));
+        })?;
+        Ok((found, violations))
+    }
+
+    /// The archive's evidence at or after `since` for a reader that shows whole records: of a record whose original a server moved
+    /// away only the [`evidence_files::identity`] is here.
+    pub fn read_whole_evidence(
+        &self,
+        since: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<WholeEvidence, StoreError> {
+        let (mut records, mut moved) = (Vec::new(), std::collections::HashSet::new());
+        let violations = self.archived_evidence(None, &mut |relative, raw| {
+            if since.is_some_and(|since| crate::tier::raw_record_at(&raw) < since) {
+                return;
+            }
+            if is_summary(relative) {
+                moved.insert(evidence_files::identity(&raw.0));
+            } else {
+                records.push(raw);
+            }
+        })?;
+        Ok(WholeEvidence {
+            records,
+            moved,
+            violations,
+        })
+    }
+
+    /// [`Self::read_shared`] with the file each record stands in.
+    pub fn read_located(&self, kind: RecordKind) -> Result<SharedScanResult, StoreError> {
+        self.scan_kind_shared(kind, |_| true)
+    }
+
+    /// The evidence files whose every record is before `before`, each with its records. A file is removed whole or not at all.
+    fn evidence_before(
+        &self,
+        before: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Vec<(PathBuf, Vec<RawRecord>)>, StoreError> {
+        let mut found = Vec::new();
+        for file in self.evidence_files()? {
+            let (records, violations) = evidence_files::read_whole(&file)?;
+            if violations.is_empty()
+                && records
+                    .iter()
+                    .all(|raw| crate::tier::raw_record_at(raw) < before)
+            {
+                found.push((file.relative, records));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The files a purge up to `before` removes, each with its records.
+    fn purgeable(
+        &self,
+        kind: RecordKind,
+        before: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Vec<(PathBuf, Vec<RawRecord>)>, StoreError> {
+        if self.keeps_lines(kind) {
+            return self.evidence_before(before);
+        }
+        let (candidates, _) = self.scan_kind_where(kind, |at| at < before)?;
+        Ok(candidates
+            .into_iter()
+            .map(|(relative, raw)| (relative, vec![raw]))
+            .collect())
     }
 
     /// Every record file of `kind` in this tier, validated as
@@ -1246,7 +1659,7 @@ impl GitTier {
         for name in names {
             let relative = dir.join(name);
             let bytes = crate::eio::read(self.absolute(&relative))?;
-            match validate_file(kind, &relative, &bytes) {
+            match validate_file(kind, &relative, &bytes, self.one_file_a_record) {
                 Ok(raw) => records.push((relative, raw)),
                 Err(violation) => violations.push(violation),
             }
@@ -1283,8 +1696,28 @@ impl Tier for GitTier {
     /// the archive once the whole batch has landed.
     fn write_batch(&self, records: &[&dyn StoredRecord]) -> Result<Vec<WriteReceipt>, StoreError> {
         let mut planned: Vec<PlannedWrite> = Vec::with_capacity(records.len());
+        // each record's digest and, but for evidence, the place of its file in `planned`
+        let mut placed: Vec<(Option<usize>, String)> = Vec::with_capacity(records.len());
+        let mut evidence: Vec<serde_json::Value> = Vec::new();
+        let mut evidence_digests = std::collections::HashSet::new();
         for record in records {
-            let next = self.plan_write(*record)?;
+            if self.keeps_lines(record.kind()) {
+                let mut raw = record.to_raw();
+                canon_model::envelope_check::seal_record(RecordKind::Evidence, &mut raw.0)?;
+                let digest = content_digest(&raw.0);
+                if !evidence_digests.insert(evidence_files::identity(&raw.0)) {
+                    return Err(StoreError::DuplicatePath {
+                        kind: RecordKind::Evidence,
+                        location: expected_relative_path(RecordKind::Evidence, &raw.0)?
+                            .display()
+                            .to_string(),
+                    });
+                }
+                evidence.push(raw.0);
+                placed.push((None, digest));
+                continue;
+            }
+            let (next, digest) = self.plan_write(*record)?;
             if let Some(earlier) = planned.iter().find(|p| p.relative == next.relative) {
                 let location = next.relative.display().to_string();
                 return Err(if earlier.bytes == next.bytes {
@@ -1296,7 +1729,11 @@ impl Tier for GitTier {
                     StoreError::KeyConflict { location }
                 });
             }
+            placed.push((Some(planned.len()), digest));
             planned.push(next);
+        }
+        if !evidence.is_empty() {
+            planned.push(self.plan_evidence(evidence)?);
         }
         for (done, write) in planned.iter().enumerate() {
             if let Err(e) = crate::atomic::write_atomic(&write.absolute, &write.bytes) {
@@ -1311,7 +1748,12 @@ impl Tier for GitTier {
                 eprintln!("canon: wrote {} but could not archive the versions it supersedes ({e}); `canon ledger compact` moves them", write.relative.display());
             }
         }
-        Ok(planned.iter().map(PlannedWrite::receipt).collect())
+        // the evidence file is the last one planned
+        let last = planned.len().saturating_sub(1);
+        Ok(placed
+            .into_iter()
+            .map(|(file, digest)| planned[file.unwrap_or(last)].receipt(digest))
+            .collect())
     }
 
     fn read(&self, query: &TierQuery) -> Result<TierReadResult, StoreError> {
@@ -1323,11 +1765,13 @@ impl Tier for GitTier {
         kind: RecordKind,
         before: chrono::DateTime<chrono::Utc>,
     ) -> Result<Vec<String>, StoreError> {
-        let (candidates, _) = self.scan_kind_where(kind, |at| at < before)?;
-        let mut keys: Vec<String> = candidates
+        let mut keys: Vec<String> = self
+            .purgeable(kind, before)?
             .iter()
-            .map(|(relative, raw)| {
-                crate::partition::purge_id(kind, raw, &relative.display().to_string())
+            .flat_map(|(relative, records)| {
+                records.iter().map(|raw| {
+                    crate::partition::purge_id(kind, raw, &relative.display().to_string())
+                })
             })
             .collect();
         keys.sort();
@@ -1340,8 +1784,8 @@ impl Tier for GitTier {
         before: chrono::DateTime<chrono::Utc>,
         dry_run: bool,
     ) -> Result<crate::tier::PurgeCount, StoreError> {
-        let (candidates, _) = self.scan_kind_where(kind, |at| at < before)?;
-        let matched = candidates.len();
+        let candidates = self.purgeable(kind, before)?;
+        let matched = candidates.iter().map(|(_, records)| records.len()).sum();
         if dry_run {
             return Ok(crate::tier::PurgeCount {
                 matched,
@@ -1349,7 +1793,7 @@ impl Tier for GitTier {
             });
         }
         let mut deleted = 0;
-        for (relative, _) in candidates {
+        for (relative, records) in candidates {
             // `scan_kind_where` never follows links and this path was
             // derived from a path below the configured root.
             let path = self.absolute(&relative);
@@ -1361,7 +1805,7 @@ impl Tier for GitTier {
                 )));
             }
             std::fs::remove_file(path)?;
-            deleted += 1;
+            deleted += records.len();
         }
         Ok(crate::tier::PurgeCount { matched, deleted })
     }
@@ -1904,10 +2348,10 @@ mod tests {
             std::fs::create_dir_all(dir.path().join(&relative).parent().unwrap()).unwrap();
             std::fs::write(
                 dir.path().join(&relative),
-                serde_json::to_vec_pretty(&body).unwrap(),
+                serde_json::to_string(&body).unwrap() + "\n",
             )
             .unwrap();
-            planted.push(relative.display().to_string());
+            planted.push(format!("{}:1", relative.display()));
         }
 
         let result = tier.read(&TierQuery::kind(RecordKind::Evidence)).unwrap();

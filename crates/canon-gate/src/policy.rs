@@ -221,7 +221,8 @@ pub enum PolicyResolveError {
 pub enum StalenessMode {
     /// The check does not run: no violation, no advisory, no git process.
     Off,
-    /// The check runs; each cell it would degrade is an item of the `stale_evidence` advisory, never a violation.
+    /// The check runs; each cell it would degrade is an item of the `stale_evidence` advisory, never a violation. Only a
+    /// server's cell that git gave no answer about is one ([`crate::staleness::is_unanswered`]).
     Warn,
     /// The check runs and a stale cell is a `stale-evidence` violation. The default when `mode` is absent.
     Require,
@@ -2640,7 +2641,7 @@ trust_required:
             .to_string();
         assert_eq!(
             rendered,
-            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, code_scopes, delegation, experimental, query, reviews, risk_approvals, \
+            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, query, reviews, risk_approvals, \
              risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample) — the gate refuses rather than ignoring it"
         );
     }

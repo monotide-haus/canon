@@ -9,8 +9,14 @@ use serde::{Deserialize, Serialize};
 /// The surface version of the server's operations: the first path segment after the repository.
 pub const SURFACE: &str = "v2";
 
-/// The most bytes one uploaded file may hold.
-pub const UPLOAD_MAX_BYTES: u64 = 25 * 1024 * 1024;
+/// How large one uploaded file may be when the server's settings do not say, in MiB.
+pub const UPLOAD_MAX_MIB: u64 = 25;
+
+/// A file up to this size is taken by every server: the least its settings can ask for. For a larger one a client asks first.
+pub const UPLOAD_ALWAYS_BYTES: u64 = MIB;
+
+/// Bytes in one MiB.
+pub const MIB: u64 = 1024 * 1024;
 
 /// The arguments that name a file for its bytes alone: no record keeps the name. A repeat may give another one, such as that
 /// of a new temporary file, and is the same request.
@@ -29,6 +35,8 @@ pub const OUTPUT_HEADER: &str = "Canon-Output";
 pub const ACTOR_HEADER: &str = "Canon-Actor";
 pub const SESSION_HEADER: &str = "Canon-Session";
 pub const ROLE_HEADER: &str = "Canon-Role";
+/// Answer to `OPTIONS` on an upload's path: the most bytes one file may hold.
+pub const UPLOAD_LIMIT_HEADER: &str = "Canon-Upload-Limit";
 /// Request, once per file: `<sha256> <percent-encoded relative path>`, a file uploaded before and the name the input
 /// document gives it.
 pub const FILE_HEADER: &str = "Canon-File";

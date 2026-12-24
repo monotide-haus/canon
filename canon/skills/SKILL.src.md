@@ -38,8 +38,9 @@ a feature, a one-line request included. A human is needed once per scope:
   scenarios, code or evidence) before the human answers. The approval is
   the one thing you never assume, even when the human said they cannot
   answer until you show it. The one answer
-  approves the brief and the policy, `.canon/policy.yaml`, which is what
-  the gate grades the work against. The human may also approve it on the `canon dashboard` briefs page; you never use that form.
+  approves the brief and, with the first one, the policy,
+  `.canon/policy.yaml`, which is what the gate grades the work against; a
+  policy changed since its approval takes the human's own `canon policy approve`. The human may also approve it on the `canon dashboard` briefs page; you never use that form.
   1. **Show** with `canon briefs get <slug> --body`: the brief file's bytes and,
      last, `digest: <8 hex digits>`. Send it to the human's own view without
      retyping it (omp: redirect it to `out://`, which is off for subagents and

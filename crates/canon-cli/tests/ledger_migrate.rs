@@ -9,6 +9,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -294,6 +296,17 @@ impl Repo {
                 "0.58b commit failed: {doc}\n{}",
                 text(&out.stderr)
             );
+            // the records have format 0.58 now; the third run lays out their files
+            self.commit_all("pass2");
+            let (preview, _) = self.json(&["migrate"]);
+            if let Some(digest) = preview["data"]["planDigest"].as_str() {
+                let (doc, out) = self.json(&["migrate", "--commit", "--plan-digest", digest]);
+                assert!(
+                    out.status.success() && doc["ok"] == true,
+                    "the layout stage failed: {doc}\n{}",
+                    text(&out.stderr)
+                );
+            }
         }
         if had_staging {
             fs::rename(&stashed, &staging).unwrap();
@@ -488,16 +501,13 @@ fn review_of(repo: &Repo, scenario: &str) -> (PathBuf, Value) {
 }
 
 fn evidence_files(repo: &Repo, root: &str) -> Vec<(String, Value)> {
-    let mut files = Vec::new();
-    files_under(&repo.path().join(root).join("kind=evidence"), &mut files);
-    files.sort();
-    files
+    records::record_files(&repo.path().join(root).join("kind=evidence"))
         .into_iter()
-        .map(|p| {
-            (
-                p.file_name().unwrap().to_string_lossy().into_owned(),
-                serde_json::from_slice(&fs::read(&p).unwrap()).unwrap(),
-            )
+        .flat_map(|file| {
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            records::records_in(&file)
+                .into_iter()
+                .map(move |body| (name.clone(), body))
         })
         .collect()
 }
@@ -640,16 +650,13 @@ fn ledger_migrate_03_one_old_named_file_is_reported_alone() {
 
     // One finding, copied under its 0.29 name, with a body that differs from the migrated one.
     let dir = repo.path().join(".canon/ledger/kind=finding");
-    let source = fs::read_dir(&dir)
-        .unwrap()
-        .flatten()
-        .find(|e| {
-            e.file_name()
-                .to_string_lossy()
-                .starts_with("add-login_2_3_")
+    let source = records::record_files(&dir)
+        .into_iter()
+        .find(|path| {
+            let name = path.file_name().unwrap().to_string_lossy();
+            name.starts_with("add-login_2_3_")
         })
-        .expect("the migrated finding of round 2")
-        .path();
+        .expect("the migrated finding of round 2");
     let mut body: Value = serde_json::from_slice(&fs::read(source).unwrap()).unwrap();
     body["seq"] = json!(4);
     body["summary"] = json!("a finding only the 0.29 name holds");
@@ -1571,11 +1578,10 @@ fn ledger_migrate_11_evidence_written_after_the_move_shows_up_in_git_status() {
         .expect("the committed path")
         .to_string();
     let name = committed
-        .strip_prefix("kind=evidence/")
+        .strip_prefix("kind=evidence/month=")
         .unwrap_or_else(|| panic!("the record is not under kind=evidence/: {committed}"));
-    let stem = name.strip_suffix(".json").unwrap();
-    let (components, digest) = stem.rsplit_once('_').unwrap();
-    assert_eq!(components, "root_scenario_auth.login.01", "{committed}");
+    let stem = name.strip_suffix(".jsonl").unwrap();
+    let (_, digest) = stem.rsplit_once('_').unwrap();
     assert_eq!(digest.len(), 8, "{committed}");
 
     let path = format!(".canon/ledger/{committed}");
@@ -1585,15 +1591,19 @@ fn ledger_migrate_11_evidence_written_after_the_move_shows_up_in_git_status() {
         Some(1),
         "`git check-ignore` says {path} is ignored"
     );
-    let status = repo.status();
+    // each file, not the month's new folder alone
+    let status = repo.git(&["status", "--porcelain", "--untracked-files=all"]);
+    let status: Vec<&str> = status.lines().collect();
     assert!(
-        status.contains(&format!("?? {path}")),
+        status.contains(&format!("?? {path}").as_str()),
         "`git status --porcelain` does not list {path}:\n{}",
         status.join("\n")
     );
     let body: Value = serde_json::from_str(&repo.read(&path)).unwrap();
     assert_eq!(body["kind"], "evidence");
-    assert_eq!(digest, digest8(&body));
+    assert_eq!(body["scenario_id"], "auth.login.01");
+    let bytes = fs::read(repo.path().join(&path)).unwrap();
+    assert_eq!(digest, &format!("{:x}", sha2::Sha256::digest(&bytes))[..8]);
 }
 
 // ---------------------------------------------------------------------------

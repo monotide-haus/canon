@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 #[path = "support/step.rs"]
 mod step;
 use std::collections::BTreeMap;
@@ -596,10 +598,8 @@ fn atip_paging_04_a_cursor_of_another_command_or_no_cursor_is_foreign_a_gone_rec
 
     // The record the cursor points after is gone: the same command, the same arguments, `EXPIRED`.
     let ledger = repo.path().join(".canon/ledger/kind=finding");
-    let first = std::fs::read_dir(&ledger)
-        .unwrap()
-        .flatten()
-        .map(|entry| entry.path())
+    let first = records::record_files(&ledger)
+        .into_iter()
         .find(|path| {
             path.file_name()
                 .unwrap()

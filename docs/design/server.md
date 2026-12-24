@@ -71,7 +71,7 @@ The gate takes a pull request and its head commit, not the temporary merge commi
 | `unverifiable` | a commit is not there or the code host does not answer; it fails |
 | `none` | no change is linked: nothing was judged, and nothing is blocked |
 
-Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), naming the record and the commit, so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
+Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), naming the record and the commit, so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`, under `staleness.mode: warn` too. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
 
 ## Code facts
 
@@ -127,7 +127,7 @@ Secrets are files. Git gets them from a credential helper. They are never in an 
 - A text that does not pass canon's own check is taken back. A published workflow version cannot change. A brief with blockers is saved and says so: it is a draft, and its approval refuses them.
 - Saving a brief records its author.
 
-A change also holds files: receipts, images, and what a workflow step names. They lie beside its brief, and `files.list`, `files.get` and `files.put` are the one way to them. Bytes are sent first with `PUT /repos/{owner}/{name}/uploads/{sha256}`, at most 25 MiB. An upload that nothing uses is deleted after a day.
+A change also holds files: receipts, images, and what a workflow step names. They lie beside its brief, and `files.list`, `files.get` and `files.put` are the one way to them. Bytes are sent first with `PUT /repos/{owner}/{name}/uploads/{sha256}`, at most `uploads.maxMib` of the server's settings, by default 25 MiB; `OPTIONS` on the same path says how much, so that a client refuses a larger file before it sends it. An upload that nothing uses is deleted after a day.
 
 ## Identity
 
@@ -149,6 +149,7 @@ The folder of a repository is a git folder that has the product's commits, with 
 
 - **The code is read from git at the commit the request names.** No product file is checked out, so reads of different commits run together. A checkout per commit was rejected: with the records linked in, the gate reported false stale results, and with the records copied, a repository of 28,000 record files needs 4.3 seconds and 240 MB each time. The first release candidate may instead move one checkout to the commit under the lock, which makes requests for different commits wait for each other.
 - **Writes run alone, reads share.** Without a lock on reads, 7 of 60 failed while a write ran.
+- **Runs wait in one line.** As many run at once as the container has CPUs, fewer when its memory limit does not hold them at 256 MiB each, or more in a repository of more than 24,000 records; the others start in the order they came. Each has 60 seconds from its start, and the wait for the writes before it counts against neither time. A call that waited 60 seconds for its turn is told to come again, and nothing was run. Without the line, ten calls at once on one CPU all ran out of time in a repository of 26,000 records.
 - **A write is committed before it is answered.** After a failed or killed write the folder goes back to the last commit; leftovers would keep the gate red.
 - **SQLite was rejected.** canon's checks read these files, so its judge would have to be rewritten. Waits over 2 seconds at the 95th percentile, a second server instance, or questions across repositories would reopen this.
 - **The records can live on a git host.** Then the host holds the truth and the server's folder is its copy. A write is answered only after the host has taken its commit. Answering first and pushing after was rejected: a volume lost in between takes answered records with it.
@@ -162,7 +163,17 @@ The folder of a repository is a git folder that has the product's commits, with 
   - **A branch that is gone is neither taken nor filled**, because nobody knows what became of the host.
 - **Backup:** a git bundle and a copy of the progress database every hour, to other storage. The serving process writes it, because one process owns the folder and its volume can be mounted by one machine only.
 
-The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_TOKEN_NAME`, `CANON_SERVED`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`. The token name is the configured name, never the token. `CANON_SERVED` is set on every call, a person's on the web pages too, and makes hints and next steps name the calls of a server where local canon names a file. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
+The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_TOKEN_NAME`, `CANON_SERVED`, `CANON_REQUEST_FILES`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`. The token name is the configured name, never the token. `CANON_SERVED` is set on every call, a person's on the web pages too, and makes hints and next steps name the calls of a server where local canon names a file. `CANON_REQUEST_FILES` lists the files a call uploaded; a path in a report opens one of those or a file of the code commit. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
+
+### Large files and old evidence
+
+The records' repository holds the records in force. Two things that grow without end live elsewhere.
+
+- **One command that records evidence writes one file**, with a line for each record. With a file for each scenario one test run made up to 1,453 files, and canon's own repository held 67,859 superseded ones from about 350 runs. A record itself does not change. Splitting that folder by area was rejected: the folders get smaller, the number of files does not.
+- **Attached files go to git LFS** with `storage.attachments: lfs`, as in a local repository. The record names the file by its hash. The file is on the host before the record is, so no record names a file the host does not have. git and `git-lfs` do it: the server speaks no protocol of git LFS. A write whose files do not arrive is taken out alone, and the writes that share its push go on. The server uses the git host's own file store and never an address the product names in `.lfsconfig`: there the credential would go to whoever the product names. Uploading while the repository is locked was rejected, since every read would wait for a video.
+- **Superseded evidence goes to a DuckLake**, thirty days after its last line was superseded. It is written, read back and compared by hash before one commit takes it out of the folder. The upload holds no lock. The history of git is not changed. DuckDB runs as a child process with a memory limit, once a day. Linking it into the server was rejected: its memory and its crashes would be the server's.
+- **A summary of each record sent stays in git**: the record without `evidence` and `evidence_note`, and with the hash of the original. The gate reads it. A shorter one, with only scenario, actor, time, commit and result, was rejected: rules that read attachments, tasks or activities would answer differently after a move. A gate that asks the lake was rejected too: with the lake down, every repository's gate would stop.
+- **`canon query --history` on a server reads both** and shows the originals. The server fetches them before it takes the repository's lock, so no write waits for the lake. Without the lake it answers `UPSTREAM_UNAVAILABLE`, never a part.
 
 ## The client
 
@@ -170,7 +181,7 @@ The server and the repository come from `--server` and `--repository`, else from
 
 ## Moving in and out
 
-`canon-server import` takes the settings and records of one commit and the commits those records name, and compares the hash of every file. It refuses a repository the server already has. From the old remote mode it takes the records of the git host (`--records`), and refuses while a branch there holds records that never landed, unless each such branch is given up by name (`--leave`). `canon-server export` gives the folder back for local mode.
+`canon-server import` takes the settings and records of one commit and the commits those records name, and compares the hash of every file. It refuses a repository the server already has. From the old remote mode it takes the records of the git host (`--records`), and refuses while a branch there holds records that never landed, unless each such branch is given up by name (`--leave`). `canon-server export` gives the folder back for local mode. Records in the layout of an earlier canon are moved before the first commit. For a repository the server has, `canon-server migrate` does that in one commit, and until then its calls are refused; moving them at the server's start was rejected, since a start would then write to every repository.
 
 ## Public repositories
 

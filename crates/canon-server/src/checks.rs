@@ -907,7 +907,7 @@ mod tests {
     }
 
     #[test]
-    fn a_check_run_holds_names_and_no_text_of_a_record() {
+    fn server_github_01_a_check_run_holds_names_and_no_text_of_a_record() {
         let judged = Judged::read(Some(&answer("fail", HEAD)), HEAD);
         let run = check_run(
             "https://canon.example",

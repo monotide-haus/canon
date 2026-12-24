@@ -14,6 +14,9 @@
 //! - **Writers share a push.** Those that wait when a write has run go next, each on top of the one before, and the last of
 //!   them pushes all the commits at once ([`Line`]). They have one outcome: none of them is put back without the others.
 //!
+//! - **A file in git LFS goes first.** The files of a commit are on the host before the commit is, so no record names a file
+//!   the host does not have. A write whose files do not arrive is taken out alone.
+//!
 //! One writer's turn for each repository covers all of this. It is taken before the folder's lock and never by a read.
 
 use std::collections::{BTreeSet, HashMap};
@@ -29,13 +32,14 @@ use crate::code::{self, ask, Code, CredentialFiles, Credentials, Failed, Remote,
 use crate::config::Config;
 use crate::git::Git;
 use crate::import::{check, records_elsewhere, unchanged};
+use crate::lfs;
 use crate::run::{
     log_problem, receipt, Acting, Caller, Folder, Invocation, Kind, Operations, Output, Placed,
     Repositories, Repository, StoreError, Writer, RECORDS_REF,
 };
 use crate::store::{
-    at, commit_object, entries, history, init, record_places, records_tip, revision, set_aside,
-    settle, unavailable, unlock, Note, Store, CANON_YAML, REVISION,
+    at, commit_object, entries, history, init, record_places, records_tip, refill, revision,
+    set_aside, settle, unavailable, unlock, Note, Store, CANON_YAML, REVISION,
 };
 
 /// The branch of the records on the host.
@@ -71,6 +75,9 @@ const OPERATION: &str = "Canon-Operation";
 
 /// How long one push may take. With the time to run canon and [`ASK`] a client waits for less than it gives a call.
 const PUSH: Duration = Duration::from_secs(20);
+/// How long the files of one write may take to the host, before its push. With the rest a client still waits for less than
+/// it gives a call.
+const FILES: Duration = Duration::from_secs(45);
 /// How many writes one push takes at most.
 const TOGETHER: usize = 10;
 /// How long after the first of them another write may still start.
@@ -859,6 +866,10 @@ impl Store {
                 StoreError::Unavailable(why) => refusal(&folder, job.writer.call, why),
                 other => other,
             });
+        let ran = match ran {
+            Ok((_, true)) => Store::files_first(host, repository, &folder, &turn).and(ran),
+            ran => ran,
+        };
         let revision = ran.as_ref().ok().map(|(revision, _)| *revision);
         let Some(end) = turn.join(matches!(ran, Ok((_, true)))) else {
             return ran.map(|(revision, _)| revision);
@@ -884,6 +895,71 @@ impl Store {
             Some(End::Unknown(why)) => Err(StoreError::Unconfirmed(why.clone())),
             None => Err(StoreError::Unconfirmed("the push has no end".to_string())),
         }
+    }
+
+    /// Put the files of the last commit aside on the host. When they do not arrive, that commit is taken out and the ones
+    /// before it stay.
+    ///
+    /// # Errors
+    /// [`StoreError::Host`] and [`StoreError::Invalid`]: nothing of the write is kept.
+    fn files_first(
+        host: &Host,
+        repository: &Repository,
+        folder: &Path,
+        turn: &Turn<'_>,
+    ) -> Result<(), StoreError> {
+        let send = || -> Result<(), StoreError> {
+            let files = lfs::of_commits(folder, &["-1", ASIDE])?;
+            if files.is_empty() {
+                return Ok(());
+            }
+            if files.iter().any(|file| !file.is_held(folder)) {
+                return Err(StoreError::Invalid {
+                    what: "a git LFS pointer in place of the file it stands for".to_string(),
+                    problem: "`git lfs pull` fetches the file".to_string(),
+                });
+            }
+            let remote = host.remote(repository).map_err(unavailable)?;
+            lfs::send(folder, &remote, &files, FILES)
+                .map_err(|failed| unavailable(Trouble::from(failed)))
+        };
+        let Err(why) = send() else {
+            return Ok(());
+        };
+        let taken_out = (|| {
+            let before =
+                Git::new(folder, ["rev-parse", "--verify", &format!("{ASIDE}^")]).text()?;
+            if before == records_tip(folder)? {
+                return forget(folder, ASIDE);
+            }
+            history(folder, &["update-ref", ASIDE, &before]).run()?;
+            Ok(())
+        })();
+        if let Err(failure) = taken_out {
+            // it must not go out with the others: the next write settles what lies aside first
+            let why = format!("{why}, and its commit cannot be taken out: {failure}");
+            turn.close(End::Unknown(why.clone()));
+            return Err(StoreError::Unconfirmed(why));
+        }
+        Err(match why {
+            StoreError::Unavailable(why) => StoreError::Host(why),
+            other => other,
+        })
+    }
+
+    /// Fetch the files the tree `treeish` names from the host: the paths of those it does not have, which the log names too.
+    fn bring_files(
+        repository: &Repository,
+        folder: &Path,
+        remote: &Remote,
+        treeish: &str,
+        limit: Duration,
+    ) -> Result<Vec<String>, Trouble> {
+        let missing = lfs::bring(folder, remote, treeish, limit)?;
+        if !missing.is_empty() {
+            log("files-missing", repository, &json!({"files": missing}));
+        }
+        Ok(missing)
     }
 
     /// The answer of a call the host has confirmed before: it lies in the records, so nobody has to be asked. `None` for any
@@ -1166,6 +1242,7 @@ impl Store {
         remote: &Remote,
         local: &str,
     ) -> Result<(), Trouble> {
+        lfs::send(folder, remote, &files_of(folder, local)?, FIRST_FETCH)?;
         let pins = self.new_pins(repository, folder)?;
         let mut moves = vec![Move::records(local, "")];
         moves.extend(pins.as_ref().map(Pins::to_move));
@@ -1255,6 +1332,7 @@ impl Store {
         };
         let local = records_tip(folder)?;
         vet(folder, &local, &theirs)?;
+        Store::bring_files(repository, folder, remote, &theirs, FETCH)?;
         let writes = format!("--grep=^{OPERATION}: ");
         let left: u64 = Git::new(
             folder,
@@ -1476,6 +1554,16 @@ impl Store {
             }
         }
         if !new.is_empty() {
+            // the commits a move of the host left behind hold files too
+            for kept in new
+                .iter()
+                .filter_map(|name| name.strip_prefix('+')?.strip_prefix(REPLACED))
+                .filter_map(|name| name.split(':').next())
+            {
+                let files = lfs::of_commits(folder, &[kept, &format!("^{RECORDS_REF}")])?;
+                lfs::send(folder, &remote, &files, FIRST_FETCH)
+                    .map_err(|failed| unavailable(Trouble::from(failed)))?;
+            }
             let mut args = vec!["push", "-q", &remote.url];
             args.extend(new.iter().map(String::as_str));
             ask(folder, &remote, &args, FIRST_FETCH)
@@ -1525,15 +1613,19 @@ impl Store {
                 whole(folder, RECORDS_REF)?;
                 revision(folder)?;
                 outdated(folder)?;
+                Store::bring_files(repository, folder, &remote, RECORDS_REF, FIRST_FETCH)?;
                 if tips.pins.is_some() {
                     let pins: String = held_by(folder, PINS)?
                         .iter()
                         .map(|sha| format!("update {CODE}{sha} {sha}\n"))
                         .collect();
-                    history(folder, &["update-ref", "--stdin"])
+                    // git flushes each ref on its own, about a minute for three thousand, so these are not flushed here
+                    Git::new(folder, ["update-ref", "--stdin"])
                         .stdin(pins)
                         .run()?;
                 }
+                // all refs in one file, flushed once, before the folder gets its place: cut off earlier, the fill starts anew
+                history(folder, &["pack-refs", "--all"]).run()?;
                 Ok(())
             })();
             if let Err(why) = filled {
@@ -1607,7 +1699,14 @@ pub fn keep(store: &Arc<Store>, code: &Arc<Code>) {
     }
 }
 
-/// `canon-server publish`: put the records on a host whose branch somebody emptied.
+/// The files the tree `treeish` names.
+fn files_of(folder: &Path, treeish: &str) -> Result<Vec<lfs::Pointer>, StoreError> {
+    let files = lfs::of_tree(folder, treeish)?;
+    Ok(files.into_iter().map(|(_, file)| file).collect())
+}
+
+/// `canon-server publish`: put the records on a host whose branch somebody emptied, and make the attached files whole on both
+/// sides: the host gets those it lost, the server those it does not have.
 ///
 /// # Errors
 /// When the repository is not on a host, or the host did not take them.
@@ -1639,7 +1738,19 @@ pub fn publish(store: &Store, repository: &Repository) -> Result<Value, StoreErr
         forget(&folder, ASIDE)?;
         hosted(&folder)?;
     }
-    Ok(json!({"repository": repository.to_string(), "records": records_tip(&folder)?}))
+    let tip = records_tip(&folder)?;
+    let files = lfs::of_tree(&folder, &tip)?;
+    let (paths, files): (Vec<String>, Vec<lfs::Pointer>) = files.into_iter().unzip();
+    lfs::send(&folder, &remote, &files, FIRST_FETCH)
+        .map_err(|failed| unavailable(Trouble::from(failed)))?;
+    let missing =
+        Store::bring_files(repository, &folder, &remote, &tip, FIRST_FETCH).map_err(unavailable)?;
+    store.exclusive(repository, |folder| refill(folder, &paths))?;
+    Ok(json!({
+        "repository": repository.to_string(),
+        "records": tip,
+        "missingFiles": missing,
+    }))
 }
 
 fn not_on_a_host() -> StoreError {

@@ -16,6 +16,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::Path;
 use std::process::Output;
 
@@ -80,20 +82,11 @@ fn tasks_md(repo: &Path, change_id: &str) -> String {
 /// canon's layout beyond the one path the CLI documents.
 fn staging_is_empty(repo: &Path) -> bool {
     let staged = repo.join(".canon/ledger/_staging/kind=evidence");
-    std::fs::read_dir(&staged).map_or(true, |mut entries| entries.next().is_none())
+    records::files_below(&staged).is_empty()
 }
 
 fn committed_evidence_files(repo: &Path) -> Vec<std::path::PathBuf> {
-    let committed = repo.join(".canon/ledger/kind=evidence");
-    let Ok(entries) = std::fs::read_dir(&committed) else {
-        return Vec::new();
-    };
-    let mut paths: Vec<std::path::PathBuf> =
-        entries.filter_map(Result::ok).map(|e| e.path()).collect();
-    // Total, data-derived order so an assertion never depends on
-    // filesystem walk order.
-    paths.sort();
-    paths
+    records::files_below(&repo.join(".canon/ledger/kind=evidence"))
 }
 #[test]
 fn approval_requires_external_signature_and_ignores_environment_identity() {

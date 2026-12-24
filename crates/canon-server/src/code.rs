@@ -221,8 +221,13 @@ pub(crate) fn ask(
     args: &[&str],
     limit: Duration,
 ) -> Result<String, Failed> {
+    signed(Git::new(folder, args), remote, limit)
+}
+
+/// Run `git` against `remote` with its credential.
+pub(crate) fn signed(git: Git, remote: &Remote, limit: Duration) -> Result<String, Failed> {
     let unreachable = |why: String| Failed::Unreachable(why);
-    let mut git = Git::new(folder, args)
+    let mut git = git
         .limit(limit)
         // a host that stops sending is given up before the limit
         .config("http.lowSpeedLimit", "1")

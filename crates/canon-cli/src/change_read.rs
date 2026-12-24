@@ -10,10 +10,11 @@ use canon_gate::GateContext;
 use canon_model::layout::{split_stem, unescape};
 use canon_model::{
     paths, ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
-    FindingSeverity, Review,
+    FindingSeverity, RecordKind, Review,
 };
 use canon_store::code_commit;
 use canon_store::git::GitCall;
+use canon_store::git_tier::GitTier;
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::{Deserialize as _, Serialize};
@@ -99,9 +100,11 @@ pub enum Freshness {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordItem {
-    /// The record's full id: its file name without `.json`.
+    /// The record's full id: what it is about and the start of its digest.
     pub id: String,
+    /// The length of the text the ledger holds it as: its file, and for evidence its line.
     pub bytes: u64,
+    /// The sha256 of that text.
     pub sha256: String,
     /// The commit the record was made on.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -285,7 +288,7 @@ fn change_ids(repo: &Path) -> Result<Vec<ChangeId>, CliError> {
         .collect())
 }
 
-/// One ledger record file that reads.
+/// One ledger record that reads.
 struct Stored<T> {
     id: String,
     bytes: u64,
@@ -307,12 +310,34 @@ impl<T> Stored<T> {
     }
 }
 
-/// The record files of one kind: those that read, and the names of those that do not.
+/// The records of one kind: those that read, and the names of the files (for evidence `<file>:<line>`) that do not.
 struct Kind<T> {
     records: Vec<Stored<T>>,
     damaged: Vec<String>,
     /// The directory is there and cannot be listed.
     closed: Option<String>,
+}
+
+/// The `.json` files in `dir` and in the folders directly below it; none when it is missing.
+fn record_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    let entries = match canon_store::eio::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            record_files(&path, out)?;
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "json")
+        {
+            out.push(path);
+        }
+    }
+    Ok(())
 }
 
 impl<T> Kind<T> {
@@ -322,27 +347,17 @@ impl<T> Kind<T> {
             damaged: Vec::new(),
             closed: None,
         };
+        if kind == RecordKind::Evidence.as_str() {
+            found.load_evidence(ledger, parse);
+            return found;
+        }
         let dir = ledger.join(format!("kind={kind}"));
-        let entries = match canon_store::eio::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return found,
-            Err(e) => {
-                found.closed = Some(format!("kind={kind}: {e}"));
-                return found;
-            }
-        };
         let mut files = Vec::new();
-        for entry in entries {
-            match entry {
-                Ok(entry) => files.push(entry.path()),
-                Err(e) => found.closed = Some(format!("kind={kind}: {e}")),
-            }
+        if let Err(e) = record_files(&dir, &mut files) {
+            found.closed = Some(format!("kind={kind}: {e}"));
         }
         files.sort();
         for file in files {
-            if file.extension().is_none_or(|extension| extension != "json") {
-                continue;
-            }
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
             };
@@ -359,10 +374,41 @@ impl<T> Kind<T> {
             });
             match read {
                 Some(stored) => found.records.push(stored),
-                None => found.damaged.push(id.to_string()),
+                None => found.damaged.push(format!("{id}.json")),
             }
         }
         found
+    }
+
+    /// Evidence in force, each record under the name its content gives it: its file holds others too.
+    fn load_evidence(&mut self, ledger: &Path, parse: impl Fn(&Value) -> Option<T>) {
+        let kind = RecordKind::Evidence;
+        let (records, violations) = match GitTier::new(ledger).read_located(kind) {
+            Ok(read) => read,
+            Err(e) => {
+                self.closed = Some(format!("kind={}: {e}", kind.as_str()));
+                return;
+            }
+        };
+        self.damaged
+            .extend(violations.into_iter().map(|violation| violation.subject));
+        for (path, raw) in records {
+            let name = canon_store::partition::resolve_name(kind, &raw.0).ok();
+            match name.zip(parse(&raw.0)) {
+                Some((name, record)) => {
+                    let line = raw.0.to_string();
+                    self.records.push(Stored {
+                        id: name.stem(),
+                        bytes: line.len() as u64,
+                        sha256: sha256_hex(line.as_bytes()),
+                        record,
+                        body: raw.0.clone(),
+                    });
+                }
+                None => self.damaged.push(path.display().to_string()),
+            }
+        }
+        self.records.sort_by(|a, b| a.id.cmp(&b.id));
     }
 
     /// The files of this kind that do not read and may belong to the change `owns` answers for.
@@ -373,8 +419,8 @@ impl<T> Kind<T> {
             .chain(
                 self.damaged
                     .iter()
-                    .filter(|stem| owns.may_own(stem))
-                    .map(|stem| format!("{stem}.json")),
+                    .filter(|name| owns.may_own(name))
+                    .cloned(),
             )
             .collect()
     }
@@ -392,9 +438,13 @@ impl Owner<'_> {
             .is_some_and(|(change, _)| change == self.change.as_str())
     }
 
-    /// Whether the record file named `stem` can be this change's: a name that says another owner is left out, and one that
+    /// Whether the record file `name` can be this change's: a name that says another owner is left out, and one that
     /// says nothing is counted, so a damaged record is never read as absent.
-    fn may_own(&self, stem: &str) -> bool {
+    fn may_own(&self, name: &str) -> bool {
+        let Some(stem) = name.strip_suffix(".json") else {
+            // a line of an evidence file
+            return true;
+        };
         let key = split_stem(stem).map_or(stem, |(key, _)| key);
         let parts: Vec<String> = key
             .split('_')
@@ -465,10 +515,17 @@ impl Freshly {
         {
             return by_code;
         }
+        // While the ledger holds every record: git is asked about all their base commits at once, the first time only.
+        ledger.ask_about_all_bases();
         let all = std::mem::replace(&mut ledger.evidence, vec![record.clone()]);
         ledger.code_tree.clone_from(&self.now);
         ledger.invalidate_derived();
-        let judged = if !ledger.staleness_violations().is_empty() {
+        // what git gave no answer about is not known to be stale
+        let stale = ledger
+            .staleness_violations()
+            .iter()
+            .any(|violation| !canon_gate::staleness::is_unanswered(violation));
+        let judged = if stale {
             Freshness::Stale
         } else if !ledger.staleness_unresolvable().is_empty() {
             Freshness::Unknown
@@ -646,10 +703,12 @@ impl<'a> Reader<'a> {
                     .damaged
                     .iter()
                     // A change-state file is named `<change>_<digest>`.
-                    .filter(|stem| {
-                        split_stem(stem).is_none_or(|(key, _)| key == owner.change.as_str())
+                    .filter(|name| {
+                        name.strip_suffix(".json")
+                            .and_then(split_stem)
+                            .is_none_or(|(key, _)| key == owner.change.as_str())
                     })
-                    .map(|stem| format!("{stem}.json")),
+                    .cloned(),
             )
             .collect();
         let given = approval.is_some_and(|a| !matches!(a, crate::brief::Approval::Missing));

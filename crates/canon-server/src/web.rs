@@ -10,7 +10,10 @@
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}` | `changes get`; of an approved brief, `policy` as `policy get` states it |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}/files/{id}` | the bytes `files get` answers |
+//! | `GET /web/api/repos/{owner}/{name}/attachments/{sha256}/{name}` | the file a record names by this hash |
 //! | `POST /web/api/repos/{owner}/{name}/changes/{change}/approve` | `briefs approve`, from `{"digest": "sha256:…"}`; the brief alone, never the policy |
+//!
+//! Both kinds of files answer a `Range`, without which no phone plays a video.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -23,7 +26,8 @@ use crate::config::Config;
 use crate::errors::error;
 use crate::identity::{header, Identities};
 use crate::run::{
-    Acting, Caller, Identify, Invocation, Kind, Operations, Output, Repository, Web, WebResponse,
+    log_problem, Acting, Body, Caller, Identify, Invocation, Kind, Operations, Output, Repository,
+    Web, WebResponse,
 };
 
 /// The words a click records beside the approver's name: `briefs approve` takes no approval without words.
@@ -141,6 +145,10 @@ fn decoded(segment: &str) -> Option<String> {
 }
 
 fn response(status: u16, content_type: &str, body: Vec<u8>) -> WebResponse {
+    response_of(status, content_type, Body::Bytes(body))
+}
+
+fn response_of(status: u16, content_type: &str, body: Body) -> WebResponse {
     WebResponse {
         status,
         headers: vec![
@@ -216,9 +224,92 @@ fn content_type(name: &str) -> &'static str {
     }
 }
 
-/// A file of a change, sent so that no browser runs it: what agents upload is not the server's page. Pictures and plain
-/// text show in the page; everything else is saved.
-fn attached(name: &str, bytes: Vec<u8>) -> WebResponse {
+/// What a `Range` asks of a file.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    Whole,
+    /// So many bytes from there on.
+    Part(u64, u64),
+    /// It begins after the end.
+    Past,
+}
+
+/// What the range `asked` means for a file of `size` bytes. One this server does not read, or of several parts, is answered
+/// with the whole file, as RFC 9110 (14.2) lets it.
+fn asked(range: Option<&str>, size: u64) -> Asked {
+    let number = |text: &str| -> Option<u64> {
+        (!text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse().unwrap_or(u64::MAX))
+    };
+    let Some((first, last)) = range
+        .and_then(|range| range.trim().strip_prefix("bytes="))
+        .and_then(|range| range.split_once('-'))
+    else {
+        return Asked::Whole;
+    };
+    let (from, to) = match (first.trim(), last.trim()) {
+        // the last so many bytes
+        ("", last) => match number(last) {
+            Some(0) => return Asked::Past,
+            Some(last) => (size.saturating_sub(last), u64::MAX),
+            None => return Asked::Whole,
+        },
+        (first, "") => match number(first) {
+            Some(first) => (first, u64::MAX),
+            None => return Asked::Whole,
+        },
+        (first, last) => match (number(first), number(last)) {
+            (Some(first), Some(last)) if first <= last => (first, last),
+            _ => return Asked::Whole,
+        },
+    };
+    if from >= size {
+        return Asked::Past;
+    }
+    Asked::Part(from, to.min(size - 1) - from + 1)
+}
+
+/// The answer `whole`, or the part of it that the request asks for.
+fn part_of(mut whole: WebResponse, headers: &[(String, String)]) -> WebResponse {
+    let size = whole.body.length();
+    whole.headers.push(("Accept-Ranges", "bytes".to_string()));
+    // `If-Range` asks for the part only of the file it has seen: the hash in the address names that, and nothing else does
+    let tag = whole
+        .headers
+        .iter()
+        .find(|(name, _)| *name == "ETag")
+        .map(|(_, tag)| tag.as_str());
+    let same = header(headers, "If-Range").is_none_or(|seen| Some(seen.trim()) == tag);
+    match asked(header(headers, "Range").filter(|_| same), size) {
+        Asked::Whole => whole,
+        Asked::Past => {
+            let mut answer = refusal(416, "INPUT_INVALID", "the range begins after the file ends");
+            answer
+                .headers
+                .push(("Content-Range", format!("bytes */{size}")));
+            answer
+        }
+        Asked::Part(from, length) => match whole.body.part(from, length) {
+            Ok(body) => {
+                let range = format!("bytes {from}-{}/{size}", from + length - 1);
+                whole.headers.push(("Content-Range", range));
+                WebResponse {
+                    status: 206,
+                    headers: whole.headers,
+                    body,
+                }
+            }
+            Err(problem) => {
+                log_problem("an attached file cannot be read", &problem);
+                refusal(500, "INTERNAL", "the file cannot be read")
+            }
+        },
+    }
+}
+
+/// A file a person did not write, sent so that no browser runs it: what agents upload is not the server's page. Pictures,
+/// videos and plain text show in the page; everything else is saved.
+fn attached(name: &str, body: Body) -> WebResponse {
     let extension = name
         .rsplit_once('.')
         .map_or_default(|(_, extension)| extension.to_ascii_lowercase());
@@ -227,6 +318,10 @@ fn attached(name: &str, bytes: Vec<u8>) -> WebResponse {
         "jpg" | "jpeg" => ("image/jpeg", true),
         "gif" => ("image/gif", true),
         "webp" => ("image/webp", true),
+        "avif" => ("image/avif", true),
+        "mp4" | "m4v" => ("video/mp4", true),
+        "webm" => ("video/webm", true),
+        "mov" => ("video/quicktime", true),
         "md" | "txt" | "log" | "json" | "yaml" | "yml" | "csv" | "xml" => {
             ("text/plain; charset=utf-8", true)
         }
@@ -243,7 +338,7 @@ fn attached(name: &str, bytes: Vec<u8>) -> WebResponse {
             }
         })
         .collect();
-    let mut answer = response(200, content_type, bytes);
+    let mut answer = response_of(200, content_type, body);
     set(
         &mut answer,
         "Content-Security-Policy",
@@ -368,6 +463,7 @@ impl Pages {
         caller: &Caller,
         change: &str,
         id: &str,
+        headers: &[(String, String)],
     ) -> Result<WebResponse, WebResponse> {
         let document = self.operation(
             repository,
@@ -380,7 +476,32 @@ impl Pages {
             .as_str()
             .and_then(|text| base64::engine::general_purpose::STANDARD.decode(text).ok())
             .ok_or_else(|| refusal(500, "INTERNAL", "the file cannot be read"))?;
-        Ok(attached(data["name"].as_str().unwrap_or(id), bytes))
+        let answer = attached(data["name"].as_str().unwrap_or(id), Body::Bytes(bytes));
+        Ok(part_of(answer, headers))
+    }
+
+    /// The file a record names by `sha256`. Its kind comes from `name`, and no name makes a browser run it.
+    fn file_of_record(
+        &self,
+        repository: &Repository,
+        sha256: &str,
+        name: &str,
+        headers: &[(String, String)],
+    ) -> Result<WebResponse, WebResponse> {
+        let (file, size) = self
+            .operations
+            .attached(repository, sha256)
+            .map_err(|failure| refused(&failure))?
+            .ok_or_else(|| refusal(404, "ARTIFACT_NOT_FOUND", "the file is not on this server"))?;
+        let mut answer = attached(name, Body::File(file, size));
+        // the address holds the hash of the bytes
+        set(
+            &mut answer,
+            "Cache-Control",
+            "private, max-age=86400, immutable".to_string(),
+        );
+        answer.headers.push(("ETag", format!("\"{sha256}\"")));
+        Ok(part_of(answer, headers))
     }
 
     /// The one approval a click makes: `operation` with the input `arguments` builds from the digest the page showed,
@@ -502,7 +623,10 @@ impl Pages {
                 Ok(json_response(200, &document))
             }
             ["changes", change, "files", id] if reads => {
-                self.file_of_change(&repository, caller, change, id)
+                self.file_of_change(&repository, caller, change, id, headers)
+            }
+            ["attachments", sha256, name] if reads => {
+                self.file_of_record(&repository, sha256, name, headers)
             }
             ["changes", change, "approve"] if method == "POST" => self.approve(
                 &repository,
@@ -522,7 +646,8 @@ impl Pages {
             ["briefs"]
             | ["changes", _]
             | ["changes", _, "files", _]
-            | ["changes", _, "approve"] => Err(wrong_method()),
+            | ["changes", _, "approve"]
+            | ["attachments", _, _] => Err(wrong_method()),
             _ => Err(not_found()),
         }
     }
@@ -620,6 +745,29 @@ mod tests {
                 "{target}: {page}"
             );
         }
+    }
+
+    #[test]
+    fn a_range_is_a_part_of_the_file_or_past_its_end_or_not_read() {
+        for (range, expected) in [
+            ("bytes=0-1", Asked::Part(0, 2)),
+            ("bytes=0-", Asked::Part(0, 10)),
+            ("bytes=4-99999999999999999999999", Asked::Part(4, 6)),
+            ("bytes=9-9", Asked::Part(9, 1)),
+            ("bytes=-3", Asked::Part(7, 3)),
+            ("bytes=-30", Asked::Part(0, 10)),
+            ("bytes=10-", Asked::Past),
+            ("bytes=-0", Asked::Past),
+            ("bytes=3-2", Asked::Whole),
+            ("bytes=0-1,4-5", Asked::Whole),
+            ("bytes=-", Asked::Whole),
+            ("bytes=+1-2", Asked::Whole),
+            ("items=0-1", Asked::Whole),
+        ] {
+            assert_eq!(asked(Some(range), 10), expected, "{range}");
+        }
+        assert_eq!(asked(None, 10), Asked::Whole);
+        assert_eq!(asked(Some("bytes=0-"), 0), Asked::Past);
     }
 
     #[test]

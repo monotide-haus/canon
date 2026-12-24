@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -1020,11 +1022,8 @@ fn review_round_cap_08_a_tampered_or_misnamed_committed_finding_refuses_the_ship
         );
         assert!(added.status.success(), "{}", stderr(&added));
         let ledger = dir.path().join(".canon/ledger/kind=finding");
-        let file = std::fs::read_dir(&ledger)
-            .unwrap()
-            .flatten()
-            .map(|entry| entry.path())
-            .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+        let file = records::record_files(&ledger)
+            .pop()
             .expect("the committed finding");
         if damage == "tampered" {
             let mut body: Value =
@@ -1033,7 +1032,11 @@ fn review_round_cap_08_a_tampered_or_misnamed_committed_finding_refuses_the_ship
             std::fs::write(&file, serde_json::to_string_pretty(&body).unwrap()).unwrap();
         } else {
             let name = file.file_name().unwrap().to_string_lossy().to_string();
-            std::fs::rename(&file, ledger.join(name.replacen("_1_1_", "_1_2_", 1))).unwrap();
+            std::fs::rename(
+                &file,
+                file.with_file_name(name.replacen("_1_1_", "_1_2_", 1)),
+            )
+            .unwrap();
         }
 
         let report = status_json(dir.path());

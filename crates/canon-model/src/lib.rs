@@ -16,7 +16,9 @@
 
 pub mod approval;
 pub mod envelope;
+pub mod envelope_check;
 pub mod evidence;
+pub mod evidence_file;
 pub mod family;
 pub mod files;
 pub mod fold;

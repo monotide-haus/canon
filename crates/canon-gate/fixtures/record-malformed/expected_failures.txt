@@ -1,3 +1,3 @@
 # canon gate selftest fixture — record-malformed (0.58a F1).
 # A committed newest-generation evidence record missing its required `digest`.
-record-malformed kind=evidence/missing_digest.json
+record-malformed kind=evidence/month=2026-07/20260710t120000000z_00000000.jsonl:1

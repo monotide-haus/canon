@@ -2737,7 +2737,7 @@
             "domain": {
               "pattern": "^[!-~]{1,255}$"
             },
-            "help": "Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy has no approval or one of another digest (an approval of the current digest is kept, and no event is written)",
+            "help": "Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy was never approved (otherwise the policy approval on file is left as it is, and no event is written)",
             "name": "idempotencyKey",
             "x-canon": {
               "option": "--idempotency-key"
@@ -2826,7 +2826,9 @@
           "POLICY_APPROVAL_DENIED",
           "POLICY_APPROVAL_FAILED",
           "POLICY_APPROVAL_UNAVAILABLE",
+          "POLICY_DENIED",
           "POLICY_INVALID",
+          "POLICY_UNAVAILABLE",
           "RECORD_CORRUPT",
           "RELAY_DIGEST_STALE",
           "REMOTE_COPY_CONFLICT",
@@ -3690,7 +3692,7 @@
                 "type": "array"
               },
               "idempotencyKey": {
-                "description": "Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy has no approval or one of another digest (an approval of the current digest is kept, and no event is written)",
+                "description": "Optional idempotency key for the `policy assignment` preservation event of the policy approval the call records with the brief's: only when the policy was never approved (otherwise the policy approval on file is left as it is, and no event is written)",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
               },
@@ -3750,7 +3752,7 @@
             "oneOf": [
               {
                 "const": "written",
-                "description": "The brief and the policy now carry the approval.",
+                "description": "The brief, and the policy where this call approves it, now carry the approval.",
                 "type": "string"
               },
               {
@@ -4292,6 +4294,9 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "POLICY_DENIED",
+          "POLICY_INVALID",
+          "POLICY_UNAVAILABLE",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -4641,6 +4646,9 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "POLICY_DENIED",
+          "POLICY_INVALID",
+          "POLICY_UNAVAILABLE",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -7778,6 +7786,7 @@
             "description": "One ledger record of a change: a review, a finding or evidence.",
             "properties": {
               "bytes": {
+                "description": "The length of the text the ledger holds it as: its file, and for evidence its line.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -7800,7 +7809,7 @@
                 ]
               },
               "id": {
-                "description": "The record's full id: its file name without `.json`.",
+                "description": "The record's full id: what it is about and the start of its digest.",
                 "type": "string"
               },
               "record": {
@@ -7808,6 +7817,7 @@
                 "description": "The record as the ledger holds it."
               },
               "sha256": {
+                "description": "The sha256 of that text.",
                 "type": "string"
               }
             },
@@ -9079,6 +9089,7 @@
             "description": "One ledger record of a change: a review, a finding or evidence.",
             "properties": {
               "bytes": {
+                "description": "The length of the text the ledger holds it as: its file, and for evidence its line.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -9101,7 +9112,7 @@
                 ]
               },
               "id": {
-                "description": "The record's full id: its file name without `.json`.",
+                "description": "The record's full id: what it is about and the start of its digest.",
                 "type": "string"
               },
               "record": {
@@ -9109,6 +9120,7 @@
                 "description": "The record as the ledger holds it."
               },
               "sha256": {
+                "description": "The sha256 of that text.",
                 "type": "string"
               }
             },
@@ -11550,7 +11562,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/ContextPackAddReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -12048,6 +12060,13 @@
               },
               "stateDigest": {
                 "type": "string"
+              },
+              "unread": {
+                "description": "What of the uncommitted changes git could not read, each as `<file or git command>: <git's message>`; left out when it read\neverything.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -12187,7 +12206,8 @@
         "operation": "context-packs.get",
         "outputs": [
           {
-            "schemaRef": "#/schemas/ContextPackShowReport"
+            "schemaRef": "#/schemas/ContextPackShowReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "Show a context pack after verifying its manifest and content objects",
@@ -12491,6 +12511,13 @@
               },
               "stateDigest": {
                 "type": "string"
+              },
+              "unread": {
+                "description": "What of the uncommitted changes git could not read, each as `<file or git command>: <git's message>`; left out when it read\neverything.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -13619,6 +13646,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "RECORD_CORRUPT",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -16252,7 +16280,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAddReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           },
           {
             "batch": true,
@@ -16489,6 +16517,16 @@
                   "$ref": "#/schemas/StaleReview"
                 },
                 "type": "array"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -16661,6 +16699,16 @@
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -17053,6 +17101,27 @@
               "reviewer",
               "scenarioId",
               "repin"
+            ],
+            "type": "object"
+          },
+          "UnnamedScenario": {
+            "description": "A scenario with evidence that no case of the reports of `evidence add-all` named.",
+            "properties": {
+              "commitsBehind": {
+                "description": "How many commits HEAD has that the commit of its latest evidence does not; absent when git cannot say.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId"
             ],
             "type": "object"
           }
@@ -17456,7 +17525,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAddReport",
-            "schemaVersion": "1.3",
+            "schemaVersion": "1.4",
             "when": "evidence is recorded without a promotion failure"
           },
           {
@@ -17628,6 +17697,16 @@
                   "$ref": "#/schemas/StaleReview"
                 },
                 "type": "array"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -17668,25 +17747,6 @@
             "required": [
               "index",
               "status"
-            ],
-            "type": "object"
-          },
-          "BatchLocation": {
-            "description": "Where one record of a batch landed: its staging location, and its\ncommitted path when it was promoted.",
-            "properties": {
-              "promoted": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "staged": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "staged",
-              "promoted"
             ],
             "type": "object"
           },
@@ -17819,6 +17879,16 @@
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -18117,28 +18187,6 @@
             "oneOf": [
               {
                 "properties": {
-                  "data": {
-                    "$ref": "#/schemas/BatchLocation"
-                  },
-                  "index": {
-                    "format": "uint",
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "status": {
-                    "const": "written",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "status",
-                  "index",
-                  "data"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
                   "error": {
                     "$ref": "https://atip.chorok.dev/2/error.schema.json"
                   },
@@ -18236,6 +18284,27 @@
               "reviewer",
               "scenarioId",
               "repin"
+            ],
+            "type": "object"
+          },
+          "UnnamedScenario": {
+            "description": "A scenario with evidence that no case of the reports of `evidence add-all` named.",
+            "properties": {
+              "commitsBehind": {
+                "description": "How many commits HEAD has that the commit of its latest evidence does not; absent when git cannot say.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId"
             ],
             "type": "object"
           }
@@ -19092,7 +19161,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAuditReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           },
           {
             "batch": true,
@@ -19344,6 +19413,16 @@
                   "$ref": "#/schemas/StaleReview"
                 },
                 "type": "array"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -19422,6 +19501,16 @@
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
+              },
+              "unnamed": {
+                "description": "`evidence add-all` only: the scenarios of the project with evidence that no case of a report named, furthest behind HEAD first; retired and superseded ones are left out.",
+                "items": {
+                  "$ref": "#/schemas/UnnamedScenario"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -19763,6 +19852,27 @@
               "reviewer",
               "scenarioId",
               "repin"
+            ],
+            "type": "object"
+          },
+          "UnnamedScenario": {
+            "description": "A scenario with evidence that no case of the reports of `evidence add-all` named.",
+            "properties": {
+              "commitsBehind": {
+                "description": "How many commits HEAD has that the commit of its latest evidence does not; absent when git cannot say.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId"
             ],
             "type": "object"
           }
@@ -24824,7 +24934,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `record-unreadable`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.",
                 "type": "string"
               },
               "message": {
@@ -25742,6 +25852,7 @@
           "IDEMPOTENCY_KEY_CONFLICT",
           "LAYOUT_MIGRATION_REQUIRED",
           "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_STALE",
           "PROMOTION_FAILED",
@@ -32440,6 +32551,8 @@
                 "validation",
                 "verdict",
                 "verification",
+                "verifies",
+                "waived_once",
                 "waived_trigger",
                 "words",
                 "workflow",
@@ -33154,6 +33267,12 @@
               "verification": {
                 "description": "a member of the records of: evidence"
               },
+              "verifies": {
+                "description": "a member of the records of: workflow_event"
+              },
+              "waived_once": {
+                "description": "a member of the records of: workflow_event"
+              },
               "waived_trigger": {
                 "description": "a member of the records of: workflow_event"
               },
@@ -33524,7 +33643,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The record's full id, its file name without `.json`; for a text, a file or a setting its path.",
+                "description": "The record's full id, its key and digest; for a text, a file or a setting its path.",
                 "type": "string"
               },
               "kept": {
@@ -34893,6 +35012,9 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "POLICY_DENIED",
+          "POLICY_INVALID",
+          "POLICY_UNAVAILABLE",
           "RECORD_CORRUPT",
           "RELAY_DIGEST_STALE",
           "REMOTE_COPY_CONFLICT",
@@ -34954,7 +35076,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/ReviewBriefReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           },
           {
             "batch": true,
@@ -35037,6 +35159,44 @@
           ]
         ],
         "schemas": {
+          "AskedLine": {
+            "description": "An asked line and what answers it, as `canon reviews brief` shows it to the reviewer.",
+            "properties": {
+              "answeredBy": {
+                "description": "`touches` when the frontmatter declares the kind, `waive` when an entry answers the line, else `none`.",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/schemas/Touch"
+              },
+              "line": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reason": {
+                "description": "The reason of the `waive` entry.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "section": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "section",
+              "line",
+              "text",
+              "answeredBy"
+            ],
+            "type": "object"
+          },
           "BatchItem": {
             "description": "One element of a batch, in input order.",
             "properties": {
@@ -35090,6 +35250,13 @@
           "BatchReviewBriefReportReviewBriefReport": {
             "description": "`canon reviews brief` data: [`ReviewReport`] of the one review, with the review's id, round, verdict and the digest it binds.",
             "properties": {
+              "asked": {
+                "description": "The lines of the brief a delegated approval asks about, each with what answers it (0.63.1).",
+                "items": {
+                  "$ref": "#/schemas/AskedLine"
+                },
+                "type": "array"
+              },
               "blobsStored": {
                 "description": "Attached files stored in the artifact store.",
                 "format": "uint",
@@ -35268,6 +35435,13 @@
           "ReviewBriefReport": {
             "description": "`canon reviews brief` data: [`ReviewReport`] of the one review, with the review's id, round, verdict and the digest it binds.",
             "properties": {
+              "asked": {
+                "description": "The lines of the brief a delegated approval asks about, each with what answers it (0.63.1).",
+                "items": {
+                  "$ref": "#/schemas/AskedLine"
+                },
+                "type": "array"
+              },
               "blobsStored": {
                 "description": "Attached files stored in the artifact store.",
                 "format": "uint",
@@ -35382,6 +35556,16 @@
               "location"
             ],
             "type": "object"
+          },
+          "Touch": {
+            "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
+            "enum": [
+              "deletion",
+              "contact",
+              "hands",
+              "money"
+            ],
+            "type": "string"
           }
         }
       }
@@ -43102,6 +43286,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -43163,6 +43354,11 @@
               {
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
+                "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
                 "type": "string"
               }
             ]
@@ -45224,6 +45420,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -45285,6 +45488,11 @@
               {
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
+                "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
                 "type": "string"
               }
             ]
@@ -46240,6 +46448,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -46301,6 +46516,11 @@
               {
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
+                "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
                 "type": "string"
               }
             ]
@@ -47054,6 +47274,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -47115,6 +47342,11 @@
               {
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
+                "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
                 "type": "string"
               }
             ]
@@ -48735,6 +48967,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -48796,6 +49035,11 @@
               {
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
+                "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
                 "type": "string"
               }
             ]
@@ -51494,6 +51738,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -51555,6 +51806,11 @@
               {
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
+                "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
                 "type": "string"
               }
             ]
@@ -51623,7 +51879,7 @@
             "type": "object"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -51809,6 +52065,24 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
+              "waived_once": {
+                "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -52109,6 +52383,38 @@
             ],
             "type": "object"
           },
+          "NotNeededWhen": {
+            "additionalProperties": false,
+            "description": "When a step is not needed. With `step` alone, once that step is done, unless a step that names it was recorded done\nfirst. With `key` and `equals` too, once that step is done and every artifact of its `done` and verifications holds\n`equals` under `key`.",
+            "properties": {
+              "equals": {
+                "description": "The value, as a string, that every receipt holds under `key`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "key": {
+                "description": "A dot-separated or JSON Pointer key the named step's `requiredKeys` holds. Given with `equals`.",
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "step": {
+                "description": "Another step of the workflow, one without a `notNeededWhen` of its own.",
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "step"
+            ],
+            "type": "object"
+          },
           "RoleName": {
             "description": "One workflow role name in a list.",
             "minLength": 1,
@@ -52219,6 +52525,17 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "notNeededWhen": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/NotNeededWhen"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the step is not needed, when its definition says."
               },
               "outputs": {
                 "items": {
@@ -52347,6 +52664,17 @@
                   "array",
                   "null"
                 ]
+              },
+              "notNeededWhen": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/NotNeededWhen"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the step is not needed: once another step was done in its place, or by what an earlier step's receipts say."
               },
               "outputs": {
                 "description": "What the step produces; `handsTo` names one of them.",
@@ -53169,6 +53497,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -53231,6 +53566,11 @@
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
                 "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
+                "type": "string"
               }
             ]
           },
@@ -53243,7 +53583,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -53429,6 +53769,24 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
+              "waived_once": {
+                "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -54092,6 +54450,9 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "POLICY_DENIED",
+          "POLICY_INVALID",
+          "POLICY_UNAVAILABLE",
           "RECORD_CORRUPT",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
@@ -54592,7 +54953,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -54778,6 +55139,24 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
+              "waived_once": {
+                "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -55540,6 +55919,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -55602,6 +55988,11 @@
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
                 "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
+                "type": "string"
               }
             ]
           },
@@ -55614,7 +56005,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -55800,6 +56191,24 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
+              "waived_once": {
+                "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -56029,7 +56438,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowStatusReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           }
         ],
         "summary": "Show where a change stands in its workflows: its scale judgement, each step (done, skipped, not selected, pending, reopened) with the event that settled it, and its tagged records",
@@ -56443,6 +56852,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -56505,6 +56921,11 @@
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
                 "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
+                "type": "string"
               }
             ]
           },
@@ -56543,7 +56964,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -56730,6 +57151,24 @@
                 ],
                 "description": "`verify`: `pass` or `fail`."
               },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
+              "waived_once": {
+                "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
                 "type": [
@@ -56804,6 +57243,13 @@
             "properties": {
               "change": {
                 "type": "string"
+              },
+              "concurrent": {
+                "description": "What writers who did not see each other recorded, where it matters: records of one `seq` of which one replaces the\nother or may rest on it, and verifications of a `done` that does not count, each with the call that settles it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "events": {
                 "description": "The change's events, in `seq` order.",
@@ -57520,6 +57966,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -57582,6 +58035,11 @@
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
                 "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
+                "type": "string"
               }
             ]
           },
@@ -57594,7 +58052,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -57780,6 +58238,24 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
+              "waived_once": {
+                "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -57978,6 +58454,14 @@
             "required": true,
             "x-canon": {
               "option": "--rationale"
+            }
+          },
+          {
+            "help": "Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it",
+            "name": "onePr",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--one-pr"
             }
           },
           {
@@ -58331,6 +58815,10 @@
                 "description": "Validate fully and report what would be written, without writing anything",
                 "type": "boolean"
               },
+              "onePr": {
+                "description": "Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it",
+                "type": "boolean"
+              },
               "rationale": {
                 "description": "Why the trigger is waived for this change (one non-empty line)",
                 "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
@@ -58558,6 +59046,13 @@
                   "null"
                 ]
               },
+              "decidedBy": {
+                "description": "Of a step not needed: the `done` that decided it. That is the one of the step its condition names, or, for the\nstep so named, the first one of a step it was to replace.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "description": "The event that settled the step (`done` or `skip`), or, for a reopened step, the one that was undone.",
                 "type": [
@@ -58620,6 +59115,11 @@
                 "const": "reopened",
                 "description": "Settled once, then reopened: pending for `requires`.",
                 "type": "string"
+              },
+              {
+                "const": "not-needed",
+                "description": "Its `notNeededWhen` condition holds, or a step that names it in one was recorded done: satisfies `requires`,\nnever counted as done.",
+                "type": "string"
               }
             ]
           },
@@ -58632,7 +59132,7 @@
             "type": "string"
           },
           "WorkflowEvent": {
-            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events in `seq` order; no other state\nis kept. `seq` is assigned at write, one past the change's highest, so the natural key is `{change_id}_{seq}`: two\ncheckouts that each wrote the same `seq` hold two different events under one key, which `canon gate check`\nreports.\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
+            "description": "One step of a change's progress through a workflow (0.58 `canon-0-58-workflow-step`): `canon workflows\ndone|skip|judge|verify` appends it. A change's progress is computed from its events; no other state is kept. `seq` is\nassigned at write, one past the highest the writer saw, so the natural key is `{change_id}_{seq}` and two clones that\ndid not see each other may hold two events of one `seq`, under two file names; every clone reads them in one order\n(0.63.1).\n\n`workflow` (`<id>@<version>`) and `step` name a step of a locked definition; a `judge` event names neither and\ncarries `level`, `answers` and the `scale` version instead. A `retire` event (`canon workflows retire`, 0.62) names\nthe retired version in `workflow` and the newer one in `successor`, with the `rationale` and who decided. The\nenvelope's actor carries the actor and the session that wrote the event; `at` is when.",
             "properties": {
               "activity": {
                 "anyOf": [
@@ -58818,6 +59318,24 @@
                   }
                 ],
                 "description": "`verify`: `pass` or `fail`."
+              },
+              "verifies": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkflowEventId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`verify`: the `done` its writer read (0.63.1). It counts for that `done` alone; a `verify` that names none, for the\n`done` current where it is read."
+              },
+              "waived_once": {
+                "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
@@ -60414,7 +60932,7 @@
               },
               {
                 "fix": "Fix and close each blocker finding (`canon findings close`), or have the reviewer close it as rejected with a reason, then run the call again.",
-                "meaning": "a finding of a plan review of the brief as it is now (any reviewer's, not the latest alone) is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
+                "meaning": "a finding of any plan review of the change, of this text of the brief or an older one (any reviewer's), is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
                 "reason": "OPEN_BLOCKER"
               },
               {
@@ -60431,6 +60949,11 @@
                 "fix": "Have an independent reviewer, another actor in another session, record the plan review.",
                 "meaning": "the reviewer of the latest plan review is the actor approving (`--actor`)",
                 "reason": "SAME_ACTOR"
+              },
+              {
+                "fix": "Approve from another session, or have an independent reviewer in another session record a new plan review, which records its session.",
+                "meaning": "the latest plan review of the brief was recorded in the approving session (`--session`), whatever the actor names, or names no session, so the two cannot be compared",
+                "reason": "SAME_SESSION"
               },
               {
                 "fix": "A human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry and approves the policy again (`canon policy approve`).",
@@ -60461,6 +60984,11 @@
                 "fix": "An independent reviewer, whose actor and session wrote no version of the brief, records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve`).",
                 "meaning": "the latest plan review the approval rests on is by an author of the brief: its reviewer actor or its session matches an author record of the change (`authors.jsonl`); the message names the review and the record. `canon briefs get` and `canon status` show it too, since it does not depend on the caller",
                 "reason": "SELF_REVIEW"
+              },
+              {
+                "fix": "Answer each line in the brief's frontmatter (a `waive` entry with `rule`, `section`, `match` and `reason`, or the kind in `touches`, which leaves the brief to a person), then another session records a new plan review and the call runs again; or a person approves with `--approver`.",
+                "meaning": "the entry's `untouched` holds `deletion` or `contact`, and a line of the brief that holds a word of that kind, or a `touches` that names paths and no kind, has no `waive` answer the latest clean plan review read; the message quotes the lines",
+                "reason": "UNANSWERED_WORDS"
               },
               {
                 "fix": "The planner who wrote the brief runs `canon briefs attribute <change> --actor <planner id> --session <its session>`; the brief's text does not change, so a plan review bound to it stays valid. For a line that does not parse, fix or remove it in the file: `canon briefs attribute` cannot repair it.",
@@ -61632,8 +62160,8 @@
           },
           {
             "code": "REMOTE_FILE_TOO_LARGE",
-            "fix": "Name a smaller file, or keep the bytes elsewhere and record a reference to them.",
-            "meaning": "a file the command names is larger than a canon server takes; nothing was sent",
+            "fix": "Name a smaller file, have whoever runs the server raise the limit, or keep the bytes elsewhere and record a reference to them.",
+            "meaning": "a file the command names is larger than the canon server, or what stands in front of it, takes; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -62458,7 +62986,7 @@
           {
             "code": "UPSTREAM_UNAVAILABLE",
             "fix": "Wait a moment, then run the same command again.",
-            "meaning": "the canon server could not reach the product repository or its own store; nothing was written",
+            "meaning": "the canon server could not reach the product repository, its own store or the originals of old evidence; nothing was written",
             "refused": true,
             "retryable": true
           },
@@ -63112,9 +63640,19 @@
             "meaning": "`CANON_ROLE` holds a value that is not a role and was ignored, because the command (`schema`, `context`, `skills get`) does not depend on the role"
           },
           {
+            "code": "WORKFLOW_BOTH_PATHS",
+            "fix": "Nothing to do when both pieces of work are meant; else finish the steps of the whole path.",
+            "meaning": "`workflows done` left both paths of a `notNeededWhen` condition recorded: a step and a step it was to replace are both done, so every step that names it is asked. The message names the two steps"
+          },
+          {
             "code": "WORKFLOW_BRANCHES_REQUIRED",
             "fix": "In a new version file, make a branch skippable or join the branches, then run `canon workflows lock`.",
             "meaning": "a workflow version locked as it stands splits a step into separate branches that each hold a required step, so a change cannot take one of them alone: canon asks for every step. The message names the step, the branches and their required steps; the version is used as before"
+          },
+          {
+            "code": "WORKFLOW_CONDITION_UNCHECKED",
+            "fix": "Nothing to do when that is meant; else drop the condition from the step in a new version file, then run `canon workflows lock`.",
+            "meaning": "`workflows check` found a `notNeededWhen` that can leave out a step with a `verify` or a `role`: whoever records what decides the condition then removes an independent check. The definition is used as written"
           },
           {
             "code": "WORKFLOW_EVIDENCE_INVALID",
@@ -63155,6 +63693,11 @@
             "code": "WORKFLOW_WAIVER_KEEPS_STEPS",
             "fix": "Finish the steps of the workflow the change started.",
             "meaning": "a waiver was recorded on a change that already has recorded steps of a workflow the trigger requires: a waiver discards no record, so that workflow stays asked in full"
+          },
+          {
+            "code": "WORKFLOW_WAIVER_LASTING_APPLIES",
+            "fix": "Nothing to do when the lasting waiver is meant; else a later pull request is not held to the one-pull-request waiver.",
+            "meaning": "`workflows waive --one-pr` was recorded on a change that already has a waiver of the trigger without `--one-pr`: that one still covers the change in every pull request"
           }
         ]
       }
@@ -63163,7 +63706,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.63.0"
+    "version": "0.63.1"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",
@@ -63273,7 +63816,7 @@
       },
       {
         "kind": "review",
-        "partition": "kind=review/{project_id}_(scenario_{scenario_id}|change_{change_id})_{digest8}.json",
+        "partition": "kind=review/area={area|-}/{project_id}_(scenario_{scenario_id}|change_{change_id})_{digest8}.json",
         "schema": "crates/canon-model/schemas/review.schema.json",
         "schemaVersion": 3
       },
@@ -63297,7 +63840,7 @@
       },
       {
         "kind": "evidence",
-        "partition": "kind=evidence/{project_id|-}_(task_{task_id}|scenario_{scenario_id}|run_{run_id})_{digest8}.json",
+        "partition": "kind=evidence/month={yyyy-mm}/{time}_{digest8}.jsonl",
         "schema": "crates/canon-model/schemas/evidence.schema.json",
         "schemaVersion": 3
       },
@@ -63309,7 +63852,7 @@
       },
       {
         "kind": "finding",
-        "partition": "kind=finding/{change_id}_{round}_{seq}_{digest8}.json",
+        "partition": "kind=finding/change={change_id}/{change_id}_{round}_{seq}_{digest8}.json",
         "schema": "crates/canon-model/schemas/finding.schema.json",
         "schemaVersion": 3
       },

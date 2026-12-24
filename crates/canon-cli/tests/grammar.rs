@@ -7,6 +7,8 @@
 mod harness;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -651,17 +653,9 @@ fn record_role_defaults_to_the_declared_implementer_or_reviewer() {
         stdout(&implementer),
         stderr(&implementer)
     );
-    let records = std::fs::read_dir(repo.join(".canon/ledger/kind=evidence"))
-        .unwrap()
-        .count();
-    assert_eq!(records, 1, "the record was committed");
-    let record = std::fs::read_dir(repo.join(".canon/ledger/kind=evidence"))
-        .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .path();
-    let text = std::fs::read_to_string(record).unwrap();
+    let records = records::records_below(&repo.join(".canon/ledger/kind=evidence"));
+    assert_eq!(records.len(), 1, "the record was committed");
+    let text = records[0].to_string();
     assert!(
         text.contains("\"implementer\""),
         "the record carries the declared role: {text}"

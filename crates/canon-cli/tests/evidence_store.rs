@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -148,14 +150,7 @@ fn attest(repo: &Path, extra: &[&str]) -> Output {
 }
 
 fn committed_records(repo: &Path) -> Vec<serde_json::Value> {
-    let dir = repo.join(".canon/ledger/kind=evidence");
-    let mut paths: Vec<_> = std::fs::read_dir(dir)
-        .map_or_default(|d| d.filter_map(Result::ok).map(|e| e.path()).collect());
-    paths.sort();
-    paths
-        .iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(".canon/ledger/kind=evidence"))
 }
 
 /// Dogfood F9: a smoke script rewrote `reports/smoke.json` after it was
@@ -438,7 +433,7 @@ fn a_fabrication_marker_refusal_exits_2_and_writes_nothing() {
     );
     let staged = repo.join(".canon/ledger/_staging/kind=evidence");
     assert!(
-        std::fs::read_dir(&staged).map_or(true, |mut entries| entries.next().is_none()),
+        records::files_below(&staged).is_empty(),
         "a refused add stages nothing"
     );
 }

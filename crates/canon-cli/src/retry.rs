@@ -120,7 +120,7 @@ fn at_of(body: &Value) -> Option<chrono::DateTime<chrono::FixedOffset>> {
         .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
 }
 
-/// Every parsed `*.json` record under `<root>/kind=<kind>/`, with its path
+/// Every parsed record under `<root>/kind=<kind>/`, with the path of its file
 /// relative to `root`. Unreadable files and files that are no JSON are
 /// skipped: this only looks for a repeat, and the gate reports malformed
 /// records itself. A record a process has read before is not read again
@@ -148,6 +148,18 @@ fn records_under(root: &Path, kind: RecordKind) -> Vec<(String, Arc<RawRecord>)>
         }
     }
     let tier = GitTier::new(root);
+    if kind == RecordKind::Evidence {
+        // one file holds many records, and the store's own read tells which of them count
+        return tier.read_located(kind).map_or_else(
+            |_| Vec::new(),
+            |(found, _)| {
+                found
+                    .into_iter()
+                    .map(|(path, record)| (path.display().to_string(), record))
+                    .collect()
+            },
+        );
+    }
     let mut out = Vec::new();
     walk(
         &tier,

@@ -283,6 +283,10 @@ pub struct BriefRead {
     /// The frontmatter's `workflow`; `None` when the brief named none. A retirement is judged by the approved one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workflow: Option<String>,
+    /// The `waive` entries that answered the asked lines and a `touches` without a kind (0.63.1): present on an approving
+    /// plan review of a brief that had any. A delegated approval counts only an answer written here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answers: Option<Vec<Waiver>>,
 }
 
 /// The `imports` frontmatter key.

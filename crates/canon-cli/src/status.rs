@@ -1276,6 +1276,10 @@ fn resolve_with(
             joins: &joins,
             all: &scenarios,
             roots: &roots,
+            policy_never_approved: matches!(
+                crate::policy_approval::approval_state(repo),
+                crate::policy_approval::ApprovalState::Unapproved
+            ),
         };
         for (subject, summary) in by_priority {
             let start = next.len();
@@ -1400,7 +1404,8 @@ fn code_warnings(
     warnings.extend(crate::delegation::warnings(repo));
     // The cells of passing evidence whose base commit git could not read (0.39): the sentence `canon gate check` says as an advisory.
     let unresolvable =
-        canon_gate::staleness::unresolvable_cells(ctx, || code_tree.get(repo).map(str::to_string));
+        canon_gate::staleness::unresolvable_cells(ctx, || code_tree.get(repo).map(str::to_string))
+            .named(ctx);
     if !unresolvable.is_empty() {
         warnings.push(Warning::new(
             "STALENESS_UNRESOLVABLE",
@@ -2255,6 +2260,8 @@ struct StepInputs<'a> {
     joins: &'a Joins<'a>,
     all: &'a [&'a Scenario],
     roots: &'a [ProjectId],
+    /// One answer approves a brief and the policy only while the policy was never approved.
+    policy_never_approved: bool,
 }
 
 /// The per-subject `next:` rules (module doc), each producing at most one
@@ -2275,6 +2282,7 @@ fn subject_steps(
         joins,
         all,
         roots,
+        policy_never_approved,
     } = *inputs;
     let id = subject.subject_id.as_str();
     let status = subject.status;
@@ -2405,14 +2413,25 @@ fn subject_steps(
                 held.join(", ")
             )
         };
+        let (answers, records) = if policy_never_approved {
+            (
+                "one answer approves brief and policy",
+                "one call records the brief and the policy approval",
+            )
+        } else {
+            (
+                "one answer approves the brief",
+                "one call records the brief's approval",
+            )
+        };
         next.push(NextStep {
             actor: StepActor::Human,
             role: None,
             command: format!(
-                "show the brief in {places} to the human (`canon briefs get <change> --body`) and ask; build and attest nothing that answers to it until the human answers (one answer approves brief and policy)"
+                "show the brief in {places} to the human (`canon briefs get <change> --body`) and ask; build and attest nothing that answers to it until the human answers ({answers})"
             ),
             why: format!(
-                "{id}: {named} (an older change's approval does not cover a new scope), and the approval is never assumed: `canon evidence add` refuses the scenarios tagged {tagged} and {changes}'s tasks (and {id}'s untagged scenarios not evidenced before {id} adopted its first change, while no adopted change is approved) until it is recorded; {} (one call records the brief and the policy approval){held}",
+                "{id}: {named} (an older change's approval does not cover a new scope), and the approval is never assumed: `canon evidence add` refuses the scenarios tagged {tagged} and {changes}'s tasks (and {id}'s untagged scenarios not evidenced before {id} adopted its first change, while no adopted change is approved) until it is recorded; {} ({records}){held}",
                 crate::brief::record_all(&waiting)
             ),
         });
@@ -2641,6 +2660,18 @@ fn subject_steps(
     // A review round past the policy's cap with no escalation refuses the ship and no override waives it (0.61): name the
     // escalation instead of a move the guard refuses.
     if status == SubjectStatus::Verifying {
+        if let Some(first) = canon_gate::ledger::unread_evidence(ctx).next() {
+            next.push(NextStep {
+                actor: StepActor::Agent,
+                role: Some(Role::Orchestrator),
+                command: "canon gate check".to_string(),
+                why: format!(
+                    "{id}: evidence of the ledger does not read (first: {}): `canon subjects move {id} --to shipped` refuses while it does not, and no override waives that",
+                    first.subject
+                ),
+            });
+            return;
+        }
         let capped = crate::round_cap::ship_violations(
             &ctx.ctx.repo,
             ctx,

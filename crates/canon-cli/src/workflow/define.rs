@@ -25,8 +25,9 @@ use std::path::{Path, PathBuf};
 
 use canon_model::files::canon_yaml::{WorkflowTrigger, WorkflowsSection};
 use canon_model::files::workflow::{
-    EvidenceSpec, HandsTo, ScaleFile, StepEntry, StepSelection, StepSelector, VerifyMode,
-    VerifySpec, WorkflowFile, BUILT_IN_EVIDENCE_KINDS, ID_MAX_LENGTH, ID_PATTERN, REF_PATTERN,
+    EvidenceSpec, HandsTo, NotNeededWhen, ScaleFile, StepEntry, StepSelection, StepSelector,
+    VerifyMode, VerifySpec, WorkflowFile, BUILT_IN_EVIDENCE_KINDS, ID_MAX_LENGTH, ID_PATTERN,
+    REF_PATTERN,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -315,6 +316,9 @@ pub struct Step {
     pub done_when: Vec<String>,
     pub evidence: EvidenceSpec,
     pub skippable: bool,
+    /// When the step is not needed, when its definition says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_needed_when: Option<NotNeededWhen>,
     pub requires: Vec<String>,
     pub next: Vec<String>,
     /// The workflow roles that do the step; empty: any.
@@ -499,6 +503,9 @@ pub struct Definitions {
     /// What `canon workflows check` reports and nothing refuses: a version locked as it stands whose separate branches
     /// each hold a required step.
     pub warnings: Vec<Problem>,
+    /// What `canon workflows check` also reports and nothing refuses: a `notNeededWhen` that can leave out a step with
+    /// a `verify` or a `role`.
+    pub condition_warnings: Vec<Problem>,
     /// The versions with a problem of their own or of a version they extend.
     pub broken: BTreeSet<String>,
     pub lock: Lock,
@@ -1276,6 +1283,7 @@ impl Definitions {
             done_when: entry.done_when.clone().unwrap_or_default(),
             evidence: entry.evidence.clone()?,
             skippable: entry.skippable.unwrap_or(false),
+            not_needed_when: entry.not_needed_when.clone(),
             requires: entry
                 .requires
                 .clone()
@@ -1353,6 +1361,9 @@ impl Definitions {
                 }
                 if let Some(v) = entry.skippable {
                     step.skippable = v;
+                }
+                if let Some(v) = &entry.not_needed_when {
+                    step.not_needed_when = Some(v.clone());
                 }
                 if let Some(v) = &entry.requires {
                     step.requires.clone_from(v);
@@ -1483,6 +1494,7 @@ impl Definitions {
         if !edges_ok {
             return;
         }
+        self.check_conditions(effective);
         let first = effective.steps[0].id.as_str();
         let mut reached = effective.reachable_from(first);
         reached.insert(first.to_string());
@@ -1520,6 +1532,83 @@ impl Definitions {
             }
         }
         self.check_branches(file, effective);
+    }
+
+    /// Each `notNeededWhen`: it names another step that has none and never waits for the steps naming it; `key` and
+    /// `equals` come together, and then the named step comes first and requires the key in an artifact. A condition
+    /// that can leave out an independent check is warned about.
+    fn check_conditions(&mut self, effective: &Effective) {
+        for step in &effective.steps {
+            let Some(when) = &step.not_needed_when else {
+                continue;
+            };
+            let at = format!("{}/notNeededWhen", step.origin.pointer);
+            let mut problem = |part: &str, message: String| {
+                self.problems.push(Problem::new(
+                    &step.origin.file,
+                    format!("{at}{part}"),
+                    format!("step `{}`: {message}", step.id),
+                ));
+            };
+            if when.key.is_some() != when.equals.is_some() {
+                problem("", "`key` and `equals` are given together".to_string());
+            }
+            let Some(named) = effective.step(&when.step).filter(|s| s.id != step.id) else {
+                problem(
+                    "/step",
+                    format!("`notNeededWhen` names no other step `{}`", when.step),
+                );
+                continue;
+            };
+            if named.not_needed_when.is_some() {
+                problem(
+                    "/step",
+                    format!("`{}` has a `notNeededWhen` of its own", named.id),
+                );
+            }
+            if waits_for(effective, named).contains(step.id.as_str()) {
+                problem(
+                    "/step",
+                    format!("`{}` waits for this step along `requires`", named.id),
+                );
+            }
+            if let Some(key) = &when.key {
+                if !waits_for(effective, step).contains(named.id.as_str()) {
+                    problem(
+                        "/step",
+                        format!("`{}` does not come first along `requires`", named.id),
+                    );
+                }
+                let holds = |spec: &EvidenceSpec| {
+                    spec.kind == "artifact" && spec.required_keys.contains(key)
+                };
+                if !holds(&named.evidence)
+                    && !named
+                        .verify
+                        .as_ref()
+                        .and_then(|v| v.evidence.as_ref())
+                        .is_some_and(holds)
+                {
+                    problem(
+                        "/key",
+                        format!(
+                            "no artifact of `{}` has `{key}` in its `requiredKeys`",
+                            named.id
+                        ),
+                    );
+                }
+            }
+            if step.verify.is_some() || !step.role.is_empty() {
+                self.condition_warnings.push(Problem::new(
+                    &step.origin.file,
+                    at,
+                    format!(
+                        "step `{}` has a `verify` or a `role`, and `notNeededWhen` can leave it out: what decides it (`{}`) can then remove an independent check",
+                        step.id, named.id
+                    ),
+                ));
+            }
+        }
     }
 
     /// Separate branches that each hold a required step (0.61.2): canon asks for every step, so they cannot be taken as
@@ -1808,7 +1897,11 @@ fn separate_required_branches(effective: &Effective) -> Vec<(&Step, Vec<Branch<'
                 let required = effective
                     .steps
                     .iter()
-                    .filter(|step| !step.skippable && held.contains(step.id.as_str()))
+                    .filter(|step| {
+                        !step.skippable
+                            && step.not_needed_when.is_none()
+                            && held.contains(step.id.as_str())
+                    })
                     .map(|step| step.id.as_str())
                     .collect();
                 (start, held, required)
@@ -1829,6 +1922,20 @@ fn separate_required_branches(effective: &Effective) -> Vec<(&Step, Vec<Branch<'
         }
     }
     found
+}
+
+/// The steps `from` waits for along `requires`, directly or through others.
+fn waits_for<'a>(effective: &'a Effective, from: &'a Step) -> BTreeSet<&'a str> {
+    let mut seen = BTreeSet::new();
+    let mut todo: Vec<&str> = from.requires.iter().map(String::as_str).collect();
+    while let Some(id) = todo.pop() {
+        if seen.insert(id) {
+            if let Some(step) = effective.step(id) {
+                todo.extend(step.requires.iter().map(String::as_str));
+            }
+        }
+    }
+    seen
 }
 
 /// The steps reached from `start` (itself included) along `next` without entering a step of `wall`.

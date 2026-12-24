@@ -556,8 +556,8 @@ canon briefs approve <slug> <slug> --approver <the human> --note "<their words>"
 ```
 
 `canon briefs approve` takes one or more slugs and records the same name, the
-same answer and one timestamp on every brief and on the policy approval
-(0.31). Every slug is checked before anything is written (a brief that
+same answer and one timestamp on every brief (0.31), and on the policy approval
+when the policy was never approved. Every slug is checked before anything is written (a brief that
 exists and reads, no blocker, a one-line name and answer, a body that does not
 end inside an open code fence); one refused slug refuses the call, exit 2
 with the first refused slug's own code (`BRIEF_INVALID`, `BRIEF_NOT_FOUND`) and an
@@ -606,9 +606,11 @@ warn, and a command that writes and judges it is refused
 - **`approve`** records the human's answer: it writes
   `Approved: <who> <when> — "<words>" (code tree <id>) (brief sha256:<digest>)`
   into the brief (the code tree, 0.37, is the work tree's as it is now and is
-  left out outside git or with no commit) and, when the policy has no approval or one of another
-  digest, records the policy approval in the same call; an approval of the current policy is kept as it
-  is. It refuses (exit 2) while the check has blockers (the coverage ones apart), and when `.canon/policy.approval.json`
+  left out outside git or with no commit) and, when the policy was never approved,
+  records the policy approval in the same call; an approval of the current policy is kept as it
+  is, and a policy changed since its approval stays so until a human runs `canon policy approve`,
+  which the call says (`policyApproved` false, and the printed line or the warning
+  `POLICY_CHANGED_SINCE_APPROVAL`). It refuses (exit 2) while the check has blockers (the coverage ones apart), and when `.canon/policy.approval.json`
   does not read (`POLICY_APPROVAL_CORRUPT`, nothing written). The digest is of the brief's **contract**: its kind and
   the sections Intent, Desired outcome, User flow, Step detail, Acceptance, Questions and assumptions and Out of scope
   (a chore also Category, Invariants and Checks), every section the repository requires, and any text above the first
@@ -816,12 +818,14 @@ uses, so status and the gate cannot disagree about a gap:
   (`role: planner`) instead. A subject whose brief is enforced (its
   newest change's canon
   `brief.md` has no `Approved:` line) and clean gets
-  `human: show the brief in <brief> to the human and ask; build and attest nothing for <id> until the human answers (one answer approves brief and policy)`,
+  `human: show the brief in <brief> to the human and ask; build and attest nothing for <id> until the human answers (one answer approves brief and policy)`
+  (`(one answer approves the brief)` once the policy has an approval),
   where `<brief>` is the canon `brief.md`. Its reason reads ``<id>: <why
   unanswered> (an older change's approval does not cover a new scope),
   and the approval is never assumed: `canon evidence add` refuses <id>'s
   scenarios and tasks until it is recorded; once the human answers,
-  <record> (one call records the brief and the policy approval)``, where
+  <record> (one call records the brief and the policy approval)``
+  (`(one call records the brief's approval)` once the policy has an approval), where
   `<record>` is ``record their words with `canon briefs approve
   <c> --approver <the human> --note "<their words>"` ``, or, for an external
   change, ``create <brief> holding a `Source: <proposal>` line, then

@@ -298,6 +298,16 @@
       "description": "What an approval or a review records of the brief it read (0.62), beside the contract's digest: enough to name the\nsections that changed since without the text, and to hold a later brief to what was read.",
       "type": "object",
       "properties": {
+        "answers": {
+          "description": "The `waive` entries that answered the asked lines and a `touches` without a kind (0.63.1): present on an approving\nplan review of a brief that had any. A delegated approval counts only an answer written here.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Waiver"
+          }
+        },
         "contract": {
           "$ref": "#/$defs/BriefContract"
         },
@@ -720,6 +730,35 @@
           "type": "string",
           "pattern": "^[^/\\s\\\\].*[/*\\.][^/\\s\\\\]*$|^[^/\\s\\\\]+/[^/\\s\\\\]*$"
         }
+      ]
+    },
+    "Waiver": {
+      "description": "One `waive` entry: the rule and section of the finding it waives, why, and optionally text the finding must hold.",
+      "type": "object",
+      "properties": {
+        "match": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule": {
+          "type": "string"
+        },
+        "section": {
+          "description": "A section key, or `brief` for a finding of the whole brief.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "section",
+        "reason"
       ]
     }
   }

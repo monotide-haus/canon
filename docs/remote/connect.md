@@ -20,8 +20,10 @@ The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflo
 |---|---|
 | `files` | how many files were taken |
 | `notTaken` | files left out, such as local databases |
-| `otherBranches` | branches with files under `.canon/` that the imported commit and its history lack: how many, and the changes they belong to |
+| `otherBranches` | branches with records (under `.canon/`, or in a spec or workflow root outside it) that the imported commit and its history lack: how many, and the changes they belong to |
 | `missingCommits` | commits a record names and the code host does not have; evidence for them keeps its verdict, and `canon gate check` warns that it could not be checked |
+
+Attached files that lie in git LFS are fetched from the git host the records come from, and each must have the hash its pointer names. A file that is not there stops the import, which names it: push it with `git lfs push --all <remote>` from a checkout that has it, and import again.
 
 An import never adds to a repository the server has. If `otherBranches` names branches you need, collect their records and import anew, before anybody writes to the server.
 

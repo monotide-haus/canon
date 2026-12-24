@@ -456,6 +456,37 @@ const IMAGE = '<img src="x" onerror="window.briefRan = true">';
 const STALE =
   ".canon/changes/add-script/brief.md changed after this page loaded it, so the answer given here is not about the brief as it is now; nothing was recorded";
 
+test("format.approvals.09: an approval beside a changed policy says that the policy needs its own", async () => {
+  api = {
+    list: () =>
+      Response.json({
+        ok: true,
+        data: { briefs: [brief("add-cart")], relayed: [], delegated: [], unreadable: [] },
+      }),
+    approve: () =>
+      Response.json({
+        ok: true,
+        data: {
+          approvedBy: "Ana",
+          policyApproved: false,
+          approvals: [{ change: "add-cart", outcome: "written" }],
+        },
+        meta: { warnings: [{ code: "POLICY_CHANGED_SINCE_APPROVAL", message: "changed" }] },
+      }),
+  };
+  const { page, faults } = await open("ready");
+  await page.click(box("add-cart"));
+  await page.type("input[name='by']", "Ana");
+  await page.type("input[name='note']", "Go.");
+  await page.click(BUTTON);
+  await page.waitForFunction(() => document.querySelectorAll("article").length === 0);
+  expect(await textOf(page, "[data-slot='inline-alert'][role='status']")).toEqual([
+    "Approved add-cart by Ana. The policy needs its own approval: run canon policy approve.",
+  ]);
+  expect(faults).toEqual([]);
+  await page.close();
+}, 30_000);
+
 test("report.dashboard.21: markup in a brief is text, Approve waits, and a refusal names the brief and changes nothing", async () => {
   const hostile = brief("add-script", {
     text: `# ${SCRIPT}\n${IMAGE}\n`,

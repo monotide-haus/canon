@@ -16,6 +16,7 @@ use std::path::Path;
 
 use canon_gate::spec_coverage::{adopted_change_ids, latest_scenarios, latest_subjects};
 use canon_gate::GateContext;
+use canon_model::evidence_file::{identity, is_summary};
 use canon_model::{paths, ChangeId, Finding, FindingDisposition, FindingSeverity, RecordKind};
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
@@ -232,7 +233,7 @@ impl Mark {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MissingRecord {
-    /// The record's full id, its file name without `.json`; for a text, a file or a setting its path.
+    /// The record's full id, its key and digest; for a text, a file or a setting its path.
     pub id: String,
     /// The kind of the record (`review`, `finding`, …), else `brief`, `links`, `file`, `scenarios`, `settings` or `other`.
     pub kind: String,
@@ -463,7 +464,7 @@ fn touched_by(
     Ok(found)
 }
 
-/// The kind and the file name without `.json` of the ledger or archive record at `path`; `None` for any other file.
+/// The kind and the file name without its ending of the ledger or archive file at `path`; `None` for any other file.
 fn record_at(path: &str) -> Option<(&str, &str)> {
     let below = path
         .strip_prefix(".canon/ledger/")
@@ -471,11 +472,32 @@ fn record_at(path: &str) -> Option<(&str, &str)> {
     let kind = below
         .split('/')
         .find_map(|part| part.strip_prefix("kind="))?;
-    let stem = below.rsplit('/').next()?.strip_suffix(".json")?;
+    let name = below.rsplit('/').next()?;
+    let stem = name
+        .strip_suffix(".json")
+        .or_else(|| name.strip_suffix(".jsonl"))?;
     Some((kind, stem))
 }
 
-/// The names of the records `commit` holds, in the ledger or the archive.
+/// The records in `text`, the file at `path` named `stem`, each with its id. An evidence file has one on each line, whose id is
+/// the name the record has by itself. A record that does not read is null: it names no change, so it stops every one.
+fn records_of(path: &str, stem: &str, text: &str) -> Vec<(String, Value)> {
+    if !path.ends_with(".jsonl") {
+        let body = serde_json::from_str(text).unwrap_or(Value::Null);
+        return vec![(stem.to_string(), body)];
+    }
+    text.lines()
+        .enumerate()
+        .map(|(at, line)| {
+            let body = serde_json::from_str(line).unwrap_or(Value::Null);
+            let id = canon_store::partition::resolve_name(RecordKind::Evidence, &body)
+                .map_or_else(|_| format!("{stem}:{}", at + 1), |name| name.stem());
+            (id, body)
+        })
+        .collect()
+}
+
+/// The names of the record files `commit` holds, in the ledger or the archive.
 fn records_in(repo: &Path, commit: &str) -> Result<BTreeSet<String>, CliError> {
     let out = GitCall::new(repo)
         .args([
@@ -825,6 +847,7 @@ fn written_again(ctx: &GateContext, kind: &str, body: &Value) -> Result<bool, Cl
     let held = ctx.records().history(kind).map_err(unread)?;
     Ok(held.flat_map(|side| &side.records).any(|held| {
         held.0 == *body
+            || (kind == RecordKind::Evidence && identity(&held.0) == identity(body))
             || (wanted.is_some()
                 && written_at(&held.0) > at
                 && kin(kind.as_str(), &held.0, false) == wanted)
@@ -915,10 +938,24 @@ fn gather(
     let after = records_in(repo, &kept.commit)?;
     let mut seen = BTreeSet::new();
     for (write, one) in writes.iter().enumerate().skip(first) {
-        for file in touched.remove(&one.commit).unwrap_or_default() {
+        let files = touched.remove(&one.commit).unwrap_or_default();
+        // `canon migrate` takes a record out of one file and puts it into another
+        let mut placed = BTreeSet::new();
+        // the move of old evidence leaves a summary, which stands for its original and is no record of its own
+        let mut summed = BTreeSet::new();
+        for file in files.iter().filter(|file| file.path.ends_with(".jsonl")) {
+            if let (Some(blob), Some((_, stem))) = (&file.new, record_at(&file.path)) {
+                let records = records_of(&file.path, stem, &objects.text(Some(blob))?);
+                if is_summary(Path::new(&file.path)) {
+                    summed.extend(records.iter().map(|(_, body)| identity(body)));
+                } else {
+                    placed.extend(records.into_iter().map(|(id, _)| id));
+                }
+            }
+        }
+        for file in files {
             let path = file.path.as_str();
-            let id = record_at(path).map_or(path, |(_, stem)| stem).to_string();
-            let what = if let Some((kind, stem)) = record_at(path) {
+            if let Some((kind, stem)) = record_at(path) {
                 let removed = file.new.is_none();
                 let moved = if removed {
                     after.contains(stem) || !before.contains(stem)
@@ -926,24 +963,36 @@ fn gather(
                     file.old.is_none() && before.contains(stem)
                 };
                 // The scenario index is derived from the feature texts.
-                if kind == RecordKind::Scenario.as_str() || moved || !seen.insert(id.clone()) {
+                if kind == RecordKind::Scenario.as_str() || moved || is_summary(Path::new(path)) {
                     continue;
                 }
                 let blob = file.new.as_ref().or(file.old.as_ref());
-                // A record that does not read names no change, so it stops every one.
-                let body = serde_json::from_str(&objects.text(blob)?).unwrap_or(Value::Null);
-                if kind == RecordKind::Subject.as_str() {
-                    said.subjects
-                        .entry(text(&body, "subject_id").to_string())
-                        .or_default()
-                        .extend(adopted(&body));
+                for (id, body) in records_of(path, stem, &objects.text(blob)?) {
+                    let elsewhere = if removed {
+                        placed.contains(&id) || summed.contains(&identity(&body))
+                    } else {
+                        id != stem && before.contains(&id)
+                    };
+                    if elsewhere || !seen.insert(id.clone()) {
+                        continue;
+                    }
+                    if kind == RecordKind::Subject.as_str() {
+                        said.subjects
+                            .entry(text(&body, "subject_id").to_string())
+                            .or_default()
+                            .extend(adopted(&body));
+                    }
+                    let what = What::Record {
+                        kind: kind.to_string(),
+                        body,
+                        removed,
+                    };
+                    found.push(Found { write, id, what });
                 }
-                What::Record {
-                    kind: kind.to_string(),
-                    body,
-                    removed,
-                }
-            } else if NO_RECORD.iter().any(|dir| path.starts_with(dir)) {
+                continue;
+            }
+            let id = path.to_string();
+            let what = if NO_RECORD.iter().any(|dir| path.starts_with(dir)) {
                 continue;
             } else if let Some((change, kind)) = beside(path) {
                 What::Beside { kind, change }

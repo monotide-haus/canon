@@ -2166,6 +2166,12 @@ fn resolve_file_quote(
             ))
         })?
     } else if rev_arg == crate::git_rev::DEFAULT_REV {
+        // the commit has no such file: what is left on a server is a record
+        if crate::served::served() && crate::served::leads_out(repo, rel_path) {
+            return Err(unreadable(format!(
+                "--file-ref `{raw}` is not a place inside the repository"
+            )));
+        }
         let path = repo.join(rel_path);
         std::fs::read_to_string(&path).map_err(|e| {
             unreadable(format!(
@@ -2263,6 +2269,14 @@ fn resolve_record_pointer(
             "--pointer target `{record_path}` must be a relative path inside the committed ledger or archive"
         )));
     }
+    // one record of an evidence file is named by its line, as the messages about it do: `<file>:<line>`
+    let (file_path, line) = match record_path.rsplit_once(':') {
+        Some((file, number)) if file.ends_with(EVIDENCE_FILE) => {
+            (file, number.parse::<usize>().ok())
+        }
+        _ => (record_path, None),
+    };
+    let raw_rel = Path::new(file_path);
     let candidate_paths = [repo.join(raw_rel), ledger_root.join(raw_rel)];
     let resolved_path = candidate_paths
         .into_iter()
@@ -2289,16 +2303,11 @@ fn resolve_record_pointer(
         let Ok(rel) = canonical_target.strip_prefix(&canon_root) else {
             return false;
         };
-        let mut comps = rel.components();
-        let Some(std::path::Component::Normal(dir)) = comps.next() else {
-            return false;
-        };
-        let Some(std::path::Component::Normal(file)) = comps.next() else {
-            return false;
-        };
-        comps.next().is_none()
-            && dir.to_string_lossy().starts_with("kind=")
-            && Path::new(file).extension().and_then(|e| e.to_str()) == Some("json")
+        rel.components()
+            .next()
+            .is_some_and(|dir| dir.as_os_str().to_string_lossy().starts_with("kind="))
+            && rel.components().count() > 1
+            && (rel.extension().is_some_and(|e| e == "json") || is_evidence_file(rel))
     };
     let in_ledger = is_committed_kind_file(ledger_root);
     let in_archive = canon_store::archive::archive_root_of(ledger_root)
@@ -2314,7 +2323,23 @@ fn resolve_record_pointer(
             "--pointer target `{record_path}` cannot be read: {e}"
         ))
     })?;
-    let doc: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| {
+    let text = if is_evidence_file(&canonical_target) {
+        let mut lines = bytes
+            .split(|byte| *byte == b'\n')
+            .filter(|line| !line.is_empty());
+        let found = match line {
+            Some(number) => number.checked_sub(1).and_then(|before| lines.nth(before)),
+            None => lines.next().filter(|_| lines.next().is_none()),
+        };
+        found.ok_or_else(|| {
+            unresolved(format!(
+                "--pointer target `{record_path}` is a file of several evidence records; name one as `{file_path}:<line>`"
+            ))
+        })?
+    } else {
+        &*bytes
+    };
+    let doc: serde_json::Value = serde_json::from_slice(text).map_err(|e| {
         unresolved(format!(
             "--pointer target `{record_path}` is not valid JSON: {e}"
         ))
@@ -2361,58 +2386,86 @@ fn resolve_pointer_by_digest(
     if let Some(arch) = archive_root.as_deref() {
         roots.push((arch, true));
     }
+    let digest = canon_store::evidence_files::FieldText::new("digest");
+    let holds = |text: &[u8]| {
+        serde_json::from_slice::<serde_json::Value>(text)
+            .ok()
+            .filter(|doc| {
+                doc.get("digest").and_then(serde_json::Value::as_str) == Some(ptr.digest.as_str())
+            })
+    };
     for (root, archived) in roots {
-        let Ok(entries) = std::fs::read_dir(root) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let part = entry.path();
-            if !part.is_dir() {
-                continue;
-            }
-            let Some(name) = part.file_name().and_then(|n| n.to_str()) else {
+        let mut files = Vec::new();
+        committed_files(root, &mut files);
+        for path in files {
+            let Ok(bytes) = std::fs::read(&path) else {
                 continue;
             };
-            if !name.starts_with("kind=") {
-                continue;
-            }
-            let Ok(files) = std::fs::read_dir(&part) else {
-                continue;
+            let (doc, line) = if is_evidence_file(&path) {
+                let found = bytes
+                    .split(|byte| *byte == b'\n')
+                    .enumerate()
+                    .filter(|(_, line)| digest.values(line).any(|found| found == ptr.digest))
+                    .find_map(|(before, line)| Some((holds(line)?, before + 1)));
+                match found {
+                    Some((doc, number)) => (doc, Some(number)),
+                    None => continue,
+                }
+            } else {
+                match holds(&bytes) {
+                    Some(doc) => (doc, None),
+                    None => continue,
+                }
             };
-            for file in files.flatten() {
-                let path = file.path();
-                if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                    continue;
-                }
-                let Ok(bytes) = std::fs::read(&path) else {
-                    continue;
-                };
-                let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
-                    continue;
-                };
-                if doc.get("digest").and_then(serde_json::Value::as_str)
-                    != Some(ptr.digest.as_str())
-                {
-                    continue;
-                }
-                let value = match doc.pointer(&ptr.pointer)? {
-                    serde_json::Value::String(s) => s.clone(),
-                    other => other.to_string(),
-                };
-                let rel = path
-                    .strip_prefix(repo)
-                    .unwrap_or(&path)
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                return Some(ResolvedRecordPointer {
-                    path: rel,
-                    archived,
-                    value,
-                });
+            let value = match doc.pointer(&ptr.pointer)? {
+                serde_json::Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            let mut rel = path
+                .strip_prefix(repo)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if let Some(number) = line {
+                rel.push_str(&format!(":{number}"));
             }
+            return Some(ResolvedRecordPointer {
+                path: rel,
+                archived,
+                value,
+            });
         }
     }
     None
+}
+
+const EVIDENCE_FILE: &str = ".jsonl";
+
+fn is_evidence_file(path: &Path) -> bool {
+    path.to_string_lossy().ends_with(EVIDENCE_FILE)
+}
+
+/// The record files below the `kind=` directories of `root`.
+fn committed_files(root: &Path, out: &mut Vec<std::path::PathBuf>) {
+    let kinds = std::fs::read_dir(root).into_iter().flatten().flatten();
+    let mut folders: Vec<_> = kinds
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with("kind="))
+        .map(|entry| entry.path())
+        .collect();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => folders.push(path),
+                Ok(_)
+                    if path.extension().is_some_and(|e| e == "json") || is_evidence_file(&path) =>
+                {
+                    out.push(path);
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 #[cfg(test)]

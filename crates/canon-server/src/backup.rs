@@ -6,11 +6,15 @@
 //! | `progress.db` (and its `-wal`) | canon's progress database, when there is one |
 //! | `backup.json` | when it was made, the revision, the default branch, the address of the code |
 //!
+//! Files in git LFS are in no bundle. They lie once for all backups of the repository in `<out>/<owner>/<name>@files/`, each
+//! under its hash: a backup adds those that are new and removes none.
+//!
 //! It is written beside the last one and then takes its place. The last one is kept as `<name>@<commit>` when the
 //! repository's history does not contain it, for example after the repository was imported anew.
 
 use std::fs::{self, File};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use canon_model::paths;
@@ -20,11 +24,17 @@ use crate::code;
 use crate::git::Git;
 use crate::host::ASIDE;
 use crate::import::{copy_progress, unchanged};
+use crate::lfs;
 use crate::run::{Repository, StoreError, RECORDS_REF};
 use crate::store::{at, entries, init, records_tip, revision, settle, unavailable, Store};
+use crate::uploads::is_sha256;
 
 const BUNDLE: &str = "repository.bundle";
 const FACTS: &str = "backup.json";
+/// What the folder with the files in git LFS adds to the repository's name.
+const FILES: &str = "files";
+/// How the name of a file begins that is not whole yet.
+const PART: &str = ".part-";
 /// How long git may take to write or read one bundle.
 const BUNDLING: Duration = Duration::from_mins(30);
 const HOUR: Duration = Duration::from_hours(1);
@@ -56,6 +66,10 @@ pub fn backup(store: &Store, out: &Path) -> Result<Value, StoreError> {
 
 fn one(store: &Store, repository: &Repository, out: &Path) -> Result<Value, StoreError> {
     let folder = store.folder(repository)?;
+    // the hourly backup and an operator's own write to the same places: one after the other
+    let turn = folder.join(".git/canon-backup.lock");
+    let turn_file = at("open", &turn, File::create(&turn))?;
+    at("lock", &turn, turn_file.lock())?;
     let owner = out.join(repository.owner());
     let place = owner.join(repository.name());
     // `@` is in no repository's name
@@ -74,6 +88,9 @@ fn one(store: &Store, repository: &Repository, out: &Path) -> Result<Value, Stor
     Git::new(&folder, ["bundle", "create", "-q", &path, "--all"])
         .limit(BUNDLING)
         .run()?;
+    let kept = beside(FILES);
+    sweep_parts(&kept)?;
+    let files = copy_new(&folder.join(lfs::OBJECTS), &kept)?;
     let heads = Git::new(&folder, ["bundle", "list-heads", &path, RECORDS_REF]).text()?;
     let records = heads.split(' ').next().unwrap_or_default();
     let default = Git::new(
@@ -90,6 +107,7 @@ fn one(store: &Store, repository: &Repository, out: &Path) -> Result<Value, Stor
         "defaultBranch": default,
         "origin": Git::new(&folder, ["config", "remote.origin.url"]).answer()?,
         "progress": progress,
+        "newFiles": files,
     });
     let path = new.join(FACTS);
     at("write", &path, fs::write(&path, format!("{facts:#}\n")))?;
@@ -123,6 +141,76 @@ fn one(store: &Store, repository: &Repository, out: &Path) -> Result<Value, Stor
         at("remove", &old, fs::remove_dir_all(&old))?;
     }
     Ok(facts)
+}
+
+/// Copy the files below `from` that `to` does not have whole, whose names are the hashes of their bytes: how many.
+fn copy_new(from: &Path, to: &Path) -> Result<usize, StoreError> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let mut copied = 0;
+    // under its name only when it is whole, and under no name another process uses
+    let part = to.join(format!(
+        "{PART}{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut folders = vec![from.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        let listed = match fs::read_dir(&folder) {
+            Err(cause) if cause.kind() == std::io::ErrorKind::NotFound => continue,
+            listed => at("list", &folder, listed)?,
+        };
+        for entry in listed {
+            let path = at("list", &folder, entry)?.path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            // what a backup that was killed left in `from`
+            if !path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(is_sha256)
+            {
+                continue;
+            }
+            // `<2 of the hash>/<2 more>/<hash>`
+            let Ok(name) = path.strip_prefix(from) else {
+                continue;
+            };
+            let place = to.join(name);
+            let size = |path: &Path| path.metadata().map(|held| held.len());
+            if size(&place).is_ok_and(|held| size(&path).is_ok_and(|whole| whole == held)) {
+                continue;
+            }
+            if let Some(dir) = place.parent() {
+                at("make", dir, fs::create_dir_all(dir))?;
+            }
+            at("copy", &path, fs::copy(&path, &part))?;
+            at(
+                "save",
+                &part,
+                File::open(&part).and_then(|file| file.sync_all()),
+            )?;
+            at("copy", &place, fs::rename(&part, &place))?;
+            copied += 1;
+        }
+    }
+    Ok(copied)
+}
+
+/// Remove what a backup that was killed left in `kept`, for the one that has the turn.
+fn sweep_parts(kept: &Path) -> Result<(), StoreError> {
+    let listed = match fs::read_dir(kept) {
+        Err(cause) if cause.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        listed => at("list", kept, listed)?,
+    };
+    for entry in listed {
+        let entry = at("list", kept, entry)?;
+        if entry.file_name().to_string_lossy().starts_with(PART) {
+            at("remove", &entry.path(), fs::remove_file(entry.path()))?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether the history of the records has the commit `sha`.
@@ -169,9 +257,9 @@ pub fn hourly(store: &Store, out: &Path) {
 /// records live on a git host that has them;
 /// [`StoreError::Unavailable`] when it cannot be read or a file does not have its hash. The store then has nothing of it.
 pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Value, StoreError> {
-    let from = at("resolve", from, std::path::absolute(from))?
-        .join(repository.owner())
-        .join(repository.name());
+    let owner = at("resolve", from, std::path::absolute(from))?.join(repository.owner());
+    let from = owner.join(repository.name());
+    let kept = owner.join(format!("{}@{FILES}", repository.name()));
     let facts = from.join(FACTS);
     let missing = || StoreError::Invalid {
         what: from.display().to_string(),
@@ -203,7 +291,13 @@ pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Va
         if let Some(tip) = code::tip(folder)? {
             Git::new(folder, ["update-ref", "--no-deref", "HEAD", &tip]).run()?;
         }
+        copy_new(&kept, &folder.join(lfs::OBJECTS))?;
         settle(folder)?;
+        let missing: Vec<String> = lfs::of_tree(folder, RECORDS_REF)?
+            .into_iter()
+            .filter(|(_, file)| !file.is_held(folder))
+            .map(|(path, _)| path)
+            .collect();
         let files = entries(folder, RECORDS_REF, &[])?;
         unchanged(folder, folder, &files)?;
         let progress = copy_progress(&from, &folder.join(paths::CANON_DIR))?;
@@ -216,6 +310,7 @@ pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Va
             "records": records_tip(folder)?,
             "revision": revision(folder)?,
             "files": files.len(),
+            "missingFiles": missing,
             "progress": progress,
         }))
     })

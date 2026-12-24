@@ -49,7 +49,7 @@ use canon_model::{
 };
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
-use canon_store::partition::expected_relative_path;
+use canon_store::snapshot::Snapshot;
 use canon_store::tier::{StoreError, Tier, TierQuery};
 use chrono::{SecondsFormat, Utc};
 use schemars::JsonSchema;
@@ -297,7 +297,8 @@ pub fn run_in(
     if let Some(root) = ledger_root {
         ctx.ledger_root = root.to_path_buf();
     }
-    let mut ctx = GateContext::load(ctx, &SchemaRegistry::load(), Utc::now())?;
+    let records = Snapshot::of(crate::migrate_layout::tier(&ctx.ledger_root));
+    let mut ctx = GateContext::load_over(ctx, records, &SchemaRegistry::load(), Utc::now())?;
     if !apply {
         // A preview judges the reviews against the scenario index the migration rebuilds first, in memory, so it names the records the commit rewrites.
         crate::inventory::overlay_migration_index(&mut ctx);
@@ -311,7 +312,7 @@ pub fn run_in(
         .into_iter()
         .map(|s| ((&s.project_id, &s.scenario_id), s))
         .collect();
-    let tier = GitTier::new(&ctx.ctx.ledger_root);
+    let tier = crate::migrate_layout::tier(&ctx.ctx.ledger_root);
     let file_digests = evidence_file_digests(old);
     let mut report = Report::default();
 
@@ -398,6 +399,7 @@ pub fn run_in(
         pinned.pins = Some(pins);
         pinned.envelope.digest = None;
         report.rewrites.push(rewrite(
+            &tier,
             &prefix,
             &on_disk,
             review,
@@ -472,6 +474,7 @@ pub fn run_in(
         };
         pinned.envelope.digest = None;
         report.rewrites.push(rewrite(
+            &tier,
             &prefix,
             &on_disk,
             latest,
@@ -649,10 +652,7 @@ fn records_of<T: serde::de::DeserializeOwned>(
         .filter_map(|raw| {
             Some((
                 serde_json::from_value::<T>(raw.0.clone()).ok()?,
-                expected_relative_path(kind, &raw.0)
-                    .ok()?
-                    .display()
-                    .to_string(),
+                tier.path_of(kind, &raw.0).ok()?.display().to_string(),
             ))
         })
         .collect())
@@ -660,6 +660,7 @@ fn records_of<T: serde::de::DeserializeOwned>(
 
 /// The files `old` is read from and `new` is written to, as the effect names them.
 fn rewrite<T: canon_model::CanonRecord + PartialEq + serde::Serialize>(
+    tier: &GitTier,
     prefix: &Path,
     on_disk: &[(T, String)],
     old: &T,
@@ -681,10 +682,12 @@ fn rewrite<T: canon_model::CanonRecord + PartialEq + serde::Serialize>(
             }
         }
     }
-    let to = expected_relative_path(kind, &body).map_err(|source| MigratePinsError::Place {
-        kind: kind.as_str(),
-        source,
-    })?;
+    let to = tier
+        .path_of(kind, &body)
+        .map_err(|source| MigratePinsError::Place {
+            kind: kind.as_str(),
+            source,
+        })?;
     let from = on_disk
         .iter()
         .find(|(record, _)| record == old)

@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -110,17 +112,11 @@ fn evidence_files(repo: &Path) -> Vec<PathBuf> {
 
 /// The committed evidence records, by scenario id.
 fn committed_evidence(repo: &Path) -> Vec<Value> {
-    files_under(&repo.join(".canon/ledger/kind=evidence"), ".json")
-        .into_iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(".canon/ledger/kind=evidence"))
 }
 
 fn reviews(repo: &Path) -> Vec<Value> {
-    files_under(&repo.join(".canon/ledger/kind=review"), ".json")
-        .into_iter()
-        .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(".canon/ledger/kind=review"))
 }
 
 fn stored_blobs(repo: &Path) -> usize {
@@ -1542,4 +1538,163 @@ fn commit_all(repo: &std::path::Path) {
             .unwrap()
             .success());
     }
+}
+
+// ── canon-0-63-1-unnamed-scenarios (#222) ──
+
+/// A report whose cases carry the ids `shop.cart.0<n>` of `named`.
+fn report_of(repo: &Path, named: &[u8]) {
+    let cases: String = named
+        .iter()
+        .map(|n| format!(r#"<testcase classname="cart" name="shop.cart.0{n} holds"/>"#))
+        .collect();
+    write(
+        repo,
+        "reports/junit.xml",
+        &format!("<testsuite>{cases}</testsuite>"),
+    );
+}
+
+/// `add-all` over a report naming `named`: the answer's `unnamed`, as ids and distances.
+fn unnamed_after(repo: &Path, named: &[u8]) -> Vec<(String, Option<u64>)> {
+    report_of(repo, named);
+    let out = attest_all(repo, "junit:reports/junit.xml", &["--json"]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}{}",
+        stdout(&out),
+        stderr(&out)
+    );
+    let answer: Value = serde_json::from_str(&stdout(&out)).unwrap();
+    answer["data"]["unnamed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            (
+                one["scenarioId"].as_str().unwrap().to_string(),
+                one["commitsBehind"].as_u64(),
+            )
+        })
+        .collect()
+}
+
+fn listed(scenarios: &[(&str, u64)]) -> Vec<(String, Option<u64>)> {
+    scenarios
+        .iter()
+        .map(|(id, behind)| ((*id).to_string(), Some(*behind)))
+        .collect()
+}
+
+/// A shop repo with evidence for `shop.cart.01`..`03`, committed, so each is one commit behind what comes next.
+fn attested_shop() -> tempfile::TempDir {
+    let dir = shop_repo("");
+    let repo = dir.path();
+    assert_eq!(unnamed_after(repo, &[1, 2, 3]), []);
+    commit_all(repo);
+    dir
+}
+
+/// evidence.add.132 (F1): the scenarios with evidence that no case names are listed with their distance, in the JSON and the
+/// text answer; one with no evidence is not.
+#[test]
+fn evidence_add_132_a_run_lists_the_scenarios_it_did_not_reach() {
+    let dir = attested_shop();
+    let repo = dir.path();
+    assert_eq!(
+        unnamed_after(repo, &[1]),
+        listed(&[("shop.cart.02", 1), ("shop.cart.03", 1)])
+    );
+    let out = attest_all(repo, "junit:reports/junit.xml", &[]);
+    let text = format!("{}{}", stdout(&out), stderr(&out));
+    assert!(
+        text.contains("2 scenario(s)") && text.contains("shop.cart.02 — 1 commit(s)"),
+        "{text}"
+    );
+}
+
+/// evidence.add.133 (F1 failure path): when a case names every scenario with evidence the list is empty and the text answer
+/// has no line for it.
+#[test]
+fn evidence_add_133_a_run_that_reaches_every_scenario_lists_none() {
+    let dir = attested_shop();
+    let repo = dir.path();
+    assert_eq!(unnamed_after(repo, &[1, 2, 3]), []);
+    let out = attest_all(repo, "junit:reports/junit.xml", &[]);
+    let text = format!("{}{}", stdout(&out), stderr(&out));
+    assert!(!text.contains("furthest behind"), "{text}");
+}
+
+/// evidence.add.134 (F1): the furthest behind comes first.
+#[test]
+fn evidence_add_134_the_furthest_behind_comes_first() {
+    let dir = attested_shop();
+    let repo = dir.path();
+    assert_eq!(unnamed_after(repo, &[1, 3]), listed(&[("shop.cart.02", 1)]));
+    commit_all(repo);
+    assert_eq!(
+        unnamed_after(repo, &[1]),
+        listed(&[("shop.cart.02", 2), ("shop.cart.03", 1)])
+    );
+}
+
+/// evidence.add.135 (F2): once the test carries the id, the next run does not list the scenario.
+#[test]
+fn evidence_add_135_a_named_scenario_leaves_the_list() {
+    let dir = attested_shop();
+    let repo = dir.path();
+    assert_eq!(unnamed_after(repo, &[1, 2]), listed(&[("shop.cart.03", 1)]));
+    assert_eq!(unnamed_after(repo, &[1, 2, 3]), []);
+}
+
+/// evidence.add.136 (F2 failure path): one recorded with `evidence add` and still not named stays listed, at its new distance.
+#[test]
+fn evidence_add_136_a_scenario_recorded_by_hand_stays_listed() {
+    let dir = attested_shop();
+    let repo = dir.path();
+    ok(
+        repo,
+        &[
+            "evidence",
+            "add",
+            "--project",
+            "root",
+            "--scenario",
+            "shop.cart.02",
+            "--class",
+            "test-run",
+            "--ref",
+            "by hand",
+            "--verification",
+            "faithful",
+            "--role",
+            "implementer",
+            "--actor",
+            "impl-agent",
+        ],
+    );
+    assert_eq!(unnamed_after(repo, &[1, 3]), listed(&[("shop.cart.02", 0)]));
+}
+
+/// evidence.add.137 (F1 failure path): a retired scenario is not listed.
+#[test]
+fn evidence_add_137_a_retired_scenario_is_not_listed() {
+    let dir = attested_shop();
+    let repo = dir.path();
+    ok(
+        repo,
+        &[
+            "scenarios",
+            "retire",
+            "shop.cart.02",
+            "--reason",
+            "behavior removed",
+            "--ref",
+            "https://example.com/pr/1",
+            "--approver",
+            "Ana",
+        ],
+    );
+    assert_eq!(unnamed_after(repo, &[1]), listed(&[("shop.cart.03", 1)]));
 }

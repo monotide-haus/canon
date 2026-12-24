@@ -10,19 +10,23 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt;
-use std::io::{Read, Write as _};
+use std::fs::File;
+use std::io::{Read, Seek as _, SeekFrom, Write as _};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{mpsc, Arc, Mutex, PoisonError};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use canon_model::server::{Run, BYTES_ALONE};
+use canon_model::server::{Run, BYTES_ALONE, UPLOAD_MAX_MIB};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::archive::{has_moved, Fetched, NoOriginals, Originals};
 use crate::catalog::{self, Operation, Served, DROPPED_ARGUMENTS};
 use crate::errors::error;
+use crate::line::Line;
+use crate::store::{at, records_held};
 
 /// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
 pub const RECORDS_REF: &str = "refs/canon/records";
@@ -31,7 +35,7 @@ pub const RECORDS_REF: &str = "refs/canon/records";
 pub const RUN_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The records canon moved out of the ledger, a sibling of [`paths::LEDGER_DIR`].
-const ARCHIVE_DIR: &str = ".canon/archive";
+pub(crate) const ARCHIVE_DIR: &str = ".canon/archive";
 
 /// The arguments whose value names a file canon reads the bytes of: a client uploads it.
 const UPLOAD_ARGUMENTS: [&str; 6] = [
@@ -42,6 +46,9 @@ const UPLOAD_ARGUMENTS: [&str; 6] = [
     "report",
     "signatureFile",
 ];
+
+/// The argument that says how large a file canon binds may be, in MiB.
+pub(crate) const FILE_LIMIT: &str = "maxArtifactMib";
 
 const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];
 
@@ -311,12 +318,49 @@ pub trait Identify: Send + Sync {
     fn identify(&self, path: &str, headers: &[(String, String)]) -> Result<Caller, atip::Error>;
 }
 
+/// The bytes of an answer.
+#[derive(Debug)]
+pub enum Body {
+    Bytes(Vec<u8>),
+    /// So many bytes of a file from where it stands, read while they are sent.
+    File(File, u64),
+}
+
+impl Body {
+    /// How many bytes it has.
+    pub fn length(&self) -> u64 {
+        match self {
+            Body::Bytes(bytes) => u64::try_from(bytes.len()).unwrap_or(u64::MAX),
+            Body::File(_, length) => *length,
+        }
+    }
+
+    /// `length` of its bytes from `from` on, both inside of it.
+    ///
+    /// # Errors
+    /// When the file cannot be read from there.
+    pub fn part(self, from: u64, length: u64) -> std::io::Result<Body> {
+        match self {
+            Body::Bytes(mut bytes) => {
+                let at = |n: u64| usize::try_from(n).unwrap_or(usize::MAX).min(bytes.len());
+                let (from, to) = (at(from), at(from.saturating_add(length)));
+                bytes.truncate(to);
+                Ok(Body::Bytes(bytes.split_off(from)))
+            }
+            Body::File(mut file, _) => {
+                file.seek(SeekFrom::Current(i64::try_from(from).unwrap_or(i64::MAX)))?;
+                Ok(Body::File(file, length))
+            }
+        }
+    }
+}
+
 /// An answer of the web pages.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct WebResponse {
     pub status: u16,
     pub headers: Vec<(&'static str, String)>,
-    pub body: Vec<u8>,
+    pub body: Body,
 }
 
 /// Everything under `/web/`.
@@ -772,6 +816,15 @@ fn check_unread(
             ));
         }
     }
+    // a test file is one of the code: nothing of the server's folder is taken for it, by whatever path
+    if let Some(path) = input.get("testFile").and_then(Value::as_str) {
+        if leaves_the_folder(path) || folder.join(path).symlink_metadata().is_ok() {
+            return Err(invalid(
+                "testFile",
+                "name a test file of the code, by its path from the repository's root",
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -869,7 +922,7 @@ type Ended = (Vec<u8>, Vec<u8>, ExitStatus);
 
 /// What `child` printed and its status; `None` when it did not end before `deadline`. A child that did not end, or
 /// whose output cannot be read, is killed.
-fn finish(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended>> {
+pub(crate) fn finish(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended>> {
     let finished = collect(child, deadline);
     if !matches!(finished, Ok(Some(_))) {
         // it may have ended meanwhile: then there is nothing to stop
@@ -910,7 +963,7 @@ fn collect(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended
 }
 
 /// What a run of canon takes from the server's own environment.
-fn own_environment() -> Vec<(&'static str, OsString)> {
+pub(crate) fn own_environment() -> Vec<(&'static str, OsString)> {
     ["PATH", "HOME", "TMPDIR"]
         .into_iter()
         .filter_map(|name| std::env::var_os(name).map(|value| (name, value)))
@@ -918,7 +971,7 @@ fn own_environment() -> Vec<(&'static str, OsString)> {
 }
 
 /// The canon binary at `canon` with `environment` and nothing else of the server's own. Its output is piped.
-fn canon_command(canon: &Path, environment: &[(&str, OsString)]) -> Command {
+pub(crate) fn canon_command(canon: &Path, environment: &[(&str, OsString)]) -> Command {
     let mut command = Command::new(canon);
     command
         .env_clear()
@@ -980,11 +1033,14 @@ pub struct Operations {
     code: Arc<dyn Code>,
     canon: PathBuf,
     timeout: Duration,
+    /// How large a file canon may bind to a record, in MiB: as large as a client may send one.
+    file_max_mib: u64,
     /// What a run of canon takes from the server's own environment.
     environment: Vec<(&'static str, OsString)>,
-    /// One gate runs at a time: it is the one operation that needs much memory.
-    gate: Mutex<()>,
+    line: Line,
     written: Option<Arc<dyn Written>>,
+    /// Where the originals of moved evidence come from, when the settings name a lake.
+    originals: Option<Originals>,
 }
 
 impl fmt::Debug for Operations {
@@ -1013,9 +1069,11 @@ impl Operations {
             code,
             canon,
             timeout: RUN_TIMEOUT,
+            file_max_mib: UPLOAD_MAX_MIB,
             environment: own_environment(),
-            gate: Mutex::new(()),
+            line: Line::of_this_machine(),
             written: None,
+            originals: None,
         }
     }
 
@@ -1024,6 +1082,51 @@ impl Operations {
     pub fn on_write(mut self, written: Arc<dyn Written>) -> Operations {
         self.written = Some(written);
         self
+    }
+
+    /// The same, with `originals` for a query of the history of evidence.
+    #[must_use]
+    pub fn with_originals(mut self, originals: Originals) -> Operations {
+        self.originals = Some(originals);
+        self
+    }
+
+    /// The originals of moved evidence `call` shows; `None` when it shows none. It is fetched before the repository's lock is
+    /// taken, so no write waits for the lake. A record moved between the two is missed, and canon then says so.
+    fn originals(
+        &self,
+        call: &Invocation<'_>,
+        commit: &str,
+    ) -> Result<Option<Fetched>, atip::Error> {
+        let asks = call.operation == "query"
+            && text(&call.input, "kind") == Some("evidence")
+            && call.input.get("history") == Some(&Value::Bool(true));
+        let (true, Some(originals)) = (asks, &self.originals) else {
+            return Ok(None);
+        };
+        let mut moved = false;
+        self.records
+            .read(call.repository, commit, &mut |folder| {
+                moved = has_moved(folder.path);
+            })
+            .map_err(|problem| store_refusal(&problem))?;
+        if !moved {
+            return Ok(None);
+        }
+        let since = text(&call.input, "since")
+            .and_then(|since| chrono::DateTime::parse_from_rfc3339(since).ok())
+            .map(|since| since.to_utc());
+        originals
+            .fetch(call.repository, since)
+            .map(Some)
+            .map_err(|problem| {
+                log_problem("the originals of old evidence cannot be fetched", &problem);
+                let message = match problem {
+                    NoOriginals::Taken => "the server is busy: other queries of old evidence have all the places, and this one was not run; without `--history` the query answers",
+                    NoOriginals::Store(_) => "the store of old evidence does not answer, so the history would lack records; without `--history` the query answers",
+                };
+                error("UPSTREAM_UNAVAILABLE", message).retry_after(30)
+            })
     }
 
     /// The gate as the server asks it for itself, for the check it posts: canon's envelope, a failing verdict included.
@@ -1060,6 +1163,56 @@ impl Operations {
     #[must_use]
     pub fn with_timeout(mut self, timeout: Duration) -> Operations {
         self.timeout = timeout;
+        self
+    }
+
+    /// The same, taking files of up to `mib` MiB.
+    #[must_use]
+    pub fn with_files_of(mut self, mib: u64) -> Operations {
+        self.file_max_mib = mib;
+        self
+    }
+
+    /// The file of `repository` with this SHA-256 that a record names, as it lies in the folder; `None` when it is not there.
+    ///
+    /// # Errors
+    /// When the folder cannot be read.
+    pub fn attached(
+        &self,
+        repository: &Repository,
+        sha256: &str,
+    ) -> Result<Option<(File, u64)>, atip::Error> {
+        if !crate::uploads::is_sha256(sha256) {
+            return Ok(None);
+        }
+        let mut found = Ok(None);
+        self.records
+            .read(repository, "", &mut |folder| {
+                let path = folder.path.join(paths::ARTIFACTS_SHA256_DIR).join(sha256);
+                // no link leads out of the folder, and a pointer into git LFS is not the file
+                let is_file = path
+                    .symlink_metadata()
+                    .is_ok_and(|held| held.file_type().is_file());
+                if !is_file {
+                    return;
+                }
+                found = crate::lfs::is_pointer(&path).and_then(|pointer| {
+                    if pointer {
+                        return Ok(None);
+                    }
+                    let file = at("read", &path, File::open(&path))?;
+                    let size = at("read", &path, file.metadata())?.len();
+                    Ok(Some((file, size)))
+                });
+            })
+            .map_err(|problem| store_refusal(&problem))?;
+        found.map_err(|problem| store_refusal(&problem))
+    }
+
+    /// The same with another line for its runs, for tests.
+    #[must_use]
+    pub fn with_line(mut self, line: Line) -> Operations {
+        self.line = line;
         self
     }
 
@@ -1138,7 +1291,8 @@ impl Operations {
         // the gate answers `unverifiable` itself for a commit nobody has
         let gate = call.operation == "gate.check";
         let named = [
-            ("rev", judged),
+            ("rev", call.commit.or(rev)),
+            ("resolutionRev", resolution),
             ("introducedRev", text(&call.input, "introducedRev")),
         ];
         for (name, sha) in named {
@@ -1220,11 +1374,9 @@ impl Operations {
             call.input
                 .insert("idempotencyKey".to_string(), Value::from(key));
         }
-        // taken before the repository's lock, so that a waiting gate holds up no write
-        let _gate = (call.operation == "gate.check")
-            .then(|| self.gate.lock().unwrap_or_else(PoisonError::into_inner));
         let dry = call.input.get("dryRun") == Some(&Value::Bool(true));
         let writes = facts.writes && !dry;
+        let originals = self.originals(&call, &commit)?;
         let mut ran: Option<Ran> = None;
         // a read with files takes the writer's lock too: the files are placed for it alone
         let revision = if writes || !call.files.is_empty() {
@@ -1233,7 +1385,7 @@ impl Operations {
             self.records.read(call.repository, &commit, &mut |folder| {
                 ran = Some(
                     check_unread(folder.path, &call.input, &call.files)
-                        .and_then(|()| self.spawn(folder, &call)),
+                        .and_then(|()| self.spawn(folder, &call, false, originals.as_ref())),
                 );
             })
         }
@@ -1318,7 +1470,7 @@ impl Operations {
                         } else {
                             Err(error(
                                 "IDEMPOTENCY_KEY_CONFLICT",
-                                "this key was used for another request",
+                                "this key was used for another request, or for this one answered in another form",
                             )
                             .field("/idempotencyKey"))
                         });
@@ -1331,7 +1483,7 @@ impl Operations {
                 }
             }
             let mut answered = check_unread(folder.path, &call.input, &call.files)
-                .and_then(|()| self.spawn(folder, call));
+                .and_then(|()| self.spawn(folder, call, keep, None));
             if let Ok(run) = &mut answered {
                 if run.exit == 0 && left_to_the_tip(call) {
                     name_the_tip(run, folder.commit, call.output);
@@ -1370,8 +1522,16 @@ impl Operations {
         }
     }
 
-    /// Runs `canon <operation words> <options> --repo . --input -` in the folder.
-    fn spawn(&self, folder: &Folder<'_>, call: &Invocation<'_>) -> Ran {
+    /// Runs `canon <operation words> <options> --repo . --input -` in the folder, when its turn comes. The time of the run
+    /// counts from its start. `writes`: the call takes the lock to commit what it writes. `originals`: the file with the
+    /// originals of moved evidence, for a query that shows them; the wait for them counts as waiting for the turn.
+    fn spawn(
+        &self,
+        folder: &Folder<'_>,
+        call: &Invocation<'_>,
+        writes: bool,
+        originals: Option<&Fetched>,
+    ) -> Ran {
         let broken = |what: &str, problem: &dyn fmt::Display| {
             log_problem(what, problem);
             error("INTERNAL", "canon could not run; nothing was written")
@@ -1383,11 +1543,18 @@ impl Operations {
             if atip::step::is_control(name) {
                 controls.insert(name.clone(), value.clone());
             } else {
-                document.insert(name, value);
+                document.insert(name.as_str(), value);
             }
         }
-        let document = serde_json::to_vec(&document)
-            .map_err(|problem| broken("the input does not serialize", &problem))?;
+        // canon's own limit is for a checkout; here what a client may send is what counts
+        let largest = Value::from(self.file_max_mib);
+        let takes_files = self
+            .served
+            .operation(call.operation)
+            .is_some_and(|facts| facts.takes_files);
+        if takes_files && given(&call.input, FILE_LIMIT).is_none() {
+            document.insert(FILE_LIMIT, &largest);
+        }
         // the words and the options, each value in one `--name=value`, without the `--json` that ends them
         let mut words = atip::Step::new(call.operation, controls).to_argv();
         words.pop();
@@ -1400,6 +1567,9 @@ impl Operations {
             .env("CANON_RECORDS_REF", folder.history)
             .env("CANON_SERVED", "1")
             .stdin(Stdio::piped());
+        if let Some(originals) = originals {
+            command.env("CANON_MOVED_EVIDENCE", originals.path());
+        }
         if call.output == Output::Json {
             command.arg("--json");
         }
@@ -1420,6 +1590,26 @@ impl Operations {
                 }
             }
         }
+        if !call.files.is_empty() {
+            let sent: Vec<&str> = call.files.iter().map(|file| file.path.as_str()).collect();
+            command.env("CANON_REQUEST_FILES", serde_json::json!(sent).to_string());
+        }
+        let since = originals.map_or_else(Instant::now, Fetched::asked);
+        let _place = self
+            .line
+            .enter(records_held(folder.path), since)
+            .map_err(|waited| {
+                let message = format!(
+                    "the server is busy: this call waited {} seconds for its turn and was not run",
+                    waited.as_secs()
+                );
+                error("UPSTREAM_UNAVAILABLE", message)
+                    .hint(atip::Hint::text("run the same command again"))
+                    .retry_after(5)
+            })?;
+        // written out only now: a call that waits holds its document once
+        let document = serde_json::to_vec(&document)
+            .map_err(|problem| broken("the input does not serialize", &problem))?;
         let deadline = Instant::now() + self.timeout;
         let mut child = command
             .spawn()
@@ -1443,6 +1633,14 @@ impl Operations {
             .and_then(|code| u8::try_from(code).ok())
             .filter(|code| *code <= atip::EXIT_REFUSED)
             .ok_or_else(|| broken("canon broke", &status))?;
+        // a write says what it did; a read in text prints what it found, which may be nothing (an empty list, file or text)
+        if writes && exit == 0 && stdout.is_empty() && stderr.is_empty() {
+            log_problem("canon printed nothing", &status);
+            return Err(error(
+                "INTERNAL",
+                "canon printed nothing; nothing was written",
+            ));
+        }
         if call.output == Output::Json {
             let answered = serde_json::from_slice::<Value>(&stdout)
                 .ok()
@@ -1501,6 +1699,10 @@ fn receipt_of(
         })
         .collect();
     bound.insert("x-files".into(), files.into());
+    // what is kept of a write is what one run printed, so a text answer is another request than a JSON one
+    if call.output == Output::Text {
+        bound.insert("x-output".into(), "text".into());
+    }
     let fingerprint = atip::idempotency::fingerprint(&bound).map_err(|problem| {
         log_problem("an input cannot be bound to a key", &problem);
         unusable()

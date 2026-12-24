@@ -1,13 +1,16 @@
 // The words and figures the server's pages draw from canon's reports. No state name of canon's reaches the page.
 
-import type {
-  BriefRow,
-  BriefStatus,
-  ChangeView,
-  EvidenceRecord,
-  FindingRecord,
-  RecordItem,
-  ReviewRecord,
+import {
+  attachedHref,
+  fileHref,
+  type Attached,
+  type BriefRow,
+  type BriefStatus,
+  type ChangeView,
+  type EvidenceRecord,
+  type FindingRecord,
+  type RecordItem,
+  type ReviewRecord,
 } from "./web-api";
 
 /** A number as shown: the 8 hex characters of a digest, a commit or a record id (`…_<8 hex>`). */
@@ -189,6 +192,83 @@ export function approvalHeld(change: ChangeView): Held | undefined {
 /** A link leads out only to a web address. */
 export function webAddress(url: string): string | undefined {
   return /^https?:\/\//i.test(url) ? url : undefined;
+}
+
+/** A picture or a video the page shows in place. */
+export interface Medium {
+  kind: "picture" | "video";
+  name: string;
+  href: string;
+  /** What it belongs to, or its size. */
+  note?: string;
+}
+
+/** What the server sends as a picture or a video (`attached` in crates/canon-server/src/web.rs), by the name's ending. */
+export function mediumKind(name: string): Medium["kind"] | undefined {
+  const ending = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+  if (["png", "jpg", "jpeg", "gif", "webp", "avif"].includes(ending)) return "picture";
+  if (["mp4", "m4v", "webm", "mov"].includes(ending)) return "video";
+  return undefined;
+}
+
+/** The pictures and videos that records name, each file once, the newest record first. */
+function named(
+  repository: string,
+  records: { at: string; note?: string; files?: Attached[] }[],
+): Medium[] {
+  const found = new Map<string, Medium>();
+  for (const { note, files } of [...records].sort((a, b) => b.at.localeCompare(a.at)))
+    for (const { path, sha256 } of files ?? []) {
+      const name = path.split("/").at(-1) ?? path;
+      const kind = mediumKind(name);
+      if (kind && !found.has(sha256))
+        found.set(sha256, { kind, name, href: attachedHref(repository, sha256, name), note });
+    }
+  return [...found.values()];
+}
+
+export const evidenceMedia = (repository: string, change: ChangeView): Medium[] =>
+  named(
+    repository,
+    change.evidence.items.map(({ record }) => ({
+      at: record.at,
+      note: record.scenario_id,
+      files: record.attachments,
+    })),
+  );
+
+export const reviewMedia = (repository: string, change: ChangeView): Medium[] =>
+  named(
+    repository,
+    change.reviews.items.map(({ record }) => ({
+      at: record.at,
+      note: record.scenario_id ?? `by ${record.reviewer}`,
+      files: record.artifacts,
+    })),
+  );
+
+export const fileMedia = (repository: string, change: ChangeView): Medium[] =>
+  change.files.items.flatMap((file) => {
+    const kind = file.state === "present" ? mediumKind(file.name) : undefined;
+    return kind
+      ? [
+          {
+            kind,
+            name: file.name,
+            href: fileHref(repository, change.change, file.id),
+            note: sizeText(file.bytes),
+          },
+        ]
+      : [];
+  });
+
+/** "2 pictures, 1 video". */
+export function mediaText(media: Medium[]): string {
+  const of = (kind: Medium["kind"]) => media.filter((medium) => medium.kind === kind).length;
+  const [pictures, videos] = [of("picture"), of("video")];
+  return [pictures ? count(pictures, "picture") : "", videos ? count(videos, "video") : ""]
+    .filter(Boolean)
+    .join(", ");
 }
 
 export function sizeText(bytes: number | undefined): string {

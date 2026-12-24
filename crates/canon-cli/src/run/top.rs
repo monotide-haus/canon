@@ -18,6 +18,7 @@ fn query_error(error: &crate::query::QueryError) -> CliError {
         }
         crate::query::QueryError::Store(store) => query_failure(&store.to_string()),
         crate::query::QueryError::Corrupt(v) => crate::cli_error::record_corrupt_from_violation(v),
+        crate::query::QueryError::Moved(missing) => crate::query::originals_missing(missing),
     }
 }
 

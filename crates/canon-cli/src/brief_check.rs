@@ -125,6 +125,7 @@ use serde::Serialize;
 use crate::advisory::Tolerance;
 use crate::brief_refs::{RefFinding, Refs};
 use crate::brief_template::{guidance, heading_of, ChangeKind, Role, CHORE_CATEGORIES};
+use crate::brief_words::{self, Words};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
@@ -151,7 +152,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 40] = [
+pub const RULES: [(&str, Severity); 44] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -174,6 +175,10 @@ pub const RULES: [(&str, Severity); 40] = [
     ("brief.stray-heading", Severity::Blocker),
     ("brief.unattributed", Severity::Blocker),
     ("brief.legacy", Severity::Advisory),
+    (brief_words::DELETION_RULE, Severity::Advisory),
+    (brief_words::CONTACT_RULE, Severity::Advisory),
+    (brief_words::NO_KIND_RULE, Severity::Advisory),
+    (brief_words::TOUCHES_MISSING_RULE, Severity::Advisory),
     (crate::brief_refs::PINS_CHANGED_RULE, Severity::Advisory),
     (crate::brief_refs::DESIGN_PATH_RULE, Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
@@ -699,7 +704,7 @@ fn sections(brief: &Brief) -> Vec<Section<'_>> {
         .collect()
 }
 
-fn excerpt(text: &str) -> String {
+pub(crate) fn excerpt(text: &str) -> String {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.chars().count() > 80 {
         format!("{}…", flat.chars().take(80).collect::<String>())
@@ -795,7 +800,18 @@ pub fn evaluate(
     flows: Option<&FlowIndex>,
     refs: Option<&Refs>,
 ) -> Evaluation {
-    evaluate_with_approval(text, resolved, flows, refs, None, false, &|| false)
+    let rules = RepoRules {
+        language: resolved,
+        words: &Words::default(),
+    };
+    evaluate_with_approval(text, rules, flows, refs, None, false, &|| false)
+}
+
+/// What a repository's settings read a brief by: its language, and the words a delegated approval asks about.
+#[derive(Debug, Clone, Copy)]
+pub struct RepoRules<'a> {
+    pub language: &'a Resolved,
+    pub words: &'a Words,
 }
 
 /// Like [`evaluate`], using an authoritative `approval_override` (e.g. from `change_state`
@@ -803,13 +819,17 @@ pub fn evaluate(
 /// approval that holds past an edit counts: not for `canon briefs check` and a new approval, which judge the text itself.
 pub fn evaluate_with_approval(
     text: &str,
-    resolved: &Resolved,
+    rules: RepoRules<'_>,
     flows: Option<&FlowIndex>,
     refs: Option<&Refs>,
     approval_override: Option<crate::brief::Approval>,
     carries: bool,
     shipped: &dyn Fn() -> bool,
 ) -> Evaluation {
+    let RepoRules {
+        language: resolved,
+        words,
+    } = rules;
     let language = &resolved.language;
     let approval = approval_override.unwrap_or_else(|| crate::brief::approval_of(text));
     let approved = approval.covers_text() || (carries && approval.approved());
@@ -856,9 +876,11 @@ pub fn evaluate_with_approval(
             "fewer than two known section headings".to_string(),
             "a pre-0.19 brief is read as before; the structure and prose rules do not apply to it. `canon changes create` writes the PRD format".to_string(),
         );
+        word_rules(&mut out, text, &brief, words);
+        let (findings, waivers) = apply_waivers(out.findings, brief.frontmatter.as_ref(), false);
         return Evaluation {
-            findings: out.findings,
-            waivers: Vec::new(),
+            findings,
+            waivers,
             legacy: true,
             old_format: false,
             empty_sections: Vec::new(),
@@ -928,6 +950,8 @@ pub fn evaluate_with_approval(
         );
     }
     code_citations(&mut out, text, &brief, &layout);
+    touches_rules(&mut out, &brief, words);
+    word_rules(&mut out, text, &brief, words);
     let open_questions = secs.iter().find(|s| s.key == "questions").map_or(0, |s| {
         s.body().iter().filter(|l| !is_none_answer(&l.text)).count()
     });
@@ -1169,6 +1193,64 @@ fn placeholders(out: &mut Out, secs: &[Section], language: &Language) {
     }
 }
 
+/// What the frontmatter's `touches` leaves unsaid (0.63.1): no value, or, where a delegation keeps something out, no key or
+/// paths without a kind.
+fn touches_rules(out: &mut Out, brief: &Brief, words: &Words) {
+    let front = brief.frontmatter.as_ref();
+    match front {
+        Some(front) if front.touches_blank => out.push(
+            "brief.placeholder",
+            None,
+            front.touches_line.unwrap_or(1),
+            "touches:".to_string(),
+            "write what the change touches: `touches: []` for none of `deletion`, `contact`, `hands`, `money`, else a list of those it does".to_string(),
+        ),
+        _ if !words.any_kept() => {}
+        Some(front) if front.touches.is_some() || !front.problems.is_empty() => {
+            if brief_words::names_no_kind(brief) {
+                out.push(
+                    brief_words::NO_KIND_RULE,
+                    None,
+                    front.touches_line.unwrap_or(1),
+                    "`touches` names paths and no kind".to_string(),
+                    "a delegation with `untouched` asks what the change does, not only where: add the kinds it has, or a `waive` entry with `rule: brief.no-kind`, `section: brief` and `reason` saying why it has none".to_string(),
+                );
+            }
+        }
+        _ => out.push(
+            brief_words::TOUCHES_MISSING_RULE,
+            None,
+            1,
+            "no `touches` in the frontmatter".to_string(),
+            "say what the change touches: `touches: []` for none of `deletion`, `contact`, `hands`, `money`; a delegation with `untouched` leaves a brief without the key to a person".to_string(),
+        ),
+    }
+}
+
+/// The lines a delegated approval asks about (0.63.1), those of a kind `touches` declares left out.
+fn word_rules(out: &mut Out, text: &str, brief: &Brief, words: &Words) {
+    let declared = brief
+        .frontmatter
+        .as_ref()
+        .and_then(|front| front.touches.as_deref())
+        .unwrap_or_default();
+    for line in brief_words::asked(text, brief, words) {
+        if declared.contains(&line.touch) {
+            continue;
+        }
+        let rule = brief_words::rule_of(line.touch);
+        let kind = line.touch.as_str();
+        let section = line.section;
+        out.push(
+            rule,
+            (section != brief_words::WHOLE_BRIEF).then_some(section),
+            line.line,
+            line.text,
+            format!("a delegation that keeps {kind} out asks for an answer to this line: add `{kind}` to `touches` when the change does that, else a `waive` entry with `rule: {rule}`, `section: {section}`, `match: \"<text of the line>\"` and `reason`"),
+        );
+    }
+}
+
 /// Flow-step rules and the detail-to-flow match. Returns the flow ids
 /// (first occurrences, in order) with the line each is on.
 fn flow_and_detail(out: &mut Out, secs: &[Section]) -> Vec<(String, usize)> {
@@ -1308,10 +1390,10 @@ fn apply_waivers(
             .as_deref()
             .map(str::trim)
             .filter(|r| !r.is_empty());
-        let needle_ok = entry
-            .match_text
-            .as_ref()
-            .is_none_or(|m| !m.trim().is_empty());
+        let needle_ok = match &entry.match_text {
+            Some(text) => !text.trim().is_empty(),
+            None => !rule.is_some_and(brief_words::needs_match),
+        };
         match (rule, section, reason) {
             (Some(rule), Some(section), Some(reason)) if needle_ok && entry.unknown_keys.is_empty() && entry.not_text.is_empty() => {
                 let match_text = entry.match_text.clone();
@@ -1334,7 +1416,7 @@ fn apply_waivers(
                     if entry.reason.as_deref().is_none_or(|r| r.trim().is_empty()) { ", no reason" } else { "" }
                 )),
                 matched: None,
-                hint: "write each `waive` entry with `rule: <rule-id>` (a known id), `section: <section key or brief>` and `reason: \"<why>\"` that is not empty, and optionally `match: \"<text>\"`; no other key".to_string(),
+                hint: "write each `waive` entry with `rule: <rule-id>` (a known id), `section: <section key or brief>` and `reason: \"<why>\"` that is not empty, and optionally `match: \"<text>\"`, which `brief.deletion-word` and `brief.contact-word` require; no other key".to_string(),
             }),
         }
     }
@@ -3313,11 +3395,27 @@ pub fn check(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliEr
     check_for(repo, requested, &mut Tolerance::none())
 }
 
+/// [`check`] for who reads a brief or approves it: a word list of the policy that does not read asks about nothing. It holds
+/// up no person, and a delegated approval reads the list itself ([`crate::delegation::BriefFacts::read`]).
+pub fn check_to_read(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliError> {
+    let words = Words::read(repo).unwrap_or_default();
+    check_file(repo, requested, &words, &mut Tolerance::none())
+}
+
 /// [`check`] for a write that stands on the brief: advisory mode may let it past what the workflow keys of the frontmatter
 /// miss.
 pub fn check_for(
     repo: &Path,
     requested: Option<&ChangeId>,
+    tolerance: &mut Tolerance<'_>,
+) -> Result<Checked, CliError> {
+    check_file(repo, requested, &Words::read(repo)?, tolerance)
+}
+
+fn check_file(
+    repo: &Path,
+    requested: Option<&ChangeId>,
+    words: &Words,
     tolerance: &mut Tolerance<'_>,
 ) -> Result<Checked, CliError> {
     let (change, path) = resolve_change(repo, requested)?;
@@ -3327,13 +3425,13 @@ pub fn check_for(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             )))
     })?;
-    judge_text(repo, change, &path, &text, None, tolerance, true)
+    judge_text(repo, change, (&path, &text), words, None, tolerance, true)
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
 /// caller that has already read the file and must judge those same bytes.
 /// `held` is a ledger the caller loaded before; it then answers every question
-/// about records, and [`Checked::ledger`] stays `None`.
+/// about records, and [`Checked::ledger`] stays `None`. The word list is read as [`check_to_read`] reads it.
 pub fn check_text(
     repo: &Path,
     change: ChangeId,
@@ -3344,8 +3442,8 @@ pub fn check_text(
     judge_text(
         repo,
         change,
-        path,
-        text,
+        (path, text),
+        &Words::read(repo).unwrap_or_default(),
         held,
         &mut Tolerance::none(),
         false,
@@ -3355,8 +3453,8 @@ pub fn check_text(
 fn judge_text(
     repo: &Path,
     change: ChangeId,
-    path: &Path,
-    text: &str,
+    (path, text): (&Path, &str),
+    words: &Words,
     held: Option<&GateContext>,
     tolerance: &mut Tolerance<'_>,
     check_paths: bool,
@@ -3401,7 +3499,10 @@ fn judge_text(
     });
     let mut evaluation = evaluate_with_approval(
         text,
-        &resolved,
+        RepoRules {
+            language: &resolved,
+            words,
+        },
         flows.as_ref(),
         refs.as_ref(),
         Some(approval),
@@ -3547,7 +3648,11 @@ pub fn guard_blockers(
     let refs = refs_soft(repo, &path, approval.approved());
     let mut findings = evaluate_with_approval(
         &text,
-        &language,
+        // Only blockers are kept, and the word rules are advisories.
+        RepoRules {
+            language: &language,
+            words: &Words::default(),
+        },
         flows,
         refs.as_ref(),
         Some(approval),
@@ -3591,7 +3696,10 @@ pub fn status_report(
     });
     let mut evaluation = evaluate_with_approval(
         &text,
-        &language,
+        RepoRules {
+            language: &language,
+            words: &Words::read(repo).unwrap_or_default(),
+        },
         flows,
         refs.as_ref(),
         Some(approval),
@@ -4090,7 +4198,7 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
 pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
     crate::old_briefs::announce(&repo);
-    let checked = match check(&repo, change) {
+    let checked = match check_to_read(&repo, change) {
         Ok(checked) => checked,
         Err(e) => return fail("canon briefs get", json, &e),
     };

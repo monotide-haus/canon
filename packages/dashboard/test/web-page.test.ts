@@ -15,6 +15,10 @@ const CALLS = "/web/api/repos/acme/widget/changes/sign-in";
 const DIGEST = `sha256:${"3f9c2a71".repeat(8)}`;
 
 interface Api {
+  /** What the server holds of the change's files and attachments, by the end of its address. */
+  held: Record<string, Blob>;
+  /** Until when it keeps a request for one of them waiting. */
+  sent: Promise<void>;
   me: Me;
   change: ChangeView;
   briefs: BriefList;
@@ -39,6 +43,19 @@ const unauthorized = () =>
     { status: 401 },
   );
 const redirected = () => Response.redirect(`http://127.0.0.1:${signOn.port}/login`, 302);
+
+/** A file as the server answers for it: the part that is asked for, else the whole. */
+function part(file: Blob, range: string | null): Response {
+  const asked = /^bytes=(\d+)-(\d*)$/.exec(range ?? "");
+  const headers = { "content-type": file.type, "accept-ranges": "bytes" };
+  if (!asked) return new Response(file, { headers });
+  const from = Number(asked[1]);
+  const to = Math.min(asked[2] ? Number(asked[2]) : Infinity, file.size - 1);
+  return new Response(file.slice(from, to + 1, file.type), {
+    status: 206,
+    headers: { ...headers, "content-range": `bytes ${from}-${to}/${file.size}` },
+  });
+}
 
 function waitingChange(): ChangeView {
   return {
@@ -125,6 +142,9 @@ beforeAll(async () => {
           : Response.json({ ok: true, data: api.change });
       if (pathname === `${CALLS}/approve` && request.method === "POST")
         return api.approve(await request.json());
+      const held = api.held[pathname.split("/").at(-1)!];
+      if (pathname.includes("/attachments/")) await api.sent;
+      if (held) return part(held, request.headers.get("range"));
       if (pathname.startsWith("/web/api/")) return new Response(null, { status: 404 });
       const file = pathname.startsWith("/web/assets/")
         ? `${DIST}${pathname.slice("/web".length)}`
@@ -143,6 +163,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   api = {
+    held: {},
+    sent: Promise.resolve(),
     me: APPROVER,
     change: waitingChange(),
     briefs: { complete: true, briefs: [] },
@@ -510,6 +532,178 @@ test("server.web.06 on a phone the brief reads whole, what it says before its fi
   await page.waitForSelector("[data-approval-bar]", { hidden: true });
   await page.close();
 }, 30_000);
+
+/** A video of a second that the browser itself makes, so that no file of one lies in the repository. */
+async function filmed(page: Page): Promise<Blob> {
+  const { type, bytes } = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 36;
+    const brush = canvas.getContext("2d")!;
+    const recorder = new MediaRecorder(canvas.captureStream(20), { mimeType: "video/webm" });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = ({ data }) => chunks.push(data);
+    const done = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.start();
+    for (let n = 0; n < 20; n++) {
+      brush.fillStyle = `hsl(${n * 18} 80% 50%)`;
+      brush.fillRect(0, 0, 64, 36);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    recorder.stop();
+    await done;
+    const film = new Blob(chunks);
+    return { type: "video/webm", bytes: [...new Uint8Array(await film.arrayBuffer())] };
+  });
+  return new Blob([new Uint8Array(bytes)], { type });
+}
+
+test("server.web.19 on a phone a picture is shown and a video plays in place, and nothing moves when they load", async () => {
+  const PICTURE = new Blob(
+    [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2400"><rect width="1600" height="2400"/></svg>`,
+    ],
+    { type: "image/svg+xml" },
+  );
+  const maker = await open(375);
+  api.held = { "run.webm": await filmed(maker), "wide.png": PICTURE, "design~shot.png": PICTURE };
+  await maker.close();
+  const actor = { agent_id: "impl" };
+  api.change.evidence.items = [
+    {
+      id: "sign-in_5d0c19ab",
+      freshness: "current",
+      record: {
+        at: "2026-12-20T09:00:00Z",
+        actor,
+        scenario_id: "auth.sign-in.01",
+        verification: "faithful",
+        attachments: [
+          { path: "out/run.webm", sha256: "a".repeat(64) },
+          { path: "out/wide.png", sha256: "b".repeat(64) },
+          { path: "out/gone.png", sha256: "c".repeat(64) },
+          { path: "out/junit.xml", sha256: "d".repeat(64) },
+        ],
+      },
+    },
+  ];
+  api.change.files.items = [
+    { id: "design~shot.png", name: "design/shot.png", state: "present", bytes: 2048 },
+    { id: "receipt.json", name: "receipt.json", state: "present", bytes: 12 },
+  ];
+  const page = await open(375);
+  await page.evaluate(() => {
+    const seen = window as unknown as { moved: number };
+    seen.moved = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        seen.moved += (entry as unknown as { value: number }).value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await says(page, "3 pictures, 1 video");
+  const names = await page.$$eval("[data-medium] figcaption", (all) =>
+    all.map((one) => (one as HTMLElement).innerText),
+  );
+  expect(names).toEqual([
+    "run.webm · auth.sign-in.01",
+    "wide.png · auth.sign-in.01",
+    "gone.png · auth.sign-in.01",
+    "design/shot.png · 2 KB",
+  ]);
+  // the video plays where it stands, with its controls and without taking the screen
+  const video = (await page.$("video"))!;
+  await video.scrollIntoView();
+  const played = await video.evaluate(async (video) => {
+    const { controls, playsInline } = video;
+    video.muted = true;
+    await video.play();
+    await new Promise((resolve) => video.addEventListener("timeupdate", resolve, { once: true }));
+    return { controls, playsInline, width: video.videoWidth, at: video.currentTime > 0 };
+  });
+  expect(played).toEqual({ controls: true, playsInline: true, width: 64, at: true });
+  // each picture has loaded once it is on the screen, and the one the server has not says so
+  for (const figure of await page.$$("[data-medium='picture']")) await figure.scrollIntoView();
+  await says(page, "This picture cannot be shown here.");
+  await page.waitForFunction(() =>
+    ["wide.png", "design/shot.png"].every(
+      (name) => document.querySelector<HTMLImageElement>(`img[alt='${name}']`)!.naturalWidth > 0,
+    ),
+  );
+  const seen = await page.$$eval("[data-medium] img", (all) =>
+    all.map((one) => one.checkVisibility({ visibilityProperty: true })),
+  );
+  expect(seen).toEqual([true, false, true]);
+  // whole inside its frame, however large it is
+  const fits = await page.$$eval("[data-medium] > div", (frames) =>
+    frames.every((frame) => frame.firstElementChild!.clientHeight <= frame.clientHeight),
+  );
+  expect(fits).toBe(true);
+  // what is neither stays a line of its own
+  await says(page, "receipt.json");
+  const { moved, width } = await page.evaluate(() => ({
+    moved: (window as unknown as { moved: number }).moved,
+    width: document.documentElement.scrollWidth,
+  }));
+  expect(moved).toBe(0);
+  expect(width).toBeLessThanOrEqual(375);
+  await page.close();
+}, 60_000);
+
+test(
+  "server.web.19 a picture, and what says that one cannot be shown, come over several frames, with reduced motion too",
+  async () => {
+    const PICTURE = new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>`], {
+      type: "image/svg+xml",
+    });
+    api.change.evidence.items = [
+      {
+        id: "sign-in_5d0c19ab",
+        freshness: "current",
+        record: {
+          at: "2026-12-20T09:00:00Z",
+          actor: { agent_id: "impl" },
+          scenario_id: "auth.sign-in.01",
+          verification: "faithful",
+          attachments: [
+            { path: "out/wide.png", sha256: "b".repeat(64) },
+            { path: "out/gone.png", sha256: "c".repeat(64) },
+          ],
+        },
+      },
+    ];
+    api.held = { "wide.png": PICTURE };
+    for (const motion of ["no-preference", "reduce"]) {
+      let send = () => {};
+      api.sent = new Promise((resolve) => (send = resolve));
+      const page = await browser.newPage();
+      await page.setViewport({ width: 375, height: 1600, hasTouch: true, isMobile: true });
+      await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: motion }]);
+      await page.goto(`http://127.0.0.1:${server.port}${PAGE}`);
+      await says(page, "2 pictures");
+      expect(await shows(page, "This picture cannot be shown here.")).toBe(false);
+      const parts = { picture: "img[alt='wide.png']", words: "[data-medium] p" };
+      await watchFromHere(page, parts);
+      await framesUntilStill(page);
+      await watchFromHere(page, parts);
+      send();
+      await says(page, "This picture cannot be shown here.");
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector("img[alt='wide.png']")!).opacity === "1",
+      );
+      const frames = await framesUntilStill(page);
+      for (const [name, at] of [
+        ["picture", 0],
+        ["words", 1],
+      ] as const) {
+        expect(atPartStrength(frames, name)).not.toEqual([]);
+        // where it stands, it stays
+        expect(new Set(frames.map((frame) => frame[name]![at]!.top)).size).toBe(1);
+      }
+      await page.close();
+    }
+  },
+  { timeout: 60_000, retry: 2 },
+);
 
 test("server.web.06 the list counts what waits and goes page by page, what waits first", async () => {
   api.briefs = {

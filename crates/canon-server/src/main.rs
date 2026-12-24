@@ -13,18 +13,20 @@ use canon_server::host::{self, Host};
 use canon_server::http::Front;
 use canon_server::identity::{self, Identities};
 use canon_server::import::{self, OldHost};
+use canon_server::lake::{Lake, OldEvidence};
 use canon_server::run::{check_canon, Operations, Repository, Web, RUN_TIMEOUT};
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
 use canon_server::web::Pages;
 use canon_server::webhook::Webhook;
-use canon_server::{backup, VERSION};
+use canon_server::{archive, backup, migrate, VERSION};
 use serde_json::{json, Value};
 
 const USAGE: &str = "usage: canon-server <command> --config <file>, the command one of: serve [--listen <host:port>]; \
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
 restore --repository <owner/name> --from <dir>; publish --repository <owner/name>; \
+migrate --repository <owner/name>; archive [--repository <owner/name>] [--refill]; \
 replaced --repository <owner/name> [--confirmed <commit> --by <name>]; tokens <create|list|revoke> [--name <host>] \
 [--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
 
@@ -46,8 +48,8 @@ impl Args {
                 .strip_prefix("--")
                 .ok_or_else(|| format!("{name} is not an option; {USAGE}"))?
                 .to_string();
-            // the one option without a value
-            let value = if name == "read-only" {
+            // the options without a value
+            let value = if matches!(name.as_str(), "read-only" | "refill") {
                 String::new()
             } else {
                 raw.next()
@@ -103,6 +105,8 @@ struct Parts {
     operations: Arc<Operations>,
     /// The GitHub App and the checks it posts, when the settings name one.
     github: Option<(Arc<App>, Arc<Checks>)>,
+    /// The lake of the settings, and how many days evidence stays before it goes there.
+    lake: Option<(Arc<Lake>, u32)>,
 }
 
 fn parts(config: &Config) -> Result<Parts, String> {
@@ -121,7 +125,22 @@ fn parts(config: &Config) -> Result<Parts, String> {
         Arc::<Code>::clone(&code),
         config.canon.clone(),
         VERSION,
-    );
+    )
+    .with_files_of(config.upload_max_mib);
+    let lake = config
+        .archive
+        .clone()
+        .map(|settings| {
+            (
+                settings.keep_days,
+                Arc::new(Lake::new(settings, &config.data)),
+            )
+        })
+        .map(|(days, lake)| (lake, days));
+    if let Some((lake, _)) = &lake {
+        let lake = Arc::<Lake>::clone(lake) as Arc<dyn OldEvidence>;
+        operations = operations.with_originals(archive::Originals::new(lake, &config.data));
+    }
     let github = app.map(|app| {
         let checks = Checks::new(
             Arc::clone(&app),
@@ -139,6 +158,7 @@ fn parts(config: &Config) -> Result<Parts, String> {
         code,
         operations: Arc::new(operations),
         github,
+        lake,
     })
 }
 
@@ -149,7 +169,9 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         code,
         operations,
         github,
+        lake,
     } = parts(config)?;
+    archive::sweep(&config.data).map_err(|problem| problem.to_string())?;
     let identities = Arc::new(Identities::new(config));
     let web = config.sign_on.is_some().then(|| {
         Arc::new(Pages::new(
@@ -158,11 +180,14 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
             Arc::clone(&operations),
         )) as Arc<dyn Web>
     });
+    let uploads = Uploads::new(&config.data).of_at_most(config.upload_max_mib);
+    // answered once the front is there
+    let server = canon_server::http::listen(listen, &uploads)?;
     let mut front = Front::new(
         Arc::clone(&operations),
         identities,
         web,
-        Uploads::new(&config.data),
+        uploads,
         &config.url,
     );
     let checks = github.map(|(app, checks)| (app, checks, config.github_app.as_ref()));
@@ -171,12 +196,14 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         front = front.with_webhook(Arc::new(webhook));
     }
     let front = Arc::new(front);
-    let server = tiny_http::Server::http(listen)
-        .map_err(|problem| format!("cannot listen on {listen}: {problem}"))?;
     host::keep(&store, &code);
     std::thread::spawn(move || code.keep_fresh());
     if let Some((_, checks, _)) = checks {
         std::thread::spawn(move || checks.run(&*operations));
+    }
+    if let Some((lake, days)) = lake {
+        let store = Arc::clone(&store);
+        std::thread::spawn(move || archive::daily(&store, &*lake, days));
     }
     if let Some(out) = config.backup.clone() {
         std::thread::spawn(move || backup::hourly(&store, &out));
@@ -265,6 +292,32 @@ fn run() -> Result<Value, String> {
             let repository = args.repository()?;
             host::publish(&parts(&config)?.store, &repository)
                 .map_err(|problem| problem.to_string())
+        }
+        "migrate" => {
+            let repository = args.repository()?;
+            migrate::migrate(&parts(&config)?.store, &config.canon, &repository)
+                .map_err(|problem| problem.to_string())
+        }
+        "archive" => {
+            let parts = parts(&config)?;
+            let (lake, days) = parts
+                .lake
+                .ok_or("the settings name no lake: `archive` is missing")?;
+            let repositories = match args.get("repository") {
+                Some(_) => vec![args.repository()?],
+                None => parts.store.repositories().map_err(|e| e.to_string())?,
+            };
+            let refill = args.get("refill").is_some();
+            let mut reports = Vec::new();
+            for repository in &repositories {
+                let report = if refill {
+                    archive::refill(&parts.store, &*lake, repository)
+                } else {
+                    archive::send(&parts.store, &*lake, repository, days, chrono::Utc::now())
+                };
+                reports.push(report.map_err(|problem| format!("{repository}: {problem}"))?);
+            }
+            Ok(json!(reports))
         }
         "replaced" => {
             let repository = args.repository()?;

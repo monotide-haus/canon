@@ -115,6 +115,14 @@ pub fn read(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// [`read`] into `bytes`, whose memory one read lends the next.
+pub fn read_into(path: impl AsRef<Path>, bytes: &mut Vec<u8>) -> io::Result<()> {
+    bytes.clear();
+    io::Read::read_to_end(&mut open(path.as_ref())?, bytes)?;
+    tap::record(path.as_ref(), bytes);
+    Ok(())
+}
+
 /// [`fs::read_to_string`], through the seam.
 pub fn read_to_string(path: impl AsRef<Path>) -> io::Result<String> {
     check(path.as_ref())?;

@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -238,8 +240,7 @@ fn atip_codeexit_03_gate_promote_with_two_refused_records_is_exit_2_with_two_det
     }
     let ledger = repo.join(".canon/ledger/kind=finding");
     let mut staged = Vec::new();
-    for entry in std::fs::read_dir(&ledger).unwrap() {
-        let path = entry.unwrap().path();
+    for path in records::record_files(&ledger) {
         let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         record["summary"] =
             Value::String(format!("{} changed", record["summary"].as_str().unwrap()));
@@ -253,8 +254,9 @@ fn atip_codeexit_03_gate_promote_with_two_refused_records_is_exit_2_with_two_det
             .0
             .to_string();
         let target = repo
-            .join(".canon/ledger/_staging/kind=finding")
-            .join(format!("{name}_ffffffff.json"));
+            .join(".canon/ledger/_staging")
+            .join(path.strip_prefix(repo.join(".canon/ledger")).unwrap())
+            .with_file_name(format!("{name}_ffffffff.json"));
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();
         std::fs::write(&target, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
         staged.push(target);

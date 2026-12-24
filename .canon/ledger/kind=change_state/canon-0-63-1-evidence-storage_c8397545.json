@@ -1,0 +1,46 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-24T08:26:28.594792848Z",
+  "authority": "decision:guillotine:1397",
+  "brief_digest": "sha256:c11042a0b604686460535263d114d2bb71d48c1f2912e7d3ae482a86f45cc3b6",
+  "brief_read": {
+    "contract": {
+      "kind": "feature",
+      "sections": {
+        "Acceptance": "sha256:def53d71bb3d2c4060dd51f9379a393a8283db36595bf3f8f05c69e79a1ed33a",
+        "Desired outcome": "sha256:44cab39f8838a9fb1fd05e5c524fdc3491fca28971eb903c4a2854fd8eba208f",
+        "Intent": "sha256:2112f6b6c1ae708676d7a5503264eb0744155c5a933309eb1077ad3cf351033b",
+        "Out of scope": "sha256:f728a5e2b04a914f6d92a9111ea568792b81ebeb46217e12fba26e8df9107f88",
+        "Questions and assumptions": "sha256:7b1621a3f5707456f2afea55693f0e2ba4175aef98fceb15a5808468e72d5a8f",
+        "Step detail": "sha256:04c7bc47e1544af080b0b3616076e18746273023d1b3075618cfa5e92b508822",
+        "User flow": "sha256:c7e4521c5966701cf4e3a992e4dad441eccdb74b620d35d756b1830907e81192"
+      }
+    },
+    "touches": []
+  },
+  "change_id": "canon-0-63-1-evidence-storage",
+  "code_tree": "a22216b77b8aae6ffe3a8772ed2a602534c49961",
+  "digest": "sha256:c4c007cb959c1bcce59e384dfe00a75f067fcf7c20eda7c650c24cb3e5d91bf5",
+  "kind": "change_state",
+  "meaning": "approval",
+  "on_behalf_of": "journey",
+  "quoted_from": {
+    "exact": "이대로 짓는다. 이 구조가 괜찮은지 펠라고랑 하고 또 제일 많이 쓴곳 오너에게 리뷰 받아서 괜찮으면 고 고 하자",
+    "source": "guillotine:1397",
+    "via": "chat"
+  },
+  "reason": "이대로 짓는다. 이 구조가 괜찮은지 펠라고랑 하고 또 제일 많이 쓴곳 오너에게 리뷰 받아서 괜찮으면 고 고 하자",
+  "relay": {
+    "actor": "canon-owner",
+    "role": "orchestrator",
+    "tool": "chat"
+  },
+  "schema": 3,
+  "state": "approved",
+  "words": "이대로 짓는다. 이 구조가 괜찮은지 펠라고랑 하고 또 제일 많이 쓴곳 오너에게 리뷰 받아서 괜찮으면 고 고 하자"
+}

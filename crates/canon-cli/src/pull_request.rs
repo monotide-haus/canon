@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_gate::{GateContext, Violation};
+use canon_model::layout::shown_parts;
 use canon_model::{ChangeId, ScenarioId};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -262,9 +263,8 @@ impl Scope {
     /// file not named as its content computes says nothing of its change by its name, so every pull request judges it.
     pub fn judges(&self, violation: &Violation) -> bool {
         let misnamed = violation.detail.contains("layout: ")
-            && ["kind=review/", "kind=finding/"]
-                .iter()
-                .any(|kind| violation.subject.contains(kind));
+            && shown_parts(&violation.subject)
+                .any(|part| ["kind=review", "kind=finding"].contains(&part));
         misnamed || self.holds(&violation.subject)
     }
 
@@ -314,7 +314,7 @@ impl Scope {
     /// Whether the name of a record's file says it is of another change or of a scenario that is not judged here:
     /// `kind=<kind>/<key>_<digest>.json`, the parts of the key joined by `_`.
     fn record_of_another(&self, path: &str) -> bool {
-        let name = path.rsplit('/').next().unwrap_or(path);
+        let name = shown_parts(path).next_back().unwrap_or(path);
         let stem = name.strip_suffix(".json").unwrap_or(name);
         let mut foreign = false;
         for part in stem.split('_') {
@@ -351,10 +351,9 @@ fn is_record(subject: &str) -> bool {
 }
 
 /// Whether `violation` says that something could not be read, so that the check can say neither pass nor fail: a record
-/// that does not read, or a commit git gave no answer about ([`canon_gate::staleness::GIT_UNAVAILABLE`]).
+/// that does not read, or a commit git gave no answer about ([`canon_gate::staleness::is_unanswered`]).
 pub fn is_unread(violation: &Violation) -> bool {
-    is_record(&violation.subject)
-        || violation.reason.as_deref() == Some(canon_gate::staleness::GIT_UNAVAILABLE)
+    is_record(&violation.subject) || canon_gate::staleness::is_unanswered(violation)
 }
 
 #[cfg(test)]
@@ -392,6 +391,8 @@ mod tests {
             "something new",
             "kind=evidence/cart.add.01_0a1b2c3d.json",
             "kind=review/unknown-key_0a1b2c3d.json",
+            r"kind=evidence\month=2026-12\20261224t000000000z_0a1b2c3d.jsonl:3",
+            r"kind=review\area=cart\cart.add.01_0a1b2c3d.json",
         ] {
             assert!(scope().holds(subject), "{subject}");
         }
@@ -410,6 +411,7 @@ mod tests {
             "elsewhere",
             "kind=evidence/cart.remove.01_0a1b2c3d.json",
             "kind=review/canon_change_theirs_0a1b2c3d.json",
+            r"kind=finding\change=theirs\theirs_1_1_0a1b2c3d.json",
         ] {
             assert!(!scope().holds(subject), "{subject}");
         }
@@ -428,6 +430,7 @@ mod tests {
         for subject in [
             "kind=finding/theirs_1_1_0a1b2c3d.json",
             ".canon/archive/kind=review/canon_change_theirs_0a1b2c3d.json",
+            r".canon\archive\kind=review\area=-\canon_change_theirs_0a1b2c3d.json",
         ] {
             assert!(
                 scope().judges(&violation(subject, "layout: not where its content puts it")),

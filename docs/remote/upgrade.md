@@ -18,6 +18,15 @@ An upgrade replaces one pod. The server is away for a moment, and clients that a
    canon status --server https://canon.example.com --repository acme/widget
    ```
 
+5. When a call answers `MIGRATION_REQUIRED`, the version keeps the records in another layout. Move each repository once:
+
+   ```sh
+   kubectl -n canon exec deploy/canon-server -- \
+     canon-server migrate --config /etc/canon/canon-server.yaml --repository acme/widget
+   ```
+
+   It is one commit, made like any write, and the answer lists what moved. Until then the server refuses every call of that repository and changes nothing.
+
 Clients can be upgraded before or after the server, as long as both have the same surface ([Versions](clients.md#versions)).
 
 **Going back.** Run step 3 with the version you had. An older canon may misread records a newer one wrote, so go back soon, or [restore](backup.md#bring-a-repository-back) the backup of step 2.

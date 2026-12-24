@@ -1,4 +1,4 @@
-promoted finding -> kind=finding/c-cart_1_1_<digest8>.json
-promoted finding -> kind=finding/c-cart_1_2_<digest8>.json
+promoted finding -> kind=finding/change=c-cart/c-cart_1_1_<digest8>.json
+promoted finding -> kind=finding/change=c-cart/c-cart_1_2_<digest8>.json
 canon gate promote: promoted evidence=0, finding=2, divergence=0
 next: canon subjects create --id <id> --domain <domain> --title "<title>" --actor <unit> --session <session> — no subject exists yet; a subject is the unit status, review and shipping track

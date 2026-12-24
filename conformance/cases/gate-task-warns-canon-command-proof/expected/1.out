@@ -1,2 +1,2 @@
-canon evidence add: staged kind=evidence/-_task_it-circular+231.1_<digest8>.json for it-circular#1.1 (verdict faithful) — run `canon gate promote` to commit it, then `canon tasks done 1.1 --parent it-circular`
+canon evidence add: staged kind=evidence/month=<yyyy-mm>/<time>_<digest8>.jsonl for it-circular#1.1 (verdict faithful) — run `canon gate promote` to commit it, then `canon tasks done 1.1 --parent it-circular`
 next: canon gate promote — the record is staged, not in the ledger yet; promote it so status and the gate count it

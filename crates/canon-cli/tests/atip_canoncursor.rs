@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 #[path = "support/step.rs"]
 mod step;
 use std::collections::BTreeMap;
@@ -775,10 +777,8 @@ fn atip_canoncursor_06_other_arguments_are_arguments_changed_another_command_is_
     refused_cursor(&foreign, "FOREIGN", "another command's cursor");
     // The record the cursor points after is gone.
     let ledger = repo.path().join(".canon/ledger/kind=finding");
-    let first_finding = std::fs::read_dir(&ledger)
-        .unwrap()
-        .flatten()
-        .map(|entry| entry.path())
+    let first_finding = records::record_files(&ledger)
+        .into_iter()
         .find(|path| {
             path.file_name()
                 .unwrap()

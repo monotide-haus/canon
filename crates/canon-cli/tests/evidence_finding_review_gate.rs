@@ -5,8 +5,10 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use serde_json::{json, Value};
@@ -148,33 +150,9 @@ fn tree(root: &Path) -> BTreeMap<String, Vec<u8>> {
     out
 }
 
-fn files_under(dir: PathBuf) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut stack = vec![dir];
-    while let Some(next) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&next) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else {
-                found.push(path);
-            }
-        }
-    }
-    found.sort();
-    found
-}
-
 /// The committed ledger records of one kind.
 fn committed(repo: &Path, kind: &str) -> Vec<Value> {
-    files_under(repo.join(".canon/ledger").join(format!("kind={kind}")))
-        .into_iter()
-        .filter(|p| p.extension().is_some_and(|e| e == "json"))
-        .map(|p| serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap())
-        .collect()
+    records::records_below(&repo.join(".canon/ledger").join(format!("kind={kind}")))
 }
 
 /// The reference of each committed evidence record, ordered by scenario id. The ledger keeps the

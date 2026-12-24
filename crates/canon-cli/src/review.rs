@@ -889,11 +889,33 @@ pub struct ReviewBriefReport {
     /// The brief's title (its `# ` heading), named beside that digest (0.62.3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// The lines of the brief a delegated approval asks about, each with what answers it (0.63.1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub asked: Vec<crate::brief_words::AskedLine>,
 }
 
 impl crate::reports::Report for ReviewBriefReport {
-    /// 1.1: `title` (0.62.3).
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1: `title` (0.62.3). 1.2: `asked` (0.63.1).
+    const SCHEMA_VERSION: &'static str = "1.2";
+}
+
+/// The text form of `asked`: what the reviewer signs beside the brief.
+fn say_asked(json: bool, asked: &[crate::brief_words::AskedLine]) {
+    for line in asked {
+        let answer = match &line.reason {
+            Some(reason) => format!("waived: {reason}"),
+            None if line.answered_by == "touches" => "declared in `touches`".to_string(),
+            None => "no answer".to_string(),
+        };
+        crate::say!(
+            json,
+            "  asked {} line {} ({}): {} — {answer}",
+            line.section,
+            line.line,
+            line.kind.as_str(),
+            line.text
+        );
+    }
 }
 
 /// The digest `--digest` names for `change`: `<change>=sha256:<digest>`, the change the operand's. Whether the digest is the brief's now is the next check's
@@ -1105,12 +1127,23 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     )
     .with_review_id(ReviewId::new());
     review.commit_defaulted = crate::served::filled_commit(&args.rev);
-    // An approving review records the pinned citations it read, beside the touches.
-    let pins = checked
-        .evaluation
-        .pins
-        .filter(|_| args.verdict == canon_model::PlanVerdict::Approve);
-    review.brief_read = Some(canon_model::files::brief::BriefRead { pins, ..read });
+    // An approving review records the pinned citations and the answers it read, beside the touches.
+    let approving = args.verdict == canon_model::PlanVerdict::Approve;
+    let pins = checked.evaluation.pins.filter(|_| approving);
+    let words = match crate::brief_words::Words::read(&repo) {
+        Ok(words) => words,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
+    let unix = text.replace("\r\n", "\n").replace('\r', "\n");
+    let parsed = canon_ingest::brief::parse(&unix);
+    let asked = crate::brief_words::with_answers(&unix, &parsed, &words);
+    let answers = Some(crate::brief_words::answers(&parsed))
+        .filter(|answers| approving && !answers.is_empty());
+    review.brief_read = Some(canon_model::files::brief::BriefRead {
+        pins,
+        answers,
+        ..read
+    });
     review.reviewer_provider.clone_from(&args.reviewer_provider);
     review.reviewer_model.clone_from(&args.reviewer_model);
     review.reviewer_harness.clone_from(&args.reviewer_harness);
@@ -1146,6 +1179,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         verdict: args.verdict.as_str(),
         digest: digest.clone(),
         title: title.clone(),
+        asked: asked.clone(),
     };
     // An approving review lets the approval of its text by the names in it (0.62.3), so a new one is recorded over none.
     // One already recorded stands: a repeat of it writes nothing and is not refused.
@@ -1172,6 +1206,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             checked.change.as_str(),
             existing.describe()
         );
+        say_asked(args.json, &asked);
         let entry = ReviewEntry {
             location: existing.committed,
             deduped: None,
@@ -1248,6 +1283,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         review_id.as_deref().unwrap_or_default(),
         crate::brief_approve::titled(title.as_deref())
     );
+    say_asked(args.json, &asked);
     let entry = ReviewEntry {
         location: Some(receipt.location),
         deduped: Some(receipt.deduped),

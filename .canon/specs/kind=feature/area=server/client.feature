@@ -110,9 +110,11 @@ Feature: server client
   @server.client.09
   Scenario: A folder that still holds the old copy is refused and left as it is
     Given a folder of the old remote mode whose copy holds a record that was never sent
-    When any command runs in it, with or without a server named
+    When a command that reads or writes records runs in it, with or without a server named
     Then it is refused with REMOTE_COPY_CONFLICT, which says where the records are and how to import them
     And no file in the folder changes
+    And skills-install, skills-check, skills-doctor and init-check, which touch no record, are not stopped by the copy
+    And a repository with a pointer whose .canon/ is committed in its own git holds no old copy, and commands run there
 
   # canon: {"schema":1,"at":"2026-12-23T16:40:02Z","actor":{"agent_id":"SrvClient","role":"implementer"}}
   @subject:remote-mode

@@ -21,6 +21,7 @@ pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
     "advisory",
     "allowed_signers",
     "approval",
+    "briefs",
     "code_scopes",
     "delegation",
     "experimental",
@@ -43,6 +44,10 @@ pub struct PolicyYaml {
     /// Declared, not enforced yet.
     #[serde(default)]
     pub schema: Option<u32>,
+    /// How briefs are judged (0.63.1); parsed into [`BriefsSection`].
+    #[serde(default, deserialize_with = "present_yaml")]
+    #[schemars(with = "Option<BriefsSection>")]
+    pub briefs: Option<serde_yaml::Value>,
     /// Advisory mode (0.62): process checks warn until a date, while this policy is the approved one; parsed into
     /// [`AdvisorySection`]. Kept as YAML, `null` included, so `advisory: null` is a malformed section and never reads as
     /// absent.
@@ -306,6 +311,25 @@ pub struct ReviewsSection {
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<String>")]
     pub since: Option<serde_yaml::Value>,
+}
+
+/// `briefs:` (0.63.1).
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct BriefsSection {
+    /// The words of a brief line that a delegated approval wants answered, by kind.
+    #[serde(default)]
+    pub risk_words: Option<RiskWordsSection>,
+}
+
+/// `briefs.risk_words` (0.63.1). A list that is there replaces canon's own of its kind; an empty one turns the kind off.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct RiskWordsSection {
+    #[serde(default)]
+    pub deletion: Option<Vec<String>>,
+    #[serde(default)]
+    pub contact: Option<Vec<String>>,
 }
 
 /// `experimental:`.

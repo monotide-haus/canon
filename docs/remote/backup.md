@@ -11,11 +11,15 @@ With `backup.dir` set (the chart does it), the server writes a backup at its sta
   repository.bundle   the records with their history, the product's commits, the pins
   progress.db         canon's progress database, when there is one
   backup.json         when it was made, the revision, the default branch
+<backup.dir>/acme/widget@files/
+                      the attached files that lie in git LFS, each once, under its hash
 ```
 
 A backup replaces the one before, and the history inside goes back to the import. If you import a repository anew, the last backup of the old history stays beside it as `widget@<commit>`.
 
-**Not saved:** the agent tokens, of which the server has only hashes, and the settings and Secrets, which you keep where you deploy from.
+With `storage.attachments: lfs` a backup adds the files that are new to `widget@files` and never removes one, so that every backup beside it stays whole. Copy that folder together with `widget`. `restore` checks the hash of every file it puts back, refuses when one has other bytes, and names files it did not find under `missingFiles`.
+
+**Not saved:** the agent tokens, of which the server has only hashes, the settings and Secrets, which you keep where you deploy from, and [the lake](archive.md) with old evidence. The bundle has the originals too, in its history.
 
 The server's log has a line for each run: `{"event":"backup","repositories":1}`, or an `error`. Watch for the error, and for a `madeAt` in `backup.json` that is older than two hours.
 
@@ -68,3 +72,17 @@ EOF
 The answer names `madeAt` and the number of files. Records written after `madeAt` are only in the damaged folder: keep it until you have looked.
 
 If the whole volume is lost, install the server on an empty one, run the `restore` line for each repository, and [make the tokens again](clients.md).
+
+## The lake is lost
+
+This is about servers with [`archive`](archive.md) in the settings. The gate, `canon status` and every write go on without the lake. Only `canon query --kind evidence --history` answers `UPSTREAM_UNAVAILABLE`.
+
+The originals are still in the history of the records. Give the server an empty database and a bucket, in the settings or behind the same addresses, and fill the lake again:
+
+```sh
+kubectl -n canon exec deploy/canon-server -- canon-server archive --config /etc/canon/canon-server.yaml --refill
+```
+
+The answer has the `records` that are in the lake again and how many are `missing` from the history. It can be run twice. The repository does not change. It stops at a summary that is not as canon wrote it, and names it.
+
+`missing` is more than 0 when the history was cut, for example by an export and a new import after the move. Those originals were only in the lake. Back up the database and the bucket if you need them.

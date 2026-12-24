@@ -3,6 +3,7 @@
 //! ```yaml
 //! url: https://canon.example.com   # the server's own address: the `Origin` of an approval, the audience of CI tokens
 //! data: /var/lib/canon             # repository folders, uploads, agent tokens
+//! uploads: {maxMib: 25}            # how large one file a client sends may be (this is the default)
 //! canon: canon                     # the canon binary (default `canon`, found on PATH)
 //! web: /usr/share/canon/web        # the built web pages (this is the default)
 //! backup: {dir: /var/backup/canon} # hourly bundles; absent: none
@@ -25,6 +26,15 @@
 //!   usernameFile: /etc/canon/records/username
 //!   tokenFile: /etc/canon/records/token
 //!   repositories: [acme/widget]    # every other repository keeps its records in `data` alone
+//! archive:                         # a DuckLake that takes superseded evidence; absent: it stays in the records
+//!   catalogFile: /etc/canon/archive/catalog       # the address of its Postgres, `host=... dbname=... user=... password=...`
+//!   dataPath: s3://records-archive/
+//!   accessKeyIdFile: /etc/canon/archive/access-key-id
+//!   secretAccessKeyFile: /etc/canon/archive/secret-access-key
+//!   endpoint: https://s3.example.com             # default: AWS
+//!   region: us-east-1                            # the default
+//!   keepDays: 30                                 # how long superseded evidence stays (this is the default)
+//!   duckdb: /usr/lib/canon/duckdb                # the folder of DuckDB and its extensions (this is the default)
 //! signOn:                          # the single sign-on in front of `/web/`; absent: no web pages
 //!   header: X-Id-Token             # the request header that carries the ID token
 //!   emailHeader: X-Auth-Email      # shown on the page, never trusted
@@ -38,6 +48,7 @@
 
 use std::path::{Path, PathBuf};
 
+use canon_model::server::UPLOAD_MAX_MIB;
 use serde::Deserialize;
 
 use crate::identity;
@@ -186,6 +197,91 @@ fn records_host(
     })
 }
 
+/// The DuckLake that takes old evidence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Archive {
+    /// Holds the address of the catalogue, a Postgres database, as `libpq` takes it.
+    pub catalog_file: PathBuf,
+    /// `s3://<bucket>/` or a folder in it, with the `/` at its end.
+    pub data_path: String,
+    pub access_key_id_file: PathBuf,
+    pub secret_access_key_file: PathBuf,
+    /// The S3 store, `None` for AWS.
+    pub endpoint: Option<String>,
+    pub region: String,
+    /// How many days a file stays after its last record was superseded.
+    pub keep_days: u32,
+    /// Where `duckdb` and its extensions are.
+    pub duckdb: PathBuf,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WrittenArchive {
+    catalog_file: PathBuf,
+    data_path: String,
+    access_key_id_file: PathBuf,
+    secret_access_key_file: PathBuf,
+    #[serde(default)]
+    endpoint: Option<String>,
+    #[serde(default)]
+    region: Option<String>,
+    #[serde(default)]
+    keep_days: Option<u32>,
+    #[serde(default)]
+    duckdb: Option<PathBuf>,
+}
+
+/// The settings of the lake; the key of them that is wrong, and what is wrong with it.
+fn archive(written: WrittenArchive) -> Result<Archive, (&'static str, &'static str)> {
+    let mut data_path = written.data_path;
+    let is_plain = |text: &str| {
+        !text.is_empty()
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-._/".contains(&b))
+    };
+    if !data_path
+        .strip_prefix("s3://")
+        .is_some_and(|rest| !rest.starts_with('/') && is_plain(rest))
+    {
+        return Err((
+            "archive.dataPath",
+            "is not an address such as `s3://records-archive/`",
+        ));
+    }
+    if !data_path.ends_with('/') {
+        data_path.push('/');
+    }
+    let mut endpoint = written.endpoint;
+    if let Some(url) = &mut endpoint {
+        url.truncate(url.trim_end_matches('/').len());
+        let has_path = url
+            .split_once("://")
+            .is_some_and(|(_, rest)| rest.contains(['/', '?', '#']));
+        if !is_http_url(url) || has_path {
+            return Err((
+                "archive.endpoint",
+                "is not an http(s) address without user information or path",
+            ));
+        }
+    }
+    let region = written.region.unwrap_or_else(|| "us-east-1".to_string());
+    if !is_plain(&region) {
+        return Err(("archive.region", "is not a region"));
+    }
+    Ok(Archive {
+        catalog_file: written.catalog_file,
+        data_path,
+        access_key_id_file: written.access_key_id_file,
+        secret_access_key_file: written.secret_access_key_file,
+        endpoint,
+        region,
+        keep_days: written.keep_days.unwrap_or(30),
+        duckdb: written.duckdb.unwrap_or_else(|| PathBuf::from(DUCKDB)),
+    })
+}
+
 /// The single sign-on in front of the web pages.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -216,6 +312,12 @@ struct Backup {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WrittenUploads {
+    max_mib: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Written {
     url: String,
     data: PathBuf,
@@ -225,6 +327,8 @@ struct Written {
     web: Option<PathBuf>,
     #[serde(default)]
     backup: Option<Backup>,
+    #[serde(default)]
+    uploads: Option<WrittenUploads>,
     owners: Vec<Owner>,
     #[serde(default)]
     github_app: Option<GithubApp>,
@@ -232,6 +336,8 @@ struct Written {
     mirror: Option<Mirror>,
     #[serde(default)]
     records: Option<WrittenRecords>,
+    #[serde(default)]
+    archive: Option<WrittenArchive>,
     #[serde(default)]
     sign_on: Option<SignOn>,
     #[serde(default)]
@@ -253,11 +359,15 @@ pub struct Config {
     /// The directory of the built web pages.
     pub web: PathBuf,
     pub backup: Option<PathBuf>,
+    /// How large one uploaded file may be, in MiB.
+    pub upload_max_mib: u64,
     pub owners: Vec<Owner>,
     pub github_app: Option<GithubApp>,
     pub mirror: Option<Mirror>,
     /// Where records live that this server does not keep alone.
     pub records: Option<RecordsHost>,
+    /// Where superseded evidence goes; `None`: it stays in the records.
+    pub archive: Option<Archive>,
     pub sign_on: Option<SignOn>,
     /// Who may approve on the web; empty without a sign-on.
     pub approvers: Vec<Approver>,
@@ -267,6 +377,9 @@ pub struct Config {
 
 /// Where the image puts the web pages.
 const WEB: &str = "/usr/share/canon/web";
+
+/// Where the image puts DuckDB.
+const DUCKDB: &str = "/usr/lib/canon/duckdb";
 
 /// GitHub Actions' issuer.
 const GITHUB_ACTIONS: &str = "https://token.actions.githubusercontent.com";
@@ -441,6 +554,12 @@ impl Config {
         if file.data.as_os_str().is_empty() {
             return Err(invalid("data", "is empty"));
         }
+        let upload_max_mib = file
+            .uploads
+            .map_or(UPLOAD_MAX_MIB, |uploads| uploads.max_mib);
+        if upload_max_mib == 0 {
+            return Err(invalid("uploads.maxMib", "is not a whole number from 1 on"));
+        }
         let mut owners = file.owners;
         if owners.is_empty() {
             return Err(invalid("owners", "names no owner"));
@@ -491,6 +610,11 @@ impl Config {
             .map(|written| records_host(written, &owners))
             .transpose()
             .map_err(|(field, problem)| invalid(&field, &problem))?;
+        let archive = file
+            .archive
+            .map(archive)
+            .transpose()
+            .map_err(|(field, problem)| invalid(field, problem))?;
         let approvers = match (&file.sign_on, &file.approvers_file) {
             (None, None) => Vec::new(),
             (None, Some(_)) => return Err(invalid("approversFile", "needs `signOn`")),
@@ -513,10 +637,12 @@ impl Config {
             canon: file.canon.unwrap_or_else(|| PathBuf::from("canon")),
             web: file.web.unwrap_or_else(|| PathBuf::from(WEB)),
             backup: file.backup.map(|backup| backup.dir),
+            upload_max_mib,
             owners,
             github_app,
             mirror: file.mirror,
             records,
+            archive,
             sign_on: file.sign_on,
             approvers,
             github_actions: file.github_actions.then_some(actions_issuer),
@@ -555,6 +681,23 @@ mod tests {
         assert_eq!(config.url, "https://canon.example.com");
         assert!(config.serves("acme"));
         assert_eq!(config.canon, PathBuf::from("canon"));
+    }
+
+    #[test]
+    fn a_file_may_be_25_mib_unless_the_settings_say_more_or_less() {
+        let with = |uploads: &str| Config::parse(&format!("{GOOD}{uploads}"), "c.yaml");
+        assert_eq!(with("").unwrap().upload_max_mib, 25);
+        assert_eq!(
+            with("uploads: {maxMib: 200}\n").unwrap().upload_max_mib,
+            200
+        );
+        assert_eq!(
+            field(&format!("{GOOD}uploads: {{maxMib: 0}}\n")),
+            "uploads.maxMib"
+        );
+        for wrong in ["{maxMib: -1}", "{maxMib: 2.5}", "{maxMb: 30}", "{}"] {
+            with(&format!("uploads: {wrong}\n")).unwrap_err();
+        }
     }
 
     #[test]

@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -490,19 +492,7 @@ fn role(name: &str) -> RoleId {
 }
 
 fn json_files(dir: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return out;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            out.extend(json_files(&path));
-        } else if path.extension().is_some_and(|e| e == "json") {
-            out.push(path);
-        }
-    }
-    out
+    records::record_files(dir)
 }
 
 fn ledger_files(repo: &Path) -> usize {
@@ -1175,8 +1165,10 @@ fn gate_check_106_gate_install_hooks_with_dry_run_reports_what_it_would_install_
         .into_keys()
         .filter(|p| !before.contains_key(p))
         .collect();
-    // The lock file and `.canon/format` (F1 self-heal on a clean repo) are written alongside the installed hooks.
+    // The lock file, and `.canon/format` with the line for git beside it (F1 self-heal on a clean repo), are written alongside
+    // the installed hooks.
     let expected: Vec<PathBuf> = [
+        ".canon/.gitattributes",
         ".canon/format",
         ".canon/repo-write.lock",
         ".canon/scripts/canon-gate-pre-commit.sh",

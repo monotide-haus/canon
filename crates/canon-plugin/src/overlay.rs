@@ -431,7 +431,9 @@ mod tests {
         let body = compose_overlay_body(&envelope, fields);
         let diags = validate_overlay_body(&coverage_decl(), &body).unwrap_err();
         assert!(
-            diags.iter().any(|d| d.code == E_PLUGIN_BODY_UNDECLARED),
+            diags
+                .iter()
+                .any(|d| d.code == E_PLUGIN_BODY_UNDECLARED && d.message.contains("`notes`")),
             "{diags:?}"
         );
     }

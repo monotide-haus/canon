@@ -49,16 +49,18 @@ Feature: format approvals
   @subject:record-format
   @case:happy
   @flow:canon-0-61-policy-approval-keep.F2
+  @flow:canon-0-63-1-policy-alone.F2
   @format.approvals.05
-  Scenario: A brief approval co-approves an unapproved or changed policy with the brief approval's approver, note and relay fields
-    Given a repository with no policy approval file, and one whose .canon/policy.yaml changed after its approval
-    When a direct and then a relayed canon briefs approve run
-    Then the approval file is written for the current digest with the brief approval's approver and relay fields and the output prints the policy clause
+  Scenario: A brief approval approves a never-approved policy with the brief approval's approver and note
+    Given a repository with no policy approval file
+    When a direct canon briefs approve runs
+    Then the approval file is written for the current digest with the brief approval's approver and note and the output prints the policy clause
 
   # canon: {"schema":1,"at":"2026-12-21T13:05:19Z","actor":{"agent_id":"canon-owner","role":"planner","session_id":"ses_0f16c844a5d5661f26f85870"}}
   @subject:record-format
   @case:failure
   @flow:canon-0-61-policy-approval-keep.F2
+  @flow:canon-0-63-1-policy-alone.F2
   @format.approvals.06
   Scenario: A crash after the change_state target or after the policy target on an unapproved policy is reconciled into one change_state record, one policy approval and the display line
     Given a repository whose policy is unapproved
@@ -85,3 +87,26 @@ Feature: format approvals
     When canon subjects move to shipped, canon briefs approve direct and delegated, canon gate check and canon policy get run
     Then the three commands refuse with POLICY_APPROVAL_DENIED and the same hint to restore read permission
     And the gate and policy get name read permission too, and none of them says to run canon policy approve
+
+  # canon: {"schema":1,"at":"2026-12-24T02:25:52Z","actor":{"agent_id":"SrvWeb","role":"planner"}}
+  @subject:record-format
+  @case:happy
+  @flow:canon-0-63-1-policy-alone.F1
+  @format.approvals.09
+  Scenario: A brief approval leaves a changed policy unapproved and says so, however it is given
+    Given a policy approved by a person and changed since
+    When canon briefs approve runs directly, relayed, over two briefs at once, and through the dashboard approve path
+    Then each brief is approved and the policy approval file is byte for byte unchanged
+    And the printed line says that the policy needs its own approval and names the command in the form the caller can run
+    And the JSON answer has policyApproved false and the warning POLICY_CHANGED_SINCE_APPROVAL
+
+  # canon: {"schema":1,"at":"2026-12-24T02:25:54Z","actor":{"agent_id":"SrvWeb","role":"planner"}}
+  @subject:record-format
+  @case:failure
+  @flow:canon-0-63-1-policy-alone.F1
+  @format.approvals.10
+  Scenario: A repeated brief approval leaves a changed policy, and canon policy approve is what approves it
+    Given a brief approved after its policy changed
+    When the same approval runs again, and then canon gate check
+    Then it reports unchanged, the policy approval file is still the earlier one and the gate fails over the policy
+    And after canon policy approve the gate no longer names the policy

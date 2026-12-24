@@ -67,7 +67,7 @@ fn every_well_formed_fixture_round_trips_through_git_tier() {
 }
 
 #[test]
-fn every_kind_lands_one_directory_level_below_the_root_with_no_area() {
+fn every_kind_lands_in_its_own_directory_and_three_of_them_in_folders() {
     let dir = tempfile::tempdir().unwrap();
     let tier = GitTier::new(dir.path());
 
@@ -76,22 +76,25 @@ fn every_kind_lands_one_directory_level_below_the_root_with_no_area() {
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let receipt = tier.write(&RawWrite(RawRecord(json))).unwrap();
+        let folder = match kind {
+            RecordKind::Evidence => "month=",
+            RecordKind::Review => "area=",
+            RecordKind::Finding => "change=",
+            _ => "",
+        };
         assert!(
-            !receipt.location.contains("area="),
-            "{}: location {:?} must have no area level (R1)",
-            kind.as_str(),
+            receipt
+                .location
+                .starts_with(&format!("kind={}/{folder}", kind.as_str())),
+            "{}",
             receipt.location
         );
         assert_eq!(
             std::path::Path::new(&receipt.location).components().count(),
-            2,
-            "{}: `kind=<kind>/<name>.json`, {:?}",
-            kind.as_str(),
+            if folder.is_empty() { 2 } else { 3 },
+            "{}",
             receipt.location
         );
-        assert!(receipt
-            .location
-            .starts_with(&format!("kind={}/", kind.as_str())));
     }
 }
 
@@ -129,11 +132,6 @@ fn a_finding_whose_round_reviewed_a_worktree_round_trips_through_git_tier() {
         "the natural key is change-keyed, never sha-keyed: {}",
         receipt.location
     );
-    assert!(
-        !receipt.location.contains("/area="),
-        "a finding is never area-scoped"
-    );
-
     let result = tier
         .read(&TierQuery::kind(RecordKind::Finding))
         .expect("reading the finding back");

@@ -55,6 +55,12 @@ export interface FindingRecord {
   file_ref?: string;
 }
 
+/** A file a record names: its bytes are the server's by their hash. */
+export interface Attached {
+  path: string;
+  sha256: string;
+}
+
 export interface ReviewRecord {
   at: string;
   actor: Actor;
@@ -63,6 +69,7 @@ export interface ReviewRecord {
   change_id?: string;
   outcome?: string;
   plan?: { round: number; verdict: string; digest: string };
+  artifacts?: Attached[];
 }
 
 export interface EvidenceRecord {
@@ -72,6 +79,7 @@ export interface EvidenceRecord {
   verification?: string;
   validation?: string;
   verdict?: string;
+  attachments?: Attached[];
 }
 
 export interface RecordItem<R> {
@@ -222,6 +230,10 @@ export const readChange = (repository: string, change: string, reloads = true) =
 
 export const fileHref = (repository: string, change: string, id: string) =>
   `${changePath(repository, change)}/files/${encodeURIComponent(id)}`;
+
+/** The file a record names; the server tells its kind from `name`. */
+export const attachedHref = (repository: string, sha256: string, name: string) =>
+  `${repositoryPath(repository)}/attachments/${sha256}/${encodeURIComponent(name)}`;
 
 /** Approve the brief the page shows: `digest` is the one it was read with. */
 export const approveBrief = (repository: string, change: string, digest: string) =>

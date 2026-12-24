@@ -12,6 +12,8 @@
 mod harness;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod rule_support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -640,12 +642,8 @@ impl Signed {
 
     /// The evidence records of `auth.login.02` that carry an approval, with the approval.
     fn approvals(&self) -> Vec<Value> {
-        files_under(&self.repo.join(".canon/ledger/kind=evidence"), "json")
-            .iter()
-            .filter_map(|path| {
-                serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap_or_default())
-                    .ok()
-            })
+        records::records_below(&self.repo.join(".canon/ledger/kind=evidence"))
+            .into_iter()
             .filter(|record| {
                 record["scenario_id"] == "auth.login.02" && record["approval"].is_object()
             })

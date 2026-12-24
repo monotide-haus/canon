@@ -50,6 +50,18 @@
       ],
       "default": null
     },
+    "briefs": {
+      "description": "How briefs are judged (0.63.1); parsed into [`BriefsSection`].",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BriefsSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "code_scopes": {
       "description": "The paths each scenario area or surface covers (0.38), by key.",
       "type": [
@@ -216,6 +228,24 @@
             "null"
           ],
           "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "BriefsSection": {
+      "description": "`briefs:` (0.63.1).",
+      "type": "object",
+      "properties": {
+        "risk_words": {
+          "description": "The words of a brief line that a delegated approval wants answered, by kind.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RiskWordsSection"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -637,6 +667,33 @@
         "effects",
         "min_human_approvals"
       ]
+    },
+    "RiskWordsSection": {
+      "description": "`briefs.risk_words` (0.63.1). A list that is there replaces canon's own of its kind; an empty one turns the kind off.",
+      "type": "object",
+      "properties": {
+        "contact": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "deletion": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "SecretsCapability": {
       "description": "How an adapter may hold secrets.",

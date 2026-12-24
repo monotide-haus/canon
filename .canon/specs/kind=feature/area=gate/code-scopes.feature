@@ -160,7 +160,7 @@ Feature: gate code-scopes
     When `canon briefs approve` approves the chore
     Then the brief is approved, the policy approval file is as it was, and the output names `core` alone (`--json`: `policyApproved` false and `policyHeld` lists `core`)
     And the move to shipped fails closed with `POLICY_APPROVAL_STALE` until a human runs `canon policy approve`
-    And a first policy approval, and a brief approval over unchanged scopes, record the policy approval as before
+    And a first policy approval records it as before, and a brief approval after a later edit with unchanged scopes leaves the approval as it was
 
   # canon: {"schema":1,"at":"2026-11-06T09:25:24Z","actor":{"agent_id":"impl-code-scopes","session_id":"s-0-38-code-scopes"}}
   @subject:gate-trust-spine

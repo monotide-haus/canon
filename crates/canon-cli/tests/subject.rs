@@ -1383,6 +1383,78 @@ fn a_review_from_the_evidence_session_does_not_count_under_distinct_actor() {
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 }
 
+/// The write cannot compare the reviewer with evidence it cannot read, and an older verdict that says the same keeps the
+/// review current. The gate compares them again on every read, so the review does not count once the line is mended.
+#[test]
+fn evidence_storage_20_an_authors_review_beside_a_damaged_line_does_not_count_after_the_mend() {
+    let evidence = |scenario: &str, actor: &str, session: &str| {
+        let actor = Actor::new(actor, RoleId::parse("implementer").unwrap())
+            .with_session(SessionId::parse(session).unwrap());
+        EvidenceRecord::new(
+            Envelope::current(RecordKind::Evidence, Utc::now(), actor)
+                .with_activity(RecordActivity::Verification),
+            None,
+            Some(ScenarioId::parse(scenario).unwrap()),
+            None,
+            EvidenceVerdict::Faithful,
+        )
+        .with_project_id(ProjectId::parse("demo").unwrap())
+    };
+    for (actor, session, named) in [
+        ("reviewer-2", "sess-new", "`sess-new`"),
+        ("impl-new", "sess-review", "`impl-new`"),
+    ] {
+        let dir = repo();
+        let repo = dir.path();
+        write_policy(repo, REQUIRE_REVIEW);
+        seed_attested_subject_in_session(repo, Some("sess-impl"));
+        // the other line of its file keeps this one in the ledger
+        ledger(repo)
+            .write_batch(&[
+                &evidence("world.demo.01", "impl-old", "sess-old"),
+                &evidence("world.other.01", "impl-old", "sess-old"),
+            ])
+            .unwrap();
+        let before = evidence_files(repo);
+        ledger(repo)
+            .write(&evidence("world.demo.01", "impl-new", "sess-new"))
+            .unwrap();
+        let file = evidence_files(repo)
+            .into_iter()
+            .find(|file| !before.contains(file) && file.starts_with(repo.join(".canon/ledger")))
+            .expect("the newest evidence");
+        let whole = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, &whole[..whole.len() / 2]).unwrap();
+
+        let reviewed = review_via_cli(repo, actor, Some(session));
+        assert!(reviewed.status.success(), "{actor}: {}", stderr(&reviewed));
+        let into_scope = ["subjects", "move", "demo-subject", "--to", "verifying"];
+        let place = format!("{}:1", file.file_name().unwrap().to_str().unwrap());
+        for more in [&[][..], &["--override-reason", "in a hurry"]] {
+            let refused = run(repo, &[&into_scope, more].concat());
+            let said = stderr(&refused);
+            assert_eq!(refused.status.code(), Some(2), "{actor}: {said}");
+            assert!(said.contains(&place), "{actor}: {said}");
+        }
+
+        std::fs::write(&file, &whole).unwrap();
+        let refused = run(repo, &into_scope);
+        let said = stderr(&refused);
+        assert_eq!(refused.status.code(), Some(2), "{actor}: {said}");
+        assert!(
+            said.contains(named) && said.contains("distinct_actor"),
+            "{actor}: {said}"
+        );
+        assert_eq!(current_subject(repo)["status"], "building");
+
+        // somebody else's review counts
+        let other = review_via_cli(repo, "reviewer-3", Some("sess-other"));
+        assert!(other.status.success(), "{}", stderr(&other));
+        let moved = run(repo, &into_scope);
+        assert!(moved.status.success(), "{actor}: {}", stderr(&moved));
+    }
+}
+
 /// Records written before sessions existed keep counting by actor: a
 /// session on one side only never matches.
 #[test]
