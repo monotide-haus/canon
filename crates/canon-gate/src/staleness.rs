@@ -2188,7 +2188,7 @@ mod tests {
         assert_eq!(both_ways("no commit at all", &unborn, &asked), 0);
 
         let mut with_gone = commits.clone();
-        with_gone.push(gone.clone());
+        with_gone.push(gone);
         let url = format!("file://{}", odd.display());
         git(&odd, &["config", "uploadpack.allowFilter", "true"]);
         for (name, how) in [
