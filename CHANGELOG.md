@@ -4,7 +4,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.63.1 (2026-12-25)
 
-One command that records evidence writes one file, however many scenarios it covers (`canon-0-63-1-evidence-storage`). Before, each scenario had a file of its own, and a large repository collected tens of thousands. In canon's own repository 70,822 evidence files become 375, and `canon status` and `canon gate check` use less CPU and memory. A canon server takes videos and pictures, moves old evidence out of the way, and answers calls that come together one after the other instead of failing them all. A delegated approval looks at more before it approves; a person's own approval waits for none of it.
+One run that records evidence, such as `canon evidence add-all`, writes one file, however many scenarios it covers (`canon-0-63-1-evidence-storage`). Before, each scenario had a file of its own, and a large repository collected tens of thousands. In canon's own repository 71,180 evidence files become 377, and `canon status` and `canon gate check` use less CPU and memory. A canon server takes videos and pictures, moves old evidence out of the way, and answers calls that come together one after the other instead of failing them all. A delegated approval looks at more before it approves; a person's own approval waits for none of it.
 
 ### Before you upgrade
 
@@ -86,7 +86,8 @@ On a server:
 
 ### Known limits
 
-- On a server, reading the whole evidence of a very large repository at once (`canon query --kind evidence --history` without `--since`) takes much of the server's memory: about 2 GB at 70,000 records. Give `--since`.
+- On a server, reading the whole evidence of a very large repository at once (`canon query --kind evidence --history` without `--since`) takes much of the server's memory: about 1.5 GB at 70,000 records. Give `--since`.
+- A batch of `canon evidence add --input` is a run for each element, so it writes a file for each. `canon evidence add-all` writes one.
 
 ## 0.63.0 (2026-12-24)
 
