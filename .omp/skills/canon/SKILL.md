@@ -5,7 +5,7 @@ description: Use for every build, implement, add-a-feature, change-a-feature or 
 
 # Canon
 
-This repo is managed with canon (canon 0.63.0-rc.1). Canon records the work as evidence and a gate grades it. This file is a stub: the full guide is built into the `canon` binary, so it always matches the version you run.
+This repo is managed with canon (canon 0.63.0). Canon records the work as evidence and a gate grades it. This file is a stub: the full guide is built into the `canon` binary, so it always matches the version you run.
 
 ## The loop
 
@@ -18,7 +18,8 @@ This repo is managed with canon (canon 0.63.0-rc.1). Canon records the work as e
 ## The rest comes from the binary
 
 - Run `canon skills get canon` for the full guide (`--full` appends every reference).
+- If `canon.yaml` has `remote:` (a server), run `canon skills get canon-storage` first.
 - Run `canon skills get role-implementer` for your role (also `role-planner`, `role-reviewer`, `role-orchestrator`).
 - Never guess an argument: your role guide's Commands block lists every argument of every operation the role uses; ask `canon schema <operation>` only for an operation it does not list, or after an `INPUT_INVALID` refusal.
 - Human-only acts (`canon briefs approve`, `canon policy approve`, `canon divergences accept`, `canon changes drop`, `canon changes defer`, `canon changes reopen`, a `canon migrate --commit` that re-binds `Approved:` lines): show the human what they approve (`canon briefs get <slug> --body`, to their own view, never retyped), ask with the harness question tool (`ask` in omp, `AskUserQuestion` in Claude Code, otherwise in the chat), count only an explicit approval, then record it with `--relayed-via <tool> --relay-ref <source>`; never remove your role to get past the refusal (`canon skills get role-planner` has the steps).
-- Delegated approval: when the owner delegated the approval of briefs to your role (`delegation:` in the approved `.canon/policy.yaml`; `canon status` names the steps), no human's answer is needed: an independent reviewer records `canon reviews brief`, and the orchestrator runs `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated` (add `--digest <slug>=<digest shown>` to bind it to the brief you read) once the latest review is a clean approve (`canon skills get role-orchestrator`).
+- Delegated approval: when the owner delegated the approval of briefs to your role (`delegation:` in the approved `.canon/policy.yaml`; `canon status` names the steps), no human's answer is needed: an independent reviewer records `canon reviews brief`, and the orchestrator runs `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated` once the latest review is a clean approve (`canon skills get role-orchestrator`).

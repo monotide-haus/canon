@@ -515,6 +515,10 @@
             "summary": "Check, lock and show workflow definitions (workflow/1, scale/1), and record a change's progress through them"
           },
           {
+            "collection": "records",
+            "summary": "Read what became of records a canon server answered as done"
+          },
+          {
             "collection": "roadmap",
             "summary": "Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)"
           },
@@ -883,6 +887,12 @@
           },
           {
             "effect": "read",
+            "on": "collection",
+            "operation": "records.missing",
+            "summary": "List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only"
+          },
+          {
+            "effect": "read",
             "operation": "regime-show",
             "summary": "Build a canonical regime key for hook scripts"
           },
@@ -1098,6 +1108,11 @@
             "summary": "Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind"
           },
           {
+            "effect": "read",
+            "operation": "workflows.get",
+            "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)"
+          },
+          {
             "effect": "write",
             "on": "collection",
             "operation": "workflows.judge",
@@ -1114,12 +1129,6 @@
             "on": "collection",
             "operation": "workflows.retire",
             "summary": "Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted"
-          },
-          {
-            "effect": "read",
-            "on": "item",
-            "operation": "workflows.show",
-            "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)"
           },
           {
             "effect": "write",
@@ -1200,6 +1209,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -1392,6 +1402,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -1755,6 +1766,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -2211,6 +2223,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -2514,6 +2527,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -2841,6 +2855,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -3924,6 +3939,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -4301,6 +4317,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -4649,6 +4666,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -5123,6 +5141,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -5430,6 +5449,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -5881,6 +5901,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -6550,6 +6571,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -7128,6 +7150,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -7457,6 +7480,17 @@
                 },
                 "type": "array"
               },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done, of any change, that are missing since the git host of a server's records was put back\n(0.63). `changes get` alone fills it; absent when none is."
+              },
               "reviews": {
                 "$ref": "#/schemas/Part2"
               },
@@ -7597,6 +7631,31 @@
             },
             "required": [
               "id"
+            ],
+            "type": "object"
+          },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
             ],
             "type": "object"
           },
@@ -7760,6 +7819,27 @@
             ],
             "type": "object"
           },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
+            ],
+            "type": "object"
+          },
           "Severity": {
             "description": "A finding's severity.",
             "enum": [
@@ -7901,6 +7981,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -8306,6 +8387,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -8613,6 +8695,17 @@
                   "$ref": "#/schemas/NotCounted"
                 },
                 "type": "array"
+              },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63);\nabsent when none is."
               }
             },
             "required": [
@@ -8660,6 +8753,17 @@
                   "$ref": "#/schemas/Write"
                 },
                 "type": "array"
+              },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done, of any change, that are missing since the git host of a server's records was put back\n(0.63). `changes get` alone fills it; absent when none is."
               },
               "reviews": {
                 "$ref": "#/schemas/Part2"
@@ -8813,6 +8917,31 @@
                 "type": "string"
               }
             },
+            "type": "object"
+          },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
             "type": "object"
           },
           "Kind": {
@@ -8988,6 +9117,27 @@
               "bytes",
               "sha256",
               "record"
+            ],
+            "type": "object"
+          },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
             ],
             "type": "object"
           },
@@ -9183,6 +9333,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -9780,6 +9931,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -10186,6 +10338,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -11376,6 +11529,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -12018,6 +12172,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -12461,6 +12616,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -12642,6 +12798,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -12801,6 +12958,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -13043,6 +13201,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -13476,6 +13635,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -14092,6 +14252,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -14540,6 +14701,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -14898,6 +15060,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -15252,6 +15415,7 @@
           "SPEC_ROOT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -16062,6 +16226,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -17265,6 +17430,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -18253,6 +18419,7 @@
           "TASK_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_FAILED",
           "WRITE_UNAVAILABLE"
         ],
@@ -18896,6 +19063,7 @@
           "TYPED_ATOMS_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -19663,7 +19831,6 @@
           },
           {
             "cli": {
-              "short": "o",
               "valueName": "FILE"
             },
             "help": "Write the manifest to this file (mode 0600) instead of stdout",
@@ -19764,6 +19931,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -20519,6 +20687,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -20558,6 +20727,13 @@
             ],
             "code": "INPUT_INVALID",
             "description": "the id is `<area>.<surface>`: two `[a-z0-9-]+` words and exactly one `.`."
+          },
+          {
+            "arguments": [
+              "title"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the title is one line: it holds no line break."
           }
         ],
         "x-canon": {
@@ -20585,6 +20761,12 @@
             {
               "id": "auth.login.01",
               "title": "Login"
+            }
+          ],
+          [
+            {
+              "id": "auth.login",
+              "title": "Log\nin"
             }
           ]
         ],
@@ -20843,6 +21025,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -21045,6 +21228,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -21290,6 +21474,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -21757,6 +21942,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -22415,6 +22601,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -23008,6 +23195,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -23570,6 +23758,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -24356,6 +24545,7 @@
           "UNVERIFIABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -24564,6 +24754,7 @@
           "UNVERIFIABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -24633,7 +24824,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off` or `advisory_records`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records` or `record-unreadable`.",
                 "type": "string"
               },
               "message": {
@@ -24812,6 +25003,17 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63);\nabsent when none is."
               },
               "unverifiable": {
                 "description": "Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks\nabout could not be read (`reasons`).",
@@ -25011,6 +25213,31 @@
             },
             "type": "object"
           },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
+            "type": "object"
+          },
           "Kind": {
             "description": "What a write changed.",
             "enum": [
@@ -25051,6 +25278,27 @@
             "required": [
               "change",
               "url"
+            ],
+            "type": "object"
+          },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
             ],
             "type": "object"
           },
@@ -25216,6 +25464,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -25517,6 +25766,7 @@
           "TYPED_ATOMS_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -25892,6 +26142,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -26735,6 +26986,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -27756,6 +28008,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -28143,6 +28396,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -28824,6 +29078,7 @@
           "STORAGE_UNAVAILABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -29325,6 +29580,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -29710,6 +29966,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -30163,6 +30420,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -30589,6 +30847,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -30817,6 +31076,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
@@ -31208,6 +31468,7 @@
           "SERIALIZE_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -31513,6 +31774,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -32014,6 +32276,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33100,6 +33363,322 @@
     },
     {
       "arguments": {
+        "operation": "records.missing"
+      },
+      "data": {
+        "arguments": [
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "records.missing",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/RecordsMissingReport"
+          }
+        ],
+        "summary": "List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "records.missing",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "records.missing",
+        "schemas": {
+          "ChangeId": {
+            "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+            "type": "string"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
+            "type": "object"
+          },
+          "Mark": {
+            "description": "Why a missing record is marked: it could have stopped a change, or it changed the rules changes are judged by.",
+            "oneOf": [
+              {
+                "const": "refusedReview",
+                "description": "A review that did not sign, or that asked for a revision of the brief.",
+                "type": "string"
+              },
+              {
+                "const": "blockingFinding",
+                "description": "An open blocker.",
+                "type": "string"
+              },
+              {
+                "const": "withdrawnApproval",
+                "description": "A decision that took a change's approval away: deferred, dropped or reopened.",
+                "type": "string"
+              },
+              {
+                "const": "failingEvidence",
+                "description": "Evidence, a divergence or the verification of a workflow step that says the behavior is not there.",
+                "type": "string"
+              },
+              {
+                "const": "rulesEdit",
+                "description": "An edit of the policy or the settings.",
+                "type": "string"
+              }
+            ]
+          },
+          "MissingRecord": {
+            "description": "One missing record.",
+            "properties": {
+              "changes": {
+                "description": "The changes it touched, which the gate does not judge until the server's operator settled it. Empty for a record\nthat belongs to no change: then every change is stopped.",
+                "items": {
+                  "$ref": "#/schemas/ChangeId"
+                },
+                "type": "array"
+              },
+              "commit": {
+                "description": "The missing write it came with.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The record's full id, its file name without `.json`; for a text, a file or a setting its path.",
+                "type": "string"
+              },
+              "kept": {
+                "description": "The commit the server keeps that write in ([`Kept::commit`]).",
+                "type": "string"
+              },
+              "kind": {
+                "description": "The kind of the record (`review`, `finding`, …), else `brief`, `links`, `file`, `scenarios`, `settings` or `other`.",
+                "type": "string"
+              },
+              "mark": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Mark"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "removed": {
+                "description": "The write took the record away instead of adding it.",
+                "type": "boolean"
+              },
+              "subject": {
+                "description": "What it is about: `scenario cart.add.01`, `brief of add-cart`, `finding 1.2 of add-cart`.",
+                "type": "string"
+              },
+              "summary": {
+                "description": "What it said, in its writer's words where it has some.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "changes",
+              "subject",
+              "commit",
+              "kept"
+            ],
+            "type": "object"
+          },
+          "MissingWrite": {
+            "description": "One missing write: a call that was answered as done.",
+            "properties": {
+              "actor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "kept": {
+                "type": "string"
+              },
+              "operation": {
+                "description": "The operation, `reviews.scenario`.",
+                "type": "string"
+              },
+              "records": {
+                "description": "What it wrote. Empty for a call that left only its receipt.",
+                "items": {
+                  "$ref": "#/schemas/MissingRecord"
+                },
+                "type": "array"
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "commit",
+              "kept",
+              "operation",
+              "at",
+              "records"
+            ],
+            "type": "object"
+          },
+          "RecordsMissingReport": {
+            "description": "`canon records missing`: the records that were answered as done and are not in the current records.",
+            "properties": {
+              "kept": {
+                "description": "The commits the server keeps and its operator has not settled.",
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "open": {
+                "description": "The marked records of changes that are still open and that have no newer one of their kind: the same finding, or a\nreview of the same subject. The server's operator can settle a commit once no record here names it as `kept`. An\nedit of the rules is of no change and is never here.",
+                "items": {
+                  "$ref": "#/schemas/MissingRecord"
+                },
+                "type": "array"
+              },
+              "stopped": {
+                "$ref": "#/schemas/Stopped"
+              },
+              "writes": {
+                "description": "The missing writes, oldest first.",
+                "items": {
+                  "$ref": "#/schemas/MissingWrite"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kept",
+              "writes",
+              "open",
+              "stopped"
+            ],
+            "title": "MissingReport",
+            "type": "object"
+          },
+          "Stopped": {
+            "description": "The changes the gate does not judge.",
+            "properties": {
+              "changes": {
+                "items": {
+                  "$ref": "#/schemas/ChangeId"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "every": {
+                "description": "A missing record belongs to no change, so every change is stopped.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "every",
+              "changes"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "regime-show"
       },
       "data": {
@@ -33181,6 +33760,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33317,6 +33897,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33544,6 +34125,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -33669,6 +34251,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -34009,6 +34592,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -34342,6 +34926,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -34991,6 +35576,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -35535,6 +36121,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -35939,6 +36526,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -36278,6 +36866,7 @@
           "TASK_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -36792,6 +37381,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -37013,6 +37603,7 @@
           "TASK_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -37479,6 +38070,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -37519,6 +38111,20 @@
             ],
             "code": "INPUT_INVALID",
             "description": "the id is a scenario tag `<area>.<surface>.<nn>` (two `[a-z0-9-]+` words and two or more digits), with at most one leading `@`."
+          },
+          {
+            "arguments": [
+              "title"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the title is one line: it holds no line break."
+          },
+          {
+            "arguments": [
+              "flow"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the flow step is one line: it holds no line break."
           }
         ],
         "x-canon": {
@@ -37545,6 +38151,19 @@
             },
             {
               "id": "Auth.login.01",
+              "title": "Login"
+            }
+          ],
+          [
+            {
+              "id": "auth.login.01",
+              "title": "Log\nin"
+            }
+          ],
+          [
+            {
+              "flow": "F1\nF2",
+              "id": "auth.login.01",
               "title": "Login"
             }
           ]
@@ -37965,6 +38584,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -38657,6 +39277,7 @@
           "SPEC_ROOT_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -39490,6 +40111,7 @@
           "STORAGE_MIGRATION_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -39878,6 +40500,7 @@
           "SELFTEST_FAILED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -41124,6 +41747,7 @@
           "UNVERIFIABLE",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -41150,6 +41774,7 @@
                 "inputs.digest",
                 "inputs.files",
                 "policy",
+                "recordsMissing",
                 "roadmap",
                 "statusVersion",
                 "storage",
@@ -41800,6 +42425,31 @@
             },
             "type": "object"
           },
+          "Kept": {
+            "description": "One commit the server keeps because the git host does not have it.",
+            "properties": {
+              "at": {
+                "description": "When the server noticed that the host was put back.",
+                "type": "string"
+              },
+              "commit": {
+                "description": "The commit, by its full id: what the server's operator confirms.",
+                "type": "string"
+              },
+              "writes": {
+                "description": "How many writes answered as done it holds that the current records do not.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "commit",
+              "at",
+              "writes"
+            ],
+            "type": "object"
+          },
           "MissingCase": {
             "properties": {
               "case": {
@@ -41872,6 +42522,27 @@
                 "type": "string"
               }
             ]
+          },
+          "RecordsMissing": {
+            "description": "That records are missing, as every read says it: how many writes and where the server keeps them.",
+            "properties": {
+              "kept": {
+                "items": {
+                  "$ref": "#/schemas/Kept"
+                },
+                "type": "array"
+              },
+              "writes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "writes",
+              "kept"
+            ],
+            "type": "object"
           },
           "RequireAuditSurface": {
             "description": "`spec_coverage.require_audit` in the `policy` section, keyed like\n`policy.yaml` (0.15 D3). `scope` is the resolved status list (the\ndefault `[verifying, shipped]` when the key is omitted); empty means\nevery scenario.",
@@ -42324,6 +42995,17 @@
               },
               "policy": {
                 "$ref": "#/schemas/PolicyStatus"
+              },
+              "recordsMissing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RecordsMissing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63):\n`canon status` itself fills it; absent when none is."
               },
               "roadmap": {
                 "anyOf": [
@@ -42908,6 +43590,7 @@
           "STRATEGY_VERIFIER_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -43326,6 +44009,7 @@
           "STRATEGY_VERIFIER_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -43734,6 +44418,7 @@
           "TRAJECTORY_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -44145,6 +44830,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -45137,6 +45823,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -46070,6 +46757,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -46817,6 +47505,7 @@
           "SUBJECT_REASON_REQUIRED",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -47652,6 +48341,7 @@
           "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -48584,6 +49274,7 @@
           "TYPED_ATOMS_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -48882,6 +49573,7 @@
           "TEXT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -49067,6 +49759,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -49320,6 +50013,7 @@
           "TEXT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -49690,6 +50384,7 @@
           "TRACE_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -49988,6 +50683,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_FAILED",
           "WRITE_UNAVAILABLE"
         ],
@@ -50303,6 +50999,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -51205,6 +51902,659 @@
     },
     {
       "arguments": {
+        "operation": "workflows.get"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The workflow version, `<id>@<version>`",
+            "name": "id",
+            "required": true
+          },
+          {
+            "help": "Print the effective steps: the parent's steps with this version's entries applied",
+            "name": "effective",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--effective"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "CHANGE_NOT_FOUND",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKFLOW_CHECK_FAILED",
+          "WORKFLOW_EVIDENCE_INVALID",
+          "WORKFLOW_HANDOFF_INVALID",
+          "WORKFLOW_HANDOFF_REQUIRED",
+          "WORKFLOW_HANDOFF_STALE",
+          "WORKFLOW_LOCK_CONFLICT",
+          "WORKFLOW_LOCK_REQUIRED",
+          "WORKFLOW_NOT_FOUND",
+          "WORKFLOW_REQUIRED",
+          "WORKFLOW_RETIRE_CONFLICT",
+          "WORKFLOW_ROLE_DENIED",
+          "WORKFLOW_SCALE_INVALID",
+          "WORKFLOW_SCALE_REQUIRED",
+          "WORKFLOW_STEP_CONFLICT",
+          "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_FAILED",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "effective": true,
+            "id": "delivery@1.0.0"
+          }
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "operation": "workflows.get",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkflowShowReport",
+            "schemaVersion": "1.1"
+          }
+        ],
+        "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "workflows.get",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "workflows.get",
+        "schemas": {
+          "EvidenceSpec": {
+            "additionalProperties": false,
+            "description": "What a step's evidence is.",
+            "properties": {
+              "description": {
+                "description": "What the evidence is, in words.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "description": "`path`, `command`, `review`, `record`, `artifact`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "type": "string"
+              },
+              "required": {
+                "description": "Whether `canon workflows done` (or `verify`) needs `--evidence` for the step.",
+                "type": "boolean"
+              },
+              "requiredKeys": {
+                "description": "Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "schema": {
+                "description": "The path, relative to the repository root, of a JSON Schema (draft 2020-12, in JSON, referring only to itself)\nthe artifact must match (`kind: artifact` only). `canon workflows lock` locks its bytes with the version.",
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "required",
+              "kind"
+            ],
+            "type": "object"
+          },
+          "HandsTo": {
+            "additionalProperties": false,
+            "description": "One output a step hands to a step of another workflow.",
+            "properties": {
+              "output": {
+                "description": "One of this step's `outputs`.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "step": {
+                "description": "The receiving step.",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "workflow": {
+                "description": "The receiving workflow version, `<id>@<version>`.",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "workflow",
+              "step",
+              "output"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "effective": {
+                "description": "Print the effective steps: the parent's steps with this version's entries applied",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The workflow version, `<id>@<version>`",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "RoleName": {
+            "description": "One workflow role name in a list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "RoleNames": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "$ref": "#/schemas/RoleName"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            ],
+            "description": "One workflow role name, or a non-empty list of them."
+          },
+          "RoleRule": {
+            "description": "One entry of `roles`: what a writer of a workflow role declares, as one version writes it.",
+            "properties": {
+              "actor": {
+                "description": "The regular expressions one of which matches the whole actor id; absent: any actor.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "as": {
+                "description": "The canon roles a writer may declare; absent: any, or none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "definedIn": {
+                "description": "The workflow version the rule comes from.",
+                "type": "string"
+              },
+              "role": {
+                "description": "The workflow role the rule is about.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "role",
+              "definedIn"
+            ],
+            "type": "object"
+          },
+          "SeparateGroup": {
+            "description": "One group of `separate`, as one version writes it.",
+            "properties": {
+              "definedIn": {
+                "description": "The workflow version the group comes from.",
+                "type": "string"
+              },
+              "roles": {
+                "description": "The workflow roles no actor or session may hold two of in one change.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "roles",
+              "definedIn"
+            ],
+            "type": "object"
+          },
+          "Step": {
+            "description": "One step of a workflow's effective definition, every default applied.",
+            "properties": {
+              "definedIn": {
+                "description": "The workflow version whose file defined the step last (itself, or an ancestor it inherits the step from).",
+                "type": "string"
+              },
+              "doneWhen": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "evidence": {
+                "$ref": "#/schemas/EvidenceSpec"
+              },
+              "handsTo": {
+                "items": {
+                  "$ref": "#/schemas/HandsTo"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "next": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "outputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "requires": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "role": {
+                "description": "The workflow roles that do the step; empty: any.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "skippable": {
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "verify": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/VerifySpec"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "inputs",
+              "outputs",
+              "doneWhen",
+              "evidence",
+              "skippable",
+              "requires",
+              "next",
+              "definedIn"
+            ],
+            "type": "object"
+          },
+          "StepEntry": {
+            "additionalProperties": false,
+            "description": "One entry of `steps`: a step, or (in a workflow with `extends`) an override or a removal of a parent's step.",
+            "properties": {
+              "after": {
+                "description": "In a workflow with `extends`: insert the new step after this step of the parent (default: after the last).",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "before": {
+                "description": "In a workflow with `extends`: insert the new step before this step of the parent.",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "doneWhen": {
+                "description": "When the step counts as done, in words.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "evidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/EvidenceSpec"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What `canon workflows done` takes as the step's evidence. Required on a step."
+              },
+              "handsTo": {
+                "description": "The steps of other workflows this step hands an output to.",
+                "items": {
+                  "$ref": "#/schemas/HandsTo"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "Kebab-case, unique in the workflow.",
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "inputs": {
+                "description": "What the step reads.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "next": {
+                "description": "The steps that follow; empty only on a terminal step. A step may point back to an earlier step (a revise\nloop), never to itself. Required on a step.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "outputs": {
+                "description": "What the step produces; `handsTo` names one of them.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "override": {
+                "description": "In a workflow with `extends`: replace the fields this entry names on the parent's step of this id.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "remove": {
+                "description": "In a workflow with `extends`: drop the parent's step of this id (only a skippable one) with its edges.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "requires": {
+                "description": "Steps that must be done, skipped or not selected first. Default: the previous step in the array (none for the\nfirst); a workflow with `extends` states it on every step it adds.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "role": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RoleNames"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The workflow role (one name or a list) that does the step: the `--workflow-role` of `canon workflows done` must name it."
+              },
+              "skippable": {
+                "description": "Whether `canon workflows skip` may skip the step (default false).",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "title": {
+                "description": "Required on a step; optional on an override.",
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "verify": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/VerifySpec"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The independent verification the step needs before it counts as done."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "VerifyMode": {
+            "description": "How multiple roles in `verify.role` settle a step (0.59).",
+            "oneOf": [
+              {
+                "const": "any",
+                "description": "Any single role in `verify.role` settles the step (default).",
+                "type": "string"
+              },
+              {
+                "const": "all",
+                "description": "Every role in `verify.role` must record a passing verification from distinct sessions.",
+                "type": "string"
+              }
+            ]
+          },
+          "VerifySpec": {
+            "additionalProperties": false,
+            "description": "A step's independent verification.",
+            "properties": {
+              "evidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/EvidenceSpec"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional evidence specification checked on `canon workflows verify` (`--evidence`)."
+              },
+              "independent": {
+                "default": true,
+                "description": "Whether the verification must come from another session and actor than the step's `done` (default true).",
+                "type": "boolean"
+              },
+              "mode": {
+                "$ref": "#/schemas/VerifyMode",
+                "description": "Whether any single role (`any`, default) or every role (`all`) in `role` must record a passing verification."
+              },
+              "role": {
+                "$ref": "#/schemas/RoleNames",
+                "description": "The workflow role (one name or a list) that verifies: the `--workflow-role` of `canon workflows verify` must name it."
+              }
+            },
+            "required": [
+              "role",
+              "independent"
+            ],
+            "type": "object"
+          },
+          "WorkflowShowReport": {
+            "description": "`canon workflows get`: a version as written, or its effective steps.",
+            "properties": {
+              "chain": {
+                "description": "The versions the effective definition is composed of, the root ancestor first.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "effective": {
+                "description": "Whether `steps` are the effective steps (`--effective`) rather than the file's own entries.",
+                "type": "boolean"
+              },
+              "entries": {
+                "description": "Without `--effective`, the file's step entries as written.",
+                "items": {
+                  "$ref": "#/schemas/StepEntry"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "extends": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "lock": {
+                "description": "`locked`, `unlocked` or `changed`.",
+                "type": "string"
+              },
+              "roles": {
+                "description": "With `--effective`, who may write the workflow roles: the rules of every version of `chain`, each with the version\nit comes from.",
+                "items": {
+                  "$ref": "#/schemas/RoleRule"
+                },
+                "type": "array"
+              },
+              "separate": {
+                "description": "With `--effective`, the groups of workflow roles no actor or session may hold two of in one change, likewise.",
+                "items": {
+                  "$ref": "#/schemas/SeparateGroup"
+                },
+                "type": "array"
+              },
+              "steps": {
+                "description": "With `--effective`, the effective steps, every default and composition applied.",
+                "items": {
+                  "$ref": "#/schemas/Step"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "workflow": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "workflow",
+              "file",
+              "lock",
+              "effective",
+              "chain"
+            ],
+            "title": "WorkflowShowReport",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "workflows.judge"
       },
       "data": {
@@ -51329,6 +52679,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -52279,6 +53630,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -52766,6 +54118,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -53560,659 +54913,6 @@
     },
     {
       "arguments": {
-        "operation": "workflows.show"
-      },
-      "data": {
-        "arguments": [
-          {
-            "cli": {
-              "position": 0
-            },
-            "domain": {
-              "pattern": "^[A-Za-z0-9._~:@-]+$"
-            },
-            "help": "The workflow version, `<id>@<version>`",
-            "name": "id",
-            "required": true
-          },
-          {
-            "help": "Print the effective steps: the parent's steps with this version's entries applied",
-            "name": "effective",
-            "valueType": "boolean",
-            "x-canon": {
-              "option": "--effective"
-            }
-          },
-          "repo",
-          "as"
-        ],
-        "effect": "read",
-        "errors": [
-          "ACTOR_DENIED",
-          "CANON_TIMEOUT",
-          "CHANGE_NOT_FOUND",
-          "COMMIT_NOT_FOUND",
-          "COMMIT_REQUIRED",
-          "CONFIG_DENIED",
-          "CONFIG_INVALID",
-          "CONFIG_REQUIRED",
-          "CONFIG_UNAVAILABLE",
-          "IDEMPOTENCY_KEY_CONFLICT",
-          "MIGRATION_CONFLICT",
-          "MIGRATION_REQUIRED",
-          "OWNER_DENIED",
-          "REMOTE_COPY_CONFLICT",
-          "REMOTE_CREDENTIALS_INVALID",
-          "REMOTE_FILE_TOO_LARGE",
-          "REMOTE_OPERATION_UNSUPPORTED",
-          "REMOTE_SERVER_UNSUPPORTED",
-          "REMOTE_SETTINGS_REQUIRED",
-          "REMOTE_UNAVAILABLE",
-          "REPOSITORY_NOT_FOUND",
-          "REPO_DENIED",
-          "REPO_INVALID",
-          "REPO_UNAVAILABLE",
-          "ROLE_INVALID",
-          "UPLOAD_NOT_FOUND",
-          "UPSTREAM_UNAVAILABLE",
-          "WORKFLOW_CHECK_FAILED",
-          "WORKFLOW_EVIDENCE_INVALID",
-          "WORKFLOW_HANDOFF_INVALID",
-          "WORKFLOW_HANDOFF_REQUIRED",
-          "WORKFLOW_HANDOFF_STALE",
-          "WORKFLOW_LOCK_CONFLICT",
-          "WORKFLOW_LOCK_REQUIRED",
-          "WORKFLOW_NOT_FOUND",
-          "WORKFLOW_REQUIRED",
-          "WORKFLOW_RETIRE_CONFLICT",
-          "WORKFLOW_ROLE_DENIED",
-          "WORKFLOW_SCALE_INVALID",
-          "WORKFLOW_SCALE_REQUIRED",
-          "WORKFLOW_STEP_CONFLICT",
-          "WORKFLOW_STEP_NOT_FOUND",
-          "WRITE_FAILED",
-          "WRITE_UNAVAILABLE"
-        ],
-        "examples": [
-          {
-            "effective": true,
-            "id": "delivery@1.0.0"
-          }
-        ],
-        "input": {
-          "maxBytes": 8388608
-        },
-        "kind": "operation",
-        "on": "item",
-        "operation": "workflows.show",
-        "outputs": [
-          {
-            "schemaRef": "#/schemas/WorkflowShowReport",
-            "schemaVersion": "1.1"
-          }
-        ],
-        "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)",
-        "x-canon": {
-          "roles": "all"
-        }
-      }
-    },
-    {
-      "arguments": {
-        "operation": "workflows.show",
-        "schemas": true
-      },
-      "data": {
-        "kind": "schemas",
-        "operation": "workflows.show",
-        "schemas": {
-          "EvidenceSpec": {
-            "additionalProperties": false,
-            "description": "What a step's evidence is.",
-            "properties": {
-              "description": {
-                "description": "What the evidence is, in words.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "kind": {
-                "description": "`path`, `command`, `review`, `record`, `artifact`, or a kind `canon.yaml` `workflows.patterns` declares (`ticket`, …).",
-                "pattern": "^[a-z][a-z0-9-]*$",
-                "type": "string"
-              },
-              "required": {
-                "description": "Whether `canon workflows done` (or `verify`) needs `--evidence` for the step.",
-                "type": "boolean"
-              },
-              "requiredKeys": {
-                "description": "Dot-separated or JSON Pointer keys that must exist and be non-empty in a JSON/YAML artifact (`kind: artifact` only).",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "schema": {
-                "description": "The path, relative to the repository root, of a JSON Schema (draft 2020-12, in JSON, referring only to itself)\nthe artifact must match (`kind: artifact` only). `canon workflows lock` locks its bytes with the version.",
-                "minLength": 1,
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "required",
-              "kind"
-            ],
-            "type": "object"
-          },
-          "HandsTo": {
-            "additionalProperties": false,
-            "description": "One output a step hands to a step of another workflow.",
-            "properties": {
-              "output": {
-                "description": "One of this step's `outputs`.",
-                "minLength": 1,
-                "type": "string"
-              },
-              "step": {
-                "description": "The receiving step.",
-                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-                "type": "string"
-              },
-              "workflow": {
-                "description": "The receiving workflow version, `<id>@<version>`.",
-                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$",
-                "type": "string"
-              }
-            },
-            "required": [
-              "workflow",
-              "step",
-              "output"
-            ],
-            "type": "object"
-          },
-          "Input": {
-            "additionalProperties": false,
-            "properties": {
-              "as": {
-                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
-                "enum": [
-                  "planner",
-                  "implementer",
-                  "reviewer",
-                  "orchestrator"
-                ],
-                "type": "string"
-              },
-              "effective": {
-                "description": "Print the effective steps: the parent's steps with this version's entries applied",
-                "type": "boolean"
-              },
-              "id": {
-                "description": "The workflow version, `<id>@<version>`",
-                "pattern": "^[A-Za-z0-9._~:@-]+$",
-                "type": "string"
-              },
-              "repo": {
-                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
-                "type": "string"
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "type": "object"
-          },
-          "RoleName": {
-            "description": "One workflow role name in a list.",
-            "minLength": 1,
-            "type": "string"
-          },
-          "RoleNames": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "items": {
-                  "$ref": "#/schemas/RoleName"
-                },
-                "minItems": 1,
-                "type": "array"
-              }
-            ],
-            "description": "One workflow role name, or a non-empty list of them."
-          },
-          "RoleRule": {
-            "description": "One entry of `roles`: what a writer of a workflow role declares, as one version writes it.",
-            "properties": {
-              "actor": {
-                "description": "The regular expressions one of which matches the whole actor id; absent: any actor.",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "as": {
-                "description": "The canon roles a writer may declare; absent: any, or none.",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "definedIn": {
-                "description": "The workflow version the rule comes from.",
-                "type": "string"
-              },
-              "role": {
-                "description": "The workflow role the rule is about.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "role",
-              "definedIn"
-            ],
-            "type": "object"
-          },
-          "SeparateGroup": {
-            "description": "One group of `separate`, as one version writes it.",
-            "properties": {
-              "definedIn": {
-                "description": "The workflow version the group comes from.",
-                "type": "string"
-              },
-              "roles": {
-                "description": "The workflow roles no actor or session may hold two of in one change.",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "roles",
-              "definedIn"
-            ],
-            "type": "object"
-          },
-          "Step": {
-            "description": "One step of a workflow's effective definition, every default applied.",
-            "properties": {
-              "definedIn": {
-                "description": "The workflow version whose file defined the step last (itself, or an ancestor it inherits the step from).",
-                "type": "string"
-              },
-              "doneWhen": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "evidence": {
-                "$ref": "#/schemas/EvidenceSpec"
-              },
-              "handsTo": {
-                "items": {
-                  "$ref": "#/schemas/HandsTo"
-                },
-                "type": "array"
-              },
-              "id": {
-                "type": "string"
-              },
-              "inputs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "next": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "outputs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "requires": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "role": {
-                "description": "The workflow roles that do the step; empty: any.",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "skippable": {
-                "type": "boolean"
-              },
-              "title": {
-                "type": "string"
-              },
-              "verify": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/VerifySpec"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "inputs",
-              "outputs",
-              "doneWhen",
-              "evidence",
-              "skippable",
-              "requires",
-              "next",
-              "definedIn"
-            ],
-            "type": "object"
-          },
-          "StepEntry": {
-            "additionalProperties": false,
-            "description": "One entry of `steps`: a step, or (in a workflow with `extends`) an override or a removal of a parent's step.",
-            "properties": {
-              "after": {
-                "description": "In a workflow with `extends`: insert the new step after this step of the parent (default: after the last).",
-                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "before": {
-                "description": "In a workflow with `extends`: insert the new step before this step of the parent.",
-                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "doneWhen": {
-                "description": "When the step counts as done, in words.",
-                "items": {
-                  "type": "string"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "evidence": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/EvidenceSpec"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "What `canon workflows done` takes as the step's evidence. Required on a step."
-              },
-              "handsTo": {
-                "description": "The steps of other workflows this step hands an output to.",
-                "items": {
-                  "$ref": "#/schemas/HandsTo"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "id": {
-                "description": "Kebab-case, unique in the workflow.",
-                "maxLength": 60,
-                "minLength": 1,
-                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-                "type": "string"
-              },
-              "inputs": {
-                "description": "What the step reads.",
-                "items": {
-                  "type": "string"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "next": {
-                "description": "The steps that follow; empty only on a terminal step. A step may point back to an earlier step (a revise\nloop), never to itself. Required on a step.",
-                "items": {
-                  "type": "string"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "outputs": {
-                "description": "What the step produces; `handsTo` names one of them.",
-                "items": {
-                  "type": "string"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "override": {
-                "description": "In a workflow with `extends`: replace the fields this entry names on the parent's step of this id.",
-                "type": [
-                  "boolean",
-                  "null"
-                ]
-              },
-              "remove": {
-                "description": "In a workflow with `extends`: drop the parent's step of this id (only a skippable one) with its edges.",
-                "type": [
-                  "boolean",
-                  "null"
-                ]
-              },
-              "requires": {
-                "description": "Steps that must be done, skipped or not selected first. Default: the previous step in the array (none for the\nfirst); a workflow with `extends` states it on every step it adds.",
-                "items": {
-                  "type": "string"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "role": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/RoleNames"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The workflow role (one name or a list) that does the step: the `--workflow-role` of `canon workflows done` must name it."
-              },
-              "skippable": {
-                "description": "Whether `canon workflows skip` may skip the step (default false).",
-                "type": [
-                  "boolean",
-                  "null"
-                ]
-              },
-              "title": {
-                "description": "Required on a step; optional on an override.",
-                "minLength": 1,
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "verify": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/VerifySpec"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The independent verification the step needs before it counts as done."
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "type": "object"
-          },
-          "VerifyMode": {
-            "description": "How multiple roles in `verify.role` settle a step (0.59).",
-            "oneOf": [
-              {
-                "const": "any",
-                "description": "Any single role in `verify.role` settles the step (default).",
-                "type": "string"
-              },
-              {
-                "const": "all",
-                "description": "Every role in `verify.role` must record a passing verification from distinct sessions.",
-                "type": "string"
-              }
-            ]
-          },
-          "VerifySpec": {
-            "additionalProperties": false,
-            "description": "A step's independent verification.",
-            "properties": {
-              "evidence": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/EvidenceSpec"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Optional evidence specification checked on `canon workflows verify` (`--evidence`)."
-              },
-              "independent": {
-                "default": true,
-                "description": "Whether the verification must come from another session and actor than the step's `done` (default true).",
-                "type": "boolean"
-              },
-              "mode": {
-                "$ref": "#/schemas/VerifyMode",
-                "description": "Whether any single role (`any`, default) or every role (`all`) in `role` must record a passing verification."
-              },
-              "role": {
-                "$ref": "#/schemas/RoleNames",
-                "description": "The workflow role (one name or a list) that verifies: the `--workflow-role` of `canon workflows verify` must name it."
-              }
-            },
-            "required": [
-              "role",
-              "independent"
-            ],
-            "type": "object"
-          },
-          "WorkflowShowReport": {
-            "description": "`canon workflows show`: a version as written, or its effective steps.",
-            "properties": {
-              "chain": {
-                "description": "The versions the effective definition is composed of, the root ancestor first.",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "effective": {
-                "description": "Whether `steps` are the effective steps (`--effective`) rather than the file's own entries.",
-                "type": "boolean"
-              },
-              "entries": {
-                "description": "Without `--effective`, the file's step entries as written.",
-                "items": {
-                  "$ref": "#/schemas/StepEntry"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "extends": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "file": {
-                "type": "string"
-              },
-              "lock": {
-                "description": "`locked`, `unlocked` or `changed`.",
-                "type": "string"
-              },
-              "roles": {
-                "description": "With `--effective`, who may write the workflow roles: the rules of every version of `chain`, each with the version\nit comes from.",
-                "items": {
-                  "$ref": "#/schemas/RoleRule"
-                },
-                "type": "array"
-              },
-              "separate": {
-                "description": "With `--effective`, the groups of workflow roles no actor or session may hold two of in one change, likewise.",
-                "items": {
-                  "$ref": "#/schemas/SeparateGroup"
-                },
-                "type": "array"
-              },
-              "steps": {
-                "description": "With `--effective`, the effective steps, every default and composition applied.",
-                "items": {
-                  "$ref": "#/schemas/Step"
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              "workflow": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "workflow",
-              "file",
-              "lock",
-              "effective",
-              "chain"
-            ],
-            "title": "WorkflowShowReport",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "arguments": {
         "operation": "workflows.skip"
       },
       "data": {
@@ -54351,6 +55051,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -55310,6 +56011,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_FAILED",
           "WRITE_UNAVAILABLE"
         ],
@@ -56315,6 +57017,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -57363,6 +58066,7 @@
           "WORKFLOW_SCALE_REQUIRED",
           "WORKFLOW_STEP_CONFLICT",
           "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
           "WRITE_INVALID",
@@ -58707,6 +59411,24 @@
     },
     {
       "arguments": {
+        "collection": "records"
+      },
+      "data": {
+        "collection": "records",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "records.missing",
+            "summary": "List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only"
+          }
+        ],
+        "summary": "Read what became of records a canon server answered as done"
+      }
+    },
+    {
+      "arguments": {
         "collection": "report"
       },
       "data": {
@@ -59002,6 +59724,11 @@
             "summary": "Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind"
           },
           {
+            "effect": "read",
+            "operation": "workflows.get",
+            "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)"
+          },
+          {
             "effect": "write",
             "on": "collection",
             "operation": "workflows.judge",
@@ -59018,12 +59745,6 @@
             "on": "collection",
             "operation": "workflows.retire",
             "summary": "Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted"
-          },
-          {
-            "effect": "read",
-            "on": "item",
-            "operation": "workflows.show",
-            "summary": "Show one workflow version as written, or with --effective its steps after composition (extends)"
           },
           {
             "effect": "write",
@@ -60658,8 +61379,8 @@
           },
           {
             "code": "MIGRATION_REQUIRED",
-            "fix": "Preview with `canon migrate --json` and commit with `canon migrate --commit --plan-digest <digest>`.",
-            "meaning": "this repository holds unmigrated pre-0.58b records, legacy `Approved:` lines, `approval-relay.json`, or retired SSH approvals; ordinary commands are refused until migration completes",
+            "fix": "For older records preview with `canon migrate --json` and commit with `canon migrate --commit --plan-digest <digest>`; for a newer format upgrade canon.",
+            "meaning": "this repository holds unmigrated pre-0.58b records, legacy `Approved:` lines, `approval-relay.json`, or retired SSH approvals, or `.canon/format` names a format newer than this canon reads; ordinary commands are refused until the migration completes or canon is upgraded",
             "refused": true,
             "retryable": false
           },
@@ -61751,7 +62472,7 @@
           },
           {
             "code": "WORKFLOW_EVIDENCE_INVALID",
-            "fix": "Pass an --evidence value of the step's kind (`canon workflows show <id>@<version>` names it), then run the command again.",
+            "fix": "Pass an --evidence value of the step's kind (`canon workflows get <id>@<version>` names it), then run the command again.",
             "meaning": "`workflows done` got no `--evidence` for a step whose evidence is required, or a value that does not fit the step's evidence kind (`path`: a relative path without `..`; `command`: a non-empty command line; `review`: a review id; `record`: a scenario, finding or workflow event id; another kind: the regular expression `canon.yaml` `workflows.patterns.<kind>` declares); reason `WORKFLOW_EVIDENCE_PATTERN`; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
             "reasons": [
               {
@@ -61760,7 +62481,7 @@
                 "reason": "WORKFLOW_EVIDENCE_MISSING"
               },
               {
-                "fix": "Pass an --evidence value of the step's kind (`canon workflows show <id>@<version>` names it).",
+                "fix": "Pass an --evidence value of the step's kind (`canon workflows get <id>@<version>` names it).",
                 "meaning": "the `--evidence` value does not fit the step's evidence kind, or a step whose evidence is required got none",
                 "reason": "WORKFLOW_EVIDENCE_PATTERN"
               },
@@ -61839,7 +62560,7 @@
           {
             "code": "WORKFLOW_NOT_FOUND",
             "fix": "Pass one of the values the hint lists, or fix the definition in a new version (`canon workflows check`).",
-            "meaning": "`--workflow` (or `workflows show`) names no workflow version under `workflows.root`, the repository configures no `workflows.root` or scale file, a scale level does not exist, or the version does not pass `canon workflows check` (reason `WORKFLOW_UNKNOWN`); the hint lists what is defined; nothing was written",
+            "meaning": "`--workflow` (or `workflows get`) names no workflow version under `workflows.root`, the repository configures no `workflows.root` or scale file, a scale level does not exist, or the version does not pass `canon workflows check` (reason `WORKFLOW_UNKNOWN`); the hint lists what is defined; nothing was written",
             "reasons": [
               {
                 "fix": "Pass one of the trigger ids listed in canon.yaml `workflows.triggers`.",
@@ -61988,6 +62709,13 @@
             ],
             "refused": true,
             "retryable": false
+          },
+          {
+            "code": "WRITE_CONFIRMATION_TIMEOUT",
+            "fix": "Run the same command again: a record that did arrive is not written twice.",
+            "meaning": "the canon server sent the write to the git host that keeps its records and got no answer: it may or may not be recorded",
+            "refused": false,
+            "retryable": true
           },
           {
             "code": "WRITE_DENIED",
@@ -62249,6 +62977,11 @@
             "meaning": "the sources that records refer to could not be read, so references to missing sources were not checked"
           },
           {
+            "code": "REPORT_COPY_NAMES_MACHINE",
+            "fix": "Leave out the --artifact for that file, or keep it when the name may be published.",
+            "meaning": "a `--report` file that is stored without the `hostname` attribute of its suites is bound as an `--artifact` too, whose copy is stored as it is and names the machine"
+          },
+          {
             "code": "RETRIEVE_REGIME_FELL_BACK",
             "fix": "Pass the regime that holds the guidance you want with --regime, or record guidance under the requested regime.",
             "meaning": "`retrieve` served guidance from a regime derived by fallback instead of the one asked for"
@@ -62316,7 +63049,7 @@
           {
             "code": "STALENESS_UNRESOLVABLE",
             "fix": "Read the base commits: in a shallow clone run `git fetch --unshallow`, and check that `git` runs in this repository; a base that is not an ancestor of HEAD (a squash merge, a rebase) is judged as `<base>..HEAD`, so record fresh evidence on the code as it stands to clear it.",
-            "meaning": "some (subject, role) cells of passing evidence could not be checked for staleness against their base commit: it is not in this repository (`base_missing`: a shallow clone, a pruned commit), it is not an ancestor of HEAD (`base_not_ancestor`), or git did not answer (`git_unavailable`); the message counts the cells of each reason and names the first subjects. `canon gate check` says the same as its `staleness_unresolvable` advisory; verdicts and exit statuses are unchanged. `staleness.mode: off` in `.canon/policy.yaml` asks git nothing, so neither is printed"
+            "meaning": "some (subject, role) cells of passing evidence could not be checked for staleness against their base commit: it is not in this repository (`base_missing`: a shallow clone, a pruned commit), it is not an ancestor of HEAD (`base_not_ancestor`), or git did not answer (`git_unavailable`); the message counts the cells of each reason and names each with its subject, record and commit (a text names the first three and how many more). `canon gate check` says the same as its `staleness_unresolvable` advisory; verdicts and exit statuses are unchanged. `staleness.mode: off` in `.canon/policy.yaml` asks git nothing, so neither is printed"
           },
           {
             "code": "STORAGE_ROWS_NOT_CARRIED",
@@ -62430,7 +63163,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.63.0-rc.1"
+    "version": "0.63.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",
@@ -63283,7 +64016,7 @@
       "from": "0.27",
       "kind": "option",
       "new": "--output",
-      "note": "`-o` is the short form",
+      "note": "",
       "old": "--out",
       "rule": "D1 Renames",
       "scope": [
@@ -64489,7 +65222,7 @@
       "to": "0.49.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "none",
       "note": "whoever runs the canon server decides what becomes of a repository",
@@ -64500,7 +65233,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "status",
       "note": "it answers from the server, or says why it cannot",
@@ -64511,7 +65244,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "none",
       "note": "`canon-server export` gives a repository's folder back for local mode",
@@ -64522,7 +65255,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "none",
       "note": "`canon-server import` takes a repository in, and a `remote:` block with `url` and `repository` in canon.yaml points at it",
@@ -64533,7 +65266,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "login",
       "note": "CI keeps a token of the server like everyone else",
@@ -64544,7 +65277,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "status",
       "note": "there is no copy; canon.yaml's `remote:` block names the server",
@@ -64555,7 +65288,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "none",
       "note": "records live on the server and need no landing",
@@ -64566,7 +65299,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "login",
       "note": "`--url` is `--server`",
@@ -64577,7 +65310,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "logout",
       "note": "`--url` is `--server`",
@@ -64588,7 +65321,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "none",
       "note": "a write is on the server when its command has answered",
@@ -64599,7 +65332,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "command",
       "new": "status",
       "note": "there is no copy to sync: every command answers from the server",
@@ -64610,7 +65343,7 @@
       "to": "0.63.0"
     },
     {
-      "from": "0.62.3",
+      "from": "0.62.4",
       "kind": "option",
       "new": "none",
       "note": "records belong to no branch of the product repository",
@@ -64665,6 +65398,30 @@
         "workflows skip",
         "workflows verify",
         "workflows waive"
+      ],
+      "since": "0.63.0",
+      "to": "0.63.0"
+    },
+    {
+      "from": "0.62.4",
+      "kind": "command",
+      "new": "workflows get",
+      "note": "the same operand, options and answer",
+      "old": "workflows show",
+      "rule": "one verb for one read and one spelling for one option (canon-0-63-cli-grammar)",
+      "scope": [],
+      "since": "0.63.0",
+      "to": "0.63.0"
+    },
+    {
+      "from": "0.62.4",
+      "kind": "option",
+      "new": "--output",
+      "note": "no option of canon has a short form",
+      "old": "-o",
+      "rule": "one verb for one read and one spelling for one option (canon-0-63-cli-grammar)",
+      "scope": [
+        "export"
       ],
       "since": "0.63.0",
       "to": "0.63.0"

@@ -132,6 +132,7 @@ use crate::cli_error::CliErrorExt as _;
 use crate::context::{resolve_repo_root, spec_coverage_surface, SpecCoverageSurface};
 use crate::inventory::{load_spec_roots, scan_feature_corpus};
 use crate::json_out::{Report, Warning};
+use crate::next::Scope;
 use crate::role::Role;
 
 /// `canon status --json`'s shape version. Bumped when a field changes
@@ -210,6 +211,10 @@ pub struct StatusReport {
     /// Declarative roadmap and status snapshot health summary (0.60); absent when `roadmap:` is not configured in `canon.yaml`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roadmap: Option<crate::roadmap::RoadmapStatusSummary>,
+    /// The writes answered as done that are missing since the git host of a server's records was put back (0.63):
+    /// `canon status` itself fills it; absent when none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records_missing: Option<crate::missing::RecordsMissing>,
     /// The next steps, role-filtered: carried in `meta.next`, not in `data`; `nextOmitted` and `waitingOn` are in `data`.
     #[serde(skip)]
     #[schemars(skip)]
@@ -805,6 +810,7 @@ pub fn run(repo: &Path, json: bool, fields: Option<&str>) -> u8 {
     let mut report = resolve_for_status(&repo);
     report.inputs = Some(StatusInputs::of(&repo, canon_store::eio::tap::finish()));
     report.storage = StatusStorage::of(&repo);
+    report.records_missing = crate::missing::told(&repo);
     report.apply_role(Role::current(None));
     // A ledger that could not be read gave the report nothing to count (D3): `unverifiable`, never a silent pass.
     let coverage = status_coverage(&repo, &report);
@@ -923,28 +929,33 @@ pub fn split_by_role(steps: Vec<NextStep>, role: Role) -> (Vec<NextStep>, BTreeM
 
 /// Build the report for an already-resolved repo root. The caller has
 /// refreshed a stale scenario index (a writer that reports does, first);
-/// `canon status` itself reads it with [`resolve_with_pending_index`].
+/// `canon status` itself reads it in memory, as [`resolve_for_next`] does.
 pub fn resolve(repo: &Path) -> StatusReport {
-    resolve_with(repo, false, false)
+    resolve_with(repo, false, false, None)
 }
 
-/// [`resolve`] for a command that wrote `.feature` files and must not
-/// write the index: the scenario index a refresh would leave is read in
-/// memory ([`crate::inventory::overlay_stale_index`]), so the report is
-/// the one `canon status` gives after its own refresh.
-pub fn resolve_with_pending_index(repo: &Path) -> StatusReport {
-    resolve_with(repo, true, false)
+/// The report behind the `next:` of a write that touched `scope` ([`crate::next`]). The write may have changed `.feature`
+/// files and must not write the index, so the scenario index a refresh would leave is read in memory
+/// ([`crate::inventory::overlay_stale_index`]) and the steps are those `canon status` gives after its own refresh. Only the
+/// subjects the write joins to are summarised, and what only a status prints (warnings, audits, roadmap) is not worked out:
+/// [`crate::next::scoped`] keeps the same steps of this report as of one that summarises every subject.
+pub fn resolve_for_next(repo: &Path, scope: &Scope) -> StatusReport {
+    resolve_with(repo, true, false, Some(scope))
 }
 
-/// [`resolve_with_pending_index`] for `canon status` itself: it also checks the references of
-/// findings, evidence and subjects against the committed sources ([`crate::references`]) and
-/// counts the plugin overlays that do not read, which the commands that only need the
-/// next steps do not pay for: neither names a step.
+/// The report of `canon status` itself: it also checks the references of findings, evidence and subjects against the
+/// committed sources ([`crate::references`]) and counts the plugin overlays that do not read, which the commands that only
+/// need the next steps do not pay for: neither names a step.
 fn resolve_for_status(repo: &Path) -> StatusReport {
-    resolve_with(repo, true, true)
+    resolve_with(repo, true, true, None)
 }
 
-fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
+fn resolve_with(
+    repo: &Path,
+    pending_index: bool,
+    whole: bool,
+    next_of: Option<&Scope>,
+) -> StatusReport {
     // The report reads the repository and writes nothing.
     let _one_answer = crate::one_answer::hold();
     let registry = SchemaRegistry::load();
@@ -1020,53 +1031,10 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
             .to_string(),
         ));
     }
-    warnings.extend(policy_diagnosis(&ctx.policy));
-    warnings.extend(crate::policy_approval::advisory(repo));
-    warnings.extend(unread_records(&ctx, whole));
-    let corpus: Vec<_> = ctx
-        .corpus_violations
-        .iter()
-        .filter(|(_, v)| v.class != canon_model::FailureClass::OldLayout)
-        .collect();
-    if !corpus.is_empty() {
-        let mut kinds: Vec<&str> = corpus.iter().map(|(kind, _)| kind.as_str()).collect();
-        kinds.sort_unstable();
-        kinds.dedup();
-        let queries = kinds
-            .iter()
-            .map(|k| format!("`canon query --kind {k}`"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let who = if canon_gate::spec_coverage::judges_corpus(&ctx) {
-            format!("`canon gate check` names the misnamed ones, and {queries} reports each")
-        } else {
-            format!("`canon gate check` does not judge them without a `spec_coverage` section; {queries} reports each")
-        };
-        warnings.push(Warning::new(
-            "LEDGER_RECORDS_UNREADABLE",
-            format!(
-                "{} ledger record(s) of kind {} could not be read and are not counted; {who}",
-                corpus.len(),
-                kinds.join(", ")
-            ),
-        ));
+    // A write's `next:` prints no warning, so none is worked out for it.
+    if next_of.is_none() {
+        record_warnings(repo, &ctx, whole, &mut warnings);
     }
-    if let Some(note) = canon_gate::review_gate::unmigrated_review_note(&ctx) {
-        warnings.push(Warning::new(
-            "REVIEW_RECORDS_UNMIGRATED",
-            crate::served::gate_said(note),
-        ));
-    }
-    warnings.extend(
-        crate::brief::override_lines(&ctx)
-            .into_iter()
-            .map(|line| Warning::new("BRIEF_OVERRIDE_ON_RECORD", line)),
-    );
-    warnings.extend(
-        crate::subject::override_lines(&ctx)
-            .into_iter()
-            .map(|line| Warning::new("SUBJECT_OVERRIDE_ON_RECORD", line)),
-    );
 
     let joins = Joins {
         verdicts: latest_verdicts(&ctx),
@@ -1085,24 +1053,39 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         junit_totals: std::cell::RefCell::new(BTreeMap::new()),
         unreadable: std::cell::RefCell::new(BTreeSet::new()),
     };
-    warnings.extend(
-        crate::reverify::scope_warnings(repo, &ctx, &derived.code_tree)
-            .into_iter()
-            .map(|line| Warning::new("CODE_SCOPES_UNMATCHED", line)),
-    );
-    warnings.extend(crate::delegation::warnings(repo));
-    // The cells of passing evidence whose base commit git could not read (0.39): the sentence `canon gate check` says as an advisory.
-    let unresolvable = canon_gate::staleness::unresolvable_cells(&ctx, || {
-        derived.code_tree.get(repo).map(str::to_string)
-    });
-    if !unresolvable.is_empty() {
-        warnings.push(Warning::new(
-            "STALENESS_UNRESOLVABLE",
-            crate::served::unresolvable(&unresolvable),
-        ));
+    if next_of.is_none() {
+        code_warnings(repo, &ctx, &derived.code_tree, &mut warnings);
     }
+    let scenarios = latest_scenarios(&ctx);
+    let scenario_owner: BTreeMap<String, String> = scenarios
+        .iter()
+        .filter_map(|s| {
+            Some((
+                s.scenario_id.as_str().to_string(),
+                s.subject_id.as_ref()?.as_str().to_string(),
+            ))
+        })
+        .collect();
+    let change_subjects = {
+        let mut map: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for subject in &subjects {
+            for change in subject_change_ids(&ctx, subject) {
+                map.entry(change.as_str().to_string())
+                    .or_default()
+                    .push(subject.subject_id.as_str().to_string());
+            }
+        }
+        map
+    };
+    // A subject's summary is by far the dearest part, and the steps of one the write does not join to are dropped.
+    let joined = next_of.and_then(|scope| scope.subjects(&change_subjects, &scenario_owner));
     let mut summaries: Vec<(&Subject, SubjectSummary)> = subjects
         .iter()
+        .filter(|s| {
+            joined
+                .as_ref()
+                .is_none_or(|ids| ids.iter().any(|id| id == s.subject_id.as_str()))
+        })
         .map(|s| (*s, summarize(&ctx, &joins, repo, &derived, s)))
         .collect();
     if !derived.unreadable.borrow().is_empty() {
@@ -1116,7 +1099,6 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         )
     });
 
-    let scenarios = latest_scenarios(&ctx);
     let unowned: Vec<&Scenario> = scenarios
         .iter()
         .copied()
@@ -1137,7 +1119,7 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
                 .push(scenario.scenario_id.as_str());
         }
     }
-    let audits = audit_summary(&ctx);
+    let audits = next_of.is_none().then(|| audit_summary(&ctx)).flatten();
 
     // ── fail closed: .feature edits the index refresh could not take ──
     // The same decision `canon gate check` and the ship guard fail on:
@@ -1323,26 +1305,6 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
         });
     }
 
-    let scenario_owner = scenarios
-        .iter()
-        .filter_map(|s| {
-            Some((
-                s.scenario_id.as_str().to_string(),
-                s.subject_id.as_ref()?.as_str().to_string(),
-            ))
-        })
-        .collect();
-    let change_subjects = {
-        let mut map: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for subject in &subjects {
-            for change in subject_change_ids(&ctx, subject) {
-                map.entry(change.as_str().to_string())
-                    .or_default()
-                    .push(subject.subject_id.as_str().to_string());
-            }
-        }
-        map
-    };
     let summaries = summaries.into_iter().map(|(_, summary)| summary).collect();
     let unowned = unowned
         .iter()
@@ -1364,7 +1326,9 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     );
     report.advisory_mode = advisory_mode;
     report.dangling_references = dangling_references;
-    report.roadmap = crate::roadmap::status_summary(repo, &ctx);
+    if next_of.is_none() {
+        report.roadmap = crate::roadmap::status_summary(repo, &ctx);
+    }
     for (range, id) in owners {
         for slot in &mut report.step_subjects[range] {
             *slot = Some(id.clone());
@@ -1373,6 +1337,76 @@ fn resolve_with(repo: &Path, pending_index: bool, whole: bool) -> StatusReport {
     report.scenario_owner = scenario_owner;
     report.change_subjects = change_subjects;
     report
+}
+
+/// What a report says of the records it read; `whole` as in [`unread_records`].
+fn record_warnings(repo: &Path, ctx: &GateContext, whole: bool, warnings: &mut Vec<Warning>) {
+    warnings.extend(policy_diagnosis(&ctx.policy));
+    warnings.extend(crate::policy_approval::advisory(repo));
+    warnings.extend(unread_records(ctx, whole));
+    let corpus: Vec<_> = ctx
+        .corpus_violations
+        .iter()
+        .filter(|(_, v)| v.class != canon_model::FailureClass::OldLayout)
+        .collect();
+    if !corpus.is_empty() {
+        let mut kinds: Vec<&str> = corpus.iter().map(|(kind, _)| kind.as_str()).collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+        let queries = kinds
+            .iter()
+            .map(|k| format!("`canon query --kind {k}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        warnings.push(Warning::new(
+            "LEDGER_RECORDS_UNREADABLE",
+            format!(
+                "{} ledger record(s) of kind {} could not be read and are not counted; {queries} reports each",
+                corpus.len(),
+                kinds.join(", ")
+            ),
+        ));
+    }
+    if let Some(note) = canon_gate::review_gate::unmigrated_review_note(ctx) {
+        warnings.push(Warning::new(
+            "REVIEW_RECORDS_UNMIGRATED",
+            crate::served::gate_said(note),
+        ));
+    }
+    warnings.extend(
+        crate::brief::override_lines(ctx)
+            .into_iter()
+            .map(|line| Warning::new("BRIEF_OVERRIDE_ON_RECORD", line)),
+    );
+    warnings.extend(
+        crate::subject::override_lines(ctx)
+            .into_iter()
+            .map(|line| Warning::new("SUBJECT_OVERRIDE_ON_RECORD", line)),
+    );
+}
+
+/// What a report says of the code and the configuration the records are held against.
+fn code_warnings(
+    repo: &Path,
+    ctx: &GateContext,
+    code_tree: &crate::reverify::CodeTreeMemo,
+    warnings: &mut Vec<Warning>,
+) {
+    warnings.extend(
+        crate::reverify::scope_warnings(repo, ctx, code_tree)
+            .into_iter()
+            .map(|line| Warning::new("CODE_SCOPES_UNMATCHED", line)),
+    );
+    warnings.extend(crate::delegation::warnings(repo));
+    // The cells of passing evidence whose base commit git could not read (0.39): the sentence `canon gate check` says as an advisory.
+    let unresolvable =
+        canon_gate::staleness::unresolvable_cells(ctx, || code_tree.get(repo).map(str::to_string));
+    if !unresolvable.is_empty() {
+        warnings.push(Warning::new(
+            "STALENESS_UNRESOLVABLE",
+            crate::served::unresolvable(&unresolvable),
+        ));
+    }
 }
 
 /// Advisory mode as `canon status` reports it; `None` for a policy without the key. In the last days of the mode it counts
@@ -1477,6 +1511,7 @@ fn finish(
         inputs: None,
         storage: None,
         roadmap: None,
+        records_missing: None,
         next,
         next_omitted,
         waiting_on: None,

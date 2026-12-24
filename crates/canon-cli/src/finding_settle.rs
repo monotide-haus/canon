@@ -293,6 +293,8 @@ fn delegated(
     ledger_root: &Path,
     open: &[(Key, SettlingFinding)],
 ) -> Result<Decision, CliError> {
+    let changes: Vec<&str> = open.iter().map(|(key, _)| key.0.as_str()).collect();
+    crate::round_cap::whole_history(repo, &changes)?;
     let standing = delegation::Standing::read(repo);
     let grant = delegation::act_grant(&standing, delegate.role, Act::FindingSettle)?;
     let policy_digest = delegation::approved_digest(&standing)?;

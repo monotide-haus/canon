@@ -554,6 +554,39 @@ fn server_web_03_a_listed_person_approves_a_brief_by_one_click() {
 }
 
 #[test]
+fn server_web_03_a_click_on_the_web_approves_the_brief_alone() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let folder = Store::open(&setup.data())
+        .expect("the store")
+        .folder(&Repository::parse(REPOSITORY).expect("a repository"))
+        .expect("the folder");
+    let policy = folder.join(".canon/policy.yaml");
+    let mut text = std::fs::read_to_string(&policy).expect("read the policy");
+    text.push_str("# changed since its approval\n");
+    std::fs::write(&policy, text).expect("write the policy");
+    let record = folder.join(".canon/policy.approval.json");
+    let recorded = std::fs::read(&record).expect("the policy's approval");
+    let server = setup.start();
+    let (_, digest) = setup.waiting_brief();
+    let ana = setup.issuer.person("sub-ana");
+
+    let answer = server.click(&ana, Some(URL), &digest);
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(answer.1["data"]["policyApproved"], false, "{}", answer.1);
+    let (after, _) = setup.waiting_brief();
+    assert!(after.contains("\nApproved: Ana "), "{after}");
+    assert_eq!(std::fs::read(&record).expect("the record"), recorded);
+
+    let link = format!(
+        "{}/web/api/repos/{REPOSITORY}/changes/{WAITING}",
+        server.base
+    );
+    let page = send("GET", &link, &[("X-Id-Token", &ana)], None);
+    assert_eq!(page.1["data"]["policy"], "changed", "{}", page.1);
+}
+
+#[test]
 fn a_persons_refused_click_is_told_the_calls_of_a_server_and_no_file() {
     let setup = Setup::new();
     let _fixture = setup.import_with(&[signing_out(
@@ -885,7 +918,7 @@ fn server_web_14_an_approvers_file_without_a_name_stops_the_server_naming_the_en
     assert_eq!(output.status.code(), Some(2), "{said}");
     assert!(
         said.contains("entry 2") && !said.contains("sub-secret"),
-        "{said}"
+        "the refusal does not name entry 2, or holds the approver's sub"
     );
 }
 

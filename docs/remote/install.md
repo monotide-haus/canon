@@ -40,7 +40,7 @@ backup:
 
 Every key of `settings` is in [Settings](settings.md); the chart's own values are in its `values.yaml`. Leave `signOn` out to run without web pages.
 
-The records live on one volume (`storage`, 20Gi). The hourly backup goes to a second one: put it on other storage, or name a claim you have with `backup.existingClaim` ([what it must support](backup.md#the-backup-volume)).
+The records live on one volume (`storage`, 20Gi), and with [`settings.records`](records-host.md) on a git host too, which then has the state that counts. The hourly backup goes to a second one: put it on other storage, or name a claim you have with `backup.existingClaim` ([what it must support](backup.md#the-backup-volume)).
 
 ## 3. Install the chart
 
@@ -52,6 +52,8 @@ Always name the version. A release candidate, such as `0.63.0-rc.1`, is never ta
 
 The release named `canon-server` has the Service `canon-server`, port 8080. The pod runs as uid 1000 with a read-only root and a memory limit of 2Gi. There is one pod, because one process owns the records, so an upgrade stops the server for a moment.
 
+To keep the records on a git host as well, see [Keep the records on a git host](records-host.md). That page also says what the operator does when [a held commit carries a secret](records-host.md#a-held-commit-carries-a-secret).
+
 ## 4. Route the paths
 
 Send `/repos/` to the Service without a login page, and `/web/` through your single sign-on. [Settings](settings.md#paths) lists every path and what the proxy must do.
@@ -61,11 +63,14 @@ Send `/repos/` to the Service without a login page, and `/web/` through your sin
 ```sh
 kubectl -n canon exec deploy/canon-server -- \
   canon-server import --config /etc/canon/canon-server.yaml --repository acme/widget
-kubectl -n canon exec deploy/canon-server -- \
-  canon-server tokens create --config /etc/canon/canon-server.yaml --name build-host --repositories acme/widget
+(umask 077; kubectl -n canon exec deploy/canon-server -- \
+  canon-server tokens create --config /etc/canon/canon-server.yaml --name build-host --repositories acme/widget \
+  | jq -r .data.token > token)
 ```
 
-The second command prints a token, this once. On the machine that will use it:
+The import takes the default branch only: when `otherBranches` in its answer names branches whose records you need, [collect them into one commit](connect.md#collect-the-records-of-open-branches) and import that before anybody writes to the server.
+
+The second command makes a token, which the server shows only this once, and keeps it in the file `token`. On the machine that will use it:
 
 ```sh
 canon login --server https://canon.example.com --token-stdin < token

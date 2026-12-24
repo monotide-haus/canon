@@ -236,8 +236,10 @@ callers branching on a backend.
 
 Records live in the repository, or on a canon server as
 [the design](docs/design/server.md) describes. A repository on a server
-keeps only a `remote:` pointer in `canon.yaml`. The server then holds the one
-copy of its settings and records, in the same layout, and a client keeps none.
+keeps only a `remote:` pointer in `canon.yaml`. The server then holds its
+settings and records, in the same layout, and a client keeps none. With a git
+host for the records that host has the state that counts, and the server's
+folder is a copy of it.
 A branch, commit or pull request is a link on a change, never a place where
 records live.
 

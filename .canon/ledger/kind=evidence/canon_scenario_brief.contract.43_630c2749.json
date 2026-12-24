@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T09:30:44.912434110Z",
+  "attachments": [
+    {
+      "case": "brief_contract_43_a_shallow_clone_reports_the_reviewed_text_as_unrecoverable",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "dcd78502e9a496749fe8051944bfabf64b4455b6d131113d854c670ab690b50f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9d1290216ffa746007b88897403cf8c067571c22",
+  "digest": "sha256:63904524eda4c519d30c94e1a54642d492d33ae2442f92ef09ba174f0c0edf9d",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios> on cb3a68ce0"
+  },
+  "evidence_sha": "cb3a68ce0dcad2364535889bfc4d062b81c0c6a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 158,
+  "scenario_id": "brief.contract.43",
+  "schema": 3,
+  "staging_id": "205f21b3",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

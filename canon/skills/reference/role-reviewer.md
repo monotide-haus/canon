@@ -177,6 +177,13 @@ usage: canon query --kind <change|task|scenario|run|handoff|review|divergence|tr
 canon query --kind evidence --json
 ```
 ```text
+# List the records a canon server answered as done that are missing since its git host was put back, and mark those that could have stopped a change; reads only
+usage: canon records missing
+```
+```bash
+canon records missing --json
+```
+```text
 # Fetch role-scoped strategy guidance
 usage: canon retrieve --for-role <ROLE> (--regime <KEY> | --domain <NAME>) [--subject <SUBJECT_ID> (with --domain)] [--top <N>]
 ```
@@ -282,18 +289,18 @@ usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_I
 canon workflows done add-login --workflow delivery@1.0.0 --step build --evidence "cargo test" --actor impl-1 --session 0f3a9c --json
 ```
 ```text
+# Show one workflow version as written, or with --effective its steps after composition (extends)
+usage: canon workflows get <ID> [--effective]
+```
+```bash
+canon workflows get delivery@1.0.0 --effective --json
+```
+```text
 # Retire a workflow version the changes moved off, for a newer version of the same id
 usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
 ```
 ```bash
 canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
-```
-```text
-# Show one workflow version as written, or with --effective its steps after composition (extends)
-usage: canon workflows show <ID> [--effective]
-```
-```bash
-canon workflows show delivery@1.0.0 --effective --json
 ```
 ```text
 # Record a skippable step of a change skipped, with the rationale (a workflow_event)

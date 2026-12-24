@@ -231,3 +231,14 @@ Feature: server store
     When it is imported
     Then the import is refused and names the scenario
     And the server has nothing of the repository, and a good commit is imported after it
+
+  # canon: {"schema":1,"at":"2026-12-24T00:00:00Z","actor":{"agent_id":"canon-server-store","role":"planner"}}
+  @subject:remote-mode
+  @case:edge
+  @flow:canon-0-63-server.F6
+  @server.store.23
+  Scenario: An import names the branches whose records it did not take
+    Given a repository with a branch whose records never landed, one that is merely behind and one that landed as a squash
+    When its default branch is imported
+    Then the import runs, and its answer names the first branch only, with its number of files and the changes they belong to
+    And one line of the answer warns of it

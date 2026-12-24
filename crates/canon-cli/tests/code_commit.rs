@@ -411,10 +411,10 @@ fn server_code_03_a_missing_commit_is_unverifiable_and_a_squashed_one_is_judged(
     }
 }
 
-/// Evidence recorded on a commit that never reached the server: a clone says it cannot check it and stays green, a
-/// server has no reason to believe it.
+/// Evidence on a commit the server does not have keeps its verdict, as in a clone that lacks it, and the gate says that
+/// it could not be checked: a repository that squashes and deletes branches stays green when it moves to a server.
 #[test]
-fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_stale() {
+fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_warned_about_and_not_stale() {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     // The same evidence, on code only its author has.
@@ -424,6 +424,7 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_stale() {
     );
     write(&world.local, "core/lib.rs", "pub fn mine() {}\n");
     git(&world.local, &["commit", "-qam", "not pushed"]);
+    let unpushed = git(&world.local, &["rev-parse", "HEAD"]);
     std::fs::remove_dir_all(world.local.join(".canon/ledger")).unwrap();
     copy_dir(
         &world.server.join(".canon/ledger"),
@@ -436,8 +437,26 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_stale() {
     );
 
     let judged = gate(&world.server, Some(&world.first), &["--pull-request", "57"]);
-    assert_eq!(judged.verdict(), (Some(1), "fail"), "{judged:?}");
-    assert_eq!(judged.violations(), ["stale-evidence core.engine.01"]);
+    assert_eq!(judged.verdict(), (Some(0), "pass"), "{judged:?}");
+    let warned = judged.data["advisories"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|advisory| advisory["kind"] == "staleness_unresolvable")
+        .unwrap_or_else(|| panic!("no warning: {judged:?}"));
+    // the sentence names the record and the commit, so that the reader can look for that commit
+    let message = warned["message"].as_str().unwrap();
+    assert!(
+        message.contains("base_missing 1): `core.engine.01` (record ")
+            && message.contains(&format!(", commit {})", &unpushed[..8])),
+        "{message}"
+    );
+    assert!(
+        warned["items"][1].as_str().is_some_and(|item| item
+            .starts_with("base_missing: core.engine.01 record ")
+            && item.ends_with(&unpushed)),
+        "{warned}"
+    );
 }
 
 /// The settings a server keeps in the folder are no code: saving them makes no evidence stale, and a record made there

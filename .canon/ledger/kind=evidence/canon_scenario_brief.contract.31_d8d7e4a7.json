@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T09:30:38.957216155Z",
+  "attachments": [
+    {
+      "case": "brief_contract_31_a_deletion_value_dropped_after_the_review_still_refuses_delegation",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "dcd78502e9a496749fe8051944bfabf64b4455b6d131113d854c670ab690b50f"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9d1290216ffa746007b88897403cf8c067571c22",
+  "digest": "sha256:f5020977be7bb115de1fc275f807d4b1c2d6457e7f6c1bb8647e8119606113f9",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios> on cb3a68ce0"
+  },
+  "evidence_sha": "cb3a68ce0dcad2364535889bfc4d062b81c0c6a3",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 149,
+  "scenario_id": "brief.contract.31",
+  "schema": 3,
+  "staging_id": "43d1883c",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

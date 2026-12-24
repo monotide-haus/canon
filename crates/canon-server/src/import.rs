@@ -9,9 +9,10 @@
 //!
 //! **Out** ([`export`]): the last commit's files as a plain folder for local mode, with the progress database.
 //!
-//! Nothing is changed where the records come from.
+//! Nothing is changed where the records come from. Branches of the product with records the import does not take are named
+//! in its answer.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,7 +24,7 @@ use crate::code::{self, Code, CredentialFiles, Credentials as _, Failed, Remote,
 use crate::git::Git;
 use crate::run::{
     Acting, Caller, Code as Commits, Folder, Found, Invocation, Kind, Operations, Output, Placed,
-    Records, Repositories, Repository, StoreError, Writer,
+    Records, Repositories, Repository, StoreError, Writer, RECORDS_REF,
 };
 use crate::store::{
     at, commit_tree, differing, entries, folder_tree, history, init, inside, is_left_out,
@@ -134,9 +135,11 @@ pub fn import(
         check_out(folder, &files)?;
         no_pointers(folder, &files)?;
         let (commits, missing) = bring_named(folder, &remote, &files)?;
+        let others = other_branches(folder, &commit, &files)?;
         index_scenarios(repository, request.canon, folder, &commit)?;
         save(folder, &commit, &taken.left)?;
-        Ok(json!({
+        store.publish_new(repository, folder)?;
+        let mut report = json!({
             "repository": repository.to_string(),
             "commit": commit,
             "revision": revision(folder)?,
@@ -145,7 +148,12 @@ pub fn import(
             "leftBranches": taken.left,
             "commits": commits,
             "missingCommits": missing,
-        }))
+        });
+        if let Some(warning) = warning(&others) {
+            report["warning"] = json!(warning);
+        }
+        report["otherBranches"] = others.iter().map(OtherBranch::report).collect();
+        Ok(report)
     })
 }
 
@@ -196,7 +204,7 @@ fn text(folder: &Path, name: &str) -> Result<Option<String>, StoreError> {
 }
 
 /// Whether the settings are those of a repository whose records are elsewhere.
-fn records_elsewhere(settings: &str) -> Result<bool, StoreError> {
+pub(crate) fn records_elsewhere(settings: &str) -> Result<bool, StoreError> {
     let settings: serde_yaml::Value = serde_yaml::from_str(settings)
         .map_err(|cause| invalid(CANON_YAML, format!("is not YAML: {cause}")))?;
     Ok(!settings["remote"].is_null() || settings["storage"]["mode"].as_str() == Some("remote"))
@@ -444,8 +452,232 @@ fn left_behind(folder: &Path, default: &str, leave: &[String]) -> Result<Vec<Str
     }
 }
 
+/// A branch of the product with records the import did not take.
+struct OtherBranch {
+    name: String,
+    files: usize,
+    /// The changes whose folder or records are among the files, as far as the names of the files say.
+    changes: BTreeSet<String>,
+}
+
+impl OtherBranch {
+    fn report(&self) -> Value {
+        json!({"branch": self.name, "files": self.files, "changes": self.changes})
+    }
+}
+
+/// How many branches the warning names; the answer's `otherBranches` has them all.
+const NAMED: usize = 5;
+
+/// The one line that says what `others` hold, `None` when there are none.
+fn warning(others: &[OtherBranch]) -> Option<String> {
+    if others.is_empty() {
+        return None;
+    }
+    let mut named: Vec<String> = others
+        .iter()
+        .take(NAMED)
+        .map(|other| format!("{} ({} files)", other.name, other.files))
+        .collect();
+    if others.len() > NAMED {
+        named.push(format!("{} more", others.len() - NAMED));
+    }
+    Some(format!(
+        "records on other branches were not taken: {}; merge what you need and import anew before anybody writes to the server, because an import never adds to a repository the server has",
+        named.join(", ")
+    ))
+}
+
+/// The branches of the product, as fetched, that hold files below `.canon/` which the import did not take.
+///
+/// A file counts by its path and its bytes. One that `commit` or a commit before it had does not count, so a branch that is
+/// merely behind is not named; neither does a record that lies in the archive on one side and in the ledger on the other.
+///
+/// At most five git calls whatever the number of branches, and no file is read: trees are compared, equal folders by their
+/// id alone, and the history of `commit` is walked only when a branch differs.
+fn other_branches(
+    folder: &Path,
+    commit: &str,
+    files: &[Entry],
+) -> Result<Vec<OtherBranch>, StoreError> {
+    let refs = Git::new(
+        folder,
+        [
+            "for-each-ref",
+            "--format=%(objectname) %(refname:lstrip=3)",
+            "refs/remotes/origin",
+        ],
+    )
+    .text()?;
+    let branches: Vec<(&str, &str)> = refs
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        // the pointer to the default branch, which is in the list itself
+        .filter(|(_, name)| *name != "HEAD")
+        .collect();
+    let mut asked = String::new();
+    for tip in std::iter::once(commit).chain(branches.iter().map(|(tip, _)| *tip)) {
+        asked.push_str(&format!("{tip}:{}\n", paths::CANON_DIR));
+    }
+    let trees = Git::new(
+        folder,
+        ["cat-file", "--batch-check=%(objecttype) %(objectname)"],
+    )
+    .stdin(asked)
+    .text()?;
+    // one line for each question; a commit without the folder has another word there
+    let mut trees = trees.lines().map(|line| line.strip_prefix("tree "));
+    let taken = match trees.next().flatten() {
+        Some(tree) => tree.to_string(),
+        // the empty tree
+        None => Git::new(folder, ["mktree"]).text()?,
+    };
+    let held: Vec<(&str, &str)> = branches
+        .iter()
+        .zip(trees)
+        .filter_map(|((_, name), tree)| Some((*name, tree?)))
+        .filter(|(_, tree)| *tree != taken)
+        .collect();
+    if held.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let pairs: BTreeSet<&str> = held.iter().map(|(_, tree)| *tree).collect();
+    let pairs: String = pairs
+        .into_iter()
+        .map(|tree| format!("{taken} {tree}\n"))
+        .collect();
+    let compare = ["diff-tree", "--stdin", "-r"];
+    let differ = Git::new(folder, compare.iter().chain(&RAW))
+        .stdin(pairs)
+        .run()?;
+    let differ = String::from_utf8_lossy(&differ);
+    let mut of_tree: BTreeMap<&str, Vec<(&str, String)>> = BTreeMap::new();
+    let mut wanted: HashSet<(&str, String)> = HashSet::new();
+    for file in changed(&differ) {
+        let path = format!("{}/{}", paths::CANON_DIR, file.path);
+        if is_left_out(&path) || SERVER_ONLY.iter().any(|dir| path.starts_with(dir)) {
+            continue;
+        }
+        let version = (file.blob, place(file.path));
+        wanted.insert(version.clone());
+        of_tree.entry(file.tree).or_default().push(version);
+    }
+    let below = |path: &str| -> Option<String> {
+        let path = path.strip_prefix(paths::CANON_DIR)?.strip_prefix('/')?;
+        Some(place(path))
+    };
+    for file in files {
+        if let Some(path) = below(&file.path) {
+            wanted.remove(&(file.blob.as_str(), path));
+        }
+    }
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    // every version the history had; of a merge, what it brought into its first parent
+    let walk = [
+        "log",
+        "--full-history",
+        "--diff-merges=first-parent",
+        "--format=",
+    ];
+    let which = [commit, "--", paths::CANON_DIR];
+    let history = Git::new(folder, walk.iter().chain(&RAW).chain(&which)).run()?;
+    let history = String::from_utf8_lossy(&history);
+    for file in changed(&history) {
+        if let Some(path) = below(file.path) {
+            wanted.remove(&(file.blob, path));
+        }
+    }
+
+    Ok(held
+        .into_iter()
+        .filter_map(|(name, tree)| {
+            let files: Vec<&str> = of_tree
+                .get(tree)?
+                .iter()
+                .filter(|version| wanted.contains(*version))
+                .map(|(_, path)| path.as_str())
+                .collect();
+            (!files.is_empty()).then(|| OtherBranch {
+                name: name.to_string(),
+                files: files.len(),
+                changes: files
+                    .iter()
+                    .filter_map(|path| change_of(path))
+                    .map(str::to_string)
+                    .collect(),
+            })
+        })
+        .collect())
+}
+
+/// How git is asked for the files that are new or have other bytes, for [`changed`].
+const RAW: [&str; 5] = [
+    "--raw",
+    "--no-abbrev",
+    "--no-renames",
+    "--diff-filter=AMT",
+    "-z",
+];
+
+/// One file of a comparison.
+struct Changed<'a> {
+    /// The second tree of the pair it was found in; empty in a history.
+    tree: &'a str,
+    blob: &'a str,
+    path: &'a str,
+}
+
+/// What git says to [`RAW`]: `:<mode> <mode> <blob> <blob> <letter>`, NUL, the path, NUL. `diff-tree --stdin` puts a line with
+/// the two trees before the files of each pair.
+fn changed(said: &str) -> Vec<Changed<'_>> {
+    let mut found = Vec::new();
+    let mut tree = "";
+    let mut parts = said.split('\0');
+    while let Some(part) = parts.next() {
+        for line in part.lines() {
+            if let Some(facts) = line.strip_prefix(':') {
+                found.push(Changed {
+                    tree,
+                    blob: facts.split(' ').nth(3).unwrap_or_default(),
+                    path: parts.next().unwrap_or_default(),
+                });
+            } else if let Some((_, second)) = line.split_once(' ') {
+                tree = second;
+            }
+        }
+    }
+    found
+}
+
+/// Where a file below `.canon/` counts as lying: canon moves a record to the archive when a newer version takes its place, so
+/// both places are one.
+fn place(path: &str) -> String {
+    match path.strip_prefix("archive/") {
+        Some(record) => format!("ledger/{record}"),
+        None => path.to_string(),
+    }
+}
+
+/// The change that the name of a file below `.canon/` says, by the rule of [`canon_model::layout`].
+fn change_of(path: &str) -> Option<&str> {
+    if let Some(rest) = path.strip_prefix("changes/") {
+        return rest.split_once('/').map(|(change, _)| change);
+    }
+    let (kind, name) = path.strip_prefix("ledger/kind=")?.split_once('/')?;
+    let mut parts = name.split('_');
+    match kind {
+        "change" | "change_state" | "finding" => parts.next(),
+        // `<project>_change_<change>`; the other reviews name a scenario
+        "review" => (parts.nth(1)? == "change").then(|| parts.next())?,
+        _ => None,
+    }
+}
+
 /// Only plain files whose names git can be given one per line.
-fn check(files: &[Entry]) -> Result<(), StoreError> {
+pub(crate) fn check(files: &[Entry]) -> Result<(), StoreError> {
     match files
         .iter()
         .find(|file| !file.mode.starts_with("100") || file.path.contains('\n'))
@@ -492,6 +724,7 @@ impl Records for Unfinished {
         run(&Folder {
             path: &self.folder,
             commit,
+            history: RECORDS_REF,
         });
         Ok(0)
     }
@@ -509,6 +742,7 @@ impl Records for Unfinished {
         run(&Folder {
             path: &self.folder,
             commit,
+            history: RECORDS_REF,
         });
         Ok(0)
     }
@@ -597,6 +831,7 @@ fn save(folder: &Path, commit: &str, left: &[String]) -> Result<(), StoreError> 
             token: SERVER,
             actor: "",
             session: "",
+            call: "",
         },
         trailers: &trailers,
     };
@@ -803,5 +1038,61 @@ mod tests {
             "# ours\nstorage:\n  mode: local # was local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n"
         );
         server_settings("storage: {mode: remote}\n").unwrap_err();
+    }
+
+    /// The worst shape: every record in one folder, and no two branches with the same one.
+    #[test]
+    fn a_hundred_branches_beside_eighty_thousand_records_are_compared_in_seconds() {
+        const RECORDS: usize = 80_000;
+        const BRANCHES: usize = 100;
+        const COMMITS: usize = 2_000;
+        let head = |branch: &str| {
+            format!("commit refs/remotes/origin/{branch}\ncommitter a <a@example.com> 0 +0000\ndata 0\n")
+        };
+        let file = |path: &str, text: &str| {
+            format!("M 100644 inline {path}\ndata {}\n{text}\n", text.len())
+        };
+        let record = |change: &str, n: usize| {
+            file(
+                &format!(".canon/ledger/kind=finding/{change}_1_{n}_{n:08x}.json"),
+                &format!("{{\"seq\":{n}}}"),
+            )
+        };
+        let mut stream = head("main");
+        for n in 0..RECORDS {
+            stream.push_str(&record("landed", n));
+        }
+        for n in 0..COMMITS {
+            stream.push_str(&head("main"));
+            stream.push_str(&file("src/lib.rs", &n.to_string()));
+        }
+        for n in 0..BRANCHES {
+            stream.push_str(&head(&format!("work-{n:03}")));
+            stream.push_str("from refs/remotes/origin/main\n");
+            stream.push_str(&record(&format!("work-{n}"), n));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path(), "https://git.example.com/acme/widget.git").unwrap();
+        Git::new(dir.path(), ["fast-import", "--quiet"])
+            .stdin(stream)
+            .run()
+            .unwrap();
+        let commit = Git::new(dir.path(), ["rev-parse", "refs/remotes/origin/main"])
+            .text()
+            .unwrap();
+        let files = entries(dir.path(), &commit, &[paths::CANON_DIR.to_string()]).unwrap();
+        assert_eq!(files.len(), RECORDS);
+
+        let start = std::time::Instant::now();
+        let others = other_branches(dir.path(), &commit, &files).unwrap();
+        let took = start.elapsed();
+        println!("{BRANCHES} branches beside {RECORDS} records and {COMMITS} commits: {took:?}");
+        assert_eq!(others.len(), BRANCHES);
+        assert_eq!(
+            others[7].report(),
+            json!({"branch": "work-007", "files": 1, "changes": ["work-7"]})
+        );
+        assert!(warning(&others).unwrap().contains("95 more"));
+        assert!(took.as_secs() < 60, "{took:?}");
     }
 }

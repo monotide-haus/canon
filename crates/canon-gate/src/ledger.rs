@@ -47,6 +47,7 @@ use std::collections::BTreeMap;
 
 use canon_model::{EvidenceVerdict, RecordKind};
 use canon_store::fold_latest_by_key;
+use canon_store::git_tier::GitTier;
 use chrono::{DateTime, Utc};
 
 use crate::context::{GateCheck, GateContext};
@@ -195,6 +196,119 @@ fn fold_judgments(
     .collect()
 }
 
+/// The kinds a verdict rests on. A record file of one of them that does not read fails the gate; one of any other kind is
+/// an advisory.
+const JUDGED: [RecordKind; 10] = [
+    RecordKind::Evidence,
+    RecordKind::Review,
+    RecordKind::Finding,
+    RecordKind::Subject,
+    RecordKind::Change,
+    RecordKind::ChangeState,
+    RecordKind::ScenarioState,
+    RecordKind::Scenario,
+    RecordKind::Divergence,
+    RecordKind::WorkflowEvent,
+];
+
+/// The kinds whose read problems [`GateContext::load`] does not put in `corpus_violations`.
+const BESIDE_THE_CORPUS: [RecordKind; 6] = [
+    RecordKind::Task,
+    RecordKind::Run,
+    RecordKind::Handoff,
+    RecordKind::Trajectory,
+    RecordKind::WorkflowEvent,
+    RecordKind::FindingSettlement,
+];
+
+/// A record file that does not parse or is not named as its content computes.
+#[derive(Debug)]
+pub(crate) struct UnreadFile {
+    /// Its path below the ledger, or from the repository's root when the archive holds it.
+    pub(crate) subject: String,
+    pub(crate) detail: String,
+    /// Whether a verdict rests on its kind.
+    pub(crate) judged: bool,
+}
+
+/// Every such file of the ledger and the archive that no other check names, for [`GateContext::unread_files`]: the gate
+/// answers for each record it could not read, once. The spec corpus and what stands on it (scenarios, divergences,
+/// subjects, changes and their states) are judged, and their files named, under a `spec_coverage` section alone: without
+/// one nothing is said of them.
+pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
+    let records = ctx.records();
+    let archive = records.archive_tier().map(GitTier::root).map(|root| {
+        root.strip_prefix(&ctx.ctx.repo)
+            .unwrap_or(root)
+            .display()
+            .to_string()
+    });
+    let archived = match ctx.archive_unreadable() {
+        Ok(files) => files.as_slice(),
+        // `deferred_violations` says why the archive cannot be scanned
+        Err(_) => &[],
+    };
+    let others = BESIDE_THE_CORPUS
+        .into_iter()
+        .filter_map(|kind| records.ledger(kind).ok())
+        .flat_map(|read| &read.violations);
+    let held = ctx
+        .corpus_violations
+        .iter()
+        .map(|(_, violation)| violation)
+        .chain(others)
+        .map(|violation| (violation, None));
+    let beside = archived
+        .iter()
+        .map(|violation| (violation, archive.as_deref()));
+    let cap = crate::review_round_cap::cap(&ctx.policy).ok().flatten();
+    let judges_corpus = crate::spec_coverage::judges_corpus(ctx);
+    held.chain(beside)
+        .filter(|(violation, _)| violation.class == canon_model::FailureClass::Malformed)
+        .filter_map(|(violation, below)| {
+            let directory = violation.subject.strip_prefix("kind=")?.split('/').next();
+            let kind = RecordKind::ALL
+                .into_iter()
+                .find(|kind| Some(kind.as_str()) == directory)?;
+            let of_the_corpus = matches!(
+                kind,
+                RecordKind::Scenario
+                    | RecordKind::ScenarioState
+                    | RecordKind::Divergence
+                    | RecordKind::Subject
+                    | RecordKind::Change
+                    | RecordKind::ChangeState
+            );
+            // a round cap names the reviews and findings it cannot read, the archive's findings under a start time only
+            let capped = cap.as_ref().is_some_and(|cap| match kind {
+                RecordKind::Review => true,
+                RecordKind::Finding => below.is_none() || cap.since.is_some(),
+                _ => false,
+            });
+            // the checks that name a file read the corpus alone
+            let named_elsewhere = capped
+                || below.is_none()
+                    && !BESIDE_THE_CORPUS.contains(&kind)
+                    && crate::spec_coverage::names_read_problem(ctx, kind, violation);
+            if named_elsewhere || of_the_corpus && !judges_corpus {
+                return None;
+            }
+            Some(UnreadFile {
+                subject: below.map_or_else(
+                    || violation.subject.clone(),
+                    |below| format!("{below}/{}", violation.subject),
+                ),
+                detail: format!(
+                    "{} ({}); restore the file from the history of the records, and a file the history never held is for a person to mend",
+                    violation.detail,
+                    violation.class.as_str()
+                ),
+                judged: JUDGED.contains(&kind),
+            })
+        })
+        .collect()
+}
+
 /// The dynamic verdict-ledger [`crate::GateCheck`] (D3b) — surfaces
 /// every already-collected [`canon_model::EvidenceViolation`] as
 /// `malformed-evidence` (module doc). Never re-derives pass/fail —
@@ -224,6 +338,17 @@ impl GateCheck for LedgerCheck {
         {
             let _ = ctx.records().archive(kind);
         }
+        let unread = ctx
+            .unread_files()
+            .iter()
+            .filter(|file| file.judged)
+            .map(|file| {
+                Violation::new(
+                    FailureClass::MalformedEvidence,
+                    file.subject.clone(),
+                    file.detail.clone(),
+                )
+            });
         ctx.every_violation()
             .map(|violation| match violation.class {
                 // A file named by the 0.29 rule: its own code, its detail already carries the `canon migrate` hint.
@@ -248,6 +373,7 @@ impl GateCheck for LedgerCheck {
                     format!("{} ({})", violation.detail, violation.class.as_str()),
                 ),
             })
+            .chain(unread)
             .collect()
     }
 }

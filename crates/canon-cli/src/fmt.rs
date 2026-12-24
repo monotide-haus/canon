@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 pub fn run(root: &Path) -> FmtReport {
-    canon_fmt::check(root)
+    crate::served::fmt_check(root)
 }
 
 pub fn format_human(report: &FmtReport) -> String {

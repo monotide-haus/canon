@@ -467,8 +467,8 @@ pub fn gives(leaf: &clap::ArgMatches, name: &str) -> bool {
 }
 
 /// The lock for the leaf `parsed` names, taken by `main` once every refusal that needs no state is behind it and before the
-/// leaf runs, and released when the run ends. `Ok(None)` for a leaf that does not hold it, a run that writes nothing and a
-/// directory with no `canon.yaml` (nothing there for a plan to read); the refusal is the exit code of the answer already printed.
+/// leaf runs, and released when the run ends. `Ok(None)` for a leaf that does not hold it, a run that writes nothing, a
+/// directory with no `canon.yaml` and one whose records are on a canon server (nothing there for a plan to read); the refusal is the exit code of the answer already printed.
 pub fn hold_for_call(
     command_tree: &clap::Command,
     parsed: &clap::ArgMatches,
@@ -495,7 +495,8 @@ pub fn hold_for_call(
         .flatten()
         .copied()
         .unwrap_or(false);
-    if !root.join("canon.yaml").is_file() {
+    // where the records are on a canon server, no plan reads this folder and the lock file would be the only file of `.canon/`
+    if !root.join("canon.yaml").is_file() || crate::remote::address::points(&root) {
         return Ok(None);
     }
     match hold_within(&root, wait()) {

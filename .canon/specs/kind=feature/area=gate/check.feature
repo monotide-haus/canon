@@ -37,11 +37,11 @@ Feature: gate check
   @subject:gate-trust-spine
   @case:edge
   @gate.check.04
-  Scenario: The failure-class vocabulary is closed at ten grep-stable strings
+  Scenario: The failure-class vocabulary is closed at eighteen grep-stable strings
   # canon: {"schema":1,"at":"2026-08-06T07:00:00.000000Z","actor":{"agent_id":"canon"}}
     Given a hook or a fixture that matches violations by substring rather than by type
     When the published wire strings are compared against the classes the gate raises
-    Then the ten strings are that set, in that order, with no duplicates
+    Then the eighteen strings are that set, in that order, with no duplicates
     And every string parses back to the class it names
     And a plausible-looking class name the gate never raises does not parse
 

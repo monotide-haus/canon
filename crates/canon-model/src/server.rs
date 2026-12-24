@@ -12,6 +12,10 @@ pub const SURFACE: &str = "v2";
 /// The most bytes one uploaded file may hold.
 pub const UPLOAD_MAX_BYTES: u64 = 25 * 1024 * 1024;
 
+/// The arguments that name a file for its bytes alone: no record keeps the name. A repeat may give another one, such as that
+/// of a new temporary file, and is the same request.
+pub const BYTES_ALONE: [&str; 2] = ["file", "signatureFile"];
+
 /// The media type of a [`Run`].
 pub const RUN_JSON: &str = "application/vnd.canon.run+json";
 

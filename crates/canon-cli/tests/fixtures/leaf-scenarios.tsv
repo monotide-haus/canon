@@ -94,10 +94,10 @@ tasks.done	gate.task.02,gate.task.07	gate.task.01,gate.task.06
 trace	search.trace.01,search.trace.02	search.trace.04,search.graph.02
 workflows.check	workflow.define.01	workflow.define.02,workflow.define.04
 workflows.done	workflow.event.01	workflow.order.01,workflow.event.03
+workflows.get	workflow.compose.01	workflow.lock.03
 workflows.judge	workflow.scale.01	workflow.scale.02,workflow.scale.03,workflow.scale.07
 workflows.lock	workflow.lock.01	workflow.lock.02
 workflows.retire	workflow.retire.01	workflow.retire.02
-workflows.show	workflow.compose.01	workflow.lock.03
 workflows.skip	workflow.skip.01	workflow.skip.02
 workflows.status	workflow.event.06	workflow.event.03
 workflows.verify	workflow.verify.01	workflow.verify.02,workflow.verify.03
@@ -114,3 +114,4 @@ files.put	server.ops.08	server.ops.09
 texts.get	server.ops.11	server.ops.13
 texts.list	server.ops.11	server.ops.13
 texts.put	server.ops.11	server.ops.01,server.ops.02
+records.missing	server.missing.01	server.missing.03

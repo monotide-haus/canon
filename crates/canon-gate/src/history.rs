@@ -210,13 +210,18 @@ pub(crate) fn read_deferred_violations(ctx: &GateContext) -> Vec<EvidenceViolati
         .map(GitTier::root)
         .filter(|root| root.is_dir())
     {
-        match records.archive_unreadable() {
-            Ok(problems) => found.extend(problems.into_iter().filter(|problem| {
-                matches!(
-                    problem.class,
-                    FailureClass::RecordDigestMismatch | FailureClass::RecordMalformed
-                )
-            })),
+        match ctx.archive_unreadable() {
+            Ok(problems) => found.extend(
+                problems
+                    .iter()
+                    .filter(|problem| {
+                        matches!(
+                            problem.class,
+                            FailureClass::RecordDigestMismatch | FailureClass::RecordMalformed
+                        )
+                    })
+                    .cloned(),
+            ),
             Err(e) => found.push(EvidenceViolation::new(
                 FailureClass::RecordMalformed,
                 root.display().to_string(),

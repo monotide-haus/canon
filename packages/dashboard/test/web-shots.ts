@@ -148,8 +148,63 @@ async function colour(
       .catch(() => problems.push(`${at}: the page does not follow the ${scheme} scheme`));
 }
 
+/**
+ * Waits until nothing is on its way in or out: a picture shows where the page comes to rest. A glide that is held at its
+ * first frame until one has been drawn is paused, not running, and is on its way all the same.
+ */
+async function still(page: Page): Promise<void> {
+  // What answers a change of the window's size, a box that glides to its new height, starts only once a frame has been
+  // laid out: two frames pass before the page is asked whether anything still moves.
+  await frames(page);
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("[data-slot='swap-view'], [data-slot='presence']")].every(
+        (one) =>
+          one.getAttribute("data-present") !== "false" &&
+          !one.hasAttribute("inert") &&
+          getComputedStyle(one).opacity === "1",
+      ) &&
+      document
+        .getAnimations()
+        .every(
+          (one) =>
+            (one.playState !== "running" && one.playState !== "paused") ||
+            one.effect?.getTiming().iterations === Infinity,
+        ),
+    { timeout: 5_000 },
+  );
+}
+
+/** Two frames of the page. */
+const frames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+
+/** The top and height of each block of a change page, and how many of its glides are under way. */
+const blocks = (page: Page) =>
+  page.evaluate(() => {
+    const parts = document.querySelectorAll(
+      "[data-change] > header > *, [data-change] aside, [data-change] aside + div > *",
+    );
+    const found = [...parts].map((one) => {
+      const { top, height } = one.getBoundingClientRect();
+      const name =
+        one.getAttribute("data-part") ?? one.id ?? one.getAttribute("data-slot") ?? one.tagName;
+      return `${name || one.tagName.toLowerCase()} ${Math.round(top + window.scrollY)}+${Math.round(height)}`;
+    });
+    const under = document
+      .getAnimations()
+      .filter((one) => one.effect?.getTiming().iterations !== Infinity)
+      .map((one) => one.playState)
+      .filter((state) => state !== "finished");
+    return `${found.join(" | ")} (${under.length ? under.join(", ") : "nothing moving"})`;
+  });
+
 /** What the phone shows now, after a press: taken before anything changes the window's size, which moves the page. */
 async function onPhone(page: Page, state: string): Promise<void> {
+  await still(page);
   if (!scene.out) return;
   for (const scheme of SCHEMES) {
     await colour(page, scheme, `${state}.${PHONE}`, true);
@@ -162,6 +217,7 @@ async function onPhone(page: Page, state: string): Promise<void> {
 
 /** Adds to what is wrong when the answer to the press is not whole on the phone's screen. */
 async function inView(page: Page, state: string): Promise<void> {
+  await still(page);
   const out = await page.$eval("#approval > div", (answer) => {
     const box = answer.getBoundingClientRect();
     return box.top < 0 || box.bottom > window.innerHeight
@@ -184,6 +240,7 @@ async function shoot(
     for (const scheme of SCHEMES) {
       await size(page, width);
       await colour(page, scheme, `${state}.${width}`, themed);
+      await still(page);
       const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
       if (coarse !== (width === PHONE))
         problems.push(`${state}.${width}: the pointer is ${coarse ? "a finger" : "a mouse"}`);
@@ -228,11 +285,20 @@ async function take(state: string, run: () => Promise<void>): Promise<void> {
 const says = (page: Page, words: string) =>
   page.waitForFunction((words) => document.body.innerText.includes(words), {}, words);
 
-/** Where the approval box stands and how tall it is, on the phone and on a wide window. */
-async function places(page: Page): Promise<string> {
+/**
+ * Where the approval box stands and how tall it is, on the phone and on a wide window. With `log`, each block above it
+ * is written down too, as it stands right after the window changed and once it rests.
+ */
+async function places(page: Page, log?: string): Promise<string> {
   const found: string[] = [];
   for (const width of WIDTHS) {
     await size(page, width);
+    if (log) {
+      await frames(page);
+      note(`${log} ${width} at once: ${await blocks(page)}`);
+    }
+    await still(page);
+    if (log) note(`${log} ${width} at rest: ${await blocks(page)}`);
     const place = await page.$eval("#approval", (one) => {
       const box = one.getBoundingClientRect();
       return `${Math.round(box.top + window.scrollY)}+${Math.round(box.height)}`;
@@ -244,8 +310,8 @@ async function places(page: Page): Promise<string> {
 }
 
 /** Adds to what is wrong when the approval box is not where and as tall as it was at `before`. */
-async function unmoved(page: Page, before: string, state: string): Promise<void> {
-  const after = await places(page);
+async function unmoved(page: Page, before: string, state: string, log?: string): Promise<void> {
+  const after = await places(page, log);
   if (after !== before)
     problems.push(`${state}: the approval box moved or changed height, ${before} -> ${after}`);
 }
@@ -345,6 +411,8 @@ try {
     const page = await open(scene.approver, `/web/${REPOSITORY}`);
     await says(page, "2 open findings, 1 marked Should fix");
     await shoot(page, "list");
+    await page.keyboard.press("Tab");
+    await shoot(page, "skip-link");
   });
   await takeList("list-long", LONG_LIST);
   await takeList("list-long-page-2", LONG_LIST, "?page=2");
@@ -417,6 +485,13 @@ try {
     const page = await open(scene.approver, changePath("export-report"));
     await editBrief("export-report");
     await pressed(page, "changed after you opened the page", "changed-since-opened");
+    await page.locator(BUTTON).click();
+    await page.waitForSelector("[data-changed]", { timeout: 5_000 });
+    await page.waitForSelector("[data-slot='marker-highlight']", { timeout: 5_000 });
+    // the view goes to what differs
+    await Bun.sleep(1_000);
+    await onPhone(page, "new-version");
+    await shoot(page, "new-version", { pressed: true });
   });
 
   await take("approved-but-reread-failed", async () => {
@@ -464,13 +539,13 @@ try {
     const pressedAt = await page.evaluate(() => window.scrollY);
     await shoot(page, "after-click", { pressed: true });
     // above the approval nothing may move, and the box keeps its height
-    const waiting = await places(page);
+    const waiting = await places(page, "waiting");
     await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), pressedAt);
     released.resolve();
     await says(page, "Approved by Ana");
     await inView(page, "approved");
     await onPhone(page, "approved");
-    await unmoved(page, waiting, "approved");
+    await unmoved(page, waiting, "approved", "approved");
     if (await page.evaluate(() => document.body.innerText.includes("(brief sha256:")))
       problems.push("approved: canon's approval line stands in the brief");
     await shoot(page, "approved", { pressed: true });

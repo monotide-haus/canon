@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "reviewer-0621",
+    "role": "reviewer"
+  },
+  "at": "2026-12-24T02:36:04.543628087Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-63-1-records-host",
+  "code_tree": "b55f15819b883d300ef3c93115b684a5c873b73d",
+  "digest": "sha256:9523bef4436abb5dcf91c1e03badfb473041b1e663e8cd79949dee36699efac2",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAJYFJGQF6D0Y3R3MTY0PQWQ",
+  "reviewed_sha": "bf753161e75f99c7ccc76d514efd192cfc2fd34a",
+  "reviewer": "reviewer-0621",
+  "round": 5,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "152: This line does not newly delete or end a person's data or credential, because it is an acceptance test that an empty server volume gets the records back from the host, evidence recorded on a code branch that was already deleted included: it asks that data survive a deletion, and performs none.",
+  "worktree_dirty": false
+}

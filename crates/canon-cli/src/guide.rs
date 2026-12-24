@@ -76,6 +76,18 @@ pub fn guide(name: &str) -> Option<&'static str> {
         .map(|(_, text)| text)
 }
 
+/// What an agent has to know in a repository whose records are on a canon server: the text of that section of the storage guide.
+pub fn on_a_server() -> &'static str {
+    guide("canon-storage")
+        .and_then(|text| text.split_once("\n## On a canon server\n"))
+        .map(|(_, rest)| {
+            rest.split_once("\n## ")
+                .map_or(rest, |(section, _)| section)
+        })
+        .expect("the storage guide has the section")
+        .trim()
+}
+
 /// The core guide followed by every reference, each after a rule and a comment naming its file.
 pub fn full() -> String {
     let mut out = String::from(core());
@@ -145,6 +157,7 @@ This repo is managed with canon (canon {version}). Canon records the work as evi
 ## The rest comes from the binary
 
 - Run `canon skills get canon` for the full guide (`--full` appends every reference).
+- If `canon.yaml` has `remote:` (a server), run `canon skills get canon-storage` first.
 - Run `canon skills get role-implementer` for your role (also `role-planner`, `role-reviewer`, `role-orchestrator`).
 - Never guess an argument: your role guide's Commands block lists every argument of every operation the role uses; ask `canon schema <operation>` only for an operation it does not list, or after an `INPUT_INVALID` refusal.
 - Human-only acts (`canon briefs approve`, `canon policy approve`, `canon divergences accept`, `canon changes drop`, `canon changes defer`, `canon changes reopen`, a `canon migrate --commit` that re-binds `Approved:` lines): show the human what they approve (`canon briefs get <slug> --body`, to their own view, never retyped), ask with the harness question tool (`ask` in omp, `AskUserQuestion` in Claude Code, otherwise in the chat), count only an explicit approval, then record it with `--relayed-via <tool> --relay-ref <source>`; never remove your role to get past the refusal (`canon skills get role-planner` has the steps).

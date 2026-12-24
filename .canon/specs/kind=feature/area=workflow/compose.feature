@@ -6,9 +6,9 @@ Feature: workflow compose
   @case:happy
   @flow:canon-0-58-workflow-step.F7
   @workflow.compose.01
-  Scenario: A three-layer extends chain resolves to the expected effective steps in workflows show --effective
+  Scenario: A three-layer extends chain resolves to the expected effective steps in workflows get --effective
     Given an organization workflow, a house workflow that extends it and a role workflow that extends the house's
-    When canon workflows show --effective runs for the role workflow
+    When canon workflows get --effective runs for the role workflow
     Then it prints the effective steps in order with the inserted, overridden and removed steps applied
     And canon workflows check passes
 

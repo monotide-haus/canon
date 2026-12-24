@@ -3,7 +3,7 @@
 //! folder every function here gives back what the message said before.
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use canon_gate::staleness::Unresolvable;
 use canon_model::paths;
@@ -15,6 +15,56 @@ use crate::remote::client::answers_anywhere;
 /// (`CANON_TOKEN_NAME`) does not: it says who writes, and only an agent has one.
 pub(crate) fn served() -> bool {
     std::env::var_os("CANON_SERVED").is_some()
+}
+
+/// Whether this call is a signed-on person's click on the server's web page: a server runs it and no token signed in.
+pub(crate) fn by_click() -> bool {
+    served() && std::env::var_os("CANON_TOKEN_NAME").is_none()
+}
+
+/// Whether `value`, a path relative to the folder `repo`, is refused as a place of a served run: outside the folder or in
+/// git's own, links followed as far as it exists. A link that leads to nothing is refused too.
+pub(crate) fn leads_out(repo: &Path, value: impl AsRef<Path>) -> bool {
+    let Ok(repo) = repo.canonicalize() else {
+        return true;
+    };
+    let mut at = repo.clone();
+    for part in value.as_ref().components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                at.pop();
+            }
+            Component::RootDir | Component::Prefix(_) => at = PathBuf::from(part.as_os_str()),
+            Component::Normal(name) => {
+                at.push(name);
+                if at.symlink_metadata().is_ok_and(|meta| meta.is_symlink()) {
+                    // a link that leads nowhere is refused
+                    let Ok(followed) = at.canonicalize() else {
+                        return true;
+                    };
+                    at = followed;
+                }
+            }
+        }
+    }
+    at.strip_prefix(&repo).map_or(true, paths::names_git_folder)
+}
+
+/// The settings of `canon.yaml`, the file's `text`, that name a place outside the repository's folder `repo` or in git's
+/// own, each said with its value. A file that does not parse is said too: its settings cannot be judged.
+pub(crate) fn settings_leading_out(repo: &Path, text: &str) -> Vec<String> {
+    let settings: serde_yaml::Value = match serde_yaml::from_str(text) {
+        Ok(settings) => settings,
+        Err(problem) => return vec![format!("canon.yaml is not YAML: {problem}")],
+    };
+    paths::named_places(&settings)
+        .into_iter()
+        .filter(|(_, value)| leads_out(repo, value))
+        .map(|(setting, value)| {
+            format!("canon.yaml `{setting}: {value}` is not a place inside the repository")
+        })
+        .collect()
 }
 
 /// Whether the server filled in the commit of this call: it names none (`rev` is as canon defaults it), and a server
@@ -52,8 +102,10 @@ pub(crate) fn runs(command: &str) -> bool {
 /// What `canon status` and the gate say of evidence whose base commit could not be read: a server's caller has no clone
 /// to deepen.
 pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
+    // `--json` names every cell, a text the first of them
+    let every = atip::json_mode();
     if !served() || !cells.shallow {
-        return cells.message();
+        return cells.message(every);
     }
     let whole = Unresolvable {
         shallow: false,
@@ -61,7 +113,7 @@ pub(crate) fn unresolvable(cells: &Unresolvable) -> String {
     };
     format!(
         "{} Whoever runs the server restores the history.",
-        whole.message()
+        whole.message(every)
     )
 }
 
@@ -129,6 +181,10 @@ const GATE_SAID: &[(&str, &str)] = &[
         "copy the one from git history, or from a sibling scenario in the same file",
         "copy the one of a sibling scenario in the same text",
     ),
+    (
+        "and `canon migrate` moves `features/kind=feature/` there",
+        "and whoever runs the server moves `features/kind=feature/` there",
+    ),
 ];
 
 /// A sentence of canon's gate and formatter in a server's words: where one sends its reader to git, a checkout,
@@ -149,6 +205,17 @@ pub(crate) fn violations(found: &mut [canon_gate::Violation]) {
             violation.detail = gate_said(std::mem::take(&mut violation.detail));
         }
     }
+}
+
+/// [`canon_fmt::check`] of the corpus under `root`, what it finds in a server's words ([`gate_said`]).
+pub(crate) fn fmt_check(root: &Path) -> canon_fmt::FmtReport {
+    let mut report = canon_fmt::check(root);
+    if served() {
+        for violation in &mut report.violations {
+            violation.detail = gate_said(std::mem::take(&mut violation.detail));
+        }
+    }
+    report
 }
 
 /// The rule of `canon-gate`'s risk advisory that names `brief.md`, and the folder its other one names; held by a test.

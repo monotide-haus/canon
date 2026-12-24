@@ -6,6 +6,8 @@ mod hermetic;
 
 use std::path::Path;
 
+use canon_cli::next::{scoped, After, Scope};
+use canon_cli::status::StatusReport;
 use canon_cli::work_count::{self, Work};
 use clap::Parser as _;
 use serde_json::Value;
@@ -128,7 +130,7 @@ fn approve(repo: &Path, change: &str) {
 /// The report of one status, and the work it took.
 fn status(repo: &Path) -> (Value, Work) {
     let before = work_count::on_this_thread();
-    let report = canon_cli::status::resolve_with_pending_index(repo);
+    let report = canon_cli::status::resolve_for_next(repo, &Scope::Repo);
     let done = work_count::on_this_thread().since(&before);
     (serde_json::to_value(report).unwrap(), done)
 }
@@ -321,4 +323,161 @@ fn evidence_parses_canon_yaml_no_more_for_more_briefs() {
     let two = add("second run");
     assert_eq!((one.approvals.len(), two.approvals.len()), (1, 2));
     assert_eq!(two.configs, one.configs, "{one:?} {two:?}");
+}
+
+/// The whole answer of a write over `scope` (its steps, how many are left out, who waits) against the one a report of
+/// every subject gives.
+fn answers_as_every_subject(repo: &Path, every: &StatusReport, scope: &Scope) {
+    let narrowed = canon_cli::next::after(repo, scope, false);
+    let full = After::fixed(scoped(every, scope));
+    assert!(!narrowed.steps.is_empty(), "{scope:?}");
+    assert_eq!(
+        serde_json::to_value(&narrowed.steps).unwrap(),
+        serde_json::to_value(&full.steps).unwrap(),
+        "{scope:?}"
+    );
+    assert_eq!(
+        (narrowed.omitted, narrowed.waiting_on),
+        (full.omitted, full.waiting_on),
+        "{scope:?}"
+    );
+}
+
+fn summarised(repo: &Path, scope: &Scope) -> Vec<String> {
+    let report = canon_cli::status::resolve_for_next(repo, scope);
+    report.subjects.into_iter().map(|s| s.id).collect()
+}
+
+/// A write's steps are worked out from the subjects it joins to: no other subject is summarised, and the answer is the one a
+/// report of every subject gives, also when a report bound to evidence cannot be read.
+#[test]
+fn the_next_steps_of_a_write_come_from_its_own_subject() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "pay", "--domain", "dev", "--title", "Pay",
+        ],
+    );
+    canon(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "pay-card",
+            "--subject",
+            "pay",
+            "--title",
+            "pay-card",
+        ],
+    );
+    std::fs::write(brief_path(r, "pay-card"), brief("pay-card")).unwrap();
+    canon(r, &["briefs", "attribute", "pay-card"]);
+    canon(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "pay.card.01",
+            "--title",
+            "pay.card.01",
+            "--subject",
+            "pay",
+        ],
+    );
+    canon(r, &["inventory", "sync"]);
+
+    let cases = [
+        (Scope::Subject("pay".into()), vec!["pay"]),
+        (Scope::Change("pay-card".into()), vec!["pay"]),
+        (Scope::Scenarios(vec!["pay.card.01".into()]), vec!["pay"]),
+        // A scenario no subject owns: the steps of every subject.
+        (
+            Scope::Scenarios(vec!["none.such.01".into()]),
+            vec!["pay", "shop"],
+        ),
+    ];
+    let check = || {
+        let every = canon_cli::status::resolve_for_next(r, &Scope::Repo);
+        for (scope, subjects) in &cases {
+            assert_eq!(&summarised(r, scope), subjects, "{scope:?}");
+            answers_as_every_subject(r, &every, scope);
+        }
+    };
+    check();
+
+    approve(r, "pay-card");
+    std::fs::create_dir(r.join("reports")).unwrap();
+    std::fs::write(
+        r.join("reports/junit.xml"),
+        "<testsuite><testcase name=\"pay.card.01 takes the card\"/></testsuite>",
+    )
+    .unwrap();
+    canon(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "pay.card.01",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test",
+            "--role",
+            "implementer",
+            "--report",
+            "junit:reports/junit.xml",
+            "--promote",
+        ],
+    );
+    std::fs::remove_file(r.join("reports/junit.xml")).unwrap();
+    for entry in std::fs::read_dir(r.join(".canon/artifacts/sha256")).unwrap() {
+        std::fs::remove_file(entry.unwrap().path()).unwrap();
+    }
+    check();
+}
+
+/// With no scenario at all the step that asks for features belongs to no subject: a narrowed answer leaves it out as a full
+/// one does.
+#[test]
+fn the_next_steps_of_a_write_are_the_same_before_any_scenario() {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    git(r, &["init", "-q", "-b", "main"]);
+    canon(r, &["init", "--no-harness", "--no-agents-md"]);
+    for id in ["pay", "shop"] {
+        canon(
+            r,
+            &[
+                "subjects", "create", "--id", id, "--domain", "dev", "--title", id,
+            ],
+        );
+        canon(
+            r,
+            &[
+                "changes",
+                "create",
+                "--id",
+                &format!("{id}-first"),
+                "--subject",
+                id,
+                "--title",
+                id,
+            ],
+        );
+    }
+    let every = canon_cli::status::resolve_for_next(r, &Scope::Repo);
+    for scope in [
+        Scope::Subject("pay".into()),
+        Scope::Change("shop-first".into()),
+    ] {
+        assert_eq!(summarised(r, &scope).len(), 1, "{scope:?}");
+        answers_as_every_subject(r, &every, &scope);
+    }
 }

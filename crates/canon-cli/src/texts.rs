@@ -117,12 +117,14 @@ pub fn path_of(id: &str) -> String {
     id.replace('~', "/").replace(':', "=")
 }
 
-/// Whether `path` is a plain relative path that stays in `repo`: no `.`, `..` or empty segment, and no symlink on the way.
+/// Whether `path` is a plain relative path that stays in `repo`: no `.`, `..`, `.git` or empty segment, and no symlink on the
+/// way.
 pub(crate) fn contained(repo: &Path, path: &str) -> bool {
-    if path
-        .split('/')
-        .any(|segment| matches!(segment, "" | "." | "..") || segment.contains('\\'))
-    {
+    if path.split('/').any(|segment| {
+        matches!(segment, "" | "." | "..")
+            || segment.eq_ignore_ascii_case(".git")
+            || segment.contains('\\')
+    }) {
         return false;
     }
     let mut at = repo.to_path_buf();
@@ -410,13 +412,23 @@ fn problems(
     match kind {
         TextKind::Feature => {
             for root in &layout.specs {
-                found.extend(canon_fmt::check(&repo.join(root)).violations.iter().map(
-                    |violation| {
-                        // The message names the file as the repository knows it, not where the folder is.
-                        let file = violation.path.strip_prefix(repo).unwrap_or(&violation.path);
-                        format!("{}: {}", file.display(), violation.detail)
-                    },
-                ));
+                let dir = repo.join(root);
+                found.extend(
+                    crate::served::fmt_check(&dir)
+                        .violations
+                        .iter()
+                        .map(|violation| {
+                            // The message names the file as the repository knows it, not where the folder is; a server's by the
+                            // id its caller reads and saves it under.
+                            let file = violation.path.strip_prefix(repo).unwrap_or(&violation.path);
+                            let file = file.to_string_lossy();
+                            let file = crate::served::named(&file, || {
+                                crate::served::text_at(repo, &dir.join(&violation.path))
+                                    .into_owned()
+                            });
+                            format!("{file}: {}", violation.detail)
+                        }),
+                );
             }
         }
         TextKind::Settings if path == POLICY_YAML => {
@@ -443,6 +455,9 @@ fn problems(
                 found.extend(crate::context::canon_yaml_problems(&text).map(|(_, said)| said));
                 if let Err(e) = serde_yaml::from_str::<serde_yaml::Value>(&text) {
                     found.insert(format!("canon.yaml is not YAML: {e}"));
+                }
+                if crate::served::served() {
+                    found.extend(crate::served::settings_leading_out(repo, &text));
                 }
             }
             if let Err(e) = crate::stores::read_storage(&file) {
@@ -589,10 +604,12 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     let new: Vec<String> = after.difference(&before).cloned().collect();
     if !new.is_empty() {
         put_back(&file, previous.as_deref()).map_err(|e| write_failed(&path, &e))?;
+        let saved = format!("`{path}`");
         return Err(crate::cli_error::refused(
             "TEXT_INVALID",
             format!(
-                "`{path}` does not pass canon's check and was taken back: {}",
+                "{} does not pass canon's check and was taken back: {}",
+                crate::served::named(&saved, || format!("the text `{}`", args.id)),
                 new.join("; ")
             ),
         )

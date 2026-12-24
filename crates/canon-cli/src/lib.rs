@@ -96,6 +96,7 @@ pub mod migrate_pins;
 pub mod migrate_progress;
 pub mod migrate_retired;
 pub mod migrate_storage;
+pub mod missing;
 pub mod next;
 pub mod old_briefs;
 pub mod old_layout;

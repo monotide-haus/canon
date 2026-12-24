@@ -1,0 +1,42 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "approval_carried": [
+    {
+      "code": "BRIEF_APPROVAL_STALE",
+      "reason": "Step detail",
+      "subject": "canon-0-63-server"
+    }
+  ],
+  "at": "2026-12-24T03:10:36.277180920Z",
+  "attachments": [
+    {
+      "case": "server_release_02_the_chart_names_the_secret_that_is_missing",
+      "format": "junit",
+      "outcome": "passed",
+      "path": "target/evidence/release.xml",
+      "sha256": "c881e1aae6f00e01e02a2866aec5b42aedd16773924ccc0e0cca5d5a733f1156"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "a35c6788e5d6b4fce8b97360ac0ea73aef3a45fc",
+  "digest": "sha256:507949085db0484f726092f378029578fa1daf6b89ac2493e119b94be0520ae6",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "the tests of canon 0.63.0 at 0cdecca76: release"
+  },
+  "evidence_sha": "0cdecca767d78f358a1784d2da3dee53e7eccb09",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 6,
+  "scenario_id": "server.release.02",
+  "schema": 3,
+  "staging_id": "1985e52a",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

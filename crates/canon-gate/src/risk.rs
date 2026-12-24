@@ -509,9 +509,19 @@ pub struct GateAdvisory {
     pub detail: String,
 }
 
-/// Collect non-blocking 0.58b advisories (`approval-signature-retired`, `preservation-event-missing`).
+/// Collect non-blocking advisories: a record file that does not read and that no verdict rests on, and the 0.58b ones
+/// (`approval-signature-retired`, `preservation-event-missing`).
 pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
-    let mut out = Vec::new();
+    let mut out: Vec<GateAdvisory> = ctx
+        .unread_files()
+        .iter()
+        .filter(|file| !file.judged)
+        .map(|file| GateAdvisory {
+            rule: "record-unreadable",
+            subject: file.subject.clone(),
+            detail: file.detail.clone(),
+        })
+        .collect();
     let promoted_ops = &ctx.promoted_operations;
 
     for record in &ctx.evidence {

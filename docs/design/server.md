@@ -13,9 +13,9 @@ A canon server holds the records of the product repositories it serves. Clients 
 
 | before (0.51 to 0.62) | now | why |
 |---|---|---|
-| Each checkout holds a copy of the records, synced and published with git | the server has the only copy | a client without a checkout could do nothing, and copies went stale |
+| Each checkout holds a copy of the records, synced and published with git | the server keeps the records, and no checkout has a copy | a client without a checkout could do nothing, and copies went stale |
 | A records branch per product branch, and `canon remote land` after a merge | links on a change, no landing | a missed landing lost records |
-| Records in a git host beside a thin token server | the server stores and judges records itself | clients no longer speak git, so a git host adds nothing |
+| Records in a git host beside a thin token server | the server stores and judges records itself, and can keep them on a git host | clients no longer speak git; the host is where the records are safe, and it judges nothing |
 | Exchanging an identity token for a git token | the identity itself is checked on each request | there is no git token to hand out |
 | the guides under `docs/remote/` | [rewritten](../remote/README.md) for this design | they described the removed mode |
 
@@ -71,7 +71,7 @@ The gate takes a pull request and its head commit, not the temporary merge commi
 | `unverifiable` | a commit is not there or the code host does not answer; it fails |
 | `none` | no change is linked: nothing was judged, and nothing is blocked |
 
-Local mode leaves old evidence green when its commit is missing from the clone. The server does not, because it can fetch. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
+Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), naming the record and the commit, so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
 
 ## Code facts
 
@@ -99,7 +99,7 @@ An owner on a mirror gets no webhook and no check. The code is fetched when a re
 | the commit | answer |
 |---|---|
 | present or fetched | judged |
-| GitHub says it does not exist | `COMMIT_NOT_FOUND`, nothing recorded; old evidence naming it is stale |
+| GitHub says it does not exist | `COMMIT_NOT_FOUND`, nothing recorded; old evidence naming it keeps its verdict, and the gate warns |
 | not on the mirror, or no answer | 503, ask again, nothing recorded; a mirror may lag, so it proves no absence |
 
 These are the answers to a write or a read. The gate says `unverifiable` when it has no commit to judge.
@@ -133,7 +133,7 @@ A change also holds files: receipts, images, and what a workflow step names. The
 
 | caller | proof | may |
 |---|---|---|
-| agent | a token per host, stored hashed, made for named repositories, read-only or not; actor and role are required | everything but a direct approval, within the token's repositories; it relays a person's answer |
+| agent | a token per host, stored hashed, made for named repositories, read-only or not; a write needs actor and role, a read neither | everything but a direct approval, within the token's repositories; it relays a person's answer |
 | person | the ID token of a single sign-on in front of the server: signature, issuer, audience and expiry are checked on each request | read; approve if their `sub` is on the approvers list |
 | CI | GitHub's identity token | read, add evidence and ask for the gate, for its own repository |
 
@@ -151,13 +151,22 @@ The folder of a repository is a git folder that has the product's commits, with 
 - **Writes run alone, reads share.** Without a lock on reads, 7 of 60 failed while a write ran.
 - **A write is committed before it is answered.** After a failed or killed write the folder goes back to the last commit; leftovers would keep the gate red.
 - **SQLite was rejected.** canon's checks read these files, so its judge would have to be rewritten. Waits over 2 seconds at the 95th percentile, a second server instance, or questions across repositories would reopen this.
+- **The records can live on a git host.** Then the host holds the truth and the server's folder is its copy. A write is answered only after the host has taken its commit. Answering first and pushing after was rejected: a volume lost in between takes answered records with it.
+  - **One repository for each product, apart from the product's own.** A ref beside the code was rejected: a mirror of the code would drop it, and the server would need write access to the code.
+  - **The code commits the records name go along on one branch.** A ref for each was rejected: a mirror carries only branches and tags, and the first push of 3,000 refs took 200 seconds. They keep their history, because canon asks about ancestry.
+  - **Waiting writes share a push**, at most ten, and none waits more than two seconds for others. Each has a commit of its own, and all have one outcome. With 26,000 record files ten writers with a push each waited 4.4 seconds for the last one, and 1.3 seconds with a shared push.
+  - **"Nothing was written" is said only when it is proven.** The server asks the host right before each push; if that fails, nothing was sent. Once a push has begun, the host must say that it does not have the commit. In every other case the answer is `WRITE_CONFIRMATION_TIMEOUT`.
+  - **A push without an answer is settled first.** The server asks for the host's branch. If the commit is not there, it puts an empty commit in its place, so the late push is refused. If the host cannot be asked, the callers get `WRITE_CONFIRMATION_TIMEOUT` and nothing more is written until it can.
+  - **Reads do not wait for the push.** They answer from the last state the host confirmed.
+  - **The host wins, also when it was put back to an older state.** The server never pushes over it. It keeps the commits that are missing there, and every answer says so until the server's operator ends it.
+  - **A branch that is gone is neither taken nor filled**, because nobody knows what became of the host.
 - **Backup:** a git bundle and a copy of the progress database every hour, to other storage. The serving process writes it, because one process owns the folder and its volume can be mounted by one machine only.
 
 The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_TOKEN_NAME`, `CANON_SERVED`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`. The token name is the configured name, never the token. `CANON_SERVED` is set on every call, a person's on the web pages too, and makes hints and next steps name the calls of a server where local canon names a file. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
 
 ## The client
 
-The server and the repository come from `--server` and `--repository`, else from `CANON_SERVER` and `CANON_REPOSITORY`, else from the `remote:` block of the nearest `canon.yaml`. With none of them canon refuses and says what to set. It never guesses from git. The client sends the actor and the session of its environment and uploads files. Each write carries a key, so a repeat after a lost answer adds nothing. Without the server a command fails; there is no copy.
+The server and the repository come from `--server` and `--repository`, else from `CANON_SERVER` and `CANON_REPOSITORY`, else from the `remote:` block of the nearest `canon.yaml`. With none of them canon refuses and says what to set. It never guesses from git. The client sends the actor and the session of its environment and uploads files. Each write carries a key, so a repeat after a lost answer adds nothing. The name of a file that only brings bytes is not part of the key, so a repeat with a new temporary file is the same write. Without the server a command fails; there is no copy.
 
 ## Moving in and out
 

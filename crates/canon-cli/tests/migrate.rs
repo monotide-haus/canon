@@ -941,3 +941,93 @@ fn atip_incomplete_10_a_migrate_that_stopped_after_it_began_is_incomplete_with_t
         "the files moved and stay moved"
     );
 }
+
+/// A repository of the current format holding one subject.
+fn current_repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q"]);
+    write(
+        repo,
+        "canon.yaml",
+        &format!("{STORAGE}write:\n  promote: auto\n"),
+    );
+    write(repo, ".canon/format", "0.58\n");
+    ok(
+        repo,
+        &[
+            "subjects", "create", "--id", "cart", "--domain", "shop", "--title", "Cart",
+        ],
+    );
+    dir
+}
+
+const CREATE_CHECKOUT: &[&str] = &[
+    "subjects", "create", "--id", "checkout", "--domain", "shop", "--title", "Checkout",
+];
+
+#[test]
+fn format_newer_01_a_read_a_write_the_gate_and_migrate_stop_at_it() {
+    let dir = current_repo();
+    let repo = dir.path();
+    let records = files(repo, ".canon/ledger");
+    // A newer version, text that is none, an empty file and bytes that are no text: none of them is a missing file.
+    let markers: [&[u8]; 5] = [b"0.59\n", b"1.0\n", b"next\n", b"", b"\xff\xfe"];
+    for marker in markers {
+        std::fs::write(repo.join(".canon/format"), marker).unwrap();
+        for args in [
+            &["query", "--kind", "subject"][..],
+            CREATE_CHECKOUT,
+            &["gate", "check"],
+            &["migrate"],
+        ] {
+            let out = canon(repo, &[args, &["--json"]].concat());
+            let body: serde_json::Value = serde_json::from_slice(&out.stdout)
+                .unwrap_or_else(|_| panic!("{marker:?} {args:?}: {}", text(&out)));
+            assert!(!out.status.success(), "{marker:?} {args:?}: {body}");
+            assert_eq!(
+                body["error"]["code"], "MIGRATION_REQUIRED",
+                "{marker:?} {args:?}: {body}"
+            );
+            assert!(
+                text(&out).contains("upgrade canon"),
+                "{marker:?} {args:?}: {}",
+                text(&out)
+            );
+        }
+        let kept = std::fs::read(repo.join(".canon/format")).unwrap();
+        assert_eq!(kept, marker, "the marker is kept");
+        assert_eq!(files(repo, ".canon/ledger"), records, "nothing was written");
+    }
+    // What needs no record still answers, and leaves the format as it is.
+    write(repo, ".canon/format", "0.59\n");
+    ok(repo, &["skills-install", "--harness", "claude"]);
+    assert_eq!(read(repo, ".canon/format"), "0.59\n");
+    ok(repo, &["schema", "query"]);
+    ok(repo, &["context"]);
+    // `canon init` in a folder below a repository writes into that folder, which the entry gate did not look at.
+    write(repo, ".canon/format", "0.58\n");
+    write(repo, "sub/.canon/format", "0.59\n");
+    let out = canon(
+        &repo.join("sub"),
+        &["init", "--no-agents-md", "--no-policy", "--no-harness"],
+    );
+    assert!(!out.status.success(), "{}", text(&out));
+    assert_eq!(read(repo, "sub/.canon/format"), "0.59\n");
+}
+
+#[test]
+fn format_newer_02_the_current_an_older_and_a_missing_format_work_as_before() {
+    let dir = current_repo();
+    let repo = dir.path();
+    for marker in [Some("0.58\n"), Some("0.9\n"), None] {
+        match marker {
+            Some(marker) => write(repo, ".canon/format", marker),
+            None => std::fs::remove_file(repo.join(".canon/format")).unwrap(),
+        }
+        ok(repo, &["query", "--kind", "subject"]);
+        let gate = canon(repo, &["gate", "check"]);
+        assert_ne!(gate.status.code(), Some(2), "{marker:?}: {}", text(&gate));
+    }
+    ok(repo, CREATE_CHECKOUT);
+}

@@ -14,6 +14,7 @@ use crate::cli::change::ChangeLinkArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
+use crate::missing::MissingLink;
 
 /// The file of a change's directory that holds its links.
 pub(crate) const FILE: &str = "links.json";
@@ -177,6 +178,12 @@ pub(crate) fn load(repo: &Path, change: &str) -> Result<Option<Vec<Link>>, Strin
         .map_err(|e| format!("{}: {e}", named()))
 }
 
+/// The URLs in the bytes of a links file.
+pub(crate) fn urls(bytes: &[u8]) -> serde_json::Result<Vec<String>> {
+    serde_json::from_slice::<Links>(bytes)
+        .map(|links| links.links.into_iter().map(|link| link.url).collect())
+}
+
 fn corrupt(why: String) -> CliError {
     crate::cli_error::refused("RECORD_CORRUPT", why).hint(atip::Hint::text(
         "inspect the file named in the error and restore a well-formed record",
@@ -218,9 +225,14 @@ impl Numbered {
     }
 }
 
-/// Every link with the number of `asked`, those taken off included. A bare number that pull requests of more than one
-/// repository carry is refused: it does not say which one is meant.
-fn numbered(repo: &Path, asked: &PullRequestRef) -> Result<Vec<Numbered>, CliError> {
+/// Every link with the number of `asked`, those taken off included. The `missing` ones count as there: only commits that
+/// a server keeps since its git host was put back hold them. A bare number that pull requests of more than one repository
+/// carry is refused: it does not say which one is meant.
+fn numbered(
+    repo: &Path,
+    asked: &PullRequestRef,
+    missing: &[MissingLink],
+) -> Result<Vec<Numbered>, CliError> {
     let of_number = |change: &str, url: &str, linked: bool| {
         let found = pull_request_of(url).filter(|found| found.number == asked.number)?;
         Some(Numbered {
@@ -261,6 +273,13 @@ fn numbered(repo: &Path, asked: &PullRequestRef) -> Result<Vec<Numbered>, CliErr
             .filter(|write| write.kind == crate::write_log::Kind::Unlink)
             .filter_map(|write| of_number(write.change.as_deref()?, &write.target, false)),
     );
+    for link in missing {
+        let change = link.change.as_str();
+        let there = |held: &Numbered| held.linked && held.change == change && held.url == link.url;
+        if !found.iter().any(there) {
+            found.extend(of_number(change, &link.url, true));
+        }
+    }
     found.sort_by(|a, b| (&a.change, &a.url).cmp(&(&b.change, &b.url)));
     if asked.repository.is_none() {
         let repositories: BTreeSet<String> = found
@@ -298,8 +317,12 @@ fn changes_of<'a>(links: impl Iterator<Item = &'a Numbered>) -> Vec<ChangeId> {
 
 /// The changes linked to the pull request `asked` now, and the links of its number that are not counted. An `Err` when a
 /// links file is there and cannot be read, or a bare number is ambiguous.
-pub fn for_pull_request(repo: &Path, asked: &PullRequestRef) -> Result<Linked, CliError> {
-    let links = numbered(repo, asked)?;
+pub(crate) fn for_pull_request(
+    repo: &Path,
+    asked: &PullRequestRef,
+    missing: &[MissingLink],
+) -> Result<Linked, CliError> {
+    let links = numbered(repo, asked, missing)?;
     Ok(Linked {
         changes: changes_of(
             links
@@ -318,8 +341,12 @@ pub fn for_pull_request(repo: &Path, asked: &PullRequestRef) -> Result<Linked, C
 }
 
 /// The changes that were linked to the pull request and are not any more, sorted.
-pub fn unlinked_from(repo: &Path, asked: &PullRequestRef) -> Result<Vec<ChangeId>, CliError> {
-    let links = numbered(repo, asked)?;
+pub(crate) fn unlinked_from(
+    repo: &Path,
+    asked: &PullRequestRef,
+    missing: &[MissingLink],
+) -> Result<Vec<ChangeId>, CliError> {
+    let links = numbered(repo, asked, missing)?;
     let mut gone = changes_of(
         links
             .iter()

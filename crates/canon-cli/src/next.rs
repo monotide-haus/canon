@@ -25,6 +25,8 @@
 //! subject (setup, a stale or unreadable index, an unusable policy). A
 //! write that touched nothing subject-shaped uses [`Scope::Repo`]: every
 //! step. A scenario no subject owns yet falls back to the repo-wide list.
+//! Only the subjects a write joins to are summarised for it
+//! ([`status::resolve_for_next`]).
 //!
 //! # Staged writes
 //! A record staged for `canon gate promote` is not in the ledger yet, so
@@ -164,6 +166,30 @@ pub enum Scope {
     Scenarios(Vec<String>),
 }
 
+impl Scope {
+    /// The subjects the write joins to, read from a report's `change_subjects` and `scenario_owner`; none when the steps
+    /// of every subject are kept: a write that named nothing subject-shaped, or only scenarios no subject owns.
+    pub(crate) fn subjects(
+        &self,
+        change_subjects: &BTreeMap<String, Vec<String>>,
+        scenario_owner: &BTreeMap<String, String>,
+    ) -> Option<Vec<String>> {
+        match self {
+            Self::Repo => None,
+            Self::Subject(id) => Some(vec![id.clone()]),
+            Self::Change(id) => Some(change_subjects.get(id).cloned().unwrap_or_default()),
+            Self::Scenarios(ids) => {
+                let mut owners: Vec<String> = ids
+                    .iter()
+                    .filter_map(|id| scenario_owner.get(id).cloned())
+                    .collect();
+                owners.dedup();
+                (!owners.is_empty()).then_some(owners)
+            }
+        }
+    }
+}
+
 /// The steps after one write.
 #[derive(Debug, Clone, Default)]
 pub struct After {
@@ -187,21 +213,9 @@ fn blocks_everything(step: &NextStep) -> bool {
 }
 
 /// The report's steps narrowed to `scope`.
-fn scoped(report: &StatusReport, scope: &Scope) -> Vec<NextStep> {
-    let subjects: Option<Vec<String>> = match scope {
-        Scope::Repo => None,
-        Scope::Subject(id) => Some(vec![id.clone()]),
-        Scope::Change(id) => Some(report.change_subjects.get(id).cloned().unwrap_or_default()),
-        Scope::Scenarios(ids) => {
-            let mut owners: Vec<String> = ids
-                .iter()
-                .filter_map(|id| report.scenario_owner.get(id).cloned())
-                .collect();
-            owners.dedup();
-            (!owners.is_empty()).then_some(owners)
-        }
-    };
-    let Some(subjects) = subjects else {
+#[must_use]
+pub fn scoped(report: &StatusReport, scope: &Scope) -> Vec<NextStep> {
+    let Some(subjects) = scope.subjects(&report.change_subjects, &report.scenario_owner) else {
         return report.all_next.clone();
     };
     report
@@ -268,7 +282,7 @@ pub fn after_with(repo: &Path, scope: &Scope, staged: bool, extra: Vec<NextStep>
         return present(vec![promote], role);
     }
     let repo = crate::context::resolve_repo_root(repo);
-    let mut steps = scoped(&status::resolve_with_pending_index(&repo), scope);
+    let mut steps = scoped(&status::resolve_for_next(&repo, scope), scope);
     steps.extend(extra);
     present(steps, role)
 }

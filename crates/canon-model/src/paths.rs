@@ -14,6 +14,53 @@
 //! is a bug (the pre-`.canon` layout drifted exactly that way, with
 //! `canon/ledger` duplicated across crates).
 
+use std::path::Path;
+
+/// Whether a part of `path` is git's own folder, in any case of its letters.
+pub fn names_git_folder(path: impl AsRef<Path>) -> bool {
+    path.as_ref()
+        .components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
+}
+
+/// The settings of `canon.yaml` that name a place canon reads or writes: each setting's key, and the path it names.
+pub fn named_places(settings: &serde_yaml::Value) -> Vec<(&'static str, &str)> {
+    let roots = settings["specs"]["roots"].as_sequence();
+    let sources = settings["plans"]["sources"].as_sequence();
+    let mut places = Vec::new();
+    for root in roots.into_iter().flatten() {
+        places.push(("specs.roots[].root", &root["root"]));
+        let former = root["former_roots"].as_sequence().into_iter().flatten();
+        places.extend(former.map(|former| ("specs.roots[].former_roots", former)));
+    }
+    places.extend([
+        ("workflows.root", &settings["workflows"]["root"]),
+        ("workflows.scale", &settings["workflows"]["scale"]),
+        ("learn.root", &settings["learn"]["root"]),
+        (
+            "learn.demotion.strategies_root",
+            &settings["learn"]["demotion"]["strategies_root"],
+        ),
+        ("roadmap.path", &settings["roadmap"]["path"]),
+        ("roadmap.status_path", &settings["roadmap"]["status_path"]),
+    ]);
+    places.extend(
+        sources
+            .into_iter()
+            .flatten()
+            .map(|source| ("plans.sources[].root", &source["root"])),
+    );
+    // the module map is written `<file>#<anchor>`
+    let map = settings["briefs"]["require_refs"]["modules"]["map"]
+        .as_str()
+        .map(|map| map.split_once('#').map_or(map, |(file, _)| file));
+    places
+        .into_iter()
+        .filter_map(|(setting, value)| value.as_str().map(|value| (setting, value)))
+        .chain(map.map(|file| ("briefs.require_refs.modules.map", file)))
+        .collect()
+}
+
 /// The single directory holding everything canon produces.
 pub const CANON_DIR: &str = ".canon";
 

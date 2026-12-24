@@ -1,0 +1,35 @@
+{
+  "activity": "verification",
+  "actor": {
+    "agent_id": "canon-implementer-063",
+    "role": "implementer",
+    "session_id": "01a2a3b6-d066-70ad-89ff-cbb584d286eb"
+  },
+  "at": "2026-12-24T03:08:31.693309161Z",
+  "attachments": [
+    {
+      "case": "gate_git_boundary_08_gate_check_ends_within_seconds_when_the_staleness_queries_stop_answering",
+      "format": "junit",
+      "outcome": "passed",
+      "path": ".canon-evidence-0630-chores.xml",
+      "sha256": "0f9bfa2b5493bf3aa753dec61e7471b8c72c0ecddd9d46e34d02e08d5763f74e"
+    }
+  ],
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "a35c6788e5d6b4fce8b97360ac0ea73aef3a45fc",
+  "digest": "sha256:c7bc22def634f55b0101a1efad63903fbf5df6a2825e10faf9508722324d4b93",
+  "evidence": {
+    "kind": "test-run",
+    "ref": "cargo nextest run --workspace --locked --no-fail-fast --run-ignored all -E <the tests of these scenarios> on 0cdecca76"
+  },
+  "evidence_sha": "0cdecca767d78f358a1784d2da3dee53e7eccb09",
+  "kind": "evidence",
+  "project_id": "canon",
+  "proof": "package",
+  "run_seq": 446,
+  "scenario_id": "gate.git-boundary.08",
+  "schema": 3,
+  "staging_id": "d4c28ac8",
+  "verification": "faithful",
+  "worktree_dirty": false
+}

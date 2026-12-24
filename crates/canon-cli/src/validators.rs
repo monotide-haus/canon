@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 use crate::cli::brief::BriefCommand;
 use crate::cli::change::ChangeCommand;
 use crate::cli::evidence::EvidenceCommand;
+use crate::cli::feature::FeatureCommand;
 use crate::cli::finding::FindingCommand;
 use crate::cli::policy::PolicyCommand;
 use crate::cli::review::ReviewCommand;
@@ -219,6 +220,12 @@ pub fn refusal(
                 },
             ),
         ),
+        Command::Feature {
+            action: FeatureCommand::New(args),
+        } => (
+            "canon features create",
+            crate::scaffold::one_line("title", &args.title),
+        ),
         Command::Change { action } => match action {
             ChangeCommand::Get(_) | ChangeCommand::List(_) => return None,
             ChangeCommand::Link(args) => (
@@ -313,7 +320,14 @@ pub fn refusal(
                     },
                 ),
             ),
-            ScenarioCommand::New(_) => return None,
+            ScenarioCommand::New(args) => (
+                "canon scenarios create",
+                crate::scaffold::one_line("title", &args.title).and_then(|()| {
+                    args.flow
+                        .as_deref()
+                        .map_or(Ok(()), |flow| crate::scaffold::one_line("flow", flow))
+                }),
+            ),
         },
         Command::Evidence { action } => match &**action {
             EvidenceCommand::Add(args) => ("canon evidence add", crate::evidence::check_add(args)),

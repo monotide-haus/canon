@@ -20,6 +20,11 @@
 //!   url: https://git.example.com
 //!   usernameFile: /etc/canon/mirror/username
 //!   tokenFile: /etc/canon/mirror/token
+//! records:                         # a git host that keeps the records of these repositories; absent: this server does
+//!   url: https://git.example.com/canon/{owner}-{name}.git   # an address of its own for each, not the product's
+//!   usernameFile: /etc/canon/records/username
+//!   tokenFile: /etc/canon/records/token
+//!   repositories: [acme/widget]    # every other repository keeps its records in `data` alone
 //! signOn:                          # the single sign-on in front of `/web/`; absent: no web pages
 //!   header: X-Id-Token             # the request header that carries the ID token
 //!   emailHeader: X-Auth-Email      # shown on the page, never trusted
@@ -36,6 +41,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::identity;
+use crate::run::Repository;
 
 /// Why the settings file cannot be used.
 #[derive(Debug, thiserror::Error)]
@@ -112,6 +118,74 @@ pub struct Mirror {
     pub token_file: PathBuf,
 }
 
+/// The git host that keeps records.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordsHost {
+    /// With `{owner}` and `{name}`.
+    pub url: String,
+    pub username_file: PathBuf,
+    pub token_file: PathBuf,
+    /// The repositories whose records it keeps.
+    pub repositories: Vec<Repository>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WrittenRecords {
+    url: String,
+    username_file: PathBuf,
+    token_file: PathBuf,
+    repositories: Vec<String>,
+}
+
+/// The settings of the records' host; the key of them that is wrong, and what is wrong with it.
+fn records_host(
+    written: WrittenRecords,
+    owners: &[Owner],
+) -> Result<RecordsHost, (String, String)> {
+    let wrong = |field: &str, problem: &str| (format!("records.{field}"), problem.to_string());
+    if !is_http_url(&written.url) || written.url.contains(['?', '#']) {
+        return Err(wrong(
+            "url",
+            "is not an http(s) URL without user information or query",
+        ));
+    }
+    if ["{owner}", "{name}"]
+        .iter()
+        .any(|part| !written.url.contains(part))
+    {
+        return Err(wrong(
+            "url",
+            "needs `{owner}` and `{name}`: each repository has an address of its own",
+        ));
+    }
+    let mut repositories = Vec::new();
+    for name in &written.repositories {
+        let repository = Repository::parse(name).map_err(|_problem| {
+            wrong(
+                "repositories",
+                &format!("names {name}, which is not `<owner>/<name>`"),
+            )
+        })?;
+        if !owners.iter().any(|owner| owner.name == repository.owner()) {
+            return Err(wrong(
+                "repositories",
+                &format!("names {name}, whose owner is not under `owners`"),
+            ));
+        }
+        repositories.push(repository);
+    }
+    if repositories.is_empty() {
+        return Err(wrong("repositories", "names no repository"));
+    }
+    Ok(RecordsHost {
+        url: written.url,
+        username_file: written.username_file,
+        token_file: written.token_file,
+        repositories,
+    })
+}
+
 /// The single sign-on in front of the web pages.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -157,6 +231,8 @@ struct Written {
     #[serde(default)]
     mirror: Option<Mirror>,
     #[serde(default)]
+    records: Option<WrittenRecords>,
+    #[serde(default)]
     sign_on: Option<SignOn>,
     #[serde(default)]
     approvers_file: Option<PathBuf>,
@@ -180,6 +256,8 @@ pub struct Config {
     pub owners: Vec<Owner>,
     pub github_app: Option<GithubApp>,
     pub mirror: Option<Mirror>,
+    /// Where records live that this server does not keep alone.
+    pub records: Option<RecordsHost>,
     pub sign_on: Option<SignOn>,
     /// Who may approve on the web; empty without a sign-on.
     pub approvers: Vec<Approver>,
@@ -408,6 +486,11 @@ impl Config {
                 ));
             }
         }
+        let records = file
+            .records
+            .map(|written| records_host(written, &owners))
+            .transpose()
+            .map_err(|(field, problem)| invalid(&field, &problem))?;
         let approvers = match (&file.sign_on, &file.approvers_file) {
             (None, None) => Vec::new(),
             (None, Some(_)) => return Err(invalid("approversFile", "needs `signOn`")),
@@ -433,6 +516,7 @@ impl Config {
             owners,
             github_app,
             mirror: file.mirror,
+            records,
             sign_on: file.sign_on,
             approvers,
             github_actions: file.github_actions.then_some(actions_issuer),

@@ -81,7 +81,7 @@ Remote mode today keeps a copy of the records in each checkout, sends git commit
 - ==**The gate judges the named commit and the changes linked to that pull request, and never passes on a commit it does not have.**==
 - The verdict is pass, fail or unverifiable. With no linked change it says that nothing was judged and stays green.
 - News from GitHub is signed, checked and handled once. When it is lost, the check is absent, never green, and the next request repairs it.
-- The server fetches a missing commit. When the code host does not answer, the gate is unverifiable. When GitHub says there is no such commit, evidence for it is stale.
+- The server fetches a missing commit. When the code host does not answer, the gate is unverifiable. When GitHub says there is no such commit, `canon gate check` warns, as it does without a server.
 
 ### F5 Reading a change
 

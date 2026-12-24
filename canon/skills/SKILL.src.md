@@ -22,6 +22,10 @@ into the `canon` binary, so it always matches the version you run:
 
 The `SKILL.md` your harness loaded is only a stub that sends you here.
 
+If `canon.yaml` has a `remote:` block, the records are on a canon server and the
+paths under `.canon/` in the guides are no files here: read "On a canon server"
+in `canon skills get canon-storage` first.
+
 ## The working loop
 
 Follow these steps in order for every request that builds, changes or fixes

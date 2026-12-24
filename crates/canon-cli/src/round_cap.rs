@@ -17,13 +17,13 @@
 //! earlier plan review backward in the same way for both. A backward round is never lifted by an escalation.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use canon_gate::policy::PolicyResolution;
 use canon_gate::review_round_cap::{
     highest_round, plan_review_ids, violation_change, CapUnreadable, Limit,
 };
-use canon_gate::{FailureClass, GateContext, ReviewCap, Violation};
+use canon_gate::{FailureClass, GateContext, GateCtx, ReviewCap, Violation};
 use canon_model::layout::{name, split_key, Component};
 use canon_model::{ChangeId, Escalation, Finding, FindingStage, RecordKind, Review, ReviewId};
 use canon_store::git_tier::{GitTier, SharedRead};
@@ -179,6 +179,131 @@ pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str)
         )),
         other => crate::read_cause::repo_error(other.to_string()),
     }
+}
+
+/// Whether the record named `key` can be a review or a finding of one of `changes`: one of theirs, or a name that tells no
+/// change.
+fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
+    match (kind, split_key(key)) {
+        // `<project>_change_<id>` and `<project>_scenario_<id>`
+        (RecordKind::Review, Some((_, rest))) => match split_key(rest) {
+            Some(("change", id)) => changes.contains(&id),
+            Some(("scenario", _)) => false,
+            _ => true,
+        },
+        // `<change>_<round>_<seq>`
+        (_, Some((id, rest)))
+            if rest.split('_').count() == 2
+                && rest.split('_').all(|number| number.parse::<u32>().is_ok()) =>
+        {
+            changes.contains(&id)
+        }
+        _ => true,
+    }
+}
+
+/// The review and finding records of `repo` that do not read and can be of one of `changes`: each file's path from the
+/// repository's root, and why.
+pub(crate) fn unread_records(
+    repo: &Path,
+    changes: &[&str],
+) -> Result<Vec<(String, String)>, CliError> {
+    let ledger_root = GateCtx::from_repo(repo).ledger_root;
+    let unreadable = |error: canon_store::tier::StoreError| {
+        store_unreadable(error, "nothing was decided on part of the records")
+    };
+    let ledger = GitTier::new(&ledger_root);
+    let staging_root = crate::gate::evidence_staging_dir(&ledger_root);
+    let staging = GitTier::new(&staging_root);
+    let archive_root = canon_store::archive::archive_root_of(&ledger_root);
+    let mut found = Vec::new();
+    for kind in [RecordKind::Review, RecordKind::Finding] {
+        let query = TierQuery::kind(kind);
+        let archived = ledger
+            .archive_names(kind)
+            .map_err(unreadable)?
+            .read(|key| may_be_of(kind, key, changes))
+            .map_err(unreadable)?;
+        let reads = [
+            (
+                Some(&ledger_root),
+                ledger.read_shared(&query).map_err(unreadable)?,
+            ),
+            (
+                Some(&staging_root),
+                staging.read_shared(&query).map_err(unreadable)?,
+            ),
+            (archive_root.as_ref(), archived),
+        ];
+        for (root, read) in reads {
+            for violation in read.violations {
+                let stem = Path::new(&violation.subject)
+                    .file_stem()
+                    .and_then(std::ffi::OsStr::to_str);
+                let key = stem.and_then(canon_model::layout::split_stem);
+                // a file not named as its content computes says nothing of its change by its name
+                let elsewhere = !violation.detail.starts_with("layout: ")
+                    && key.is_some_and(|(key, _)| !may_be_of(kind, key, changes));
+                if elsewhere {
+                    continue;
+                }
+                let path = root.map_or_else(
+                    || PathBuf::from(&violation.subject),
+                    |root| root.join(&violation.subject),
+                );
+                let path = path.strip_prefix(repo).unwrap_or(&path);
+                found.push((path.display().to_string(), violation.detail));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// `RECORD_CORRUPT` while [`unread_records`] has a file, which it names, or while records are missing that stop the gate of one
+/// of `changes` too: a delegated decision is judged on every record of the change, or not made.
+pub(crate) fn whole_history(repo: &Path, changes: &[&str]) -> Result<(), CliError> {
+    let Some((path, detail)) = unread_records(repo, changes)?.into_iter().next() else {
+        return none_missing(repo, changes);
+    };
+    let here = format!("restore it from git history: `git log --oneline -- {path}`, then `git checkout <commit> -- {path}`; a file git has no commit of is for a person to mend");
+    let there = format!(
+        "whoever runs the server restores `{path}` from the history of the records, or mends it where the history holds none"
+    );
+    Err(crate::cli_error::refused(
+        "RECORD_CORRUPT",
+        format!("`{path}` does not read: {detail}; a delegated decision is judged on every review and finding record of the change, so nothing was written"),
+    )
+    .hint(atip::Hint::text(format!(
+        "canon cannot mend the file; {}, then run the command again",
+        crate::served::or(&here, &there)
+    ))))
+}
+
+/// The refusal while records are missing since a server's git host was put back and [`crate::missing::Missing::stops`] one of
+/// `changes`.
+fn none_missing(repo: &Path, changes: &[&str]) -> Result<(), CliError> {
+    let Some(missing) = crate::missing::read(repo)? else {
+        return Ok(());
+    };
+    // a name that is no change's is judged as the whole repository
+    let judged: Option<Vec<ChangeId>> = changes
+        .iter()
+        .map(|change| ChangeId::parse(*change).ok())
+        .collect();
+    let judged = judged.as_deref();
+    if !missing.stops(judged) {
+        return Ok(());
+    }
+    Err(crate::cli_error::refused(
+        "RECORD_CORRUPT",
+        format!(
+            "{}; a delegated decision is judged on every record of the change, so nothing was written",
+            missing.reason(judged)
+        ),
+    )
+    .hint(atip::Hint::text(
+        "run `canon records missing` for the list, and have the marked records written again; once the server's operator has ended it, run the command again",
+    )))
 }
 
 /// Why a round state that is not whole refuses the write.

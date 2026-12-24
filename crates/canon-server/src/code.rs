@@ -25,7 +25,7 @@ use serde_json::json;
 use crate::config::{CodeSource, Config};
 use crate::git::{Git, GitError};
 use crate::run::{Found, Repository, StoreError};
-use crate::store::{at, unavailable, Store};
+use crate::store::{at, unavailable, unlock, Store};
 
 /// How long a fetch for one request may take; with canon's own 60 s a client waits less than two minutes.
 const FETCH: Duration = Duration::from_secs(45);
@@ -179,6 +179,8 @@ impl Helper {
             std::process::id(),
             MADE.fetch_add(1, Ordering::Relaxed)
         ));
+        // one of the same name is of a process that was killed and had the number of this one
+        drop(std::fs::remove_file(&path));
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -449,10 +451,28 @@ impl Code {
         let folder = self.store.folder(repository)?;
         let line = self.line(repository);
         let _turn = line.lock().unwrap_or_else(PoisonError::into_inner);
+        unlock(repository, &folder);
         let remote = self.remote(repository)?;
         fetch_refs(&folder, &remote, false, FETCH)?;
         if let Some(branch) = default_branch(&folder, &remote, FETCH)? {
             set_default_branch(&folder, &branch)?;
+        }
+        Ok(())
+    }
+
+    /// Bring the branches of `repository` into `folder`, which has no place in the store yet.
+    pub(crate) fn fetch_into(
+        &self,
+        repository: &Repository,
+        folder: &Path,
+    ) -> Result<(), StoreError> {
+        let remote = self.remote(repository)?;
+        fetch_refs(folder, &remote, true, FIRST_FETCH)?;
+        if let Some(branch) = default_branch(folder, &remote, FETCH)? {
+            set_default_branch(folder, &branch)?;
+        }
+        if let Some(tip) = tip(folder)? {
+            Git::new(folder, ["update-ref", "--no-deref", "HEAD", &tip]).run()?;
         }
         Ok(())
     }

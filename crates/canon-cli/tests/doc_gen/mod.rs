@@ -750,6 +750,7 @@ pub fn render(spec: &Value, name: &str, ko: bool) -> Option<String> {
         "removed-049" => Some(removed_table(spec, "0.49.0")),
         "removed-051" => Some(removed_table(spec, "0.51.0")),
         "removed-054" => Some(removed_table(spec, "0.54.0")),
+        "removed-063" => Some(removed_table(spec, "0.63.0")),
         "format-workflow" => Some(format_table("workflow.schema.json")),
         "format-scale" => Some(format_table("scale.schema.json")),
         _ => None,
@@ -1004,6 +1005,7 @@ pub fn required_blocks(spec: &Value, rel: &str) -> Vec<String> {
                 "removed-049".to_string(),
                 "removed-051".to_string(),
                 "removed-054".to_string(),
+                "removed-063".to_string(),
             ])
             .collect();
     }
@@ -1014,6 +1016,7 @@ pub fn required_blocks(spec: &Value, rel: &str) -> Vec<String> {
             "removed-049".into(),
             "removed-051".into(),
             "removed-054".into(),
+            "removed-063".into(),
         ];
     }
     if rel == "canon/skills/reference/canon-workflows.md" {

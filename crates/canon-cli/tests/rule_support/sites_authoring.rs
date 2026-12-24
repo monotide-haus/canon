@@ -69,7 +69,8 @@ pub const SITES: &[Site] = &[
     // brief approve --digest
     site("brief_approve.rs:shown_digests:INPUT_INVALID#1", Kind::Domain { command: "briefs approve", argument: "digest" }),
     site("brief_approve.rs:shown_digests:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["digest"] }),
-    // scenario new
+    // scenario new, features create
+    site("scaffold.rs:one_line:INPUT_INVALID#1", Kind::Validator { command: "scenarios create", arguments: &["title"] }),
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#1", Kind::Precondition("--flow is resolved against the brief of the change: reads the repo")),
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#2", Kind::Precondition("--lane and --case are members of the vocabulary the repo activates: reads the repo's vocabulary")),
     // subject

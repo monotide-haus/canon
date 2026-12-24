@@ -244,7 +244,7 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
         .map(|info| info.code)
         .collect();
     assert_eq!(listed, registry);
-    assert_eq!(listed.len(), 276);
+    assert_eq!(listed.len(), 277);
     assert!(v["errors"]
         .as_array()
         .unwrap()

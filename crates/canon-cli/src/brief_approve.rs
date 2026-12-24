@@ -394,6 +394,19 @@ struct Checked {
     write_line: bool,
 }
 
+/// What a person's own approval of `change` is warned of: the records that do not read, over which a delegated one is refused.
+fn unread_concerns(repo: &Path, change: &ChangeId) -> Vec<String> {
+    match crate::round_cap::unread_records(repo, &[change.as_str()]) {
+        Ok(records) => records
+            .into_iter()
+            .map(|(path, detail)| {
+                format!("`{path}` does not read, so what it holds was not weighed: {detail}")
+            })
+            .collect(),
+        Err(unread) => vec![unread.message().to_string()],
+    }
+}
+
 /// The checks of one approval, none of which writes: the answer is one line,
 /// the brief exists and reads, `canon briefs check` has no blocker, the page's
 /// copy (when there is one) is the file, and an `Approved:` line can be
@@ -654,7 +667,7 @@ fn check_one(
     }
     let (by, note, delegation) = (by.to_string(), note.to_string(), delegation.cloned());
     let (concerns, untouched) = granted.map_or_else(
-        || (Vec::new(), None),
+        || (unread_concerns(repo, &checked.change), None),
         |granted| (granted.concerns, Some(granted.untouched)),
     );
     Ok(Checked {
@@ -1344,6 +1357,7 @@ pub fn approve_all_with(
 /// policy whose `code_scopes`, `delegation` or `advisory` is not the last approved policy's is not approved by the approval of a brief: a
 /// human re-approves it with `canon policy approve`, having been shown them, so an agent cannot widen the scopes, write itself a
 /// delegation or turn the checks into warnings with its next brief approval; an approval of the current digest is kept; a policy with none, or one of another digest, is approved with the brief.
+/// A click on the server's web page is the exception: the page shows the brief and no policy, so it approves the brief alone.
 fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
     let state = crate::policy_approval::approval_state(repo);
     if delegated && !matches!(state, ApprovalState::Unreadable { .. }) {
@@ -1363,6 +1377,9 @@ fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
         ApprovalState::Approved(_) => Some(false),
         ApprovalState::Unapproved | ApprovalState::Changed { .. } => Some(true),
     };
+    if co_approve == Some(true) && crate::served::by_click() {
+        return PolicyPlan::default();
+    }
     let mut held: Vec<String> =
         crate::code_scopes::changed_since_approval(repo).unwrap_or_default();
     held.extend(crate::delegation::held_keys(repo).unwrap_or_default());
