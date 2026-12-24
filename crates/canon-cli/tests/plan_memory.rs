@@ -188,7 +188,7 @@ fn retirable() -> TempDir {
     for version in ["1.0.0", "2.0.0"] {
         std::fs::write(
             r.join(format!("workflows/delivery/{version}.yaml")),
-            format!("schema: workflow/1\nid: delivery\nversion: {version}\ntitle: Delivery\nsteps:\n  - {{id: check, title: Check, requires: [], evidence: {{required: false, kind: command}}, next: []}}\n"),
+            format!("schema: workflow/1\nid: delivery\nversion: {version}\ntitle: Delivery\nsteps:\n  - {{id: check, title: Check, requires: [], next: []}}\n"),
         )
         .unwrap();
     }

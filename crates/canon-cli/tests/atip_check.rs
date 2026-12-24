@@ -35,7 +35,7 @@ const KEYS: [&str; 9] = [
     "registry",
     "operations",
 ];
-const ENTRY_KEYS: [&str; 10] = [
+const ENTRY_KEYS: [&str; 8] = [
     "ok",
     "paged",
     "preview",
@@ -44,8 +44,6 @@ const ENTRY_KEYS: [&str; 10] = [
     "domainRejects",
     "allowedEffects",
     "batchFailsAt",
-    "emptyScope",
-    "keyedBatches",
 ];
 
 /// The name of the input schema of an operation: the one `schemas` has that ends in `Input`.
