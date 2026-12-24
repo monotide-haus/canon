@@ -6,8 +6,8 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ### Changed
 
-- `canon status` and `canon gate check` ask git about all the base commits of evidence in two calls, where they started three git processes for each. What they answer is unchanged, but for the case below.
-- In a history with commit dates that run backwards, git can count more commits since evidence than there are. Where `canon status` and `canon gate check` ask about two or more base commits at once, they now count them exactly, so evidence near `max_commits_behind` may no longer be stale there.
+- `canon status`, `canon gate check`, `canon changes list` and `canon changes get` ask git about all the base commits of evidence in two calls, where they started three git processes for each. What they answer is unchanged, but for the case below.
+- In a history with commit dates that run backwards, git can count more commits since evidence than there are. Where `canon status`, `canon gate check`, `canon changes list` and `canon changes get` ask about two or more base commits at once, they now count them exactly, so evidence near `max_commits_behind` may no longer be stale there.
 
 ## 0.63.0 (2026-12-25)
 

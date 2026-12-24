@@ -864,12 +864,55 @@ impl GateCheck for StalenessCheck {
 /// [`GateContext::staleness_violations`] and [`GateContext::staleness_unresolvable`], which hold the result for the
 /// command: the staleness check, the risk check and the reports of what could not be read share it.
 pub(crate) fn compute(ctx: &GateContext) -> Staleness {
-    evaluate(
-        ctx,
-        &fold_latest_green_cells(ctx),
-        ctx.code_tree.as_deref(),
-        &mut GitMemo::default(),
-    )
+    let cells = fold_latest_green_cells(ctx);
+    let mut memo = GitMemo::default();
+    if let Some(ahead) = ctx.derived.ahead.get() {
+        ahead.tell(&mut memo, &cells);
+    }
+    evaluate(ctx, &cells, ctx.code_tree.as_deref(), &mut memo)
+}
+
+/// What a batch said of base commits: of each it confirmed, how `HEAD` stands to it and how far behind it is.
+#[derive(Debug, Default)]
+pub(crate) struct Ahead(HashMap<String, (Base, u32)>);
+
+impl Ahead {
+    /// Gives `memo` what was said of the base commits of `cells`.
+    fn tell(&self, memo: &mut GitMemo, cells: &[GreenCell]) {
+        for sha in cells.iter().filter_map(|cell| cell.evidence_sha.as_ref()) {
+            if let Some(&(base, behind)) = self.0.get(sha.as_str()) {
+                memo.base.insert(sha.as_str().to_string(), base);
+                memo.behind.insert(sha.as_str().to_string(), Some(behind));
+            }
+        }
+    }
+}
+
+impl GateContext {
+    /// Asks git at once about the base commits of all passing evidence, for a read that then judges the records one at a
+    /// time, with [`GateContext::evidence`] holding one of them: each of those checks asks git about its base commit only
+    /// where the batch did not answer for it. The first call asks and a later one does nothing, as every call does under
+    /// `staleness.mode: off`.
+    pub fn ask_about_all_bases(&self) {
+        if self.policy.staleness.mode == StalenessMode::Off {
+            return;
+        }
+        self.derived.ahead.get_or_init(|| {
+            let mut memo = GitMemo::default();
+            let passing = self
+                .evidence
+                .iter()
+                .filter(|record| record.verification_verdict() == Some(EvidenceVerdict::Faithful));
+            let bases = passing.filter_map(|record| record.evidence_sha.as_ref());
+            memo.prefill(&self.ctx.repo, bases.map(Sha::as_str));
+            let behind = memo.behind;
+            let answered = memo.base.into_iter().filter_map(|(sha, base)| {
+                let behind = (*behind.get(&sha)?)?;
+                Some((sha, (base, behind)))
+            });
+            Ahead(answered.collect())
+        });
+    }
 }
 
 /// The cells whose base commit git could not read, without the violations: `canon status` says what `canon gate
@@ -2019,6 +2062,54 @@ mod tests {
         );
         let once: std::collections::BTreeSet<&String> = asked.iter().collect();
         assert_eq!(once.len(), asked.len(), "{asked:?}");
+    }
+
+    /// A read that judges records one at a time (`changes get` and `changes list`, #374) asks about all their base commits
+    /// at once, and is told of each record what it is told of it alone.
+    #[test]
+    fn records_judged_one_at_a_time_ask_about_their_base_commits_once() {
+        let (dir, ledger_root, _) = repo_with_records(&["src/a.rs"], &[("s1#1.1", &["src/"])]);
+        let second = write_and_commit(dir.path(), "src/a.rs", "2", "code moved");
+        write_green_record(&ledger_root, "s1#1.2", "implementer", &second, &["src/"]);
+        write_and_commit(dir.path(), "src/a.rs", "3", "code moved again");
+        let missing = "3".repeat(40);
+        write_green_record(&ledger_root, "s1#1.3", "implementer", &missing, &["src/"]);
+
+        let judged = |at_once: bool| {
+            let mut ctx = ctx_for(dir.path(), &ledger_root, policy_with(0, true), fixed_now());
+            let records = ctx.evidence.clone();
+            ASKED.take();
+            if at_once {
+                ctx.ask_about_all_bases();
+            }
+            let of_each: Vec<String> = records
+                .into_iter()
+                .map(|record| {
+                    ctx.evidence = vec![record];
+                    ctx.invalidate_derived();
+                    format!(
+                        "{:?} {:?}",
+                        ctx.staleness_violations(),
+                        ctx.staleness_unresolvable()
+                    )
+                })
+                .collect();
+            (of_each, ASKED.take())
+        };
+        let (alone, singly) = judged(false);
+        let (told, together) = judged(true);
+        assert_eq!(told, alone);
+        let calls = |asked: &[String]| {
+            [
+                "cat-file --batch-check",
+                "rev-list --topo-order",
+                "merge-base",
+                "rev-list --count",
+            ]
+            .map(|of| asked.iter().filter(|call| call.starts_with(of)).count())
+        };
+        assert_eq!(calls(&singly), [0, 0, 2, 2], "{singly:?}");
+        assert_eq!(calls(&together), [1, 1, 0, 0], "{together:?}");
     }
 
     /// What git says, to set up a repository as canon never would.

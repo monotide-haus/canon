@@ -314,6 +314,9 @@ pub struct Derived {
     /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
     pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
     staleness: OnceLock<crate::staleness::Staleness>,
+    /// What git said of many base commits at once ([`GateContext::ask_about_all_bases`]); read from git, not from a
+    /// corpus vector.
+    pub(crate) ahead: OnceLock<crate::staleness::Ahead>,
     /// Read from the disk, not from a corpus vector.
     deferred: OnceLock<Vec<EvidenceViolation>>,
 }
@@ -351,6 +354,7 @@ impl GateContext {
             judges_every_record: self.derived.judges_every_record,
             archive: std::mem::take(&mut self.derived.archive),
             deferred: std::mem::take(&mut self.derived.deferred),
+            ahead: std::mem::take(&mut self.derived.ahead),
             ..Derived::default()
         };
     }

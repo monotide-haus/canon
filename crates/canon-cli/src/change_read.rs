@@ -457,6 +457,8 @@ impl Freshly {
         {
             return by_code;
         }
+        // While the ledger holds every record: git is asked about all their base commits at once, the first time only.
+        ledger.ask_about_all_bases();
         let all = std::mem::replace(&mut ledger.evidence, vec![record.clone()]);
         ledger.code_tree.clone_from(&self.now);
         ledger.invalidate_derived();
