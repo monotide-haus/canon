@@ -79,17 +79,13 @@ Each stops with an error that names what to use now. `canon migrate` rewrites `w
 - A switch given twice is accepted and means what it means once.
 - `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
 
-### Fixed
-
-- An empty or unreadable `.canon/format` is refused like one of a newer canon (`MIGRATION_REQUIRED`), no longer taken for a missing file and written over. `canon skills-install`, which runs at any format, leaves the file as it is.
-
 ## 0.62.4 (2026-12-24)
 
 canon stops at records a newer canon wrote.
 
 ### Fixed
 
-- A command that reads or writes records refuses a `.canon/format` this canon does not know, with `MIGRATION_REQUIRED` and the hint to upgrade canon. Before, it read what it could and a write put its own, older format back into the file. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` run as before, and so does a repository with an older format or none. canon 0.62.3 and earlier do not check.
+- A command that reads or writes records refuses a `.canon/format` this canon does not know, or an empty or unreadable one, with `MIGRATION_REQUIRED` and the hint to upgrade canon. Before, it read what it could and a write put its own, older format back into the file. `canon schema`, `canon skills`, `canon context`, `--help` and `--version` run as before, and so does a repository with an older format or none. `canon skills-install`, which runs at any format, and `canon init` do not write over a format canon does not know. canon 0.62.3 and earlier do not check.
 
 ## 0.62.3 (2026-12-24)
 

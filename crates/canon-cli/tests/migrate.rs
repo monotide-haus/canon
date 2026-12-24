@@ -971,8 +971,10 @@ fn format_newer_01_a_read_a_write_the_gate_and_migrate_stop_at_it() {
     let dir = current_repo();
     let repo = dir.path();
     let records = files(repo, ".canon/ledger");
-    for marker in ["0.59\n", "1.0\n", "next\n", ""] {
-        write(repo, ".canon/format", marker);
+    // A newer version, text that is none, an empty file and bytes that are no text: none of them is a missing file.
+    let markers: [&[u8]; 5] = [b"0.59\n", b"1.0\n", b"next\n", b"", b"\xff\xfe"];
+    for marker in markers {
+        std::fs::write(repo.join(".canon/format"), marker).unwrap();
         for args in [
             &["query", "--kind", "subject"][..],
             CREATE_CHECKOUT,
@@ -981,35 +983,37 @@ fn format_newer_01_a_read_a_write_the_gate_and_migrate_stop_at_it() {
         ] {
             let out = canon(repo, &[args, &["--json"]].concat());
             let body: serde_json::Value = serde_json::from_slice(&out.stdout)
-                .unwrap_or_else(|_| panic!("{marker} {args:?}: {}", text(&out)));
-            assert!(!out.status.success(), "{marker} {args:?}: {body}");
+                .unwrap_or_else(|_| panic!("{marker:?} {args:?}: {}", text(&out)));
+            assert!(!out.status.success(), "{marker:?} {args:?}: {body}");
             assert_eq!(
                 body["error"]["code"], "MIGRATION_REQUIRED",
-                "{marker} {args:?}: {body}"
+                "{marker:?} {args:?}: {body}"
             );
             assert!(
                 text(&out).contains("upgrade canon"),
-                "{marker} {args:?}: {}",
+                "{marker:?} {args:?}: {}",
                 text(&out)
             );
         }
-        assert_eq!(read(repo, ".canon/format"), marker, "the marker is kept");
+        let kept = std::fs::read(repo.join(".canon/format")).unwrap();
+        assert_eq!(kept, marker, "the marker is kept");
         assert_eq!(files(repo, ".canon/ledger"), records, "nothing was written");
     }
-    // A file that is no text is not a missing one either.
-    std::fs::write(repo.join(".canon/format"), b"\xff\xfe").unwrap();
-    let out = canon(repo, CREATE_CHECKOUT);
-    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
-    assert_eq!(
-        std::fs::read(repo.join(".canon/format")).unwrap(),
-        b"\xff\xfe"
-    );
     // What needs no record still answers, and leaves the format as it is.
     write(repo, ".canon/format", "0.59\n");
     ok(repo, &["skills-install", "--harness", "claude"]);
     assert_eq!(read(repo, ".canon/format"), "0.59\n");
     ok(repo, &["schema", "query"]);
     ok(repo, &["context"]);
+    // `canon init` in a folder below a repository writes into that folder, which the entry gate did not look at.
+    write(repo, ".canon/format", "0.58\n");
+    write(repo, "sub/.canon/format", "0.59\n");
+    let out = canon(
+        &repo.join("sub"),
+        &["init", "--no-agents-md", "--no-policy", "--no-harness"],
+    );
+    assert!(!out.status.success(), "{}", text(&out));
+    assert_eq!(read(repo, "sub/.canon/format"), "0.59\n");
 }
 
 #[test]

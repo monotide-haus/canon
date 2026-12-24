@@ -204,6 +204,8 @@ pub fn refuse_if_newer_format(matches: &clap::ArgMatches) -> Option<ExitCode> {
 
 /// Atomically write `.canon/format` with `"0.58\n"`.
 pub fn write_format_marker(repo: &Path) -> Result<(), CliError> {
+    // Also for `init`, which may write into another folder than the one the entry gate looked at.
+    check_known_format(repo)?;
     let target = repo.join(paths::FORMAT_FILE);
     let body = format!("{}\n", paths::FORMAT_VERSION);
     write_atomic(&target, body.as_bytes()).map_err(|e| {
