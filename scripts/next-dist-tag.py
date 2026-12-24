@@ -7,7 +7,9 @@ and, when `next` exists and is lower than `latest`, runs `npm dist-tag add <pkg>
 
     next-dist-tag.py --package @monotide/canon --version 0.50.0 [--dry-run]
 
-A dry run reads and judges and moves nothing. A failed npm lookup fails the step; it is never read as "no `next`".
+A dry run reads and judges and moves nothing. A failed npm lookup fails the step; it is never read as "no `next`". A move
+that npm refuses does not: npm takes trusted publishing for `npm publish` alone, so the move needs a token, and by now every
+package is out. The step then warns with the command a maintainer runs.
 """
 
 from __future__ import annotations
@@ -76,7 +78,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         summary(f"{args.package}: next {tags['next']} is lower than latest {tags['latest']}: a release moves it to {args.version} (dry run: not moved)")
         return 0
-    subprocess.run(["npm", "dist-tag", "add", f"{args.package}@{args.version}", "next"], check=True)
+    move = ["npm", "dist-tag", "add", f"{args.package}@{args.version}", "next"]
+    if subprocess.run(move).returncode != 0:
+        summary(f"{args.package}: next still names {tags['next']}, npm refused to move it")
+        print(f"::warning title=next was not moved::{args.package}: npm refused the move; log in to npm and run `{' '.join(move)}`")
+        return 0
     summary(f"{args.package}: next moved from {tags['next']} to {args.version}")
     return 0
 
