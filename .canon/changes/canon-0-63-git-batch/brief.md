@@ -37,3 +37,5 @@ User names: `base_missing`, `git_unavailable`.
 - How canon waits for a git process.
 - Keeping what git said from one command to the next.
 - `canon changes list` and `canon changes get`, which judge each evidence record by itself. They ask about one commit at a time, as before. Sharing git's answers across one such call is a later change.
+
+Approved: journey 2026-12-24T02:42:37Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAJYS0RZN3AJ4E78YSAQ4GD0)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAJYS0RZN3AJ4E78YSAQ4GD0) (code tree 1b1b5de1262614923efb8e2f0f4d2d6a0fa2638d) (brief sha256:bde90f049f0f967be5a8701bbf19e01acb24dda97ccc5e0cbe9458ca8b9c70ee)
