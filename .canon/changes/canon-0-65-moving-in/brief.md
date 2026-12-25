@@ -143,3 +143,5 @@ User names: `canon-server import-works`, `works describe`, `works open`, `works 
 - 이미 옮긴 일을 다른 저장소로 다시 옮기기
 - 옛 항목의 갈 곳, 마일스톤을 닫는 조건, 지시의 상태를 세어 보이기
 - 세션을 띄우거나 깨우기
+
+Approved: journey 2026-12-25T14:39:52Z (approval) — "clean plan review: round 4 approve, no open blocker (review 01MAP564MDN49CRZA1JCQ79N50)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAP564MDN49CRZA1JCQ79N50) (code tree 2b5059912ebc49b5607b517f9eacf3dab14b4645) (brief sha256:b74a89fc44cfb78b535892592f7889b9f1808f00b402594e6ef7942f4b1e8068)
