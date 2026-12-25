@@ -1270,6 +1270,25 @@ fn an_item_is_in_work_when_a_work_opened_in_another_repository_is_about_it() {
 }
 
 #[test]
+fn a_token_that_only_reads_does_not_learn_what_a_private_work_is_about() {
+    let world = World::new();
+    let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true});
+    let call = Call {
+        key: Some("k1"),
+        ..Call::default()
+    };
+    world.ok(
+        "works.search",
+        json!({"word": ["nothing"]}),
+        Call::default(),
+    );
+    world.ok("works.open", input, call);
+    let state = |caller| state_of(&world, REPOSITORY, "standing#tests", &caller);
+    assert_eq!(state(agent()), "in_work");
+    assert_eq!(state(reader()), "open");
+}
+
+#[test]
 fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     let world = World::new();
     world.ok("status", json!({}), Call::default());

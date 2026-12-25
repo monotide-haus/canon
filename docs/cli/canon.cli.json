@@ -28752,6 +28752,15 @@
                 "description": "What the states stand on.",
                 "type": "string"
               },
+              "privateNotCounted": {
+                "description": "How many private works there are that the caller may not read. No state counts them. The number is that of all of them,\nwhatever this answer lists.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "sources": {
                 "items": {
                   "$ref": "#/schemas/Source"
@@ -65847,6 +65856,13 @@
                 "description": "One of those has a work that overlaps.",
                 "type": "boolean"
               },
+              "privateOverlapIn": {
+                "description": "The repositories the caller may read and not write in that have a private work which overlaps.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "rows": {
                 "anyOf": [
                   {
@@ -66439,6 +66455,13 @@
               "overlapThere": {
                 "description": "One of those has a work that overlaps.",
                 "type": "boolean"
+              },
+              "privateOverlapIn": {
+                "description": "The repositories the caller may read and not write in that have a private work which overlaps.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "rows": {
                 "anyOf": [
