@@ -49,7 +49,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("works close", "canon works close --delivered code=3f2a91bc --actor ada --session s-1"),
     ("works withdraw", "canon works withdraw 5ad569a6 --reason \"the screen is gone\" --actor ada --session s-1"),
     ("works-index", "canon works-index"),
-    ("works-import", "canon works-import --file works.ndjson --dry-run --actor ada --session s-1"),
+    ("works-import", "canon works-import --file works.ndjson --actor ada --session s-1"),
     ("works-backup", "canon works-backup --output works.db"),
     ("changes create", "canon changes create --id add-search --subject demo --title \"Add search\" --actor planner-1 --session 0f3a9c"),
     ("changes defer", "canon changes defer add-login --reason \"waiting on the vendor\" --ref \"chat 2026-11-16\" --approver alice"),
