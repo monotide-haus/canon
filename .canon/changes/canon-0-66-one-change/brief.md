@@ -54,6 +54,7 @@ A command that names one change opens every record of the repository. In canon's
 - An index that another version of canon wrote, or that does not read, is built again. One that cannot be written changes no answer.
 - Two calls at once each write a whole index, and the later one stays.
 - On a server the index lies in the repository's folder. A rollback keeps it. A file that a restore of older records or a refill writes is read again. After a restore from a backup there is no index, and the first call builds it.
+- The code trees git computes are kept beside the index. A commit's stays for good. The working tree's is used again only while its code, `HEAD`, the exclusions and git's settings are as they were. What git does not report is computed as before.
 
 ### F2 The brief
 
@@ -94,9 +95,9 @@ A command that names one change opens every record of the repository. In canon's
   - Both commands open records of the change and of its subjects only.
   - The next steps equal today's for a change that belongs to two subjects, for a subject with many changes, and with a step that blocks every subject.
   - Failure path: a damaged record that refuses the write today refuses it, and nothing is written.
-- Answers: each read command of F1, F2 and F4 prints the same bytes before and after, as text and with `--json`. This holds for every change of canon's own repository and of a generated one of 26,000 record files.
+- Answers: each read command of F1, F2 and F4 prints the same bytes as before, as text and with `--json`. This holds for every change of canon's repository and of a generated one. That one has 26,000 record files, 390 changes, 2,600 branches and 54,000 code files.
 - Time: in both repositories each command of the flow returns within one second once the index exists.
-- The index at 26,000 record files: reading it and writing it again after one write takes at most 0.2 seconds.
+- With 26,000 record files outside the archive, reading and rewriting the index after one write takes at most 0.2 seconds.
 - Time, peak memory and files opened, before and after, are written to #374.
 
 ## Questions and assumptions
@@ -104,6 +105,7 @@ A command that names one change opens every record of the repository. In canon's
 - Assumption: a file whose length, times and identity all stay the same was not changed. A file changed less than two seconds ago is read again anyway.
 - Assumption: opening every record once in the first call is acceptable.
 - Assumption: a write may open the records of the change's subjects, more than the change's own.
+- Assumption: the generated repository stands for a large one. It copies a few changes canon made, under other ids, and archives half of its records.
 
 ## Out of scope
 
