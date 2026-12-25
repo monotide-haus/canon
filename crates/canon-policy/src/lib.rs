@@ -93,8 +93,7 @@
 //! - **S4** (verdict-mapping guards): CEL guards on the fixed verdict-
 //!   mapping table's edge cases.
 //! - **S8** (retrieval filters): CEL-scoped retrieval queries.
-//! - **S1 / S10** (`applies_when`): the Handoff template / typed-task-
-//!   atom conditional-section language, closed-identifier CEL in the
+//! - **S10** (`applies_when`): the typed-task-atom conditional-section language, closed-identifier CEL in the
 //!   same shape as an internal monorepo's spaces-lens `applies_when:` precedent (design.md
 //!   Context section).
 //!

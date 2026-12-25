@@ -221,7 +221,7 @@ const fn kind_index(kind: RecordKind) -> usize {
         RecordKind::Task => 1,
         RecordKind::Scenario => 2,
         RecordKind::Run => 3,
-        RecordKind::Handoff => 4,
+        RecordKind::WorkEvent => 4,
         RecordKind::Review => 5,
         RecordKind::Divergence => 6,
         RecordKind::Trajectory => 7,
@@ -375,15 +375,14 @@ mod tests {
 
     #[test]
     fn open_value_field_is_dyn() {
-        let registry = SchemaRegistry::load();
-        let schema = registry.get(RecordKind::Handoff).unwrap();
-        let fields = record_fields(schema);
-        // `HandoffBody.fields` is a deliberately open `serde_json::Value` field
-        // (see schema_export.rs's own module doc) — no `type` key at all.
-        let CelType::Map(body) = fields.get("body").expect("a handoff has a body") else {
-            panic!("body did not resolve to a Map")
-        };
-        assert_eq!(body.get("fields"), Some(&CelType::Dyn));
+        // An open `serde_json::Value` field has no `type` key at all.
+        #[derive(schemars::JsonSchema)]
+        #[expect(dead_code, reason = "only its schema is read")]
+        struct Open {
+            detail: serde_json::Value,
+        }
+        let fields = record_fields(&schemars::schema_for!(Open));
+        assert_eq!(fields.get("detail"), Some(&CelType::Dyn));
     }
 
     #[test]

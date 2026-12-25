@@ -37,8 +37,8 @@
 -- holds the sqlite progress store's rows materialized as git-shaped JSON
 -- files (`kind=<kind>/<n>_<digest8>.json`) by `canon-report` right
 -- before it opens this file — the sqlite db is local and needs no
--- credential, so `canon init`'s default routing (`task`/`handoff`/
--- `task`/`handoff`/`run` to a sqlite `progress` rung) reaches the marts.
+-- credential, so `canon init`'s default routing (`task`/`run`
+-- to a sqlite `progress` rung) reaches the marts.
 -- `read_text` tolerates zero matches, so an unset or empty root reads
 -- as no progress rows at all, never an error.
 --
@@ -53,8 +53,7 @@
 -- edge case — it is the normal shape of every state transition canon
 -- records: `canon runs create`/`end` (a `run`, running -> terminal,
 -- s42), `canon tasks done` (a `task`, checkbox flip), `canon subjects
--- move` (a `subject`, proposed -> … -> shipped), a handoff
--- transition (a `handoff`), a divergence being resolved (a
+-- move` (a `subject`, proposed -> … -> shipped), a divergence being resolved (a
 -- `divergence`), and a re-attestation (an `evidence`).
 --
 -- `crate::query`'s Rust readers fold those versions to one winner per
@@ -109,7 +108,7 @@
 -- without the bump the fold "surfaced this field on an arbitrary
 -- SUBSET of one file's rows"). And only a DISPATCHED `run` gets s42's
 -- strictly-greater version-`at` (`canon-cli::dispatch::
--- close_version_at`) — `task`, `handoff`, `subject`
+-- close_version_at`) — `task`, `subject`
 -- and the `porting.coverage` overlay get nothing of the kind.
 -- On such a corpus an `at`-only fold retains the STALE body while
 -- `canon query --kind <k>` returns the fresh one, from the same files.

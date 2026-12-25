@@ -21,10 +21,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use canon_model::envelope::{Actor, Envelope, RecordActivity, RecordKind};
-use canon_model::handoff::{DomainId, Handoff, HandoffBody, HandoffFields};
-use canon_model::ids::{
-    ChangeId, HandoffId, ProjectId, RoleId, RunId, ScenarioId, SpecDigest, TaskId,
-};
+use canon_model::ids::{ChangeId, ProjectId, RoleId, RunId, ScenarioId, SpecDigest, TaskId};
 use canon_model::records::{
     Change, ChangeStatus, ProvenanceRef, Review, Scenario, Task, TaskStatus, Trajectory,
 };
@@ -44,7 +41,7 @@ pub fn preview_digest(stdout: &str) -> Option<String> {
 
 /// A tempdir-rooted fixture: `<root>/canon.yaml` (the default local
 /// `storage:` setting), `<root>/.canon/ledger` (the git ledger) and
-/// `<root>/.canon/progress.db` (`task`, `handoff` and `run` records).
+/// `<root>/.canon/progress.db` (`task` and `run` records).
 pub struct Fixture {
     pub root: tempfile::TempDir,
 }
@@ -178,31 +175,6 @@ impl Fixture {
             status,
             None,
         );
-        canon_store::store::Store::new(self.root.path(), false)
-            .persist(&record)
-            .unwrap()
-    }
-
-    /// Write a `Handoff` record into `.canon/progress.db` through `canon-store`'s `Store` —
-    /// `content_tag` varies the body so two writes at the SAME `id`
-    /// produce distinct digests (a genuine second version, never a
-    /// dedup no-op).
-    pub fn plant_handoff(&self, id: &str, content_tag: &str, at: DateTime<Utc>) -> WriteReceipt {
-        let body = HandoffBody {
-            domain: DomainId::parse("기획").unwrap(),
-            template_version: 1,
-            fields: serde_json::json!({"tag": content_tag}),
-        };
-        let record = Handoff::new(HandoffFields {
-            envelope: Envelope::current(RecordKind::Handoff, at, actor()),
-            id: HandoffId::parse(id).unwrap(),
-            chain_id: uuid::Uuid::new_v4(),
-            parent_handoff_id: None,
-            seq: 1,
-            title: content_tag.to_string(),
-            openspec_change_slug: None,
-            body,
-        });
         canon_store::store::Store::new(self.root.path(), false)
             .persist(&record)
             .unwrap()

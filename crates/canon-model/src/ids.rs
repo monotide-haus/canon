@@ -2,7 +2,7 @@
 //!
 //! Ten join-spine keys tie every canon record kind together:
 //! `change_id`, `task_id`, `scenario_id`, `session_id`, `run_id`,
-//! `handoff_id`, `sha`/`pr`, `regime_key`, `subject_id`, `review_id`. Each is a
+//! `work_id`, `sha`/`pr`, `regime_key`, `subject_id`, `review_id`. Each is a
 //! distinct Rust
 //! (join-spine spec, "Cross-kind join keys share one type per key") — so
 //! a wrongly-shaped join is a compile-time type mismatch, not a runtime
@@ -176,29 +176,11 @@ fn is_task_id(s: &str) -> bool {
             .all(|seg| !seg.is_empty() && seg.chars().all(|c| c.is_ascii_digit()))
 }
 
-/// The donor CLI's handoff-id grammar — `YYYYMMDD-HHmm-<topic-slug>-<nonce>`:
-/// an 8-digit date, a 4-digit local time, a lowercase-alnum
-/// hyphen-joined topic slug (`slugify`'s output, `"handoff"` when
-/// empty), and a 4-char lowercase-alnum nonce.
-fn is_handoff_id(s: &str) -> bool {
-    let parts: Vec<&str> = s.split('-').collect();
-    if parts.len() < 4 {
-        return false;
-    }
-    let all_digits = |s: &str, n: usize| s.len() == n && s.chars().all(|c| c.is_ascii_digit());
-    let lower_alnum = |s: &str| {
-        !s.is_empty()
-            && s.chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-    };
-    let nonce = parts[parts.len() - 1];
-    let slug_tokens = &parts[2..parts.len() - 1];
-    all_digits(parts[0], 8)
-        && all_digits(parts[1], 4)
-        && lower_alnum(nonce)
-        && nonce.len() == 4
-        && !slug_tokens.is_empty()
-        && slug_tokens.iter().all(|t| lower_alnum(t))
+/// 1 to 128 characters of `A-Za-z0-9._~:@-`, so that an id another tool gave fits as it is.
+fn is_work_id(s: &str) -> bool {
+    (1..=128).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._~:@-".contains(&b))
 }
 
 /// 40 lowercase-hex chars — a full git commit SHA-1, never a
@@ -276,9 +258,9 @@ join_key_newtype!(
 );
 
 join_key_newtype!(
-    HandoffId,
-    grammar: "the donor CLI's handoff-id grammar: `YYYYMMDD-HHmm-<topic-slug>-<nonce>`",
-    joins: "handoff ↔ run ↔ change"
+    WorkId,
+    grammar: "1 to 128 characters of `A-Za-z0-9._~:@-`: a ULID in lowercase when canon makes it, else the id its maker gave",
+    joins: "work ↔ its events ↔ the works that answer it"
 );
 
 join_key_newtype!(
@@ -438,12 +420,17 @@ impl SessionId {
     }
 }
 
-impl HandoffId {
+impl WorkId {
+    /// A new id: a ULID in lowercase.
+    pub fn generate() -> Self {
+        Self(ulid::Ulid::new().to_string().to_ascii_lowercase())
+    }
+
     pub fn parse(s: impl Into<String>) -> Result<Self, JoinKeyError> {
         let s = s.into();
-        if !is_handoff_id(&s) {
+        if !is_work_id(&s) {
             return Err(JoinKeyError {
-                key: "HandoffId",
+                key: "WorkId",
                 value: s,
                 grammar: Self::GRAMMAR,
             });
@@ -703,144 +690,98 @@ impl JsonSchema for RunId {
     }
 }
 
-/// `review_id`: a ULID made once per `canon reviews` run and stored in the
-/// body of every review that run writes (0.30 `record-links`). It is the
-/// key a finding's `review_id` points at: a review is found by this id,
-/// never by its file name, so the id survives a rename, a rewrite and the
-/// move to the archive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct ReviewId(ulid::Ulid);
+/// Declares one join key that is a ULID canon makes itself.
+macro_rules! ulid_key {
+    ($(#[$doc:meta])* $name:ident, joins: $joins:literal) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[serde(try_from = "String", into = "String")]
+        pub struct $name(ulid::Ulid);
 
-impl ReviewId {
-    pub const GRAMMAR: &'static str = "ULID (Crockford base32, 26 chars) — `ulid::Ulid`";
-    pub const JOINS: &'static str = "finding ↔ review";
+        impl $name {
+            pub const GRAMMAR: &'static str = "ULID (Crockford base32, 26 chars) — `ulid::Ulid`";
+            pub const JOINS: &'static str = $joins;
 
-    pub fn new() -> Self {
-        Self(ulid::Ulid::new())
-    }
+            pub fn new() -> Self {
+                Self(ulid::Ulid::new())
+            }
 
-    pub fn parse(s: impl AsRef<str>) -> Result<Self, JoinKeyError> {
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "`JoinKeyError` names the key, value and grammar and has no field for a cause; the ULID decoder's error says nothing more than that the value is not a ULID"
-        )]
-        let ulid = ulid::Ulid::from_string(s.as_ref()).map_err(|_| JoinKeyError {
-            key: "ReviewId",
-            value: s.as_ref().to_string(),
-            grammar: Self::GRAMMAR,
-        })?;
-        Ok(Self(ulid))
-    }
+            pub fn parse(s: impl AsRef<str>) -> Result<Self, JoinKeyError> {
+                let ulid = ulid::Ulid::from_string(s.as_ref()).map_err(|_| JoinKeyError {
+                    key: stringify!($name),
+                    value: s.as_ref().to_string(),
+                    grammar: Self::GRAMMAR,
+                })?;
+                Ok(Self(ulid))
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
+
+        impl TryFrom<String> for $name {
+            type Error = JoinKeyError;
+            fn try_from(s: String) -> Result<Self, Self::Error> {
+                $name::parse(s)
+            }
+        }
+
+        impl From<$name> for String {
+            fn from(v: $name) -> String {
+                v.0.to_string()
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "{}", self.0)
+            }
+        }
+
+        impl JsonSchema for $name {
+            fn schema_name() -> Cow<'static, str> {
+                Cow::Borrowed(stringify!($name))
+            }
+
+            fn json_schema(_generator: &mut SchemaGenerator) -> schemars::Schema {
+                json_schema!({
+                    "type": "string",
+                    "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                    "description": concat!("ULID (Crockford base32, 26 chars) — joins: ", $joins),
+                })
+            }
+        }
+    };
 }
 
-impl Default for ReviewId {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+ulid_key!(
+    /// `review_id`: a ULID made once per `canon reviews` run and stored in the
+    /// body of every review that run writes (0.30 `record-links`). It is the
+    /// key a finding's `review_id` points at: a review is found by this id,
+    /// never by its file name, so the id survives a rename, a rewrite and the
+    /// move to the archive.
+    ReviewId,
+    joins: "finding ↔ review"
+);
 
-impl TryFrom<String> for ReviewId {
-    type Error = JoinKeyError;
-    fn try_from(s: String) -> Result<Self, Self::Error> {
-        ReviewId::parse(s)
-    }
-}
+ulid_key!(
+    /// `event_id`: the ULID of one `workflow_event` record (0.58), made when
+    /// `canon workflows done|skip|judge|verify` writes it. A `done` of a step
+    /// that receives a handoff names the handing step's `done` by this id
+    /// (`from`), and a step's `record` evidence may name it.
+    WorkflowEventId,
+    joins: "workflow event ↔ handed workflow event (from) ↔ change"
+);
 
-impl From<ReviewId> for String {
-    fn from(v: ReviewId) -> String {
-        v.0.to_string()
-    }
-}
-
-impl fmt::Display for ReviewId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl JsonSchema for ReviewId {
-    fn schema_name() -> Cow<'static, str> {
-        Cow::Borrowed("ReviewId")
-    }
-
-    fn json_schema(_generator: &mut SchemaGenerator) -> schemars::Schema {
-        json_schema!({
-            "type": "string",
-            "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
-            "description": "ULID (Crockford base32, 26 chars) — joins: finding ↔ review",
-        })
-    }
-}
-
-/// `event_id`: the ULID of one `workflow_event` record (0.58), made when
-/// `canon workflows done|skip|judge|verify` writes it. A `done` of a step
-/// that receives a handoff names the handing step's `done` by this id
-/// (`from`), and a step's `record` evidence may name it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct WorkflowEventId(ulid::Ulid);
-
-impl WorkflowEventId {
-    pub const GRAMMAR: &'static str = "ULID (Crockford base32, 26 chars) — `ulid::Ulid`";
-    pub const JOINS: &'static str = "workflow event ↔ handed workflow event (from) ↔ change";
-
-    pub fn new() -> Self {
-        Self(ulid::Ulid::new())
-    }
-
-    pub fn parse(s: impl AsRef<str>) -> Result<Self, JoinKeyError> {
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "`JoinKeyError` names the key, value and grammar and has no field for a cause; the ULID decoder's error says nothing more than that the value is not a ULID"
-        )]
-        let ulid = ulid::Ulid::from_string(s.as_ref()).map_err(|_| JoinKeyError {
-            key: "WorkflowEventId",
-            value: s.as_ref().to_string(),
-            grammar: Self::GRAMMAR,
-        })?;
-        Ok(Self(ulid))
-    }
-}
-
-impl Default for WorkflowEventId {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl TryFrom<String> for WorkflowEventId {
-    type Error = JoinKeyError;
-    fn try_from(s: String) -> Result<Self, Self::Error> {
-        WorkflowEventId::parse(s)
-    }
-}
-
-impl From<WorkflowEventId> for String {
-    fn from(v: WorkflowEventId) -> String {
-        v.0.to_string()
-    }
-}
-
-impl fmt::Display for WorkflowEventId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl JsonSchema for WorkflowEventId {
-    fn schema_name() -> Cow<'static, str> {
-        Cow::Borrowed("WorkflowEventId")
-    }
-
-    fn json_schema(_generator: &mut SchemaGenerator) -> schemars::Schema {
-        json_schema!({
-            "type": "string",
-            "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
-            "description": "ULID (Crockford base32, 26 chars) — joins: workflow event ↔ handed workflow event (from) ↔ change",
-        })
-    }
-}
+ulid_key!(
+    /// `event_id` of one `work_event` record. A later event of the work names an
+    /// earlier one by it: what ends a question, and the reading of an answer.
+    WorkEventId,
+    joins: "work event ↔ the event it answers ↔ work"
+);
 
 /// `pr`: a GitHub pull-request number. Half of the combined `sha`/`pr`
 /// join-spine row (`["Joins": "reward signals ↔ trajectory"]` on
@@ -1055,11 +996,15 @@ mod tests {
     }
 
     #[test]
-    fn handoff_id_matches_drum_grammar() {
-        HandoffId::parse("20260710-1432-fix-the-thing-a1b2").unwrap();
-        HandoffId::parse("20260710-1432-handoff-a1b2").unwrap();
-        HandoffId::parse("not-a-handoff-id").unwrap_err();
-        HandoffId::parse("20260710-1432-fix-the-thing-A1B2").unwrap_err(); // nonce must be lowercase
+    fn a_work_id_is_a_short_word_and_keeps_its_case() {
+        for id in ["01m9zzn98kg7c8rr2wp9j5vpk8", "chain_885b", "Team.7~a:b@c-d"] {
+            assert_eq!(WorkId::parse(id).unwrap().as_str(), id);
+        }
+        WorkId::parse("a".repeat(128)).unwrap();
+        for bad in ["", "a b", "a/b", "a#b", "ä", &"a".repeat(129)] {
+            WorkId::parse(bad).unwrap_err();
+        }
+        assert_eq!(WorkId::generate().as_str().len(), 26);
     }
 
     #[test]

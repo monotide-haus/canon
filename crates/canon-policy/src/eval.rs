@@ -40,7 +40,7 @@
 //!   CHAIN doesn't have) rejects a structurally pathological expression
 //!   before it can ever be stored, let alone reach this function.
 //! - [`MAX_RECORD_JSON_NODES`] bounds the one thing the AST check can't
-//!   see: a compile-time-legal comprehension (`record.tags.exists(...)`)
+//!   see: a compile-time-legal comprehension (`record.scenario_ids.exists(...)`)
 //!   still costs work proportional to the RUNTIME size of the list/map
 //!   it iterates — the schema only says a field IS a list, never how
 //!   long. `evaluate` counts `record`'s total JSON node count and
@@ -153,12 +153,12 @@ pub enum PolicyError {
 /// every object value — the same shape [`count_json_nodes`] counts) in
 /// the `record` [`evaluate`] converts and hands to `cel` (design D5
 /// mitigation, review finding #3, ReviewS13 d26bc9d7; see this module's
-/// doc). A compile-time-legal comprehension over `record.tags` still
-/// costs work proportional to `tags`'s RUNTIME length — the schema
+/// doc). A compile-time-legal comprehension over `record.scenario_ids` still
+/// costs work proportional to `scenario_ids`'s RUNTIME length — the schema
 /// bounds its TYPE, never its length — so this bound covers what
 /// [`crate::validate::compile`]'s AST-only complexity check structurally
 /// cannot see. 10,000 is generous relative to every real canon record
-/// (a Task/Change/Handoff envelope is a few dozen fields deep at most)
+/// (a Task/Change envelope is a few dozen fields deep at most)
 /// while still bounding a pathologically large `record` before any eval
 /// thread is spawned for it.
 const MAX_RECORD_JSON_NODES: usize = 10_000;
@@ -504,7 +504,7 @@ mod tests {
     #[test]
     fn nested_comprehension_over_an_individually_legal_list_is_rejected_by_the_work_bound() {
         // Re-review follow-up on ReviewS13 d26bc9d7 (found in the
-        // 90238dc0 re-review): `record.tags.map(a, record.tags.map(b,
+        // 90238dc0 re-review): `record.scenario_ids.map(a, record.scenario_ids.map(b,
         // ...))` is a depth-2 nested comprehension -- well under
         // `crate::validate`'s MAX_COMPREHENSION_NESTING (3) -- over a
         // 500-element list -- well under MAX_RECORD_JSON_NODES (10,000).
@@ -513,16 +513,16 @@ mod tests {
         // MAX_ESTIMATED_COMPREHENSION_WORK (100,000): the PRODUCT of two
         // individually-generous bounds is what this check exists to
         // catch.
-        let bindings = bindings_for(RecordKind::Handoff, &SchemaRegistry::load());
+        let bindings = bindings_for(RecordKind::Finding, &SchemaRegistry::load());
         let compiled = compile(
-            "record.tags.map(a, record.tags.map(b, a + b)) != []",
+            "record.scenario_ids.map(a, record.scenario_ids.map(b, a + b)) != []",
             &bindings,
         )
         .unwrap();
-        let tags: Vec<serde_json::Value> = (0..500)
+        let ids: Vec<serde_json::Value> = (0..500)
             .map(|i| serde_json::Value::String(format!("t{i}")))
             .collect();
-        let record = json!({ "tags": tags });
+        let record = json!({ "scenario_ids": ids });
         let now = Utc::now();
         let result = evaluate(&compiled, &record, now, EvalBudget::default());
         assert!(
@@ -539,12 +539,12 @@ mod tests {
         // MAX_ESTIMATED_COMPREHENSION_WORK unless `longest_list` already
         // exceeds MAX_RECORD_JSON_NODES, which is impossible by the time
         // this check runs (the size cap above already rejected it).
-        let bindings = bindings_for(RecordKind::Handoff, &SchemaRegistry::load());
-        let compiled = compile("record.tags.exists(a, a == 't1')", &bindings).unwrap();
-        let tags: Vec<serde_json::Value> = (0..5000)
+        let bindings = bindings_for(RecordKind::Finding, &SchemaRegistry::load());
+        let compiled = compile("record.scenario_ids.exists(a, a == 't1')", &bindings).unwrap();
+        let ids: Vec<serde_json::Value> = (0..5000)
             .map(|i| serde_json::Value::String(format!("t{i}")))
             .collect();
-        let record = json!({ "tags": tags });
+        let record = json!({ "scenario_ids": ids });
         let now = Utc::now();
         let result = evaluate(&compiled, &record, now, EvalBudget::default());
         assert!(result.is_ok(), "expected a non-nested comprehension over a large-but-legal list to evaluate, got {result:?}");

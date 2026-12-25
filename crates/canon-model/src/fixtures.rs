@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use crate::envelope::RecordKind;
 use crate::evidence::{validate_envelope_shape, validate_evidence, FailureClass, RawRecord};
-use crate::handoff::{DomainId, GihoekTemplate, Handoff, HandoffState, TemplateRegistry};
 use crate::records::*;
+use crate::work_event::WorkEvent;
 
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures")
@@ -38,7 +38,7 @@ fn round_trip_well_formed(kind: RecordKind, json: &serde_json::Value) {
         RecordKind::Task => check!(Task),
         RecordKind::Scenario => check!(Scenario),
         RecordKind::Run => check!(Run),
-        RecordKind::Handoff => check!(Handoff),
+        RecordKind::WorkEvent => check!(WorkEvent),
         RecordKind::Review => check!(Review),
         RecordKind::Divergence => check!(Divergence),
         RecordKind::Trajectory => check!(Trajectory),
@@ -58,25 +58,11 @@ fn round_trip_well_formed(kind: RecordKind, json: &serde_json::Value) {
 /// `canon-model` validation entry point that fixture actually exercises
 /// (there is deliberately no single "validate any of the twelve kinds"
 /// function — `validate_evidence` is `EvidenceRecord`-scoped per its own
-/// spec, and a state-transition/template-registry violation isn't an
-/// evidence-shape problem at all). Returns the produced [`FailureClass`].
+/// spec). Returns the produced [`FailureClass`].
 fn validate_malformed_fixture(filename: &str, json: &serde_json::Value) -> FailureClass {
     match filename {
         "missing-actor.json" => validate_envelope_shape(&RawRecord(json.clone())).expect_err("expected a violation").class,
         "invalid-scenario-id.json" => validate_evidence(&RawRecord(json.clone())).expect_err("expected a violation").class,
-        "invalid-state-transition.json" => {
-            let from: HandoffState = serde_json::from_value(json["from"].clone()).unwrap();
-            let to: HandoffState = serde_json::from_value(json["to"].clone()).unwrap();
-            assert!(!from.can_transition_to(to), "fixture claims an invalid transition that HandoffState actually allows");
-            FailureClass::InvalidStateTransition
-        }
-        "unregistered-handoff-domain.json" => {
-            let handoff: Handoff = serde_json::from_value(json.clone()).expect("handoff fixture itself must be well-formed");
-            let mut registry = TemplateRegistry::new();
-            registry.register(Box::new(GihoekTemplate));
-            assert!(!registry.is_registered(&handoff.body.domain), "fixture's domain is unexpectedly registered");
-            registry.validate_body(&handoff.body).expect_err("expected a violation").class
-        }
         other => panic!("no validator wired up for malformed fixture `{other}` — add a case to validate_malformed_fixture"),
     }
 }
@@ -146,8 +132,8 @@ fn round_trip_all() {
     .unwrap();
     assert_eq!(
         expected.len(),
-        4,
-        "expected exactly the four documented malformed variants"
+        2,
+        "expected exactly the two documented malformed variants"
     );
 
     let malformed_dir = fixtures_dir().join("malformed");
@@ -177,17 +163,4 @@ fn round_trip_all() {
             "{filename} produced {actual_class:?}, expected {expected_class:?}"
         );
     }
-}
-
-// A stray `DomainId` import guard: keeps this module honest that
-// `unregistered-handoff-domain.json`'s domain really is a `DomainId`,
-// not an arbitrary string comparison.
-#[test]
-fn unregistered_domain_fixture_is_a_valid_domain_id_shape() {
-    let text =
-        std::fs::read_to_string(fixtures_dir().join("malformed/unregistered-handoff-domain.json"))
-            .unwrap();
-    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
-    let domain = json["body"]["domain"].as_str().unwrap();
-    DomainId::parse(domain).unwrap();
 }

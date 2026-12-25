@@ -866,8 +866,8 @@ mod tests {
 
     #[test]
     fn rejects_select_on_a_list_field() {
-        let bindings = bindings_for(RecordKind::Handoff, &SchemaRegistry::load());
-        let errors = compile("record.tags.foo", &bindings).unwrap_err();
+        let bindings = bindings_for(RecordKind::Finding, &SchemaRegistry::load());
+        let errors = compile("record.scenario_ids.foo", &bindings).unwrap_err();
         assert!(
             matches!(&errors[0], Diagnostic::SelectOnNonObject { field, on_type: CelType::List(_) } if field == "foo")
         );
@@ -875,12 +875,18 @@ mod tests {
 
     #[test]
     fn select_on_a_dyn_field_stays_runtime_deferred() {
-        // `body.fields` (Handoff) resolves to `Dyn` (open JSON) — its
+        // An open JSON field resolves to `Dyn` — its
         // shape is genuinely unknown at write time, so a further select
         // off it must NOT be write-time rejected (contrast with the two
         // tests above, whose operand types ARE known and concrete).
-        let bindings = bindings_for(RecordKind::Handoff, &SchemaRegistry::load());
-        compile("record.body.fields.anything == 'x'", &bindings).unwrap();
+        #[derive(schemars::JsonSchema)]
+        #[expect(dead_code, reason = "only its schema is read")]
+        struct Open {
+            detail: serde_json::Value,
+        }
+        let registry = SchemaRegistry::single(RecordKind::Task, schemars::schema_for!(Open));
+        let bindings = bindings_for(RecordKind::Task, &registry);
+        compile("record.detail.anything == 'x'", &bindings).unwrap();
     }
 
     #[test]

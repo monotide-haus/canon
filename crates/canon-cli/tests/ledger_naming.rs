@@ -171,7 +171,10 @@ fn ledger_naming_01_every_kind_is_stored_under_the_one_name_rule() {
         ("task", "s1-state-model-join-spine+236.2"),
         ("scenario", "root_world.firstbuy-hotdeal.26"),
         ("run", RUN_LOWER),
-        ("handoff", "20260710-1432-ship-s1-a1b2"),
+        (
+            "work_event",
+            "01m9zzn98kg7c8rr2wp9j5vpk7_01m9zzn98kg7c8rr2wp9j5vpk8",
+        ),
         ("review", "root_scenario_world.place-lock.01"),
         ("divergence", "root_world.place-lock.01_3_8"),
         ("trajectory", RUN_LOWER),
@@ -198,6 +201,10 @@ fn ledger_naming_01_every_kind_is_stored_under_the_one_name_rule() {
                 "kind=finding/change=s42-close-the-open-loops/{components}_{}.json",
                 d8(&body)
             ),
+            "work_event" => format!(
+                "kind=work_event/work=01m9zzn98kg7c8rr2wp9j5vpk7/{components}_{}.json",
+                d8(&body)
+            ),
             _ => format!("kind={kind}/{components}_{}.json", d8(&body)),
         };
         assert_eq!(receipt.location, want, "{kind}: the write output");
@@ -222,7 +229,7 @@ fn ledger_naming_01_every_kind_is_stored_under_the_one_name_rule() {
             d8(&overlay)
         )
     );
-    // Every directory under the root is `kind=<kind>` itself, or the one folder level of evidence, reviews and findings.
+    // Every directory under the root is `kind=<kind>` itself, or the one folder level of evidence, reviews, findings and events.
     let dirs = dirs_below(dir.path());
     assert!(!dirs.is_empty(), "one level each: {dirs:?}");
     assert!(
@@ -234,6 +241,9 @@ fn ledger_naming_01_every_kind_is_stored_under_the_one_name_rule() {
                     Some(("kind=evidence", folder)) => folder == "month=2026-07",
                     Some(("kind=review", folder)) => folder == "area=world",
                     Some(("kind=finding", folder)) => folder == "change=s42-close-the-open-loops",
+                    Some(("kind=work_event", folder)) => {
+                        folder == "work=01m9zzn98kg7c8rr2wp9j5vpk7"
+                    }
                     Some(_) => false,
                 }
         }),

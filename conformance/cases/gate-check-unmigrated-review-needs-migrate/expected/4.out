@@ -1,12 +1,12 @@
 canon migrate: plan: rename 10 record file(s) to the 0.30 rule (`kind=<kind>/<components>_<digest8>.json`; evidence is `kind=evidence`, its body's kind value and digest change), before any other step
 canon migrate: plan: record the 0.29 key, 12-hex digest and body of each of the 1 evidence file(s) first; the pre-0.23 review pins are judged against that record
 canon migrate: plan:
-  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
+  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/, .canon/works.db*
   write .canon/.gitattributes (add *.jsonl -text: git leaves the bytes of evidence files as they are)
   rebuild the scenario index (full sync)
 canon migrate: backed up 2 file(s) it rewrites under .canon/migrate-backup/
 canon migrate: renamed 10 record file(s) to the 0.30 rule (kind=<kind>/<components>_<digest8>.json)
-canon migrate: added to .gitignore: .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
+canon migrate: added to .gitignore: .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/, .canon/works.db*
 canon migrate: added to .canon/.gitattributes: *.jsonl -text
 canon migrate: note — 1 scenario index file(s) under .canon/ledger/kind=scenario/ are tracked in git; the index is derived and now ignored, so `git rm -r --cached .canon/ledger/kind=scenario/` stops tracking them
   change           moved 1 of 2 file(s) (0.2 KiB); 1 stay

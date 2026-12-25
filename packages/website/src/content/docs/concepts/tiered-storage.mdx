@@ -17,13 +17,13 @@ lives, and `canon.yaml` has no key that changes the place.
 
 <CardGrid stagger>
   <Card title="ledger — git" icon="seti:git">
-    `.canon/ledger/` holds the latest version of ten record kinds
+    `.canon/ledger/` holds the latest version of most record kinds
     (`change`, `evidence`, `strategy_item`, …) and `.canon/archive/` the
     versions they replaced. Versioned, repo-local, Hive layout, append-only,
     tracked in git.
   </Card>
   <Card title="progress database — sqlite" icon="seti:db">
-    `.canon/progress.db` holds `task`, `handoff` and `run`: live-queryable
+    `.canon/progress.db` holds `task` and `run`: live-queryable
     state, one file per working tree, not in git. It needs no service and no
     environment variable. sqlite runs in WAL mode with one writer at a time.
   </Card>
@@ -92,7 +92,7 @@ Migrate reads the old values first:
 
 ```bash
 # Read a kind, merged by `at`.
-canon query --kind handoff --since 2026-06-01T00:00:00Z
+canon query --kind task --since 2026-06-01T00:00:00Z
 
 # Machine-readable output instead of the default human table.
 canon query --kind trajectory --json

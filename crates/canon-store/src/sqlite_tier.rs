@@ -1,5 +1,5 @@
-//! `SqliteTier`: the embedded sqlite file `.canon/progress.db` that holds `task`,
-//! `handoff` and `run` (one file per work tree, never committed).
+//! `SqliteTier`: the embedded sqlite file `.canon/progress.db` that holds `task`
+//! and `run` (one file per work tree, never committed).
 //!
 //! **Append-only and digest-deduped.** `records_history`'s
 //! `(kind, id, digest)` primary key makes a byte-identical resubmission a

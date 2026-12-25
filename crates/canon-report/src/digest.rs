@@ -145,10 +145,9 @@ const fn digest_side(kind: RecordKind) -> DigestSide {
         // tier this module reads. Not something a `git diff` shows a
         // reviewer, which is the module doc's own membership test.
         RecordKind::Run => DigestSide::Neither,
-        // In-flight coordination state, routed `progress` and aged to
-        // `cold`; a handoff is a message between agents, not a claim
-        // about the corpus.
-        RecordKind::Handoff => DigestSide::Neither,
+        // Who works on what: coordination between agents, not a claim about
+        // the corpus, and no mart reads it.
+        RecordKind::WorkEvent => DigestSide::Neither,
         // The `canon-learn` memory tier the module doc excludes by
         // name: a trajectory is raw reward-eligible telemetry, and a
         // strategy item is re-derived FROM trajectories. Neither
@@ -495,7 +494,7 @@ mod tests {
             neither,
             vec![
                 RecordKind::Run,
-                RecordKind::Handoff,
+                RecordKind::WorkEvent,
                 RecordKind::Trajectory,
                 RecordKind::StrategyItem,
             ],

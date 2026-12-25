@@ -16,8 +16,7 @@ use crate::records::EvidenceRecord;
 /// raises an [`EvidenceViolation`] reuses these, never inventing its own
 /// ad hoc strings. `malformed` is seeded directly from
 /// `tools/parity.py::FAILURE_CLASSES` (task 4.1); the others are new,
-/// canon-specific classes for concerns `parity.py` doesn't have
-/// (Handoff's closed state machine and per-domain template registry).
+/// canon-specific classes for concerns `parity.py` doesn't have.
 ///
 /// Renaming a variant's [`FailureClass::as_str`] value is a
 /// `canon-model` `schema` version bump shipped together with updated
@@ -33,16 +32,6 @@ pub enum FailureClass {
     /// A join-spine key field is present but fails its own grammar
     /// (e.g. `scenario_id: "Not Valid!!"`).
     InvalidJoinKey,
-    /// A `Handoff` state transition was attempted from a terminal state
-    /// (`done`/`abandoned`) or otherwise outside the closed state
-    /// machine (handoff-state-machine spec).
-    InvalidStateTransition,
-    /// No template is registered for a `Handoff.body.domain`
-    /// (handoff-state-machine spec).
-    UnregisteredHandoffDomain,
-    /// A registered domain's template rejected `Handoff.body.fields`
-    /// (missing/invalid field).
-    InvalidHandoffBody,
     /// A record file named by the 0.29 rule (an `area=` level, a 12-hex
     /// digest, `kind=evidence_record/`): canon 0.30 never uses it for a
     /// judgement, and its hint is `canon migrate` (0.30 `ledger-naming`).
@@ -65,9 +54,6 @@ impl FailureClass {
         match self {
             FailureClass::Malformed => "malformed",
             FailureClass::InvalidJoinKey => "invalid-join-key",
-            FailureClass::InvalidStateTransition => "invalid-state-transition",
-            FailureClass::UnregisteredHandoffDomain => "unregistered-handoff-domain",
-            FailureClass::InvalidHandoffBody => "invalid-handoff-body",
             FailureClass::OldLayout => "old-layout",
             FailureClass::RecordDigestMismatch => "record-digest-mismatch",
             FailureClass::RecordMalformed => "record-malformed",
@@ -81,9 +67,6 @@ impl FailureClass {
         [
             FailureClass::Malformed,
             FailureClass::InvalidJoinKey,
-            FailureClass::InvalidStateTransition,
-            FailureClass::UnregisteredHandoffDomain,
-            FailureClass::InvalidHandoffBody,
             FailureClass::OldLayout,
             FailureClass::RecordDigestMismatch,
             FailureClass::RecordMalformed,
@@ -391,9 +374,6 @@ mod tests {
         for class in [
             FailureClass::Malformed,
             FailureClass::InvalidJoinKey,
-            FailureClass::InvalidStateTransition,
-            FailureClass::UnregisteredHandoffDomain,
-            FailureClass::InvalidHandoffBody,
             FailureClass::OldLayout,
             FailureClass::RecordDigestMismatch,
             FailureClass::RecordMalformed,

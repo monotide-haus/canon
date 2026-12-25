@@ -67,7 +67,7 @@ fn every_well_formed_fixture_round_trips_through_git_tier() {
 }
 
 #[test]
-fn every_kind_lands_in_its_own_directory_and_three_of_them_in_folders() {
+fn every_kind_lands_in_its_own_directory_and_four_of_them_in_folders() {
     let dir = tempfile::tempdir().unwrap();
     let tier = GitTier::new(dir.path());
 
@@ -80,6 +80,7 @@ fn every_kind_lands_in_its_own_directory_and_three_of_them_in_folders() {
             RecordKind::Evidence => "month=",
             RecordKind::Review => "area=",
             RecordKind::Finding => "change=",
+            RecordKind::WorkEvent => "work=",
             _ => "",
         };
         assert!(

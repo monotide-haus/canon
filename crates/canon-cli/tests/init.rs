@@ -208,7 +208,7 @@ fn init_rerun_with_no_agents_md_leaves_an_existing_canon_yaml_alone_and_reports_
 
 /// Every canon `.gitignore` line, as a repo set up by `canon init` 0.17+ has them.
 const CANON_GITIGNORE: &str =
-    ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n";
+    ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n.canon/works.db*\n";
 
 /// authoring.init.97 (#35): `canon init` re-run on a repo an older canon
 /// set up adds the canon `.gitignore` lines it lacks, each once, and keeps

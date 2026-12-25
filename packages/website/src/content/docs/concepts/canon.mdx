@@ -12,7 +12,7 @@ all of them stand on one shared backbone.
 **Shared subject** (one backbone, canon-model + canon-store + canon-gate):
 
 - one versioned record schema for every artifact kind (`Change`, `Task`,
-  `Scenario`, `Subject`, `Run`, `Handoff`, `Review`,
+  `Scenario`, `Subject`, `Run`, `WorkEvent`, `Review`,
   `Divergence`, `Trajectory`, `StrategyItem`, `EvidenceRecord`)
 - one trust spine (`canon gate`) that gates completion the same way for
   every role
@@ -100,7 +100,7 @@ canon's core design decisions:
   schema. Existing corpora migrate onto canon-validated formats, not the
   other way around.
 - **Storage is local and fixed per kind**: git (versioned, repo-local) for
-  most records, a sqlite file for task / handoff / run — see
+  most records, a sqlite file for task / run — see
   [Tiered storage](/concepts/tiered-storage/).
 - **Strategy memory is role-namespaced**: planning / design / dev / test /
   review / … evolve independently on the same backbone.

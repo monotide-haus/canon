@@ -1,0 +1,1030 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkEvent",
+  "description": "One event of a work.",
+  "type": "object",
+  "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actor": {
+      "$ref": "#/$defs/Actor"
+    },
+    "advisory": {
+      "description": "What advisory mode let this write past (0.62). Absent unless something was let through.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdvisoryMark"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "event_id": {
+      "$ref": "#/$defs/WorkEventId"
+    },
+    "hold": {
+      "description": "The number of the hold the event was written under.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
+    },
+    "kind": {
+      "$ref": "#/$defs/RecordKind"
+    },
+    "schema": {
+      "description": "Per-kind FORMAT GENERATION — the value\n[`RecordKind::schema_version`] defines and every writer stamps\nvia [`Envelope::current`] (design D2; `canon format`/`canon\nmigrate`, S11, key off it; `canon_store::fold::fold_latest_by_key`\norders an equal-`at` supersession tie by it,\n`s38-evidence-bearing-memory`). See\n[`RecordKind::schema_version`] for the bump rule — it is \"bump\nwhen two generations of one record can tie on `at`\", not \"bump on\nevery field addition\".",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "seq": {
+      "description": "The event's place in its work, from 1. Two clones may give one number twice: the time and then the event id decide.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "work_id": {
+      "$ref": "#/$defs/WorkId"
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "open"
+        }
+      },
+      "$ref": "#/$defs/WorkOpening",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "answer"
+        }
+      },
+      "$ref": "#/$defs/WorkAnswer",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "look"
+        }
+      },
+      "$ref": "#/$defs/WorkLook",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "hand_over"
+        }
+      },
+      "$ref": "#/$defs/WorkHandOver",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "description": "A question to a person.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "ask"
+        }
+      },
+      "$ref": "#/$defs/WorkQuestion",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "description": "The work waits for something.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "wait"
+        }
+      },
+      "$ref": "#/$defs/WorkStop",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "description": "The work keeps another one from going on.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "block"
+        }
+      },
+      "$ref": "#/$defs/WorkStop",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "description": "The end of a question, a wait or a block.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "settle"
+        }
+      },
+      "$ref": "#/$defs/WorkSettlement",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "close"
+        }
+      },
+      "$ref": "#/$defs/WorkClosing",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "withdraw"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "reason"
+      ]
+    },
+    {
+      "description": "An event of a work not everyone may read: what it left the work in, and nothing else.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "private"
+        },
+        "state": {
+          "$ref": "#/$defs/WorkState"
+        }
+      },
+      "required": [
+        "event",
+        "state"
+      ]
+    }
+  ],
+  "required": [
+    "schema",
+    "kind",
+    "at",
+    "actor",
+    "event_id",
+    "work_id",
+    "seq"
+  ],
+  "$defs": {
+    "Actor": {
+      "description": "Who/what produced a record — structured, never a bare `by: String`\n(design D2, the donor audit's biggest cross-family gap).\n\n`role` is `Option` (S11 design D5, \"actor backfill is best-effort\nfrom adjacent fields; absent stays absent\"): a migrated legacy\nrecord whose only source field is a bare `by: \"legacy-ci-machine\"`\nstring carries no role information at all — `canon migrate` maps\nthat string to `agent_id` and leaves `role: null` rather than\nguessing, so the field must be able to express \"unknown\", not just\n\"known\". Every record canon itself originates still supplies a role\nvia [`Actor::new`]; only backfilled/migrated records use\n[`Actor::new_unattributed`].",
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent_id"
+      ]
+    },
+    "AdvisoryMark": {
+      "description": "The note a record carries when advisory mode let its write through (0.62): what a missing process step would have\nrefused. Additive on the wire, so an older canon reads the record as a normal one and keeps the note.",
+      "type": "object",
+      "properties": {
+        "passed": {
+          "description": "Each refusal the mode let the write past.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PassedRefusal"
+          }
+        },
+        "policy": {
+          "description": "The digest of the approved policy that declared the mode (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "until": {
+          "description": "The last day of the mode the record was written under (`YYYY-MM-DD`, UTC).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "until",
+        "policy",
+        "passed"
+      ]
+    },
+    "AnswerKind": {
+      "type": "string",
+      "enum": [
+        "join",
+        "use",
+        "rest",
+        "split",
+        "separately"
+      ]
+    },
+    "AsOf": {
+      "description": "The time and the commit a closed list was true for.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "commit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "at"
+      ]
+    },
+    "Assignment": {
+      "type": "object",
+      "properties": {
+        "performer": {
+          "description": "Who delivers it; absent when the work does not need the row.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "row": {
+          "$ref": "#/$defs/Deliverable"
+        }
+      },
+      "required": [
+        "row"
+      ]
+    },
+    "Deliverable": {
+      "description": "What a work can deliver.",
+      "type": "string",
+      "enum": [
+        "text",
+        "code",
+        "tests",
+        "measurement",
+        "review",
+        "release",
+        "table",
+        "decision",
+        "rows"
+      ]
+    },
+    "LookVerdict": {
+      "oneOf": [
+        {
+          "description": "The two works are rightly separate.",
+          "type": "string",
+          "const": "separate"
+        },
+        {
+          "description": "They are the same work.",
+          "type": "string",
+          "const": "same"
+        }
+      ]
+    },
+    "NotCompared": {
+      "description": "A repository, or one source of items, that could not be read when the work was compared.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "repository",
+        "reason"
+      ]
+    },
+    "PassedRefusal": {
+      "description": "One refusal advisory mode turned into a warning.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The code of the refusal, which is also the warning's.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The reason the refusal named, for a code that has several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "description": "What the refusal was about: a scenario, a step, a round, a finding.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "subject"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening",
+        "approval"
+      ]
+    },
+    "RecordKind": {
+      "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
+      "type": "string",
+      "enum": [
+        "change",
+        "task",
+        "scenario",
+        "run",
+        "work_event",
+        "review",
+        "divergence",
+        "trajectory",
+        "strategy_item",
+        "evidence",
+        "subject",
+        "finding",
+        "change_state",
+        "workflow_event",
+        "preservation_event",
+        "scenario_state",
+        "finding_settlement"
+      ]
+    },
+    "ReopenReason": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "wrong"
+          ]
+        },
+        {
+          "description": "Something happened after it.",
+          "type": "string",
+          "const": "after"
+        },
+        {
+          "description": "It left a part out.",
+          "type": "string",
+          "const": "omitted"
+        },
+        {
+          "description": "A decision it stands on changed.",
+          "type": "string",
+          "const": "changed"
+        },
+        {
+          "description": "It conflicts with another result.",
+          "type": "string",
+          "const": "conflicts"
+        }
+      ]
+    },
+    "Reopening": {
+      "description": "Why a finished result is opened again.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/ReopenReason"
+        },
+        "result": {
+          "description": "The work whose result it is.",
+          "$ref": "#/$defs/WorkId"
+        }
+      },
+      "required": [
+        "result",
+        "reason"
+      ]
+    },
+    "RoleId": {
+      "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
+      "type": "string"
+    },
+    "RowOutcome": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "proof": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/RowState"
+        }
+      },
+      "required": [
+        "id",
+        "state"
+      ]
+    },
+    "RowState": {
+      "type": "string",
+      "enum": [
+        "done",
+        "open",
+        "not_applicable"
+      ]
+    },
+    "SearchNote": {
+      "description": "What a search for one deliverable found.",
+      "type": "object",
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/Deliverable"
+        }
+      },
+      "anyOf": [
+        {
+          "description": "The closest thing there is, as a place that can be opened.",
+          "type": "object",
+          "properties": {
+            "closest": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "closest"
+          ]
+        },
+        {
+          "description": "Nothing, in these places, by these words.",
+          "type": "object",
+          "properties": {
+            "places": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "words": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "places",
+            "words"
+          ]
+        }
+      ],
+      "required": [
+        "row"
+      ]
+    },
+    "SessionId": {
+      "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+      "type": "string"
+    },
+    "Trial": {
+      "description": "What something that may already do it gave on the same input.",
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "row": {
+          "$ref": "#/$defs/Deliverable"
+        }
+      },
+      "required": [
+        "row",
+        "reference",
+        "input",
+        "outcome"
+      ]
+    },
+    "WorkAnswer": {
+      "description": "`answer`: how this work stands to another one that is about the same.",
+      "type": "object",
+      "properties": {
+        "answer": {
+          "$ref": "#/$defs/AnswerKind"
+        },
+        "other": {
+          "$ref": "#/$defs/WorkId"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "description": "What can be opened to check the answer.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "other",
+        "answer",
+        "reference"
+      ]
+    },
+    "WorkClosing": {
+      "description": "`close`: the result of each deliverable, and the state of each row of the list.",
+      "type": "object",
+      "properties": {
+        "as_of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AsOf"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current": {
+          "description": "Whether this is the one result of its items that is shown first.",
+          "type": "boolean"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkResult"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RowOutcome"
+          }
+        }
+      },
+      "required": [
+        "results"
+      ]
+    },
+    "WorkEventId": {
+      "description": "ULID (Crockford base32, 26 chars) — joins: work event ↔ the event it answers ↔ work",
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "WorkHandOver": {
+      "description": "`hand_over`: who holds the work from here on.",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string"
+        }
+      },
+      "anyOf": [
+        {
+          "description": "The holder gave it, with a brief and the rows that are left.",
+          "type": "object",
+          "properties": {
+            "brief": {
+              "type": "string"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "brief"
+          ]
+        },
+        {
+          "description": "Another agent took it from its holder.",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "taken_from": {
+              "$ref": "#/$defs/Actor"
+            }
+          },
+          "required": [
+            "taken_from",
+            "reason"
+          ]
+        }
+      ],
+      "required": [
+        "to"
+      ]
+    },
+    "WorkId": {
+      "description": "1 to 128 characters of `A-Za-z0-9._~:@-`: a ULID in lowercase when canon makes it, else the id its maker gave — joins: work ↔ its events ↔ the works that answer it",
+      "type": "string"
+    },
+    "WorkKind": {
+      "type": "string",
+      "enum": [
+        "build",
+        "documentation",
+        "research",
+        "survey",
+        "fix"
+      ]
+    },
+    "WorkLook": {
+      "description": "`look`: what another agent than the author says of a \"separately\".",
+      "type": "object",
+      "properties": {
+        "answer_event": {
+          "description": "The `answer` event that was read.",
+          "$ref": "#/$defs/WorkEventId"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verdict": {
+          "$ref": "#/$defs/LookVerdict"
+        }
+      },
+      "required": [
+        "answer_event",
+        "verdict"
+      ]
+    },
+    "WorkOpening": {
+      "description": "`open`: what the work is about, what it delivers, and what its author looked for first.",
+      "type": "object",
+      "properties": {
+        "branches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deliverables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Assignment"
+          }
+        },
+        "directives": {
+          "description": "The numbers of the directives the work answers, never their text.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "list": {
+          "description": "The things a work about many things is about: a set, in the order it was given.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkRow"
+          }
+        },
+        "not_compared": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotCompared"
+          }
+        },
+        "reopens": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reopening"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "search": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchNote"
+          }
+        },
+        "targets": {
+          "description": "Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "trial": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Trial"
+          }
+        },
+        "work_kind": {
+          "$ref": "#/$defs/WorkKind"
+        }
+      },
+      "required": [
+        "work_kind",
+        "title",
+        "targets"
+      ]
+    },
+    "WorkQuestion": {
+      "description": "`ask`.",
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "whom": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "whom"
+      ]
+    },
+    "WorkResult": {
+      "description": "Where a result is.",
+      "type": "object",
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/Deliverable"
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commit"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "decision"
+          ]
+        },
+        {
+          "description": "Another work delivers the row.",
+          "type": "object",
+          "properties": {
+            "passed_to": {
+              "$ref": "#/$defs/WorkId"
+            }
+          },
+          "required": [
+            "passed_to"
+          ]
+        }
+      ],
+      "required": [
+        "row"
+      ]
+    },
+    "WorkRow": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "description": "What changes when the thing does, for example its commit.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "WorkSettlement": {
+      "description": "`settle`.",
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "of": {
+          "description": "The `ask`, `wait` or `block` it ends.",
+          "$ref": "#/$defs/WorkEventId"
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "of"
+      ]
+    },
+    "WorkState": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "withdrawn"
+      ]
+    },
+    "WorkStop": {
+      "description": "`wait` and `block`.",
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "what": {
+          "description": "What the work waits for, or the work it blocks.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "what"
+      ]
+    }
+  }
+}

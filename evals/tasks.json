@@ -90,7 +90,7 @@
     {
       "id": "env-diagnosis-progress-db-07",
       "category": "env-diagnosis",
-      "instructions": "Diagnose an unopenable `.canon/progress.db` without turning an unavailable store into an empty or skipped green result. A read of a ledger kind still runs, a read of `task`, `handoff` or `run` fails by name, and the failure classification is actionable.",
+      "instructions": "Diagnose an unopenable `.canon/progress.db` without turning an unavailable store into an empty or skipped green result. A read of a ledger kind still runs, a read of `task` or `run` fails by name, and the failure classification is actionable.",
       "setup_seed": {"files": [{"path": "env.txt", "content": "progress.db=not a database\n"}]},
       "expected_contract": {"checks": [{"name": "store-tests", "kind": "command", "command": ["cargo", "test", "-p", "canon-store"], "exit_code": 0}]},
       "allowed_diff_paths": ["crates/canon-store/src/store.rs", "crates/canon-store/src/sqlite_tier.rs", "crates/canon-store/tests/**"],

@@ -2936,7 +2936,7 @@ fn the_gate_advises_on_a_broken_record_that_no_verdict_rests_on() {
     let dir = repo_with(None);
     let r = dir.path();
     let before = run(r, &["gate", "check", "--json"]);
-    for kind in ["task", "run", "handoff", "trajectory"] {
+    for kind in ["task", "run", "work_event", "trajectory"] {
         let records = r.join(format!(".canon/ledger/kind={kind}"));
         std::fs::create_dir_all(&records).unwrap();
         std::fs::write(records.join("broken_0000000000000000.json"), "{").unwrap();
@@ -2950,7 +2950,7 @@ fn the_gate_advises_on_a_broken_record_that_no_verdict_rests_on() {
     );
     let said = text(&after);
     assert!(said.contains("record-unreadable"), "{said}");
-    for kind in ["task", "run", "handoff", "trajectory"] {
+    for kind in ["task", "run", "work_event", "trajectory"] {
         assert!(
             said.contains(&format!("kind={kind}/broken_0000000000000000.json")),
             "{said}"

@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 
 use canon_model::envelope::RecordKind;
 use canon_store::storage::{placement, Placement, StorageConfig, StorageError, OLD_KEYS};
+use canon_store::tier::UNREAD_KIND;
 use serde_yaml::Value;
 
 use crate::cli_error::CliError;
@@ -246,12 +247,14 @@ fn read_entries(doc: &Value) -> Result<Vec<NotCarried>, Refusal> {
             if DROPPED_KINDS.contains(&kind_name) {
                 continue;
             }
-            let Some(kind) = RecordKind::ALL
+            let kind = RecordKind::ALL
                 .into_iter()
-                .find(|kind| kind.as_str() == kind_name)
-            else {
+                .find(|kind| kind.as_str() == kind_name);
+            if kind.is_none() && kind_name != UNREAD_KIND {
                 continue;
-            };
+            }
+            // where canon reads the kind's records; nowhere for a kind it no longer reads
+            let placed = kind.map(placement);
             let rung = if section == "routing" {
                 value.as_str()
             } else {
@@ -261,10 +264,10 @@ fn read_entries(doc: &Value) -> Result<Vec<NotCarried>, Refusal> {
             let field = format!("{section}.{name}");
             match backends.get(rung) {
                 Some(Backend::Remote) => warn(field.clone(), format!("`{field}` sends `{kind_name}` records to `{rung}`, which canon no longer reads: the records stored there are not copied")),
-                Some(Backend::Git) if placement(kind) != Placement::Ledger => {
+                Some(Backend::Git) if placed.is_some_and(|place| place != Placement::Ledger) => {
                     return Err(refuse(format!("canon.yaml `{field}` sends `{kind_name}` records to a git ledger, but canon keeps them in `{}`; move the records there, delete the entry, then run `canon migrate` again", canon_model::paths::PROGRESS_DB_FILE)));
                 }
-                Some(Backend::Sqlite) if placement(kind) != Placement::Progress => {
+                Some(Backend::Sqlite) if placed.is_some_and(|place| place != Placement::Progress) => {
                     return Err(refuse(format!("canon.yaml `{field}` sends `{kind_name}` records to a sqlite file, but canon keeps them in `{FIXED_LEDGER}`; move the records there, delete the entry, then run `canon migrate` again")));
                 }
                 _ => {}

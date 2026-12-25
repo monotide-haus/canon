@@ -20,7 +20,7 @@
 //! outside `[a-z0-9.-]` (an uppercase letter, `_`, `/`, `#` …) becomes `+`
 //! and two lowercase hex digits: reversible ([`unescape`]), safe on
 //! case-insensitive file systems. Typed ids of the kebab/dot grammars never need it; a free-text
-//! id (handoff id, regime key) and a task id's `#` do. A name whose stem
+//! id (work id, regime key) and a task id's `#` do. A name whose stem
 //! (key and digest) is over [`MAX_STEM_BYTES`] bytes replaces its
 //! free-text components with `h` and the first 16 hex digits of the
 //! SHA-256 of the value (the value stays in the body).
@@ -268,7 +268,10 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
         RecordKind::Task => vec![id(json, "task_id")?],
         RecordKind::Scenario => vec![id(json, "project_id")?, id(json, "scenario_id")?],
         RecordKind::Run => vec![run_id(json, "run_id")?],
-        RecordKind::Handoff => vec![Component::Text(text(json, "id")?.to_string())],
+        RecordKind::WorkEvent => vec![
+            Component::Text(text(json, "work_id")?.to_string()),
+            Component::Id(text(json, "event_id")?.to_ascii_lowercase()),
+        ],
         RecordKind::Review => {
             let project = id(json, "project_id")?;
             // A change-level review (0.23) names its change instead of a scenario.
@@ -338,8 +341,8 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
     })
 }
 
-/// The folder below `kind=<kind>/` a git tier keeps this record in: a review's area and a finding's change, so that no folder
-/// holds more files than a code host lists. `None` for every other kind. A review that names a change has no area (`area=-`).
+/// The folder below `kind=<kind>/` a git tier keeps this record in: a review's area, a finding's change and an event's work, so
+/// that no folder holds more files than a code host lists. `None` for every other kind. A review that names a change has no area (`area=-`).
 pub fn folder(kind: RecordKind, json: &Value) -> Result<Option<String>, EvidenceViolation> {
     Ok(match kind {
         RecordKind::Review => {
@@ -352,8 +355,19 @@ pub fn folder(kind: RecordKind, json: &Value) -> Result<Option<String>, Evidence
             Some(format!("area={area}"))
         }
         RecordKind::Finding => Some(format!("change={}", escape(text(json, "change_id")?))),
+        RecordKind::WorkEvent => Some(work_folder(text(json, "work_id")?)),
         _ => None,
     })
+}
+
+/// The folder of the events of one work. An id whose escaped form would make too long a name is written as [`shortened`].
+pub fn work_folder(work_id: &str) -> String {
+    let escaped = escape(work_id);
+    if escaped.len() > MAX_STEM_BYTES {
+        format!("work={}", shortened(work_id))
+    } else {
+        format!("work={escaped}")
+    }
 }
 
 /// The name template of `kind`, for `canon context` and error messages.
@@ -363,7 +377,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::Task => "{task_id}",
         RecordKind::Scenario => "{project_id}_{scenario_id}",
         RecordKind::Run | RecordKind::Trajectory => "{run_id}",
-        RecordKind::Handoff => "{id}",
+        RecordKind::WorkEvent => "work={work_id}/{work_id}_{event_id}",
         RecordKind::Review => {
             "area={area|-}/{project_id}_(scenario_{scenario_id}|change_{change_id})"
         }
@@ -436,18 +450,48 @@ mod tests {
     #[test]
     fn a_long_free_text_component_becomes_a_hash() {
         let long = "S".repeat(300);
-        let c = components(RecordKind::Handoff, &json!({"id": long})).unwrap();
+        let c = components(RecordKind::StrategyItem, &json!({"regime_key": long})).unwrap();
         let n = name(&c, "00000000");
         assert_eq!(n.key.len(), 17);
         assert!(n.key.starts_with('h'));
         assert_eq!(
             name(
-                &components(RecordKind::Handoff, &json!({"id": "Short/one"})).unwrap(),
+                &components(
+                    RecordKind::StrategyItem,
+                    &json!({"regime_key": "Short/one"})
+                )
+                .unwrap(),
                 "00000000"
             )
             .key,
             "+53hort+2fone"
         );
+    }
+
+    #[test]
+    fn the_events_of_a_work_share_a_folder_whatever_its_id_is() {
+        let of = |work: &str| {
+            let body = json!({"work_id": work, "event_id": "01M9ZZN98KG7C8RR2WP9J5VPK8"});
+            let stem = name(
+                &components(RecordKind::WorkEvent, &body).unwrap(),
+                "0a1b2c3d",
+            )
+            .stem();
+            (folder(RecordKind::WorkEvent, &body).unwrap().unwrap(), stem)
+        };
+        assert_eq!(
+            of("chain_885b"),
+            (
+                "work=chain+5f885b".to_string(),
+                "chain+5f885b_01m9zzn98kg7c8rr2wp9j5vpk8_0a1b2c3d".to_string()
+            )
+        );
+        let (long, stem) = of(&"A".repeat(128));
+        assert!(
+            long.len() < 30 && stem.len() <= MAX_STEM_BYTES,
+            "{long} {stem}"
+        );
+        assert_ne!(of("a").0, of("A").0);
     }
 
     #[test]

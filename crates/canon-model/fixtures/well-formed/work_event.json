@@ -1,0 +1,86 @@
+{
+  "actor": {
+    "agent_id": "impl-1",
+    "role": "implementer",
+    "session_id": "0f3a9c"
+  },
+  "at": "2026-12-25T10:00:00Z",
+  "authority": "unapproved-policy",
+  "branches": [
+    "login-code"
+  ],
+  "deliverables": [
+    {
+      "performer": "impl-1",
+      "row": "code"
+    },
+    {
+      "row": "measurement"
+    }
+  ],
+  "digest": "sha256:f42a1bcaa77214108a9167304257f5a3539d3006d5543d28bb92434b0abe42f1",
+  "directives": [
+    "issue:12"
+  ],
+  "event": "open",
+  "event_id": "01M9ZZN98KG7C8RR2WP9J5VPK8",
+  "hold": 1,
+  "kind": "work_event",
+  "list": [
+    {
+      "id": "screen-1",
+      "version": "3f2a91bc"
+    },
+    {
+      "id": "screen-2"
+    }
+  ],
+  "not_compared": [
+    {
+      "reason": "it did not answer in time",
+      "repository": "acme/site"
+    },
+    {
+      "reason": "docs/screens.json is not JSON",
+      "repository": "acme/shop",
+      "source": "screens"
+    }
+  ],
+  "reopens": {
+    "reason": "omitted",
+    "result": "01m9zzn98kg7c8rr2wp9j5vpk6"
+  },
+  "schema": 1,
+  "search": [
+    {
+      "closest": "crates/auth/src/lib.rs",
+      "row": "code"
+    },
+    {
+      "places": [
+        "crates/auth/tests"
+      ],
+      "row": "tests",
+      "words": [
+        "code",
+        "sign in"
+      ]
+    }
+  ],
+  "seq": 1,
+  "targets": [
+    "design#login",
+    "acme/shop:design#account"
+  ],
+  "title": "Sign in with a code",
+  "trial": [
+    {
+      "input": "a wrong code",
+      "outcome": "no answer",
+      "reference": "crates/auth/src/lib.rs",
+      "row": "code"
+    }
+  ],
+  "work_id": "01m9zzn98kg7c8rr2wp9j5vpk7",
+  "work_kind": "build"
+}

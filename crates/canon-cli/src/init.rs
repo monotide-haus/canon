@@ -77,8 +77,8 @@ use crate::skills::{self, Provider};
 /// would otherwise be untracked after the
 /// first run (#105, #107); and the archive of superseded scenario index
 /// versions, which every rewrite of the derived index fills.
-const GITIGNORE_LINES: [(&str, &str); 12] = [
-    ("# canon's sqlite file for task/handoff/run -- db file + WAL/SHM sidecars.", paths::PROGRESS_DB_GITIGNORE),
+const GITIGNORE_LINES: [(&str, &str); 13] = [
+    ("# canon's sqlite file for task/run -- db file + WAL/SHM sidecars.", paths::PROGRESS_DB_GITIGNORE),
     ("# canon's read-access audit log (canon query/export/purge) -- local, never committed.", paths::AUDIT_GITIGNORE),
     ("# canon's scenario index -- derived from the .feature files, rebuilt by every reader.", paths::SCENARIO_INDEX_GITIGNORE),
     ("# the archive of superseded scenario index versions -- derived like the index, never committed.", paths::SCENARIO_ARCHIVE_GITIGNORE),
@@ -90,6 +90,7 @@ const GITIGNORE_LINES: [(&str, &str); 12] = [
     ("# the copies `canon migrate` keeps so `--revert` can restore them -- local, never committed.", paths::MIGRATE_BACKUP_GITIGNORE),
     ("# canon's crash-safe migration journal and pre-migration backups -- local, never committed.", paths::MIGRATE_GITIGNORE),
     ("# the index `canon search` and `canon trace` build from the records -- derived, rebuilt when stale, never committed.", paths::INDEX_GITIGNORE),
+    ("# the database of the works: who holds one and the drafts -- local, never committed.", paths::WORKS_DB_GITIGNORE),
 ];
 
 /// The `storage:` block `canon init` writes and `canon migrate` writes where the removed placement keys were: the one setting of where
@@ -108,7 +109,7 @@ pub(crate) const STORAGE_BLOCK: &str = "storage:\n  mode: local\n  attachments: 
 fn skeleton_yaml() -> String {
     let mut out = String::new();
     out.push_str("# canon.yaml -- scaffolded by `canon init` (s19 canon-init-scaffold).\n");
-    out.push_str("# Where records live is fixed: task, handoff and run in this work tree's\n");
+    out.push_str("# Where records live is fixed: task and run in this work tree's\n");
     out.push_str(&format!(
         "# `{}` (never committed), every other kind in `{}/`.\n",
         paths::PROGRESS_DB_FILE,

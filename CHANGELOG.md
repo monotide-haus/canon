@@ -8,6 +8,11 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 - **A `canon.yaml` with `handoff_templates` is refused** with `CONFIG_INVALID` until the key is gone. `canon migrate` removes it, with the comment lines right above it. For a repository on a server, take it out of `canon.yaml` by hand.
 
+### Changed
+
+- **The record kind `handoff` is gone and `work_event` is in its place** (`canon-0-64-works`): one event of a work, such as its opening or its closing, in `kind=work_event/work=<work>/` of the ledger. `--kind handoff` is refused as an unknown kind. No command of canon 0.63 writes a `handoff` record. Rows of that kind in `.canon/progress.db` stay in the file and nothing reads them; `canon migrate` says how many there are.
+- `canon init` and `canon migrate` add `.canon/works.db*` to `.gitignore`.
+
 ### Added
 
 - `canon items list` shows what a work can be about, with what lies above each item (`canon-0-64-works`). Items are the headings that carry an id (`## Login {#login}`) and the entries of JSON lists, from the files `items.sources` in `canon.yaml` names, and without being named the scenarios and ten standing subjects of the repository, such as `standing#tests`. A scenario lies below the design sections that the brief of its flow step links. `--below <source>#<item>` and `--source` narrow the list. Headings without an id are counted and never changed. A source that cannot be read, a file outside the repository or behind a symbolic link, and one id on two items are refused with `ITEM_SOURCE_INVALID`, which names the file and the place.

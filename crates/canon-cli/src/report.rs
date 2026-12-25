@@ -28,7 +28,7 @@
 //! - learn root — `canon.yaml`'s `learn:` section
 //!   (`canon_learn::LearnConfig`), `.canon/learn` when the file or the
 //!   section is absent.
-//! - progress db — `.canon/progress.db`, so the `task`, `handoff` and `run` records
+//! - progress db — `.canon/progress.db`, so the `task` and `run` records
 //!   reach the report; an absent file is no rows.
 
 use std::path::{Path, PathBuf};

@@ -216,7 +216,7 @@ const JUDGED: [RecordKind; 10] = [
 const BESIDE_THE_CORPUS: [RecordKind; 6] = [
     RecordKind::Task,
     RecordKind::Run,
-    RecordKind::Handoff,
+    RecordKind::WorkEvent,
     RecordKind::Trajectory,
     RecordKind::WorkflowEvent,
     RecordKind::FindingSettlement,

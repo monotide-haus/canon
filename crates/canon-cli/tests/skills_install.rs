@@ -2265,7 +2265,7 @@ fn skills_install_64_doctor_reports_a_missing_gitignore_line_with_the_fix() {
         "{}",
         String::from_utf8_lossy(&install.stdout)
     );
-    let managed = ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n";
+    let managed = ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n.canon/works.db*\n";
 
     fs::write(
         target.join(".gitignore"),

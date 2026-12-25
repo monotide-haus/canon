@@ -18,9 +18,9 @@
 mod hermetic;
 mod support;
 
-use canon_model::envelope::{Actor, Envelope, RecordKind};
-use canon_model::handoff::{DomainId, Handoff, HandoffBody, HandoffFields};
-use canon_model::ids::{HandoffId, RoleId};
+use canon_model::envelope::Actor;
+use canon_model::ids::RoleId;
+use canon_model::records::TaskStatus;
 use canon_plugin::manifest::schema::FieldDecl;
 use canon_plugin::manifest::snapshot::OverlayDecl;
 use canon_plugin::manifest::types::Type;
@@ -28,7 +28,6 @@ use canon_plugin::overlay::{compose_overlay_body, write_overlay, OverlayEnvelope
 use canon_store::git_tier::GitTier;
 use chrono::Utc;
 use serde_json::{json, Value};
-use uuid::Uuid;
 
 const PORTING_YAML: &str = "id: porting\nnamespace: porting\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n    fields:\n      - name: covered\n        type: bool\n      - name: surface_ref\n        type: { list: string }\n";
 
@@ -102,33 +101,6 @@ fn plant_malformed_overlay(fixture: &support::Fixture, project_id: &str, scenari
     let natural_key = [project_id.to_string(), scenario_id.to_string()];
     git.write_namespaced("porting.coverage", &natural_key, body)
         .expect("plant a malformed overlay record straight onto disk");
-}
-
-/// A `Handoff` record, written into `.canon/progress.db`
-/// -- a NON-`scenario` core kind,
-/// used to exercise the `--kind`/`--plugin` `core_kind` mismatch pin.
-fn plant_handoff(fixture: &support::Fixture) -> HandoffId {
-    let id = HandoffId::parse("20260712-0900-s16-p3-fixture-a1b2").unwrap();
-    let envelope = Envelope::current(RecordKind::Handoff, Utc::now(), actor());
-    let body = HandoffBody {
-        domain: DomainId::parse("development").unwrap(),
-        template_version: 1,
-        fields: serde_json::json!({}),
-    };
-    let handoff = Handoff::new(HandoffFields {
-        envelope,
-        id: id.clone(),
-        chain_id: Uuid::new_v4(),
-        parent_handoff_id: None,
-        seq: 1,
-        title: "s16 P3 fixture handoff".into(),
-        openspec_change_slug: None,
-        body,
-    });
-    canon_store::store::Store::new(fixture.root.path(), false)
-        .persist(&handoff)
-        .expect("write handoff fixture into .canon/progress.db");
-    id
 }
 
 /// The one `{ok,data,meta}` document on stdout.
@@ -355,32 +327,31 @@ fn a_kind_plugin_core_kind_mismatch_never_projects_and_leaves_core_output_unchan
     // `--plugin porting` must never attempt a projection at all, per
     // spec's `core_kind` scope boundary.
     let fixture = support::Fixture::new();
-    let handoff_id = plant_handoff(&fixture);
+    fixture.plant_task("add-widget#1.1", "a task", TaskStatus::Open, Utc::now());
     fixture.write_plugin_manifest("porting", PORTING_YAML);
 
-    let no_plugin = fixture.run_canon(&["query", "--kind", "handoff", "--json"]);
+    let no_plugin = fixture.run_canon(&["query", "--kind", "task", "--json"]);
     assert!(no_plugin.status.success());
 
-    let with_mismatched_plugin = fixture.run_canon(&[
-        "query", "--kind", "handoff", "--plugin", "porting", "--json",
-    ]);
+    let with_mismatched_plugin =
+        fixture.run_canon(&["query", "--kind", "task", "--plugin", "porting", "--json"]);
     assert!(with_mismatched_plugin.status.success());
 
     assert_eq!(
         data_of(&support::stdout(&no_plugin)),
         data_of(&support::stdout(&with_mismatched_plugin)),
-        "a core_kind mismatch must leave the core `--kind handoff` output byte-identical to the no-`--plugin` path"
+        "a core_kind mismatch must leave the core `--kind task` output byte-identical to the no-`--plugin` path"
     );
 
     let stderr = warnings_of(&with_mismatched_plugin);
     assert!(
-        stderr.contains("core_kind") && stderr.contains("scenario") && stderr.contains("handoff"),
+        stderr.contains("core_kind") && stderr.contains("scenario") && stderr.contains("task"),
         "a diagnostic naming the core_kind mismatch must be surfaced on stderr: {stderr}"
     );
 
     let payload = data_of(&support::stdout(&with_mismatched_plugin));
     let records = payload["records"].as_array().expect("records array");
-    assert!(records.iter().any(|r| r["id"] == handoff_id.to_string()));
+    assert!(records.iter().any(|r| r["task_id"] == "add-widget#1.1"));
     for record in records {
         assert!(
             record.get("overlay").is_none(),

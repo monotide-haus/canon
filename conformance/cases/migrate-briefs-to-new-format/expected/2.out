@@ -2,7 +2,7 @@ canon migrate: briefs — this plan re-binds no `Approved:` line and no review p
   a digest is re-bound only when the old digest matches the old text and the rewrite changes nothing but comments, hints, approval notes, waiver comments, the chore marker and shipped Korean headings: the sections read (key, role and body) and the judged set are the same before and after
   rewrite .canon/changes/add-login/brief.md (8 comment(s), 1 waiver(s) to the frontmatter, 7 heading(s) to English)
 canon migrate: plan:
-  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
+  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/, .canon/works.db*
   write .canon/.gitattributes (add *.jsonl -text: git leaves the bytes of evidence files as they are)
 canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.63.1 when it needs it
-planDigest sha256:a9f04aea71dd07bcce96638c23f33514edc4fbb4243764d61c9b8ec92165b1c8; nothing written. To act: canon migrate --commit --plan-digest=sha256:a9f04aea71dd07bcce96638c23f33514edc4fbb4243764d61c9b8ec92165b1c8
+planDigest sha256:b3d9f57b50a4e9b2763519eea40e993f053e7bf296d44ab9fcdf7e03c98c345e; nothing written. To act: canon migrate --commit --plan-digest=sha256:b3d9f57b50a4e9b2763519eea40e993f053e7bf296d44ab9fcdf7e03c98c345e

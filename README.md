@@ -123,8 +123,8 @@ docs/              Design docs, CLI spec, remote guides, and research notes
 ## Storage
 
 Without a server, canon keeps every record on the disk of the working tree, in one place per record
-kind: `task`, `handoff` and `run` in `.canon/progress.db` (sqlite, not in git), the other
-ten kinds in `.canon/ledger/` and `.canon/archive/`, and evidence bytes in
+kind: `task` and `run` in `.canon/progress.db` (sqlite, not in git), the other
+kinds in `.canon/ledger/` and `.canon/archive/`, and evidence bytes in
 `.canon/artifacts/sha256/` (git, or git LFS with `attachments: lfs`). The only
 storage setting is the optional `canon.yaml` block
 `storage: { mode: local, attachments: git }`. This mode starts no service.

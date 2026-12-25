@@ -1228,6 +1228,7 @@ pub fn owned_path_globs(providers: &[Provider]) -> Vec<String> {
     ];
     let files = [
         paths::PROGRESS_DB_GITIGNORE,
+        paths::WORKS_DB_GITIGNORE,
         paths::POLICY_APPROVAL_FILE,
         paths::REPORT_FILE,
         paths::PRE_COMMIT_SCRIPT,

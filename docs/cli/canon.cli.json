@@ -19902,7 +19902,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -20636,7 +20636,7 @@
                   "task",
                   "scenario",
                   "run",
-                  "handoff",
+                  "work_event",
                   "review",
                   "divergence",
                   "trajectory",
@@ -24502,7 +24502,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -26879,7 +26879,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -26951,7 +26951,7 @@
                 ]
               },
               "depends_on": {
-                "description": "Optional, declaratively-authored DEPENDENCY references (s37\n`execution-graph-topology`, subject `flywheel-execution-graph`)\n— which sibling `Task`(s) in the SAME change this task's own\nplan text declares it comes after. Populated ONLY from a\ndependency expression the dialect's corpus demonstrably uses\n(canon's own change dirs' in-row `depends on <n>`/`after <n>`\nmarker prose; the superpowers dialect's `- Consumes: … from\nTask <n>` interface line), never from a syntax invented for\ncanon's convenience and never from dotted-numbering nesting —\n`<change>#6.2` does NOT implicitly depend on `<change>#6`. A\nreference that fails to resolve to a real sibling row is\nDROPPED with a named import diagnostic, never an import\nfailure, because prose is ambiguous and \"malformed evidence is\nno evidence\".\n\nDECLARED INTENT ONLY: canon never schedules, orders, blocks, or\nexecutes anything from this field. It is the PLAN-side half of\nthe execution graph — the half s37's plan-vs-actual diff reads\nagainst `Run.parent_run_id`'s OBSERVED dispatch lineage, which\nis what makes a declared-but-never-honored ordering visible to\nthe reward flywheel at all.\n\nEmpty by default, mirroring [`Task::scenario_refs`]'s own\nadditive-field shape (and, like it, `skip_serializing_if` so an\nempty vec never introduces a spurious key — every pre-s37\n`Task` stays byte-identical on the wire, and its content digest\nwith it).\n\nThis field IS nonetheless what bumped `Task` to\n[`RecordKind::schema_version`] `2`\n(`s38-evidence-bearing-memory`), and NOT because the wire form\nbroke — it did not. A `Task`'s `Envelope.at` is\n`file_modified_at(<source plan doc>)` (s20 D7), byte-stable so an\nunchanged plan re-imports idempotently; adding this field changed\nthe PARSER, not the source document's mtime, so the stale and\nfresh record for one `task_id` carry an IDENTICAL `at` and\n`canon_store::fold::fold_latest_by_key` needs a generation signal\nto order them. Without the bump it fell through to the\nlexicographic digest tie-break and surfaced this field on an\narbitrary SUBSET of one file's rows. See\n[`RecordKind::schema_version`] for why `Run`/`Handoff` gained\nfields on the same branch and correctly stayed at `1`.",
+                "description": "Optional, declaratively-authored DEPENDENCY references (s37\n`execution-graph-topology`, subject `flywheel-execution-graph`)\n— which sibling `Task`(s) in the SAME change this task's own\nplan text declares it comes after. Populated ONLY from a\ndependency expression the dialect's corpus demonstrably uses\n(canon's own change dirs' in-row `depends on <n>`/`after <n>`\nmarker prose; the superpowers dialect's `- Consumes: … from\nTask <n>` interface line), never from a syntax invented for\ncanon's convenience and never from dotted-numbering nesting —\n`<change>#6.2` does NOT implicitly depend on `<change>#6`. A\nreference that fails to resolve to a real sibling row is\nDROPPED with a named import diagnostic, never an import\nfailure, because prose is ambiguous and \"malformed evidence is\nno evidence\".\n\nDECLARED INTENT ONLY: canon never schedules, orders, blocks, or\nexecutes anything from this field. It is the PLAN-side half of\nthe execution graph — the half s37's plan-vs-actual diff reads\nagainst `Run.parent_run_id`'s OBSERVED dispatch lineage, which\nis what makes a declared-but-never-honored ordering visible to\nthe reward flywheel at all.\n\nEmpty by default, mirroring [`Task::scenario_refs`]'s own\nadditive-field shape (and, like it, `skip_serializing_if` so an\nempty vec never introduces a spurious key — every pre-s37\n`Task` stays byte-identical on the wire, and its content digest\nwith it).\n\nThis field IS nonetheless what bumped `Task` to\n[`RecordKind::schema_version`] `2`\n(`s38-evidence-bearing-memory`), and NOT because the wire form\nbroke — it did not. A `Task`'s `Envelope.at` is\n`file_modified_at(<source plan doc>)` (s20 D7), byte-stable so an\nunchanged plan re-imports idempotently; adding this field changed\nthe PARSER, not the source document's mtime, so the stale and\nfresh record for one `task_id` carry an IDENTICAL `at` and\n`canon_store::fold::fold_latest_by_key` needs a generation signal\nto order them. Without the bump it fell through to the\nlexicographic digest tie-break and surfaced this field on an\narbitrary SUBSET of one file's rows. See\n[`RecordKind::schema_version`] for why `Run` gained\nfields on the same branch and correctly stayed at `1`.",
                 "items": {
                   "$ref": "#/schemas/TaskId"
                 },
@@ -32421,14 +32421,14 @@
       "data": {
         "arguments": [
           {
-            "help": "Record kind to read (e.g. handoff, strategy_item)",
+            "help": "Record kind to read (e.g. work_event, strategy_item)",
             "name": "kind",
             "possibleValues": [
               "change",
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -32577,7 +32577,7 @@
                 "scenario",
                 "scenario_state",
                 "run",
-                "handoff",
+                "work_event",
                 "divergence",
                 "trajectory",
                 "strategy_item",
@@ -32600,7 +32600,7 @@
               "in": [
                 "scenario",
                 "run",
-                "handoff",
+                "work_event",
                 "review",
                 "divergence",
                 "trajectory",
@@ -32626,7 +32626,7 @@
                 "scenario",
                 "scenario_state",
                 "run",
-                "handoff",
+                "work_event",
                 "review",
                 "divergence",
                 "trajectory",
@@ -32692,7 +32692,6 @@
           {
             "fields": {
               "paths": [
-                "abandoned_at",
                 "activity",
                 "actor",
                 "advisory",
@@ -32705,20 +32704,15 @@
                 "attachments",
                 "audit",
                 "authority",
-                "body",
                 "brief_digest",
                 "brief_override",
                 "brief_read",
                 "case",
-                "chain_id",
                 "change_id",
                 "change_ids",
                 "ci",
-                "claimed_at",
-                "claimed_by",
                 "code_tree",
                 "commit_defaulted",
-                "completed_at",
                 "content",
                 "delegation",
                 "depends_on",
@@ -32743,8 +32737,7 @@
                 "fixed_at",
                 "flagged",
                 "from",
-                "from_role",
-                "id",
+                "hold",
                 "idempotency_key",
                 "injected_guidance",
                 "introduced_by",
@@ -32761,12 +32754,10 @@
                 "missing",
                 "objects",
                 "on_behalf_of",
-                "openspec_change_slug",
                 "operation_id",
                 "outcome",
                 "overlay",
                 "owner_role",
-                "parent_handoff_id",
                 "parent_run_id",
                 "pin",
                 "pins",
@@ -32787,7 +32778,6 @@
                 "relay",
                 "removed",
                 "reopen",
-                "research_vendor_slug",
                 "resolution_code_tree",
                 "resolution_sha",
                 "resolution_worktree_dirty",
@@ -32831,10 +32821,8 @@
                 "superseded_by",
                 "supersedes",
                 "surface_ref",
-                "tags",
                 "task_id",
                 "title",
-                "to_role",
                 "untouched",
                 "validation",
                 "verdict",
@@ -32843,6 +32831,7 @@
                 "waived_once",
                 "waived_trigger",
                 "words",
+                "work_id",
                 "workflow",
                 "workflow_role",
                 "worktree_dirty"
@@ -32999,13 +32988,13 @@
                 "type": "boolean"
               },
               "kind": {
-                "description": "Record kind to read (e.g. handoff, strategy_item)",
+                "description": "Record kind to read (e.g. work_event, strategy_item)",
                 "enum": [
                   "change",
                   "task",
                   "scenario",
                   "run",
-                  "handoff",
+                  "work_event",
                   "review",
                   "divergence",
                   "trajectory",
@@ -33114,17 +33103,14 @@
           "QueryRecord": {
             "description": "A ledger record of the kind `--kind` names, verbatim: it keeps its own snake_case members (`crates/canon-model/schemas/<kind>.schema.json`), minus anything redacted. `properties` lists the members of every kind; a record has the ones its kind declares",
             "properties": {
-              "abandoned_at": {
-                "description": "a member of the records of: handoff"
-              },
               "activity": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "actor": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "advisory": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "answers": {
                 "description": "a member of the records of: workflow_event"
@@ -33142,7 +33128,7 @@
                 "description": "a member of the records of: review"
               },
               "at": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "attachments": {
                 "description": "a member of the records of: evidence"
@@ -33151,10 +33137,7 @@
                 "description": "a member of the records of: evidence"
               },
               "authority": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
-              },
-              "body": {
-                "description": "a member of the records of: handoff"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "brief_digest": {
                 "description": "a member of the records of: change_state"
@@ -33168,9 +33151,6 @@
               "case": {
                 "description": "a member of the records of: scenario"
               },
-              "chain_id": {
-                "description": "a member of the records of: handoff"
-              },
               "change_id": {
                 "description": "a member of the records of: change, review, finding, change_state, workflow_event, finding_settlement"
               },
@@ -33180,20 +33160,11 @@
               "ci": {
                 "description": "a member of the records of: evidence"
               },
-              "claimed_at": {
-                "description": "a member of the records of: handoff"
-              },
-              "claimed_by": {
-                "description": "a member of the records of: handoff"
-              },
               "code_tree": {
                 "description": "a member of the records of: review, divergence, evidence, finding, change_state"
               },
               "commit_defaulted": {
                 "description": "a member of the records of: review, finding"
-              },
-              "completed_at": {
-                "description": "a member of the records of: handoff"
               },
               "content": {
                 "description": "a member of the records of: strategy_item"
@@ -33211,7 +33182,7 @@
                 "description": "a member of the records of: divergence, preservation_event"
               },
               "digest": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "disposition": {
                 "description": "a member of the records of: finding"
@@ -33232,7 +33203,7 @@
                 "description": "a member of the records of: workflow_event"
               },
               "event_id": {
-                "description": "a member of the records of: workflow_event"
+                "description": "a member of the records of: work_event, workflow_event"
               },
               "event_type": {
                 "description": "a member of the records of: preservation_event"
@@ -33267,11 +33238,8 @@
               "from": {
                 "description": "a member of the records of: workflow_event"
               },
-              "from_role": {
-                "description": "a member of the records of: handoff"
-              },
-              "id": {
-                "description": "a member of the records of: handoff"
+              "hold": {
+                "description": "a member of the records of: work_event"
               },
               "idempotency_key": {
                 "description": "a member of the records of: preservation_event"
@@ -33286,7 +33254,7 @@
                 "description": "a member of the records of: finding"
               },
               "kind": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "lane": {
                 "description": "a member of the records of: scenario"
@@ -33321,9 +33289,6 @@
               "on_behalf_of": {
                 "description": "a member of the records of: change_state, preservation_event, scenario_state"
               },
-              "openspec_change_slug": {
-                "description": "a member of the records of: handoff"
-              },
               "operation_id": {
                 "description": "a member of the records of: change_state, preservation_event"
               },
@@ -33335,9 +33300,6 @@
               },
               "owner_role": {
                 "description": "a member of the records of: subject"
-              },
-              "parent_handoff_id": {
-                "description": "a member of the records of: handoff"
               },
               "parent_run_id": {
                 "description": "a member of the records of: run"
@@ -33398,9 +33360,6 @@
               },
               "reopen": {
                 "description": "a member of the records of: subject"
-              },
-              "research_vendor_slug": {
-                "description": "a member of the records of: handoff"
               },
               "resolution_code_tree": {
                 "description": "a member of the records of: finding"
@@ -33463,10 +33422,10 @@
                 "description": "a member of the records of: task"
               },
               "schema": {
-                "description": "a member of the records of: change, task, scenario, run, handoff, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
               },
               "seq": {
-                "description": "a member of the records of: handoff, finding, workflow_event, finding_settlement"
+                "description": "a member of the records of: work_event, finding, workflow_event, finding_settlement"
               },
               "session_id": {
                 "description": "a member of the records of: run, trajectory"
@@ -33490,7 +33449,7 @@
                 "description": "a member of the records of: run"
               },
               "state": {
-                "description": "a member of the records of: handoff, change_state, scenario_state"
+                "description": "a member of the records of: change_state, scenario_state"
               },
               "status": {
                 "description": "a member of the records of: change, task, run, divergence, subject"
@@ -33531,17 +33490,11 @@
               "surface_ref": {
                 "description": "a member of the records of: evidence"
               },
-              "tags": {
-                "description": "a member of the records of: handoff"
-              },
               "task_id": {
                 "description": "a member of the records of: task, run, trajectory, evidence"
               },
               "title": {
-                "description": "a member of the records of: change, task, scenario, handoff, subject"
-              },
-              "to_role": {
-                "description": "a member of the records of: handoff"
+                "description": "a member of the records of: change, task, scenario, subject"
               },
               "untouched": {
                 "description": "a member of the records of: change_state"
@@ -33566,6 +33519,9 @@
               },
               "words": {
                 "description": "a member of the records of: change_state"
+              },
+              "work_id": {
+                "description": "a member of the records of: work_event"
               },
               "workflow": {
                 "description": "a member of the records of: review, evidence, finding, workflow_event"
@@ -40496,7 +40452,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -40683,7 +40639,7 @@
                     "task",
                     "scenario",
                     "run",
-                    "handoff",
+                    "work_event",
                     "review",
                     "divergence",
                     "trajectory",
@@ -45596,7 +45552,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -46624,7 +46580,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -47450,7 +47406,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -48490,7 +48446,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -49143,7 +49099,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -51941,7 +51897,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -53700,7 +53656,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -55188,7 +55144,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -56122,7 +56078,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -57032,7 +56988,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -58169,7 +58125,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -59249,7 +59205,7 @@
               "task",
               "scenario",
               "run",
-              "handoff",
+              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -64128,10 +64084,10 @@
         "schemaVersion": 2
       },
       {
-        "kind": "handoff",
-        "partition": "kind=handoff/{id}_{digest8}.json",
-        "schema": "crates/canon-model/schemas/handoff.schema.json",
-        "schemaVersion": 2
+        "kind": "work_event",
+        "partition": "kind=work_event/work={work_id}/{work_id}_{event_id}_{digest8}.json",
+        "schema": "crates/canon-model/schemas/work_event.schema.json",
+        "schemaVersion": 1
       },
       {
         "kind": "review",

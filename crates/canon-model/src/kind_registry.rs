@@ -73,9 +73,9 @@ pub struct KindRegistry {
     pub kinds: Vec<KindRegistryEntry>,
 }
 
-/// Decision reference behind the last incompatible change of every closed kind: 0.62 added the kind `finding_settlement`,
-/// and with it a value to the closed `kind` enum in every record schema. The next incompatible change needs a new one.
-pub const LAST_KIND_DECISION: &str = "issue:330";
+/// Decision reference behind the last incompatible change of every closed kind: 0.64 put the kind `work_event` in the place of
+/// `handoff`, and with it changed the closed `kind` enum in every record schema. The next incompatible change needs a new one.
+pub const LAST_KIND_DECISION: &str = "change:canon-0-64-works";
 
 const REPO_NAME: &str = "monotide-haus/canon";
 
@@ -85,7 +85,7 @@ fn display_name(kind: RecordKind) -> &'static str {
         RecordKind::Task => "Task",
         RecordKind::Scenario => "Scenario",
         RecordKind::Run => "Run",
-        RecordKind::Handoff => "Handoff",
+        RecordKind::WorkEvent => "WorkEvent",
         RecordKind::Review => "Review",
         RecordKind::Divergence => "Divergence",
         RecordKind::Trajectory => "Trajectory",
@@ -106,7 +106,8 @@ pub const fn kind_state(kind: RecordKind) -> KindStabilityState {
     match kind {
         RecordKind::PreservationEvent
         | RecordKind::ScenarioState
-        | RecordKind::FindingSettlement => KindStabilityState::Candidate,
+        | RecordKind::FindingSettlement
+        | RecordKind::WorkEvent => KindStabilityState::Candidate,
         _ => KindStabilityState::Stable,
     }
 }
@@ -141,8 +142,12 @@ pub fn build_registry() -> KindRegistry {
         })
         .collect();
 
-    // Retired pre-0.58 kinds with no schema (F4).
-    for (id, name) in [("session", "Session"), ("event", "Event")] {
+    // Retired kinds with no schema (F4), and the decision that took a stable one away.
+    for (id, name, decision) in [
+        ("session", "Session", None),
+        ("event", "Event", None),
+        ("handoff", "Handoff", Some(LAST_KIND_DECISION)),
+    ] {
         kinds.push(KindRegistryEntry {
             id: id.to_string(),
             name: name.to_string(),
@@ -152,7 +157,7 @@ pub fn build_registry() -> KindRegistry {
             schema: None,
             generation: None,
             schema_digest: None,
-            decision: None,
+            decision: decision.map(str::to_string),
         });
     }
 

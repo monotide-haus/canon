@@ -240,6 +240,15 @@ impl RetiredKind {
     }
 }
 
+/// The record kind canon 0.64 put `work_event` in the place of. What a repository
+/// still holds of it is neither read nor deleted; `canon migrate` counts its rows.
+pub const UNREAD_KIND: &str = "handoff";
+
+/// Whether canon once had a record kind of this name and reads none of its records.
+pub fn is_former_kind(name: &str) -> bool {
+    name == UNREAD_KIND || RetiredKind::parse(name).is_some()
+}
+
 /// Every failure mode a store adapter can report: one shared enum so
 /// `canon query`, `canon purge` and `canon gate` match on a single error type.
 #[derive(Debug, thiserror::Error)]

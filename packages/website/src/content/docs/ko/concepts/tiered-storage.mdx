@@ -17,13 +17,13 @@ canon은 모든 기록을 작업 트리의 디스크에, 레코드 종류마다 
 
 <CardGrid stagger>
   <Card title="ledger — git" icon="seti:git">
-    `.canon/ledger/`에는 열 개 레코드 종류(`change`, `evidence`,
+    `.canon/ledger/`에는 대부분의 레코드 종류(`change`, `evidence`,
     `strategy_item`, …)의 최신 버전이, `.canon/archive/`에는 그 버전이 대체한
     이전 버전이 있습니다. 버전 관리되고, 레포 로컬이며, Hive 레이아웃,
     append-only이고, git으로 추적됩니다.
   </Card>
   <Card title="진행 상태 데이터베이스 — sqlite" icon="seti:db">
-    `.canon/progress.db`에는 `task`, `handoff`, `run`이 있습니다. 실시간 조회가
+    `.canon/progress.db`에는 `task`, `run`이 있습니다. 실시간 조회가
     가능한 상태이고, 작업 트리마다 파일 하나이며, git에 올리지 않습니다.
     서비스도 env 변수도 필요 없습니다. sqlite는 WAL 모드로 한 번에 writer 하나만
     씁니다.
@@ -91,7 +91,7 @@ migrate는 옛 값을 먼저 읽습니다:
 
 ```bash
 # 한 종류를 `at` 기준으로 병합해 조회합니다.
-canon query --kind handoff --since 2026-06-01T00:00:00Z
+canon query --kind task --since 2026-06-01T00:00:00Z
 
 # 기본 사람이 읽는 표 대신 기계가 읽을 수 있는 출력.
 canon query --kind trajectory --json

@@ -32,8 +32,7 @@ toolchain required.
 - **canon-model** — canon's closed, versioned artifact-family types: the
   envelope, the twelve record kinds, the nine join-spine key newtypes, and
   generated JSON-schema + join-spine doc output. It also carries execution
-  lineage: `Run.parent_run_id` links a subagent run to its parent and
-  `Handoff.from_role`/`to_role` type a handoff's endpoints, while
+  lineage: `Run.parent_run_id` links a subagent run to its parent, while
   `Task.depends_on` holds **declared** plan intent extracted from the plan
   corpus — canon records the dependency, never schedules or executes from
   it. Dispatch also records an immutable, content-addressed ContextPack
@@ -74,8 +73,8 @@ working tree. No setting changes the place and no credential is needed:
 ┌──────────────────────┬──────────────────────────┬──────────────────────────┐
 │ ledger (Git)         │ progress database (SQLite)    │ attachments              │
 ├──────────────────────┼──────────────────────────┼──────────────────────────┤
-│ authored specs       │ task / handoff /         │ evidence bytes           │
-│ promoted strategies  │ run                      │ (.canon/artifacts/       │
+│ authored specs       │ task / run               │ evidence bytes           │
+│ promoted strategies  │                          │ (.canon/artifacts/       │
 │ evidence ledger      │ (.canon/progress.db,          │ sha256/, Git or Git LFS) │
 │ (Hive, append-only)  │ gitignored)              │                          │
 └──────────────────────┴──────────────────────────┴──────────────────────────┘

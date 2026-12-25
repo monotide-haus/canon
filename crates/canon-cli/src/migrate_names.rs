@@ -441,8 +441,8 @@ fn plan_files(repo: &Path, ledger: &Path, plan: &mut Plan) -> Result<(), String>
                 .to_string();
             let mut files = Vec::new();
             files_under(&dir.path(), &mut files);
-            // A retired kind's files are never renamed or refused: nothing reads them and `canon migrate` deletes them in a step of its own.
-            if canon_store::tier::RetiredKind::parse(&kind_dir).is_some() {
+            // The files of a kind canon no longer has are never renamed or refused: nothing reads them.
+            if canon_store::tier::is_former_kind(&kind_dir) {
                 continue;
             }
             for file in files {

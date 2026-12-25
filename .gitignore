@@ -126,3 +126,5 @@ examples/platformer/reports/
 .canon/migrate/
 # the status snapshot `scripts/gen_status.py` generates -- derived, never committed.
 spec/status.json
+# the database of the works: who holds one and the drafts -- local, never committed.
+.canon/works.db*
