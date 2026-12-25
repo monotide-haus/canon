@@ -99,7 +99,7 @@ fn problems(shop: &Shop, more: &[&str], lines: &[Value]) -> Vec<(u64, String)> {
 }
 
 #[test]
-fn one_wrong_line_keeps_the_whole_file_out_and_each_is_named_with_its_field() {
+fn works_movein_01_one_wrong_line_keeps_the_whole_file_out_and_each_is_named_with_its_field() {
     let shop = shop();
     let own_words = with(
         held("w5"),
@@ -146,7 +146,7 @@ fn one_wrong_line_keeps_the_whole_file_out_and_each_is_named_with_its_field() {
 }
 
 #[test]
-fn the_same_file_again_adds_nothing_and_another_content_names_what_differs() {
+fn works_movein_02_the_same_file_again_adds_nothing_and_another_content_names_what_differs() {
     let lines = [held("w1"), released("w2"), finished("w3")];
     let shop = shop();
     let preview = shop.ok(
@@ -211,7 +211,7 @@ fn the_same_file_again_adds_nothing_and_another_content_names_what_differs() {
 }
 
 #[test]
-fn the_holder_goes_on_with_its_number_and_the_one_before_cannot_save() {
+fn works_movein_03_the_holder_goes_on_with_its_number_and_the_one_before_cannot_save() {
     let shop = brought_in(&[held("w1")]);
     let work = shop.ok("cy", &["works", "get", "w1"]);
     let holder = json!({
@@ -275,7 +275,7 @@ fn the_holder_goes_on_with_its_number_and_the_one_before_cannot_save() {
 }
 
 #[test]
-fn a_former_id_names_the_work_and_what_it_waits_for_can_be_settled() {
+fn works_movein_04_a_former_id_names_the_work_and_what_it_waits_for_can_be_settled() {
     let shop = brought_in(&[held("w1"), released("w2")]);
     for id in ["w1-old", "w1-older"] {
         let work = shop.ok("cy", &["works", "get", id]);
@@ -326,7 +326,7 @@ fn a_former_id_names_the_work_and_what_it_waits_for_can_be_settled() {
 }
 
 #[test]
-fn a_work_that_nobody_described_is_neither_handed_over_nor_closed() {
+fn works_movein_05_a_work_that_nobody_described_is_neither_handed_over_nor_closed() {
     let mut server = Server::of([WORK.to_string()]);
     server.without_code = Some(WORK);
     let shop = server.shop(WORK);
@@ -425,7 +425,7 @@ fn a_work_that_nobody_described_is_neither_handed_over_nor_closed() {
 }
 
 #[test]
-fn a_finished_work_is_found_by_its_words_and_asks_for_nothing() {
+fn works_movein_06_a_finished_work_is_found_by_its_words_and_asks_for_nothing() {
     let shop = brought_in(&[finished("w3")]);
     let found = shop.ok("cy", &["works", "search", "lantern"]);
     let work = &found["works"][0];
@@ -440,7 +440,7 @@ fn a_finished_work_is_found_by_its_words_and_asks_for_nothing() {
 }
 
 #[test]
-fn a_repository_without_code_compares_the_works_of_repositories_the_server_does_not_have() {
+fn works_movein_07_a_repository_without_code_compares_the_works_of_repositories_the_server_does_not_have() {
     let mut server = Server::of([WORK, "acme/shop"].map(str::to_string));
     server.without_code = Some(WORK);
     let run = |who: &str, args: &[&str]| server.run(WORK, who, args);
@@ -568,7 +568,7 @@ fn a_repository_without_code_compares_the_works_of_repositories_the_server_does_
 }
 
 #[test]
-fn the_rows_of_a_list_are_of_the_repository_the_work_is_for() {
+fn works_movein_08_the_rows_of_a_list_are_of_the_repository_the_work_is_for() {
     let mut server = Server::of([WORK.to_string()]);
     server.without_code = Some(WORK);
     let rows = server
