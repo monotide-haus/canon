@@ -190,6 +190,7 @@ impl Works {
                     name: repository.to_string(),
                     readable,
                     writable: readable && writes,
+                    without_code: false,
                     not_ready: not_ready.remove(repository).map(str::to_string),
                 }
             })
@@ -348,6 +349,7 @@ impl Works {
             name: repository.to_string(),
             readable: true,
             writable: true,
+            without_code: false,
             not_ready: None,
         };
         let place = self.told(repository, vec![covered]);

@@ -14,11 +14,12 @@ use chrono::Utc;
 use super::act::{self, Call};
 use super::arguments::at;
 use super::claim::some;
+use super::compare::is_repository;
 use super::find::{self, Found};
 use super::open::pairs;
 use super::place::Place;
 use super::report::WorkCloseReport;
-use super::{lines, merged, open_state, own, view};
+use super::{described, lines, merged, open_state, own, view};
 use crate::cli::works::WorkCloseArgs;
 use crate::cli_error::{failed, refused, CliError};
 use crate::context::resolve_repo_root;
@@ -41,8 +42,20 @@ fn is_file(repo: &Path, path: &str) -> bool {
         || matches!(code_commit::committed(repo, path), Ok(Some(_)))
 }
 
+/// Whether `value` is an address, or `<owner>/<name>#<number>`.
+pub(crate) fn is_elsewhere(value: &str) -> bool {
+    let is_numbered = value.split_once('#').is_some_and(|(repository, number)| {
+        is_repository(repository)
+            && !number.is_empty()
+            && number.bytes().all(|b| b.is_ascii_digit())
+    });
+    let is_word = !value.contains(|c: char| c.is_whitespace() || c.is_control());
+    is_word && (is_numbered || value.contains("://"))
+}
+
 /// Where a result is, as `--delivered` says it.
-fn place_of(repo: &Path, row: Deliverable, value: &str) -> Result<ResultPlace, CliError> {
+fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace, CliError> {
+    let repo = &place.repo;
     for (prefix, make) in [
         (
             "evidence:",
@@ -57,6 +70,20 @@ fn place_of(repo: &Path, row: Deliverable, value: &str) -> Result<ResultPlace, C
         }
     }
     let is_id = (7..=64).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_hexdigit());
+    if place.is_without_code() {
+        if is_id || is_elsewhere(value) {
+            return Ok(ResultPlace::Reference(value.to_string()));
+        }
+        return Err(invalid(
+            "/delivered",
+            format!(
+                "the result of `{}`, `{value}`, is no place outside {}, which has no code",
+                row.as_str(),
+                place.here
+            ),
+            "name a commit, `<owner/name>#<number>`, an address, `evidence:<id>` or `decision:<reference>`",
+        ));
+    }
     if is_id {
         if let Ok(commit) = crate::git_rev::resolve_rev(repo, value) {
             return Ok(ResultPlace::Commit(commit));
@@ -87,7 +114,7 @@ fn results(
         given
             .entry(row)
             .or_default()
-            .push(place_of(&place.repo, row, value)?);
+            .push(place_of(place, row, value)?);
     }
     for (row, value) in pairs(&args.passed) {
         if given.contains_key(&row) {
@@ -233,6 +260,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;
         let held = own::require(place, found, &call.caller, args.number)?;
+        described::require_described(found)?;
         let Some((_, opening)) = found.work.opening() else {
             return Err(refused(
                 "WORK_RECORD_CONFLICT",
@@ -254,7 +282,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             None if opening.list.is_empty() => Vec::new(),
             None => view::states(
                 &opening.list,
-                view::last_draft(place, &place.here, &found.id)?.as_ref(),
+                view::last_draft(place, found)?.as_ref(),
                 view::last_brief(found).as_ref(),
             ),
         };

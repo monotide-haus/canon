@@ -69,6 +69,9 @@ const PULL_REQUEST: &str =
 /// `--below`: `<source>#<item>` (`works::items::parse_item_id`).
 const ITEM_ID: &str = r"^[^#\p{White_Space}\p{Cc}]+#[^#\p{White_Space}\p{Cc}]+$";
 
+/// What a work is about: an item, `directive:<number>` or an address (`works::items::parse_target`).
+const TARGET: &str = r"^([^#\p{White_Space}\p{Cc}]+#[^#\p{White_Space}\p{Cc}]+|directive:[^#\p{White_Space}\p{Cc}]+|[^\p{White_Space}\p{Cc}]+://[^\p{White_Space}\p{Cc}]+)$";
+
 const NOT_CHANGE_KINDS: &[&str] = &[
     "scenario",
     "scenario_state",
@@ -211,11 +214,11 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["items list"], "below"), Domain::matching(ITEM_ID))
             .inside(&["design#login", "scenario#root/auth.login.01", "standing#tests"])
             .outside(&["", "login", "#login", "design#", "a b#c", "a#b#c"]),
-        DomainRow::new(Scope::Arguments(&["works list", "works search"], "item"), Domain::matching(ITEM_ID))
-            .inside(&["design#login", "acme/widget:design#login"])
+        DomainRow::new(Scope::Arguments(&["works list", "works search"], "item"), Domain::matching(TARGET))
+            .inside(&["design#login", "acme/widget:design#login", "directive:41", "https://example.com/a#b"])
             .outside(&["", "login", "design#", "a b#c", "a#b#c"]),
-        DomainRow::new(Scope::Arguments(&["works open"], "items"), Domain::matching(ITEM_ID))
-            .inside(&["design#login", "acme/widget:design#login"])
+        DomainRow::new(Scope::Arguments(&["works describe", "works open"], "items"), Domain::matching(TARGET))
+            .inside(&["design#login", "acme/widget:design#login", "directive:41", "https://example.com/a#b"])
             .outside(&["", "login", "design#", "a b#c", "a#b#c"]),
         // The text is not blank once trimmed; the handler refuses it before it opens the index.
         DomainRow::new(Scope::Arguments(&["search"], "text"), Domain::matching(NOT_BLANK)).inside(&["timeout", " a "]).outside(&["", "   "]),

@@ -51,7 +51,7 @@ fn save(args: &WorkSaveArgs) -> Result<(WorkSaveReport, bool), CliError> {
     if let Some((file, states)) = &given {
         lines::of_list(view::list(&found), states, file)?;
     }
-    let last = view::last_draft(&place, &place.here, &found.id)?;
+    let last = view::last_draft(&place, &found)?;
     let states = match given {
         Some((_, states)) => states,
         None => view::states(

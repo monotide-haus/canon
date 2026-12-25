@@ -31,6 +31,10 @@ pub struct WorkEvent {
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum WorkContent {
     Open(Box<WorkOpening>),
+    /// A work that was begun in another tool: everything that tool knew of it.
+    Import(Box<WorkImport>),
+    /// What a work that was brought in is about and delivers, which its import cannot say.
+    Describe(Box<WorkOpening>),
     Answer(WorkAnswer),
     Look(WorkLook),
     HandOver(WorkHandOver),
@@ -57,6 +61,8 @@ impl WorkContent {
     pub const fn name(&self) -> &'static str {
         match self {
             WorkContent::Open(_) => "open",
+            WorkContent::Import(_) => "import",
+            WorkContent::Describe(_) => "describe",
             WorkContent::Answer(_) => "answer",
             WorkContent::Look(_) => "look",
             WorkContent::HandOver(_) => "hand_over",
@@ -144,12 +150,16 @@ impl Deliverable {
     }
 }
 
-/// `open`: what the work is about, what it delivers, and what its author looked for first.
+/// `open` and `describe`: what the work is about, what it delivers, and what its author looked for first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkOpening {
     pub work_kind: WorkKind,
     pub title: String,
-    /// Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another.
+    /// The repositories the work is for, as `<owner>/<name>`, when it is not the one it is recorded in; empty for a work of none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub for_repositories: Option<Vec<String>>,
+    /// Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another. A work of no repository has
+    /// `directive:<id>` or an address.
     pub targets: Vec<String>,
     /// The things a work about many things is about: a set, in the order it was given.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -169,6 +179,130 @@ pub struct WorkOpening {
     pub reopens: Option<Reopening>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_compared: Vec<NotCompared>,
+}
+
+/// `import`: one work as another tool kept it. Who holds it, its draft and its brief are those of that tool.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WorkImport {
+    pub title: String,
+    /// The other ids the work is found by.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_ids: Vec<String>,
+    pub opened_at: DateTime<Utc>,
+    /// The repositories the work is for, as `<owner>/<name>`; empty for a work of none.
+    pub for_repositories: Vec<String>,
+    /// Who the work is meant for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receiver: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holder: Option<ImportedHold>,
+    /// The highest number a hold had, when nobody holds the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_number: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub released: Option<ImportedRelease>,
+    /// How often another session took the work.
+    #[serde(default)]
+    pub shifts: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft: Option<ImportedDraft>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<ImportedBrief>,
+    /// The questions without an answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asks: Vec<ImportedAsk>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<ImportedWait>,
+    /// The numbers of the directives the work answers, never their text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub directives: Vec<String>,
+    /// As `<owner>/<name>:<branch>`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub branches: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<ImportedEnd>,
+}
+
+impl WorkImport {
+    /// The highest number a hold of the work had; 0 when nobody ever held it.
+    pub fn highest_hold(&self) -> u32 {
+        self.holder
+            .as_ref()
+            .map(|holder| holder.number)
+            .or(self.last_number)
+            .unwrap_or(0)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ImportedHold {
+    pub actor: String,
+    pub session: String,
+    pub number: u32,
+    /// The last sign of life of the session.
+    pub seen_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ImportedRelease {
+    pub at: DateTime<Utc>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ImportedDraft {
+    pub by: String,
+    pub at: DateTime<Utc>,
+    pub text: String,
+}
+
+/// The brief of the last hand-over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ImportedBrief {
+    pub from: String,
+    /// Absent when it was for nobody in particular.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    pub at: DateTime<Utc>,
+    pub text: String,
+}
+
+/// A question to a person.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ImportedAsk {
+    /// What a `settle` names; made by canon.
+    pub id: WorkEventId,
+    #[serde(flatten)]
+    pub question: WorkQuestion,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ImportedWait {
+    /// What a `settle` names; made by canon.
+    pub id: WorkEventId,
+    #[serde(flatten)]
+    pub stop: WorkStop,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ImportedEnd {
+    pub at: DateTime<Utc>,
+    pub how: ImportedHow,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Each `<owner>/<name>#<number>`, a commit or an address.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub results: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportedHow {
+    Closed,
+    Withdrawn,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -330,6 +464,9 @@ pub struct WorkStop {
     pub reference: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// When the wait ends at the latest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<DateTime<Utc>>,
 }
 
 /// `settle`.
@@ -371,6 +508,8 @@ pub enum ResultPlace {
     Evidence(String),
     File(String),
     Decision(String),
+    /// Something outside the repository, which has no code: a pull request, a commit or an address, as it was given.
+    Reference(String),
     /// Another work delivers the row.
     PassedTo(WorkId),
 }
@@ -383,6 +522,7 @@ impl ResultPlace {
             ResultPlace::Evidence(value) => ("evidence", value),
             ResultPlace::File(value) => ("file", value),
             ResultPlace::Decision(value) => ("decision", value),
+            ResultPlace::Reference(value) => ("reference", value),
             ResultPlace::PassedTo(work) => ("passed_to", work.as_str()),
         }
     }
@@ -453,7 +593,16 @@ mod tests {
             json!({"event": "hand_over", "to": "bo", "brief": "go on", "rows": ["r1"]}),
             json!({"event": "hand_over", "to": "bo", "taken_from": {"agent_id": "ada", "session_id": "s1"}, "reason": "gone"}),
             json!({"event": "ask", "whom": "the owner", "note": "which one?"}),
-            json!({"event": "wait", "what": "the release"}),
+            json!({"event": "wait", "what": "the release", "until": "2026-12-31T00:00:00Z"}),
+            json!({"event": "import", "title": "t", "former_ids": ["old_1"], "opened_at": "2026-12-01T10:00:00.123Z", "for_repositories": ["acme/shop"],
+                   "holder": {"actor": "bo", "session": "s-1", "number": 4, "seen_at": "2026-12-24T10:00:00Z"}, "shifts": 2,
+                   "draft": {"by": "bo", "at": "2026-12-24T10:00:00Z", "text": "so far"},
+                   "asks": [{"id": id, "whom": "the owner", "note": "which one?"}],
+                   "waits": [{"id": id, "what": "the release", "until": "2026-12-31T00:00:00Z"}]}),
+            json!({"event": "import", "title": "t", "opened_at": "2026-12-01T10:00:00Z", "for_repositories": [], "last_number": 3, "shifts": 0,
+                   "released": {"at": "2026-12-02T10:00:00Z", "note": "over"},
+                   "ended": {"at": "2026-12-02T10:00:00Z", "how": "withdrawn", "reason": "not needed", "results": ["acme/shop#7"]}}),
+            json!({"event": "describe", "work_kind": "fix", "title": "t", "for_repositories": ["acme/shop"], "targets": ["acme/shop:design#login"]}),
             json!({"event": "block", "what": "w2", "reference": "issue:1"}),
             json!({"event": "settle", "of": id}),
             json!({"event": "close", "results": [{"row": "code", "commit": "3f2a91bc"}, {"row": "review", "passed_to": "w2"}],
@@ -481,6 +630,7 @@ mod tests {
             json!({"event": "open", "work_kind": "fix", "title": "t", "targets": [], "search": [{"row": "code", "places": ["src"]}]}),
             json!({"event": "withdraw"}),
             json!({"event": "claim"}),
+            json!({"event": "import", "title": "t", "opened_at": "2026-12-01T10:00:00Z"}),
         ] {
             assert!(
                 serde_json::from_value::<WorkEvent>(event(&content)).is_err(),

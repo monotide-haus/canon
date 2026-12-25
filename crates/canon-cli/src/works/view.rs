@@ -12,7 +12,7 @@ use super::db::DbError;
 use super::find::{self, Found};
 use super::hold;
 use super::place::Place;
-use super::report::{Brief, Draft, Overlapping, RowCount, WorkLine};
+use super::report::{Brief, Draft, Given, Overlapping, RowCount, Settled, Wait, WorkLine};
 
 /// A time as an answer shows it: UTC, in whole seconds.
 pub(crate) fn time(at: DateTime<Utc>) -> String {
@@ -21,20 +21,27 @@ pub(crate) fn time(at: DateTime<Utc>) -> String {
 
 /// `item` as it is written in the repository `here`.
 pub(crate) fn item(item: &ItemRef, here: &str) -> String {
-    if item.repository == here {
+    if item.repository == here || !item.is_item() {
         item.item.clone()
     } else {
         format!("{}:{}", item.repository, item.item)
     }
 }
 
-/// The results of a work, as `<row>: <place>`, each with what opens it.
+/// The results of a work, as `<row>: <place>`, each with what opens it. Those another tool knew have no row.
 pub(crate) fn results(found: &Found) -> Vec<String> {
-    found
-        .work
-        .closings()
-        .flat_map(|(_, closing)| &closing.results)
-        .map(result)
+    let known = found.work.import().and_then(|import| import.ended.as_ref());
+    let known = known.map_or(&[][..], |ended| ended.results.as_slice());
+    known
+        .iter()
+        .cloned()
+        .chain(
+            found
+                .work
+                .closings()
+                .flat_map(|(_, closing)| &closing.results)
+                .map(result),
+        )
         .collect()
 }
 
@@ -88,23 +95,88 @@ pub(crate) fn line(place: &Place, found: &Found) -> Result<WorkLine, DbError> {
     } else {
         None
     };
-    let reason = found.work.end().and_then(|event| match &event.content {
-        WorkContent::Withdraw { reason } => Some(reason.clone()),
-        _ => None,
-    });
+    let reason = found.work.end().and_then(|end| end.reason);
     Ok(WorkLine {
         id: found.id.clone(),
         repository: (found.repository != place.here).then(|| found.repository.clone()),
         state,
         kind: opening.map(|opening| opening.work_kind),
-        title: opening.map(|opening| opening.title.clone()),
+        title: found.work.title().map(str::to_string),
+        for_repositories: found.work.for_repositories().map(<[String]>::to_vec),
+        undescribed: state == WorkState::Open && found.work.is_undescribed(),
         about: opening.map_or_default(|opening| opening.targets.clone()),
         holder,
-        reason,
+        reason: reason.map(str::to_string),
         results: results(found),
         current: state == WorkState::Closed && !found.hidden && is_current(place, found.key)?,
         private: found.private,
     })
+}
+
+/// The ids the work had in the tool it came from.
+pub(crate) fn former_ids(found: &Found) -> Vec<String> {
+    let import = found.work.import();
+    import.map_or_default(|import| import.former_ids.clone())
+}
+
+/// When the work was opened. Of a private one the caller may not read, only the time of its first event is known.
+pub(crate) fn opened_at(found: &Found) -> Option<String> {
+    let work = &found.work;
+    let at = work
+        .opened_at()
+        .or_else(|| Some(work.events.first()?.envelope.at));
+    at.map(time)
+}
+
+/// Who the work is meant for, and what came of its last hold.
+pub(crate) fn given(place: &Place, found: &Found) -> Result<Given, DbError> {
+    if found.hidden {
+        return Ok(Given::default());
+    }
+    let held = hold::read(place.db.conn(), &found.repository, &found.id)?;
+    let shifts = match (&held, found.work.import()) {
+        (Some(held), _) => held.shifts,
+        (None, Some(import)) => import.shifts,
+        (None, None) => 0,
+    };
+    Ok(Given {
+        receiver: found.work.receiver().map(str::to_string),
+        released: held
+            .and_then(|held| held.ended)
+            .filter(|_| found.state() == WorkState::Open)
+            .map(|ended| ended.released()),
+        shifts: Some(shifts),
+    })
+}
+
+/// The questions, waits and blocks of a work: those that stand first.
+pub(crate) fn waits(found: &Found) -> Vec<Wait> {
+    let mut settled = HashMap::new();
+    for event in &found.work.events {
+        if let WorkContent::Settle(settlement) = &event.content {
+            settled.entry(settlement.of).or_insert((event, settlement));
+        }
+    }
+    let mut waits: Vec<Wait> = found
+        .work
+        .stops()
+        .map(|stop| Wait {
+            event: stop.id.to_string(),
+            kind: stop.kind.to_string(),
+            on: stop.on.to_string(),
+            reference: stop.reference.map(str::to_string),
+            note: stop.note.map(str::to_string),
+            until: stop.until.map(time),
+            settled: settled.get(&stop.id).map(|(end, settlement)| Settled {
+                at: time(end.envelope.at),
+                by: end.envelope.actor.agent_id.clone(),
+                reference: settlement.reference.clone(),
+                note: settlement.note.clone(),
+            }),
+        })
+        .collect();
+    waits.sort_by_key(|wait| wait.settled.is_some());
+    waits
 }
 
 /// One thing two works share, in words.
@@ -167,6 +239,14 @@ pub(crate) fn text(work: &WorkLine) -> String {
     if let Some(reason) = &work.reason {
         text.push_str(&format!(": {reason}"));
     }
+    match work.for_repositories.as_deref() {
+        None => {}
+        Some([]) => text.push_str(", for no repository"),
+        Some(repositories) => text.push_str(&format!(", for {}", repositories.join(", "))),
+    }
+    if work.undescribed {
+        text.push_str(", nothing says what it is about and delivers");
+    }
     if work.current {
         text.push_str(", the current result");
     }
@@ -176,17 +256,16 @@ pub(crate) fn text(work: &WorkLine) -> String {
     text
 }
 
-/// The last draft of a work, and where it said the rows stand.
+/// The last draft of a work, and where it said the rows stand. Before one was saved here it is the one the work came with.
 pub(crate) fn last_draft(
     place: &Place,
-    repository: &str,
-    work: &str,
+    found: &Found,
 ) -> Result<Option<(Draft, Vec<RowOutcome>)>, DbError> {
     let held: Option<(Draft, String)> = place
         .db
         .conn()
         .prepare_cached("SELECT actor, number, at, body, states FROM draft WHERE repository = ?1 AND work = ?2 ORDER BY number DESC LIMIT 1")?
-        .query_row([repository, work], |row| {
+        .query_row([&found.repository, &found.id], |row| {
             Ok((
                 Draft {
                     by: row.get(0)?,
@@ -198,11 +277,27 @@ pub(crate) fn last_draft(
             ))
         })
         .optional()?;
-    Ok(held.map(|(draft, states)| (draft, serde_json::from_str(&states).unwrap_or_default())))
+    if let Some((draft, states)) = held {
+        return Ok(Some((
+            draft,
+            serde_json::from_str(&states).unwrap_or_default(),
+        )));
+    }
+    Ok(found.work.import().and_then(|import| {
+        let draft = import.draft.as_ref()?;
+        let draft = Draft {
+            by: draft.by.clone(),
+            number: import.highest_hold(),
+            at: time(draft.at),
+            text: draft.text.clone(),
+        };
+        Some((draft, Vec::new()))
+    }))
 }
 
-/// The brief of the last hand-over that has one, and the number of the hold it ended.
-pub(crate) fn last_brief(found: &Found) -> Option<(Brief, u32)> {
+/// The brief of the last hand-over that has one, and the number of the hold it ended; none for one from another tool, which
+/// says nothing of rows.
+pub(crate) fn last_brief(found: &Found) -> Option<(Brief, Option<u32>)> {
     found
         .work
         .events
@@ -213,17 +308,33 @@ pub(crate) fn last_brief(found: &Found) -> Option<(Brief, u32)> {
                 HandOver::Given { brief, rows } => Some((
                     Brief {
                         from: event.envelope.actor.agent_id.clone(),
-                        to: hand_over.to.clone(),
+                        to: Some(hand_over.to.clone()),
                         at: time(event.envelope.at),
                         text: brief.clone(),
                         rows: rows.clone(),
                     },
-                    event.hold.unwrap_or_default(),
+                    Some(event.hold.unwrap_or_default()),
                 )),
                 HandOver::Taken { .. } => None,
             },
+            WorkContent::Import(import) => import.brief.as_ref().map(|brief| {
+                let brief = Brief {
+                    from: brief.from.clone(),
+                    to: brief.to.clone(),
+                    at: time(brief.at),
+                    text: brief.text.clone(),
+                    rows: Vec::new(),
+                };
+                (brief, None)
+            }),
             _ => None,
         })
+}
+
+/// `brief of <from> to <to>, <at>`; without `to` when it was for nobody in particular.
+pub(crate) fn brief_head(brief: &Brief) -> String {
+    let to = brief.to.as_ref().map_or_default(|to| format!(" to {to}"));
+    format!("brief of {}{to}, {}", brief.from, brief.at)
 }
 
 pub(crate) fn list(found: &Found) -> &[WorkRow] {
@@ -239,11 +350,13 @@ pub(crate) fn list(found: &Found) -> &[WorkRow] {
 pub(crate) fn states(
     list: &[WorkRow],
     draft: Option<&(Draft, Vec<RowOutcome>)>,
-    handed: Option<&(Brief, u32)>,
+    handed: Option<&(Brief, Option<u32>)>,
 ) -> Vec<RowOutcome> {
     let saved = draft.map_or(&[][..], |(_, states)| states.as_slice());
     let later = handed.filter(|(brief, hold)| {
-        draft.is_none_or(|(draft, _)| draft.number <= *hold || draft.at < brief.at)
+        hold.is_some_and(|hold| {
+            draft.is_none_or(|(draft, _)| draft.number <= hold || draft.at < brief.at)
+        })
     });
     let Some((brief, _)) = later else {
         return saved.to_vec();

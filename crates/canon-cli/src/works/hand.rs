@@ -6,7 +6,7 @@ use canon_model::WorkContent;
 use super::act::{self, Call};
 use super::arguments::at;
 use super::report::WorkEventReport;
-use super::{lines, open_state, own, view};
+use super::{described, lines, open_state, own, view};
 use crate::cli::works::WorkHandArgs;
 use crate::cli_error::{refused, CliError};
 use crate::context::resolve_repo_root;
@@ -38,11 +38,12 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;
         let held = own::require(place, found, &call.caller, args.number)?;
+        described::require_described(found)?;
         let list = view::list(found);
         if let Some((file, states)) = &states {
             lines::of_list(list, states, file)?;
         }
-        let draft = view::last_draft(place, &place.here, &found.id)?;
+        let draft = view::last_draft(place, found)?;
         let states = match states {
             Some((_, states)) => states,
             None => view::states(list, draft.as_ref(), view::last_brief(found).as_ref()),

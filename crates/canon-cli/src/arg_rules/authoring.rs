@@ -36,8 +36,10 @@ const WORK_ID: &str = "^[A-Za-z0-9._~:@-]{1,128}$";
 /// The number of a directive, never its text.
 const DIRECTIVE: &str = "^[^\\p{White_Space}\\p{Cc}]{1,64}$";
 const BRANCH: &str = "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$";
+const FOR_REPOSITORY: &str = "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$";
 const ANSWER_OF_A_WORK: &str =
     "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work.";
+const NONE_ALONE: &str = "`none` stands alone: a work of no repository is for no other either.";
 const LARGER_WORK: &str = "a work about several items or with a list is no fix: it names its kind.";
 const ONE_DELIVERS_A_FIX: &str = "a work that several deliver is no fix: it names its kind.";
 const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];
@@ -86,6 +88,7 @@ pub(crate) static TABLES: Tables = Tables {
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
         ("works search", &[Rule::at_least_one(&["word", "item"])]),
         ("works open", &[Rule::requires("reason", &["answer"])]),
+        ("works describe", &[Rule::requires("reason", &["answer"])]),
         ("works ask", &[Rule::at_least_one(&["ref", "note"])]),
         ("works settle", &[Rule::at_least_one(&["ref", "note"])]),
         ("scenarios retire", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
@@ -388,8 +391,22 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["deliver", "work-kind"], code: "INPUT_INVALID", description: ONE_DELIVERS_A_FIX, rejects: &["canon works open design#login --deliver tests=bo --actor ada --session s1"] },
             Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works open design#login --title \"Log\nin\" --actor ada --session s1"] },
             Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works open design#login --answer later:5ad569a6 --actor ada --session s1", "canon works open design#login --answer join --actor ada --session s1"] },
+            Validator { arguments: &["for-repository"], code: "INPUT_INVALID", description: NONE_ALONE, rejects: &["canon works open design#login --for-repository none --for-repository acme/widget --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works open design#login --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works open design#login --actor ada"] },
+        ]),
+        ("works describe", &[
+            Validator { arguments: &["items", "work-kind", "rows"], code: "INPUT_INVALID", description: LARGER_WORK, rejects: &["canon works describe 5ad569a6 design#login design#payment --actor ada --session s1", "canon works describe 5ad569a6 design#login --work-kind fix --rows rows.txt --actor ada --session s1"] },
+            Validator { arguments: &["deliver", "work-kind"], code: "INPUT_INVALID", description: ONE_DELIVERS_A_FIX, rejects: &["canon works describe 5ad569a6 design#login --deliver tests=bo --actor ada --session s1"] },
+            Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works describe 5ad569a6 design#login --title \"Log\nin\" --actor ada --session s1"] },
+            Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works describe 5ad569a6 design#login --answer later:5ad569a6 --actor ada --session s1"] },
+            Validator { arguments: &["for-repository"], code: "INPUT_INVALID", description: NONE_ALONE, rejects: &["canon works describe 5ad569a6 design#login --for-repository none --for-repository acme/widget --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works describe 5ad569a6 design#login --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works describe 5ad569a6 design#login --actor ada"] },
+        ]),
+        ("works-import", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works-import --file works.ndjson --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works-import --file works.ndjson --actor ada"] },
         ]),
         ("works claim", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works claim 5ad569a6 --session s1 --actor \"a b\""] },
@@ -416,6 +433,7 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works ask 5ad569a6 --whom bo --note why --actor ada"] },
         ]),
         ("works wait", &[
+            Validator { arguments: &["until"], code: "INPUT_INVALID", description: super::CALENDAR, rejects: &["canon works wait 5ad569a6 --on it --until 2026-02-30 --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works wait 5ad569a6 --on it --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works wait 5ad569a6 --on it --actor ada"] },
         ]),
@@ -516,7 +534,7 @@ pub(crate) static TABLES: Tables = Tables {
         ),
     ],
     domains: &[
-        DomainRow::new(Scope::Arguments(&["works open"], "deliver"), Domain::matching(DELIVERS)).inside(&["code=ada", "code=none", "code="]).outside(&["", "code", "size=ada", "code=a\nb"]),
+        DomainRow::new(Scope::Arguments(&["works describe", "works open"], "deliver"), Domain::matching(DELIVERS)).inside(&["code=ada", "code=none", "code="]).outside(&["", "code", "size=ada", "code=a\nb"]),
         of_a_row("closest"),
         of_a_row("looked"),
         of_a_row("words"),
@@ -525,10 +543,11 @@ pub(crate) static TABLES: Tables = Tables {
         of_a_row("gave"),
         DomainRow::new(Scope::Arguments(&["works close"], "delivered"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["works close"], "passed"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
-        DomainRow::new(Scope::Arguments(&["works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
+        DomainRow::new(Scope::Arguments(&["works describe", "works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
         DomainRow::new(Scope::Arguments(&["works open"], "work"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
-        DomainRow::new(Scope::Arguments(&["works open", "works list"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
-        DomainRow::new(Scope::Arguments(&["works open"], "branch"), Domain::matching(BRANCH)).inside(&["main", "feat/login-2"]).outside(&["", "-x", "a b"]),
+        DomainRow::new(Scope::Arguments(&["works describe", "works list", "works open"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["works describe", "works open"], "branch"), Domain::matching(BRANCH)).inside(&["main", "feat/login-2"]).outside(&["", "-x", "a b"]),
+        DomainRow::new(Scope::Arguments(&["works describe", "works list", "works open"], "for-repository"), Domain::matching(FOR_REPOSITORY)).inside(&["none", "acme/widget"]).outside(&["", "acme", "acme/", "acme/a b", "a/b/c"]),
         DomainRow::new(Scope::Arguments(&["scenarios create"], "lane"), Domain::matching(KEBAB)).inside(&["a", "a-1"]).outside(&["A", "a_b", "-a", "a-", "a--b", ""]),
         DomainRow::new(Scope::Arguments(&["scenarios create"], "case"), Domain::matching(KEBAB)).inside(&["a", "a-1"]).outside(&["A", "a_b", "-a", "a-", "a--b", ""]),
         // A shown digest: `<change>=sha256:<digest>`.

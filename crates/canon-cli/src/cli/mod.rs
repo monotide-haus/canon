@@ -306,6 +306,11 @@ pub enum Command {
     },
     /// Read the works and the items of this repository into the database of the works; for a canon server
     WorksIndex(works::WorksIndexArgs),
+    /// Bring in the works of another tool, all of them or none; for a canon server
+    #[command(
+        after_help = "Examples:\n  canon works-import --file works.ndjson --dry-run\n  canon works-import --file works.ndjson\n\nThe file has one JSON object a line, one for each work. A line that is wrong keeps the whole file out, and `data.problems`\nnames each with its line, its field and the reason. The same file again adds nothing."
+    )]
+    WorksImport(works::WorksImportArgs),
     /// Copy the database of the works while others use it; for a canon server
     WorksBackup(works::WorksBackupArgs),
     /// Index a validated .feature corpus into the scenario ledger

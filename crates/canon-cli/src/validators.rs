@@ -147,13 +147,14 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         WorkCommand::Release(args) => ("canon works release", &args.author),
         WorkCommand::Hand(args) => ("canon works hand", &args.author),
         WorkCommand::Ask(args) => ("canon works ask", &args.author),
-        WorkCommand::Wait(args) => ("canon works wait", &args.author),
+        WorkCommand::Wait(args) => ("canon works wait", &args.stop.author),
         WorkCommand::Block(args) => ("canon works block", &args.author),
         WorkCommand::Settle(args) => ("canon works settle", &args.author),
         WorkCommand::Look(args) => ("canon works look", &args.author),
         WorkCommand::Close(args) => ("canon works close", &args.author),
         WorkCommand::Withdraw(args) => ("canon works withdraw", &args.author),
         WorkCommand::Open(_)
+        | WorkCommand::Describe(_)
         | WorkCommand::Search(_)
         | WorkCommand::Get(_)
         | WorkCommand::List(_) => return None,
@@ -420,6 +421,19 @@ pub fn refusal(
         Command::Work {
             action: WorkCommand::Open(args),
         } => ("canon works open", crate::works::open::check(args)),
+        Command::Work {
+            action: WorkCommand::Describe(args),
+        } => (
+            "canon works describe",
+            crate::works::open::check(&args.opening().1),
+        ),
+        Command::WorksImport(args) => (
+            "canon works-import",
+            crate::authors::check_arguments(
+                args.author.actor.as_deref(),
+                args.author.session_id.as_ref(),
+            ),
+        ),
         Command::Work { action } => {
             let (label, author) = author_of(action)?;
             (

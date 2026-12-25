@@ -1,4 +1,5 @@
-//! `canon works open`: comparing a new work with those there are, and recording it.
+//! `canon works open`: comparing a new work with those there are, and recording it. `canon works describe` goes the same way for
+//! a work that was brought in, which is there already and lacks what an opening says.
 //!
 //! The refusals come in one order, whatever else is wrong: the items, the deliverables, the search, the trial, a finished
 //! result, the works that ask, the answers. Each has a code of its own.
@@ -15,14 +16,14 @@ use rusqlite::params;
 
 use super::arguments::at;
 use super::compare::{
-    compare, forget_opening, note_opening, target, works_with, Asked, Comparison, ItemRef, Overlap,
-    Target,
+    compare, forget_opening, note_opening, works_with, Asked, Comparison, ItemRef, Overlap,
 };
 use super::find::{self, Found};
 use super::place::{db_error, writer, Place};
 use super::record::{self, Ids, Recorder};
 use super::report::{rows_of, RowsLeft, SameWords, WorkOpenReport};
-use super::{lines, view};
+use super::target::{self, Named};
+use super::{describe, found, hold, lines, view};
 use crate::cli::works::{KindArg, WorkOpenArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -79,6 +80,17 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
         crate::scaffold::one_line("title", title)?;
     }
     super::arguments::check_answers(&args.answer)?;
+    if args.for_repository.len() > 1 && args.for_repository.iter().any(|name| name == target::NONE)
+    {
+        return Err(refused(
+            "INPUT_INVALID",
+            "the work is for no repository and for one too",
+        )
+        .field("/forRepository")
+        .hint(atip::Hint::text(
+            "name the repositories, or `--for-repository none` alone",
+        )));
+    }
     let small = args.work_kind.is_none_or(|kind| kind == KindArg::Fix);
     if small && (args.items.len() > 1 || args.rows.is_some()) {
         return Err(refused(
@@ -654,6 +666,7 @@ struct Known {
 fn rest_of(
     place: &Place,
     list: &[WorkRow],
+    of_row: impl Fn(&WorkRow) -> ItemRef,
     earlier: &[Earlier],
     named: Option<&str>,
 ) -> Result<Option<(Vec<WorkRow>, RowsLeft)>, CliError> {
@@ -690,7 +703,7 @@ fn rest_of(
     let (mut open, mut changed, mut cannot_be_told) = (0, 0, 0);
     let mut kept = Vec::new();
     for row in list {
-        let Some(known) = known.get(&ItemRef::of_row(&row.id, &place.here)) else {
+        let Some(known) = known.get(&of_row(row)) else {
             open += 1;
             kept.push(row.clone());
             continue;
@@ -785,86 +798,77 @@ fn same_words(
     }))
 }
 
-fn targets(place: &Place, items: &[String]) -> Result<Vec<(ItemRef, String)>, CliError> {
-    let mut targets: Vec<(ItemRef, String)> = Vec::new();
-    for given in items {
-        let item = ItemRef::parse(given, &place.here);
-        if targets.iter().any(|(held, _)| *held == item) {
-            continue;
-        }
-        let readable = place
-            .covered
-            .iter()
-            .any(|held| held.name == item.repository && held.readable);
-        let found = if readable {
-            target(place.db.conn(), &item)?
-        } else {
-            Target::None
-        };
-        match found {
-            Target::Item { title } => targets.push((item, title)),
-            Target::NotRead { reason } => {
-                return Err(refused(
-                    "ITEM_SOURCE_INVALID",
-                    format!("nobody can say whether `{given}` is there: {reason}"),
-                )
-                .field("/items"))
-            }
-            Target::None => {
-                return Err(
-                    refused("ITEM_NOT_FOUND", format!("there is no item `{given}`"))
-                        .field("/items")
-                        .hint(atip::Hint::text(
-                            "`canon items list` shows the items there are; a heading becomes one with `{#name}` at its end",
-                        )),
-                )
-            }
-        }
-    }
-    Ok(targets)
-}
-
 /// What of the call is the same in a repeat of it.
-fn asked_for(args: &WorkOpenArgs, list: &[WorkRow]) -> serde_json::Value {
+fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> serde_json::Value {
     serde_json::json!({
-        "call": "works open", "items": args.items, "kind": args.work_kind.map(|kind| WorkKind::from(kind).as_str()),
+        "call": if describes.is_some() { "works describe" } else { "works open" }, "id": describes, "items": args.items, "kind": args.work_kind.map(|kind| WorkKind::from(kind).as_str()),
         "title": args.title, "list": list, "deliver": args.deliver, "closest": args.closest, "looked": args.looked,
         "words": args.searched, "able": args.able, "tried": args.tried, "gave": args.gave, "answer": args.answer,
         "reason": args.reason, "because": args.because, "directive": args.directive, "branch": args.branch,
-        "private": args.private, "noClaim": args.no_claim, "work": args.work,
+        "private": args.private, "noClaim": args.no_claim, "work": args.work, "forRepository": args.for_repository,
     })
 }
 
-fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
+/// `came` and then `given`, each once.
+fn joined(came: Option<&[String]>, given: &[String]) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for one in came.into_iter().flatten().chain(given) {
+        if !all.contains(one) {
+            all.push(one.clone());
+        }
+    }
+    all
+}
+
+/// Opens a work or, when `describes` names one that was brought in, says of that one what an opening says.
+pub(crate) fn open(
+    args: &WorkOpenArgs,
+    describes: Option<&str>,
+) -> Result<(WorkOpenReport, bool), CliError> {
     let (caller, session) = writer(&args.author)?;
     let repo = resolve_repo_root(&args.repo);
     let list = match &args.rows {
         Some(file) => lines::rows(&repo, file)?,
         None => Vec::new(),
     };
-    let asked_for = asked_for(args, &list);
+    let asked_for = asked_for(args, describes, &list);
     let mut place = Place::enter(&repo, Some(&caller))?;
     let ids = Ids::of(&place, args.key.idempotency_key.as_deref(), &asked_for);
     let repeat = record::is_repeat(&place, &ids)?;
-    let id = match &args.work {
-        Some(id) => WorkId::parse(id)
+    let there = describes
+        .map(|given| found::here(&place, "/id", given))
+        .transpose()?;
+    let id = match (&there, &args.work) {
+        (Some(there), _) => WorkId::parse(&there.id)
+            .map_err(|error| crate::cli_error::failed("INTERNAL", error.to_string()))?,
+        (None, Some(id)) => WorkId::parse(id)
             .map_err(|error| refused("INPUT_INVALID", error.to_string()).field("/work"))?,
-        None => ids.work()?,
+        (None, None) => ids.work()?,
     };
     let first = ids.event(0)?;
+    if let (Some(there), false) = (&there, repeat) {
+        describe::require_describable(&place, there, &caller)?;
+    }
+    let import = there.as_ref().and_then(|there| there.work.import());
 
-    let targets = targets(&place, &args.items)?;
+    let came = import.map(|import| import.for_repositories.as_slice());
+    let whose = target::whose(&place, &args.for_repository, came)?;
+    let whose = whose.as_deref();
+    target::check_rows(&place, whose, &list)?;
+    let targets = target::targets(&place, whose, &args.items)?;
     let kind = args.work_kind.map_or(WorkKind::Fix, WorkKind::from);
     let deliverables = assignments(kind, &args.deliver, &caller.actor)?;
-    let search = searches(args, kind, &deliverables)?;
+    let search = if there.is_some() {
+        // the work is under way, so what there was before it is not asked
+        Vec::new()
+    } else {
+        searches(args, kind, &deliverables)?
+    };
     let trial = trials(args)?;
 
     let asked = Asked {
-        targets: targets.iter().map(|(item, _)| item.clone()).collect(),
-        list: list
-            .iter()
-            .map(|row| ItemRef::of_row(&row.id, &place.here))
-            .collect(),
+        targets: targets.iter().map(|named| named.item.clone()).collect(),
+        list: list.iter().map(target::rows(&place, whose)).collect(),
         deliverables: deliverables
             .iter()
             .filter(|held| held.performer.is_some())
@@ -892,7 +896,7 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
     };
     let comparison = compared(&place)?;
     if !repeat {
-        if find::here(&place, id.as_str())?.is_some() {
+        if there.is_none() && find::here(&place, id.as_str())?.is_some() {
             if let (None, Some(key)) = (&args.work, &args.key.idempotency_key) {
                 return Err(record::key_conflict(key));
             }
@@ -912,7 +916,7 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
     let named = because
         .as_ref()
         .and_then(|(_, _, work)| Some(work.as_ref()?.id.as_str()));
-    let (list, rows) = match rest_of(&place, &list, &earlier, named)? {
+    let (list, rows) = match rest_of(&place, &list, target::rows(&place, whose), &earlier, named)? {
         Some((left, rows)) => (left, Some(rows)),
         None => (list, None),
     };
@@ -944,9 +948,28 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
     let title = args
         .title
         .clone()
-        .or_else(|| targets.first().map(|(_, title)| title.clone()))
+        .or_else(|| Some(import?.title.clone()))
+        .or_else(|| {
+            let first = targets.first()?;
+            let title = first.title.clone();
+            Some(title.unwrap_or_else(|| view::item(&first.item, &place.here)))
+        })
         .unwrap_or_default();
-    let hold = (!args.no_claim).then_some(1);
+    let hold = match &there {
+        None => (!args.no_claim).then_some(1),
+        Some(there) => match there
+            .work
+            .events
+            .iter()
+            .find(|event| event.event_id == first)
+        {
+            Some(described) => described.hold,
+            None => hold::read(place.db.conn(), &place.here, &there.id)?
+                .filter(|held| held.is_of(&caller))
+                .map(|held| held.number),
+        },
+    };
+    let written = |named: &Named| view::item(&named.item, &place.here);
     let shown = comparison
         .overlaps
         .iter()
@@ -962,6 +985,11 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
         hold,
         this_folder_alone: hold.is_some() && !place.served,
         rows,
+        not_verified: targets
+            .iter()
+            .filter(|named| named.is_unverified)
+            .map(written)
+            .collect(),
         shown,
         same_words,
         not_compared: comparison.not_compared.clone(),
@@ -977,31 +1005,34 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
     record::require_writable(&place, id.as_str(), args.private)?;
 
     let recorder = Recorder::new(&repo, &caller, session);
-    let mut events = vec![recorder.event(
-        first,
-        id.clone(),
-        1,
-        hold,
-        WorkContent::Open(Box::new(WorkOpening {
-            work_kind: kind,
-            title,
-            targets: targets
-                .iter()
-                .map(|(item, _)| view::item(item, &place.here))
-                .collect(),
-            list,
-            deliverables,
-            search,
-            trial,
-            directives: args.directive.clone(),
-            branches: args.branch.clone(),
-            reopens: because.and_then(|(reason, _, work)| {
-                let result = WorkId::parse(&work?.id).ok()?;
-                Some(Reopening { result, reason })
-            }),
-            not_compared: comparison.not_compared.clone(),
-        })),
-    )];
+    let before = there.as_ref().map_or(0, |there| {
+        let numbers = there.work.events.iter().map(|event| event.seq);
+        numbers.max().unwrap_or(0)
+    });
+    let opening = Box::new(WorkOpening {
+        work_kind: kind,
+        title,
+        for_repositories: whose.map(<[String]>::to_vec),
+        targets: targets.iter().map(written).collect(),
+        list,
+        deliverables,
+        search,
+        trial,
+        directives: joined(import.map(|import| &*import.directives), &args.directive),
+        branches: joined(import.map(|import| &*import.branches), &args.branch),
+        reopens: because.and_then(|(reason, _, work)| {
+            let result = WorkId::parse(&work?.id).ok()?;
+            Some(Reopening { result, reason })
+        }),
+        not_compared: comparison.not_compared.clone(),
+    });
+    let content = if there.is_some() {
+        WorkContent::Describe(opening)
+    } else {
+        WorkContent::Open(opening)
+    };
+    let mut events =
+        vec![recorder.event(first, id.clone(), before.saturating_add(1), hold, content)];
     for (at, answer) in answers.iter().enumerate() {
         let Some(work) = &answer.work else { continue };
         let other = WorkId::parse(&work.id)
@@ -1010,7 +1041,7 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
             recorder.event(
                 ids.event(at + 1)?,
                 id.clone(),
-                u32::try_from(at + 2).unwrap_or(u32::MAX),
+                before.saturating_add(u32::try_from(at + 2).unwrap_or(u32::MAX)),
                 hold,
                 WorkContent::Answer(WorkAnswer {
                     other,
@@ -1067,10 +1098,10 @@ fn note(place: &mut Place, id: &str, asked: &Asked, before: &Comparison) -> Resu
     tx.commit().map_err(|error| db_error(&error.into()))
 }
 
-fn say(report: &WorkOpenReport) {
+pub(crate) fn say(report: &WorkOpenReport, done: &str) {
     crate::say!(
         false,
-        "opened {}  {} ({}){}",
+        "{done} {}  {} ({}){}",
         report.id,
         report.title,
         report.kind.as_str(),
@@ -1079,7 +1110,8 @@ fn say(report: &WorkOpenReport) {
                 ". You hold it (number {hold}); no server keeps it, so it is known in this folder alone"
             ),
             Some(hold) => format!(". You hold it (number {hold})"),
-            None => ". Nobody holds it".to_string(),
+            None if done == "opened" => ". Nobody holds it".to_string(),
+            None => ". You do not hold it".to_string(),
         }
     );
     if let Some(rows) = &report.rows {
@@ -1093,6 +1125,13 @@ fn say(report: &WorkOpenReport) {
                 0 => String::new(),
                 rows => format!("; {rows} finished ones have no version, so canon cannot tell whether they changed and left them out"),
             }
+        );
+    }
+    if !report.not_verified.is_empty() {
+        crate::say!(
+            false,
+            "nobody could look whether these are there, since this server does not have their repository: {}",
+            report.not_verified.join(", ")
         );
     }
     for held in &report.shown {
@@ -1154,7 +1193,7 @@ fn say(report: &WorkOpenReport) {
 }
 
 pub(crate) fn run(args: &WorkOpenArgs) -> u8 {
-    match open(args) {
+    match open(args, None) {
         Ok((report, new)) => {
             if !new {
                 crate::json_out::mark_unchanged();
@@ -1162,7 +1201,7 @@ pub(crate) fn run(args: &WorkOpenArgs) -> u8 {
             if args.json {
                 crate::json_out::data("works open", &report);
             } else {
-                say(&report);
+                say(&report, "opened");
             }
             0
         }
