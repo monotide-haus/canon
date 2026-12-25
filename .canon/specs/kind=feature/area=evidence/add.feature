@@ -1029,3 +1029,35 @@ Feature: evidence add
     When the file changes before canon stores it
     Then the store is refused and nothing is stored
     And an unchanged file is stored under that digest
+
+  # canon: {"schema":1,"at":"2026-12-25T07:44:41Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:evidence-attestation
+  @case:happy
+  @flow:canon-0-64-title-ids.F1
+  @evidence.add.144
+  Scenario: A test gives a record to every scenario id its title starts with
+    Given a report with a test whose title starts with three scenario ids, with a space and a comma between them
+    And a Cucumber scenario with a tag for each of two scenarios
+    When evidence is added with add-all
+    Then each of these scenarios has a record that binds the test
+    And a failure of a test counts against every scenario it names
+
+  # canon: {"schema":1,"at":"2026-12-25T07:44:43Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:evidence-attestation
+  @case:failure
+  @flow:canon-0-64-title-ids.F1
+  @evidence.add.145
+  Scenario: An id at the start of a title that is not indexed is named, and the others are recorded
+    Given a test whose title starts with two ids, and only the first one is indexed
+    When evidence is added with add-all
+    Then the first scenario has a record, and the second id is named as skipped with the test
+
+  # canon: {"schema":1,"at":"2026-12-25T07:44:45Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:evidence-attestation
+  @case:failure
+  @flow:canon-0-64-title-ids.F2
+  @evidence.add.146
+  Scenario: An id that a title mentions after other words gets no record
+    Given a test whose title starts with one id and mentions another one after other words
+    When evidence is added with add-all
+    Then only the scenario the title starts with has a record of that test
