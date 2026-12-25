@@ -2,7 +2,7 @@
 status: Accepted
 ---
 
-# Rust coding rules
+# Rust coding rules {#rust-rules}
 
 - **Inputs:** the same four external guides lute's note uses, analyzed
   2026-10-23: Microsoft *Pragmatic Rust Guidelines* (ids `M-*`), Google *Rust
@@ -35,7 +35,7 @@ status: Accepted
 
 See the summary decisions table in [0. Decisions](rust-coding-rules.gen.md#decision-lints) (`rust-coding-rules.json`).
 
-## 1. Lints
+## 1. Lints {#lints}
 
 ### Configuration
 
@@ -179,7 +179,7 @@ Total: 1,113 sites in `src` plus 96 in `tests`, plus the 14 production
 
 See the lints left off without an `allow` in [Not enabled, and why](rust-coding-rules.gen.md#not-enabled-indexing-slicing) (`rust-coding-rules.json`), and the lints allowed repo-wide in [`docs/rust-lint-decisions.md`](../rust-lint-decisions.md).
 
-## 2. Module files
+## 2. Module files {#module-files}
 
 - A module with submodules lives in `foo/mod.rs` (Ed Page P-MOD).
   `clippy::self_named_module_files` enforces it. Today: 10 `mod.rs`, 0
@@ -190,7 +190,7 @@ See the lints left off without an `allow` in [Not enabled, and why](rust-coding-
   rule.
 - No `#[path]` attribute except for `build.rs` output (Ed Page P-PATH-MOD).
 
-## 3. Visibility
+## 3. Visibility {#visibility}
 
 - An item is private, `pub(crate)` or `pub` (Ed Page P-VISIBILITY).
 - Today there are 20 `pub(super)` sites, all in `canon-cli`:
@@ -204,7 +204,7 @@ See the lints left off without an `allow` in [Not enabled, and why](rust-coding-
   it. `clippy::redundant_pub_crate` (nursery) contradicts the rule and stays
   off.
 
-## 4. Error types
+## 4. Error types {#error-types}
 
 The crates ship only inside the `canon` binary (npm launcher); semver rules
 for library errors (MS M-ERRORS-CANONICAL-STRUCTS) do not apply.
@@ -237,7 +237,7 @@ for library errors (MS M-ERRORS-CANONICAL-STRUCTS) do not apply.
 - **No `anyhow`.** It is declared in `[workspace.dependencies]` but no crate
   depends on it; 0.30 removes the declaration.
 
-## 5. Panics, `expect` and `unwrap`
+## 5. Panics, `expect` and `unwrap` {#panics}
 
 See the panic and error policy by situation in [Panics, expect and unwrap](rust-coding-rules.gen.md#panic-user-input-flags-canon-yaml-spec-files-briefs-po) (`rust-coding-rules.json`).
 
@@ -259,7 +259,7 @@ See the panic and error policy by situation in [Panics, expect and unwrap](rust-
   lute's `lute_cel`. No new use recovers from canon's own bug (MS
   M-PANIC-CONTINUATION).
 
-## 6. Newtypes
+## 6. Newtypes {#newtypes}
 
 Same rule as lute (Google "newtypes vs aliases", MS M-STRONG-TYPES):
 
@@ -274,7 +274,7 @@ and the ledger, conformance cases and `docs/cli/canon.cli.json` stay
 byte-identical. 0.30 does not introduce newtypes across the codebase; the
 rule binds new code and code being changed.
 
-## 7. Shared derived data
+## 7. Shared derived data {#derived-data}
 
 canon's analogue of lute #173. `GateContext::load` reads each record kind
 once per command, which is right; the cost is in what callers derive from it
@@ -347,6 +347,6 @@ Done means the `clippy` job, including the production `unwrap_used` command,
 passes with the configuration above, and the counts in §1, §3, §4 and §5 are
 zero.
 
-## 10. One git path (0.39)
+## 10. One git path (0.39) {#git-path}
 
 - **Every git call goes through `canon_store::git::GitCall`:** it removes every `GIT_*` variable that is not on its allow list (`ALLOWED_ENV`: the three that choose the host's gitconfig files, the eighteen a partial clone's fetch uses, and `GIT_ALTERNATE_OBJECT_DIRECTORIES`, the object directories a CI runner lends, which only add places to read from; a diff whose text is hashed asks for `--full-index`, so no store changes its bytes), pins the configuration and the shape of the diff and status that canon reads (`DIFF_SHAPE`, `STATUS_SHAPE`, `NAMES_SHAPE`), reads names NUL-terminated by the caller's `-z`, and ends within a deadline and an output limit; a `Command::new("git")` in `crates/*/src` anywhere else, `#[cfg(test)]` modules included, is rejected by `scripts/check_git_boundary.py` (`just lint`, the CI `clippy` job); `crates/*/tests` are not scanned.

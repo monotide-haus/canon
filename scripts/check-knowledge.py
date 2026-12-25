@@ -24,6 +24,7 @@ DEFAULT_INDEX = Path("canon/knowledge-index.json")
 DEFAULT_MAX_AGE_DAYS = 180
 KINDS = {"source", "projection", "empirical-memory"}
 ACTIVE_STATUSES = {"active"}
+CODE_SPAN = re.compile(r"(`+).*?(?<!`)\1(?!`)")
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^\s>]+)>?(?:\s+['\"][^'\"]*['\"])?\s*\)")
 
 
@@ -79,7 +80,7 @@ def _markdown_link_errors(root: Path, entry: dict[str, Any], relative: Path) -> 
             continue
         if in_fence:
             continue
-        for target in MARKDOWN_LINK.findall(line):
+        for target in MARKDOWN_LINK.findall(CODE_SPAN.sub("", line)):
             target = target.strip()
             if not target or target.startswith(("#", "/", "http://", "https://", "mailto:", "tel:")):
                 continue

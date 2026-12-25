@@ -59,7 +59,7 @@ A change may belong to several subjects: its `Change.subject_ids` lists
 each one, every subject's `change_ids` lists it, and an open blocker on
 it gates every subject it belongs to. `canon query --kind subject`
 and `canon report`'s Subjects panel give the per-domain management view;
-the [CLI reference](/cli/#subjects) lists the authoring commands.
+the [CLI reference](/cli/#canon-subjects) lists the authoring commands.
 
 ## The problem: four disconnected islands
 
@@ -110,6 +110,7 @@ canon's core design decisions:
 
 ## Next
 
+- [Works](/concepts/works/) — who does what, and what came of it
 - [Trust spine](/concepts/trust-spine/) — evidence-or-nothing completion
 - [Tiered storage](/concepts/tiered-storage/) — where each record lives
 - [Strategy memory](/concepts/strategy-memory/) — the distillation flywheel

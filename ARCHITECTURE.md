@@ -13,7 +13,7 @@ This is the current-contract map for Canon. It is intentionally separate from
 change plans: canon's own changes and briefs live in `.canon/changes/` (the
 pre-0.30 plans under `docs/superpowers/` and the old change tree are in git history). The
 machine-readable companion is [`canon/knowledge-index.json`](canon/knowledge-index.json);
-run `python3 scripts/check-knowledge.py --as-of 2026-10-01` to check its paths,
+run `python3 scripts/check-knowledge.py --as-of 2026-12-25` to check its paths,
 primary Markdown links, projection ownership, and review dates.
 
 Canon is a **vendor-neutral AI-native SDLC control plane**, not a general agent

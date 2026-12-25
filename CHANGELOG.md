@@ -4,26 +4,31 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.64.0 (unreleased)
 
+canon knows who does what: `canon works` opens a work on a part of your design, says who holds it, and keeps what came of it, so two agents do not do the same thing unasked (`canon-0-64-works`). Nothing you use today needs it.
+
 ### Before you upgrade
 
-- **A `canon.yaml` with `handoff_templates` is refused** with `CONFIG_INVALID` until the key is gone. `canon migrate` removes it, with the comment lines right above it. For a repository on a server, whoever runs the server runs `canon-server migrate --repository <owner/name>`; or save the file without the key, with `canon texts get canon.yaml` and `canon texts put canon.yaml`, which work whatever is wrong in it.
+- **Run `canon migrate` once**, then `canon migrate --commit --plan-digest <digest>`. It adds `.canon/works.db*` to `.gitignore` and takes `handoff_templates` out of `canon.yaml`. A `canon.yaml` that still has that key is refused with `CONFIG_INVALID`.
+- **On a server** whoever runs it runs `canon-server migrate --repository <owner/name>`; or take the key out yourself with `canon texts get canon.yaml` and `canon texts put canon.yaml`.
+- **Upgrade every checkout and CI before you add `items:` or `works:` to `canon.yaml`.** An older canon refuses a file with these keys.
+- **Run `canon skills-install`**, so that agents get the guide of this version.
 
-### Changed
-
-- **The record kind `handoff` is gone and `work_event` is in its place** (`canon-0-64-works`): one event of a work, such as its opening or its closing, in `kind=work_event/work=<work>/` of the ledger. `--kind handoff` is refused as an unknown kind. No command of canon 0.63 writes a `handoff` record. Rows of that kind in `.canon/progress.db` stay in the file and nothing reads them; `canon migrate` says how many there are.
-- `canon init` and `canon migrate` add `.canon/works.db*` to `.gitignore`.
+To use works, name the files of your design under `items.sources` in `canon.yaml` and give their headings ids (`## Login {#login}`). `canon skills get canon-works` has the steps.
 
 ### Added
 
-- `canon items list` shows what a work can be about, with what lies above each item (`canon-0-64-works`). Items are the `#` headings that end in one id (`## Login {#login}`) and the entries of JSON lists, from the files `items.sources` in `canon.yaml` names, and without being named the scenarios and ten standing subjects of the repository, such as `standing#tests`. A scenario lies below the design sections that the brief of its flow step links. `--below <source>#<item>` and `--source` narrow the list. Each item has a state the works say: `in_work`, `built`, or `open` for all others, also for what was built before canon knew works; `--item-state` keeps one of them. Headings without an id are counted and never changed. A source that cannot be read, a file outside the repository or behind a symbolic link, a heading with two ids, and one id on two items are refused with `ITEM_SOURCE_INVALID`, which names the file and the place.
-- `canon works` opens, finds, holds, hands over and closes work, so that two agents do not do the same thing unasked (`canon-0-64-works`). `works open <item>` compares the new work with those there are on the same items. It is refused with `WORK_ANSWER_REQUIRED` until `--answer` says how it stands to each open or withdrawn one, and with `WORK_REOPEN_REASON_REQUIRED` until `--because` says why a finished result is opened again. `works search` looks for what exists, `works claim`, `save`, `hand`, `take-over` and `release` say who goes on with it, `works ask`, `wait`, `block` and `settle` what it waits for, and `works close` records the result of each deliverable. Who holds a work, and its draft, stay in `.canon/works.db`; everything else is a `work_event` record. A hold is free for others after `works.silent_after_hours` in `canon.yaml` (default 24) without a call of its session.
-- `canon status` and `canon search` do not open the records of works, so their cost does not grow with them. `canon works search` finds works, and `canon gate check` names a damaged record of one.
+- `canon works search`, `open` and `close`: find what exists, say what you do, record the result. A small fix is one line to open and one to close. `open` is refused with `WORK_ANSWER_REQUIRED` until you say how your work stands to an open or withdrawn one on the same item, and with `WORK_REOPEN_REASON_REQUIRED` until you say why a finished result is opened again.
+- `canon works claim`, `save`, `hand`, `take-over` and `release` pass a work from one agent to the next, with a brief. `ask`, `wait`, `block` and `settle` record what it waits for. A hold is free for others after 24 hours without a call of its session (`works.silent_after_hours`). Without a server it is known in one folder.
+- `canon items list` shows what a work can be about and whether it is `open`, `in_work` or `built`: headings with an id, entries of JSON lists, scenarios, and ten standing subjects such as `standing#tests`. What was built before this version reads as `open`.
+
+### Changed
+
+- The record kind `work_event` takes the place of `handoff`, and `--kind handoff` is refused. canon 0.63 wrote no `handoff` record. Older rows of that kind stay in `.canon/progress.db`, where nothing reads them; `canon migrate` counts them.
 
 ### Removed
 
-- The `handoff` adapter of `canon ingest-records`. It read the `handoff` records in `.canon/progress.db` and made events of them, and no event ever led to a verdict: verdicts, trajectories and strategies stay as they were. The answer has no `handoff` entry in `adapters` and no `progressStore` any more (its schema version is 3.1), and the text output has no `progress store:` line. No record is changed or deleted.
-- The setting `handoff_templates` in `canon.yaml`. It listed the body templates that a repository allowed for `handoff` records. Nothing replaces it; `canon migrate` takes it out.
-- The body templates in canon's own vocabulary: the directives `handoff-dev`, `handoff-design`, `handoff-content` and `handoff-test`, and the enum `handoff-domain`. No command used them, so no check is lost. A vocabulary of your own is not affected.
+- `handoff_templates` in `canon.yaml`, and in canon's own vocabulary the directives `handoff-dev`, `handoff-design`, `handoff-content` and `handoff-test` and the enum `handoff-domain`. No command used them.
+- The `handoff` adapter of `canon ingest-records`, which never led to a verdict. The answer (schema version 3.1) has no `handoff` in `adapters` and no `progressStore`, and the text has no `progress store:` line.
 
 ## 0.63.1 (2026-12-25)
 

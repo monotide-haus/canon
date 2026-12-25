@@ -12,6 +12,8 @@ you in the conversation, with `--relayed-via <tool>` (step 4). Without a human's
 explicit answer you never run them, and you never remove or unset your role
 (`env -u CANON_ROLE`, dropping `--as`) to get past the refusal.
 
+Before you start something, look whether it exists or somebody has it (`canon works search <word>`), then open it (`canon works open <item>`): `canon skills get canon-works`.
+
 ## Commands
 
 Every operation of this role is below with its full syntax line (every argument the

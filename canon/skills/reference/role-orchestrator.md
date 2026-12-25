@@ -10,6 +10,8 @@ human gave you in the conversation with `--relayed-via <tool>` (below). You neve
 run them without that answer, and never remove or unset your role (`env -u CANON_ROLE`,
 dropping `--as`) to get past the refusal.
 
+Before you start something, look whether it exists or somebody has it (`canon works search <word>`), then open it (`canon works open <item>`): `canon skills get canon-works`.
+
 ## Commands
 
 Every operation of this role is below with its full syntax line (every argument the

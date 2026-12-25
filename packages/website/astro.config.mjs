@@ -79,6 +79,7 @@ export default defineConfig({
           translations: { ko: "개념" },
           items: [
             { slug: "concepts/canon" },
+            { slug: "concepts/works" },
             { slug: "concepts/trust-spine" },
             { slug: "concepts/tiered-storage" },
             { slug: "concepts/strategy-memory" },
