@@ -43,7 +43,7 @@ Source: 저장소 소유자의 결정(2026-12-25, 설계를 이대로 짓는다)
 
 ## Step detail
 
-User names: `canon-server import-works`, `works describe`, `works open`, `works list`, `works get`, `works release`, `works wait`, `works hand`, `works close`, `canon-server create`, `acme/work`
+User names: `canon-server import-works`, `works describe`, `works open`, `works list`, `works get`, `works release`, `works wait`, `works hand`, `works close`, `canon-server create`, `canon-server open`, `acme/work`
 
 ### F1 코드 없는 저장소
 
@@ -86,6 +86,8 @@ User names: `canon-server import-works`, `works describe`, `works open`, `works 
 - 대상이 없는 일은 `works list`와 `works get`이 그렇다고 알린다. 쥐기와 저장은 된다.
 - ==**건네기와 끝내기는 대상, 종류, 낼 것을 적어야 되고, 그때 다른 일과 맞댄다.**== 그 뒤로는 새로 연 일과 똑같이 낼 것마다 결과를 받는다. 셋은 `works describe`로 먼저 적어도 된다.
 - 사람의 말만 따로 담은 칸은 파일에 있으면 거절한다. 지시의 번호만 받는다. 초안과 브리프의 글은 한 글자도 고치지 않는다.
+- 옮겨 올 저장소는 닫힌 채로 만든다(`canon-server create --closed`). 닫힌 동안 그 저장소의 모든 명령은 옮기는 중이라고 답하고, F3의 명령은 기다렸다 다시 한다. 아직 들어오지 않은 일을 없다고 답하거나, 그것과 맞대지 않고 새 일을 여는 때가 없다.
+- 다 넣고 수를 맞댄 뒤 `canon-server open`으로 연다. 여는 것은 한 번이고, 그 전에는 되돌려도 잃는 것이 없다.
 - 무엇을 보고 멈추거나 되돌리는지는 옮기기 전에 정해 둔다.
 
   | 때 | 보는 것 | 멈추거나 되돌리는 선 |
@@ -101,7 +103,7 @@ User names: `canon-server import-works`, `works describe`, `works open`, `works 
 
 - 쥐기, 건네기, 이어받기, 묻기, 끝내기는 다음 네 경우에 5분까지 기다리며 다시 한다.
   - 서버에 닿지 않는다.
-  - 서버가 준비 중이라고 답한다.
+  - 서버가 준비 중이거나 저장소를 옮기는 중이라고 답한다.
   - 서버는 답하지만 기록을 둔 git 호스트가 멈춰 적지 못했다.
   - 서버의 기록이 아직 새 판으로 옮겨지는 중이다. 내 폴더의 기록을 옮겨야 하는 때와는 가려서, 그때는 기다리지 않는다.
 - 기다리는 까닭과 남은 시간을 한 번 알린다. 같은 열쇠로 다시 하므로 한 번만 적힌다.
@@ -118,6 +120,7 @@ User names: `canon-server import-works`, `works describe`, `works open`, `works 
 - F1: 짓기만 하는 세션이 `works list --mine`만 부르면 그 일은 소식이 끊긴 것으로 나오지 않는다.
 - F1: 받는 이로 고른 목록이 옛 도구에서 그 담당 앞에 있던 일과 같다.
 - F2: 넣은 뒤 쥐고 있던 이의 저장은 받고, 앞 번호의 저장은 거절한다. 옛 번호로 찾으면 그 일이 나온다.
+- F2: 닫힌 저장소에서 읽기, 쥐기, 열기는 모두 옮기는 중이라고 답하고 아무것도 적지 않는다. 연 뒤에는 기다리던 쥐기가 한 번만 적힌다.
 - F2: 줄 하나가 잘못된 파일은 하나도 넣지 않는다. 넣는 중에 서버를 끄면 다시 켠 뒤에 전부 있거나 하나도 없다.
 - F2: 사람의 말만 따로 담은 칸이 있는 줄은 거절된다.
 - F2: 대상이 없는 일은 쥐고 저장할 수 있다. 대상, 종류, 낼 것 없이 건네거나 끝내면 거절된다. 셋을 적은 뒤 결과 없이 끝내면 거절된다.
