@@ -1,6 +1,7 @@
 //! What a canon server tells the `canon` it runs about the works: where their database is and which repositories it covers.
 //! One definition for both sides. Without it canon uses the database of the repository it runs in.
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable that holds a [`WorksPlace`] as JSON.
@@ -20,6 +21,22 @@ pub struct WorksPlace {
     pub private: Option<String>,
     /// Every repository of the server, those the caller may not read included.
     pub repositories: Vec<CoveredRepository>,
+    /// Whether the records hold what an earlier call with the same key wrote. The run then records nothing and gives that answer
+    /// again. When it is false the server kept nothing of an earlier call, whatever the database says of the key.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repeat: bool,
+    /// The sessions that called the server since it last handed them on, for the run to note.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<SeenSession>,
+}
+
+/// When a session last called the server, whatever it asked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SeenSession {
+    pub actor: String,
+    pub session: String,
+    pub at: DateTime<Utc>,
 }
 
 /// One repository of the server, as the caller may use it.
@@ -50,6 +67,7 @@ mod tests {
             place.repositories[1].not_ready.as_deref(),
             Some("it took too long")
         );
+        assert!(!place.repeat && place.seen.is_empty());
         assert_eq!(serde_json::to_string(&place).unwrap(), text);
     }
 }
