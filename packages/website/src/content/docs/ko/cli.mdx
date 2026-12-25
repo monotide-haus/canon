@@ -526,7 +526,7 @@ canon scenarios create --input '[{"id":"auth.login.02","title":"Sign out"},{"id"
 **검색과 추적.** `canon search "<텍스트>"`는 레코드, brief 섹션과 flow 단계, 시나리오
 본문에서 텍스트를 찾고 걸린 노드마다 레코드 그래프의 이웃을 함께 냅니다
 (`data.hits[]`, `data.neighbors[]`, `data.edges[]`, `data.counts`, `data.index`).
-`--node-kind`를 반복해 원하는 종류의 hit만 남길 수 있습니다. `--expand <N>`은 홉 수(기본 1),
+`--node-kind`를 반복해 원하는 종류의 hit만 남길 수 있습니다. 작업(work)은 여기서 찾지 않으며 `canon works search`로 찾습니다. `--expand <N>`은 홉 수(기본 1),
 `--top <N>`은 hit 수의 상한(기본 20, 다음 페이지 없음)입니다. 한국어는 세 글자부터 찾고, 그보다 짧은 질의는
 노드 본문의 부분 문자열로 id순으로 찾습니다. 질의는 쓴 그대로 읽습니다. 빈 질의는
 종료 코드 2(`/text`의 `INPUT_INVALID`), 일치가 없으면 종료 코드 0과 빈 `hits`를 반환합니다. 원본이 없는 참조는

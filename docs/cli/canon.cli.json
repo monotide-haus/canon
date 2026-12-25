@@ -40545,7 +40545,7 @@
             "domain": {
               "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
             },
-            "help": "The text to find in records, brief sections and scenario text: read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order",
+            "help": "The text to find in records, brief sections and scenario text (works are found by `canon works search`): read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order",
             "name": "text",
             "required": true
           },
@@ -40560,7 +40560,6 @@
               "task",
               "scenario",
               "run",
-              "work_event",
               "review",
               "divergence",
               "trajectory",
@@ -40747,7 +40746,6 @@
                     "task",
                     "scenario",
                     "run",
-                    "work_event",
                     "review",
                     "divergence",
                     "trajectory",
@@ -40771,7 +40769,7 @@
                 "type": "string"
               },
               "text": {
-                "description": "The text to find in records, brief sections and scenario text: read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order",
+                "description": "The text to find in records, brief sections and scenario text (works are found by `canon works search`): read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order",
                 "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
                 "type": "string"
               },

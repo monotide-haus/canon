@@ -2,7 +2,7 @@
 //!
 //! Four inputs, read fresh on every run, in the order the index is judged stale by:
 //!
-//! - the promoted, current versions of the ledger records of every kind `canon query` reads, and this
+//! - the promoted, current versions of the ledger records of every kind but `work_event`, and this
 //!   worktree's sqlite progress db (`.canon/progress.db`);
 //! - the superseded versions of finding, review and evidence records in the ledger's archive, which only
 //!   `canon trace` uses;
@@ -38,6 +38,13 @@ const TRACED_KINDS: [RecordKind; 3] = [
     RecordKind::Review,
     RecordKind::Evidence,
 ];
+
+/// The record kinds in the index: all but the events of works, which `canon works search` finds in a database of their own.
+pub(super) fn indexed_kinds() -> impl Iterator<Item = RecordKind> {
+    RecordKind::ALL
+        .into_iter()
+        .filter(|kind| *kind != RecordKind::WorkEvent)
+}
 
 /// The repo-relative path and content hash of each file read.
 type Hashed = Vec<(String, String)>;
@@ -267,13 +274,13 @@ fn archived_version(kind: RecordKind, raw: &RawRecord) -> Option<Version> {
     })
 }
 
-/// The ledger and progress-db records of every kind, and the archive's old versions of the traced kinds.
+/// The ledger and progress-db records of every indexed kind, and the archive's old versions of the traced kinds.
 fn read_records(repo: &Path) -> Result<Vec<Version>, InputError> {
     let ledger = GitTier::new(repo.join(LEDGER_ROOT));
     let progress_path = repo.join(PROGRESS_DB);
     let mut progress: Option<SqliteTier> = None;
     let mut out = Vec::new();
-    for kind in RecordKind::ALL {
+    for kind in indexed_kinds() {
         let query = TierQuery::kind(kind);
         let mut rows: Vec<Arc<RawRecord>> = Vec::new();
         let mut archived: Vec<Version> = Vec::new();
