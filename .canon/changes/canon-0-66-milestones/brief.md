@@ -172,3 +172,5 @@ items:
 - 어느 마일스톤이 어느 항목을 부를지 정하는 일. 저장소의 담당이 적는다. canon은 비슷한 이름으로 잇지 않는다
 - 표와 코드에서 항목을 읽는 일. 제목과 JSON 목록만 읽는다
 - 변경 하나만 읽어 빨리 답하는 일. 따로 짓는다
+
+Approved: journey 2026-12-25T22:23:20Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAQJ54KKKMEDY1K3BS02JEB7)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAQJ54KKKMEDY1K3BS02JEB7) (code tree 8dcd1848a77dca1293bd3d66fb7366cac99027b2) (brief sha256:9a8d5b05fa0692160a7779ef55f27f55b57f0e15a4e92c206530dccfe807ab1f)
