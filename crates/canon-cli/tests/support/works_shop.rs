@@ -1,5 +1,5 @@
 //! A repository with a design and the agents that work in it, and a server of several: what the tests of `canon works` share.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test that takes this file uses a part of it")]
 
 use std::path::Path;
 use std::process::{Command, Output, Stdio};

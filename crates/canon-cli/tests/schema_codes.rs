@@ -311,6 +311,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/arguments.rs", &["works open", "works describe"]),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
+    ("works/describe.rs", &["works describe"]),
     ("works/described.rs", &["works hand", "works close"]),
     ("works/hand.rs", &["works hand"]),
     ("works/look.rs", &["works look"]),
@@ -765,8 +766,14 @@ const TEMPLATED: &[(&str, &[&str])] =
 /// `emit` to name its command (or a helper whose caller emits it for one
 /// command only): the command that prints it.
 const SPLICED: &[(&str, &str)] = &[
-    // `remote/away.rs` reads it in the answer to an opening
+    // `remote/away.rs` reads it in the answer to an opening. `works describe` answers it too and lists it, which one row cannot say
     ("WORK_OPEN_CONFLICT", "works open"),
+    // `works describe` runs through the handler of `works open` and has not the arguments these are about; a work that was brought in
+    // says itself which repositories it is for.
+    ("WORK_PRIVATE_DENIED", "works open"),
+    ("WORK_REPOSITORY_REQUIRED", "works open"),
+    ("WORK_SEARCH_REQUIRED", "works open"),
+    ("WORK_TRIAL_REQUIRED", "works open"),
     ("INGEST_SOURCE_INVALID", "ingest-plans"),
     ("SCENARIO_NOT_FOUND", "findings create"),
     ("SCENARIO_INDEX_REQUIRED", "evidence approval-payload"),

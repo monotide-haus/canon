@@ -241,7 +241,7 @@ fn read(value: &Value, is: Is, path: &str, wrong: &mut Wrong) -> Value {
         (Is::Date, _) => "it is no RFC 3339 time and no date",
         (Is::Number, _) => "it is no whole number from 0",
         (Is::End, _) => "it is neither `closed` nor `withdrawn`",
-        (Is::Words, _) | (Is::Many(_), _) => "it is no list",
+        (Is::Words | Is::Many(_), _) => "it is no list",
         (Is::One(_), _) => "it is no object",
     };
     wrong.push((path.to_string(), expected.to_string()));
