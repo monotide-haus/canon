@@ -311,6 +311,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/arguments.rs", &["works open", "works describe"]),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
+    ("works/describe.rs", &["works describe"]),
     ("works/described.rs", &["works hand", "works close"]),
     ("works/hand.rs", &["works hand"]),
     ("works/look.rs", &["works look"]),

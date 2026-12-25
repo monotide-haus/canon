@@ -6,6 +6,7 @@ pub(crate) mod claim;
 pub(crate) mod close;
 pub mod compare;
 pub mod db;
+pub(crate) mod describe;
 mod described;
 pub mod event;
 mod find;
