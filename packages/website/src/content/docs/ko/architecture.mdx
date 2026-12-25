@@ -33,16 +33,14 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   envelope, 열두 개 레코드 종류, 아홉 개 조인 스파인 키 newtype, 그리고
   생성된 JSON 스키마 + 조인 스파인 문서 출력을 담당합니다. 실행 계보도
   함께 담습니다: `Run.parent_run_id`는 서브에이전트 run을 부모 run에
-  연결하고, `Handoff.from_role`/`to_role`은 핸드오프의 양쪽 끝에 역할
-  타입을 부여합니다. `Task.depends_on`은 플랜 코퍼스에서 추출한
+  연결합니다. `Task.depends_on`은 플랜 코퍼스에서 추출한
   **선언된** 플랜 의도입니다 — canon은 이 의존성을 기록할 뿐,
   스케줄링하거나 실행하지 않습니다. dispatch는 불변 content-addressed
-  ContextPack 계보도 기록합니다. 자세한 내용은 [`context-pack`](/ko/cli/#setup)을
+  ContextPack 계보도 기록합니다. 자세한 내용은 [`context-pack`](/ko/cli/#canon-context-packs)을
   참고하세요.
 - **canon-store** — 레코드 종류마다 git으로 추적되는 ledger 또는 sqlite 진행 상태
   데이터베이스로 보내는 `Store` 하나입니다.
-- **canon-ingest** — 아티팩트 증거(ledger, divergences,
-  handoffs)와 플랜 dialect를 canon-model 레코드로 정규화하는 어댑터
+- **canon-ingest** — 아티팩트 증거(ledger, divergences)와 플랜 dialect를 canon-model 레코드로 정규화하는 어댑터
   레지스트리입니다.
 - **canon-gate** — 트러스트 스파인입니다: covered/green 증거 게이팅,
   `FAILURE_CLASSES`, 트러스트 래더, 정책 해석, 서명된 effect-aware
@@ -52,7 +50,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   검증합니다.
 - **canon-vocab** — 타입이 있는 저작 어휘입니다. `plugin.yaml`/directives/
   enums 매니페스트, capability-snapshot 해석, canon-model에 대한 타입
-  task-atom / handoff-body 컴파일을 담당합니다.
+  task-atom 컴파일을 담당합니다.
 - **canon-plugin** — ledger-overlay 플러그인 매니페스트 표면입니다.
   `plugin.yaml` 스키마/로더, capability-snapshot 해석, overlay 구조 형태
   검사기를 담당합니다 — canon-model의 고정된 레코드 종류 집합을 넓히지
@@ -61,7 +59,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   절대 수동 편집하지 않는 markdown 상태 리포트와, 대시보드가 읽는
   `--snapshot` Parquet export를 담당합니다. 리포트에는 9개 mart가
   포함되고 대시보드는 의도적으로 6개 패널만 렌더링합니다.
-  [CLI surface](/ko/cli/#surface)를 참고하세요.
+  [CLI surface](/ko/cli/#명령-레퍼런스)를 참고하세요.
 - **canon-cli** — 위 모든 것이 연결되는 단일 엔트리포인트 바이너리입니다.
   CLI는 ATIP 2.0 CLI L2를 선언합니다. `canon schema --json`으로 컬렉션, operation,
   공유 인자를 조회할 수 있습니다. operation ID 뒤에 `--schemas`를 붙이면 JSON Schema를
@@ -80,8 +78,8 @@ canon-store는 모든 레코드 종류를 작업 트리의 디스크에 있는 �
 ┌──────────────────────┬──────────────────────────┬──────────────────────────┐
 │ ledger (Git)         │ progress database (SQLite)    │ attachments              │
 ├──────────────────────┼──────────────────────────┼──────────────────────────┤
-│ authored specs       │ task / handoff /         │ evidence bytes           │
-│ promoted strategies  │ run                      │ (.canon/artifacts/       │
+│ authored specs       │ task / run               │ evidence bytes           │
+│ promoted strategies  │                          │ (.canon/artifacts/       │
 │ evidence ledger      │ (.canon/progress.db,          │ sha256/, Git or Git LFS) │
 │ (Hive, append-only)  │ gitignored)              │                          │
 └──────────────────────┴──────────────────────────┴──────────────────────────┘
@@ -97,12 +95,12 @@ append-only Hive 파티션 JSON으로 일반 PR diff에서 리뷰할 수 있습�
 
 Retention은 `canon purge`가 맡으며, allowlist된 운영 레코드만 제거합니다.
 Git history는 이 lifecycle의 대상이 아닙니다.
-[CLI 레퍼런스](/ko/cli/#surface)를 참고하세요.
+[CLI 레퍼런스](/ko/cli/#명령-레퍼런스)를 참고하세요.
 
 ## 플라이휠
 
 ```
-team runs agents → ingest (plans, reviews, handoffs, CI/PR)
+team runs agents → ingest (plans, reviews, divergences)
                  → trajectories + verdicts (per role)
                  → distill (성공 → quarantine 전략, review-finding → guardrail)
                  → occurrence/paired-CRN 자격

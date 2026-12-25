@@ -26,6 +26,7 @@ use canon_store::sqlite_tier::{SqliteTier, TakeError};
 use canon_store::storage::{
     progress_db_state, ProgressDbRefusal, ProgressDbState, LEGACY_PROGRESS_DB, PROGRESS_DB,
 };
+use canon_store::tier::UNREAD_KIND;
 use serde::{Deserialize, Serialize};
 
 use crate::cli_error::CliError;
@@ -122,11 +123,11 @@ pub fn plan(repo: &Path) -> Result<Step, CliError> {
     let rows = SqliteTier::connect_read_only(&legacy)
         .and_then(|tier| tier.all_rows())
         .map_err(|e| corrupt(e.to_string()))?;
-    let count = |kind: RecordKind| rows.iter().filter(|row| row.kind == kind.as_str()).count();
+    let count = |kind: &str| rows.iter().filter(|row| row.kind == kind).count();
     let moving = Counts {
-        task: count(RecordKind::Task),
-        handoff: count(RecordKind::Handoff),
-        run: count(RecordKind::Run),
+        task: count(RecordKind::Task.as_str()),
+        handoff: count(UNREAD_KIND),
+        run: count(RecordKind::Run.as_str()),
     };
     Ok(Step {
         moving: Some(moving),

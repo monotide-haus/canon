@@ -17,13 +17,13 @@
 //!   [`canon_ingest::artifact_registry::resolve_and_parse`]'s existing
 //!   config-driven scan path, unchanged, is the ONLY thing this module
 //!   calls for them.
-//! - **`Records`-source adapters** (today, only `handoff`) cannot be
+//! - **`Records`-source adapters** (`review`/`divergence-native`) cannot be
 //!   driven by that config-driven scan at all — `resolve_and_parse`
 //!   returns [`canon_ingest::artifact_registry::ArtifactDispatchOutcome::UnsupportedSource`]
 //!   for them, by design (the P1 silent-drop `ReviewS4Full` fixed).
 //!   THIS driver is what `artifact_registry`'s own doc comment names as
-//!   the missing piece: it reads canon's own `Handoff`/`Review`/
-//!   `Divergence` records straight off `canon-store`'s `Store` (opened
+//!   the missing piece: it reads canon's own `Review`/`Divergence`
+//!   records straight off `canon-store`'s `Store` (opened
 //!   ONCE, up front, by [`crate::stores::open_store_for_read`]; a store
 //!   opens only for a kind this pass reads) through
 //!   [`canon_store::store::Store::query`], the same read path `canon query`
@@ -67,8 +67,7 @@
 //! `regime_key`'s `<hash>` component is
 //! [`canon_ingest::digest::content_digest`] of the source event's
 //! own [`event_identity`] (`scenario:<id>@<project_id>` /
-//! `scenario:<id>@-` when the event names no project /
-//! `handoff:<id>` / `task:<id>`) — the same digest primitive plan cursor
+//! `scenario:<id>@-` when the event names no project) — the same digest primitive plan cursor
 //! file names use (not a new hashing scheme) to give related events sharing one
 //! identity (e.g. an open review finding and its later remediation on
 //! ONE project's scenario) the identical `regime_key`, folding them
@@ -231,7 +230,7 @@
 //! A `Records`-source adapter's read genuinely CAN fail — no live
 //! `tiers.pg` DSN (s29 design D6: the printed reason now names the
 //! configured `dsn_env`/`bucket_env`, never a bare guess), `canon.yaml`
-//! missing/unreadable, or `handoff`/`review`/`divergence-native`
+//! missing/unreadable, or `review`/`divergence-native`
 //! simply unrouted — that adapter alone degrades to zero events
 //! (reported, never silent, see above) while every `Path`-source
 //! adapter and the persistence step still run normally. A genuinely
@@ -254,8 +253,7 @@
 //! read canon's OWN `Review`/`Divergence` tiers (never a raw
 //! ledger/divergence-manifest artifact) into verdicts — tagged
 //! [`canon_ingest::artifact_registry::ArtifactAdapterEntry::native_verdict`]
-//! `true` (`handoff` stays `false`: `Records`-kind but not a native
-//! verdict source). They are driven ONLY when
+//! `true`. They are driven ONLY when
 //! `ArtifactSourceConfig::native_records` is `true` — [`run`] validates
 //! ([`validate_artifact_source_config`]) that this switch is
 //! XOR-exclusive with `ledger_root`/`divergences_root`
@@ -265,7 +263,7 @@
 //! silently double-counting the same evidence). A `native_verdict:
 //! true` entry with the switch off reports `status: "disabled"`
 //! (never `"unavailable"`, reserved for a genuine read failure) and is
-//! skipped entirely — `handoff` is UNAFFECTED and always runs. Their
+//! skipped entirely. Their
 //! events carry `detail["native_kind"]` (`"review"` |
 //! `"divergence"`, plus `"status"` for the latter) instead of a
 //! `derive_verdict`-mapped [`canon_ingest::ArtifactEventKind`] (always
@@ -356,7 +354,6 @@ use canon_model::evidence::RawRecord;
 use canon_model::files::canon_yaml::ArtifactSourceConfig;
 use canon_model::ids::{ProjectId, RegimeKey, RunId};
 use canon_model::records::{DivergenceStatus, RunStatus};
-use canon_store::fold_latest_by_key;
 use canon_store::store::Store;
 use canon_store::tier::TierQuery;
 use chrono::{DateTime, Utc};
@@ -627,14 +624,11 @@ pub struct ArtifactIngestOutcome {
     /// S7 webhook receiver's no-rollback timer to resolve it. Counted,
     /// never an error.
     pub trajectories_left_pending: usize,
-    /// Where the progress records go (0.30): the progress store's location; absent on a `--dry-run` or with no progress store.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub progress_store: Option<String>,
 }
 
 impl Report for ArtifactIngestOutcome {
-    /// 2.0 (0.51): the store member is `progressStore`.
-    const SCHEMA_VERSION: &'static str = "2.0";
+    /// 3.0 (0.64): no `progressStore`, for nothing here reads or writes the progress database.
+    const SCHEMA_VERSION: &'static str = "3.0";
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -706,7 +700,7 @@ fn validate_artifact_source_config(
 }
 
 /// The `canon-store` `RecordKind` a `Records`-source adapter reads —
-/// `handoff` (S4), `review`/`divergence-native` (S15 P4). A future
+/// `review`/`divergence-native` (S15 P4). A future
 /// `Records`-source adapter this registry gains without a matching arm
 /// here reports itself `"unavailable"` with an explicit reason (never
 /// a silent zero), so growing the registry can never regress into the
@@ -714,7 +708,6 @@ fn validate_artifact_source_config(
 /// prevents one layer down.
 fn record_kind_for_records_adapter(adapter_id: &str) -> Result<RecordKind, String> {
     match adapter_id {
-        "handoff" => Ok(RecordKind::Handoff),
         "review" => Ok(RecordKind::Review),
         "divergence-native" => Ok(RecordKind::Divergence),
         other => Err(format!("no canon-store RecordKind mapping registered in canon-cli for records-source adapter `{other}`")),
@@ -731,29 +724,15 @@ fn record_kind_for_records_adapter(adapter_id: &str) -> Result<RecordKind, Strin
 /// opened -- the caller reports this as `status:
 /// "unavailable"` rather than a fatal whole-pass error.
 ///
-/// s21 P4 (design.md D5): `handoff` lives in `.canon/progress.db`, whose `read`
-/// returns every retained historical version, not one row
-/// per `handoff_id` — folded here, BEFORE `HandoffAdapter::parse` ever
-/// sees the records, via the SAME shared `fold_latest_by_key` every
-/// other multi-version reader applies, so `HandoffAdapter`'s own
-/// idempotence contract ("one snapshot, several transitions" — its
-/// module doc) keeps holding: it still receives exactly one CURRENT row
-/// per `handoff_id`, never N historical rows misread as N independent
-/// current ones. `review`/`divergence-native` are intentionally NOT
-/// folded — both are ledger kinds, multi-row-per-key BY DESIGN (S15 P4's
-/// native-verdict contract), the opposite of `handoff`'s contract.
+/// The records are NOT folded: `review` and `divergence` are ledger kinds,
+/// multi-row-per-key BY DESIGN (S15 P4's native-verdict contract).
 fn read_records_for(
     adapter_id: &str,
     store: Option<&Store>,
     missing_config_reason: Option<&str>,
 ) -> Result<Vec<RawRecord>, String> {
     let kind = record_kind_for_records_adapter(adapter_id)?;
-    let records = read_kind_records(kind, store, missing_config_reason)?;
-    Ok(if adapter_id == "handoff" {
-        fold_handoff_records(kind, records)
-    } else {
-        records
-    })
+    read_kind_records(kind, store, missing_config_reason)
 }
 
 /// The kind-level read core [`read_records_for`] is a thin,
@@ -780,53 +759,6 @@ fn read_kind_records(
         .query(&TierQuery::kind(kind))
         .map(|result| result.records)
         .map_err(|e| e.to_string())
-}
-
-/// The `handoff`-only fold [`read_records_for`] applies — see its own
-/// doc comment. Kept as a small, separately-named function (mirroring
-/// `canon-cli::query::fold_pg_routed_kind`'s identical shape) rather
-/// than inlined, so the ONE adapter this applies to stays visibly
-/// distinct from `review`/`divergence-native`, which never call it.
-fn fold_handoff_records(kind: RecordKind, records: Vec<RawRecord>) -> Vec<RawRecord> {
-    struct Candidate {
-        key: String,
-        at: DateTime<Utc>,
-        // s38 (`evidence-bearing-memory`): the record's own format
-        // generation, the rung `fold_latest_by_key` now compares between
-        // `at` and `digest`. Read through `raw_record_schema` rather than
-        // a typed envelope because these candidates are bare `RawRecord`
-        // JSON at this point; a malformed record missing `schema`
-        // degrades to `0`, which sorts strictly below every real
-        // generation (kinds start at `1`), so it can never out-rank a
-        // well-formed row on a tie.
-        schema: u32,
-        digest: String,
-        record: RawRecord,
-    }
-    let candidates = records.into_iter().map(|record| {
-        let key = canon_store::partition::resolve_partition(kind, &record.0)
-            .map_or_default(|p| p.natural_key);
-        let at = canon_store::tier::raw_record_at(&record);
-        let schema = canon_store::tier::raw_record_schema(&record);
-        let digest = canon_store::partition::content_digest(&record.0);
-        Candidate {
-            key,
-            at,
-            schema,
-            digest,
-            record,
-        }
-    });
-    fold_latest_by_key(
-        candidates,
-        |c| c.key.clone(),
-        |c| c.at,
-        |c| c.schema,
-        |c| c.digest.as_str(),
-    )
-    .into_values()
-    .map(|c| c.record)
-    .collect()
 }
 
 /// The char cap [`ScenarioTitleIndex`] applies to an indexed scenario
@@ -982,17 +914,14 @@ impl ScenarioTitleIndex {
     }
 
     /// The title `join_key` names, or `None` — which is the ONLY
-    /// outcome for a non-scenario join key (a `handoff:`/`task:` id has
-    /// no scenario to name), an id this index never saw, or an id two
+    /// outcome for an id this index never saw, or an id two
     /// projects both define that `project_id` does not disambiguate.
     ///
     /// `None` is not a degraded rendering, it is the s38 rendering:
     /// [`RegimeEvidence::trajectory_text`] then emits its pre-s39 `task`
     /// byte for byte, so this whole join is purely additive.
     fn title_for(&self, join_key: &ArtifactJoinKey, project_id: Option<&str>) -> Option<&str> {
-        let ArtifactJoinKey::Scenario(scenario_id) = join_key else {
-            return None;
-        };
+        let ArtifactJoinKey::Scenario(scenario_id) = join_key;
         let by_project = self.titles.get(scenario_id.as_str())?;
         let title = match project_id {
             Some(project) => by_project.get(project)?,
@@ -1160,8 +1089,6 @@ const UNKNOWN_PROJECT: &str = "-";
 /// - `scenario:<scenario_id>@<project_id>`
 /// - `scenario:<scenario_id>@-` — no project, or one that is not a
 ///   well-formed [`ProjectId`] ([`UNKNOWN_PROJECT`])
-/// - `handoff:<handoff_id>` / `task:<task_id>` — neither key names a
-///   project, so neither form changes
 ///
 /// `project_id` reaches here from adapter-emitted `detail`
 /// ([`event_project_id`]), i.e. artifact-supplied text of arbitrary
@@ -1176,15 +1103,10 @@ const UNKNOWN_PROJECT: &str = "-";
 /// the raw string — a wrong title costs prose, a wrong identity costs a
 /// join.)
 fn join_key_identity(key: &ArtifactJoinKey, project_id: Option<&str>) -> String {
-    match key {
-        ArtifactJoinKey::Scenario(id) => {
-            let parsed = project_id.and_then(|raw| ProjectId::parse(raw).ok());
-            let project = parsed.as_ref().map_or(UNKNOWN_PROJECT, ProjectId::as_str);
-            format!("scenario:{}@{project}", id.as_str())
-        }
-        ArtifactJoinKey::Handoff(id) => format!("handoff:{}", id.as_str()),
-        ArtifactJoinKey::Task(id) => format!("task:{}", id.as_str()),
-    }
+    let ArtifactJoinKey::Scenario(id) = key;
+    let parsed = project_id.and_then(|raw| ProjectId::parse(raw).ok());
+    let project = parsed.as_ref().map_or(UNKNOWN_PROJECT, ProjectId::as_str);
+    format!("scenario:{}@{project}", id.as_str())
 }
 
 /// ONE event's [`join_key_identity`] — the single place both the
@@ -1642,8 +1564,7 @@ struct AntecedentEvent {
 /// (s39 `joined-evidence-grounding`).
 ///
 /// Keyed by the SOURCE-KIND-TAGGED identity rather than the bare
-/// [`ArtifactJoinKey::as_str`], so a `task:x` finding can never attach
-/// itself to a `scenario:x` verdict. It is the same string
+/// [`ArtifactJoinKey::as_str`]. It is the same string
 /// [`regime_hash`] digests, which makes "shares my join key" and "would
 /// have folded onto my regime" one question instead of two that can
 /// disagree. `BTreeMap` (not a hash map) because a bucket's contents
@@ -1767,8 +1688,8 @@ fn group_by_regime(mut derived: Vec<DerivedVerdict>) -> BTreeMap<RegimeKey, Regi
 /// design D7) for an event emitted by the native `review`/
 /// `divergence-native` records-source adapters, identified by the
 /// ADAPTER-CONTROLLED `event.adapter_id` (`"review"` |
-/// `"divergence-native"`); every other event (the four S4 adapters,
-/// including `handoff`) still goes through the frozen [`derive_verdict`]
+/// `"divergence-native"`); every other event (`ledger`, `divergence`)
+/// still goes through the frozen [`derive_verdict`]
 /// table, UNCHANGED.
 ///
 /// Dispatch is gated on `adapter_id`, NEVER on `detail["native_kind"]`
@@ -2847,7 +2768,6 @@ fn run_pass(
         strategy_items_rebuilt,
         trajectories_marked,
         trajectories_left_pending,
-        progress_store: None,
     })
 }
 
@@ -3186,35 +3106,6 @@ mod tests {
     }
 
     #[test]
-    fn a_non_scenario_identity_carries_no_project_segment() {
-        // A handoff- or task-keyed event names no project, so its
-        // identity must be byte-identical whatever `detail` happens to
-        // carry — otherwise s37/s40 handoff regimes would re-key.
-        let handoff = ArtifactJoinKey::Handoff(
-            canon_model::ids::HandoffId::parse("20260710-1432-fix-a1b2").unwrap(),
-        );
-        let task = ArtifactJoinKey::Task(
-            canon_model::ids::TaskId::parse("frozen-fixture-change#1.4").unwrap(),
-        );
-        assert_eq!(
-            join_key_identity(&handoff, None),
-            "handoff:20260710-1432-fix-a1b2"
-        );
-        assert_eq!(
-            join_key_identity(&handoff, Some("platformer")),
-            "handoff:20260710-1432-fix-a1b2"
-        );
-        assert_eq!(
-            join_key_identity(&task, None),
-            "task:frozen-fixture-change#1.4"
-        );
-        assert_eq!(
-            join_key_identity(&task, Some("platformer")),
-            "task:frozen-fixture-change#1.4"
-        );
-    }
-
-    #[test]
     fn load_artifact_source_config_resolves_configured_paths_against_repo_and_leaves_others_unconfigured(
     ) {
         let repo = Path::new("/tmp/some-repo");
@@ -3244,7 +3135,7 @@ mod tests {
     #[test]
     fn load_artifact_source_config_degrades_to_default_when_artifacts_section_is_absent() {
         let repo = Path::new("/tmp/some-repo");
-        let config = load_artifact_source_config(repo, "handoff_templates:\n  - foo\n");
+        let config = load_artifact_source_config(repo, "project: demo\n");
         assert_eq!(config, ArtifactSourceConfig::default());
     }
 
@@ -4173,37 +4064,6 @@ mod tests {
         assert_eq!(
             rendered_task(&key, vec![joined]),
             "platformer.hud.02: review attestation"
-        );
-    }
-
-    #[test]
-    fn a_non_scenario_join_key_renders_the_s38_task_byte_for_byte() {
-        // A handoff- or task-keyed trajectory has no scenario to name, so
-        // the join must not merely MISS — it is never attempted, and the
-        // rendered text stays indistinguishable from s38's.
-        let key = regime("platformer", "41fdd8c5");
-        let titles = moving_platform_index();
-        let handoff = ArtifactJoinKey::Handoff(
-            canon_model::ids::HandoffId::parse("20260710-1432-fix-a1b2").unwrap(),
-        );
-        let task_key = ArtifactJoinKey::Task(
-            canon_model::ids::TaskId::parse("frozen-fixture-change#1.4").unwrap(),
-        );
-        assert_eq!(titles.title_for(&handoff, Some("platformer")), None);
-        assert_eq!(titles.title_for(&task_key, None), None);
-
-        let joined = derived_joined(
-            &titles,
-            "handoff",
-            &key,
-            handoff,
-            Some("platformer"),
-            Kind::PrMergeNoRevert,
-            "2026-07-14T21:38:36Z",
-        );
-        assert_eq!(
-            rendered_task(&key, vec![joined]),
-            "20260710-1432-fix-a1b2: PR merge with no revert"
         );
     }
 

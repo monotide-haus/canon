@@ -21,7 +21,8 @@ use canon_model::server::{self, Run};
 use serde_json::{json, Map, Value};
 
 use super::address::{self, Address};
-use super::http::{self, Request, Server};
+use super::http::{self, NoAnswer, Request, Server};
+use super::kept::{Shelf, Who};
 use super::pending::Key;
 use crate::authors::SESSION_ENV;
 use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
@@ -224,7 +225,7 @@ pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
         Ok(Some(address)) => ask(&address, &root, &call),
         Err(error) => Err(error),
     };
-    Some(match run.and_then(|run| print(&run)) {
+    Some(match run {
         Ok(code) => code,
         Err(error) => {
             // no folder was worked in: the answer names none
@@ -236,7 +237,7 @@ pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
 }
 
 /// Says what the server's canon said.
-fn print(run: &Run) -> Result<ExitCode, CliError> {
+pub(crate) fn print(run: &Run) -> Result<ExitCode, CliError> {
     let mut out = std::io::stdout().lock();
     std::io::stderr()
         .write_all(run.stderr.as_bytes())
@@ -246,45 +247,82 @@ fn print(run: &Run) -> Result<ExitCode, CliError> {
     Ok(ExitCode::from(run.exit))
 }
 
-/// One call of the operation of `call`.
-fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, CliError> {
+/// One call as it is sent: the input document without its key, the files by what the server calls them, who makes it, and
+/// the form of the answer.
+pub(crate) struct Sending<'a> {
+    pub(crate) address: &'a Address,
+    pub(crate) operation: &'a str,
+    pub(crate) document: Map<String, Value>,
+    pub(crate) files: &'a BTreeMap<String, Upload>,
+    pub(crate) who: &'a Who,
+    pub(crate) output: &'a str,
+}
+
+/// One call of the operation of `call`, and what it answered printed.
+fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitCode, CliError> {
     let mut document = call.given.clone();
     for name in ["repo", "as"] {
         document.remove(name);
     }
     let files = files_of(&call.operation, &mut document, root)?;
-    let output = if atip::json_mode() { "json" } else { "text" };
-    let caller = [
-        (server::ACTOR_HEADER, actor(&document)),
-        (server::SESSION_HEADER, session(&document)),
-        (
-            server::ROLE_HEADER,
-            crate::role::declared().map(|role| role.as_str().to_string()),
-        ),
-    ];
-    let key = writes(&call.operation).then(|| {
-        document
-            .get("idempotencyKey")
-            .and_then(Value::as_str)
-            .map_or_else(
-                || {
-                    Key::of(&fingerprint(
-                        address, call, &document, &files, &caller, output,
-                    ))
-                },
-                Key::given,
-            )
+    let who = Who {
+        actor: actor(&document),
+        session: session(&document),
+        role: crate::role::declared().map(|role| role.as_str().to_string()),
+    };
+    let sending = Sending {
+        address,
+        operation: &call.operation,
+        document,
+        files: &files,
+        who: &who,
+        output: if atip::json_mode() { "json" } else { "text" },
+    };
+    if call.operation.starts_with("works.") {
+        if let Some(shelf) = Shelf::of(address) {
+            return super::away::ask(&shelf, sending);
+        }
+    }
+    print(&once(&sending).map_err(NoAnswer::into_error)?)
+}
+
+/// Sends a call nothing is kept of but its key.
+pub(crate) fn once(call: &Sending<'_>) -> Result<Run, NoAnswer> {
+    let key = writes(call.operation).then(|| {
+        text(&call.document, "idempotencyKey")
+            .map_or_else(|| Key::of(&fingerprint(call)), |given| Key::given(&given))
     });
-    if let Some(key) = &key {
+    let run = post(call, key.as_ref());
+    let is_answered = match &run {
+        Ok(_) => true,
+        Err(NoAnswer::Refused(error)) => error.code() != "REMOTE_SERVER_UNSUPPORTED",
+        Err(NoAnswer::Away { .. }) => false,
+    };
+    // without an answer the same command asks again with the same key
+    if let Some(key) = key.filter(|_| is_answered) {
+        key.answered();
+    }
+    run
+}
+
+/// Sends `call` with `key`.
+pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswer> {
+    let Sending {
+        address,
+        files,
+        who,
+        ..
+    } = *call;
+    let mut document = call.document.clone();
+    if let Some(key) = key {
         document.insert("idempotencyKey".into(), Value::from(key.text.as_str()));
     }
-
     let server = Server::new(
         address,
         super::credentials::token(&address.server)?,
         http::wait(),
     );
-    let http = atip::Step::new(call.operation.clone(), document)
+    let http = atip::Step::new(call.operation.to_string(), document)
         .to_http(crate::spec::structure().for_crate(), "")
         .map_err(|problem| match problem {
             atip::step::RenderError::PathArgument(name) => refused(
@@ -304,12 +342,16 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
         .trim_start_matches('/')
         .split_once('/')
         .map_or("", |(_, rest)| rest);
-    let mut headers: Vec<(&'static str, String)> = caller
-        .into_iter()
-        .filter_map(|(name, value)| Some((name, atip::step::encode_component(&value?))))
-        .collect();
+    let mut headers: Vec<(&'static str, String)> = [
+        (server::ACTOR_HEADER, &who.actor),
+        (server::SESSION_HEADER, &who.session),
+        (server::ROLE_HEADER, &who.role),
+    ]
+    .into_iter()
+    .filter_map(|(name, value)| Some((name, atip::step::encode_component(value.as_deref()?))))
+    .collect();
     headers.push(("Accept", server::RUN_JSON.to_string()));
-    headers.push((server::OUTPUT_HEADER, output.to_string()));
+    headers.push((server::OUTPUT_HEADER, call.output.to_string()));
     if let Some(key) = http.idempotency_key {
         headers.push(("Idempotency-Key", key));
     }
@@ -331,22 +373,25 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
             .map(|body| serde_json::to_vec(&body).expect("a JSON value serializes")),
     };
 
-    check_sizes(&server, address, &files)?;
-    upload(&server, address, &files)?;
+    check_sizes(&server, address, files)?;
+    upload(&server, address, files)?;
     let send = || {
-        server.send(&request).map_err(|error| {
-            if key.as_ref().is_none_or(Key::is_kept) {
-                return error;
+        server.send(&request).map_err(|no| match no {
+            NoAnswer::Away { error, sent } if key.is_some_and(|key| !key.is_kept()) => {
+                NoAnswer::Away {
+                    error: error.hint(Hint::text(
+                        "canon could not keep the key of this write in its state directory, so the same command run again is a new write: read what the server holds first",
+                    )),
+                    sent,
+                }
             }
-            error.hint(Hint::text(
-                "canon could not keep the key of this write in its state directory, so the same command run again is a new write: read what the server holds first",
-            ))
+            no => no,
         })
     };
     let mut answer = send()?;
     if !files.is_empty() && code_of(&answer) == "UPLOAD_NOT_FOUND" {
         // the server dropped a file between the two calls
-        upload(&server, address, &files)?;
+        upload(&server, address, files)?;
         answer = send()?;
     }
     if let Some(theirs) = answer
@@ -354,20 +399,15 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
         .as_deref()
         .filter(|theirs| *theirs != env!("CARGO_PKG_VERSION"))
     {
-        eprintln!("canon {}, server {theirs}", env!("CARGO_PKG_VERSION"));
-    }
-    if answer.status >= 500 {
-        // nothing was recorded, or nobody knows: the same command asks again with the same key
-        return Err(http::refusal(&answer, address));
-    }
-    if let Some(key) = key {
-        key.answered();
+        static SAID: std::sync::Once = std::sync::Once::new();
+        SAID.call_once(|| eprintln!("canon {}, server {theirs}", env!("CARGO_PKG_VERSION")));
     }
     if answer.status != 200 {
         return Err(if code_of(&answer) == "OPERATION_NOT_FOUND" {
-            not_served(&call.operation)
+            not_served(call.operation).into()
         } else {
-            http::refusal(&answer, address)
+            // of a server error nobody knows whether the write was recorded
+            NoAnswer::of(&answer, address, true)
         });
     }
     serde_json::from_slice(&answer.body).map_err(|e| {
@@ -375,6 +415,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<Run, 
             "REMOTE_SERVER_UNSUPPORTED",
             format!("the canon server's answer is not the output of a run: {e}"),
         )
+        .into()
     })
 }
 
@@ -407,7 +448,7 @@ fn writes(id: &str) -> bool {
         .is_some_and(|operation| operation["effect"] != "read")
 }
 
-fn text(document: &Map<String, Value>, name: &str) -> Option<String> {
+pub(crate) fn text(document: &Map<String, Value>, name: &str) -> Option<String> {
     document.get(name)?.as_str().map(str::to_string)
 }
 
@@ -429,15 +470,14 @@ fn session(document: &Map<String, Value>) -> Option<String> {
 }
 
 /// The digest of everything the request says, for the key of a repeat.
-fn fingerprint(
-    address: &Address,
-    call: &crate::call::Call,
-    document: &Map<String, Value>,
-    files: &BTreeMap<String, File>,
-    caller: &[(&'static str, Option<String>); 3],
-    output: &str,
-) -> String {
-    let mut document = document.clone();
+pub(crate) fn fingerprint(call: &Sending<'_>) -> String {
+    let Sending {
+        address,
+        files,
+        who,
+        ..
+    } = *call;
+    let mut document = call.document.clone();
     let mut unnamed = Vec::new();
     for argument in server::BYTES_ALONE {
         if let Some(Value::String(name)) = document.get_mut(argument) {
@@ -451,15 +491,14 @@ fn fingerprint(
         .filter(|(name, _)| !unnamed.contains(name))
         .map(|(name, file)| [name.as_str(), file.sha256.as_str()])
         .collect();
-    let caller: Vec<&Option<String>> = caller.iter().map(|(_, value)| value).collect();
     let whole = json!([
         address.server,
         address.repository,
         call.operation,
         document,
         files,
-        caller,
-        output
+        [&who.actor, &who.session, &who.role],
+        call.output
     ]);
     sha256(whole.to_string().as_bytes())
 }
@@ -472,13 +511,32 @@ fn sha256(bytes: &[u8]) -> String {
 
 /// A file the request names.
 #[derive(Debug)]
-struct File {
+pub(crate) struct Upload {
     /// As the command names it.
     path: String,
     /// The argument that names it.
     argument: String,
     sha256: String,
     bytes: Vec<u8>,
+}
+
+impl Upload {
+    pub(crate) fn new(path: String, argument: String, bytes: Vec<u8>) -> Upload {
+        Upload {
+            path,
+            argument,
+            sha256: sha256(&bytes),
+            bytes,
+        }
+    }
+
+    pub(crate) fn argument(&self) -> &str {
+        &self.argument
+    }
+
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 /// The files the arguments of `operation` in `document` name, by the name the server puts them under for the run. That is
@@ -488,7 +546,7 @@ fn files_of(
     operation: &str,
     document: &mut Map<String, Value>,
     root: &Path,
-) -> Result<BTreeMap<String, File>, CliError> {
+) -> Result<BTreeMap<String, Upload>, CliError> {
     let mut files = BTreeMap::new();
     let Some(spec) = crate::spec::input_spec(operation) else {
         return Ok(files);
@@ -522,14 +580,8 @@ fn files_of(
             let Some(bytes) = read(path, root) else {
                 continue;
             };
-            let sha256 = sha256(&bytes);
-            let sent = name_there(path, &sha256);
-            let file = File {
-                path: path.to_string(),
-                argument: name.to_string(),
-                sha256,
-                bytes,
-            };
+            let file = Upload::new(path.to_string(), name.to_string(), bytes);
+            let sent = name_there(path, &file.sha256);
             if sent != path {
                 *value = Value::from(format!("{}{sent}", &given[..given.len() - path.len()]));
             }
@@ -552,9 +604,9 @@ fn read(path: &str, root: &Path) -> Option<Vec<u8>> {
 fn check_sizes(
     server: &Server<'_>,
     address: &Address,
-    files: &BTreeMap<String, File>,
-) -> Result<(), CliError> {
-    let size = |file: &File| u64::try_from(file.bytes.len()).unwrap_or(u64::MAX);
+    files: &BTreeMap<String, Upload>,
+) -> Result<(), NoAnswer> {
+    let size = |file: &Upload| u64::try_from(file.bytes.len()).unwrap_or(u64::MAX);
     let Some(largest) = files
         .values()
         .max_by_key(|file| file.bytes.len())
@@ -572,7 +624,7 @@ fn check_sizes(
         Some(limit) => limit,
         // a server of 0.63.0 knows `PUT` alone and has one limit
         None if answer.status == 405 => server::UPLOAD_MAX_MIB * server::MIB,
-        None => return Err(http::refusal(&answer, address)),
+        None => return Err(NoAnswer::of(&answer, address, false)),
     };
     if size(largest) <= limit {
         return Ok(());
@@ -585,7 +637,8 @@ fn check_sizes(
             size(largest),
         ),
     )
-    .field(format!("/{}", largest.argument)))
+    .field(format!("/{}", largest.argument))
+    .into())
 }
 
 /// What the server calls the file given as `path`: the same relative path, or `uploads/<8 of its digest>/<name>` for one
@@ -630,9 +683,9 @@ fn name_there(path: &str, sha256: &str) -> String {
 fn upload(
     server: &Server<'_>,
     address: &Address,
-    files: &BTreeMap<String, File>,
-) -> Result<(), CliError> {
-    let distinct: BTreeMap<&str, &File> = files
+    files: &BTreeMap<String, Upload>,
+) -> Result<(), NoAnswer> {
+    let distinct: BTreeMap<&str, &Upload> = files
         .values()
         .map(|file| (file.sha256.as_str(), file))
         .collect();
@@ -644,7 +697,7 @@ fn upload(
             body: Some(file.bytes.clone()),
         })?;
         if !(200..300).contains(&answer.status) {
-            return Err(http::refusal(&answer, address));
+            return Err(NoAnswer::of(&answer, address, false));
         }
     }
     Ok(())
@@ -678,26 +731,22 @@ mod tests {
             repository: "acme/widget".to_string(),
         };
         let key = |argument: &str, path: &str, sha256: &str| {
-            let call = crate::call::Call {
-                operation: "files.put".to_string(),
-                arguments: Map::new(),
-                carried: Map::new(),
-                given: Map::new(),
-            };
             let document = Map::from_iter([(argument.to_string(), Value::from(path))]);
-            let file = File {
+            let file = Upload {
                 path: path.to_string(),
                 argument: argument.to_string(),
                 sha256: sha256.to_string(),
                 bytes: Vec::new(),
             };
             let files = BTreeMap::from([(path.to_string(), file)]);
-            let caller = [
-                (server::ACTOR_HEADER, None),
-                (server::SESSION_HEADER, None),
-                (server::ROLE_HEADER, None),
-            ];
-            fingerprint(&address, &call, &document, &files, &caller, "json")
+            fingerprint(&Sending {
+                address: &address,
+                operation: "files.put",
+                document,
+                files: &files,
+                who: &Who::default(),
+                output: "json",
+            })
         };
         assert_eq!(
             key("file", "uploads/01/a.1", "01"),

@@ -149,7 +149,7 @@ pub struct RetrieveArgs {
 
 #[derive(Debug, Args)]
 pub struct QueryArgs {
-    /// Record kind to read (e.g. handoff, strategy_item)
+    /// Record kind to read (e.g. work_event, strategy_item)
     #[arg(long, value_parser = crate::query::kind_parser(), value_name = "KIND")]
     pub kind: RecordKind,
     /// Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
@@ -187,7 +187,7 @@ pub struct QueryArgs {
 
 #[derive(Debug, Args)]
 pub struct SearchArgs {
-    /// The text to find in records, brief sections and scenario text: read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order
+    /// The text to find in records, brief sections and scenario text (works are found by `canon works search`): read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order
     #[arg(value_name = "TEXT")]
     pub text: String,
     /// Keep only nodes of this kind among the hits (repeatable): a record kind, or `brief` for a brief section or flow step; the neighbors of the hits are of any kind

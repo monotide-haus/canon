@@ -1,11 +1,11 @@
 //! The `ArtifactAdapter` trait + `ArtifactEvent` normalization target
-//! (S4 FOUNDATION wave, frozen for Wave 2's ledger/divergence/handoff
+//! (S4 FOUNDATION wave, frozen for Wave 2's ledger/divergence
 //! adapters).
 //!
 //! An `ArtifactAdapter` is a **verdict-deriving** adapter
-//! — it reads a review/CI/handoff/task-state artifact and normalizes it
+//! — it reads a review/CI artifact and normalizes it
 //! into an [`ArtifactEvent`] keyed by the S1 join spine's
-//! `scenario_id`/`handoff_id`/`task_id`, which `crate::verdict` then
+//! `scenario_id`/`task_id`, which `crate::verdict` then
 //! folds (a pure, table-driven step, never per-adapter logic — design
 //! D5) into an optional `{role, polarity, becomes}` verdict.
 //!
@@ -15,51 +15,46 @@
 //! [`ArtifactSourceConfig`] carries that configuration surface;
 //! [`ArtifactSourceHandle`] is what an adapter's `parse` call actually
 //! reads (a filesystem root for the ledger/divergence
-//! adapters, or already-fetched [`RawRecord`]s for the handoff adapter
+//! adapters, or already-fetched [`RawRecord`]s for the native adapters
 //! — `canon-ingest` has no `canon-store` dependency, so a DB-backed
-//! adapter never opens its own connection; its wave-2 driver resolves
-//! the live query through `canon-store::Tier::read` and hands the rows
+//! adapter never opens its own connection; the driver in `canon-cli`
+//! reads the records through `canon-store::Store::query` and hands them
 //! in here).
 
 use std::path::PathBuf;
 
 use canon_model::evidence::RawRecord;
 use canon_model::files::canon_yaml::ArtifactSourceConfig;
-use canon_model::ids::{HandoffId, RoleId, ScenarioId, TaskId};
+use canon_model::ids::{RoleId, ScenarioId};
 use chrono::{DateTime, Utc};
 
 /// What one [`ArtifactAdapter::parse`] call actually reads — resolved
 /// from [`ArtifactSourceConfig`] (path-based sources) or supplied
 /// directly by a caller that already ran its own query (handle-based
-/// sources, e.g. the handoff adapter's `Tier::read` result).
+/// sources: the native `review`/`divergence-native` adapters).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ArtifactSourceHandle {
     /// A filesystem root (a directory to walk) this adapter scans directly.
     Path(PathBuf),
     /// Already-fetched raw candidate records (e.g. rows a `Store::query`
-    /// call against canon's own `Handoff` records already
+    /// call against canon's own `Review` records already
     /// resolved). `canon-ingest` never opens the connection itself —
     /// see this module's doc comment.
     Records(Vec<RawRecord>),
 }
 
-/// The S1 join-spine identifier an [`ArtifactEvent`] is keyed by — the
-/// three key kinds design §5 S4 names (`scenario_id`, `handoff_id`,
-/// `task_id`; `change_id` is not listed separately because
-/// `TaskId::change_id()` already decomposes it, join-spine spec).
+/// The S1 join-spine identifier an [`ArtifactEvent`] is keyed by.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ArtifactJoinKey {
     Scenario(ScenarioId),
-    Handoff(HandoffId),
-    Task(TaskId),
 }
 
 impl ArtifactJoinKey {
     /// The concrete join-spine id string this key names
-    /// (`"platformer.hud.01"`, a `HandoffId`, `"my-change#1.2"`) —
+    /// (`"platformer.hud.01"`) —
     /// deliberately NOT the source-kind-TAGGED identity string
     /// (`canon-cli::artifact_ingest::join_key_identity`'s
-    /// `scenario:`/`handoff:`/`task:` prefixing, which exists so two
+    /// `scenario:` prefixing, which exists so two
     /// same-spelled ids of different kinds can never collide inside a
     /// digest).
     ///
@@ -68,13 +63,11 @@ impl ArtifactJoinKey {
     /// every strategy distilled from it) is about, so retrieved
     /// guidance reads `platformer.hud.01: review promotion` instead of
     /// a sentence describing the ingest driver's own plumbing. Without
-    /// this accessor every such caller re-matches all three variants
+    /// this accessor every such caller re-matches every variant
     /// just to reach the id it already knows is there.
     pub fn as_str(&self) -> &str {
         match self {
             Self::Scenario(id) => id.as_str(),
-            Self::Handoff(id) => id.as_str(),
-            Self::Task(id) => id.as_str(),
         }
     }
 }
@@ -89,9 +82,7 @@ impl ArtifactJoinKey {
 /// The seven `*Finding`/`*Promotion`/`*Resolved`/`*Revert`/`*Merge`
 /// variants are exactly the design table's seven rows. `NonVerdict`
 /// collapses every explicit non-verdict case the design names: a
-/// divergence manifest line (D2), a ledger `run`/`drill` record (D1), a
-/// handoff state transition alone (D3 — "a handoff is management
-/// plumbing, not a review/CI/merge signal").
+/// divergence manifest line (D2), a ledger `run`/`drill` record (D1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ArtifactEventKind {
     /// Ledger `kind=code-review`, `verdict` absent or not `faithful` —
@@ -107,8 +98,7 @@ pub enum ArtifactEventKind {
     /// Divergence `type=remediation` followed by a `resolved` status
     /// (row 5).
     RemediationResolved,
-    /// A CI failure or PR revert observed via the handoff-
-    /// joined event stream (row 6).
+    /// A CI failure or PR revert (row 6).
     CiFailOrPrRevert,
     /// A PR merge with no revert recorded within the configured revert
     /// window (row 7).
@@ -150,7 +140,7 @@ impl ArtifactEventKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArtifactEvent {
     /// The emitting adapter's stable identity (`"ledger"` |
-    /// `"divergence"` | `"handoff"`, wave-2).
+    /// `"divergence"` | …).
     pub adapter_id: &'static str,
     /// The S1 join-spine key this event is keyed by.
     pub join_key: ArtifactJoinKey,
@@ -204,7 +194,7 @@ pub struct ArtifactEvent {
 ///   it" tag.
 ///
 /// Array- and object-valued fields (a divergence review line's
-/// `aspects[]`, a handoff body) are deliberately NOT mined: this list
+/// `aspects[]`) are deliberately NOT mined: this list
 /// exists to produce ONE line, and structured payloads can only be
 /// rendered by serializing them — the exact failure
 /// `s38-evidence-bearing-memory` removes.
@@ -494,7 +484,7 @@ impl ArtifactParseOutcome {
 }
 
 /// One artifact-ingest adapter (S4 FOUNDATION, frozen for Wave 2's
-/// ledger/divergence/handoff adapters — a "trait +
+/// ledger/divergence adapters — a "trait +
 /// static table" shape over a source that is sometimes a path and sometimes an
 /// already-fetched record batch). `adapter_id()` names the adapter;
 /// `resolve_source` turns the generic, `canon.yaml`-sourced
@@ -503,15 +493,14 @@ impl ArtifactParseOutcome {
 /// config field is unset — an unconfigured source is never scanned);
 /// `parse` converts one resolved handle into an [`ArtifactParseOutcome`].
 ///
-/// A handle-based adapter (the handoff adapter) has no meaningful
+/// A handle-based adapter (`review`, `divergence-native`) has no meaningful
 /// `resolve_source` output from `ArtifactSourceConfig` alone — its
-/// wave-2 driver constructs an `ArtifactSourceHandle::Records(..)`
-/// directly (after resolving canon's own `Handoff` records
+/// driver constructs an `ArtifactSourceHandle::Records(..)`
+/// directly (after reading canon's own records
 /// through `canon-store::Store::query`, entirely outside this crate) and
 /// calls `parse` with it, skipping `resolve_source`.
 pub trait ArtifactAdapter: Send + Sync {
-    /// The adapter's stable identity (`"ledger"` | `"divergence"` |
-    /// `"handoff"`, wave-2).
+    /// The adapter's stable identity (`"ledger"` | `"divergence"` | …).
     fn adapter_id(&self) -> &'static str;
 
     /// Resolve this adapter's source from the generic config surface.
@@ -635,7 +624,7 @@ mod tests {
 
     #[test]
     fn artifact_source_handle_records_variant_carries_raw_records() {
-        let raw = RawRecord(serde_json::json!({"id": "20260710-1432-fix-a1b2"}));
+        let raw = RawRecord(serde_json::json!({"scenario_id": "platformer.hud.01"}));
         let handle = ArtifactSourceHandle::Records(vec![raw.clone()]);
         match handle {
             ArtifactSourceHandle::Records(rows) => assert_eq!(rows, vec![raw]),
@@ -774,14 +763,6 @@ mod tests {
         assert_eq!(
             ArtifactJoinKey::Scenario(ScenarioId::parse("platformer.hud.01").unwrap()).as_str(),
             "platformer.hud.01"
-        );
-        assert_eq!(
-            ArtifactJoinKey::Handoff(HandoffId::parse("20260710-1432-fix-a1b2").unwrap()).as_str(),
-            "20260710-1432-fix-a1b2"
-        );
-        assert_eq!(
-            ArtifactJoinKey::Task(TaskId::parse("frozen-fixture-change#1.4").unwrap()).as_str(),
-            "frozen-fixture-change#1.4"
         );
     }
 

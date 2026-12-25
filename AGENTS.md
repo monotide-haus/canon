@@ -12,7 +12,7 @@ This repository holds Canon, a 12-crate Rust workspace (`crates/`) and Bun packa
 
 ## Coding and documentation rules
 
-- **Toolchain:** `rust-toolchain.toml` pins the Rust channel (`1.100.0`) shared by local builds, CI jobs, and release workflows.
+- **Toolchain:** `rust-toolchain.toml` pins the Rust channel (`1.100.1`) shared by local builds, CI jobs, and release workflows.
 - **Lints and boundaries:** Root `Cargo.toml` (`[workspace.lints]`) and `clippy.toml` define the workspace lints (`docs/design/rust-coding-rules.md`). Production code (`--lib --bins`) forbids `unwrap()`, crate sources forbid `pub(super)` and `pub(in ..)` (`scripts/check_visibility.sh`), and every `git` invocation in `crates/*/src` goes through `canon_store::git::GitCall` (except `crates/canon-server/src/git.rs`, which cannot depend on `canon-store`; enforced by `scripts/check_git_boundary.py`).
 - **Generated files:** Do not hand-edit generated blocks or specs.
   - Regenerate `canon:generated` blocks (`CHANGELOG.md`, `canon/skills/reference/role-*.md`, `packages/website/src/content/docs/{,ko/}cli.mdx`) with `just docs` (`CANON_BLESS_DOCS=1 cargo test -p canon-cli --test docs_generated`).
@@ -29,7 +29,7 @@ Run `just` to list all contributor recipes (defined in `justfile`):
 - `just gate`: build `canon-cli`, run `canon inventory sync`, and run `canon gate check`.
 - `just release-check`: run `scripts/check-release-workflow-safety.py` and the release script test suite.
 - `just atip-static` / `just atip` / `just atip-deep`: run `@monotide/atip-check` (`tools/atip-check/`) against `docs/cli/canon.cli.json` (static) or the built binary.
-- `python3 scripts/check-knowledge.py --as-of 2026-10-01`: validate `canon/knowledge-index.json` paths, primary links, and review metadata.
+- `python3 scripts/check-knowledge.py --as-of 2026-12-25`: validate `canon/knowledge-index.json` paths, primary links, and review metadata.
 
 <!-- canon:begin -->
 ## Canon
@@ -42,6 +42,8 @@ Your role guide's Commands block lists every argument of every operation the rol
 `--json` and read `error.code` and `error.hint` when a command fails.
 
 Roles: if you were spawned as one (planner, implementer, reviewer, orchestrator), set `CANON_ROLE` (or pass `--as`) and run `canon skills get role-<role>` for what the role does; with no role, follow `canon status`.
+
+Before you start something, look whether it exists or somebody has it: `canon works search <word>`, then `canon works open <item>` (`canon skills get canon-works`).
 
 The loop:
 

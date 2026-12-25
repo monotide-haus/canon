@@ -117,13 +117,38 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         "duplicate records.missing"
     );
     collections.insert("records");
+    // 0.64 added `items list`, `works` and the two commands a server runs for them (`canon-0-64-works`).
+    for id in [
+        "items.list",
+        "works.ask",
+        "works.block",
+        "works.claim",
+        "works.close",
+        "works.get",
+        "works.hand",
+        "works.list",
+        "works.look",
+        "works.open",
+        "works.release",
+        "works.save",
+        "works.search",
+        "works.settle",
+        "works.take-over",
+        "works.wait",
+        "works.withdraw",
+        "works-backup",
+        "works-index",
+    ] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    collections.extend(["items", "works"]);
     // 0.62 added `findings settle` (`canon-0-62-dangling-findings`) and `workflows retire` (`canon-0-62-workflow-retire`).
     for id in ["findings.settle", "workflows.retire"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (113, 22, 5)
+        (132, 24, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

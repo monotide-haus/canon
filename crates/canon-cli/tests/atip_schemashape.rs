@@ -29,7 +29,7 @@ const OPTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// The Canon-defined commands the steps of all four roles use.
-const ALL_ROLES: [&str; 24] = [
+const ALL_ROLES: [&str; 41] = [
     "changes get",
     "changes list",
     "completion",
@@ -39,6 +39,7 @@ const ALL_ROLES: [&str; 24] = [
     "findings settle",
     "format",
     "gate check",
+    "items list",
     "login",
     "logout",
     "query",
@@ -54,6 +55,22 @@ const ALL_ROLES: [&str; 24] = [
     "workflows retire",
     "workflows skip",
     "workflows status",
+    "works ask",
+    "works block",
+    "works claim",
+    "works close",
+    "works get",
+    "works hand",
+    "works list",
+    "works look",
+    "works open",
+    "works release",
+    "works save",
+    "works search",
+    "works settle",
+    "works take-over",
+    "works wait",
+    "works withdraw",
 ];
 const CRATE_OPERATIONS: [&str; 3] = ["schema", "skills get", "skills list"];
 

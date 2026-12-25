@@ -110,6 +110,32 @@ pub const META: &[CommandMeta] = &[
     row("files get", Read, &[P, I, R]),
     row("files list", Read, &[P, I, R]),
     row("files put", Write, &[P, I, R]),
+    row("items list", Read, EVERYONE),
+    row("works search", Read, EVERYONE)
+        .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
+    row("works open", Write, EVERYONE),
+    row("works get", Read, EVERYONE)
+        .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
+    row("works list", Read, EVERYONE)
+        .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
+    row("works claim", Write, EVERYONE)
+        .note("writes the database of the works and no record"),
+    row("works take-over", Write, EVERYONE),
+    row("works save", Write, EVERYONE)
+        .note("writes the database of the works and no record"),
+    row("works release", Write, EVERYONE)
+        .note("writes the database of the works and no record"),
+    row("works hand", Write, EVERYONE),
+    row("works ask", Write, EVERYONE),
+    row("works wait", Write, EVERYONE),
+    row("works block", Write, EVERYONE),
+    row("works settle", Write, EVERYONE),
+    row("works look", Write, EVERYONE),
+    row("works close", Write, EVERYONE),
+    row("works withdraw", Write, EVERYONE),
+    row("works-index", Write, &[O])
+        .note("writes the database of the works, which git ignores"),
+    row("works-backup", Write, &[O]).note("writes the file --output names"),
     row("context", Read, EVERYONE),
     row("context-packs create", Write, &[O, I]),
     row("context-packs get", Read, &[O, I]),

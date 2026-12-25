@@ -1,0 +1,221 @@
+# One graph from plan to hand-over {#works}
+
+- **Status:** the direction is approved. Each stage below gets a brief of its own before it is built.
+- **Scope:** what a team plans, who works on it, what came of it, and how the three stay linked, so that nothing is built twice, nothing finished is done again and no part of a design disappears unsaid.
+- **Release:** after 0.63.1.
+
+## In one paragraph
+
+canon knows three things: an **item** (what is wanted), a **work** (somebody doing something about it) and a **result** (what came of it). A plan is works under a milestone and their order. A hand-over is an event of a work. A work opens only when it says which items it is about, what it will deliver and where its author looked for what exists already. The server compares it with the open works and the finished results. A finished work opens again only for a new reason. When a design is replaced, every old item says where it went.
+
+## The three things {#works-model}
+
+| thing | what it is | where it comes from |
+|---|---|---|
+| item | a section of a design, a screen, a scenario, or a standing subject such as the branches of a repository | read from the files that already hold it; nobody keeps a second list |
+| work | targets, deliverables with one performer each, a search record, events | written by whoever opens it |
+| result | a commit, evidence, a table, a decision, with what it covers and until when | attached when a work closes, or found by canon from the branch |
+
+Links point one way: a work names its items, a result names its work. The other direction is computed. No status is written by hand.
+
+A brief, a scenario, a review, a finding and a workflow stay what they are. A milestone gets a closing condition. The record kind `handoff` is replaced by the events of a work, with no reader for the old form. The adapter that ingested hand-overs and the setting `handoff_templates` go with it.
+
+## Items {#items}
+
+`canon.yaml` names the sources:
+
+```yaml
+items:
+  sources:
+    - {id: design, headings: "docs/design/**/*.md"}
+    - {id: screens, json: docs/screens.json, list: /screens, item: id, title: name, parent: section}
+```
+
+- A `#` heading is an item when it ends in one id, as in `## Login {#login}`. A heading without one is counted and reported, never given an id by canon.
+- Scenarios are items without being named here. A scenario is below the design sections that the brief of its flow step links.
+- Each repository has standing subjects: `branches`, `issues`, `design-docs`, `features`, `tests`, `releases`, `records`, `search`, `budget`, `capacity`. A survey or a cleanup is about one of these.
+- An id is `<repository>:<source>#<id>`. It is never moved to another item and never used again. Two items with one id are refused. An id that is gone is remembered from stage 3 on; until then canon cannot tell that it is used again.
+- The state of an item is computed: built, in work, deferred with a reason and a date, dropped with a decision and a replacement, a note with nothing to build, or **open**, which is none of these. Until stage 3 there are three: `in_work` when an open work is about it, `built` when a finished building, documentation or fix about it delivered its code or text, and `open` for all others. An item built before canon knew works reads as open, and the list says so.
+
+## Opening a work {#opening}
+
+`works open` takes four parts. A small fix gives the first alone, and a reason when it touches a finished result.
+
+1. **Targets**: items, and lists where the work is about many things (151 branches, 40 screens). A list is stored as a set.
+2. **Deliverables**: one row each, with one performer. The kind of work gives the rows it must have, and a row that is not needed says "none". Building: text, code, tests, measurement, review, release. Documentation: text, review. Research: table, decision. A survey: rows, table. A fix: code. A row without a performer is a gap, a row with two is an overlap. Both are refused, so an order to two people cannot open unclear.
+3. **The search record**: for each deliverable, the closest thing that exists, or the places searched and the words used. "There is none" without places and words is refused.
+4. **The trial**, only when the search found something that may already do it: the same input given to it, and what came back.
+
+`works search` prepares the third part. For the given words it answers one line per repository the server knows, and the matching works and results. It answers with places to open, not with a verdict: in a trial, words alone found mostly noise, and a reader who opened the places found what was there.
+
+## What the server compares {#comparison}
+
+| compared | asks for an answer | is only shown |
+|---|---|---|
+| items | the same item has an open work, a finished result or a withdrawn work | an item above or below has one |
+| lists | half or more of the shorter list is in the list of another work or result | fewer are shared |
+| deliverables | the same kind of deliverable for the same item | the same words in another repository |
+
+The same deliverable always has the same item, so the third line never asks alone. It is shown as the reason.
+
+For an open or a withdrawn work the answer is one of five, with a reference that can be opened: **join** the other work, **use** its result, do only the **rest**, **split** the deliverables, or do it **separately** with a reason. Another agent than the author reads the last one later; the work does not wait for it. No person's approval is needed.
+
+A finished result is closed. It opens again for one of five reasons: something happened **after** it, a part was **omitted**, it is **wrong**, a decision it stands on **changed**, or it **conflicts** with another result. A question, or another opinion on the same facts, is not a reason. The new work covers that reason only. The reason and the result it is about are the whole answer.
+
+The same words are those of the search record, or of the title without one. A work in another repository counts when it has all of them; the last three are shown, and how many more there are.
+
+The comparison covers the repositories the caller may read. In the others it says how many there are, and that an overlap exists, not with what. When one of them cannot be read at that moment, the work opens and records what was not compared. When its own repository cannot be read, it waits.
+
+A work about a list has a state for each row, done, open or not applicable, with its proof. Closing stamps the time and the commit it was true for. The next work on that list gets the open rows and the rows that changed since, whichever finished work did the others; of a row in several, the last one counts. canon sees a change by the version a row may carry, for example its commit. Without versions it gives the open rows and says so.
+
+## Holding and handing over {#holding}
+
+- One holder at a time. A hold does not run out while its holder is at work. The server ends it when the session has ended or has gone silent, and says so. A session has ended when its client says so. It is silent when no call came from it for a time that is a setting, 24 hours by default. A silent hold is free for another; a holder who comes back first goes on.
+- Another agent may take over a live hold with a reason. The reason is recorded, and the former holder is told in the next answer it gets.
+- Which of two events is later is told by their times, so between two clones whose clocks differ it can be told wrongly.
+- Each hold has a number that only grows. A late save with an older number is refused.
+- The draft of the next brief is saved while the work is held. A client keeps a copy on its machine.
+- Handing over is an event with a brief. Closing names the result of each deliverable, or says who took it over. For a merged branch canon offers the commit, or says that it found none. It asks no code host: it looks for the merge, and for a squash compares the whole change of the branch with the commits of the default branch. A branch that came in by a fast-forward looks like one without a commit of its own, and nothing is offered.
+- Asking a person, waiting for something and blocking another work are events too, and so is what ends them.
+
+## Replacing a design {#replacement}
+
+When an edition of a design is replaced, or something is built anew, canon lists every item of the old one. Its author says of each: same, changed, split into others, or dropped. "Same" keeps its result and is not done again. "Dropped" names the decision. A merge that makes an item disappear without a line is refused.
+
+A decision that changes an item lists the places that name the item, and their holders are told.
+
+A changed wording asks for nothing. A changed meaning is marked by whoever changes it, and the works and scenarios of that item show "not looked at since" until somebody looks.
+
+## Directives {#directives}
+
+A directive from outside, for example a message of the owner, is a reference with a state: in work, done, settled into an item, answered, nothing to do with a reason, or **open**. canon stores the reference and the state, never the text. A directive can ask for several things; each is followed on its own.
+
+## Where it is stored {#works-storage}
+
+| what | where | why |
+|---|---|---|
+| opening, answers, handing over, asking, waiting, blocking, closing | the records of the repository, one record each | they are the history, and a lost database must not forget a question put to a person |
+| the holder, last activity, drafts | the server's database | drafts are saved every few minutes and would bury the records |
+| a work not everyone may read | the server's database and its backup folder; the records hold its id, its state and the time, with `private` as the actor | whoever reads the repository reads its records |
+| a work of no repository | a records' repository without code | it is compared like any other |
+
+Comparison runs over all repositories of a server. A work over several repositories is one work with a part for each. Its records lie in the repository where it was opened, and the server shows it in the others. In a repository without a server a hold is known in that checkout alone, and the answer says so.
+
+canon does not start or wake sessions, and knows no tool of its users by name. A client may keep its own ids: an imported id stays as it is.
+
+A private work is read with a token that may write in its repository. Everybody else sees its id and state, and in the comparison that an overlap exists in its repository; a list of items does not count it for him and says how many private works it did not count. Who opens on a single item can learn that a private work is about it, and nothing else of that work. Its events reach the backup folder before the answer. A server without a backup folder refuses private works, and so does a repository without a server.
+
+## When the server does not answer {#offline}
+
+| stops | goes on |
+|---|---|
+| taking a hold, handing over | writing and committing code of a work already held |
+| the comparison | writing a new work down: the client keeps it, sends it later, and is asked then |
+| checks that ask the server | opening a pull request; the work is attached later |
+| new states for readers | saving drafts on the machine; they are refused later if somebody took over |
+
+## How it is built
+
+### One database, one implementation {#works-database}
+
+The child `canon` that runs an operation also opens the database: `works.db` in the server's data folder, or `.canon/works.db` in a repository without a server, where git ignores it. Without a server a run works on a copy of that file in memory and goes on with the file only when it writes, so a refused call leaves nothing behind. A read writes one note alone: that a session which holds a work called, or that one which lost it was told. So the comparison is written once, in the command line. The server gives the child the path, the name of its own repository, and the list of repositories with whether the caller may read each.
+
+| considered | why not |
+|---|---|
+| a database owned by the server process | the comparison would exist twice, or the server would have to link canon's storage, which it does not do |
+| a file for each work | no search in the text, and half-made states after a kill |
+| a database server | everybody who runs a canon server would have to run one more thing |
+
+**The records win.** The database learns of a recorded event only by reading the committed record, never from the run that wrote it.
+
+| part of the database | after a loss |
+|---|---|
+| works, targets, lists, results, items, text index | read again from the records and the code |
+| holds since the last hand-over, drafts, last activity | gone; the client still has its own drafts |
+| the content of private works | read again from the backup folder |
+
+A server that is killed leaves either a committed record, which the next reader indexes, or none. The backup copies the database before the records, so the records may be newer than it and never older.
+
+A write normally keeps what it printed next to the records, for a repeat after a lost answer. A write to a work keeps only a hash there, and names no actor or session in the commit. Otherwise a private work could be read in the history.
+
+### Comparing over all repositories {#works-across}
+
+Each repository has a key: the state of its works, of its scenarios and settings, and the commit of its default branch. Before a search or an opening the server compares the keys and indexes the repositories that moved. This happens before the lock of a repository is taken. A repository that is not ready in time counts as not read. A source of items that cannot be read is left out with its reason: the answer names it, a target in it is refused, and the works of the other sources are compared. The records of a work that cannot be read are named in the same way, since that work could be the one that overlaps.
+
+- Lists are compared as sets of rows. Half counts as half: 75 shared rows of 150 ask, 74 do not. A row that names its repository (`<owner/name>:…`, `<owner/name>#…`) or is an address with `://` is the same everywhere; any other row is the same only in the repository where the work was opened. A row that is an item is written as the id of the item.
+- Words are looked for one by one, also those of two characters.
+- Two openings at the same time in two repositories would not see each other's records. So an opening first notes its targets in the database. The second one is told to ask again in a moment. The note loses its force after five minutes.
+
+### The records {#work-records}
+
+One kind, `work_event`, takes the place of `handoff`. Each event is a file:
+
+```
+kind=work_event/work=<work>/<work>_<event>_<digest>.json
+```
+
+| event | says |
+|---|---|
+| `open` | kind, title, targets, list, deliverables, search record, trial, directives, branches, what was not compared, and for a finished result the reason to open it again |
+| `answer` | the other work, one of the five answers, a reference, a reason |
+| `look` | what the second reader of a "separately" found |
+| `hand_over` | to whom, the brief, the rows left, the number of the hold; for a take-over the reason |
+| `ask`, `wait`, `block`, and `settle`, which ends one | whom or what, a reference |
+| `close` | the result of each deliverable, the state of each row, the time and commit it was true for, and whether it is the current result |
+| `withdraw` | the reason |
+
+An event never replaces another. The id of a work is any short word, so an imported one stays as it is.
+
+Two clones may write at the same time. Their files have different names, so git merges them. The order is a counter, then the time, then the id of the event, as for the steps of a workflow. Of two closings the first counts, the results of both stay, and the second is reported. Two works opened on one item stay open and are shown as unanswered.
+
+### Holding {#hold-numbers}
+
+- A hold is taken in one transaction, so of two at once one gets it, and the other is told who has it.
+- The next number is one more than the highest in the database and in the records. A save must match the number, the actor and the session. So a number that an old backup makes the server give twice lets nobody in.
+- Taking, saving and letting go make no commit.
+- The client writes a draft on its machine first and then sends it. A refused draft stays there.
+- A work written down while the server was away has its id and its key already. It is sent with the next command that reaches the server, and opens once. If it needs an answer it stays on the machine until it has one.
+
+## What was tried
+
+On 19 real pairs of works that overlapped, and 342 pairs that did not:
+
+| method | overlaps found | unrelated pairs hit |
+|---|---|---|
+| similar text | 3 of 19 | measured another way |
+| the same item | 9 of 19 | 3.2% |
+| the same item or one above or below | 12 of 19 | 8.2% |
+| of the 7 left: a search record written by an agent that did not know | 4 of 7 | asks nothing by itself |
+| of the 3 left: lists compared as sets | 1 of 3 | not measured |
+| of the 2 left: one line for each repository | 1 of 2 | not measured |
+| new names in the code compared with other repositories | 0 of 7 | 1.7% of commits |
+
+One pair was missed by all of them: the finished table was there, and the searching agent stopped at a similar one next to it. That is why an item has one current table, shown first. The standing subjects and the line for each repository were chosen after seeing the cases, so all of this is measured again on new ones.
+
+## Taken from other fields
+
+| structure | field | left out |
+|---|---|---|
+| a finished matter needs a new fact to be opened again | courts | deadlines; binding only the parties |
+| the record of a search, also when it found nothing | patent examination | long duties of disclosure; cutting by class |
+| the same thing is known by its parts, not its name | registries of substances | a central authority |
+| try what exists on the same input first | health insurance | a committee for each case |
+| a state for each row, and a stamp | aircraft maintenance | certificates |
+| one performer for each deliverable | construction | silence as acceptance |
+| where every old article went | codification of law | dates of commencement |
+
+## Rejected
+
+- **Warning of similar text.** It showed the earlier work in 3 of 19 cases, and most of its lines were useless.
+- **Holds that run out.** A worker that pauses would lose its work to another.
+- **A hash of the text as the link.** Every correction would ask for approval again.
+- **An id of the work in each commit.** Public repositories would show the ids of private works. A work knows its branches.
+- **Writing in two places while moving.** One place decides.
+
+## Stages
+
+1. **Items and works:** sources, opening, the comparison, answers, holding, handing over and closing. canon's own repository uses it first.
+2. **Moving in:** import of hand-over chains with their ids, holders and drafts, in one step after a rehearsal.
+3. **Replacement and open items:** the line for each old item, and the closing condition of a milestone.
+4. **Directives:** their states, and the daily list of those that are open.
+5. **Reading:** what a product board needs, in one answer.

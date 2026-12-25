@@ -415,43 +415,6 @@ const ALLOWLIST: &[(&str, &str)] = &[
         "crates/canon-cli/src/scaffold_comments.rs",
         "the old scaffold lines a migrate removes",
     ),
-    // The handoff record's field name, kept (question 3 of the brief).
-    (
-        "crates/canon-model/src/handoff.rs",
-        "reads and writes `openspec_change_slug`",
-    ),
-    (
-        "crates/canon-ingest/src/artifact_adapters/handoff.rs",
-        "reads `openspec_change_slug`",
-    ),
-    (
-        "crates/canon-cli/src/search/graph.rs",
-        "reads `openspec_change_slug`",
-    ),
-    (
-        "crates/canon-vocab/src/handoff_compile.rs",
-        "reads `openspec_change_slug`",
-    ),
-    (
-        "crates/canon-ingest/tests/handoff_fixture.rs",
-        "the field's fixture test",
-    ),
-    (
-        "crates/canon-cli/tests/artifact_ingest.rs",
-        "builds a handoff with the field",
-    ),
-    (
-        "crates/canon-cli/tests/dry_run.rs",
-        "builds a handoff with the field",
-    ),
-    (
-        "crates/canon-cli/tests/query_plugin.rs",
-        "builds a handoff with the field",
-    ),
-    (
-        "crates/canon-cli/tests/support/mod.rs",
-        "builds a handoff with the field",
-    ),
     // The one comment of the policy file the human approved (question 4 of the brief).
     (".canon/policy.yaml", "line 1 comment"),
     // An approved brief names the removed `artifacts:` key its change keeps refusing; editing it would void the approval.
@@ -503,11 +466,6 @@ const ALLOWLIST: &[(&str, &str)] = &[
         ".canon/specs/kind=feature/area=plans/release054.feature",
         "the scenarios of this change",
     ),
-    // A handoff's `openspec_change_slug` in a conformance case's expected output (the 0.17.0 scaffold input of scenario 04 is a fixture).
-    (
-        "conformance/cases/context-json-policy-summary/expected/1.out",
-        "prints a handoff with `openspec_change_slug`",
-    ),
     // The website's generated copy of the removed-spellings table.
     (
         "packages/website/src/content/docs/cli.mdx",
@@ -525,35 +483,6 @@ const ALLOWLIST: &[(&str, &str)] = &[
     (
         ".canon/specs/kind=feature/area=gate/release054.feature",
         "the scenarios of this change (flow tag)",
-    ),
-    // Schemas and fixtures of the handoff record (the field name stays).
-    (
-        "crates/canon-model/schemas/handoff.schema.json",
-        "the handoff schema",
-    ),
-    (
-        "crates/canon-model/fixtures/malformed/unregistered-handoff-domain.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-model/fixtures/well-formed/handoff.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/abandoned.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/done.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/in-progress-claimed.json",
-        "a handoff fixture",
-    ),
-    (
-        "crates/canon-ingest/tests/fixtures/handoffs/pending-never-claimed.json",
-        "a handoff fixture",
     ),
 ];
 
@@ -631,33 +560,6 @@ fn plans_release054_03_no_live_file_outside_the_allowlist_spells_openspec() {
         missing.is_empty(),
         "these allowlist entries no longer spell the word; remove them: {missing:#?}"
     );
-}
-
-/// plans.release054.03 (failure path): a handoff-field file keeps only the field's name: every use of the word in the files that
-/// read or write `openspec_change_slug` is that name.
-#[test]
-fn plans_release054_03_the_handoff_files_keep_only_the_field_name() {
-    let root = repo_root();
-    for path in [
-        "crates/canon-model/src/handoff.rs",
-        "crates/canon-ingest/src/artifact_adapters/handoff.rs",
-        "crates/canon-cli/src/search/graph.rs",
-        "crates/canon-vocab/src/handoff_compile.rs",
-        "crates/canon-ingest/tests/handoff_fixture.rs",
-        "crates/canon-cli/tests/artifact_ingest.rs",
-        "crates/canon-cli/tests/dry_run.rs",
-        "crates/canon-cli/tests/query_plugin.rs",
-        "crates/canon-cli/tests/support/mod.rs",
-    ] {
-        let text = std::fs::read_to_string(root.join(path)).unwrap();
-        let rest = text
-            .replace("openspec_change_slug", "")
-            .replace("openspecChangeSlug", "");
-        assert!(
-            !rest.to_lowercase().contains("openspec"),
-            "{path} spells the word beyond the field name"
-        );
-    }
 }
 
 // ── migrate.release054.04 ──

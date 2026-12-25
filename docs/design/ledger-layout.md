@@ -2,7 +2,7 @@
 status: Accepted
 ---
 
-# Ledger file naming
+# Ledger file naming {#record-files}
 
 - **Scope:** the name every stored record gets, in every store: the ledger
   (`.canon/ledger`, `.canon/archive`, `.canon/ledger/_staging`), plugin
@@ -48,7 +48,7 @@ See the per-kind pre-0.30 paths in [Today](ledger-layout.gen.md#today-change) (`
    `kind = 'evidence_record'`; archive scoping parses stems; overlay keys are
    split on `__`; the conformance normalizer matches `__<12 hex>.json`.
 
-## Rule
+## Rule {#record-names}
 
 ```
 kind=<kind>/<component>_<component>…_<digest8>.json
@@ -112,7 +112,7 @@ plain number 1. Example: today's review path is 48 tokens, the new one 18.
 - **R6. Canonical text, then escape.** A typed component is written in its
   canonical lowercase form (a ULID such as `RunId` is case-insensitive
   Crockford, so it is written lowercase and stays 26 characters). A
-  free-text component (regime key segment, handoff id) has every
+  free-text component (regime key segment, work id) has every
   byte outside `[a-z0-9.-]` (uppercase and `_` included) replaced by `+` and
   two lowercase hex digits; a typed id with such a character (a task id's
   `#`) is escaped the same way. `+` is chosen because a path and a URL leave

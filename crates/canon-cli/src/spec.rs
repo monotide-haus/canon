@@ -28,7 +28,7 @@ use atip::doc::{
 };
 use atip::{ArgRow, Catalog, Collection, Op, Projection, Table};
 use clap::parser::ValueSource;
-use clap::{Arg, ArgAction, ArgMatches, Command};
+use clap::{Arg, ArgAction, Command};
 use serde_json::{json, Map, Value};
 
 use crate::role::Role;
@@ -62,7 +62,7 @@ const ENV_VARS: &[EnvVar] = &[
 /// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the
 /// commit whose code is read; `CANON_RECORDS_REF`, the ref that holds the history of `.canon/`; `CANON_TOKEN_NAME`, the name of
 /// the token the caller signed in with; `CANON_SERVED`, set on every call, so that no text tells the caller to write a file of a
-/// folder; `CANON_REQUEST_FILES`, the files a call brought, the only ones of the folder a served run opens for what it binds;
+/// folder; `CANON_WORKS`, where the works of all its repositories are kept and which of those the caller may read; `CANON_REQUEST_FILES`, the files a call brought, the only ones of the folder a served run opens for what it binds;
 /// `CANON_MOVED_EVIDENCE`, a file with the originals of moved evidence that `query --history` shows), a build input,
 /// the roots canon points its own DuckDB views at, and debug-build test seams (`CANON_WITNESS_DIR`:
 /// where a debug build records which (command, report) pairs it emitted, for the T9 witness; `CANON_TEST_PANIC`:
@@ -109,6 +109,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_STOP_AT",
     "CANON_TOKEN_NAME",
     "CANON_WITNESS_DIR",
+    "CANON_WORKS",
 ];
 
 /// Every `CANON_*` variable the spec names.
@@ -127,6 +128,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("CHANGE_ID", ValueType::String),
     ("FORMAT:PATH", ValueType::String),
     ("ID", ValueType::String),
+    ("ITEM_ID", ValueType::String),
     ("KEY", ValueType::String),
     ("MEANING", ValueType::String),
     ("NAME", ValueType::String),
@@ -146,6 +148,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("TASK_ID", ValueType::String),
     ("TEXT", ValueType::String),
     ("TIMESTAMP", ValueType::String),
+    ("WORD", ValueType::String),
 ];
 
 /// How a default that clap does not hold is found, for the arguments whose help promises one: `(command or "*", argument
@@ -164,6 +167,17 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("dashboard", "snapshot", "regenerated fresh each run"),
     ("changes list", "pullRequest", "every change"),
     ("files put", "expected", "the file is written as it is"),
+    ("works open", "workKind", "`fix` for one item without a list"),
+    ("works open", "title", "the title of the first item"),
+    ("works open", "work", "canon makes one"),
+    ("works save", "number", "the hold this actor and session have"),
+    ("works hand", "number", "the hold this actor and session have"),
+    ("works close", "number", "the hold this actor and session have"),
+    ("works hand", "rows", "as last saved"),
+    ("works close", "rows", "as last saved"),
+    ("works close", "work", "the one work this actor and session hold"),
+    ("works release", "work", "every work this actor and session hold"),
+    ("works settle", "event", "the only one that stands"),
     ("migrate-revert", "backup", "the newest under .canon/migrate-backup/"),
     ("scenarios create", "change", "the --subject's newest adopted change"),
     ("scenarios create", "feature", "derived from the scenario tag"),
@@ -209,6 +223,8 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("texts", false, None),
     ("findings", false, None),
     ("gate", true, None),
+    ("items", false, None),
+    ("works", false, None),
     ("inventory", true, None),
     ("ledger", true, None),
     ("plugins", false, None),
@@ -251,6 +267,16 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "subjects unadopt",
     "tasks done",
     "texts put",
+    "works ask",
+    "works block",
+    "works claim",
+    "works hand",
+    "works look",
+    "works save",
+    "works settle",
+    "works take-over",
+    "works wait",
+    "works withdraw",
 ];
 
 /// The required arguments of each operation, by their catalog names (ATIP-0019 1.1). clap requires no argument (a
@@ -360,6 +386,21 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("subjects unadopt", &["id", "change"]),
     ("tasks done", &["id", "parent"]),
     ("trace", &["trace"]),
+    ("works ask", &["id", "whom", "actor"]),
+    ("works block", &["id", "on", "actor"]),
+    ("works claim", &["id", "actor"]),
+    ("works close", &["actor"]),
+    ("works get", &["id"]),
+    ("works hand", &["id", "receiver", "actor"]),
+    ("works look", &["id", "verdict", "actor"]),
+    ("works open", &["items", "actor"]),
+    ("works release", &["actor"]),
+    ("works save", &["id", "file", "actor"]),
+    ("works settle", &["id", "actor"]),
+    ("works take-over", &["id", "reason", "actor"]),
+    ("works wait", &["id", "on", "actor"]),
+    ("works withdraw", &["id", "reason", "actor"]),
+    ("works-backup", &["output"]),
 ];
 
 /// What `when` says of the batch output of an operation that takes a batch.
@@ -570,21 +611,17 @@ fn constraint_of(cmd: &Command, rule: &crate::arg_rules::Rule) -> Built<Constrai
 }
 
 /// The input document (ATIP-0034) the command line `line` gives: each argument given on it, by its catalog name, typed.
-/// Examples and `rejects` are written as command lines in canon's tables and published as documents. `root` is parsed on in
-/// place: one built tree reads every line, as cloning it per line cost most of a call (0.52, #180).
-fn document_of(root: &mut Command, line: &str) -> Built<Value> {
+/// Examples and `rejects` are written as command lines in canon's tables and published as documents. `cmd`, the built command
+/// `path` names, is parsed on in place: it reads the words from its own name on, so no line costs a parse of the whole tree.
+fn document_of(cmd: &mut Command, path: &str, line: &str) -> Built<Value> {
     let words = crate::shell::split_argv(line);
-    let matches = root
-        .try_get_matches_from_mut(&words)
-        .map_err(|error| format!("`{line}` does not parse: {}", error.kind()))?;
-    let root: &Command = root;
-    let (mut cmd, mut leaf): (&Command, &ArgMatches) = (root, &matches);
-    while let Some((name, sub)) = leaf.subcommand() {
-        cmd = cmd
-            .find_subcommand(name)
-            .ok_or_else(|| format!("`{line}`: no command `{name}`"))?;
-        leaf = sub;
+    let depth = path.split(' ').count();
+    if !words.iter().skip(1).take(depth).eq(path.split(' ')) {
+        return Err(format!("`{line}` is no call of `{path}`"));
     }
+    let leaf = cmd
+        .try_get_matches_from_mut(&words[depth..])
+        .map_err(|error| format!("`{line}` does not parse: {}", error.kind()))?;
     let mut document = Map::new();
     for arg in cmd.get_arguments().filter(|arg| !is_transport(arg)) {
         let id = arg.get_id().as_str();
@@ -678,18 +715,19 @@ fn stub() -> Value {
     json!({ "type": "object", "$comment": STUB_MARKER })
 }
 
-/// The row of the operation `path` in canon's table. Its example is read on `root` (built) before its command is borrowed from it;
-/// `relaxed` is the tree of the first parse ([`crate::arg_rules::relaxed::tree`]): a validator's `rejects` are values its own
-/// parser would refuse, so they are read there.
-fn op_of(root: &mut Command, relaxed: &mut Command, path: &str, stage: Stage) -> Built<Op> {
-    let example = document_of(
-        root,
-        example_for(path).ok_or_else(|| format!("`{path}` has no example"))?,
-    )?;
+/// The row of the operation `path` in canon's table. `root` is built. A validator's `rejects` are values the command's own
+/// parser would refuse, so they are read as the first parse reads them ([`crate::arg_rules::relaxed::leaf`]).
+fn op_of(root: &mut Command, path: &str, stage: Stage) -> Built<Op> {
     let cmd = path
         .split(' ')
-        .try_fold(&*root, |node, word| node.find_subcommand(word))
+        .try_fold(root, |node, word| node.find_subcommand_mut(word))
         .ok_or_else(|| format!("`{path}` is no command of the tree"))?;
+    let example = document_of(
+        cmd,
+        path,
+        example_for(path).ok_or_else(|| format!("`{path}` has no example"))?,
+    )?;
+    let cmd: &Command = cmd;
     let meta =
         meta_for(path).ok_or_else(|| format!("`{path}` has no row in the metadata table"))?;
     let facts = facts_for(path).ok_or_else(|| format!("`{path}` has no row in the facts table"))?;
@@ -776,11 +814,14 @@ fn op_of(root: &mut Command, relaxed: &mut Command, path: &str, stage: Stage) ->
             op = op.constraint(constraint);
         }
     }
+    let mut relaxed = None;
     for validator in crate::arg_rules::validators_for(path) {
+        let relaxed =
+            relaxed.get_or_insert_with(|| crate::arg_rules::relaxed::leaf(cmd.clone(), path));
         let rejects = validator
             .rejects
             .iter()
-            .map(|line| document_of(relaxed, line))
+            .map(|line| document_of(relaxed, path, line))
             .collect::<Built<Vec<_>>>()?;
         let arguments = validator
             .arguments
@@ -880,10 +921,9 @@ fn table_at(root: &mut Command, stage: Stage) -> Built<Table> {
             table = table.argument(atip::id::clap_argument_name(arg), row);
         }
     }
-    let mut relaxed = crate::arg_rules::relaxed::tree(root.clone());
     let paths: Vec<String> = leaves(root).into_iter().map(|(path, _)| path).collect();
     for path in paths {
-        table = table.op(op_id(&path), op_of(root, &mut relaxed, &path, stage)?);
+        table = table.op(op_id(&path), op_of(root, &path, stage)?);
     }
     Ok(table)
 }

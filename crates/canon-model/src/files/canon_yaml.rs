@@ -14,8 +14,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, JsonSchema)]
 #[schemars(deny_unknown_fields, title = "canon configuration (canon.yaml)")]
 pub struct CanonYaml {
-    /// The domains this repo activates in the Handoff body template registry.
-    pub handoff_templates: Option<Vec<String>>,
     /// Where the records live, and how evidence attachments go into git.
     pub storage: Option<StorageSection>,
     /// The repository of a canon server that commands run in this folder work on (0.63).
@@ -49,6 +47,63 @@ pub struct CanonYaml {
     pub workflows: Option<WorkflowsSection>,
     /// Declarative roadmap and repository status snapshot verification (0.60).
     pub roadmap: Option<RoadmapSection>,
+    /// Where the items a work can be about are read from.
+    pub items: Option<ItemsSection>,
+    /// How canon keeps who holds a work.
+    pub works: Option<WorksSection>,
+}
+
+/// `works:`: how canon keeps who holds a work.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorksSection {
+    /// After how many hours without a call from its session a hold is free for another (default `24`, minimum `1`).
+    #[serde(default = "default_silent_after_hours")]
+    #[schemars(range(min = 1, max = 87600))]
+    pub silent_after_hours: u32,
+}
+
+impl Default for WorksSection {
+    fn default() -> Self {
+        Self {
+            silent_after_hours: default_silent_after_hours(),
+        }
+    }
+}
+
+/// The default of `works.silent_after_hours`: a day.
+pub fn default_silent_after_hours() -> u32 {
+    24
+}
+
+/// `items:`: the files that hold the items of the repository. Scenarios and the standing subjects are items without
+/// being named here.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ItemsSection {
+    #[serde(default)]
+    pub sources: Vec<ItemSource>,
+}
+
+/// One `items.sources` entry: `headings` or `json`, never both. The other keys belong to `json`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ItemSource {
+    /// The first part of its items' ids, `<id>#<item>`.
+    #[schemars(pattern(super::workflow::ID_PATTERN), length(min = 1, max = 60))]
+    pub id: String,
+    /// A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.
+    pub headings: Option<String>,
+    /// A JSON file, relative to the repository, that holds a list.
+    pub json: Option<String>,
+    /// The JSON pointer of the list (`/screens`); absent: the document is the list.
+    pub list: Option<String>,
+    /// The member with an entry's id (default `id`).
+    pub item: Option<String>,
+    /// The member with an entry's title; absent: the id is the title.
+    pub title: Option<String>,
+    /// The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`.
+    pub parent: Option<String>,
 }
 
 /// `roadmap:` (0.60): verification of the declarative roadmap (`spec/roadmap.json`) and of the status snapshot `status_path` names.

@@ -586,6 +586,51 @@ pub fn validate_document(document: &Value) -> Vec<String> {
 
 // ---- the state a leaf's example needs, shared by T9 and T12 ----
 
+/// What the examples of `canon works` name and no repository has, and what [`case`] puts there instead: the number of a work, and
+/// the commit that is its result.
+pub const WORKS_EXAMPLES: [(&str, &str); 2] = [
+    ("5ad569a6", "login-work"),
+    ("code=3f2a91bc", "code=docs/design.md"),
+];
+
+/// An item, and a work about it in the state the example of `canon <name>` begins with.
+fn prepare_works(name: &str, repo: &Path, home: &Path) {
+    let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
+    let items = "items:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n";
+    put(repo, "canon.yaml", &format!("{items}{config}"));
+    put(repo, "docs/design.md", "# Login {#login}\n");
+    put(repo, "draft.md", "half done\n");
+    put(repo, "brief.md", "go on with the second half\n");
+    let open = |work: &str, actor: &str, session: &str, more: &[&str]| {
+        let mut argv = vec!["works", "open", "design#login", "--work", work];
+        argv.extend(["--actor", actor, "--session", session]);
+        argv.extend(more);
+        ok(repo, home, &argv);
+    };
+    let work = WORKS_EXAMPLES[0].1;
+    match name {
+        "works open" => {}
+        "works claim" => open(work, "ada", "s-1", &["--no-claim"]),
+        "works take-over" => open(work, "bo", "s-2", &[]),
+        "works look" => {
+            open("other-work", "cy", "s-3", &[]);
+            let answer = [
+                "--answer",
+                "separately:other-work",
+                "--reason",
+                "another part",
+            ];
+            open(work, "bo", "s-2", &answer);
+        }
+        _ => open(work, "ada", "s-1", &[]),
+    }
+    if name == "works settle" {
+        let ask = ["works", "ask", work, "--whom", "bo", "--note", "which?"];
+        let by = ["--actor", "ada", "--session", "s-1"];
+        ok(repo, home, &[&ask[..], &by].concat());
+    }
+}
+
 /// What one leaf's two runs happen in: the directory, the command line, the environment.
 pub struct Case {
     pub dir: PathBuf,
@@ -726,6 +771,17 @@ pub fn story_argv_of(node: &Value) -> Vec<String> {
                 "the example names the story's strategy: {argv:?}"
             );
             argv
+        }
+        path if path.starts_with("works ") => {
+            WORKS_EXAMPLES
+                .into_iter()
+                .fold(argv, |argv, (example, there)| {
+                    if argv.iter().any(|token| token == example) {
+                        swapped(argv, example, there)
+                    } else {
+                        argv
+                    }
+                })
         }
         _ => argv,
     }
@@ -881,6 +937,9 @@ pub fn case(name: &str, base: &Path, home: &Path) -> Case {
             ok(&repo, home, &["inventory", "sync"]);
         }
         "strategies promote" => seed_strategy(&repo, STORY_STRATEGY_ID),
+        name if name.starts_with("works ") => {
+            prepare_works(name, &repo, home);
+        }
         _ => {}
     }
     Case {

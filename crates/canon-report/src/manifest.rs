@@ -53,7 +53,7 @@ pub struct Manifest {
     /// it is named, discovered from the tier's own `kind=`
     /// directories rather than from any list
     /// (`crate::digest`'s `overlay_kind_dirs`). It excludes exactly four
-    /// core kinds: `run`, `handoff`, `trajectory`, `strategy_item`.
+    /// core kinds: `run`, `work_event`, `trajectory`, `strategy_item`.
     ///
     /// So a snapshot whose `mart_run_observability`/`mart_role_memory`/
     /// `mart_flywheel_funnel` rows moved — those are built from the

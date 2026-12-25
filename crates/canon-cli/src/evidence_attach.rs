@@ -24,10 +24,12 @@
 //! writes it: classname (a JUnit describe path) first, then name;
 //! dotted (`cart.add.04`) or with dots and hyphens as underscores
 //! (`cart_add_04`, the form a test function can carry) — equals the
-//! scenario id. A Cucumber tag equal to the scenario id also binds. A
-//! case that only MENTIONS another id after its own
-//! (`game.session.04: restarting as in game.session.01`) is never bound
-//! to the mentioned one. PLUS every case named by a
+//! scenario id. Dotted ids right after the leading one, with only spaces
+//! and commas between (`cart.add.04, cart.add.05: …`), are its own too:
+//! one test can prove several scenarios. A Cucumber tag equal to the
+//! scenario id also binds. A case that only MENTIONS another id after
+//! its own (`game.session.04: restarting as in game.session.01`) is
+//! never bound to the mentioned one. PLUS every case named by a
 //! `--report-case <name>` (repeatable; the case whose name equals it,
 //! or ends with `::<name>`, so a Rust test is named by its function).
 //! Each bound case is its own attachment, carrying that case's name and
@@ -1162,16 +1164,20 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
 
     let mut unindexed: BTreeMap<String, String> = BTreeMap::new();
     for report in &reports {
-        for case in report
-            .cases
-            .iter()
-            .filter(|c| !request.indexed.iter().any(|id| owns_scenario(c, id)))
-        {
-            match case_scenario_token(case) {
-                Some(id) => {
+        for case in &report.cases {
+            let is_owned = request.indexed.iter().any(|id| owns_scenario(case, id));
+            let ids = case_scenario_tokens(case);
+            if ids.is_empty() && !is_owned {
+                batch.without_id += 1;
+            }
+            for id in ids {
+                // an underscored id only leads, and may be the end of one with a hyphen
+                let is_indexed = |known: &&str| {
+                    *known == id || (!id.contains('.') && leads_with(id_text(case), known))
+                };
+                if !request.indexed.iter().any(is_indexed) {
                     unindexed.entry(id).or_insert_with(|| case.name.clone());
                 }
-                None => batch.without_id += 1,
             }
         }
     }
@@ -1265,22 +1271,58 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
     Ok(batch)
 }
 
-/// The scenario id `case` leads with, as written (module doc): a tag
-/// shaped like one, else the leading id of its classname, then its name.
-/// `None` when it carries none.
-fn case_scenario_token(case: &ReportCase) -> Option<String> {
-    if let Some(tag) = case
-        .tags
-        .iter()
-        .find(|t| leading_id_end(t) == Some(t.len()) && t.split('.').count() == 3)
-    {
-        return Some(tag.clone());
+/// The scenario ids `case` is for, as written (module doc): every tag
+/// shaped like one, else those its classname leads with, then its name.
+fn case_scenario_tokens(case: &ReportCase) -> Vec<String> {
+    let tags: Vec<String> = case.tags.iter().filter(|t| is_id(t)).cloned().collect();
+    if !tags.is_empty() {
+        return tags;
     }
-    let text = if leading_id_end(&case.group).is_some() {
+    let text = id_text(case);
+    let Some((start, end)) = leading_id(text) else {
+        return Vec::new();
+    };
+    std::iter::once(&text[start..end])
+        .chain(ids_right_after(&text[end..]))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Where the ids of `case` stand: its classname when that has one, else its name.
+fn id_text(case: &ReportCase) -> &str {
+    if leading_id_end(&case.group).is_some() {
         &case.group
     } else {
         &case.name
-    };
+    }
+}
+
+/// Whether the whole of `token` is one dotted scenario id.
+fn is_id(token: &str) -> bool {
+    leading_id_end(token) == Some(token.len()) && token.split('.').count() == 3
+}
+
+/// The dotted ids `rest` begins with, each after spaces and commas alone.
+fn ids_right_after(rest: &str) -> impl Iterator<Item = &str> {
+    let mut rest = rest;
+    std::iter::from_fn(move || {
+        let next = rest.trim_start_matches([' ', ',']);
+        let is_of_id =
+            |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-');
+        let end = next.bytes().take_while(|b| is_of_id(*b)).count();
+        // a full stop or a dash after an id is the title's
+        let token = next[..end].trim_end_matches(['.', '-']);
+        let after = &next[token.len()..];
+        if next.len() == rest.len() || !is_id(token) {
+            return None;
+        }
+        rest = after;
+        Some(token)
+    })
+}
+
+/// Where the first scenario id of `text` starts and ends.
+fn leading_id(text: &str) -> Option<(usize, usize)> {
     let end = leading_id_end(text)?;
     let bytes = text.as_bytes();
     // `leading_id_end` guarantees `<area><sep><surface><sep><digits>`.
@@ -1302,7 +1344,7 @@ fn case_scenario_token(case: &ReportCase) -> Option<String> {
             .count();
     let area_end = surface_start - 1;
     let start = area_end - bytes[..area_end].iter().rev().take_while(segment).count();
-    Some(text[start..end].to_string())
+    Some((start, end))
 }
 
 fn format_name(format: ReportFormat) -> &'static str {
@@ -1517,23 +1559,25 @@ pub fn match_cases<'c>(
 /// Whether `case` is `id`'s own case (module doc): a Cucumber tag equal
 /// to `id`, or `id` as the case's LEADING scenario id — the first
 /// scenario-id-shaped token of its full name, read as a runner writes
-/// it: the classname (a describe path) first, then the name. A case
-/// for `game.session.04` that mentions `game.session.01` later is
-/// `.04`'s alone.
+/// it: the classname (a describe path) first, then the name — or one of
+/// the ids right after that. A case for `game.session.04` that mentions
+/// `game.session.01` later is `.04`'s alone.
 fn owns_scenario(case: &ReportCase, id: &str) -> bool {
     if case.tags.iter().any(|t| t == id) {
         return true;
     }
+    let text = id_text(case);
+    leads_with(text, id)
+        || leading_id_end(text)
+            .is_some_and(|end| ids_right_after(&text[end..]).any(|other| other == id))
+}
+
+/// Whether the first scenario id of `text` is `id`, dotted or underscored.
+fn leads_with(text: &str, id: &str) -> bool {
     let underscored = id.replace(['.', '-'], "_");
-    let text = if leading_id_end(&case.group).is_some() {
-        &case.group
-    } else {
-        &case.name
-    };
     leading_id_end(text).is_some_and(|end| {
-        let lead = &text[..end];
         [id, underscored.as_str()].iter().any(|form| {
-            lead.strip_suffix(form).is_some_and(|before| {
+            text[..end].strip_suffix(form).is_some_and(|before| {
                 !before
                     .chars()
                     .next_back()
@@ -2520,6 +2564,90 @@ mod tests {
             "build v1.2.10 then game.session.07",
             "--report-case still binds a case by name"
         );
+    }
+
+    /// evidence.add.144, .145, .146: one test can prove several scenarios. Its title starts with their ids, or its tags name them;
+    /// each that is indexed gets a record, and each other one is named (#426).
+    #[test]
+    fn evidence_add_144_a_case_gives_a_record_for_every_id_its_title_starts_with() {
+        let junit = r#"<testsuite>
+            <testcase classname="src/cart.test.ts" name="cart.add.01 cart.add.02, cart.add.03: a blank title is refused"/>
+            <testcase classname="src/cart.test.ts" name="cart.add.04, cart.add.09. Refuses what cart.add.05 takes"/>
+            <testcase classname="cart.add.06,cart.add.07 &gt; empty" name="cart.add.05 stays"><failure/></testcase>
+            <testcase classname="cart" name="tests::cart_add_08_takes_only_10"/>
+            <testcase classname="cart" name="cart_add_13 cart.add.08: takes ten"/>
+            <testcase classname="cart" name="tests::cart_gift_wrap_01_folds"/>
+        </testsuite>"#;
+        let cucumber = r#"[{"name": "Cart", "elements": [
+            {"type": "scenario", "name": "Both", "tags": [{"name": "@cart.add.10"}, {"name": "@cart.add.11"}, {"name": "@cart.add.12"}],
+             "steps": [{"result": {"status": "passed"}}]}]}]"#;
+        let repo = tempfile::tempdir().unwrap();
+        std::fs::write(repo.path().join("junit.xml"), junit).unwrap();
+        std::fs::write(repo.path().join("cucumber.json"), cucumber).unwrap();
+        let batch = bind_all_scenarios(&BatchRequest {
+            repo: repo.path(),
+            scoped_artifacts: &[],
+            reports: &[
+                (ReportFormat::Junit, repo.path().join("junit.xml")),
+                (ReportFormat::Cucumber, repo.path().join("cucumber.json")),
+            ],
+            indexed: &[
+                "cart.add.01",
+                "cart.add.02",
+                "cart.add.03",
+                "cart.add.04",
+                "cart.add.05",
+                "cart.add.06",
+                "cart.add.07",
+                "cart.add.08",
+                "cart.add.10",
+                "cart.add.11",
+                "cart.gift-wrap.01",
+            ],
+            verdict: None,
+            max_bytes: 1024 * 1024,
+        })
+        .unwrap();
+
+        let recorded: Vec<(&str, EvidenceVerdict)> = batch
+            .scenarios
+            .iter()
+            .map(|s| (s.scenario_id.as_str(), s.verdict))
+            .collect();
+        let (passed, failed) = (EvidenceVerdict::Faithful, EvidenceVerdict::Divergent);
+        assert_eq!(
+            recorded,
+            [
+                ("cart.add.01", passed),
+                ("cart.add.02", passed),
+                ("cart.add.03", passed),
+                ("cart.add.04", passed),
+                ("cart.add.06", failed),
+                ("cart.add.07", failed),
+                ("cart.add.08", passed),
+                ("cart.add.10", passed),
+                ("cart.add.11", passed),
+                ("cart.gift-wrap.01", passed),
+            ],
+            "cart.add.05 is only mentioned"
+        );
+        let unindexed: Vec<(&str, &str)> = batch
+            .unindexed
+            .iter()
+            .map(|(id, case)| (id.as_str(), case.as_str()))
+            .collect();
+        assert_eq!(
+            unindexed,
+            [
+                (
+                    "cart.add.09",
+                    "cart.add.04, cart.add.09. Refuses what cart.add.05 takes"
+                ),
+                ("cart.add.12", "Both"),
+                ("cart_add_13", "cart_add_13 cart.add.08: takes ten"),
+            ]
+        );
+        assert_eq!(batch.without_id, 0);
     }
 
     /// 0.14 D5: `--report-case` is repeatable and ADDS to the id-carrying

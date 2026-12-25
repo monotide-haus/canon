@@ -1,7 +1,6 @@
-//! The task-atom / handoff-body YAML record (design.md D2): "a typed task
+//! The task-atom YAML record (design.md D2): "a typed task
 //! atom is one YAML record — `{id, tag, attrs}` where `tag` names a
-//! directive ... and `attrs` supplies that directive's declared attributes
-//! ... A handoff body is likewise `{tag: "handoff-<domain>", attrs: {…}}`".
+//! directive ... and `attrs` supplies that directive's declared attributes".
 //! A NEW, canon-authored parser — deliberately NOT the donor vocabulary
 //! system's
 //! line-based `::tag attr=value` scene-DSL grammar (D2 Non-Goals): an atom
@@ -15,9 +14,9 @@ use serde::Deserialize;
 use crate::checker::{check_directive, Diagnostic};
 use crate::manifest::snapshot::CapabilitySnapshot;
 
-/// One `{id, tag, attrs}` record — a task atom (`tag: "task"`) or a handoff
-/// body (`tag: "handoff-<domain>"`), both validated through the identical
-/// pipeline (D5). `attrs` keeps each value as raw `serde_yaml::Value` so the
+/// One `{id, tag, attrs}` record: a task atom (`tag: "task"`), or an atom of a
+/// directive a consumer plugin declares, validated through the identical
+/// pipeline. `attrs` keeps each value as raw `serde_yaml::Value` so the
 /// checker (which needs the ORIGINAL shape — a mapping for `evidence`, a
 /// plain scalar otherwise) can judge it against its declared [`crate::
 /// manifest::types::Type`] without a lossy intermediate conversion.

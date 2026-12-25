@@ -1,7 +1,5 @@
-//! The thirteen non-`Handoff` record kinds (task 1.2). `Handoff` itself
-//! lives in [`crate::handoff`] — its state machine and per-domain body
-//! template registry (design D4/D5) are large enough to earn their own
-//! module.
+//! The record kinds (task 1.2), but for `WorkEvent`, which has a module of
+//! its own: [`crate::work_event`].
 //!
 //! Every type here composes [`Envelope`] via `#[serde(flatten)]` and
 //! implements [`CanonRecord`]; every join-spine-key-shaped field uses
@@ -149,9 +147,7 @@ pub enum SubjectStatus {
 /// `design`, `dev`, `data`, `test`) lives in the `canon/vocab` plugin
 /// (S10) and is extended per-repo there; canon-model deliberately does
 /// NOT encode which domains a repo activates — it validates the slug
-/// shape and nothing more, mirroring exactly how
-/// [`crate::handoff::HandoffBody`]'s `domain` keeps its vocabulary out
-/// of this crate. A PRESENT-but-malformed domain fails this record's
+/// shape and nothing more. A PRESENT-but-malformed domain fails this record's
 /// whole `Deserialize` (→ malformed, never silently kept); an absent
 /// `domain` is a missing required field, also a hard error.
 fn deserialize_domain_slug<'de, D>(deserializer: D) -> Result<String, D::Error>
@@ -443,7 +439,7 @@ pub struct Task {
     /// to order them. Without the bump it fell through to the
     /// lexicographic digest tie-break and surfaced this field on an
     /// arbitrary SUBSET of one file's rows. See
-    /// [`RecordKind::schema_version`] for why `Run`/`Handoff` gained
+    /// [`RecordKind::schema_version`] for why `Run` gained
     /// fields on the same branch and correctly stayed at `1`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub depends_on: Vec<TaskId>,

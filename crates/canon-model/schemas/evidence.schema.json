@@ -838,7 +838,7 @@
         "task",
         "scenario",
         "run",
-        "handoff",
+        "work_event",
         "review",
         "divergence",
         "trajectory",

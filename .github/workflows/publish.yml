@@ -965,7 +965,8 @@ jobs:
       # packages whose `next` ranks below the stable version has it moved to that version. A prerelease publishes under
       # `next` itself and is skipped by the script. A manual dry run reads and judges and moves nothing; the
       # script reads that from DRY_RUN, because NPM_CONFIG_DRY_RUN lives on the five publish steps only. A failed
-      # npm lookup fails the step. scripts/check-release-workflow-safety.py reads where this step sits.
+      # npm lookup fails the step; a move that npm refuses is a warning, for the packages are out (#424).
+      # scripts/check-release-workflow-safety.py reads where this step sits.
       - name: Move a stale next dist-tag past the stable release
         env:
           VERSION: ${{ needs.read-version.outputs.version }}

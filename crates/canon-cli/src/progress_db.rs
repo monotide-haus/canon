@@ -1,6 +1,6 @@
 //! The refusal of the progress database's pre-0.51 name (0.51 F9).
 //!
-//! Every path that would open the progress database (the store's `task`, `handoff` and `run` reads and writes, the
+//! Every path that would open the progress database (the store's `task` and `run` reads and writes, the
 //! search and trace inputs, the report's roots, the write check and `init --check`) asks
 //! [`canon_store::storage::require_current_progress_db`] first. A work tree that still holds only the old name is refused
 //! with `STORAGE_MIGRATION_REQUIRED` (`canon migrate` moves the file); one that holds both names with

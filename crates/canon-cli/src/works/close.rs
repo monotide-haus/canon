@@ -1,0 +1,321 @@
+//! `canon works close`: the result of each deliverable, and where each row of the list stands.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Component, Path};
+
+use canon_model::work_event::{
+    AsOf, Deliverable, ResultPlace, RowOutcome, RowState, WorkClosing, WorkOpening, WorkResult,
+    WorkRow, WorkState,
+};
+use canon_model::{WorkContent, WorkId};
+use canon_store::code_commit;
+use chrono::Utc;
+
+use super::act::{self, Call};
+use super::arguments::at;
+use super::claim::some;
+use super::find::{self, Found};
+use super::open::pairs;
+use super::place::Place;
+use super::report::WorkCloseReport;
+use super::{lines, merged, open_state, own, view};
+use crate::cli::works::WorkCloseArgs;
+use crate::cli_error::{failed, refused, CliError};
+use crate::context::resolve_repo_root;
+
+fn invalid(field: &str, why: String, hint: &str) -> CliError {
+    at(refused("WORK_RESULT_INVALID", why), field).hint(atip::Hint::text(hint))
+}
+
+/// Whether `path` is a file of the code or of the records, inside the repository.
+fn is_file(repo: &Path, path: &str) -> bool {
+    let inside = Path::new(path)
+        .components()
+        .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
+    if !inside {
+        return false;
+    }
+    // on a server the disk holds the records and what came with the call; the code is in the commit
+    let on_disk = code_commit::named().is_none() || path.starts_with(".canon/");
+    (on_disk && repo.join(path).is_file())
+        || matches!(code_commit::committed(repo, path), Ok(Some(_)))
+}
+
+/// Where a result is, as `--delivered` says it.
+fn place_of(repo: &Path, row: Deliverable, value: &str) -> Result<ResultPlace, CliError> {
+    for (prefix, make) in [
+        (
+            "evidence:",
+            ResultPlace::Evidence as fn(String) -> ResultPlace,
+        ),
+        ("decision:", ResultPlace::Decision),
+    ] {
+        if let Some(reference) = value.strip_prefix(prefix).map(str::trim) {
+            if !reference.is_empty() {
+                return Ok(make(reference.to_string()));
+            }
+        }
+    }
+    let is_id = (7..=64).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_hexdigit());
+    if is_id {
+        if let Ok(commit) = crate::git_rev::resolve_rev(repo, value) {
+            return Ok(ResultPlace::Commit(commit));
+        }
+    }
+    if is_file(repo, value) {
+        return Ok(ResultPlace::File(value.to_string()));
+    }
+    Err(invalid(
+        "/delivered",
+        format!(
+            "the result of `{}`, `{value}`, is no commit and no file of this repository",
+            row.as_str()
+        ),
+        "name a commit that is pushed, a file by its path in the repository, `evidence:<id>` or `decision:<reference>`",
+    ))
+}
+
+/// The results of the call, in the order of the deliverables.
+fn results(
+    place: &Place,
+    found: &Found,
+    opening: &WorkOpening,
+    args: &WorkCloseArgs,
+) -> Result<Vec<WorkResult>, CliError> {
+    let mut given: BTreeMap<Deliverable, Vec<ResultPlace>> = BTreeMap::new();
+    for (row, value) in pairs(&args.delivered) {
+        given
+            .entry(row)
+            .or_default()
+            .push(place_of(&place.repo, row, value)?);
+    }
+    for (row, value) in pairs(&args.passed) {
+        if given.contains_key(&row) {
+            return Err(invalid(
+                "/passed",
+                format!("`{}` has a result and is passed on too", row.as_str()),
+                "say one of the two for each row",
+            ));
+        }
+        let to = find::anywhere(place, value)?
+            .filter(|to| to.id != found.id)
+            .ok_or_else(|| {
+                invalid(
+                    "/passed",
+                    format!(
+                        "`{value}` is no other work, so nobody delivers `{}`",
+                        row.as_str()
+                    ),
+                    "`canon works list` shows the works; open the one that delivers it first",
+                )
+            })?;
+        if to.state() != WorkState::Open {
+            return Err(invalid(
+                "/passed",
+                format!(
+                    "the work {} is {}, so nobody delivers `{}` there any more",
+                    to.id,
+                    to.state().as_str(),
+                    row.as_str()
+                ),
+                "name an open work; when the other one delivered the row already, give its result with `--delivered`",
+            ));
+        }
+        let to = WorkId::parse(&to.id).map_err(|error| failed("INTERNAL", error.to_string()))?;
+        given
+            .entry(row)
+            .or_default()
+            .push(ResultPlace::PassedTo(to));
+    }
+    let needed: Vec<Deliverable> = opening
+        .deliverables
+        .iter()
+        .filter(|held| held.performer.is_some())
+        .map(|held| held.row)
+        .collect();
+    if let Some(row) = given.keys().find(|row| !needed.contains(row)) {
+        let passed = pairs(&args.passed).iter().any(|(given, _)| given == row);
+        return Err(invalid(
+            if passed { "/passed" } else { "/delivered" },
+            format!("the work does not deliver `{}`", row.as_str()),
+            "`canon works get` shows what it delivers",
+        ));
+    }
+    let missing: Vec<&str> = needed
+        .iter()
+        .filter(|row| !given.contains_key(row))
+        .map(|row| row.as_str())
+        .collect();
+    if let Some(first) = missing.first() {
+        let opened = found.work.events.first().map(|event| event.envelope.at);
+        let merged = opening.branches.iter().find_map(|branch| {
+            let commit = merged::merged_as(&place.repo, branch, opened?)?;
+            Some(format!(
+                "the branch {branch} was merged as {commit}: `--delivered {first}={commit}`"
+            ))
+        });
+        return Err(at(refused(
+            "WORK_RESULT_REQUIRED",
+            format!("nothing says what came of `{}`", missing.join("`, `")),
+        ), "/delivered")
+        .expected(missing.iter().map(ToString::to_string).collect::<Vec<_>>())
+        .hint(atip::Hint::text(merged.unwrap_or_else(|| {
+            format!(
+                "add `--delivered {first}=<commit or file>`, or `--passed {first}=<work>` when another work delivers it"
+            )
+        }))));
+    }
+    Ok(given
+        .into_iter()
+        .flat_map(|(row, places)| places.into_iter().map(move |is| WorkResult { row, is }))
+        .collect())
+}
+
+/// Refuses a list in which a row has no state, or is done or not applicable without what shows it.
+fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliError> {
+    let known: HashMap<&str, &RowOutcome> =
+        states.iter().map(|row| (row.id.as_str(), row)).collect();
+    let mut without_state = Vec::new();
+    let mut without_proof = Vec::new();
+    let mut without_ground = Vec::new();
+    for row in list {
+        match known.get(row.id.as_str()) {
+            None => without_state.push(row.id.clone()),
+            Some(state) if state.proof.is_none() => match state.state {
+                RowState::Done => without_proof.push(row.id.clone()),
+                RowState::NotApplicable => without_ground.push(row.id.clone()),
+                RowState::Open => {}
+            },
+            Some(_) => {}
+        }
+    }
+    let mut problems = Vec::new();
+    if !without_state.is_empty() {
+        problems.push(format!("without a state: {}", some(&without_state)));
+    }
+    if !without_proof.is_empty() {
+        problems.push(format!("done without a proof: {}", some(&without_proof)));
+    }
+    if !without_ground.is_empty() {
+        problems.push(format!(
+            "not applicable without a ground: {}",
+            some(&without_ground)
+        ));
+    }
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(at(refused("WORK_ROWS_REQUIRED", problems.join("; ")), "/rows")
+        .hint(atip::Hint::text(
+            "write `<row><TAB><state><TAB><proof>` for every row into a file, with the state `done`, `open` or `not_applicable`, and add `--rows <file>`; what is `done` has a proof there and what is `not_applicable` its ground",
+        )))
+}
+
+fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
+    let repo = resolve_repo_root(&args.repo);
+    let given = args
+        .rows
+        .as_deref()
+        .map(|file| lines::states(&repo, file).map(|states| (file, states)))
+        .transpose()?;
+    let asked = serde_json::json!({
+        "call": "works close", "work": args.work, "delivered": args.delivered, "passed": args.passed,
+        "rows": given.as_ref().map(|(_, states)| states), "rev": args.rev, "current": args.current, "number": args.number,
+    });
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/work", args.work.as_deref()),
+        asked,
+    )?;
+    let (events, new) = call.record(|call| {
+        let Call { place, found, .. } = call;
+        open_state::require_open(found)?;
+        let held = own::require(place, found, &call.caller, args.number)?;
+        let Some((_, opening)) = found.work.opening() else {
+            return Err(refused(
+                "WORK_RECORD_CONFLICT",
+                format!(
+                    "the opening of the work {} does not read, so nobody can say what it delivers",
+                    found.id
+                ),
+            )
+            .hint(atip::Hint::text(
+                "`canon records missing` and the history of `.canon/ledger` show what became of its record",
+            )));
+        };
+        let results = results(place, found, opening, args)?;
+        let rows = match given {
+            Some((file, states)) => {
+                lines::of_list(&opening.list, &states, file)?;
+                states
+            }
+            None if opening.list.is_empty() => Vec::new(),
+            None => view::states(
+                &opening.list,
+                view::last_draft(place, &place.here, &found.id)?.as_ref(),
+                view::last_brief(found).as_ref(),
+            ),
+        };
+        require_states(&opening.list, &rows)?;
+        let as_of = if opening.list.is_empty() {
+            None
+        } else {
+            let Ok(commit) = crate::git_rev::resolve_rev(&place.repo, &args.rev) else {
+ return Err(invalid(
+                    "/rev",
+                    format!("`{}` names no commit the list could be true for", args.rev),
+                    "name a commit of this repository with `--rev`",
+));
+};
+            Some(AsOf {
+                commit,
+                at: Utc::now(),
+            })
+        };
+        let closing = WorkClosing {
+            results,
+            rows,
+            as_of,
+            current: args.current,
+        };
+        Ok((Some(held.number), vec![WorkContent::Close(closing)]))
+    })?;
+    let found = &call.found;
+    let closed = events.first().and_then(|event| match &event.content {
+        WorkContent::Close(closing) => Some((event, closing)),
+        _ => None,
+    });
+    let Some((event, closing)) = closed else {
+        return Err(failed("INTERNAL", "the call recorded no closing"));
+    };
+    let opening = found.work.opening().map(|(_, opening)| opening);
+    Ok((
+        WorkCloseReport {
+            id: found.id.clone(),
+            event: event.event_id.to_string(),
+            results: closing.results.iter().map(view::result).collect(),
+            about: opening.map_or_default(|opening| opening.targets.clone()),
+            rows: view::count(view::list(found), &closing.rows),
+            current: closing.current,
+        },
+        new,
+    ))
+}
+
+pub(crate) fn run(args: &WorkCloseArgs) -> u8 {
+    act::emit("canon works close", args.json, close(args), |report| {
+        crate::say!(false, "closed {}: {}", report.id, report.results.join("; "));
+        if let Some(rows) = &report.rows {
+            crate::say!(
+                false,
+                "rows: {} of {} done, {} not applicable, {} open",
+                rows.done,
+                rows.all,
+                rows.not_applicable,
+                rows.open
+            );
+        }
+    })
+}

@@ -45,7 +45,7 @@ clap_complete = "4.5"
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["raw_value"] }
 # Typed reports (`Report: Serialize + JsonSchema`) and the debug-build validation of every emitted JSON document (T7).
-schemars = { workspace = true, features = ["chrono04", "uuid1"] }
+schemars = { workspace = true, features = ["chrono04"] }
 jsonschema.workspace = true
 # JUnit XML test reports (`canon evidence add --report junit:<path>`).
 # Already in the lockfile transitively; a pure-Rust pull parser.
@@ -60,7 +60,7 @@ regex = "1.13"
 # Which of two workflow versions is the newer (`canon workflows retire`, 0.62).
 semver.workspace = true
 # The derived search index (`canon search`, `canon trace`): SQLite with FTS5 and its trigram tokenizer, built from the records on demand.
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["backup", "bundled"] }
 ulid.workspace = true
 thiserror = { workspace = true }
 # The embedded dashboard app is stored gzip-compressed and decompressed for a browser that does not accept gzip.
@@ -95,7 +95,6 @@ ring.workspace = true
 tiny_http.workspace = true
 tempfile.workspace = true
 zstd = { version = "0.13", default-features = false }
-uuid.workspace = true
 
 [lints]
 workspace = true

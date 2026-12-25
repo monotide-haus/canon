@@ -32,16 +32,15 @@ toolchain required.
 - **canon-model** — canon's closed, versioned artifact-family types: the
   envelope, the twelve record kinds, the nine join-spine key newtypes, and
   generated JSON-schema + join-spine doc output. It also carries execution
-  lineage: `Run.parent_run_id` links a subagent run to its parent and
-  `Handoff.from_role`/`to_role` type a handoff's endpoints, while
+  lineage: `Run.parent_run_id` links a subagent run to its parent, while
   `Task.depends_on` holds **declared** plan intent extracted from the plan
   corpus — canon records the dependency, never schedules or executes from
   it. Dispatch also records an immutable, content-addressed ContextPack
-  lineage; see [`context-pack`](/cli/#setup).
+  lineage; see [`context-pack`](/cli/#canon-context-packs).
 - **canon-store** — one `Store` that sends each record kind to the
   git-backed ledger or the sqlite progress database.
 - **canon-ingest** — the adapter registry that turns artifact evidence
-  (ledger, divergences, handoffs) and plan dialects into
+  (ledger, divergences) and plan dialects into
   canon-model records.
 - **canon-gate** — the trust spine: covered/green evidence gating,
   `FAILURE_CLASSES`, the trust ladder, policy resolution, and signed,
@@ -54,8 +53,8 @@ toolchain required.
   validates an external consumer-repo corpus against schemas + layout
   descriptors.
 - **canon-vocab** — the typed authoring vocabulary: `plugin.yaml`/directives/
-  enums manifests, capability-snapshot resolution, and typed task-atom /
-  handoff-body compilation against canon-model.
+  enums manifests, capability-snapshot resolution, and typed task-atom
+  compilation against canon-model.
 - **canon-plugin** — the ledger-overlay plugin manifest surface: `plugin.yaml`
   schema/loader, capability-snapshot resolution, and the overlay
   structural-shape checker — extends what a query can project without
@@ -63,7 +62,7 @@ toolchain required.
 - **canon-report** — the generated-never-edited markdown status report over
   canon-store's DuckDB view layer, plus the `canon report snapshot` Parquet export the
   dashboard reads. The report contains 9 marts; the dashboard intentionally
-  renders 6 panels. See [CLI surface](/cli/#surface).
+  renders 6 panels. See [CLI surface](/cli/#command-reference).
 
 ## Storage
 
@@ -74,8 +73,8 @@ working tree. No setting changes the place and no credential is needed:
 ┌──────────────────────┬──────────────────────────┬──────────────────────────┐
 │ ledger (Git)         │ progress database (SQLite)    │ attachments              │
 ├──────────────────────┼──────────────────────────┼──────────────────────────┤
-│ authored specs       │ task / handoff /         │ evidence bytes           │
-│ promoted strategies  │ run                      │ (.canon/artifacts/       │
+│ authored specs       │ task / run               │ evidence bytes           │
+│ promoted strategies  │                          │ (.canon/artifacts/       │
 │ evidence ledger      │ (.canon/progress.db,          │ sha256/, Git or Git LFS) │
 │ (Hive, append-only)  │ gitignored)              │                          │
 └──────────────────────┴──────────────────────────┴──────────────────────────┘
@@ -98,12 +97,12 @@ deployment RBAC remains an external prerequisite.
 
 Retention is bounded by `canon purge`, which removes only allowlisted
 operational records; Git history remains outside that lifecycle. See
-[the CLI reference](/cli/#surface).
+[the CLI reference](/cli/#command-reference).
 
 ## The flywheel
 
 ```
-team runs agents → ingest (plans, reviews, handoffs, CI/PR)
+team runs agents → ingest (plans, reviews, divergences)
                  → trajectories + verdicts (per role)
                  → distill (success → quarantined strategy, review-finding → guardrail)
                  → occurrence/paired-CRN eligibility

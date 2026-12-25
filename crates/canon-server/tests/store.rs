@@ -1012,7 +1012,7 @@ fn server_store_12_import_export_and_restore_give_the_same_bytes() {
     fs::write(progress(&moved), "a database").unwrap();
     assert_ne!(now, records);
     let backups = fixture.scratch("backups");
-    backup::backup(&moved.store, &backups).unwrap();
+    backup::backup(&moved.store, &CANON, None, &backups).unwrap();
     let empty = Arc::new(Store::open(&fixture.scratch("after")).unwrap());
     let report = backup::restore(&empty, &widget(), &backups).unwrap();
     assert_eq!(report["revision"], 2);
@@ -1049,7 +1049,7 @@ fn server_store_13_a_second_import_and_an_owner_not_in_the_settings_are_refused(
     let moved = moved();
     moved.note(2, 1);
     let backups = moved.fixture.scratch("backups");
-    backup::backup(&moved.store, &backups).unwrap();
+    backup::backup(&moved.store, &CANON, None, &backups).unwrap();
     let records = moved.records();
 
     let again = import(&moved.store, &moved.code, &widget(), &plain());
@@ -1129,16 +1129,16 @@ fn server_store_14_a_backup_never_replaces_one_whose_records_the_repository_does
         names.sort();
         names
     };
-    backup::backup(&moved.store, &backups).unwrap();
+    backup::backup(&moved.store, &CANON, None, &backups).unwrap();
     moved.note(2, 2);
-    backup::backup(&moved.store, &backups).unwrap();
+    backup::backup(&moved.store, &CANON, None, &backups).unwrap();
     assert_eq!(names(), ["widget"], "a later state takes the place");
 
     // the data is lost and the repository imported anew: what was written since the first import is in the old backup only
     let fresh = Arc::new(Store::open(&moved.fixture.scratch("fresh")).unwrap());
     let code = Code::new(Arc::clone(&fresh), local(&moved.fixture, false));
     import(&fresh, &code, &widget(), &plain()).unwrap();
-    backup::backup(&fresh, &backups).unwrap();
+    backup::backup(&fresh, &CANON, None, &backups).unwrap();
     let names = names();
     assert_eq!(names.len(), 2, "{names:?}");
     assert!(
@@ -1576,7 +1576,7 @@ fn server_store_21_an_imported_repository_needs_no_inventory_sync() {
 
     // on a server that has it from a backup
     let backups = moved.fixture.scratch("backups");
-    backup::backup(&moved.store, &backups).unwrap();
+    backup::backup(&moved.store, &CANON, None, &backups).unwrap();
     let other = Store::open(&moved.fixture.scratch("after")).unwrap();
     backup::restore(&other, &widget(), &backups).unwrap();
     signs(&other, &moved.fixture);
@@ -1715,6 +1715,42 @@ fn server_store_26_a_repository_of_an_older_canon_is_moved_in_one_commit() {
 }
 
 #[test]
+fn a_setting_canon_no_longer_reads_goes_in_the_commit_that_moves_the_records() {
+    let moved = moved();
+    let folder = moved.folder();
+    let settings = folder.join("canon.yaml");
+    let before = std::fs::read_to_string(&settings).unwrap();
+    let (held, gate) = (before_0631::digests(&folder.join(".canon")), moved.gate());
+    moved
+        .store
+        .write(
+            &widget(),
+            &moved.fixture.main,
+            &WRITER,
+            "texts.put",
+            &[],
+            &mut |folder| {
+                before_0631::take_apart(&folder.path.join(".canon"), digest8);
+                let old = format!("handoff_templates:\n- planning\n{before}");
+                std::fs::write(folder.path.join("canon.yaml"), old).unwrap();
+                true
+            },
+        )
+        .unwrap();
+    let count = commits(&folder);
+    let done = migrate(&moved.store, &CANON, &widget()).unwrap();
+    let effects = done["effects"].to_string();
+    assert!(effects.contains("delete handoff_templates"), "{done}");
+    assert_eq!(commits(&folder), count + 1, "one commit");
+    assert_eq!(std::fs::read_to_string(&settings).unwrap(), before);
+    assert_eq!(before_0631::digests(&folder.join(".canon")), held);
+    let (code, found, _) = moved.gate();
+    assert_eq!((code, found), (gate.0, gate.1));
+    let again = migrate(&moved.store, &CANON, &widget()).unwrap();
+    assert_eq!(again["changed"], false, "{again}");
+}
+
+#[test]
 fn server_store_25_an_import_moves_the_records_of_an_older_canon_before_its_first_commit() {
     let fixture = Fixture::new();
     let work = fixture.work();
@@ -1788,12 +1824,12 @@ fn server_store_27_an_import_brings_the_files_in_git_lfs_and_an_export_and_a_bac
 
     let backups = moved.fixture.scratch("backups");
     assert_eq!(
-        backup::backup(&moved.store, &backups).unwrap()["backups"][0]["newFiles"],
+        backup::backup(&moved.store, &CANON, None, &backups).unwrap()["backups"][0]["newFiles"],
         expected
     );
     // the next one adds what is new and nothing else
     assert_eq!(
-        backup::backup(&moved.store, &backups).unwrap()["backups"][0]["newFiles"],
+        backup::backup(&moved.store, &CANON, None, &backups).unwrap()["backups"][0]["newFiles"],
         0
     );
     let empty = Arc::new(Store::open(&moved.fixture.scratch("after")).unwrap());
@@ -1831,7 +1867,7 @@ fn server_store_29_two_backups_at_once_leave_whole_files_and_a_restore_checks_ea
     // the hourly one and an operator's own
     std::thread::scope(|scope| {
         for _ in 0..2 {
-            scope.spawn(|| backup::backup(&store, &backups).unwrap());
+            scope.spawn(|| backup::backup(&store, &CANON, None, &backups).unwrap());
         }
     });
     let whole = |folder: &Path| {
@@ -1852,7 +1888,7 @@ fn server_store_29_two_backups_at_once_leave_whole_files_and_a_restore_checks_ea
         .map(|(name, _)| kept.join(name))
         .collect();
     fs::write(&held[0], b"cut").unwrap();
-    backup::backup(&store, &backups).unwrap();
+    backup::backup(&store, &CANON, None, &backups).unwrap();
     whole(&kept);
 
     // one of the right size and other bytes stops a restore, which leaves nothing

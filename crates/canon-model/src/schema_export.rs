@@ -13,11 +13,11 @@ use crate::family::inventory::{InventoryFile, InventoryLock};
 use crate::family::ledger::{LedgerKind, LedgerReviewRecord, LedgerRunRecord};
 use crate::family::policy::PolicyFile;
 use crate::family::FamilyKind;
-use crate::handoff::Handoff;
 use crate::records::{
     Change, ChangeState, Divergence, EvidenceRecord, Finding, FindingSettlement, PreservationEvent,
     Review, Run, Scenario, ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
 };
+use crate::work_event::WorkEvent;
 
 /// Build one record kind's JSON Schema without generating the other fourteen (startup cost).
 pub fn record_schema(kind: RecordKind) -> schemars::Schema {
@@ -26,7 +26,7 @@ pub fn record_schema(kind: RecordKind) -> schemars::Schema {
         RecordKind::Task => schema_for!(Task),
         RecordKind::Scenario => schema_for!(Scenario),
         RecordKind::Run => schema_for!(Run),
-        RecordKind::Handoff => schema_for!(Handoff),
+        RecordKind::WorkEvent => schema_for!(WorkEvent),
         RecordKind::Review => schema_for!(Review),
         RecordKind::Divergence => schema_for!(Divergence),
         RecordKind::Trajectory => schema_for!(Trajectory),

@@ -3,8 +3,8 @@
 //! [`crate::artifact_adapter::ArtifactAdapter`].
 //!
 //! FOUNDATION shipped this registry EMPTY; wave-2 appended entries
-//! — `ledger`, `divergence`, `handoff` (S4 tasks groups 1-3; the fourth,
-//! the task-state reader, was removed in 0.54), each landing
+//! — `ledger`, `divergence` (S4 tasks groups 1-2; the task-state
+//! reader was removed in 0.54), each landing
 //! independently. S15 P4 (design D7) appends
 //! two more — `review`, `divergence-native`, the NATIVE verdict
 //! records-source adapters over canon's OWN `Review`/`Divergence`
@@ -18,7 +18,6 @@ use canon_model::files::canon_yaml::ArtifactSourceConfig;
 
 use crate::artifact_adapter::{ArtifactAdapter, ArtifactParseOutcome};
 use crate::artifact_adapters::divergence::DivergenceAdapter;
-use crate::artifact_adapters::handoff::HandoffAdapter;
 use crate::artifact_adapters::ledger::LedgerAdapter;
 use crate::artifact_adapters::native_divergence::NativeDivergenceFlywheelAdapter;
 
@@ -29,11 +28,9 @@ use crate::artifact_adapters::review::ReviewFlywheelAdapter;
 /// [`ArtifactSourceConfig`] path fields (`Path` — `ledger`/
 /// `divergence`), or is fed an already-resolved
 /// [`crate::artifact_adapter::ArtifactSourceHandle::Records`] batch by
-/// a driver living OUTSIDE this crate (`Records` — `handoff`, whose
-/// production driver resolves canon's own `Handoff` records
-/// (`.canon/progress.db`) through `canon-store::Store::query`; that driver is a DEFERRED
-/// residual — the future `canon ingest-records` artifact-ingest CLI wiring —
-/// not shipped anywhere in this workspace yet).
+/// a driver living OUTSIDE this crate (`Records` — `review`/
+/// `divergence-native`, whose records `canon-cli::artifact_ingest`
+/// reads through `canon-store::Store::query`).
 ///
 /// This is registry-LOCAL bookkeeping, never on the frozen
 /// `ArtifactAdapter` trait itself (S4 FOUNDATION froze that trait):
@@ -43,9 +40,7 @@ use crate::artifact_adapters::review::ReviewFlywheelAdapter;
 /// always `None` for a `Records`-kind adapter — see `ArtifactAdapter`'s
 /// own trait doc) and folding that `None` into an empty parse outcome
 /// indistinguishable from "configured but nothing found" — the exact
-/// P1 silent-drop `ReviewS4Full` flagged (`resolve_and_parse` used to
-/// return `ArtifactParseOutcome::empty()` for `handoff` with no signal
-/// at all that its production driver simply doesn't exist yet).
+/// P1 silent-drop `ReviewS4Full` flagged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArtifactSourceKind {
     /// Resolved from `ArtifactSourceConfig`'s path fields; safe to run
@@ -64,14 +59,12 @@ pub struct ArtifactAdapterEntry {
     /// Registry-LOCAL bookkeeping (like `source_kind` above), never on
     /// the frozen `ArtifactAdapter` trait itself — `true` for the two
     /// S15 P4 NATIVE verdict records-source adapters (`review`,
-    /// `divergence-native`, design D7), `false` for the four S4
-    /// adapters (including `handoff`, which is `Records`-kind but NOT
-    /// a native-verdict source). `canon-cli::artifact_ingest::run`
+    /// `divergence-native`, design D7), `false` for the S4
+    /// adapters. `canon-cli::artifact_ingest::run`
     /// reads this to gate a `native_verdict: true` entry behind
     /// `ArtifactSourceConfig::native_records` (design D7's XOR
     /// switch) — driven ONLY when that switch is on; a `false` entry
-    /// (including `handoff`) is UNAFFECTED by the switch and always
-    /// runs.
+    /// is UNAFFECTED by the switch and always runs.
     pub native_verdict: bool,
 }
 
@@ -93,16 +86,13 @@ impl ArtifactAdapterEntry {
 
 /// The static registry, in declaration order ("deterministic order, never
 /// `HashMap`-iteration-order dependent"). FOUNDATION shipped zero
-/// entries; wave-2 appended `ledger`/`divergence`/`handoff`, each
-/// tagged with its `ArtifactSourceKind`
-/// (`handoff` is the sole S4 `Records`-kind entry — see that type's
-/// doc comment). S15 P4 (design D7) appends `review`/
-/// `divergence-native` — also `Records`-kind, but additionally tagged
-/// `native_verdict: true` (see that field's own doc comment).
+/// entries; wave-2 appended `ledger`/`divergence`, both `Path`-kind.
+/// S15 P4 (design D7) appends `review`/`divergence-native` —
+/// `Records`-kind, and tagged `native_verdict: true` (see that field's
+/// own doc comment).
 pub fn registry() -> &'static [ArtifactAdapterEntry] {
     static DIVERGENCE: DivergenceAdapter = DivergenceAdapter;
     static DIVERGENCE_NATIVE: NativeDivergenceFlywheelAdapter = NativeDivergenceFlywheelAdapter;
-    static HANDOFF: HandoffAdapter = HandoffAdapter;
     static LEDGER: LedgerAdapter = LedgerAdapter;
 
     static REVIEW: ReviewFlywheelAdapter = ReviewFlywheelAdapter;
@@ -110,11 +100,6 @@ pub fn registry() -> &'static [ArtifactAdapterEntry] {
         ArtifactAdapterEntry {
             adapter: &DIVERGENCE,
             source_kind: ArtifactSourceKind::Path,
-            native_verdict: false,
-        },
-        ArtifactAdapterEntry {
-            adapter: &HANDOFF,
-            source_kind: ArtifactSourceKind::Records,
             native_verdict: false,
         },
         ArtifactAdapterEntry {
@@ -169,13 +154,12 @@ pub enum ArtifactDispatchOutcome {
 /// `ReviewS4Full`). A `Path`-kind entry resolves+parses exactly as
 /// before, `Parsed(ArtifactParseOutcome::empty())` when `resolve_source`
 /// finds nothing configured (an unconfigured source is never scanned,
-/// never a hardcoded fallback). A `Records`-kind entry (`handoff`)
-/// NEVER reaches `resolve_source` at all — this dispatch path cannot
-/// supply the pre-fetched `Records` handle it needs (that supply is
-/// the DEFERRED `canon ingest-records` CLI-wiring driver's job — see
-/// `crate::artifact_adapters::handoff`'s module doc — resolving
-/// canon's own `Handoff` records (`.canon/progress.db`) through
-/// `canon_store::Store::query` and calling `parse` with the result
+/// never a hardcoded fallback). A `Records`-kind entry (`review`,
+/// `divergence-native`) NEVER reaches `resolve_source` at all — this
+/// dispatch path cannot supply the pre-fetched `Records` handle it
+/// needs (that supply is the job of the `canon ingest-records` driver
+/// in `canon-cli`, which reads canon's own records through
+/// `canon_store::Store::query` and calls `parse` with the result
 /// directly, entirely outside this registry-scan seam), so it returns
 /// an explicit [`ArtifactDispatchOutcome::UnsupportedSource`] instead
 /// of a silently empty outcome.
@@ -202,7 +186,7 @@ mod tests {
 
     #[test]
     fn registry_contains_the_divergence_adapter() {
-        // Wave-2 lands its four adapters independently, so this check
+        // Wave-2 lands its adapters independently, so this check
         // is count-agnostic (single-owner test, per S4Foundation/Main
         // coordination: whoever lands first makes it so, subsequent
         // adapters do NOT touch this test) — it asserts `divergence`
@@ -216,7 +200,7 @@ mod tests {
     /// `plans.release054.03`: the registry holds exactly the ids listed here, so an adapter
     /// that comes back (the task-state reader 0.54 removed included) fails this test.
     #[test]
-    fn registry_holds_exactly_the_five_adapters_that_remain() {
+    fn registry_holds_exactly_the_four_adapters_that_remain() {
         let mut ids: Vec<&str> = registry()
             .iter()
             .map(ArtifactAdapterEntry::adapter_id)
@@ -224,30 +208,12 @@ mod tests {
         ids.sort_unstable();
         assert_eq!(
             ids,
-            vec![
-                "divergence",
-                "divergence-native",
-                "handoff",
-                "ledger",
-                "review"
-            ]
+            vec!["divergence", "divergence-native", "ledger", "review"]
         );
     }
 
     #[test]
-    fn registry_contains_the_handoff_adapter() {
-        // Own coverage, not the single-owner count-agnostic test above
-        // (S4Divergence landed that one first; per protocol I don't
-        // touch it, just add my own `find` assertion).
-        assert!(find("handoff").is_some());
-        assert_eq!(find("handoff").unwrap().adapter_id(), "handoff");
-        assert!(registry().iter().any(|e| e.adapter_id() == "handoff"));
-    }
-
-    #[test]
-    fn handoff_is_tagged_records_and_every_other_s4_adapter_is_tagged_path() {
-        let handoff = find("handoff").expect("handoff registered");
-        assert_eq!(handoff.source_kind, ArtifactSourceKind::Records);
+    fn every_s4_adapter_is_tagged_path() {
         for id in ["divergence", "ledger"] {
             let entry = find(id).unwrap_or_else(|| panic!("{id} registered"));
             assert_eq!(
@@ -276,7 +242,7 @@ mod tests {
 
     #[test]
     fn every_s4_adapter_is_tagged_native_verdict_false() {
-        for id in ["divergence", "ledger", "handoff"] {
+        for id in ["divergence", "ledger"] {
             let entry = find(id).unwrap_or_else(|| panic!("{id} registered"));
             assert!(
                 !entry.native_verdict,
@@ -288,19 +254,18 @@ mod tests {
     #[test]
     fn records_source_adapter_is_never_silently_emptied_by_the_config_driven_scan() {
         // The exact regression this P1 fix prevents (ReviewS4Full):
-        // a registered records-source adapter (`handoff`) run through
+        // a registered records-source adapter (`review`) run through
         // the config-driven `resolve_and_parse` dispatch must surface
         // the unsupported-source diagnostic, never collapse into
         // `Parsed(ArtifactParseOutcome::empty())` — which looks
         // identical to "configured but nothing found" to any caller
-        // inspecting the outcome, silently hiding the fact that this
-        // adapter's production driver (`canon-store::Tier::read`,
-        // outside this crate) doesn't exist yet.
-        let handoff_entry = find("handoff").expect("handoff is registered");
-        let outcome = resolve_and_parse(handoff_entry, &ArtifactSourceConfig::default());
+        // inspecting the outcome, silently hiding the fact that only
+        // its driver outside this crate can feed it.
+        let review = find("review").expect("review is registered");
+        let outcome = resolve_and_parse(review, &ArtifactSourceConfig::default());
         match outcome {
             ArtifactDispatchOutcome::UnsupportedSource { adapter_id, reason } => {
-                assert_eq!(adapter_id, "handoff");
+                assert_eq!(adapter_id, "review");
                 assert!(!reason.is_empty());
             }
             ArtifactDispatchOutcome::Parsed(_) => {

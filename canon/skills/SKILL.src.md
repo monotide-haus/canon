@@ -26,6 +26,9 @@ If `canon.yaml` has a `remote:` block, the records are on a canon server and the
 paths under `.canon/` in the guides are no files here: read "On a canon server"
 in `canon skills get canon-storage` first.
 
+Before you start something, look whether it exists or somebody has it: `canon works search <word>`, then
+`canon works open <item>`; close it with `canon works close`. `canon skills get canon-works`
+
 ## The working loop
 
 Follow these steps in order for every request that builds, changes or fixes
@@ -222,7 +225,8 @@ that git already tracks must be taken out of the commit.
 scenario's text (title, steps, tables, `Examples`, the Background and Rule it
 inherits) and lists each hit with its neighbors in the record graph: the
 records it names or that name it, the review loop around a finding, the brief
-step a scenario covers. A reference no committed source holds is a neighbor
+step a scenario covers. Works are not among them: `canon works search` finds those.
+A reference no committed source holds is a neighbor
 marked `placeholder`, never an error. `--node-kind` (repeatable) keeps hits of those
 kinds, `--expand <N>` sets the hops (default 1), `--top <N>` the hits (default
 20; there is no next page). Korean is found from three characters; a shorter text is found as a part of
@@ -510,9 +514,10 @@ The canonical list of these names is `docs/cli/canon.cli.json`.
 | `brief-align` | Brief pass: scenarios cover the brief's flow and the brief still says what they prove. |
 | `brief-polish` | Brief pass: make the brief readable once (clears `prose.*` advisories). |
 | `canon-subject` | Status, subjects and changes: `canon subjects create|adopt|show|move`, `canon changes create`. |
+| `canon-works` | Find what exists, open, hold, hand over and close a work. |
 | `canon-authoring` | Write or reorganize `.feature` specs; the scaffold. |
 | `canon-context` | `canon context`: fields, enums, policy bindings, context packs and prompts. |
-| `canon-vocab` | Typed authoring vocabulary and the handoff template. |
+| `canon-vocab` | Typed authoring vocabulary for task atoms. |
 | `canon-fmt` | `canon format`: validate a spec or artifact corpus. |
 | `canon-inventory` | `canon inventory sync`: index specs into scenario records. |
 | `canon-gate` | Evidence, gates, task checkboxes, hooks. |

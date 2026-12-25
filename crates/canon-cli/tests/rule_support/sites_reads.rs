@@ -34,7 +34,7 @@ pub const SITES: &[Site] = &[
     site("validators.rs:as_validator:INPUT_INVALID#2", Kind::Other("finds the corresponding validator declaration to normalize a refusal")),
     site("remote/address.rs:take:INPUT_INVALID#1", Kind::Other("`--server` or `--repository` without its value or twice: the two say where a request goes and are taken out before the line is parsed")),
     site("remote/address.rs:server_of:INPUT_INVALID#1", Kind::Domain { command: "login", argument: "server" }),
-    site("remote/client.rs:ask:INPUT_INVALID#1", Kind::Precondition("reads canon.yaml and the environment: only a call of a canon server puts an operand into a path")),
+    site("remote/client.rs:post:INPUT_INVALID#1", Kind::Precondition("reads canon.yaml and the environment: only a call of a canon server puts an operand into a path")),
     site("run/remote.rs:keep:INPUT_INVALID#1", Kind::Precondition("reads stdin: it is a terminal, cannot be read or holds no token")),
     site("run/remote.rs:keep:INPUT_INVALID#2", Kind::Undeclared("`login` reads its token from stdin only, so `--token-stdin` is a boolean that must be set: the contract has no form for a boolean that must be true")),
     site("migrate_058b.rs:validate_relay_args:INPUT_INVALID#1", Kind::Precondition("relayed 0.58b migration requires non-blank --note")),

@@ -1,5 +1,6 @@
 //! Uploaded files: `PUT /repos/<owner>/<name>/uploads/<sha256>` keeps the bytes under the data folder, by repository,
-//! until a day after they were last sent or used.
+//! until a day after they were last sent or used. A call about works takes its files away ([`Uploads::take`]), for they may be of a
+//! private work: they go when the call ends, however it ends.
 
 use std::fs::File;
 use std::io::{Read, Write as _};
@@ -15,6 +16,26 @@ use crate::run::{log_problem, Repository};
 
 /// How long an upload nothing uses is kept.
 pub const KEEP: Duration = Duration::from_hours(24);
+
+/// How the name of the folder of a [`Taken`] begins.
+const TAKEN: &str = ".taken-";
+
+/// The files one call took: nobody else finds them, and they are removed when this is dropped.
+#[derive(Debug)]
+pub struct Taken {
+    folder: PathBuf,
+}
+
+impl Drop for Taken {
+    fn drop(&mut self) {
+        match std::fs::remove_dir_all(&self.folder) {
+            Err(problem) if problem.kind() != std::io::ErrorKind::NotFound => {
+                log_problem("the files of a call cannot be removed", &problem);
+            }
+            _ => {}
+        }
+    }
+}
 
 /// The uploads of every repository.
 #[derive(Debug)]
@@ -95,6 +116,43 @@ impl Uploads {
         Some(path)
     }
 
+    /// Room for the files one call about `repository` takes.
+    pub fn taken(&self, repository: &Repository) -> Taken {
+        let number = self.next.fetch_add(1, Ordering::Relaxed);
+        Taken {
+            folder: self
+                .folder(repository)
+                .join(format!("{TAKEN}{}-{number}", std::process::id())),
+        }
+    }
+
+    /// The upload `sha256` of `repository`, moved into `taken`. Its name stays the hash. Another call that wants the same bytes
+    /// is told to send them again.
+    pub fn take(&self, repository: &Repository, sha256: &str, taken: &Taken) -> Option<PathBuf> {
+        if !is_sha256(sha256) {
+            return None;
+        }
+        let place = taken.folder.join(sha256);
+        if place.is_file() {
+            return Some(place);
+        }
+        std::fs::create_dir_all(&taken.folder).ok()?;
+        std::fs::rename(self.folder(repository).join(sha256), &place).ok()?;
+        Some(place)
+    }
+
+    /// Removes what the calls of a server that was killed had taken. For a server that takes no calls yet.
+    pub fn clear_taken(&self) {
+        self.each(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            if name.starts_with(TAKEN) {
+                drop(Taken {
+                    folder: path.to_path_buf(),
+                });
+            }
+        });
+    }
+
     /// Keeps what `body` holds as the upload `sha256`; `true` when it was not held before.
     ///
     /// # Errors
@@ -134,6 +192,22 @@ impl Uploads {
 
     /// Removes every upload last sent or used before `now` minus [`KEEP`].
     pub fn sweep(&self, now: SystemTime) {
+        self.each(|upload| {
+            let old = upload
+                .metadata()
+                .and_then(|held| held.modified())
+                .is_ok_and(|at| now.duration_since(at).is_ok_and(|age| age >= KEEP));
+            // the folder of a call goes with the call
+            if old && !upload.is_dir() {
+                if let Err(problem) = std::fs::remove_file(upload) {
+                    log_problem("an old upload cannot be removed", &problem);
+                }
+            }
+        });
+    }
+
+    /// Runs `with` for everything that lies in the folder of a repository.
+    fn each(&self, with: impl Fn(&Path)) {
         let entries = |folder: &Path| {
             std::fs::read_dir(folder)
                 .into_iter()
@@ -143,16 +217,8 @@ impl Uploads {
         };
         for owner in entries(&self.directory) {
             for repository in entries(&owner) {
-                for upload in entries(&repository) {
-                    let old = upload
-                        .metadata()
-                        .and_then(|held| held.modified())
-                        .is_ok_and(|at| now.duration_since(at).is_ok_and(|age| age >= KEEP));
-                    if old {
-                        if let Err(problem) = std::fs::remove_file(&upload) {
-                            log_problem("an old upload cannot be removed", &problem);
-                        }
-                    }
+                for held in entries(&repository) {
+                    with(&held);
                 }
             }
         }

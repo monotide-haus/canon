@@ -141,7 +141,11 @@ impl Repo {
         db.pragma_update(None, "wal_autocheckpoint", 0).unwrap();
         let tier = canon_store::sqlite_tier::SqliteTier::connect(&scratch).unwrap();
         for record in planted() {
-            tier.write(&RawWrite(RawRecord(record))).unwrap();
+            if record["kind"] == "handoff" {
+                db.execute("INSERT INTO records_history (kind, id, at, digest, body) VALUES (?1, ?2, ?3, ?4, ?5)", rusqlite::params!["handoff", record["id"].as_str(), record["at"].as_str(), "d0000000", record.to_string()]).unwrap();
+            } else {
+                tier.write(&RawWrite(RawRecord(record))).unwrap();
+            }
         }
         drop(tier);
         if retired {
@@ -245,7 +249,7 @@ fn planted() -> Vec<Value> {
     vec![
         record("task", "task_id", "add-login#1"),
         record("task", "task_id", "add-login#2"),
-        record("handoff", "id", "20260710-1432-ship-s1-a1b2"),
+        serde_json::json!({"schema": 1, "kind": "handoff", "at": "2026-07-10T14:32:00Z", "actor": {"agent_id": "a"}, "id": "20260710-1432-ship-s1-a1b2"}),
         record("run", "run_id", "01M5WJNYSXW7ZM26Q8ZJTF70C1"),
     ]
 }
@@ -326,6 +330,12 @@ fn remote_release051_24_migrate_moves_the_progress_database_and_only_its_gitigno
             && fs::read(repo.path().join(OLD)).unwrap() == old_bytes
             && repo.gitignore() == gitignore,
         "the preview wrote nothing"
+    );
+
+    let shown = repo.run(&["migrate"]);
+    assert!(
+        String::from_utf8_lossy(&shown.stdout).contains("1 row(s) of the `handoff` kind"),
+        "the rows nothing reads are counted: {shown:?}"
     );
 
     repo.migrate();

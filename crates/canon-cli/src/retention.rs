@@ -1129,13 +1129,14 @@ mod tests {
     #[test]
     fn export_metadata_never_contains_record_body() {
         let raw = canon_model::evidence::RawRecord(json!({
-            "kind": "handoff",
+            "kind": "work_event",
             "schema": 1,
             "at": "2026-01-01T00:00:00Z",
-            "id": "20260101-0000-topic-aaaa",
+            "work_id": "w1",
+            "event_id": "01M9ZZN98KG7C8RR2WP9J5VPK8",
             "body": "secret",
         }));
-        let metadata = serde_json::to_value(ExportRecord::of(RecordKind::Handoff, &raw)).unwrap();
+        let metadata = serde_json::to_value(ExportRecord::of(RecordKind::WorkEvent, &raw)).unwrap();
         assert!(metadata.get("body").is_none());
         assert!(metadata.get("digest").is_some());
     }
@@ -1242,7 +1243,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("canon.yaml"), "").unwrap();
         for _ in 0..2 {
-            append_access_audit(dir.path(), "query", Some("handoff"), "all", false, 0, 0).unwrap();
+            append_access_audit(dir.path(), "query", Some("work_event"), "all", false, 0, 0)
+                .unwrap();
         }
         let text = fs::read_to_string(audit_path(dir.path()).unwrap()).unwrap();
         assert_eq!(text.lines().count(), 2);
@@ -1260,7 +1262,8 @@ mod tests {
         fs::write(dir.path().join("canon.yaml"), "").unwrap();
         fs::create_dir_all(audit_path(dir.path()).unwrap()).unwrap();
         assert!(
-            append_access_audit(dir.path(), "query", Some("handoff"), "all", false, 0, 0).is_err(),
+            append_access_audit(dir.path(), "query", Some("work_event"), "all", false, 0, 0)
+                .is_err(),
             "a directory where the audit file belongs"
         );
     }

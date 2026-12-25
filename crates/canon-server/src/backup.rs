@@ -9,6 +9,9 @@
 //! Files in git LFS are in no bundle. They lie once for all backups of the repository in `<out>/<owner>/<name>@files/`, each
 //! under its hash: a backup adds those that are new and removes none.
 //!
+//! `<out>/works.db` is the database of the works of all repositories, and `<out>/works-private/` holds the events of private works,
+//! which no bundle has.
+//!
 //! It is written beside the last one and then takes its place. The last one is kept as `<name>@<commit>` when the
 //! repository's history does not contain it, for example after the repository was imported anew.
 
@@ -28,6 +31,7 @@ use crate::lfs;
 use crate::run::{Repository, StoreError, RECORDS_REF};
 use crate::store::{at, entries, init, records_tip, revision, settle, unavailable, Store};
 use crate::uploads::is_sha256;
+use crate::works;
 
 const BUNDLE: &str = "repository.bundle";
 const FACTS: &str = "backup.json";
@@ -39,26 +43,39 @@ const PART: &str = ".part-";
 const BUNDLING: Duration = Duration::from_mins(30);
 const HOUR: Duration = Duration::from_hours(1);
 
-/// Back every repository up into `out`: what was written.
+/// Back every repository up into `out`: what was written. The binary `canon` copies the database of the works; `private` is where
+/// the events of private works are kept.
 ///
 /// # Errors
-/// When `out` cannot be used or a repository failed; the others are written all the same.
-pub fn backup(store: &Store, out: &Path) -> Result<Value, StoreError> {
+/// When `out` cannot be used, or a repository or the works failed; the others are written all the same.
+pub fn backup(
+    store: &Store,
+    canon: &Path,
+    private: Option<&Path>,
+    out: &Path,
+) -> Result<Value, StoreError> {
     let out = at("resolve", out, std::path::absolute(out))?;
     let (mut written, mut failed) = (Vec::new(), Vec::new());
+    let works = works::back_up(store, canon, &out).unwrap_or_else(|cause| {
+        failed.push(format!("the works: {cause}"));
+        false
+    });
     for repository in store.repositories()? {
         match one(store, &repository, &out) {
             Ok(facts) => written.push(facts),
             Err(cause) => failed.push(format!("{repository}: {cause}")),
         }
     }
+    if let Some(Err(cause)) = private.map(|private| works::back_up_private(private, &out)) {
+        failed.push(format!("the private works: {cause}"));
+    }
     if failed.is_empty() {
-        Ok(json!({"backups": written}))
+        Ok(json!({"backups": written, "works": works}))
     } else {
         Err(unavailable(format!(
-            "{} of {} backups failed: {}",
+            "{} backups were made and {} failed: {}",
+            written.len(),
             failed.len(),
-            failed.len() + written.len(),
             failed.join("; ")
         )))
     }
@@ -221,9 +238,9 @@ fn contains(folder: &Path, sha: &str) -> Result<bool, StoreError> {
 
 /// [`backup`] now and every hour after it, for a thread of the serving process, and pack the loose objects the writes left.
 /// It does not return.
-pub fn hourly(store: &Store, out: &Path) {
+pub fn hourly(store: &Store, canon: &Path, private: Option<&Path>, out: &Path) {
     loop {
-        let line = match backup(store, out) {
+        let line = match backup(store, canon, private, out) {
             Ok(report) => {
                 json!({"event": "backup", "repositories": report["backups"].as_array().map(Vec::len)})
             }

@@ -4,7 +4,7 @@
 //! (`{schema, kind, at, actor}`, never a bare `by` string); the nine
 //! join-spine keys ([`ids`]) tie every kind together; [`evidence`]
 //! implements "malformed evidence is no evidence" (skip + violation,
-//! never panic); [`handoff`] is wire-compatible with the donor handoff queue's table.
+//! never panic); [`work_event`] holds the events of a work.
 //!
 //! JSON-schema export ([`schema_export`]) and the generated join-spine
 //! doc ([`join_spine_doc`]) are both driven by [`gen`], which the
@@ -23,7 +23,6 @@ pub mod family;
 pub mod files;
 pub mod fold;
 pub mod gen;
-pub mod handoff;
 pub mod ids;
 pub mod jcs;
 pub mod join_spine_doc;
@@ -38,6 +37,8 @@ pub mod secret_scan;
 pub mod server;
 pub mod timestamp;
 pub mod trust;
+pub mod work_event;
+pub mod works_place;
 
 pub use approval::{
     build_dsse_envelope, decode_ed25519_signature, decode_spki_base64, dsse_pae,
@@ -54,13 +55,9 @@ pub use evidence::{
     validate_evidence, validate_evidence_batch, EvidenceViolation, FailureClass, RawRecord,
 };
 pub use fold::{fold_to_current_state, BindingSnapshot, FoldedState};
-pub use handoff::{
-    DomainId, GihoekTemplate, Handoff, HandoffBody, HandoffFields, HandoffState, HandoffTemplate,
-    TemplateRegistry,
-};
 pub use ids::{
-    regime_key, ChangeId, HandoffId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId,
-    RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder,
+    regime_key, ChangeId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId,
+    ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkEventId, WorkId,
     WorkflowEventId,
 };
 pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
@@ -84,6 +81,7 @@ pub use records::{
     TaskStatus, Trajectory, VerifyVerdict, WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
+pub use work_event::{WorkContent, WorkEvent};
 
 #[cfg(test)]
 mod fixtures;

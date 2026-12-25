@@ -1396,12 +1396,8 @@ fn format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds() {
         .filter(|k| k["state"] == "withdrawn")
         .filter_map(|k| k["id"].as_str())
         .collect();
-    assert_eq!(
-        stable.len(),
-        14,
-        "expected 14 stable closed kinds (13 + workflow_event)"
-    );
-    assert_eq!(withdrawn, vec!["session", "event"]);
+    assert_eq!(stable.len(), 13, "expected 13 stable closed kinds");
+    assert_eq!(withdrawn, vec!["session", "event", "handoff"]);
     for entry in &stable {
         let schema_path = entry["schema"]["path"].as_str().expect("schema.path");
         let bytes = std::fs::read(root.join(schema_path)).unwrap();

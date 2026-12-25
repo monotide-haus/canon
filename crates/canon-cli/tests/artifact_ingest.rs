@@ -1,27 +1,22 @@
-//! End-to-end integration test for `canon ingest records [--repo]
+//! End-to-end integration test for `canon ingest-records [--repo]
 //! [--watch]` (S14 `s14-artifact-ingest-cli`), invoking the actually-
-//! built `canon` binary against an offline fixture repo seeded with
-//! BOTH source shapes the driver must feed differently:
+//! built `canon` binary against offline fixture repos, one for each
+//! source shape the driver feeds differently:
 //!
 //! - a PATH-source `code-review` ledger record (`artifacts.ledger_root`,
 //!   the config-driven scan `canon_ingest::artifact_registry::
-//!   resolve_and_parse` already drives unmodified), and
-//! - a RECORDS-source `Handoff` row planted straight into canon-store's
-//!   own `Store` (the work tree's `.canon/progress.db`, where `handoff`
-//!   records live) — the exact input
-//!   `canon_ingest::artifact_adapters::handoff`'s own module doc names
-//!   as "a driver living OUTSIDE this crate ... resolving canon's own
-//!   `Handoff` table through `canon_store::Tier::read`".
+//!   resolve_and_parse` drives), and
+//! - RECORDS-source `Review` and `Divergence` records of canon's own
+//!   ledger (`artifacts.native_records`), which the driver reads through
+//!   canon-store and hands to the adapter.
 //!
 //! This proves the join spine is ACTUALLY connected, not merely that
 //! each half compiles in isolation (operator directive, 2026-07-11):
-//! (a) the handoff records-source adapter was actually DRIVEN — its
-//! `ArtifactAdapterSummary.status` is `"read"`, never `"unavailable"`,
-//! and it contributes real events (no
-//! `ArtifactDispatchOutcome::UnsupportedSource` silent drop); (b) a
-//! trajectory parquet row is actually WRITTEN under canon-learn's own
-//! `ParquetTrajectoryStore`, read back through that crate's own public
-//! API; (c) `canon-report`'s `mart_role_memory` AND
+//! (a) each adapter was actually DRIVEN — its
+//! `ArtifactAdapterSummary.status` is `"read"` and it contributes real
+//! events; (b) a trajectory parquet row is actually WRITTEN under
+//! canon-learn's own `ParquetTrajectoryStore`, read back through that
+//! crate's own public API; (c) `canon-report`'s `mart_role_memory` AND
 //! `mart_flywheel_funnel` — the exact two panels this whole change
 //! exists to feed — render NON-EMPTY from that freshly-ingested data,
 //! queried through the real `duckdb` CLI `canon-report` itself shells
@@ -35,13 +30,10 @@ use std::process::{Command, Output};
 use canon_ingest::verdict::Polarity;
 use canon_learn::{ParquetTrajectoryStore, TrajectoryStore};
 use canon_model::{
-    Actor, Divergence, DivergenceStatus, DomainId, Envelope, Handoff, HandoffBody, HandoffId,
-    HandoffState, ProjectId, ProvenanceRef, RecordKind, RegimeKey, Review, RoleId, ScenarioId, Sha,
-    TotalOrder,
+    Actor, Divergence, DivergenceFields, DivergenceStatus, Envelope, ProjectId, ProvenanceRef,
+    RecordKind, RegimeKey, Review, RoleId, ScenarioId, Sha, TotalOrder,
 };
-use canon_model::{DivergenceFields, HandoffFields};
 use canon_store::git_tier::GitTier;
-use canon_store::store::Store;
 use canon_store::tier::Tier;
 use serde_json::Value;
 
@@ -54,7 +46,14 @@ fn data_of(stdout: &str) -> Value {
     );
     body["data"].clone()
 }
-use uuid::Uuid;
+
+/// The entry of one adapter in the outcome's `adapters`.
+fn adapter_of<'a>(payload: &'a Value, id: &str) -> &'a Value {
+    payload["adapters"]
+        .as_array()
+        .and_then(|adapters| adapters.iter().find(|a| a["adapterId"] == id))
+        .unwrap_or_else(|| panic!("no `{id}` adapter entry: {payload}"))
+}
 
 fn run_canon(args: &[&str], cwd: &Path) -> Output {
     hermetic::canon()
@@ -102,56 +101,6 @@ fn plant_ledger_code_review_finding(ledger_scan_root: &Path) {
         serde_json::to_vec_pretty(&body).unwrap(),
     )
     .unwrap();
-}
-
-/// The RECORDS-source half: a real, typed `Handoff` — created, claimed,
-/// then completed — written through canon-store's own `Store` into the
-/// repo's `.canon/progress.db`, so `crate::artifact_ingest`'s read step has
-/// a genuine row to return. `events_for` (handoff.rs)
-/// emits exactly THREE events for this shape: created, claimed, done —
-/// all `NonVerdict` (design D3: "a handoff is management plumbing"),
-/// so this contributes zero verdicts on its own; its sole job here is
-/// proving the records-source READ itself actually ran.
-fn plant_handoff(repo: &Path) -> HandoffId {
-    let id = HandoffId::parse("20260701-0910-s14-fixture-a1b2").unwrap();
-    let envelope = Envelope::current(
-        RecordKind::Handoff,
-        "2026-07-01T09:00:00Z".parse().unwrap(),
-        Actor::new("s14-fixture", RoleId::parse("implementer").unwrap()),
-    );
-    let body = HandoffBody {
-        domain: DomainId::parse("development").unwrap(),
-        template_version: 1,
-        fields: serde_json::json!({}),
-    };
-    let mut handoff = Handoff::new(HandoffFields {
-        envelope,
-        id: id.clone(),
-        chain_id: Uuid::new_v4(),
-        parent_handoff_id: None,
-        seq: 1,
-        title: "S14 fixture handoff".into(),
-        openspec_change_slug: None,
-        body,
-    });
-    handoff
-        .transition_to(
-            HandoffState::InProgress,
-            "2026-07-01T09:11:00Z".parse().unwrap(),
-            Some("s14-agent"),
-        )
-        .unwrap();
-    handoff
-        .transition_to(
-            HandoffState::Done,
-            "2026-07-01T09:20:00Z".parse().unwrap(),
-            None,
-        )
-        .unwrap();
-    Store::new(repo, false)
-        .persist(&handoff)
-        .expect("write handoff fixture into .canon/progress.db");
-    id
 }
 
 /// S15 P4 (design D7) fixture: a native `Review` record, planted
@@ -236,8 +185,8 @@ fn build_native_flywheel_repo(tmp: &Path) -> PathBuf {
 /// Builds `<tmp>/acme-repo` (a FIXED basename — `regime_key`'s `<repo>`
 /// segment is this directory's basename, module doc; a random tempdir
 /// name would make the expected key unpredictable) with a `canon.yaml`
-/// pointing `artifacts.ledger_root` at the seeded ledger fixture, then
-/// plants both fixture halves. Returns the repo root.
+/// pointing `artifacts.ledger_root` at the seeded ledger fixture.
+/// Returns the repo root.
 fn build_fixture_repo(tmp: &Path) -> PathBuf {
     let repo = tmp.join("acme-repo");
     std::fs::create_dir_all(&repo).unwrap();
@@ -251,13 +200,12 @@ fn build_fixture_repo(tmp: &Path) -> PathBuf {
     std::fs::write(repo.join(".canon/format"), "0.58\n").unwrap();
 
     plant_ledger_code_review_finding(&repo.join("fixtures/ledger"));
-    plant_handoff(&repo);
 
     repo
 }
 
 #[test]
-fn ingest_artifacts_drives_both_source_shapes_persists_trajectories_and_feeds_real_marts() {
+fn ingest_artifacts_reads_the_review_ledger_persists_a_trajectory_and_feeds_real_marts() {
     let tmp = tempfile::tempdir().unwrap();
     let repo = build_fixture_repo(tmp.path());
 
@@ -271,32 +219,8 @@ fn ingest_artifacts_drives_both_source_shapes_persists_trajectories_and_feeds_re
 
     let payload = data_of(&stdout(&output));
 
-    // ── (a) the handoff RECORDS-source adapter was actually DRIVEN. ──
     let adapters = payload["adapters"].as_array().expect("adapters array");
-    let handoff_summary = adapters
-        .iter()
-        .find(|a| a["adapterId"] == "handoff")
-        .unwrap_or_else(|| panic!("no `handoff` adapter entry in outcome: {payload}"));
-    assert_eq!(
-        handoff_summary["sourceKind"], "records",
-        "handoff must be reported as the records-source adapter"
-    );
-    assert_eq!(
-        handoff_summary["status"], "read",
-        "handoff's records source must have been READ, not `unavailable` \
-         (an `unavailable` status here would mean this driver silently dropped \
-         the records-source input, exactly the ArtifactDispatchOutcome::\
-         UnsupportedSource collapse the operator directive forbids): {payload}"
-    );
-    let handoff_events = handoff_summary["eventsParsed"]
-        .as_u64()
-        .expect("events_parsed is a number");
-    assert_eq!(
-        handoff_events, 3,
-        "created + claimed + done, from the planted handoff's own state transitions: {payload}"
-    );
-
-    // The ledger PATH-source adapter contributed its one open finding.
+    // ── (a) the ledger PATH-source adapter contributed its one open finding. ──
     let ledger_summary = adapters
         .iter()
         .find(|a| a["adapterId"] == "ledger")
@@ -304,8 +228,7 @@ fn ingest_artifacts_drives_both_source_shapes_persists_trajectories_and_feeds_re
     assert_eq!(ledger_summary["status"], "read");
     assert_eq!(ledger_summary["eventsParsed"], 1);
 
-    // Exactly one verdict was derivable (the ledger finding; every
-    // handoff event is NonVerdict by design D3 and derives none).
+    // Exactly one verdict was derivable: the ledger finding.
     assert_eq!(payload["verdictsDerived"], 1, "{payload}");
 
     let persisted = payload["trajectoriesPersisted"]
@@ -738,8 +661,8 @@ fn native_flywheel_review_and_divergence_resolved_in_same_run_both_produce_traje
     });
 
     // ── Each is reachable from the parquet trajectory store, exactly
-    //    like an S4-derived trajectory (`ingest_artifacts_drives_
-    //    both_source_shapes...` above proves the same read-back shape
+    //    like an S4-derived trajectory (`ingest_artifacts_reads_
+    //    the_review_ledger...` above proves the same read-back shape
     //    for the raw-artifact path). ──
     let learn_root = repo.join(".canon/learn");
     let trajectory_store = ParquetTrajectoryStore::open(learn_root.join("trajectories"));
@@ -812,107 +735,48 @@ fn native_records_true_with_a_raw_path_fails_the_xor_before_any_read() {
     );
 }
 
-/// S15 P4 (design D7) acceptance (c): the `Handoff` adapter runs
-/// IDENTICALLY whether `artifacts.native_records` is unset/false or
-/// `true` (spec `native-record-flywheel` Scenario "The handoff adapter
-/// is unaffected by the native_records switch") — its own
-/// `ArtifactAdapterSummary` is byte-identical across both runs, while
-/// the native `review`/`divergence-native` adapters visibly change
-/// status (`"disabled"` when the switch is off, `"read"` when it's on
-/// with `review` and `divergence` read from the ledger) — proving the switch scopes ONLY the two
-/// native adapters.
+/// S15 P4 (design D7) acceptance (c): `artifacts.native_records` turns the
+/// native adapters on. Off, `review` and `divergence-native` say
+/// `"disabled"`, never `"read"` or `"unavailable"`; on, both are read, also
+/// where the ledger holds no record of theirs.
 #[test]
-fn handoff_adapter_is_unaffected_by_the_native_records_switch() {
+fn the_native_records_switch_turns_the_native_adapters_on() {
     let tmp = tempfile::tempdir().unwrap();
-
-    let repo_off = tmp.path().join("acme-repo-switch-off");
-    std::fs::create_dir_all(&repo_off).unwrap();
-    std::fs::write(
-        repo_off.join("canon.yaml"),
-        "storage:\n  mode: local\n  attachments: git\n",
-    )
-    .unwrap();
-    plant_handoff(&repo_off);
-
-    let repo_on = tmp.path().join("acme-repo-switch-on");
-    std::fs::create_dir_all(&repo_on).unwrap();
-    std::fs::write(
-        repo_on.join("canon.yaml"),
-        "storage:\n  mode: local\n  attachments: git\nartifacts:\n  native_records: true\n",
-    )
-    .unwrap();
-    plant_handoff(&repo_on);
-
-    let off = run_canon(&["ingest-records", "--repo", ".", "--json"], &repo_off);
-    assert!(off.status.success(), "stderr: {}", stderr(&off));
-    let off_payload = data_of(&stdout(&off));
-
-    let on = run_canon(&["ingest-records", "--repo", ".", "--json"], &repo_on);
-    assert!(on.status.success(), "stderr: {}", stderr(&on));
-    let on_payload = data_of(&stdout(&on));
-
-    let off_handoff = off_payload["adapters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["adapterId"] == "handoff")
-        .expect("handoff entry (off)");
-    let on_handoff = on_payload["adapters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["adapterId"] == "handoff")
-        .expect("handoff entry (on)");
-    assert_eq!(
-        off_handoff, on_handoff,
-        "the Handoff adapter's own summary must be BYTE-IDENTICAL whether native_records is off or on: off={off_payload} on={on_payload}"
-    );
-    assert_eq!(off_handoff["status"], "read");
-    assert_eq!(
-        off_handoff["eventsParsed"], 3,
-        "created + claimed + done, from the planted handoff's own state transitions"
-    );
-
-    // The switch DOES visibly change the native adapters' own status —
-    // proving it is not simply a no-op, only that it never touches
-    // `handoff`.
-    let review_off = off_payload["adapters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["adapterId"] == "review")
-        .expect("review entry (off)");
-    assert_eq!(
-        review_off["status"], "disabled",
-        "native_records is off in repo_off — `review` must be disabled, never read/unavailable"
-    );
-
-    let review_on = on_payload["adapters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["adapterId"] == "review")
-        .expect("review entry (on)");
-    assert_eq!(
-        review_on["status"], "read",
-        "native_records is on in repo_on — `review` must actually run"
-    );
-    assert_eq!(review_on["eventsParsed"], 0, "no Review record was planted in repo_on — zero events, but still a genuine READ, not disabled");
+    for (name, setting, status) in [
+        ("off", "", "disabled"),
+        ("on", "artifacts:\n  native_records: true\n", "read"),
+    ] {
+        let repo = tmp.path().join(name);
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(
+            repo.join("canon.yaml"),
+            format!("storage:\n  mode: local\n  attachments: git\n{setting}"),
+        )
+        .unwrap();
+        let output = run_canon(&["ingest-records", "--repo", ".", "--json"], &repo);
+        assert!(output.status.success(), "stderr: {}", stderr(&output));
+        let payload = data_of(&stdout(&output));
+        for id in ["review", "divergence-native"] {
+            let adapter = adapter_of(&payload, id);
+            assert_eq!(adapter["status"], status, "{name}: {payload}");
+            assert_eq!(adapter["eventsParsed"], 0, "{name}: {payload}");
+        }
+    }
 }
 
-/// ingest.artifacts.09: the progress database cannot be opened (a directory stands where `.canon/progress.db` belongs),
-/// so the handoff source, a progress kind, is reported unavailable with its reason; the ledger source is still read and the
-/// command does not abort.
+/// ingest.artifacts.09: the folder of the ledger's reviews cannot be read, so the review source is reported unavailable with its
+/// reason; the divergences are still read and the command does not abort.
+#[cfg(unix)]
 #[test]
-fn ingest_artifacts_09_a_source_with_nowhere_to_write_degrades_to_unavailable_and_the_pass_still_runs(
+fn ingest_artifacts_09_a_source_that_cannot_be_read_degrades_to_unavailable_and_the_pass_still_runs(
 ) {
+    use std::os::unix::fs::PermissionsExt;
     let tmp = tempfile::tempdir().unwrap();
-    let repo = tmp.path();
-    std::fs::write(repo.join("canon.yaml"), "storage:\n  mode: local\n  attachments: git\n\nartifacts:\n  ledger_root: fixtures/ledger\n").unwrap();
-    plant_ledger_code_review_finding(&repo.join("fixtures/ledger"));
-    std::fs::create_dir_all(repo.join(".canon/progress.db")).unwrap();
-
-    let output = run_canon(&["ingest-records", "--repo", ".", "--json"], repo);
+    let repo = build_native_flywheel_repo(tmp.path());
+    let closed = repo.join(".canon/ledger/kind=review");
+    std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let output = run_canon(&["ingest-records", "--repo", ".", "--json"], &repo);
+    std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(
         output.status.success(),
         "the pass does not abort: {}{}",
@@ -920,26 +784,20 @@ fn ingest_artifacts_09_a_source_with_nowhere_to_write_degrades_to_unavailable_an
         stderr(&output)
     );
     let payload = data_of(&stdout(&output));
-    let adapters = payload["adapters"].as_array().unwrap();
-    let handoff = adapters
-        .iter()
-        .find(|a| a["adapterId"] == "handoff")
-        .expect("the handoff source is reported");
-    assert_eq!(handoff["status"], "unavailable", "{payload}");
-    assert_eq!(handoff["eventsParsed"], 0, "{payload}");
+    let review = adapter_of(&payload, "review");
+    assert_eq!(review["status"], "unavailable", "{payload}");
+    assert_eq!(review["eventsParsed"], 0, "{payload}");
     assert!(
-        handoff["unavailableReason"]
+        review["unavailableReason"]
             .as_str()
-            .is_some_and(|reason| !reason.is_empty()),
+            .is_some_and(|reason| reason.contains("kind=review")),
         "an unavailable source says why: {payload}"
     );
-    let ledger = adapters
-        .iter()
-        .find(|a| a["adapterId"] == "ledger")
-        .expect("the ledger source is reported");
+    let divergence = adapter_of(&payload, "divergence-native");
     assert_eq!(
-        ledger["status"], "read",
+        divergence["status"], "read",
         "the other sources still run: {payload}"
     );
-    assert_eq!(ledger["eventsParsed"], 1, "{payload}");
+    assert_eq!(divergence["eventsParsed"], 1, "{payload}");
+    assert_eq!(payload["verdictsDerived"], 1, "{payload}");
 }

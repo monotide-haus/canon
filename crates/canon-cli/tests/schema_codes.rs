@@ -205,7 +205,7 @@ fn helper_answers(line: &str, code: &str) -> bool {
             .any(|(marker, codes, _)| line.contains(marker.as_str()) && codes.contains(&code))
 }
 
-/// Codes registered ahead of the commands that emit them (none: every code is emitted).
+/// Codes registered ahead of the commands that emit them.
 const AWAITING_WIRING: &[&str] = &[];
 
 /// For each source file, the command prefixes that get a code the file builds
@@ -213,6 +213,7 @@ const AWAITING_WIRING: &[&str] = &[];
 /// conversions and constants emitted by the caller. A prefix names a command
 /// or a group (`brief` is `brief approve` and `brief check`).
 const FILE_DEFAULTS: &[(&str, &[&str])] = &[
+    ("remote/away.rs", &["works save"]),
     // `store_error`: the refusal of a store that cannot be opened or attached, emitted by both commands.
     ("artifacts.rs", &["artifacts verify"]),
     // `emit(CMD, …)` takes the command from a constant the scan cannot read: every code of the file is the command's.
@@ -292,6 +293,95 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("links.rs", &["changes link", "changes unlink"]),
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
+    ("works/items.rs", &["items list"]),
+    (
+        "works/act.rs",
+        &[
+            "works take-over",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works settle",
+            "works look",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    ("works/arguments.rs", &["works open"]),
+    ("works/claim.rs", &["works claim"]),
+    ("works/close.rs", &["works close"]),
+    ("works/hand.rs", &["works hand"]),
+    ("works/look.rs", &["works look"]),
+    ("works/search.rs", &["works search"]),
+    ("works/settle.rs", &["works settle"]),
+    (
+        "works/stops.rs",
+        &["works ask", "works wait", "works block"],
+    ),
+    ("works/take_over.rs", &["works take-over"]),
+    ("works/withdraw.rs", &["works withdraw"]),
+    (
+        "works/found.rs",
+        &[
+            "works get",
+            "works claim",
+            "works take-over",
+            "works save",
+            "works release",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works settle",
+            "works look",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    (
+        "works/lines.rs",
+        &["works open", "works save", "works hand", "works close"],
+    ),
+    ("works/list.rs", &["works list"]),
+    ("works/machine.rs", &["works-backup"]),
+    ("works/open.rs", &["works open"]),
+    (
+        "works/open_state.rs",
+        &[
+            "works claim",
+            "works take-over",
+            "works save",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    (
+        "works/own.rs",
+        &["works save", "works release", "works hand", "works close"],
+    ),
+    (
+        "works/record.rs",
+        &[
+            "works open",
+            "works take-over",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works settle",
+            "works look",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    ("works/place.rs", &["works", "works-index", "works-backup"]),
+    // the command writes the draft of its own hold; a bug is all it can meet besides
+    ("works/save.rs", &["works save"]),
     // The layout stage's own refusals; `refusal` is the admission check's, which `derive` gives to every leaf it can stop.
     ("migrate_layout.rs", &["migrate"]),
     ("write_log.rs", &["changes link", "changes unlink"]),
@@ -659,6 +749,8 @@ const TEMPLATED: &[(&str, &[&str])] =
 /// `emit` to name its command (or a helper whose caller emits it for one
 /// command only): the command that prints it.
 const SPLICED: &[(&str, &str)] = &[
+    // `remote/away.rs` reads it in the answer to an opening
+    ("WORK_OPEN_CONFLICT", "works open"),
     ("INGEST_SOURCE_INVALID", "ingest-plans"),
     ("SCENARIO_NOT_FOUND", "findings create"),
     ("SCENARIO_INDEX_REQUIRED", "evidence approval-payload"),
@@ -1089,7 +1181,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let needles: Vec<String> = codes.iter().map(|c| format!("\"{c}\"")).collect();
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
-    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow"]
+    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow", "works"]
         .iter()
         .flat_map(|dir| {
             fs::read_dir(src_dir().join(dir))
@@ -1222,15 +1314,18 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                     // canon as a client (0.63): the refusals are built in helpers that every command shares which may work on a server
                     // (`remote::client::codes_of`), some of them also `login` and `logout`; a code goes to those that declare it, and
                     // one none of them declares is attributed to no command
-                    None if name.starts_with("remote/") => META
-                        .iter()
-                        .map(|m| m.path)
-                        .filter(|leaf| {
-                            (matches!(*leaf, "login" | "logout")
-                                || canon_cli::remote::client::codes_of(leaf).contains(code))
-                                && declares(leaf, code)
-                        })
-                        .collect(),
+                    None if name.starts_with("remote/")
+                        && !defaults.contains_key(name.as_str()) =>
+                    {
+                        META.iter()
+                            .map(|m| m.path)
+                            .filter(|leaf| {
+                                (matches!(*leaf, "login" | "logout")
+                                    || canon_cli::remote::client::codes_of(leaf).contains(code))
+                                    && declares(leaf, code)
+                            })
+                            .collect()
+                    }
                     None => {
                         if let Some(prefixes) = defaults.get(name.as_str()) {
                             prefixes.iter().flat_map(|p| leaves_under(p)).collect()

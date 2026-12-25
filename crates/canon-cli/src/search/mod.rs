@@ -18,7 +18,6 @@ pub mod trace;
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
-use canon_model::RecordKind;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -28,11 +27,10 @@ use crate::json_out::Report;
 use index::{snippet, Index, IndexError, IndexInfo, Seed};
 use inputs::{Corpus, InputError};
 
-/// The node kinds: every record kind `canon query` reads, and `brief` (a section or a flow step).
+/// The node kinds: every record kind in the index, and `brief` (a section or a flow step).
 pub fn kind_names() -> Vec<&'static str> {
-    RecordKind::ALL
-        .iter()
-        .map(|kind| kind.as_str())
+    inputs::indexed_kinds()
+        .map(canon_model::RecordKind::as_str)
         .chain(std::iter::once("brief"))
         .collect()
 }

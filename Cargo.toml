@@ -17,9 +17,9 @@ members = [
 exclude = ["vendor/tiny_http"]
 
 [workspace.package]
-version = "0.63.1"
+version = "0.64.0"
 edition = "2021"
-rust-version = "1.100.0"
+rust-version = "1.100.1"
 license = "MIT"
 publish = false
 
@@ -73,7 +73,6 @@ serde_yaml = "0.9"
 tempfile = "3"
 tiny_http = "0.12"
 ulid = { version = "1.2.1", features = ["serde"] }
-uuid = { version = "1.23.4", features = ["v4"] }
 walkdir = "2"
 
 # canon's own copy, for the limits its server keeps on a request: vendor/tiny_http/CANON.md.

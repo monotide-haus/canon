@@ -613,7 +613,9 @@ underscored (`cart_add_04`, the form a test function carries), equals
 the scenario id; a Cucumber tag equal to it binds too. Start each test
 name with its scenario id: `game.session.04: restarting as in
 game.session.01` binds to `game.session.04` only, never to the id it
-mentions. Each bound case is its own attachment with its name and
+mentions. A test that proves several scenarios starts with all their dotted
+ids, with only spaces and commas between them: `cart.add.04, cart.add.05: a
+blank title is refused` binds to both, so a failure counts against both. Each bound case is its own attachment with its name and
 outcome. `--report-case <name>` (repeatable; a Rust test by its
 function name) ADDS cases; it never hides the scenario's own. No match,
 or a `--report-case` naming no case, refuses (exit 2); a `faithful`

@@ -27,6 +27,31 @@ const ONE_LINE_FLOW: &str = "the flow step is one line: it holds no line break."
 /// One `--digest` entry: `<change>=sha256:<digest>`, the change not empty.
 const DIGEST: &str = "^[^=]+=(sha256:[^\u{0}]*|[0-9a-fA-F]{8,63})$";
 
+/// What a work delivers, and something said of it. Who delivers it may be left out here: that has a refusal of its own.
+const DELIVERS: &str =
+    "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*$";
+const OF_A_ROW: &str = "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$";
+const BECAUSE: &str = "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$";
+const WORK_ID: &str = "^[A-Za-z0-9._~:@-]{1,128}$";
+/// The number of a directive, never its text.
+const DIRECTIVE: &str = "^[^\\p{White_Space}\\p{Cc}]{1,64}$";
+const BRANCH: &str = "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$";
+const ANSWER_OF_A_WORK: &str =
+    "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work.";
+const LARGER_WORK: &str = "a work about several items or with a list is no fix: it names its kind.";
+const ONE_DELIVERS_A_FIX: &str = "a work that several deliver is no fix: it names its kind.";
+const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];
+const OF_ROW_OUTSIDE: &[&str] = &["", "code", "code=", "code= ", "size=1", "=ada", "code=a\nb"];
+
+const fn of_a_row(option: &'static str) -> DomainRow {
+    DomainRow::new(
+        Scope::Arguments(&["works open"], option),
+        Domain::matching(OF_A_ROW),
+    )
+    .inside(OF_ROW_INSIDE)
+    .outside(OF_ROW_OUTSIDE)
+}
+
 pub(crate) static TABLES: Tables = Tables {
     rules: &[
         (
@@ -59,6 +84,10 @@ pub(crate) static TABLES: Tables = Tables {
         ),
         ("policy approve", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"]), Rule::requires("relayed-via", &["note"])]),
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
+        ("works search", &[Rule::at_least_one(&["word", "item"])]),
+        ("works open", &[Rule::requires("reason", &["answer"])]),
+        ("works ask", &[Rule::at_least_one(&["ref", "note"])]),
+        ("works settle", &[Rule::at_least_one(&["ref", "note"])]),
         ("scenarios retire", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("scenarios supersede", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("strategies promote", &[Rule::requires("evaluation", &["approval"]), Rule::requires("approval", &["evaluation"]), Rule::requires("signature-file", &["approval"])]),
@@ -354,6 +383,62 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon texts put canon.yaml --content x --expected none --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon texts put canon.yaml --content x --expected none --actor planner"] },
         ]),
+        ("works open", &[
+            Validator { arguments: &["items", "work-kind", "rows"], code: "INPUT_INVALID", description: LARGER_WORK, rejects: &["canon works open design#login design#payment --actor ada --session s1", "canon works open design#login --work-kind fix --rows rows.txt --actor ada --session s1"] },
+            Validator { arguments: &["deliver", "work-kind"], code: "INPUT_INVALID", description: ONE_DELIVERS_A_FIX, rejects: &["canon works open design#login --deliver tests=bo --actor ada --session s1"] },
+            Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works open design#login --title \"Log\nin\" --actor ada --session s1"] },
+            Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works open design#login --answer later:5ad569a6 --actor ada --session s1", "canon works open design#login --answer join --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works open design#login --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works open design#login --actor ada"] },
+        ]),
+        ("works claim", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works claim 5ad569a6 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works claim 5ad569a6 --actor ada"] },
+        ]),
+        ("works take-over", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works take-over 5ad569a6 --reason later --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works take-over 5ad569a6 --reason later --actor ada"] },
+        ]),
+        ("works save", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works save 5ad569a6 --file draft.md --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works save 5ad569a6 --file draft.md --actor ada"] },
+        ]),
+        ("works release", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works release 5ad569a6 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works release 5ad569a6 --actor ada"] },
+        ]),
+        ("works hand", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works hand 5ad569a6 --receiver bo --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works hand 5ad569a6 --receiver bo --actor ada"] },
+        ]),
+        ("works ask", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works ask 5ad569a6 --whom bo --note why --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works ask 5ad569a6 --whom bo --note why --actor ada"] },
+        ]),
+        ("works wait", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works wait 5ad569a6 --on it --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works wait 5ad569a6 --on it --actor ada"] },
+        ]),
+        ("works block", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works block 5ad569a6 --on it --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works block 5ad569a6 --on it --actor ada"] },
+        ]),
+        ("works settle", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works settle 5ad569a6 --note done --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works settle 5ad569a6 --note done --actor ada"] },
+        ]),
+        ("works look", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works look 5ad569a6 --verdict same --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works look 5ad569a6 --verdict same --actor ada"] },
+        ]),
+        ("works close", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works close --delivered code=3f2a91bc --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works close --delivered code=3f2a91bc --actor ada"] },
+        ]),
+        ("works withdraw", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works withdraw 5ad569a6 --reason gone --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works withdraw 5ad569a6 --reason gone --actor ada"] },
+        ]),
         ("tasks done", &[Validator { arguments: &["id"], code: "INPUT_INVALID", description: TASK_NUMBER, rejects: &["canon tasks done 1.x --parent add-login", "canon tasks done 3..1 --parent add-login"] }]),
         (
             "scenarios create",
@@ -431,6 +516,19 @@ pub(crate) static TABLES: Tables = Tables {
         ),
     ],
     domains: &[
+        DomainRow::new(Scope::Arguments(&["works open"], "deliver"), Domain::matching(DELIVERS)).inside(&["code=ada", "code=none", "code="]).outside(&["", "code", "size=ada", "code=a\nb"]),
+        of_a_row("closest"),
+        of_a_row("looked"),
+        of_a_row("words"),
+        of_a_row("able"),
+        of_a_row("tried"),
+        of_a_row("gave"),
+        DomainRow::new(Scope::Arguments(&["works close"], "delivered"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
+        DomainRow::new(Scope::Arguments(&["works close"], "passed"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
+        DomainRow::new(Scope::Arguments(&["works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
+        DomainRow::new(Scope::Arguments(&["works open"], "work"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
+        DomainRow::new(Scope::Arguments(&["works open", "works list"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["works open"], "branch"), Domain::matching(BRANCH)).inside(&["main", "feat/login-2"]).outside(&["", "-x", "a b"]),
         DomainRow::new(Scope::Arguments(&["scenarios create"], "lane"), Domain::matching(KEBAB)).inside(&["a", "a-1"]).outside(&["A", "a_b", "-a", "a-", "a--b", ""]),
         DomainRow::new(Scope::Arguments(&["scenarios create"], "case"), Domain::matching(KEBAB)).inside(&["a", "a-1"]).outside(&["A", "a_b", "-a", "a-", "a--b", ""]),
         // A shown digest: `<change>=sha256:<digest>`.

@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-064",
+    "role": "reviewer",
+    "session_id": "01a2a5ca-f6c9-73e3-893d-b85712b594ac"
+  },
+  "at": "2026-12-25T01:03:28.148311466Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "ba99163ec599cf1a7e111b0b5b9cd7188621d2a0",
+  "digest": "sha256:e26bf1c38d897e418938739545a22443cd5f966a6d893b42fdb9d4a46d0b449c",
+  "kind": "review",
+  "pin": "de141e90ed51dc8e9415e5a30270c26c45f260bf",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:artifact_registry::tests::every_s4_adapter_is_tagged_path",
+          "junit:artifact_registry::tests::review_and_divergence_native_are_registered_records_kind_and_native_verdict"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "46999da0f311d2384752b0e5044e338d9fa58dcb41dc18b5a23c1c612ec0c710",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "de141e90ed51dc8e9415e5a30270c26c45f260bf"
+  },
+  "review_id": "01MANBJTWMF19P9SMFF5A9DCM2",
+  "reviewer": "scenario-reviewer-064",
+  "reviewer_harness": "omp",
+  "scenario_id": "ingest.artifacts.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

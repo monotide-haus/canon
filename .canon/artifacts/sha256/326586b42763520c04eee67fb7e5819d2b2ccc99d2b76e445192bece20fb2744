@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::artifact_ingest" tests="2" failures="0" errors="0"><testcase name="ingest_artifacts_09_a_source_that_cannot_be_read_degrades_to_unavailable_and_the_pass_still_runs" classname="canon-cli::artifact_ingest" timestamp="2026-12-25T01:01:04.067+00:00" time="0.163" />
+        <testcase name="ingest_artifacts_reads_the_review_ledger_persists_a_trajectory_and_feeds_real_marts" classname="canon-cli::artifact_ingest" timestamp="2026-12-25T01:01:04.067+00:00" time="3.593" />
+    </testsuite><testsuite name="canon-cli::items" tests="3" failures="0" errors="0"><testcase name="works_items_01_headings_with_an_id_are_items_and_the_others_are_counted" classname="canon-cli::items" timestamp="2026-12-25T01:01:04.699+00:00" time="0.251" />
+        <testcase name="works_items_02_one_id_on_two_items_is_refused_with_both_places" classname="canon-cli::items" timestamp="2026-12-25T01:01:04.769+00:00" time="0.183" />
+        <testcase name="works_items_03_a_scenario_is_below_the_design_section_its_brief_links" classname="canon-cli::items" timestamp="2026-12-25T01:01:04.831+00:00" time="0.351" />
+        </testsuite><testsuite name="canon-cli::record_links" tests="2" failures="0" errors="0"><testcase name="ingest_plans_14_a_subject_write_goes_to_the_ledger_and_prints_no_progress_store_line" classname="canon-cli::record_links" timestamp="2026-12-25T01:01:06.332+00:00" time="0.372" />
+        <testcase name="ingest_plans_14_the_other_progress_writers_print_the_progress_store_location_too" classname="canon-cli::record_links" timestamp="2026-12-25T01:01:06.484+00:00" time="1.090" />
+        </testsuite><testsuite name="canon-ingest" tests="2" failures="0" errors="0"><testcase name="artifact_registry::tests::every_s4_adapter_is_tagged_path" classname="canon-ingest" timestamp="2026-12-25T01:01:27.409+00:00" time="0.019" />
+        <testcase name="artifact_registry::tests::review_and_divergence_native_are_registered_records_kind_and_native_verdict" classname="canon-ingest" timestamp="2026-12-25T01:01:27.421+00:00" time="0.018" />
+        </testsuite></testsuites>

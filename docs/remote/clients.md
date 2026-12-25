@@ -38,7 +38,16 @@ A write needs the role and the actor. A read needs neither: without a role, `can
 
 `login` writes `~/.config/canon/credentials.json`, readable by you only. Each record stores the actor, the session and the token's name. An actor or a session cannot review its own work, and an agent cannot approve in its own right: it passes on a person's answer.
 
-A command needs the server. When it cannot be reached the command fails, and there is no local copy. A server that takes the call and does not answer is given up after 150 seconds; the message says how long canon waited. Run it again later: a write that was already saved is not saved twice.
+A command needs the server. When it cannot be reached the command fails, and there is no local copy of the records. A server that takes the call and does not answer is given up after 150 seconds; the message says how long canon waited. Run it again later: a write that was already saved is not saved twice.
+
+Two commands lose nothing meanwhile: `canon works open` and `canon works save`. They fail as well, and what you wrote stays on your machine, readable by you only. The next `canon works` command that reaches the server sends it. A work you opened that way is not open before that, and may then need an answer.
+
+```sh
+canon works list --mine                      # also what this machine keeps, and why it was refused
+canon works withdraw <id> --reason <why>     # gives up what is kept under that id
+```
+
+While the server is away `list --mine` fails too, and its warnings name what is kept. A draft is refused when somebody else took over the work. It stays on your machine, and the answer names the file.
 
 ## CI
 

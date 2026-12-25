@@ -36,6 +36,10 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
         "trace",
         &[".canon/index/search.db", ".canon/index/.gitignore"],
     ),
+    // That a session which holds a work called, and that one which lost it was told: neither is known without the note.
+    ("works get", &[".canon/works.db"]),
+    ("works list", &[".canon/works.db"]),
+    ("works search", &[".canon/works.db"]),
     // Scratch directories in the system temp dir, removed on exit: nothing under the repo.
     ("selftest", &[]),
     ("report check", &[]),

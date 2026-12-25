@@ -560,7 +560,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "canon-cli"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "atip",
  "base64 0.22.1",
@@ -598,13 +598,12 @@ dependencies = [
  "tiny_http",
  "ulid",
  "ureq",
- "uuid",
  "zstd",
 ]
 
 [[package]]
 name = "canon-fmt"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "canon-model",
  "chrono",
@@ -620,7 +619,7 @@ dependencies = [
 
 [[package]]
 name = "canon-gate"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "base64 0.22.1",
  "canon-model",
@@ -639,10 +638,9 @@ dependencies = [
 
 [[package]]
 name = "canon-ingest"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "canon-model",
- "canon-store",
  "chrono",
  "rayon",
  "schemars",
@@ -657,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "canon-learn"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "arrow",
  "base64 0.22.1",
@@ -679,7 +677,7 @@ dependencies = [
 
 [[package]]
 name = "canon-model"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -692,12 +690,11 @@ dependencies = [
  "tempfile",
  "thiserror",
  "ulid",
- "uuid",
 ]
 
 [[package]]
 name = "canon-plugin"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "canon-model",
  "canon-store",
@@ -711,7 +708,7 @@ dependencies = [
 
 [[package]]
 name = "canon-policy"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "canon-model",
  "cel",
@@ -725,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "canon-report"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "arrow",
  "canon-ingest",
@@ -744,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "canon-server"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "atip",
  "base64 0.22.1",
@@ -762,7 +759,7 @@ dependencies = [
 
 [[package]]
 name = "canon-store"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "canon-model",
  "chrono",
@@ -780,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "canon-vocab"
-version = "0.63.1"
+version = "0.64.0"
 dependencies = [
  "canon-gate",
  "canon-model",
@@ -794,7 +791,6 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "thiserror",
- "uuid",
 ]
 
 [[package]]
@@ -2731,7 +2727,6 @@ dependencies = [
  "schemars_derive",
  "serde",
  "serde_json",
- "uuid",
 ]
 
 [[package]]
@@ -3597,9 +3592,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
- "getrandom 0.4.4",
  "js-sys",
- "serde_core",
  "wasm-bindgen",
 ]
 

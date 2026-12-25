@@ -1,28 +1,29 @@
 ---
 name: state-model
-description: How to extend canon-model's closed record-kind set, join-spine keys, and Handoff body template registry — adding/bumping a record kind, adding a join-key newtype, and registering a new Handoff domain template. Use when touching crates/canon-model, adding a new canon.yaml handoff_templates entry, or regenerating JOIN_SPINE.md / schemas/*.schema.json.
+description: How to extend canon-model's closed record-kind set and join-spine keys — adding/bumping a record kind and adding a join-key newtype. Use when touching crates/canon-model, or regenerating JOIN_SPINE.md / schemas/*.schema.json.
 ---
 
 # state-model
 
 `canon-model` (`crates/canon-model`) is canon's closed, versioned
-artifact-family type set (S1). This skill covers the three ways it
+artifact-family type set (S1). This skill covers the two ways it
 grows, and the generated-output discipline every change to it must
 respect.
 
 ## The record-kind set is closed — review before extending
 
-`RecordKind` (`src/envelope.rs`) has exactly fourteen variants (design
-D1): `Change`, `Task`, `Scenario`, `Run`, `Handoff`,
-`Review`, `Divergence`, `Trajectory`, `StrategyItem`, `EvidenceRecord`,
-`Subject`, `Finding`, `ChangeState` (0.42) and `WorkflowEvent` (0.58, a change's
-progress through a repository's workflow definitions).
+`RecordKind` (`src/envelope.rs`) has exactly seventeen variants (design
+D1): `Change`, `Task`, `Scenario`, `Run`, `WorkEvent` (0.64, one event of a
+work), `Review`, `Divergence`, `Trajectory`, `StrategyItem`, `Evidence`,
+`Subject`, `Finding`, `ChangeState`, `WorkflowEvent` (a change's progress
+through a repository's workflow definitions), `PreservationEvent`,
+`ScenarioState` and `FindingSettlement`.
 This is deliberate friction, not an oversight — an open `kind: String` +
 untyped `payload` escape hatch is exactly what let an internal monorepo accumulate three
 uncoordinated management systems before canon existed (design D1's
 rejected alternative).
 
-Before adding a fifteenth kind:
+Before adding an eighteenth kind:
 
 1. Confirm the new artifact family genuinely doesn't fit an existing
    kind's fields (extending an existing kind's `schema` version, below,
@@ -31,9 +32,9 @@ Before adding a fifteenth kind:
    `canon-model` change — not a drive-by addition inside an unrelated
    spec's implementation. Add the variant to `RecordKind` AND to
    `RecordKind::ALL` (both are asserted in sync by
-   `envelope::tests::all_fourteen_kinds_present_exactly_once`), add the
+   `envelope::tests::all_seventeen_kinds_present_exactly_once`), add the
    struct in `src/records.rs` (or its own module, for something
-   `Handoff`-sized), implement `CanonRecord` for it, add it to
+   `WorkEvent`-sized), implement `CanonRecord` for it, add it to
    `schema_export::record_schemas()`, and add a well-formed fixture
    under `fixtures/well-formed/<kind>.json`.
 3. Every record type composes `Envelope` via `#[serde(flatten)]` — never
@@ -76,7 +77,7 @@ So for `Task`/`Change` (and any future kind projected from a source
 document), a field addition IS a generation change and MUST bump
 `schema`. `Task` is at `2` for exactly this reason.
 
-Kinds whose `at` is derivation-time (`Run`, `Handoff`, …) cannot tie this way, so a purely additive `Option<T>` field
+Kinds whose `at` is derivation-time (`Run`, `WorkEvent`, …) cannot tie this way, so a purely additive `Option<T>` field
 with `#[serde(default)]` needs no bump there — `schema_export`'s own
 scenario ("a field addition is reflected without a second registration
 site") still holds for them.
@@ -118,29 +119,6 @@ Adding a tenth key (should the design ever call for one) means: a new
 `impl` block below it (kept out of the macro so grammars stay ordinary,
 testable Rust), unit tests for accept/reject cases, and a new row added
 to `join_spine_doc::rows()`.
-
-## Registering a new Handoff domain template
-
-`Handoff`'s state-machine fields (`id`, `state`, `chain_id`, …) are
-fixed and wire-compatible with a prior session store's `handoffs` table; the body
-(`HandoffBody { domain, template_version, fields }`) is per-domain and
-template-validated (design D4/D5). To register a new domain (디자인,
-개발, 테스트, …):
-
-1. Implement `handoff::HandoffTemplate` for the new domain (see
-   `GihoekTemplate` in `src/handoff.rs` for the 기획 reference
-   implementation): `domain()`, `validate(fields) -> Result<(), Vec<EvidenceViolation>>`,
-   `render(fields) -> String`.
-2. Add the domain string to this repo's root `canon.yaml`'s
-   `handoff_templates:` list — a template compiled into `canon-model`
-   but absent from `canon.yaml` is treated as unregistered
-   (`TemplateRegistry::from_manifest`'s per-repo activation gate).
-3. Construct the registry with the new template in `available`:
-   `TemplateRegistry::from_manifest(canon_yaml, vec![Box::new(GihoekTemplate), Box::new(YourTemplate)])`.
-4. A `Handoff` whose `body.domain` isn't both compiled AND listed in
-   `canon.yaml` fails construction with a structured
-   `unregistered-handoff-domain` `EvidenceViolation` — never a silent
-   accept.
 
 ## Regenerating `JOIN_SPINE.md` / `schemas/*.schema.json`
 

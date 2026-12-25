@@ -1,0 +1,374 @@
+//! `canon works get`: one work whole.
+
+use std::collections::BTreeMap;
+
+use canon_model::work_event::{AnswerKind, LookVerdict, ReopenReason, WorkSettlement, WorkState};
+use canon_model::{WorkContent, WorkEvent};
+use rusqlite::params;
+
+use super::db::DbError;
+use super::find::{self, Found};
+use super::place::{reader, Place};
+use super::report::{Answered, Branch, Settled, Wait, WorkReport};
+use super::{claim, found, hold, merged, view};
+use crate::cli::works::WorkGetArgs;
+use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::context::resolve_repo_root;
+
+/// The questions, waits and blocks of a work: those that stand first.
+pub(crate) fn waits(found: &Found) -> Vec<Wait> {
+    let mut settled: BTreeMap<String, (&WorkEvent, &WorkSettlement)> = BTreeMap::new();
+    for event in &found.work.events {
+        if let WorkContent::Settle(settlement) = &event.content {
+            settled
+                .entry(settlement.of.to_string())
+                .or_insert((event, settlement));
+        }
+    }
+    let mut waits: Vec<Wait> = found
+        .work
+        .events
+        .iter()
+        .filter_map(|event| {
+            let (on, reference, note) = match &event.content {
+                WorkContent::Ask(question) => (&question.whom, &question.reference, &question.note),
+                WorkContent::Wait(stop) | WorkContent::Block(stop) => {
+                    (&stop.what, &stop.reference, &stop.note)
+                }
+                _ => return None,
+            };
+            let id = event.event_id.to_string();
+            Some(Wait {
+                kind: event.content.name().to_string(),
+                on: on.clone(),
+                reference: reference.clone(),
+                note: note.clone(),
+                settled: settled.get(&id).map(|(end, settlement)| Settled {
+                    at: super::view::time(end.envelope.at),
+                    by: end.envelope.actor.agent_id.clone(),
+                    reference: settlement.reference.clone(),
+                    note: settlement.note.clone(),
+                }),
+                event: id,
+            })
+        })
+        .collect();
+    waits.sort_by_key(|wait| wait.settled.is_some());
+    waits
+}
+
+fn reason_name(reason: ReopenReason) -> &'static str {
+    match reason {
+        ReopenReason::After => "after",
+        ReopenReason::Omitted => "omitted",
+        ReopenReason::Wrong => "wrong",
+        ReopenReason::Changed => "changed",
+        ReopenReason::Conflicts => "conflicts",
+    }
+}
+
+fn answer_name(answer: AnswerKind) -> &'static str {
+    match answer {
+        AnswerKind::Join => "join",
+        AnswerKind::Use => "use",
+        AnswerKind::Rest => "rest",
+        AnswerKind::Split => "split",
+        AnswerKind::Separately => "separately",
+    }
+}
+
+/// What the work said of others when it was opened.
+fn answers(found: &Found) -> Vec<Answered> {
+    let mut answers: Vec<Answered> = found
+        .work
+        .opening()
+        .and_then(|(_, opening)| opening.reopens.as_ref())
+        .map(|reopening| Answered {
+            work: reopening.result.to_string(),
+            answer: reason_name(reopening.reason).to_string(),
+            reason: None,
+            looked: None,
+        })
+        .into_iter()
+        .collect();
+    for event in &found.work.events {
+        let WorkContent::Answer(answer) = &event.content else {
+            continue;
+        };
+        let looked = found.work.events.iter().rev().find_map(|later| {
+            let WorkContent::Look(look) = &later.content else {
+                return None;
+            };
+            (look.answer_event == event.event_id).then(|| {
+                format!(
+                    "{} by {}{}",
+                    match look.verdict {
+                        LookVerdict::Separate => "separate",
+                        LookVerdict::Same => "same",
+                    },
+                    later.envelope.actor.agent_id,
+                    look.note
+                        .as_ref()
+                        .map_or_default(|note| format!(": {note}"))
+                )
+            })
+        });
+        answers.push(Answered {
+            work: answer.reference.clone(),
+            answer: answer_name(answer.answer).to_string(),
+            reason: answer.reason.clone(),
+            looked,
+        });
+    }
+    answers
+}
+
+fn has_answered(work: &Found, other: &Found) -> bool {
+    work.work.events.iter().any(|event| {
+        matches!(&event.content, WorkContent::Answer(answer) if answer.other.as_str() == other.id)
+    })
+}
+
+/// The open works on the same items that neither side said anything of.
+fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
+    if work.state() != WorkState::Open || work.hidden {
+        return Ok(Vec::new());
+    }
+    let keys: Vec<(i64, String)> = place
+        .db
+        .conn()
+        .prepare_cached("SELECT DISTINCT work.key, repository.name FROM target AS mine JOIN target AS theirs ON theirs.repository = mine.repository AND theirs.item = mine.item JOIN work ON work.key = theirs.work JOIN repository ON repository.id = work.repository WHERE mine.work = ?1 AND theirs.work <> ?1 AND work.state = 'open' ORDER BY work.opened_at, work.key")?
+        .query_map(params![work.key], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut unanswered = Vec::new();
+    for (key, repository) in keys {
+        if !place
+            .covered
+            .iter()
+            .any(|held| held.readable && held.name == repository)
+        {
+            continue;
+        }
+        let other = find::load(place, key)?;
+        if !other.hidden && !has_answered(work, &other) && !has_answered(&other, work) {
+            unanswered.push(other.id);
+        }
+    }
+    Ok(unanswered)
+}
+
+fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
+    let mut place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
+    let found = found::readable(&place, "/id", &args.id)?;
+    let opening = found.work.opening();
+    let line = view::line(&place, &found)?;
+    let draft = if found.hidden {
+        None
+    } else {
+        view::last_draft(&place, &found.repository, &found.id)?
+    };
+    let list = view::list(&found);
+    let brief = view::last_brief(&found);
+    let closing = found.work.closings().last().map(|(_, closing)| closing);
+    let states: Vec<_> = if found.state() == WorkState::Closed {
+        found
+            .work
+            .closings()
+            .next()
+            .map_or_default(|(_, closing)| closing.rows.clone())
+    } else {
+        view::states(list, draft.as_ref(), brief.as_ref())
+    };
+    let hold_ended = if found.state() == WorkState::Open && !found.hidden {
+        hold::read(place.db.conn(), &found.repository, &found.id)?
+            .and_then(|held| Some(format!("hold {} {}", held.number, held.ended?)))
+    } else {
+        None
+    };
+    let branches = match opening {
+        Some((event, opening)) if found.repository == place.here => opening
+            .branches
+            .iter()
+            .map(|name| Branch {
+                name: name.clone(),
+                merged_as: merged::merged_as(&place.repo, name, event.envelope.at),
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let report = WorkReport {
+        opened_at: found
+            .work
+            .events
+            .first()
+            .map(|event| super::view::time(event.envelope.at)),
+        ended_at: found
+            .work
+            .end()
+            .map(|event| super::view::time(event.envelope.at)),
+        deliverables: opening
+            .into_iter()
+            .flat_map(|(_, opening)| &opening.deliverables)
+            .filter_map(|held| {
+                Some(format!(
+                    "{}={}",
+                    held.row.as_str(),
+                    held.performer.as_ref()?
+                ))
+            })
+            .collect(),
+        hold_ended,
+        brief: brief.map(|(brief, _)| brief),
+        draft: draft.map(|(draft, _)| draft),
+        rows: view::count(list, &states),
+        as_of: closing.and_then(|closing| closing.as_of.clone()),
+        waits: waits(&found),
+        branches,
+        directives: opening.map_or_default(|(_, opening)| opening.directives.clone()),
+        answers: answers(&found),
+        unanswered: unanswered(&place, &found)?,
+        said_twice: found.work.said_twice(),
+        events: found.work.events.len(),
+        record: args.events.then(|| found.work.events.clone()),
+        work: line,
+    };
+    place.answered()?;
+    Ok(report)
+}
+
+fn say(report: &WorkReport) {
+    crate::say!(false, "{}", view::text(&report.work));
+    if let Some(holder) = &report.work.holder {
+        crate::say!(
+            false,
+            "held by {} in the session {} since {}, number {}",
+            holder.actor,
+            holder.session,
+            holder.since,
+            holder.number
+        );
+    }
+    if let Some(ended) = &report.hold_ended {
+        crate::say!(false, "{ended}");
+    }
+    let part = |name: &str, said: String| {
+        if !said.is_empty() {
+            crate::say!(false, "{name}: {said}");
+        }
+    };
+    part("about", report.work.about.join(", "));
+    part("delivers", report.deliverables.join(", "));
+    part("directives", report.directives.join(", "));
+    if let Some(rows) = &report.rows {
+        part(
+            "rows",
+            format!(
+                "{} of {} done, {} not applicable, {} open{}",
+                rows.done,
+                rows.all,
+                rows.not_applicable,
+                rows.open,
+                report.as_of.as_ref().map_or_default(|as_of| format!(
+                    "; true for {} at {}",
+                    as_of.commit,
+                    super::view::time(as_of.at)
+                ))
+            ),
+        );
+    }
+    for wait in &report.waits {
+        let mut said = format!("{} ({})", wait.on, wait.event);
+        for more in [&wait.note, &wait.reference].into_iter().flatten() {
+            said.push_str(&format!("; {more}"));
+        }
+        match &wait.settled {
+            None => said.push_str(". It stands"),
+            Some(settled) => {
+                let answer: Vec<&str> = [&settled.note, &settled.reference]
+                    .into_iter()
+                    .flatten()
+                    .map(String::as_str)
+                    .collect();
+                said.push_str(&format!(
+                    ". Settled by {}: {}",
+                    settled.by,
+                    answer.join("; ")
+                ));
+            }
+        }
+        part(&wait.kind, said);
+    }
+    for branch in &report.branches {
+        part(
+            "branch",
+            match &branch.merged_as {
+                Some(commit) => format!(
+                    "{} was merged as {commit}; it can be the result: --delivered code={commit}",
+                    branch.name
+                ),
+                None => format!("{}: no commit was found that merged it", branch.name),
+            },
+        );
+    }
+    for answer in &report.answers {
+        let mut said = format!("{} {}", answer.answer, answer.work);
+        if let Some(reason) = &answer.reason {
+            said.push_str(&format!(": {reason}"));
+        }
+        if answer.answer == "separately" {
+            said.push_str(&match &answer.looked {
+                Some(looked) => format!(". Looked at: {looked}"),
+                None => ". No other agent has looked at it".to_string(),
+            });
+        }
+        part("answer", said);
+    }
+    part(
+        "open on the same items and unanswered",
+        report.unanswered.join(", "),
+    );
+    for twice in &report.said_twice {
+        part("said twice", twice.clone());
+    }
+    if let Some(brief) = &report.brief {
+        crate::say!(
+            false,
+            "\nbrief of {} to {}, {}:\n{}",
+            brief.from,
+            brief.to,
+            brief.at,
+            brief.text.trim_end()
+        );
+        part("rows left", claim::some(&brief.rows));
+    }
+    if let Some(draft) = &report.draft {
+        crate::say!(
+            false,
+            "\ndraft of {}, {}:\n{}",
+            draft.by,
+            draft.at,
+            draft.text.trim_end()
+        );
+    }
+    for event in report.record.iter().flatten() {
+        crate::say!(
+            false,
+            "\n{}",
+            serde_json::to_string_pretty(event).unwrap_or_default()
+        );
+    }
+}
+
+pub(crate) fn run(args: &WorkGetArgs) -> u8 {
+    match get(args) {
+        Ok(report) => {
+            if args.json {
+                crate::json_out::data("works get", &report);
+            } else {
+                say(&report);
+            }
+            0
+        }
+        Err(e) => e.emit("canon works get", args.json),
+    }
+}

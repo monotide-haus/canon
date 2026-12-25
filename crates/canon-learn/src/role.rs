@@ -58,8 +58,7 @@ impl RoleRegistry {
 
     /// Built-in roles plus a repo's `canon.yaml` `learn.roles:` list
     /// (via the already-parsed [`LearnConfig`] — this function does no
-    /// YAML parsing itself, mirroring `TemplateRegistry::from_manifest`'s
-    /// separation of "parse the manifest" from "build the registry").
+    /// YAML parsing itself).
     pub fn from_config(config: &LearnConfig) -> Self {
         Self::builtin().with_extra_roles(config.extra_roles.iter().cloned())
     }

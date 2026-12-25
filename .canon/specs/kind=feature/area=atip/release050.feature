@@ -157,9 +157,9 @@ Feature: atip release050
   @flow:canon-0-50-atip-0-7.F8
   @atip.release050.16
   Scenario: A next at or above latest or none is left alone, a failed npm lookup fails the step and the step sits after the last publish
-    Given next absent, next above latest, a failed npm lookup, and publish.yml
+    Given next absent, next above latest, a failed npm lookup, a move that npm refuses, and publish.yml
     When the step runs and the safety check reads the workflow
-    Then no dist-tag is added for the first two, the lookup fails the step, and the step is after the last publish without --tag latest
+    Then no dist-tag is added for the first two, the lookup fails the step, the refused move leaves a warning with the command and the step passes, and the step is after the last publish without --tag latest
 
   # canon: {"schema":1,"at":"2026-12-05T06:24:15Z","actor":{"agent_id":"Plan050","role":"implementer","session_id":"s-0-50-impl"}}
   @subject:atip-contract

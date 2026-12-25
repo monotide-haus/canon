@@ -35,8 +35,8 @@
 //!    part2 extends this invariant to the typed authoring vocabulary
 //!    (design.md D3): [`resolve_surface`] also calls exactly
 //!    `canon_vocab::resolve_snapshot(repo, None)` — the SAME function
-//!    `canon-vocab`'s own checker calls to validate a typed task-atom/
-//!    handoff-body file (`crate::gate`'s typed evidence path, task 4.4,
+//!    `canon-vocab`'s own checker calls to validate a typed task-atom
+//!    file (`crate::gate`'s typed evidence path, task 4.4,
 //!    calls it again fresh at gate time for the identical reason) — so
 //!    [`ContextReport::vocab`] can never diverge from what a typed
 //!    atom is actually checked against.
@@ -358,7 +358,7 @@ pub struct PolicySurface {
 #[serde(rename_all = "camelCase")]
 pub struct VocabularySurface {
     /// The resolved directive/enum/evidence-kind index a typed task-atom
-    /// or handoff-body file is checked against right now — the exact
+    /// file is checked against right now — the exact
     /// value `crate::gate`'s typed evidence path (task 4.4) re-resolves
     /// fresh at gate time for the identical reason (Risks section: policy
     /// is the live source of truth, never an authoring-time snapshot).
@@ -509,6 +509,7 @@ pub const CONFIG_EXEMPT: &[(&str, &str)] = &[
     ("migrate", "carries its own CONFIG_REQUIRED refusal, worded for the layout it moves"),
     ("demo-init", "scaffolds a new repo, canon.yaml included"),
     ("demo-review", "refuses with DEMO_REQUIRED when `demo-init` has not run"),
+    ("works-backup", "copies the database of the works, which a canon server keeps outside every repository"),
     ("context", "a capability query that never fails: without a canon.yaml it describes the built-in surface"),
     ("regime-show", "reads no repo: it only builds a key from its arguments"),
     ("adapter-validate", "reads one response file; the context-pack join runs only when a canon.yaml is found"),
@@ -599,6 +600,9 @@ const REMOVED_TOP_LEVEL_KEYS: [&str; 1] = ["ingest"];
 /// conforms, or does not parse (each reader refuses that as it always has).
 pub fn canon_yaml_problems(text: &str) -> Option<(&'static str, String)> {
     use crate::file_schema::{self, File};
+    if let Some(message) = crate::migrate_storage::handoff_templates_in(text) {
+        return Some(("CANON_YAML", message));
+    }
     let mut yaml: serde_yaml::Value = serde_yaml::from_str(text).ok()?;
     if let serde_yaml::Value::Mapping(top) = &mut yaml {
         for key in canon_store::storage::OLD_KEYS
@@ -670,6 +674,18 @@ pub fn validate_config(root: &Path) -> Result<(), CliError> {
                     crate::served::within("canon.yaml")
                 ))),
         );
+    }
+    if let Some(message) = crate::migrate_storage::handoff_templates_in(&text) {
+        return Err(crate::cli_error::refused("CONFIG_INVALID", message)
+            .reason("CANON_YAML")
+            .hint(atip::Hint::text(if crate::served::served() {
+                format!(
+                    "whoever runs the server runs `canon-server migrate --repository <owner/name>`; or take the key out of {}",
+                    crate::served::place("canon.yaml", "canon.yaml")
+                )
+            } else {
+                "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`".to_string()
+            })));
     }
     match canon_yaml_problems(&text) {
         Some((reason, message)) => Err(crate::cli_error::refused("CONFIG_INVALID", format!("`{}`: {message}", path.display()))

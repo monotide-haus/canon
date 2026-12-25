@@ -25,6 +25,7 @@ pub mod store;
 pub mod uploads;
 pub mod web;
 pub mod webhook;
+pub mod works;
 
 /// The version of this server.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

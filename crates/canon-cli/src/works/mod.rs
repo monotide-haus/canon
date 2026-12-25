@@ -1,0 +1,37 @@
+//! The works of a repository and the items they are about (`docs/design/plan-graph.md`).
+
+mod act;
+pub(crate) mod arguments;
+pub(crate) mod claim;
+pub(crate) mod close;
+pub mod compare;
+pub mod db;
+pub mod event;
+mod find;
+mod found;
+pub(crate) mod get;
+pub(crate) mod hand;
+pub mod hold;
+pub mod index;
+mod item_state;
+pub mod items;
+mod lines;
+pub(crate) mod list;
+pub(crate) mod look;
+pub(crate) mod machine;
+mod merged;
+pub(crate) mod open;
+mod open_state;
+mod own;
+pub(crate) mod place;
+mod private;
+pub mod record;
+pub(crate) mod release;
+pub mod report;
+pub(crate) mod save;
+pub(crate) mod search;
+pub(crate) mod settle;
+pub(crate) mod stops;
+pub(crate) mod take_over;
+pub(crate) mod view;
+pub(crate) mod withdraw;

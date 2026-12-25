@@ -5,6 +5,7 @@
 mod hermetic;
 mod support;
 
+use canon_model::records::TaskStatus;
 use chrono::{Duration, Utc};
 use serde_json::Value;
 use support::{stderr, stdout, Fixture};
@@ -140,10 +141,11 @@ fn the_default_page_is_bounded_and_human_mode_names_the_next_cursor() {
 #[test]
 fn a_cursor_from_another_listing_or_garbage_is_refused() {
     let fixture = five_trajectories();
-    fixture.plant_handoff("20260713-0900-first-topic-a1a1", "a", Utc::now());
-    fixture.plant_handoff(
-        "20260713-0901-second-topic-b2b2",
+    fixture.plant_task("add-widget#1.1", "a", TaskStatus::Open, Utc::now());
+    fixture.plant_task(
+        "add-widget#1.2",
         "b",
+        TaskStatus::Open,
         Utc::now() + Duration::seconds(1),
     );
     let page =
@@ -154,7 +156,7 @@ fn a_cursor_from_another_listing_or_garbage_is_refused() {
         .to_string();
 
     let other_kind = fixture.run_canon(&[
-        "query", "--kind", "handoff", "--json", "--limit", "1", "--cursor", &cursor,
+        "query", "--kind", "task", "--json", "--limit", "1", "--cursor", &cursor,
     ]);
     assert_eq!(other_kind.status.code(), Some(2));
     assert_eq!(error_code(&other_kind), "CURSOR_INVALID");

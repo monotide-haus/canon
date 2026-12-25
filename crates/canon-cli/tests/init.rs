@@ -208,7 +208,7 @@ fn init_rerun_with_no_agents_md_leaves_an_existing_canon_yaml_alone_and_reports_
 
 /// Every canon `.gitignore` line, as a repo set up by `canon init` 0.17+ has them.
 const CANON_GITIGNORE: &str =
-    ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n";
+    ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n.canon/works.db*\n";
 
 /// authoring.init.97 (#35): `canon init` re-run on a repo an older canon
 /// set up adds the canon `.gitignore` lines it lacks, each once, and keeps
@@ -1532,4 +1532,55 @@ fn change_drop_23_a_gitignore_without_the_reinclude_ignores_the_records_and_init
         !ignored(made.path(), CHANGE_STATE_RECORD),
         "a change_state record of a repo init made is not ignored: {gitignore}"
     );
+}
+
+const WORK_RECORD: &str =
+    ".canon/ledger/kind=work_event/work=w1/w1_01m9zzn98kg7c8rr2wp9j5vpk8_0123abcd.json";
+const WORK_LINE: &str = "!.canon/ledger/kind=work_event/";
+
+/// A `.gitignore` that names the kinds it keeps gets the kind of the works, by `canon init` and by `canon migrate`; this
+/// repository's own has it.
+#[test]
+fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
+    let old = ".canon/ledger/*\n!.canon/ledger/kind=evidence/\n";
+    for command in ["init", "migrate"] {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        git(repo, &["init", "-q"]);
+        assert!(run_canon(&["init", "--repo", ".", "--no-policy"], repo)
+            .status
+            .success());
+        write(repo, ".gitignore", old);
+        assert!(ignored(repo, WORK_RECORD));
+        let checked = stdout(&run_canon(&["init-check", "--repo", "."], repo));
+        let warned = checked
+            .lines()
+            .find(|line| line.starts_with("[WARN] gitignore"))
+            .unwrap_or_else(|| panic!("{checked}"));
+        assert!(
+            warned.contains(&format!("{WORK_LINE}, so git ignores the works")),
+            "{warned}"
+        );
+        if command == "init" {
+            let out = run_canon(&["init", "--repo", ".", "--no-policy"], repo);
+            assert!(out.status.success(), "{}", stderr(&out));
+        } else {
+            let preview = run_canon(&["migrate", "--json"], repo);
+            let preview: serde_json::Value = serde_json::from_slice(&preview.stdout).unwrap();
+            let digest = preview["data"]["planDigest"].as_str().unwrap();
+            let out = run_canon(&["migrate", "--commit", "--plan-digest", digest], repo);
+            assert!(out.status.success(), "{}", stderr(&out));
+        }
+        let text = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+        assert!(text.starts_with(old), "{text}");
+        assert_eq!(text.lines().filter(|line| *line == WORK_LINE).count(), 1);
+        assert!(!ignored(repo, WORK_RECORD), "{command}: {text}");
+    }
+
+    let own =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.gitignore"));
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q"]);
+    write(dir.path(), ".gitignore", &own.unwrap());
+    assert!(!ignored(dir.path(), WORK_RECORD));
 }

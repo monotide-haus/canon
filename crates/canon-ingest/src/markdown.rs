@@ -52,36 +52,37 @@ pub(crate) fn field_lines<'t, 'k>(
     text: &'t str,
     key: &'k str,
 ) -> impl Iterator<Item = (usize, &'t str)> + use<'t, 'k> {
+    text_lines(text).filter_map(move |(index, line)| {
+        let value = line.trim_start().strip_prefix(key)?.trim();
+        (!value.is_empty()).then_some((index, value))
+    })
+}
+
+/// The lines that are text, each with its 0-based index: not those of a fenced block, and not those that begin inside an HTML
+/// comment.
+pub fn text_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let mut fence: Option<(char, usize)> = None;
     let mut in_comment = false;
-    text.lines().enumerate().filter_map(move |(index, line)| {
-        if !in_comment {
+    text.lines().enumerate().filter(move |(_, line)| {
+        let is_text = !in_comment;
+        if is_text {
             match (fence, fence_of(line)) {
                 (None, Some((ch, run, _))) => {
                     fence = Some((ch, run));
-                    return None;
+                    return false;
                 }
                 (Some((open_ch, open_run)), Some((ch, run, true)))
                     if ch == open_ch && run >= open_run =>
                 {
                     fence = None;
-                    return None;
+                    return false;
                 }
-                (Some(_), _) => return None,
+                (Some(_), _) => return false,
                 (None, None) => {}
-            }
-            if let Some(value) = line
-                .trim_start()
-                .strip_prefix(key)
-                .map(str::trim)
-                .filter(|rest| !rest.is_empty())
-            {
-                in_comment = comment_open_after(line, in_comment);
-                return Some((index, value));
             }
         }
         in_comment = comment_open_after(line, in_comment);
-        None
+        is_text
     })
 }
 

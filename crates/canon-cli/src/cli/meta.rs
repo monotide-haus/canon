@@ -4,9 +4,9 @@
 use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DispatchCommand,
     DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand, FindingCommand,
-    GateCommand, InventoryCommand, LedgerCommand, PluginCommand, PolicyCommand, PromptCommand,
-    RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand,
-    SubjectCommand, TaskCommand, TextCommand, WorkflowCommand,
+    GateCommand, InventoryCommand, ItemCommand, LedgerCommand, PluginCommand, PolicyCommand,
+    PromptCommand, RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand,
+    StrategyCommand, SubjectCommand, TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -80,6 +80,29 @@ pub fn path(cmd: &Command) -> &'static str {
             FileCommand::List(_) => "files list",
             FileCommand::Put(_) => "files put",
         },
+        Command::Item { action } => match action {
+            ItemCommand::List(_) => "items list",
+        },
+        Command::Work { action } => match action {
+            WorkCommand::Search(_) => "works search",
+            WorkCommand::Open(_) => "works open",
+            WorkCommand::Get(_) => "works get",
+            WorkCommand::List(_) => "works list",
+            WorkCommand::Claim(_) => "works claim",
+            WorkCommand::TakeOver(_) => "works take-over",
+            WorkCommand::Save(_) => "works save",
+            WorkCommand::Release(_) => "works release",
+            WorkCommand::Hand(_) => "works hand",
+            WorkCommand::Ask(_) => "works ask",
+            WorkCommand::Wait(_) => "works wait",
+            WorkCommand::Block(_) => "works block",
+            WorkCommand::Settle(_) => "works settle",
+            WorkCommand::Look(_) => "works look",
+            WorkCommand::Close(_) => "works close",
+            WorkCommand::Withdraw(_) => "works withdraw",
+        },
+        Command::WorksIndex(_) => "works-index",
+        Command::WorksBackup(_) => "works-backup",
         Command::Inventory { action } => match action {
             InventoryCommand::Sync(_) => "inventory sync",
         },

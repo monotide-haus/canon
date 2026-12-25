@@ -19,14 +19,14 @@
 //! rest `skipped`. The answer's `data` is `items` alone; the `unchanged`, `waitingOn` and `nextOmitted` of a run travel in
 //! `meta.x-canon`.
 
+use std::any::TypeId;
 use std::ffi::OsString;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::path::Path;
 use std::process::{ExitCode, Stdio};
 use std::sync::OnceLock;
 
-use clap::builder::ValueParser;
-use clap::{value_parser, Arg, ArgAction, ArgMatches, Command, FromArgMatches as _};
+use clap::{Arg, ArgAction, ArgMatches, Command, FromArgMatches as _};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -102,16 +102,16 @@ pub fn batch_supported(path: &str) -> bool {
 pub fn is_integer(arg: &Arg) -> bool {
     let id = arg.get_value_parser().type_id();
     [
-        ValueParser::from(value_parser!(u8)),
-        ValueParser::from(value_parser!(u16)),
-        ValueParser::from(value_parser!(u32)),
-        ValueParser::from(value_parser!(u64)),
-        ValueParser::from(value_parser!(usize)),
-        ValueParser::from(value_parser!(i32)),
-        ValueParser::from(value_parser!(i64)),
+        TypeId::of::<u8>(),
+        TypeId::of::<u16>(),
+        TypeId::of::<u32>(),
+        TypeId::of::<u64>(),
+        TypeId::of::<usize>(),
+        TypeId::of::<i32>(),
+        TypeId::of::<i64>(),
     ]
     .iter()
-    .any(|parser| parser.type_id() == id)
+    .any(|integer| id == *integer)
 }
 
 // ---------------------------------------------------------------- field pointers

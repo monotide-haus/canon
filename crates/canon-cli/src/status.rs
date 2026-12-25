@@ -1447,8 +1447,8 @@ fn advisory_state(
 }
 
 /// The warnings about record files that are not counted: named by the 0.29 rule, or not readable. `whole` adds the plugin
-/// overlays. Only the records status reads are counted: no archived or migration record is opened for this, and damage in
-/// one is `canon gate check`'s to report (#374).
+/// overlays. Only the records status reads are counted: no archived or migration record and no event of a work is opened for
+/// this, and damage in one is `canon gate check`'s to report (#374).
 fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warning> {
     let overlays = if whole {
         ctx.overlay_violations()

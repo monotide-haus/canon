@@ -26,10 +26,10 @@ use serde_json::{json, Map, Value};
 
 use crate::errors::error;
 use crate::run::{
-    Acting, Answer, Body, Caller, Hook, Identify, Invocation, Kind, Operations, Output, Placed,
-    Repository, Web, WebResponse,
+    is_about_works, Acting, Answer, Body, Caller, Hook, Identify, Invocation, Kind, Operations,
+    Output, Placed, Repository, Web, WebResponse,
 };
-use crate::uploads::{is_sha256, Uploads};
+use crate::uploads::{is_sha256, Taken, Uploads};
 use crate::VERSION;
 
 /// The most requests answered at once, those that wait among them; one more is told to come again. A request may hold a document
@@ -424,11 +424,12 @@ impl Front {
         }
     }
 
-    /// The files the request names, each an upload of this repository.
+    /// The files the request names, each an upload of this repository. A call that may not leave them gives room to move them to.
     fn files(
         &self,
         repository: &Repository,
         headers: &[(String, String)],
+        taken: Option<&Taken>,
     ) -> Result<Vec<Placed>, atip::Error> {
         headers
             .iter()
@@ -447,7 +448,11 @@ impl Front {
                         .reason("SYNTAX")
                         .field("")
                     })?;
-                let source = self.uploads.find(repository, sha256).ok_or_else(|| {
+                let held = match taken {
+                    Some(taken) => self.uploads.take(repository, sha256, taken),
+                    None => self.uploads.find(repository, sha256),
+                };
+                let source = held.ok_or_else(|| {
                     error(
                         "UPLOAD_NOT_FOUND",
                         format!("no upload {sha256}: send the file again"),
@@ -505,6 +510,9 @@ impl Front {
         };
         let id = framed.id();
         noted.operation = Some(id.to_string());
+        // held until the answer is there; from here on every refusal removes the files as well
+        let taken = is_about_works(id).then(|| self.uploads.taken(repository));
+        let files = self.files(repository, headers, taken.as_ref());
         let body = if framed.has_body {
             match body_of(request, framed.max_bytes()) {
                 Ok(body) => body,
@@ -532,7 +540,7 @@ impl Front {
             let actor = decoded(headers, ACTOR_HEADER)?;
             let session = decoded(headers, SESSION_HEADER)?;
             let role = decoded(headers, ROLE_HEADER)?;
-            let files = self.files(repository, headers)?;
+            let files = files?;
             self.operations.call(Invocation {
                 repository,
                 operation: id,
@@ -739,6 +747,7 @@ pub fn listen(address: &str, uploads: &Uploads) -> Result<tiny_http::Server, Str
 
 /// Serves `server` until the process ends.
 pub fn serve(front: &Arc<Front>, server: &tiny_http::Server) -> ! {
+    front.uploads.clear_taken();
     let sweeping = Arc::clone(front);
     std::thread::spawn(move || loop {
         sweeping.uploads.sweep(SystemTime::now());

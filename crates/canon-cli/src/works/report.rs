@@ -1,0 +1,503 @@
+//! The reports of `canon works`. A member that would be empty is left out, since an agent reads these answers often. An id is
+//! long in every one; the text beside it shows its short number.
+
+use canon_model::work_event::{NotCompared, WorkKind, WorkState};
+use canon_model::WorkEvent;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::json_out::Report;
+
+/// Who holds a work.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Holder {
+    pub actor: String,
+    pub session: String,
+    pub number: u32,
+    pub since: String,
+    /// No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub silent: bool,
+}
+
+/// One work in a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkLine {
+    pub id: String,
+    /// The repository it was opened in; absent for the one the command works on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    pub state: WorkState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<WorkKind>,
+    /// Absent for a private work this caller may not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The items it is about.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub about: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub holder: Option<Holder>,
+    /// Why it was withdrawn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The results, as `<row>: <place>`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub results: Vec<String>,
+    /// Named as the current result of its items.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub current: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub private: bool,
+}
+
+/// The `works search` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkSearchReport {
+    pub words: Vec<WordAnswer>,
+    /// The works that have a word or are about the item: the current results of the item first, then the most words, then the
+    /// last opened.
+    pub works: Vec<WorkLine>,
+    /// How many more there are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub more: Option<usize>,
+    /// How many repositories the caller may not read. Nothing else is said of them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_repositories: Option<usize>,
+}
+
+impl Report for WorkSearchReport {}
+
+/// What each repository answers for one word.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WordAnswer {
+    pub word: String,
+    pub repositories: Vec<RepositoryAnswer>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RepositoryAnswer {
+    pub repository: String,
+    /// How many of its works have the word; absent when it was not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub works: Option<u32>,
+    /// Why it was not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_read: Option<String>,
+}
+
+/// Another work that has something in common with one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Overlapping {
+    #[serde(flatten)]
+    pub work: WorkLine,
+    /// What the two share, one sentence each.
+    pub shared: Vec<String>,
+}
+
+/// The `works open` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkOpenReport {
+    pub id: String,
+    pub title: String,
+    pub kind: WorkKind,
+    /// The number of the hold; absent when the work was opened for somebody else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold: Option<u32>,
+    /// No server keeps the holds: this one is known in this folder alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub this_folder_alone: bool,
+    /// The rows the work got of a list that another work had.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows: Option<RowsLeft>,
+    /// The works that have something in common with this one and ask for no answer.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shown: Vec<Overlapping>,
+    /// The works in other repositories that have the same words. They ask for no answer either.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub same_words: Option<SameWords>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_compared: Vec<NotCompared>,
+    /// How many of the repositories the caller may not read, their sources of items and their works were not compared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_compared_there: Option<usize>,
+    /// How many repositories the caller may not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_repositories: Option<usize>,
+    /// One of those has a work that overlaps.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub overlap_there: bool,
+    /// The repositories the caller may read and not write in that have a private work which overlaps.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub private_overlap_in: Vec<String>,
+}
+
+impl Report for WorkOpenReport {}
+
+/// The works in other repositories that have all the words of a search, or of a title when nothing was searched for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SameWords {
+    pub words: Vec<String>,
+    /// At most three, the last opened first.
+    pub works: Vec<WorkLine>,
+    /// How many more there are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub more: Option<usize>,
+}
+
+/// What a work got of the list of earlier ones.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RowsLeft {
+    /// The earlier work: the one the reason names, or the last that has a row of the list.
+    pub of: String,
+    /// The other works that have a row of the list, the last closed first. Of a row in several, the last one counts.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+    /// The rows they left open, and those none of them has.
+    pub open: usize,
+    /// The rows they finished that have another version now.
+    pub changed: usize,
+    /// The rows they finished without a version on both sides: canon cannot tell whether they changed, and leaves them out.
+    pub cannot_be_told: usize,
+}
+
+impl RowsLeft {
+    /// The works, as a sentence names them.
+    pub(crate) fn names(&self) -> String {
+        std::iter::once(&self.of)
+            .chain(&self.also)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+/// The `works get` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkReport {
+    #[serde(flatten)]
+    pub work: WorkLine,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opened_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
+    /// The deliverables that are needed, as `<row>=<actor>`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub deliverables: Vec<String>,
+    /// How the last hold ended, when nobody holds the work.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold_ended: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brief: Option<Brief>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft: Option<Draft>,
+    /// The list, counted by state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows: Option<RowCount>,
+    /// The commit and the time the rows of a closed list were true for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub as_of: Option<canon_model::work_event::AsOf>,
+    /// The questions, waits and blocks: those that stand first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<Wait>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub branches: Vec<Branch>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub directives: Vec<String>,
+    /// What it said of other works when it was opened.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<Answered>,
+    /// The works on the same items that neither side answered: two clones opened them at once.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unanswered: Vec<String>,
+    /// What two clones both did, where the first counts.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub said_twice: Vec<String>,
+    /// How many events the work has.
+    pub events: usize,
+    /// Every event whole; with `--events`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<Vec<WorkEvent>>,
+}
+
+impl Report for WorkReport {}
+
+/// The brief of the last hand-over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Brief {
+    pub from: String,
+    pub to: String,
+    pub at: String,
+    pub text: String,
+    /// The rows that were left.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<String>,
+}
+
+/// The last draft that was saved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Draft {
+    pub by: String,
+    pub number: u32,
+    pub at: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RowCount {
+    pub all: usize,
+    pub done: usize,
+    pub not_applicable: usize,
+    pub open: usize,
+}
+
+/// A question, a wait or a block.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Wait {
+    pub event: String,
+    /// `ask`, `wait` or `block`.
+    pub kind: String,
+    /// The person, the thing, or the work.
+    pub on: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// What ended it; absent while it stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settled: Option<Settled>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Settled {
+    pub at: String,
+    pub by: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// A branch of the work and the commit that merged it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Branch {
+    pub name: String,
+    /// The commit of the merge, a result to take; absent when canon found none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged_as: Option<String>,
+}
+
+/// What a work said of another one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Answered {
+    pub work: String,
+    /// `join`, `use`, `rest`, `split`, `separately`, or the reason a finished result was opened again.
+    pub answer: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Of a "separately": what another agent said of it; absent while nobody looked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub looked: Option<String>,
+}
+
+/// The `works list` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkListReport {
+    pub works: Vec<WorkLine>,
+    /// With `--mine`, on a canon server: what this machine keeps because it was not sent yet or was refused, the oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<KeptCall>,
+}
+
+impl Report for WorkListReport {}
+
+/// An opening or a draft that this machine keeps.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptCall {
+    /// What `works withdraw` takes to give it up: the id of the work of an opening.
+    pub id: String,
+    /// `works.open` or `works.save`.
+    pub operation: String,
+    /// The work that is opened, or whose draft it is.
+    pub work: String,
+    pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// Where it lies: the folder of an opening, the file of a draft.
+    pub place: String,
+    /// What canon said to it; absent while it was not sent, or nobody knows whether it arrived.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused: Option<KeptRefusal>,
+    /// The command line that says it again. An answer is added to it.
+    pub again: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptRefusal {
+    pub code: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+}
+
+/// The `works claim` and `works take-over` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkHoldReport {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The number of the hold.
+    pub hold: u32,
+    /// No server keeps the holds: this one is known in this folder alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub this_folder_alone: bool,
+    /// Who held it until now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taken_from: Option<TakenFrom>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brief: Option<Brief>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft: Option<Draft>,
+    /// The rows that are left.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<String>,
+}
+
+impl Report for WorkHoldReport {}
+
+/// The holder a work was taken from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenFrom {
+    pub actor: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// The number of the hold that ended.
+    pub number: u32,
+}
+
+/// The `works save` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkSaveReport {
+    pub id: String,
+    pub hold: u32,
+    pub at: String,
+}
+
+impl Report for WorkSaveReport {}
+
+/// The `works release` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkReleaseReport {
+    /// The works that were let go of.
+    pub released: Vec<String>,
+}
+
+impl Report for WorkReleaseReport {}
+
+/// The report of an event that says something about a work and gives back nothing more.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkEventReport {
+    pub id: String,
+    /// The event that was recorded.
+    pub event: String,
+    pub state: WorkState,
+    /// Of a hand-over: the number the next hold has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold: Option<u32>,
+}
+
+impl Report for WorkEventReport {}
+
+/// The `works withdraw` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkWithdrawReport {
+    pub id: String,
+    /// The event that was recorded; absent when only this machine kept what was given up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event: Option<String>,
+    pub state: WorkState,
+}
+
+impl Report for WorkWithdrawReport {}
+
+/// The `works close` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkCloseReport {
+    pub id: String,
+    pub event: String,
+    pub results: Vec<String>,
+    /// The items the results are attached to.
+    pub about: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows: Option<RowCount>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub current: bool,
+}
+
+impl Report for WorkCloseReport {}
+
+/// The `works-index` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorksIndexReport {
+    pub repository: String,
+    /// The folders of works that were read again or are gone.
+    pub folders: usize,
+    /// Whether the items differed.
+    pub items: bool,
+}
+
+impl Report for WorksIndexReport {}
+
+/// The `works-backup` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorksBackupReport {
+    pub output: String,
+    pub bytes: u64,
+}
+
+impl Report for WorksBackupReport {}
+
+/// The rows a kind of work must name, in the order a refusal lists them.
+pub fn rows_of(kind: WorkKind) -> &'static [canon_model::work_event::Deliverable] {
+    use canon_model::work_event::Deliverable::{
+        Code, Decision, Measurement, Release, Review, Rows, Table, Tests, Text,
+    };
+    match kind {
+        WorkKind::Build => &[Text, Code, Tests, Measurement, Review, Release],
+        WorkKind::Documentation => &[Text, Review],
+        WorkKind::Research => &[Table, Decision],
+        WorkKind::Survey => &[Rows, Table],
+        WorkKind::Fix => &[Code],
+    }
+}

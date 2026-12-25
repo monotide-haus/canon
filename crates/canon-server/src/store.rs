@@ -57,6 +57,14 @@ pub fn is_left_out(path: &str) -> bool {
     })
 }
 
+/// The folders of [`paths::CANON_DIR`] beside the ledger that hold nothing the items or the works are read from.
+const NOT_OF_WORKS: [&str; 4] = [
+    ARCHIVE_DIR,
+    ".canon/artifacts",
+    paths::INDEX_DIR,
+    paths::MIGRATE_DIR,
+];
+
 /// The index of the history, kept so that a commit reads only the files that changed.
 const INDEX: &str = ".git/canon-records.index";
 /// There while a write runs.
@@ -406,6 +414,29 @@ impl Records for Store {
 
     fn on_host(&self, repository: &Repository) -> bool {
         self.host_of(repository).is_some()
+    }
+
+    fn works_key(&self, repository: &Repository) -> Result<String, StoreError> {
+        let folder = self.folder(repository)?;
+        let events = format!("{}/kind=work_event", paths::LEDGER_DIR);
+        // a spec root may lie outside of `.canon`, which the first list has
+        let below = format!("{}/", paths::CANON_DIR);
+        let lists: [&[&str]; 2] = [&[], &[&below, &events]];
+        let mut key = String::new();
+        for named in lists {
+            let args = ["ls-tree", RECORDS_REF, "--"].iter().chain(named);
+            let listed = Git::new(&folder, args).text()?;
+            for line in listed.lines() {
+                let path = line.split_once('\t').map_or("", |(_, path)| path);
+                // git lists what is beside the events too
+                let beside = Path::new(path).starts_with(paths::LEDGER_DIR) && path != events;
+                if path != paths::CANON_DIR && !beside && !NOT_OF_WORKS.contains(&path) {
+                    key.push_str(line);
+                    key.push('\n');
+                }
+            }
+        }
+        Ok(key)
     }
 
     fn notice(&self, repository: &Repository) -> Option<String> {

@@ -117,7 +117,7 @@ fn project_with_real_canon_core() -> Result<ScratchDir, String> {
 /// Resolve + validate + compile the real `canon.core` manifest against this
 /// crate's own fixture corpus (module doc). `Ok(n)` — `n` fixtures passed
 /// (the manifest resolution itself, `good.yaml`, each `bad-*.yaml`, plus
-/// task-atom and handoff-atom compile/round-trip); `Err(failures)` — one
+/// task-atom compile/round-trip); `Err(failures)` — one
 /// human-readable description per failed fixture, EVERY failure collected
 /// (never short-circuits on the first one), so a caller sees the whole
 /// picture in one call. Never panics.
@@ -136,21 +136,13 @@ pub fn selftest() -> Result<usize, Vec<String>> {
 
     let (snap, resolve_diags) = crate::resolve_snapshot(scratch.path(), None);
     if resolve_diags.is_empty() {
-        let has_directives = [
-            "task",
-            "handoff-dev",
-            "handoff-design",
-            "handoff-content",
-            "handoff-test",
-        ]
-        .iter()
-        .all(|d| snap.directive(d).is_some());
+        let has_task = snap.directive("task").is_some();
         let mut kinds = snap.evidence_kinds.clone();
         kinds.sort();
-        if has_directives && kinds == vec!["manual-review".to_string(), "test-run".to_string()] {
+        if has_task && kinds == vec!["manual-review".to_string(), "test-run".to_string()] {
             passed += 1;
         } else {
-            failures.push(format!("canon.core: resolved but shape mismatch (directives ok={has_directives}, evidence_kinds={kinds:?})"));
+            failures.push(format!("canon.core: resolved but shape mismatch (task directive={has_task}, evidence_kinds={kinds:?})"));
         }
     } else {
         failures.push(format!(
@@ -276,41 +268,6 @@ pub fn selftest() -> Result<usize, Vec<String>> {
         }
     }
 
-    if let Some(atoms) = &good_atoms {
-        let handoff_atoms: Vec<_> = atoms
-            .iter()
-            .filter(|a| a.tag.starts_with("handoff-"))
-            .collect();
-        let mut handoff_ok = handoff_atoms.len() == 2;
-        if handoff_atoms.len() != 2 {
-            failures.push(format!(
-                "good.yaml: expected exactly two handoff atoms, found {}",
-                handoff_atoms.len()
-            ));
-        }
-        for atom in &handoff_atoms {
-            match crate::compile_handoff_body(atom, &snap) {
-                Ok(body) => {
-                    let rendered = crate::render_handoff_body(&body);
-                    if rendered.is_empty() || !rendered.contains(body.domain.as_str()) {
-                        handoff_ok = false;
-                        failures.push(format!(
-                            "{}: rendered handoff body missing its own domain",
-                            atom.id
-                        ));
-                    }
-                }
-                Err(d) => {
-                    handoff_ok = false;
-                    failures.push(format!("{}: compile_handoff_body failed: {d:?}", atom.id));
-                }
-            }
-        }
-        if handoff_ok {
-            passed += 1;
-        }
-    }
-
     if failures.is_empty() {
         Ok(passed)
     } else {
@@ -325,7 +282,10 @@ mod tests {
     #[test]
     fn selftest_passes_against_the_real_repo_fixture_corpus() {
         match selftest() {
-            Ok(passed) => assert_eq!(passed, 10, "expected all 10 fixture checks (1 core + 1 good + 6 bad + 1 task + 1 handoff) to pass"),
+            Ok(passed) => assert_eq!(
+                passed, 9,
+                "expected all 9 fixture checks (1 core + 1 good + 6 bad + 1 task) to pass"
+            ),
             Err(failures) => panic!("selftest failures: {failures:?}"),
         }
     }
