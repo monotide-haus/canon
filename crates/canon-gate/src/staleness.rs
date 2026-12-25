@@ -91,6 +91,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use canon_model::path_glob::{Anchor, Glob};
 use canon_model::{validate_evidence_batch, EvidenceRecord, EvidenceVerdict, RecordKind, Sha};
@@ -517,8 +518,8 @@ enum Probe {
 /// A query git did not answer in time, or answered with more than the output limit
 /// ([`canon_store::git::GitError::is_stopped`]), is `None`, and so is every later query of the run: one stuck git
 /// is not asked again for each commit of the ledger (0.39). The next `gate check` asks afresh.
-#[derive(Default)]
-struct GitMemo {
+#[derive(Debug, Default)]
+pub(crate) struct GitMemo {
     changed: HashMap<String, Option<Vec<String>>>,
     behind: HashMap<String, Option<u32>>,
     base: HashMap<String, Base>,
@@ -881,39 +882,25 @@ impl GateCheck for StalenessCheck {
 /// command: the staleness check, the risk check and the reports of what could not be read share it.
 pub(crate) fn compute(ctx: &GateContext) -> Staleness {
     let cells = fold_latest_green_cells(ctx);
-    let mut memo = GitMemo::default();
-    if let Some(ahead) = ctx.derived.ahead.get() {
-        ahead.tell(&mut memo, &cells);
-    }
-    evaluate(ctx, &cells, ctx.code_tree.as_deref(), &mut memo)
-}
-
-/// What a batch said of base commits: of each it confirmed, how `HEAD` stands to it and how far behind it is.
-#[derive(Debug, Default)]
-pub(crate) struct Ahead(HashMap<String, (Base, u32)>);
-
-impl Ahead {
-    /// Gives `memo` what was said of the base commits of `cells`.
-    fn tell(&self, memo: &mut GitMemo, cells: &[GreenCell]) {
-        for sha in cells.iter().filter_map(|cell| cell.evidence_sha.as_ref()) {
-            if let Some(&(base, behind)) = self.0.get(sha.as_str()) {
-                memo.base.insert(sha.as_str().to_string(), base);
-                memo.behind.insert(sha.as_str().to_string(), Some(behind));
-            }
-        }
+    let judge = |memo: &mut GitMemo| evaluate(ctx, &cells, ctx.code_tree.as_deref(), memo);
+    // a read that judges records one at a time keeps one memo for all of them ([`GateContext::ask_about_all_bases`])
+    if let Some(kept) = ctx.derived.git.get() {
+        judge(&mut kept.lock().unwrap_or_else(PoisonError::into_inner))
+    } else {
+        judge(&mut GitMemo::default())
     }
 }
 
 impl GateContext {
-    /// Asks git at once about the base commits of all passing evidence, for a read that then judges the records one at a
-    /// time, with [`GateContext::evidence`] holding one of them: each of those checks asks git about its base commit only
-    /// where the batch did not answer for it. The first call asks and a later one does nothing, as every call does under
+    /// For a read that then judges the records one at a time, with [`GateContext::evidence`] holding one of them: asks
+    /// git at once about the base commits of all passing evidence, and keeps every answer of git's for those checks, so
+    /// none is asked twice. The first call asks and a later one does nothing, as every call does under
     /// `staleness.mode: off`.
     pub fn ask_about_all_bases(&self) {
         if self.policy.staleness.mode == StalenessMode::Off {
             return;
         }
-        self.derived.ahead.get_or_init(|| {
+        self.derived.git.get_or_init(|| {
             let mut memo = GitMemo::default();
             let passing = self
                 .evidence
@@ -921,12 +908,7 @@ impl GateContext {
                 .filter(|record| record.verification_verdict() == Some(EvidenceVerdict::Faithful));
             let bases = passing.filter_map(|record| record.evidence_sha.as_ref());
             memo.prefill(&self.ctx.repo, bases.map(Sha::as_str));
-            let behind = memo.behind;
-            let answered = memo.base.into_iter().filter_map(|(sha, base)| {
-                let behind = (*behind.get(&sha)?)?;
-                Some((sha, (base, behind)))
-            });
-            Ahead(answered.collect())
+            Mutex::new(memo)
         });
     }
 }
@@ -2162,6 +2144,34 @@ mod tests {
         };
         assert_eq!(calls(&singly), [0, 0, 2, 2], "{singly:?}");
         assert_eq!(calls(&together), [1, 1, 0, 0], "{together:?}");
+    }
+
+    /// One base commit is not worth a batch, and git is still asked once about it, however many records stand on it (#374).
+    #[test]
+    fn records_judged_one_at_a_time_on_one_base_commit_ask_about_it_once() {
+        let (dir, ledger_root, base) = repo_with_records(&["src/a.rs"], &[("s1#1.1", &["src/"])]);
+        write_green_record(&ledger_root, "s1#1.2", "implementer", &base, &["src/"]);
+        write_green_record(&ledger_root, "s1#1.3", "implementer", &base, &["src/"]);
+        write_and_commit(dir.path(), "src/a.rs", "2", "code moved");
+
+        let mut ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
+        let records = ctx.evidence.clone();
+        assert_eq!(records.len(), 3);
+        ASKED.take();
+        ctx.ask_about_all_bases();
+        for record in records {
+            ctx.evidence = vec![record];
+            ctx.invalidate_derived();
+            assert_eq!(ctx.staleness_violations().len(), 1);
+        }
+        let asked = ASKED.take();
+        let once: std::collections::BTreeSet<&String> = asked.iter().collect();
+        assert!(!asked.is_empty());
+        assert_eq!(
+            once.len(),
+            asked.len(),
+            "git is asked each thing once: {asked:?}"
+        );
     }
 
     /// What git says, to set up a repository as canon never would.
