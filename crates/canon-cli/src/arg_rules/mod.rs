@@ -18,6 +18,9 @@
 //! domain whose boundary is answered differently, a validator whose `rejects` is accepted. The other way, a check the
 //! handlers make that no table declares, fails the survey of the sources in the same test.
 
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
 use atip::doc::Rule as RuleKind;
 use atip::domain::Domain;
 use clap::Arg;
@@ -301,21 +304,25 @@ pub fn domain_for(
     argument: &str,
     value_name: Option<&str>,
 ) -> Option<&'static DomainRow> {
-    let rows = || {
-        groups()
-            .into_iter()
-            .flat_map(|tables| tables.domains.iter())
-    };
-    rows()
+    /// The rows by the name their scope gives, each list in the order of the tables: every call asks for every argument of
+    /// the tree, twice.
+    static ROWS: LazyLock<HashMap<&str, Vec<&DomainRow>>> = LazyLock::new(|| {
+        let mut rows: HashMap<&str, Vec<&DomainRow>> = HashMap::new();
+        for row in groups().into_iter().flat_map(|tables| tables.domains) {
+            let (Scope::Arguments(_, name) | Scope::Everywhere(name) | Scope::ValueName(name)) =
+                row.scope;
+            rows.entry(name).or_default().push(row);
+        }
+        rows
+    });
+    let named = |name: &str| ROWS.get(name).into_iter().flatten().copied();
+    named(argument)
         .find(|row| match row.scope {
-            Scope::Arguments(commands, name) => name == argument && commands.contains(&path),
-            Scope::Everywhere(name) => name == argument,
+            Scope::Arguments(commands, _) => commands.contains(&path),
+            Scope::Everywhere(_) => true,
             Scope::ValueName(_) => false,
         })
-        .or_else(|| {
-            rows()
-                .find(|row| matches!(row.scope, Scope::ValueName(name) if Some(name) == value_name))
-        })
+        .or_else(|| named(value_name?).find(|row| matches!(row.scope, Scope::ValueName(_))))
 }
 
 /// Every domain row of every group, for the tests that hold each to the parser.

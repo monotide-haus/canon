@@ -28564,6 +28564,9 @@
             }
           },
           {
+            "cli": {
+              "valueName": "STATE"
+            },
             "help": "Only the items in this state, as the works say it: `in_work` when an open work is about it, `built` when a finished one delivered its code or text, `open` for all others",
             "name": "itemState",
             "possibleValues": [
@@ -28616,7 +28619,6 @@
           }
         ],
         "effect": "read",
-        "effectNote": "first brings the database of the works up to date, which git ignores",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -61851,7 +61853,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=RESULT"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -61865,7 +61867,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=WORK"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -62146,6 +62148,13 @@
           "BatchWorkCloseReportWorkCloseReport": {
             "description": "The `works close` report.",
             "properties": {
+              "about": {
+                "description": "The items the results are attached to.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "current": {
                 "type": "boolean"
               },
@@ -62154,13 +62163,6 @@
               },
               "id": {
                 "type": "string"
-              },
-              "items": {
-                "description": "The items the results are attached to.",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "results": {
                 "items": {
@@ -62183,7 +62185,7 @@
               "id",
               "event",
               "results",
-              "items"
+              "about"
             ],
             "type": "object"
           },
@@ -62323,6 +62325,13 @@
           "WorkCloseReport": {
             "description": "The `works close` report.",
             "properties": {
+              "about": {
+                "description": "The items the results are attached to.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "current": {
                 "type": "boolean"
               },
@@ -62331,13 +62340,6 @@
               },
               "id": {
                 "type": "string"
-              },
-              "items": {
-                "description": "The items the results are attached to.",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "nextOmitted": {
                 "description": "How many further `meta.next` steps were left out past the limit",
@@ -62377,7 +62379,7 @@
               "id",
               "event",
               "results",
-              "items"
+              "about"
             ],
             "title": "WorkCloseReport",
             "type": "object"
@@ -62414,7 +62416,7 @@
           "as"
         ],
         "effect": "read",
-        "effectNote": "first brings the database of the works up to date, which git ignores",
+        "effectNote": "notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -63452,6 +63454,13 @@
           "WorkGetReport": {
             "description": "The `works get` report.",
             "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "answers": {
                 "description": "What it said of other works when it was opened.",
                 "items": {
@@ -63544,12 +63553,6 @@
               },
               "id": {
                 "type": "string"
-              },
-              "items": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "kind": {
                 "anyOf": [
@@ -64482,6 +64485,9 @@
             }
           },
           {
+            "cli": {
+              "valueName": "STATE"
+            },
             "help": "Only the works in this state",
             "name": "workState",
             "possibleValues": [
@@ -64496,13 +64502,14 @@
           },
           {
             "cli": {
-              "valueName": "NUMBER"
+              "valueName": "N"
             },
             "domain": {
               "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
             },
-            "help": "Only the works that answer this directive",
+            "help": "Only the works that answer one of these directives",
             "name": "directive",
+            "repeatable": true,
             "x-canon": {
               "option": "--directive"
             }
@@ -64555,7 +64562,7 @@
           }
         ],
         "effect": "read",
-        "effectNote": "first brings the database of the works up to date, which git ignores",
+        "effectNote": "notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -64671,9 +64678,12 @@
                 "type": "string"
               },
               "directive": {
-                "description": "Only the works that answer this directive",
-                "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
-                "type": "string"
+                "description": "Only the works that answer one of these directives",
+                "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                  "type": "string"
+                },
+                "type": "array"
               },
               "item": {
                 "description": "Only the works on this item",
@@ -64724,6 +64734,13 @@
           "WorkLine": {
             "description": "One work in a list.",
             "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "current": {
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
@@ -64740,12 +64757,6 @@
               },
               "id": {
                 "type": "string"
-              },
-              "items": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "kind": {
                 "anyOf": [
@@ -65271,6 +65282,9 @@
             "required": true
           },
           {
+            "cli": {
+              "valueName": "KIND"
+            },
             "defaultNote": "`fix` for one item without a list",
             "help": "What kind of work it is; a work on one item without a list is a fix when none is given",
             "name": "workKind",
@@ -65310,7 +65324,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=ACTOR"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*$"
@@ -65324,7 +65338,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=PLACE"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -65338,7 +65352,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=PLACE"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -65352,7 +65366,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=WORDS"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -65366,7 +65380,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=PLACE"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -65380,7 +65394,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=INPUT"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -65394,7 +65408,7 @@
           },
           {
             "cli": {
-              "valueName": "ROW=OUTCOME"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
@@ -65432,7 +65446,7 @@
           },
           {
             "cli": {
-              "valueName": "REASON:WORK"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$"
@@ -65445,7 +65459,7 @@
           },
           {
             "cli": {
-              "valueName": "NUMBER"
+              "valueName": "N"
             },
             "domain": {
               "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
@@ -65458,6 +65472,9 @@
             }
           },
           {
+            "cli": {
+              "valueName": "REF"
+            },
             "domain": {
               "pattern": "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$"
             },
@@ -65648,6 +65665,14 @@
           },
           {
             "arguments": [
+              "deliver",
+              "workKind"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "a work that several deliver is no fix: it names its kind."
+          },
+          {
+            "arguments": [
               "title"
             ],
             "code": "INPUT_INVALID",
@@ -65707,6 +65732,18 @@
               "rows": "rows.txt",
               "session": "s1",
               "workKind": "fix"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "deliver": [
+                "tests=bo"
+              ],
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
             }
           ],
           [
@@ -66163,6 +66200,13 @@
           "Overlapping": {
             "description": "Another work that has something in common with one.",
             "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "current": {
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
@@ -66179,12 +66223,6 @@
               },
               "id": {
                 "type": "string"
-              },
-              "items": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "kind": {
                 "anyOf": [
@@ -66331,6 +66369,13 @@
           "WorkLine": {
             "description": "One work in a list.",
             "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "current": {
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
@@ -66347,12 +66392,6 @@
               },
               "id": {
                 "type": "string"
-              },
-              "items": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "kind": {
                 "anyOf": [
@@ -67312,7 +67351,7 @@
           }
         ],
         "effect": "read",
-        "effectNote": "first brings the database of the works up to date, which git ignores",
+        "effectNote": "notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -67508,6 +67547,13 @@
           "WorkLine": {
             "description": "One work in a list.",
             "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "current": {
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
@@ -67524,12 +67570,6 @@
               },
               "id": {
                 "type": "string"
-              },
-              "items": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "kind": {
                 "anyOf": [
@@ -73504,14 +73544,14 @@
           },
           {
             "code": "WORK_RESULT_INVALID",
-            "fix": "Pass `--result <row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>` with something that can be opened.",
-            "meaning": "a `--result` or `--passed` names no row of the work, or a commit, file or work that is not there; nothing was recorded",
+            "fix": "Pass `--delivered <row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>` with something that can be opened.",
+            "meaning": "a `--delivered` or `--passed` names no row of the work, or a commit, file or work that is not there; nothing was recorded",
             "refused": true,
             "retryable": false
           },
           {
             "code": "WORK_RESULT_REQUIRED",
-            "fix": "Pass `--result <row>=<result>` for each row the message names, or `--passed <row>=<work>`.",
+            "fix": "Pass `--delivered <row>=<result>` for each row the message names, or `--passed <row>=<work>`.",
             "meaning": "a deliverable of the work has no result and was passed to no other work; the message names each; nothing was recorded",
             "refused": true,
             "retryable": false

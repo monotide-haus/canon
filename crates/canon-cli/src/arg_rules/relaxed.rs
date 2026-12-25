@@ -92,8 +92,12 @@ fn walk(command: Command, path: &mut Vec<String>) -> Command {
     if path.is_empty() {
         return command;
     }
-    let joined = path.join(" ");
-    command.mut_args(|arg| relax(&joined, arg))
+    leaf(command, &path.join(" "))
+}
+
+/// The arguments of the one command `path` as [`tree`] has them.
+pub fn leaf(command: Command, path: &str) -> Command {
+    command.mut_args(|arg| relax(path, arg))
 }
 
 /// `arg` with the parser that leaves the domain to the domain stage, or as it was when it has none to leave.

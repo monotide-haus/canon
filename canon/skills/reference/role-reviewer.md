@@ -360,7 +360,7 @@ canon works claim 5ad569a6 --actor ada --session s-1 --json
 ```
 ```text
 # Close a work you hold with the result of each deliverable
-usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <ROW=RESULT>]* [--passed <ROW=WORK>]* [--rows <PATH>] [--rev <REV>] [--current] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json
@@ -381,7 +381,7 @@ canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-
 ```
 ```text
 # List the works of the repository, the last opened first
-usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <NUMBER>] [--unread-separate] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--unread-separate] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon works list --work-state open --json
@@ -395,7 +395,7 @@ canon works look 5ad569a6 --verdict separate --actor ada --session s-1 --json
 ```
 ```text
 # Open a work on one or more items; whoever opens it holds it
-usage: canon works open <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <ROW=ACTOR>]* [--closest <ROW=PLACE>]* [--looked <ROW=PLACE>]* [--words <ROW=WORDS>]* [--able <ROW=PLACE>]* [--tried <ROW=INPUT>]* [--gave <ROW=OUTCOME>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <REASON:WORK>] [--directive <NUMBER>]* [--branch <BRANCH>]* [--private] [--no-claim] [--work <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works open <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--able <TEXT>]* [--tried <TEXT>]* [--gave <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--private] [--no-claim] [--work <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works open "design#login" --actor ada --session s-1 --json

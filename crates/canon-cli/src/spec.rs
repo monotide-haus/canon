@@ -28,7 +28,7 @@ use atip::doc::{
 };
 use atip::{ArgRow, Catalog, Collection, Op, Projection, Table};
 use clap::parser::ValueSource;
-use clap::{Arg, ArgAction, ArgMatches, Command};
+use clap::{Arg, ArgAction, Command};
 use serde_json::{json, Map, Value};
 
 use crate::role::Role;
@@ -611,21 +611,17 @@ fn constraint_of(cmd: &Command, rule: &crate::arg_rules::Rule) -> Built<Constrai
 }
 
 /// The input document (ATIP-0034) the command line `line` gives: each argument given on it, by its catalog name, typed.
-/// Examples and `rejects` are written as command lines in canon's tables and published as documents. `root` is parsed on in
-/// place: one built tree reads every line, as cloning it per line cost most of a call (0.52, #180).
-fn document_of(root: &mut Command, line: &str) -> Built<Value> {
+/// Examples and `rejects` are written as command lines in canon's tables and published as documents. `cmd`, the built command
+/// `path` names, is parsed on in place: it reads the words from its own name on, so no line costs a parse of the whole tree.
+fn document_of(cmd: &mut Command, path: &str, line: &str) -> Built<Value> {
     let words = crate::shell::split_argv(line);
-    let matches = root
-        .try_get_matches_from_mut(&words)
-        .map_err(|error| format!("`{line}` does not parse: {}", error.kind()))?;
-    let root: &Command = root;
-    let (mut cmd, mut leaf): (&Command, &ArgMatches) = (root, &matches);
-    while let Some((name, sub)) = leaf.subcommand() {
-        cmd = cmd
-            .find_subcommand(name)
-            .ok_or_else(|| format!("`{line}`: no command `{name}`"))?;
-        leaf = sub;
+    let depth = path.split(' ').count();
+    if !words.iter().skip(1).take(depth).eq(path.split(' ')) {
+        return Err(format!("`{line}` is no call of `{path}`"));
     }
+    let leaf = cmd
+        .try_get_matches_from_mut(&words[depth..])
+        .map_err(|error| format!("`{line}` does not parse: {}", error.kind()))?;
     let mut document = Map::new();
     for arg in cmd.get_arguments().filter(|arg| !is_transport(arg)) {
         let id = arg.get_id().as_str();
@@ -719,18 +715,19 @@ fn stub() -> Value {
     json!({ "type": "object", "$comment": STUB_MARKER })
 }
 
-/// The row of the operation `path` in canon's table. Its example is read on `root` (built) before its command is borrowed from it;
-/// `relaxed` is the tree of the first parse ([`crate::arg_rules::relaxed::tree`]): a validator's `rejects` are values its own
-/// parser would refuse, so they are read there.
-fn op_of(root: &mut Command, relaxed: &mut Command, path: &str, stage: Stage) -> Built<Op> {
-    let example = document_of(
-        root,
-        example_for(path).ok_or_else(|| format!("`{path}` has no example"))?,
-    )?;
+/// The row of the operation `path` in canon's table. `root` is built. A validator's `rejects` are values the command's own
+/// parser would refuse, so they are read as the first parse reads them ([`crate::arg_rules::relaxed::leaf`]).
+fn op_of(root: &mut Command, path: &str, stage: Stage) -> Built<Op> {
     let cmd = path
         .split(' ')
-        .try_fold(&*root, |node, word| node.find_subcommand(word))
+        .try_fold(root, |node, word| node.find_subcommand_mut(word))
         .ok_or_else(|| format!("`{path}` is no command of the tree"))?;
+    let example = document_of(
+        cmd,
+        path,
+        example_for(path).ok_or_else(|| format!("`{path}` has no example"))?,
+    )?;
+    let cmd: &Command = cmd;
     let meta =
         meta_for(path).ok_or_else(|| format!("`{path}` has no row in the metadata table"))?;
     let facts = facts_for(path).ok_or_else(|| format!("`{path}` has no row in the facts table"))?;
@@ -817,11 +814,14 @@ fn op_of(root: &mut Command, relaxed: &mut Command, path: &str, stage: Stage) ->
             op = op.constraint(constraint);
         }
     }
+    let mut relaxed = None;
     for validator in crate::arg_rules::validators_for(path) {
+        let relaxed =
+            relaxed.get_or_insert_with(|| crate::arg_rules::relaxed::leaf(cmd.clone(), path));
         let rejects = validator
             .rejects
             .iter()
-            .map(|line| document_of(relaxed, line))
+            .map(|line| document_of(relaxed, path, line))
             .collect::<Built<Vec<_>>>()?;
         let arguments = validator
             .arguments
@@ -921,10 +921,9 @@ fn table_at(root: &mut Command, stage: Stage) -> Built<Table> {
             table = table.argument(atip::id::clap_argument_name(arg), row);
         }
     }
-    let mut relaxed = crate::arg_rules::relaxed::tree(root.clone());
     let paths: Vec<String> = leaves(root).into_iter().map(|(path, _)| path).collect();
     for path in paths {
-        table = table.op(op_id(&path), op_of(root, &mut relaxed, &path, stage)?);
+        table = table.op(op_id(&path), op_of(root, &path, stage)?);
     }
     Ok(table)
 }
