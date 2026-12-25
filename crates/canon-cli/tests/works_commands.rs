@@ -1751,9 +1751,14 @@ fn works_close_07_without_versions_only_the_open_rows_come_back() {
         &LISTED[..],
     ]
     .concat();
+    let next = shop.ok("ada", &args);
     assert_eq!(
-        shop.ok("ada", &args)["rows"],
+        next["rows"],
         json!({"of": id, "open": 2, "changed": 0, "cannotBeTold": 7})
+    );
+    assert_eq!(
+        shop.event(next["id"].as_str().unwrap(), "open")["list"],
+        json!([{"id": "row-0"}, {"id": "row-1"}])
     );
 }
 
