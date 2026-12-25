@@ -4,10 +4,18 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.64.0 (unreleased)
 
+### Before you upgrade
+
+- **A `canon.yaml` with `handoff_templates` is refused** with `CONFIG_INVALID` until the key is gone. `canon migrate` removes it, with the comment lines right above it. For a repository on a server, whoever runs the server runs `canon-server migrate --repository <owner/name>`; or save the file without the key, with `canon texts get canon.yaml` and `canon texts put canon.yaml`, which work whatever is wrong in it.
+
+### Added
+
+- `canon items list` shows what a work can be about, with what lies above each item (`canon-0-64-works`). Items are the `#` headings that end in one id (`## Login {#login}`) and the entries of JSON lists, from the files `items.sources` in `canon.yaml` names, and without being named the scenarios and ten standing subjects of the repository, such as `standing#tests`. A scenario lies below the design sections that the brief of its flow step links. `--below <source>#<item>` and `--source` narrow the list. Headings without an id are counted and never changed. A source that cannot be read, a file outside the repository or behind a symbolic link, a heading with two ids, and one id on two items are refused with `ITEM_SOURCE_INVALID`, which names the file and the place.
+
 ### Removed
 
 - The `handoff` adapter of `canon ingest-records`. It read the `handoff` records in `.canon/progress.db` and made events of them, and no event ever led to a verdict: verdicts, trajectories and strategies stay as they were. The answer has no `handoff` entry in `adapters` and no `progressStore` any more (its schema version is 3.1), and the text output has no `progress store:` line. No record is changed or deleted.
-- The setting `handoff_templates` in `canon.yaml`. It listed the body templates that a repository allowed for `handoff` records. Nothing replaces it: take it out.
+- The setting `handoff_templates` in `canon.yaml`. It listed the body templates that a repository allowed for `handoff` records. Nothing replaces it; `canon migrate` takes it out.
 - The body templates in canon's own vocabulary: the directives `handoff-dev`, `handoff-design`, `handoff-content` and `handoff-test`, and the enum `handoff-domain`. No command used them, so no check is lost. A vocabulary of your own is not affected.
 
 ## 0.63.1 (2026-12-25)

@@ -248,6 +248,13 @@ usage: canon inventory sync [--spec-root <DIR>] [--dry-run]
 canon inventory sync --json
 ```
 ```text
+# List what a work can be about
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon items list --json
+```
+```text
 # Move superseded versions of every record out of the ledger into the archive
 usage: canon ledger compact
 # a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts

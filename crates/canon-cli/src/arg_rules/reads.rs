@@ -66,6 +66,9 @@ const TRACE_OPERAND: &str = concat!(
 const PULL_REQUEST: &str =
     r"^(([^/#\p{White_Space}]+/[^/#\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\p{White_Space}]+)$";
 
+/// `--below`: `<source>#<item>` (`works::items::parse_item_id`).
+const ITEM_ID: &str = r"^[^#\p{White_Space}\p{Cc}]+#[^#\p{White_Space}\p{Cc}]+$";
+
 const NOT_CHANGE_KINDS: &[&str] = &[
     "scenario",
     "scenario_state",
@@ -205,6 +208,9 @@ pub(crate) static TABLES: Tables = Tables {
     ],
     domains: &[
         DomainRow::new(Scope::Arguments(&["trace"], "trace"), Domain::matching(TRACE_OPERAND)).inside(&["01ARZ3NDEKTSV4RRFFQ69G5FAV", "abcdef0", "loop-change_9_9", " a_1_2 ", "auth.login.01"]).outside(&["abc", "not a shape!", "abcdef", "a_1", "a__2", "a_1_x", "a_1_2_"]),
+        DomainRow::new(Scope::Arguments(&["items list"], "below"), Domain::matching(ITEM_ID))
+            .inside(&["design#login", "scenario#root/auth.login.01", "standing#tests"])
+            .outside(&["", "login", "#login", "design#", "a b#c", "a#b#c"]),
         // The text is not blank once trimmed; the handler refuses it before it opens the index.
         DomainRow::new(Scope::Arguments(&["search"], "text"), Domain::matching(NOT_BLANK)).inside(&["timeout", " a "]).outside(&["", "   "]),
         DomainRow::new(Scope::Arguments(&["login", "logout"], "server"), Domain::matching(SERVER_URL))

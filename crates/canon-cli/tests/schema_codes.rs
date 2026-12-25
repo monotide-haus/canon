@@ -292,6 +292,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("links.rs", &["changes link", "changes unlink"]),
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
+    ("works/items.rs", &["items list"]),
     // The layout stage's own refusals; `refusal` is the admission check's, which `derive` gives to every leaf it can stop.
     ("migrate_layout.rs", &["migrate"]),
     ("write_log.rs", &["changes link", "changes unlink"]),
@@ -1089,7 +1090,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let needles: Vec<String> = codes.iter().map(|c| format!("\"{c}\"")).collect();
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
-    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow"]
+    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow", "works"]
         .iter()
         .flat_map(|dir| {
             fs::read_dir(src_dir().join(dir))

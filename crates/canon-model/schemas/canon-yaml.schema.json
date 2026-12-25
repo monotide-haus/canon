@@ -49,15 +49,16 @@
         }
       ]
     },
-    "handoff_templates": {
-      "description": "The domains this repo activates in the Handoff body template registry.",
-      "type": [
-        "array",
-        "null"
-      ],
-      "items": {
-        "type": "string"
-      }
+    "items": {
+      "description": "Where the items a work can be about are read from.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ItemsSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "language": {
       "description": "The language briefs are written and judged in (`en`, `ko`, `ja`, …); absent reads as `en`.",
@@ -386,6 +387,78 @@
             "boolean",
             "null"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ItemSource": {
+      "description": "One `items.sources` entry: `headings` or `json`, never both. The other keys belong to `json`.",
+      "type": "object",
+      "properties": {
+        "headings": {
+          "description": "A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The first part of its items' ids, `<id>#<item>`.",
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "item": {
+          "description": "The member with an entry's id (default `id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "json": {
+          "description": "A JSON file, relative to the repository, that holds a list.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "list": {
+          "description": "The JSON pointer of the list (`/screens`); absent: the document is the list.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent": {
+          "description": "The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "The member with an entry's title; absent: the id is the title.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "ItemsSection": {
+      "description": "`items:`: the files that hold the items of the repository. Scenarios and the standing subjects are items without\nbeing named here.",
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ItemSource"
+          }
         }
       },
       "additionalProperties": false

@@ -157,6 +157,7 @@ pub mod texts;
 pub mod validators;
 pub mod work_count;
 pub mod workflow;
+pub mod works;
 pub mod write_lock;
 pub mod write_log;
 pub mod write_mode;

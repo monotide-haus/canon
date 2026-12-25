@@ -82,6 +82,11 @@ pub fn run(cli: Cli) -> ExitCode {
         Command::Brief { action } => brief::run(action),
         Command::Text { action } => text::run_text(action),
         Command::File { action } => text::run_file(action),
+        Command::Item { action } => match action {
+            crate::cli::ItemCommand::List(args) => {
+                ExitCode::from(crate::works::items::run_list(&args))
+            }
+        },
         Command::Inventory { action } => inventory::run(action),
         Command::Gate { action } => gate::run(action),
         Command::Evidence { action } => evidence::run(*action),

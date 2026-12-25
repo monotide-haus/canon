@@ -19,8 +19,7 @@
 //! Whichever change actually reads/writes the donor's live table (S4,
 //! artifact/handoff ingest) owns bridging that gap — see this change's
 //! proposal.md for the forward note. The body (`HandoffBody`) is
-//! deliberately NOT fixed: a per-domain template registry, gated by the
-//! active repo's `canon.yaml` (`handoff_templates:`), validates and
+//! deliberately NOT fixed: a per-domain template registry validates and
 //! renders it.
 
 use std::borrow::Cow;
@@ -119,8 +118,7 @@ pub struct HandoffBody {
 
 /// A per-domain Handoff body template (design D5): validates and
 /// renders `HandoffBody.fields`. Implementations are compiled Rust
-/// registered into a [`TemplateRegistry`], gated per-repo by
-/// `canon.yaml`'s `handoff_templates:` list.
+/// registered into a [`TemplateRegistry`].
 pub trait HandoffTemplate: std::fmt::Debug + Send + Sync {
     fn domain(&self) -> DomainId;
     fn validate(&self, fields: &serde_json::Value) -> Result<(), Vec<EvidenceViolation>>;
@@ -196,22 +194,8 @@ impl HandoffTemplate for GihoekTemplate {
     }
 }
 
-/// `canon.yaml`'s `handoff_templates:` section — a flat list of domains
-/// this repo activates. S1 owns only this narrow slice of `canon.yaml`;
-/// the file's other sections are out of scope
-/// here.
-#[derive(Debug, Clone, Default, Deserialize)]
-struct HandoffTemplatesManifest {
-    #[serde(default)]
-    handoff_templates: Vec<String>,
-}
-
 /// Resolves `HandoffBody.domain` to its [`HandoffTemplate`] impl, or
 /// reports an unregistered-domain violation (design D5, task 5.5).
-/// Construct via [`TemplateRegistry::from_manifest`] (the `canon.yaml`-
-/// gated path) or [`TemplateRegistry::new`] + [`TemplateRegistry::register`]
-/// directly (tests, or a caller that has already resolved its own
-/// domain list).
 #[derive(Debug, Default)]
 pub struct TemplateRegistry {
     templates: BTreeMap<DomainId, Box<dyn HandoffTemplate>>,
@@ -229,27 +213,6 @@ impl TemplateRegistry {
         self
     }
 
-    /// Parse `canon.yaml`'s `handoff_templates:` list and register only
-    /// the `available` templates whose domain appears in it — a
-    /// template compiled into the binary but not listed in this repo's
-    /// `canon.yaml` is treated as unregistered here (design D5's
-    /// "registered for a given consumer repo").
-    pub fn from_manifest(
-        canon_yaml: &str,
-        available: Vec<Box<dyn HandoffTemplate>>,
-    ) -> Result<Self, serde_yaml::Error> {
-        let manifest: HandoffTemplatesManifest = serde_yaml::from_str(canon_yaml)?;
-        let active: std::collections::HashSet<String> =
-            manifest.handoff_templates.into_iter().collect();
-        let mut registry = Self::new();
-        for template in available {
-            if active.contains(template.domain().as_str()) {
-                registry.register(template);
-            }
-        }
-        Ok(registry)
-    }
-
     pub fn is_registered(&self, domain: &DomainId) -> bool {
         self.templates.contains_key(domain)
     }
@@ -262,7 +225,7 @@ impl TemplateRegistry {
             return Err(EvidenceViolation::new(
                 FailureClass::UnregisteredHandoffDomain,
                 body.domain.as_str(),
-                "domain not registered in this repo's canon.yaml handoff_templates",
+                "no template is registered for this domain",
             ));
         };
         template.validate(&body.fields).map_err(|violations| {
@@ -284,7 +247,7 @@ impl TemplateRegistry {
             return Err(vec![EvidenceViolation::new(
                 FailureClass::UnregisteredHandoffDomain,
                 body.domain.as_str(),
-                "domain not registered in this repo's canon.yaml handoff_templates",
+                "no template is registered for this domain",
             )]);
         };
         template.validate(&body.fields)
@@ -530,8 +493,9 @@ mod tests {
     }
 
     fn registry_with_gihoek() -> TemplateRegistry {
-        let yaml = "handoff_templates:\n  - 기획\n";
-        TemplateRegistry::from_manifest(yaml, vec![Box::new(GihoekTemplate)]).unwrap()
+        let mut registry = TemplateRegistry::new();
+        registry.register(Box::new(GihoekTemplate));
+        registry
     }
 
     #[test]
@@ -755,19 +719,6 @@ mod tests {
                 "`{canon_only}` is canon-only and must never be claimed as a handoffs.ts column"
             );
         }
-    }
-
-    /// The registry actually reads THIS repo's own `canon.yaml`
-    /// (design D5's "referenced from `canon.yaml`"), not just an
-    /// inline test fixture string.
-    #[test]
-    fn registers_gihoek_from_the_repos_own_canon_yaml() {
-        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let canon_yaml =
-            std::fs::read_to_string(repo_root.join("canon.yaml")).expect("repo root canon.yaml");
-        let registry =
-            TemplateRegistry::from_manifest(&canon_yaml, vec![Box::new(GihoekTemplate)]).unwrap();
-        assert!(registry.is_registered(&DomainId::parse("기획").unwrap()));
     }
 
     #[test]

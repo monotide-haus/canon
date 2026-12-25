@@ -177,6 +177,29 @@ pub fn files(repo: &Path) -> Option<Vec<String>> {
     )
 }
 
+/// The symbolic links of the named commit, relative to `repo` with `/` separators. `None` in local mode and when git cannot
+/// list them.
+pub fn links(repo: &Path) -> Option<Vec<String>> {
+    let listed = GitCall::new(repo)
+        .args(["ls-tree", "-r", "-z", named()?])
+        .tree_listing()
+        .run()
+        .ok()?;
+    Some(links_in(&listed.stdout))
+}
+
+/// The paths of the entries of `git ls-tree -r -z` whose mode is a symbolic link's.
+fn links_in(listed: &[u8]) -> Vec<String> {
+    listed
+        .split(|&b| b == 0)
+        .filter(|entry| entry.starts_with(b"120000 "))
+        .filter_map(|entry| {
+            let tab = entry.iter().position(|&b| b == b'\t')?;
+            Some(String::from_utf8_lossy(&entry[tab + 1..]).into_owned())
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +241,12 @@ mod tests {
             commit_id(&"AB".repeat(20)).as_deref(),
             Some("ab".repeat(20).as_str())
         );
+    }
+
+    #[test]
+    fn only_the_links_of_a_tree_are_listed() {
+        let listed = b"100644 blob 45b983be\tdocs/a.md\x00120000 blob 78166ad4\tdocs/link to.md\0";
+        assert_eq!(links_in(listed), ["docs/link to.md"]);
     }
 
     #[test]

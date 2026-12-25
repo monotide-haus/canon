@@ -1,6 +1,6 @@
 ---
 name: state-model
-description: How to extend canon-model's closed record-kind set, join-spine keys, and Handoff body template registry — adding/bumping a record kind, adding a join-key newtype, and registering a new Handoff domain template. Use when touching crates/canon-model, adding a new canon.yaml handoff_templates entry, or regenerating JOIN_SPINE.md / schemas/*.schema.json.
+description: How to extend canon-model's closed record-kind set, join-spine keys, and Handoff body template registry — adding/bumping a record kind, adding a join-key newtype, and registering a new Handoff domain template. Use when touching crates/canon-model, or regenerating JOIN_SPINE.md / schemas/*.schema.json.
 ---
 
 # state-model
@@ -131,16 +131,11 @@ template-validated (design D4/D5). To register a new domain (디자인,
    `GihoekTemplate` in `src/handoff.rs` for the 기획 reference
    implementation): `domain()`, `validate(fields) -> Result<(), Vec<EvidenceViolation>>`,
    `render(fields) -> String`.
-2. Add the domain string to this repo's root `canon.yaml`'s
-   `handoff_templates:` list — a template compiled into `canon-model`
-   but absent from `canon.yaml` is treated as unregistered
-   (`TemplateRegistry::from_manifest`'s per-repo activation gate).
-3. Construct the registry with the new template in `available`:
-   `TemplateRegistry::from_manifest(canon_yaml, vec![Box::new(GihoekTemplate), Box::new(YourTemplate)])`.
-4. A `Handoff` whose `body.domain` isn't both compiled AND listed in
-   `canon.yaml` fails construction with a structured
-   `unregistered-handoff-domain` `EvidenceViolation` — never a silent
-   accept.
+2. Register it: `TemplateRegistry::new()`, then
+   `register(Box::new(YourTemplate))`.
+3. A body whose domain has no registered template is refused with a
+   structured `unregistered-handoff-domain` `EvidenceViolation`, never a
+   silent accept.
 
 ## Regenerating `JOIN_SPINE.md` / `schemas/*.schema.json`
 

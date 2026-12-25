@@ -463,6 +463,10 @@
             "summary": "Run evidence gates, promote staged records, install hooks"
           },
           {
+            "collection": "items",
+            "summary": "What a work can be about, read from the files that hold it"
+          },
+          {
             "collection": "inventory",
             "singleton": true,
             "summary": "Index a validated .feature corpus into the scenario ledger"
@@ -804,7 +808,7 @@
           {
             "effect": "write",
             "operation": "ingest-records",
-            "summary": "Import review/divergence/task/handoff records into canon's store and derive verdicts"
+            "summary": "Import review and divergence records into canon's store and derive verdicts"
           },
           {
             "effect": "write",
@@ -821,6 +825,11 @@
             "on": "collection",
             "operation": "inventory.sync",
             "summary": "Validate each spec root, then materialize scenario index records"
+          },
+          {
+            "effect": "read",
+            "operation": "items.list",
+            "summary": "List what a work can be about: headings with an id, entries of JSON lists, scenarios and the standing subjects"
           },
           {
             "effect": "destructive",
@@ -11483,7 +11492,7 @@
               },
               "snapshot": {
                 "$ref": "#/schemas/CapabilitySnapshot",
-                "description": "The resolved directive/enum/evidence-kind index a typed task-atom\nor handoff-body file is checked against right now — the exact\nvalue `crate::gate`'s typed evidence path (task 4.4) re-resolves\nfresh at gate time for the identical reason (Risks section: policy\nis the live source of truth, never an authoring-time snapshot)."
+                "description": "The resolved directive/enum/evidence-kind index a typed task-atom\nfile is checked against right now — the exact\nvalue `crate::gate`'s typed evidence path (task 4.4) re-resolves\nfresh at gate time for the identical reason (Risks section: policy\nis the live source of truth, never an authoring-time snapshot)."
               }
             },
             "required": [
@@ -27116,7 +27125,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/IngestRecordsReport",
-            "schemaVersion": "2.1"
+            "schemaVersion": "3.1"
           },
           {
             "batch": true,
@@ -27125,7 +27134,7 @@
             "when": "--input is an array or NDJSON"
           }
         ],
-        "summary": "Import review/divergence/task/handoff records into canon's store and derive verdicts",
+        "summary": "Import review and divergence records into canon's store and derive verdicts",
         "x-canon": {
           "roles": [
             "orchestrator"
@@ -27203,13 +27212,6 @@
               "dryRun": {
                 "description": "A `--dry-run` preview: nothing was written; the counts are what a\nreal pass would do (convergence of superseded copies is not previewed).",
                 "type": "boolean"
-              },
-              "progressStore": {
-                "description": "Where the progress records go (0.30): the progress store's location; absent on a `--dry-run` or with no progress store.",
-                "type": [
-                  "string",
-                  "null"
-                ]
               },
               "strategyItemsRebuilt": {
                 "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`]) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",
@@ -27379,13 +27381,6 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
-              },
-              "progressStore": {
-                "description": "Where the progress records go (0.30): the progress store's location; absent on a `--dry-run` or with no progress store.",
-                "type": [
-                  "string",
-                  "null"
-                ]
               },
               "strategyItemsRebuilt": {
                 "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`]) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",
@@ -28427,6 +28422,299 @@
               "message"
             ],
             "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "items.list"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "valueName": "SOURCE_ID"
+            },
+            "help": "Only the items of this source: an `id` of `items.sources`, `scenario` or `standing`",
+            "name": "source",
+            "x-canon": {
+              "option": "--source"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "Only the items below this one, at any depth, as `<source>#<item>`",
+            "name": "below",
+            "x-canon": {
+              "option": "--below"
+            }
+          },
+          "repo",
+          {
+            "default": 100,
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Return at most this many records per page",
+            "name": "limit",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--limit"
+            }
+          },
+          {
+            "help": "Resume after the last record of the previous page (the `nextCursor` it reported)",
+            "name": "cursor",
+            "x-canon": {
+              "option": "--cursor"
+            }
+          },
+          {
+            "help": "Return every record from the cursor on, not one page",
+            "name": "all",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--all"
+            }
+          },
+          "as"
+        ],
+        "constraints": [
+          {
+            "names": [
+              "limit",
+              "all"
+            ],
+            "rule": "atMostOne"
+          }
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "ITEM_NOT_FOUND",
+          "ITEM_SOURCE_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "operation": "items.list",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/ItemListReport"
+          }
+        ],
+        "summary": "List what a work can be about: headings with an id, entries of JSON lists, scenarios and the standing subjects",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "items.list",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "items.list",
+        "schemas": {
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "description": "Return every record from the cursor on, not one page",
+                "type": "boolean"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "below": {
+                "description": "Only the items below this one, at any depth, as `<source>#<item>`",
+                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "type": "string"
+              },
+              "cursor": {
+                "description": "Resume after the last record of the previous page (the `nextCursor` it reported)",
+                "type": "string"
+              },
+              "limit": {
+                "default": 100,
+                "description": "Return at most this many records per page",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "source": {
+                "description": "Only the items of this source: an `id` of `items.sources`, `scenario` or `standing`",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "Item": {
+            "description": "One item.",
+            "properties": {
+              "above": {
+                "description": "The items right above it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "description": "`<source>#<item>`.",
+                "type": "string"
+              },
+              "line": {
+                "description": "The line of its heading, from 1.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "path": {
+                "description": "The file that holds it, from the repository's root; absent for a standing subject.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pointer": {
+                "description": "Its place inside a JSON file, as a JSON pointer.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "source",
+              "title",
+              "above"
+            ],
+            "type": "object"
+          },
+          "ItemListReport": {
+            "description": "The `items list` report.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/Item"
+                },
+                "type": "array"
+              },
+              "sources": {
+                "items": {
+                  "$ref": "#/schemas/Source"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items",
+              "sources"
+            ],
+            "title": "ItemListReport",
+            "type": "object"
+          },
+          "Source": {
+            "description": "One source and how much it holds.",
+            "properties": {
+              "headingsWithoutId": {
+                "description": "How many headings carry no id and are no items; for a source of headings.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "items": {
+                "description": "How many items it holds, whatever this answer lists of them.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "$ref": "#/schemas/SourceKind"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "items"
+            ],
+            "type": "object"
+          },
+          "SourceKind": {
+            "description": "What a source reads.",
+            "enum": [
+              "headings",
+              "json",
+              "scenarios",
+              "standing"
+            ],
+            "type": "string"
           }
         }
       }
@@ -59846,6 +60134,23 @@
     },
     {
       "arguments": {
+        "collection": "items"
+      },
+      "data": {
+        "collection": "items",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "operation": "items.list",
+            "summary": "List what a work can be about: headings with an id, entries of JSON lists, scenarios and the standing subjects"
+          }
+        ],
+        "summary": "What a work can be about, read from the files that hold it"
+      }
+    },
+    {
+      "arguments": {
         "collection": "ledger"
       },
       "data": {
@@ -61755,6 +62060,20 @@
                 "reason": "VIOLATIONS"
               }
             ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "ITEM_NOT_FOUND",
+            "fix": "`canon items list` shows the items and their sources; pass one of those ids.",
+            "meaning": "no item or no source of items has the id that was given",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "ITEM_SOURCE_INVALID",
+            "fix": "Fix the file, or the entry of `items.sources` in canon.yaml, the message names.",
+            "meaning": "a source of items cannot be read as canon.yaml configures it: a glob that matches no file, a file that is not there, leaves the repository or lies behind a symbolic link, JSON without the list or a member, an id on two items, or a parent that is no item; the message names the file and the place",
             "refused": true,
             "retryable": false
           },

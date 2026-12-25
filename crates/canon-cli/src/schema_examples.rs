@@ -30,6 +30,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("files get", "canon files get receipt.json --parent add-login"),
     ("files list", "canon files list --parent add-login"),
     ("files put", "canon files put receipt.json --parent add-login --file out/receipt.json"),
+    ("items list", "canon items list"),
     ("changes create", "canon changes create --id add-search --subject demo --title \"Add search\" --actor planner-1 --session 0f3a9c"),
     ("changes defer", "canon changes defer add-login --reason \"waiting on the vendor\" --ref \"chat 2026-11-16\" --approver alice"),
     ("changes drop", "canon changes drop add-login --reason \"not building it\" --ref \"chat 2026-11-16\" --approver alice"),

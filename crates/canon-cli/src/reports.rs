@@ -212,6 +212,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::files::FileReport>("files get", "FileGetReport"),
         entry::<crate::files::FileListReport>("files list", "FileListReport"),
         entry::<crate::files::FilePutReport>("files put", "FilePutReport"),
+        entry::<crate::works::items::ItemListReport>("items list", "ItemListReport"),
         entry::<crate::change_state::ChangeStateReport>("changes defer", "ChangeDeferReport"),
         entry::<crate::change_state::ChangeStateReport>("changes drop", "ChangeDropReport"),
         entry::<crate::change_state::ChangeStateReport>("changes reopen", "ChangeReopenReport"),

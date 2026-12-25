@@ -1,6 +1,5 @@
 //! `canon.yaml`'s `learn:` section (this crate's own narrow slice of
-//! the shared config file, mirroring `canon-model::handoff`'s
-//! `TemplateRegistry::from_manifest` — every crate parses only the
+//! the shared config file — every crate parses only the
 //! top-level key(s) it owns and ignores every other section via
 //! `#[serde(default)]`, never `deny_unknown_fields`).
 //!

@@ -1,8 +1,9 @@
 //! `canon migrate`'s storage step (0.46 `storage-local-mode`, F1 and F2): the removed placement keys of `canon.yaml`
 //! (`tiers`, `routing`, `aging`, `artifact_store`) are deleted and `storage:` is written where `tiers:` was, or at the end.
+//! [`HANDOFF_TEMPLATES`], which nothing reads any more, is deleted the same way.
 //!
 //! The edit is textual: a key's block and the comment lines right above it go, the `storage:` block takes the place of
-//! `tiers:`, and every other byte stays. The result is refused unless it parses to the old document without those four keys
+//! `tiers:`, and every other byte stays. The result is refused unless it parses to the old document without the removed keys
 //! and with the `storage:` block, and reads clean as a storage setting.
 //!
 //! Before anything is deleted the entries are read at the value level, to see where they point:
@@ -24,6 +25,24 @@ use crate::cli_error::CliError;
 const FIXED_LEDGER: &str = canon_model::paths::LEDGER_DIR;
 /// The sqlite path the removed `tiers.hot.path` setting defaulted to: the name the progress database had then.
 const FIXED_HOT: &str = canon_model::paths::LEGACY_PROGRESS_DB;
+
+/// The key that named the body templates of the record kind `handoff`.
+const HANDOFF_TEMPLATES: &str = "handoff_templates";
+
+/// What is wrong with a `canon.yaml` that still holds [`HANDOFF_TEMPLATES`]; `None` without it.
+pub(crate) fn handoff_templates_in(text: &str) -> Option<String> {
+    if !text.contains(HANDOFF_TEMPLATES) {
+        return None;
+    }
+    let doc: Value = serde_yaml::from_str(text).ok()?;
+    doc.get(HANDOFF_TEMPLATES)
+        .map(|_| format!("canon.yaml holds `{HANDOFF_TEMPLATES}`, which canon no longer reads"))
+}
+
+/// Every top-level key the step deletes.
+fn removed_keys() -> impl Iterator<Item = &'static str> {
+    OLD_KEYS.into_iter().chain([HANDOFF_TEMPLATES])
+}
 
 /// Kinds whose entries are dropped without a warning: the learn store keeps trajectories in `.canon/learn`, and the other two
 /// kinds are retired.
@@ -137,9 +156,7 @@ pub fn plan(text: &str) -> Result<Step, Refusal> {
     let doc: Value = serde_yaml::from_str(text)
         .map_err(|e| Refusal::Edit(format!("canon.yaml is not valid YAML: {e}")))?;
     let present: Vec<&'static str> = doc.as_mapping().map_or_default(|map| {
-        OLD_KEYS
-            .iter()
-            .copied()
+        removed_keys()
             .filter(|key| map.contains_key(*key))
             .collect()
     });
@@ -153,12 +170,13 @@ pub fn plan(text: &str) -> Result<Step, Refusal> {
         });
     }
     let not_carried = read_entries(&doc)?;
-    let storage_present = doc.get("storage").is_some();
-    let (out, removed) = edit(text, &doc, storage_present)?;
+    let writes_storage =
+        doc.get("storage").is_none() && present.iter().any(|key| *key != HANDOFF_TEMPLATES);
+    let (out, removed) = edit(text, &doc, writes_storage)?;
     Ok(Step {
         text: out,
         removed,
-        writes_storage: !storage_present,
+        writes_storage,
         not_carried,
     })
 }
@@ -269,16 +287,18 @@ fn top_level_key(line: &str) -> Option<&'static str> {
     }
     let (key, _) = line.split_once(':')?;
     let key = key.trim().trim_matches(['"', '\'']);
-    OLD_KEYS.iter().copied().find(|old| *old == key)
+    removed_keys().find(|old| *old == key)
 }
 
 /// The text with the blocks of the old keys deleted and `storage:` written, checked against `doc`.
-fn edit(text: &str, doc: &Value, storage_present: bool) -> Result<(String, Vec<Removed>), Refusal> {
+fn edit(text: &str, doc: &Value, writes_storage: bool) -> Result<(String, Vec<Removed>), Refusal> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let storage = crate::init::STORAGE_BLOCK.replace('\n', nl);
     let is_comment = |line: &str| line.trim_start().starts_with('#');
     let is_blank = |line: &str| line.trim().is_empty();
+    // a list may stand in the column of its key
+    let is_entry = |line: &str| line.starts_with("- ") || line.trim_end() == "-";
     let mut blocks: Vec<(usize, usize, &'static str)> = Vec::new();
     let mut at = 0;
     while at < lines.len() {
@@ -299,7 +319,7 @@ fn edit(text: &str, doc: &Value, storage_present: bool) -> Result<(String, Vec<R
                 if clean_gap {
                     end = i;
                 }
-            } else if line.starts_with([' ', '\t']) {
+            } else if line.starts_with([' ', '\t']) || is_entry(line) {
                 end = i;
                 clean_gap = true;
             } else {
@@ -317,7 +337,7 @@ fn edit(text: &str, doc: &Value, storage_present: bool) -> Result<(String, Vec<R
     let mut i = 0;
     while i < lines.len() {
         if let Some(&(_, end, _)) = blocks.iter().find(|(start, _, _)| *start == i) {
-            if tiers_at == Some(i) && !storage_present {
+            if tiers_at == Some(i) && writes_storage {
                 out.push_str(&storage);
             }
             i = end + 1;
@@ -326,22 +346,32 @@ fn edit(text: &str, doc: &Value, storage_present: bool) -> Result<(String, Vec<R
         out.push_str(lines[i]);
         i += 1;
     }
-    if tiers_at.is_none() && !storage_present {
+    if tiers_at.is_none() && writes_storage {
         if !out.is_empty() && !out.ends_with('\n') {
             out.push_str(nl);
         }
         out.push_str(&storage);
     }
     let unsafe_edit = || {
-        Refusal::Edit("canon cannot delete the removed storage keys from canon.yaml line by line (a flow mapping across lines, an anchor or alias used elsewhere, or a key written another way); delete `tiers`, `routing`, `aging` and `artifact_store` by hand and add `storage: { mode: local, attachments: git }`, then run `canon migrate` again".to_string())
+        let keys = removed_keys()
+            .filter(|key| doc.get(*key).is_some())
+            .map(|key| format!("`{key}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let add = if writes_storage {
+            " and add `storage: { mode: local, attachments: git }`"
+        } else {
+            ""
+        };
+        Refusal::Edit(format!("canon cannot delete the removed keys from canon.yaml line by line (a flow mapping across lines, an anchor or alias used elsewhere, or a key written another way); delete {keys} by hand{add}, then run `canon migrate` again"))
     };
     let after: Value = serde_yaml::from_str(&out).map_err(|_parse_error| unsafe_edit())?;
     let mut expected = doc.clone();
     if let Some(map) = expected.as_mapping_mut() {
-        for key in OLD_KEYS {
+        for key in removed_keys() {
             map.remove(key);
         }
-        if !storage_present {
+        if writes_storage {
             let block: Value = serde_yaml::from_str(crate::init::STORAGE_BLOCK)
                 .map_err(|_parse_error| unsafe_edit())?;
             map.insert("storage".into(), block["storage"].clone());
@@ -387,6 +417,23 @@ mod tests {
             format!("{BASE}storage:\n  mode: local\n  attachments: git\n")
         );
         assert!(plan(&step.text).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_handoff_templates_go_with_their_comment_and_no_storage_is_written() {
+        let text =
+            format!("# the templates\nhandoff_templates:\n  - planning\n\n# the specs\n{BASE}");
+        let step = plan(&text).unwrap();
+        assert_eq!(step.text, format!("\n# the specs\n{BASE}"));
+        assert!(!step.writes_storage);
+        assert_eq!(step.removed.len(), 1);
+        assert!(plan(&step.text).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_list_in_the_column_of_its_key_goes_with_it() {
+        let text = format!("handoff_templates:\n- planning\n# a comment\n-\n  design\n{BASE}");
+        assert_eq!(plan(&text).unwrap().text, BASE);
     }
 
     #[test]

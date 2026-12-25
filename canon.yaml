@@ -1,16 +1,5 @@
-# canon's per-repo configuration. S1 (`s1-state-model-join-spine`) owns
-# the `handoff_templates:` key below (design D5); later changes add their
-# own top-level sections here. Where records live is fixed; the only
+# canon's per-repo configuration. Where records live is fixed; the only
 # storage setting is `storage:`.
-
-# Domains registered for this repo's Handoff body template registry
-# (`canon_model::TemplateRegistry::from_manifest`). A template compiled
-# into `canon-model` but not listed here is treated as unregistered —
-# `Handoff` construction against it fails with a structured
-# `unregistered-handoff-domain` violation rather than persisting a body
-# no template can validate or render.
-handoff_templates:
-  - 기획
 
 storage:
   mode: local
@@ -31,6 +20,12 @@ briefs:
     design:
       paths: ["ARCHITECTURE.md", "docs/design/**/*.md"]
       anchor: true
+
+# What a work can be about: every heading of the design that ends in `{#name}`. Scenarios and the standing subjects are
+# items without being named here (`canon items list`).
+items:
+  sources:
+    - {id: design, headings: "docs/design/**/*.md"}
 
 # s15 (`spec-ledger-unification`) spec corpus (design D3): the first
 # live `.feature` corpus in this repo — `examples/platformer`'s
