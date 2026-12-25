@@ -118,6 +118,13 @@ pub struct Items {
     pub sources: Vec<Source>,
 }
 
+/// A source that could not be read.
+#[derive(Debug)]
+pub struct LeftOut {
+    pub source: String,
+    pub error: CliError,
+}
+
 fn invalid(place: &str, why: impl std::fmt::Display) -> CliError {
     refused("ITEM_SOURCE_INVALID", format!("{place}: {why}")).hint(atip::Hint::text(
         "fix the file or the entry of `items.sources` in canon.yaml the message names, then run the command again",
@@ -240,6 +247,19 @@ struct Reading<'r> {
 }
 
 impl Reading<'_> {
+    /// Takes away what was read of `source`.
+    fn leave_out(&mut self, source: &str, error: CliError, left_out: &mut Vec<LeftOut>) {
+        self.found.items.retain(|item| item.source != source);
+        self.found.sources.retain(|held| held.id != source);
+        for items in self.sections.values_mut() {
+            items.retain(|item| item.split_once('#').is_none_or(|(of, _)| of != source));
+        }
+        left_out.push(LeftOut {
+            source: source.to_string(),
+            error,
+        });
+    }
+
     fn source(&mut self, source: &ItemSource, place: &str) -> Result<(), CliError> {
         let before = self.found.items.len();
         let (kind, headings_without_id) = match (&source.headings, &source.json) {
@@ -509,40 +529,67 @@ impl Items {
     /// `ITEM_SOURCE_INVALID` for a source that cannot be read as it is configured, an id on two items, or an entry whose
     /// parent is no item or is below itself.
     pub fn read(repo: &Path) -> Result<Items, CliError> {
+        let (items, left_out) = Items::read_apart(repo)?;
+        match left_out.into_iter().next() {
+            Some(first) => Err(first.error),
+            None => Ok(items),
+        }
+    }
+
+    /// The items of the sources that can be read, and the sources that cannot, so that one of them hides no other.
+    ///
+    /// # Errors
+    /// The settings or the list of files cannot be read, so no source can.
+    pub fn read_apart(repo: &Path) -> Result<(Items, Vec<LeftOut>), CliError> {
         let configured = configured(repo)?;
         let mut reading = Reading {
             files: Files::new(repo)?,
             found: Items::default(),
             sections: Sections::new(),
         };
+        let mut left_out: Vec<LeftOut> = Vec::new();
         let mut seen = HashSet::from([SCENARIOS, STANDING]);
         for (index, source) in configured.iter().enumerate() {
             let place = format!("canon.yaml `items.sources[{index}]`");
-            if !seen.insert(&source.id) {
-                return Err(invalid(
+            let read = if seen.insert(&source.id) {
+                reading.source(source, &place)
+            } else {
+                Err(invalid(
                     &place,
                     format!("the id `{}` is another source's; `{SCENARIOS}` and `{STANDING}` are canon's own", source.id),
-                ));
+                ))
+            };
+            if let Err(error) = read {
+                reading.leave_out(&source.id, error, &mut left_out);
             }
-            reading.source(source, &place)?;
         }
-        reading.scenarios()?;
+        while let Err((source, error)) = reading.found.check() {
+            reading.leave_out(&source, error, &mut left_out);
+        }
+        let read = reading
+            .scenarios()
+            .and_then(|()| reading.found.check().map_err(|(_, error)| error));
+        if let Err(error) = read {
+            reading.leave_out(SCENARIOS, error, &mut left_out);
+        }
         reading.standing();
-        reading.found.check()?;
-        Ok(reading.found)
+        Ok((reading.found, left_out))
     }
 
-    /// Refuses an id on two items, an item above that is none, and an item above itself.
-    fn check(&self) -> Result<(), CliError> {
+    /// Refuses an id on two items, an item above that is none, and an item above itself; with the source that holds it.
+    fn check(&self) -> Result<(), (String, CliError)> {
         let mut by_id: HashMap<&str, &Item> = HashMap::with_capacity(self.items.len());
         for item in &self.items {
             if let Some(first) = by_id.insert(&item.id, item) {
-                return Err(invalid(
-                    &item.place(),
-                    format!(
-                        "the id `{}` is on another item too, at {}",
-                        item.id,
-                        first.place()
+                return Err((
+                    item.source.clone(),
+                    invalid(
+                        &item.place(),
+                        format!(
+                            "the id `{}` is on another item too, at {}",
+                            item.id,
+                            first.place()
+                        ),
                     ),
                 ));
             }
@@ -552,12 +599,18 @@ impl Items {
             let mut at = item;
             while let Some(above) = at.above.first() {
                 at = by_id.get(above.as_str()).ok_or_else(|| {
-                    invalid(&at.place(), format!("its parent `{above}` is no item"))
+                    (
+                        at.source.clone(),
+                        invalid(&at.place(), format!("its parent `{above}` is no item")),
+                    )
                 })?;
                 if !on_the_way.insert(&at.id) {
-                    return Err(invalid(
-                        &item.place(),
-                        format!("the parents of `{}` lead back to `{}`", item.id, at.id),
+                    return Err((
+                        item.source.clone(),
+                        invalid(
+                            &item.place(),
+                            format!("the parents of `{}` lead back to `{}`", item.id, at.id),
+                        ),
                     ));
                 }
             }

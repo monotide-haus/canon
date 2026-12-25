@@ -137,7 +137,7 @@ A write normally keeps what it printed next to the records, for a repeat after a
 
 ### Comparing over all repositories
 
-Each repository has a key: the state of its works, of its scenarios and settings, and the commit of its default branch. Before a search or an opening the server compares the keys and indexes the repositories that moved. This happens before the lock of a repository is taken. A repository that is not ready in time counts as not read.
+Each repository has a key: the state of its works, of its scenarios and settings, and the commit of its default branch. Before a search or an opening the server compares the keys and indexes the repositories that moved. This happens before the lock of a repository is taken. A repository that is not ready in time counts as not read. A source of items that cannot be read is left out with its reason: the answer names it, a target in it is refused, and the works of the other sources are compared.
 
 - Lists are compared as sets of rows. Half counts as half: 75 shared rows of 150 ask, 74 do not.
 - Words are looked for one by one, also those of two characters.
