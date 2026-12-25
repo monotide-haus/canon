@@ -31,7 +31,7 @@ run-name: "release ${{ github.ref_name }}${{ github.event_name == 'workflow_disp
 # (OIDC), the provenance signature, a version already on npm.
 #
 # This workflow compiles nothing: build-native.yml is the one place the release binaries are built, and `fetch-build`
-# takes them from its run of the code this run checked out (a release pull request's run, or one started by hand). With no such
+# takes them from its run of the code this run checked out (the run of a push to a `release/` branch, or one started by hand). With no such
 # run, `fetch-build` fails with a verdict and the command to run, nothing is published, and the jobs after it are
 # skipped: `gh workflow run build-native.yml --ref <branch or tag>`, and when it has finished
 # `gh run rerun <this run> --failed`. Do not retag. The rerun fetches again and the jobs after it
@@ -189,7 +189,7 @@ jobs:
       actions: read
       attestations: read
     steps:
-      # The merge commit and its two parents: a release PR's run is found by the commit of the PR head.
+      # The merge commit and its two parents: a run of the release branch is found by the commit of the branch head.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2

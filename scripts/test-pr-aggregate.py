@@ -34,42 +34,37 @@ class VerdictTests(unittest.TestCase):
     RUST = ["crates/canon-cli/src/main.rs"]
     DOCS = ["README.md"]
 
-    def test_both_green_passes(self) -> None:
-        self.assertEqual(AGG.verdict([run("Test"), run("Build Native")], self.RUST, PATHS)[0], "pass")
+    def test_a_green_test_passes(self) -> None:
+        self.assertEqual(AGG.verdict([run("Test")], self.RUST, PATHS)[0], "pass")
 
     def test_no_test_run_outside_the_filter_passes(self) -> None:
-        self.assertEqual(AGG.verdict([run("Build Native")], self.DOCS, PATHS)[0], "pass")
+        self.assertEqual(AGG.verdict([], self.DOCS, PATHS)[0], "pass")
 
-    def test_a_skipped_build_is_green(self) -> None:
-        self.assertEqual(AGG.verdict([run("Build Native", conclusion="skipped")], self.DOCS, PATHS)[0], "pass")
+    def test_a_skipped_test_is_green(self) -> None:
+        self.assertEqual(AGG.verdict([run("Test", conclusion="skipped")], self.DOCS, PATHS)[0], "pass")
 
-    def test_a_failed_test_fails(self) -> None:
-        self.assertEqual(AGG.verdict([run("Test", conclusion="failure"), run("Build Native")], self.RUST, PATHS)[0], "fail")
-
-    def test_a_cancelled_build_fails(self) -> None:
-        self.assertEqual(AGG.verdict([run("Test"), run("Build Native", conclusion="cancelled")], self.RUST, PATHS)[0], "fail")
-
-    def test_a_failure_wins_over_a_run_still_going(self) -> None:
-        runs = [run("Test", status="in_progress", conclusion=None), run("Build Native", conclusion="failure")]
-        self.assertEqual(AGG.verdict(runs, self.RUST, PATHS)[0], "fail")
+    def test_a_failed_or_cancelled_test_fails(self) -> None:
+        for conclusion in ("failure", "cancelled"):
+            self.assertEqual(AGG.verdict([run("Test", conclusion=conclusion)], self.RUST, PATHS)[0], "fail", conclusion)
 
     def test_a_run_in_progress_waits(self) -> None:
-        runs = [run("Test", status="in_progress", conclusion=None), run("Build Native")]
+        runs = [run("Test", status="in_progress", conclusion=None)]
         self.assertEqual(AGG.verdict(runs, self.RUST, PATHS), ("wait", "running:Test"))
 
     def test_a_filtered_in_change_with_no_test_run_yet_waits(self) -> None:
-        self.assertEqual(AGG.verdict([run("Build Native")], self.RUST, PATHS), ("wait", "missing:Test"))
+        self.assertEqual(AGG.verdict([], self.RUST, PATHS), ("wait", "missing:Test"))
 
-    def test_a_missing_build_waits(self) -> None:
-        self.assertEqual(AGG.verdict([], self.DOCS, PATHS), ("wait", "missing:Build Native"))
+    def test_the_runs_of_other_workflows_neither_pass_nor_fail_it(self) -> None:
+        guard = run("PR Guard", status="in_progress", conclusion=None, id=9)
+        self.assertEqual(AGG.verdict([guard, run("Test")], self.RUST, PATHS)[0], "pass")
+        self.assertEqual(AGG.verdict([run("PR Guard")], self.RUST, PATHS), ("wait", "missing:Test"))
 
     def test_a_rerun_replaces_the_failed_run_it_follows(self) -> None:
-        runs = [run("Test", conclusion="failure", id=1), run("Test", id=2), run("Build Native")]
+        runs = [run("Test", id=2), run("Test", conclusion="failure", id=1)]
         self.assertEqual(AGG.verdict(runs, self.RUST, PATHS)[0], "pass")
 
     def test_a_test_run_outside_the_filter_still_counts_when_it_exists(self) -> None:
-        runs = [run("Test", conclusion="failure"), run("Build Native")]
-        self.assertEqual(AGG.verdict(runs, self.DOCS, PATHS)[0], "fail")
+        self.assertEqual(AGG.verdict([run("Test", conclusion="failure")], self.DOCS, PATHS)[0], "fail")
 
 
 if __name__ == "__main__":

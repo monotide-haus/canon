@@ -227,7 +227,7 @@ class FindRunTests(unittest.TestCase):
         )
 
     def test_a_release_branch_main_and_a_manual_run_count(self) -> None:
-        for fields in ({}, {"event": "push", "head_branch": "main"}, {"event": "workflow_dispatch", "head_branch": "any"}):
+        for fields in ({}, {"event": "push", "head_branch": "main"}, {"event": "push", "head_branch": "release/1.0.0"}, {"event": "workflow_dispatch", "head_branch": "any"}):
             self.assertEqual(self.find([artifact(7)], [run(7, **fields)])["verdict"], "pass", fields)
 
     def test_every_other_run_is_refused_with_its_reason(self) -> None:

@@ -963,7 +963,7 @@ class TarballTests(unittest.TestCase):
 
 
 class ScopeTests(unittest.TestCase):
-    """build-native.yml builds by its `scope` job, never by a `paths:` filter."""
+    """build-native.yml runs on branch pushes and by hand, for no pull request, and builds by its `scope` job, never by a `paths:` filter."""
 
     def check(self, text: str | None = None) -> list[str]:
         return CHECKER.scope_errors(text if text is not None else workflow("build-native.yml"), "build-native.yml")
@@ -977,14 +977,20 @@ class ScopeTests(unittest.TestCase):
         for condition in ("${{ needs.scope.outputs.skip != 'true' }}", "!(needs.scope.outputs.skip == 'true')"):
             self.assertEqual(self.check(mutate(workflow("build-native.yml"), self.IF, f"    if: {condition}\n")), [], condition)
 
-    def test_rejects_a_paths_filter_on_pull_request(self) -> None:
-        for filter_ in ('    paths:\n      - "crates/**"\n', '    paths-ignore:\n      - "docs/**"\n'):
-            self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  pull_request:\n", "  pull_request:\n" + filter_)), filter_)
-        self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  pull_request:\n", "  pull_request: { paths: ['crates/**'] }\n")))
+    def test_rejects_a_workflow_that_runs_for_pull_requests(self) -> None:
+        for trigger in ("  pull_request:\n", "  pull_request_target:\n", "  pull_request: { types: [opened] }\n"):
+            self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  workflow_dispatch:\n", "  workflow_dispatch:\n" + trigger)), trigger)
 
-    def test_a_paths_filter_on_another_trigger_is_not_this_rule(self) -> None:
-        text = mutate(workflow("build-native.yml"), "  workflow_dispatch:\n", "  workflow_dispatch:\n  push:\n    paths:\n      - 'crates/**'\n")
-        self.assertEqual(self.check(text), [])
+    def test_rejects_a_push_that_does_not_name_main_and_the_release_branches(self) -> None:
+        for branches in ("[main]", '["release/**"]', '[main, "release/*"]', '[main, "release/**", "feat/**"]'):
+            self.assertTrue(self.check(mutate(workflow("build-native.yml"), '    branches: [main, "release/**"]\n', f"    branches: {branches}\n")), branches)
+
+    def test_rejects_a_paths_filter_on_push(self) -> None:
+        for filter_ in ('    paths:\n      - "crates/**"\n', '    paths-ignore:\n      - "docs/**"\n'):
+            self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  push:\n", "  push:\n" + filter_)), filter_)
+
+    def test_rejects_a_workflow_that_cannot_be_run_by_hand(self) -> None:
+        self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  workflow_dispatch:\n", "", 1)))
 
     def test_rejects_a_workflow_without_the_scope_job(self) -> None:
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  scope:\n", "  scoped:\n")))
@@ -1358,7 +1364,6 @@ class RetentionTests(unittest.TestCase):
 
 
 class ManifestJobTests(unittest.TestCase):
-    ATTEST_IF = "        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository\n"
 
     def check(self, text: str | None = None) -> list[str]:
         return CHECKER.manifest_job_errors(text if text is not None else workflow("build-native.yml"), "build-native.yml")
@@ -1380,11 +1385,12 @@ class ManifestJobTests(unittest.TestCase):
     def test_rejects_the_attestation_permissions_anywhere_else(self) -> None:
         job = "    name: Generate man pages\n"
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), job, job + "    permissions:\n      id-token: write\n")))
-        self.assertTrue(self.check(mutate(workflow("build-native.yml"), "permissions:\n  contents: read\n\n# A new push", "permissions:\n  contents: read\n  attestations: write\n\n# A new push")))
+        self.assertTrue(self.check(mutate(workflow("build-native.yml"), "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: read\n  attestations: write\n\njobs:")))
 
-    def test_rejects_an_attest_step_that_is_missing_unpinned_or_runs_for_forks(self) -> None:
+    def test_rejects_an_attest_step_that_is_missing_unpinned_or_conditional(self) -> None:
         build = workflow("build-native.yml")
-        self.assertTrue(self.check(mutate(build, self.ATTEST_IF, "")))
+        step = "      - name: Attest the manifest\n"
+        self.assertTrue(self.check(mutate(build, step, step + "        if: github.event_name == 'workflow_dispatch'\n")))
         self.assertTrue(self.check(mutate(build, "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8", "actions/attest-build-provenance@v4")))
         self.assertTrue(self.check(mutate(build, "      - name: Attest the manifest\n", "      - name: Do not attest the manifest\n").replace("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8", "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9")))
 
@@ -1487,10 +1493,11 @@ class MatrixModeTests(unittest.TestCase):
 
 
 class CacheSaveTests(unittest.TestCase):
-    """`build` and `man` restore in every run and save in a `release/` pull request run, a push to main or a manual run, after cleaning."""
+    """`build` and `man` restore in every run and save in every run without an exact restore, after cleaning."""
 
     NAME = "build-native.yml"
-    RELEASE_MAIN_OR_MANUAL = "(startsWith(github.head_ref, 'release/') || github.event_name != 'pull_request')"
+    SAVE_IF = "        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' }}\n"
+    CLEANED = "steps.strip.outcome == 'success' }}"
 
     def check(self, text: str | None = None) -> list[str]:
         return CHECKER.cache_save_errors(text if text is not None else workflow(self.NAME), self.NAME)
@@ -1498,21 +1505,20 @@ class CacheSaveTests(unittest.TestCase):
     def test_accepts_the_shipped_workflow(self) -> None:
         self.assertEqual(self.check(), [])
 
-    def test_rejects_a_save_that_runs_in_every_pull_request(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "true")))
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' && " + self.RELEASE_MAIN_OR_MANUAL + " }}\n", "")))
+    def test_rejects_a_save_with_no_condition(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.SAVE_IF, "")))
 
     def test_rejects_a_save_that_leaves_out_main_whose_cache_is_the_one_every_run_may_restore(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "(startsWith(github.head_ref, 'release/') || github.event_name == 'workflow_dispatch')")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.CLEANED, "steps.strip.outcome == 'success' && github.ref_name != 'main' }}")))
 
     def test_rejects_a_save_that_leaves_out_the_manual_run(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "startsWith(github.head_ref, 'release/')")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.CLEANED, "steps.strip.outcome == 'success' && github.event_name == 'push' }}")))
 
-    def test_rejects_a_save_that_leaves_out_the_release_pull_request(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), self.RELEASE_MAIN_OR_MANUAL, "github.event_name != 'pull_request'")))
+    def test_rejects_a_save_that_leaves_out_the_release_branch(self) -> None:
+        self.assertTrue(self.check(mutate(workflow(self.NAME), self.CLEANED, "steps.strip.outcome == 'success' && (github.ref_name == 'main' || github.event_name == 'workflow_dispatch') }}")))
 
     def test_rejects_a_save_that_does_not_need_the_clean_step_to_succeed(self) -> None:
-        self.assertTrue(self.check(mutate(workflow(self.NAME), "steps.strip.outcome == 'success' && ", "")))
+        self.assertTrue(self.check(mutate(workflow(self.NAME), " && steps.strip.outcome == 'success'", "")))
 
     def test_rejects_a_save_that_saves_over_an_exact_restore(self) -> None:
         self.assertTrue(self.check(mutate(workflow(self.NAME), "steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome", "steps.strip.outcome")))

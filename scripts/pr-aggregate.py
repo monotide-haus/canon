@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""The one check a ruleset requires of a pull request (#171, brief F10): `Test` and `Build Native` at the PR's head sha.
+"""The one check a ruleset requires of a pull request (#171, brief F10): `Test` at the PR's head sha.
 
-`test.yml` filters its `pull_request` trigger by `paths:`, so a docs-only PR gets no `Test` jobs; `build-native.yml` has
-no filter and its `scope` job skips the build, and a skipped run is green. Neither is a fit for a required check by
-itself. This script (job `required` of `pr-guard.yml`, which runs on every PR) reads the runs for the head sha and says:
+`test.yml` filters its `pull_request` trigger by `paths:`, so a docs-only PR gets no `Test` jobs, which makes it no fit
+for a required check by itself. This script (job `required` of `pr-guard.yml`, which runs on every PR) reads the runs
+for the head sha and says:
 
-- pass: every needed run is complete and green, or `Test` is absent because no changed file is in its `paths:`;
-- fail: a run failed or was cancelled, or a needed run never appeared, or the runs did not finish in time;
+- pass: `Test` is complete and green, or it is absent because no changed file is in its `paths:`;
+- fail: it failed or was cancelled, or never appeared, or did not finish in time;
 - wait: otherwise.
+
+`build-native.yml` runs for no pull request: a release branch's binaries are built by its pushes, and publish.yml
+refuses a tag without them.
 
 `verdict` takes the runs (workflow name, status, conclusion) and the changed files and makes no call. The `paths:` list is
 read from `test.yml`, never written a second time.
-
     pr-aggregate.py --repo OWNER/REPO --pr N --sha SHA [--workflow .github/workflows/test.yml]
 """
 
@@ -25,8 +27,7 @@ import subprocess
 import sys
 import time
 
-FILTERED = "Test"
-UNFILTERED = ("Build Native",)
+WORKFLOW = "Test"
 GREEN = {"success", "skipped", "neutral"}
 
 
@@ -83,24 +84,16 @@ def touches_filter(changed: list[str], paths: list[str]) -> bool:
 
 
 def verdict(runs: list[dict], changed: list[str], paths: list[str]) -> tuple[str, str]:
-    """(`pass` | `fail` | `wait`, which run decided). A run is {name, status, conclusion[, id]}; the newest id of a name counts."""
-    latest: dict[str, dict] = {}
-    for run in sorted(runs, key=lambda run: run.get("id", 0)):
-        latest[run["name"]] = run
-    needed = list(UNFILTERED)
-    test_expected = touches_filter(changed, paths)
-    if test_expected or FILTERED in latest:
-        needed.insert(0, FILTERED)
-    waiting = ""
-    for name in needed:
-        run = latest.get(name)
-        if run is None:
-            waiting = waiting or f"missing:{name}"
-        elif run.get("status") != "completed":
-            waiting = waiting or f"running:{name}"
-        elif run.get("conclusion") not in GREEN:
-            return "fail", f"{name}:{run.get('conclusion')}"
-    return ("wait", waiting) if waiting else ("pass", "")
+    """(`pass` | `fail` | `wait`, why). A run is {name, status, conclusion[, id]}; the newest id of `Test` counts."""
+    tests = [run for run in runs if run["name"] == WORKFLOW]
+    if not tests:
+        return ("wait", f"missing:{WORKFLOW}") if touches_filter(changed, paths) else ("pass", "")
+    run = max(tests, key=lambda run: run.get("id", 0))
+    if run.get("status") != "completed":
+        return "wait", f"running:{WORKFLOW}"
+    if run.get("conclusion") not in GREEN:
+        return "fail", f"{WORKFLOW}:{run.get('conclusion')}"
+    return "pass", ""
 
 
 def gh(*args: str) -> str:
@@ -125,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     while True:
         listing = json.loads(gh("api", f"repos/{args.repo}/actions/runs?head_sha={args.sha}&event=pull_request&per_page=100"))
-        runs = [run for run in listing["workflow_runs"] if run["name"] in (FILTERED, *UNFILTERED)]
+        runs = listing["workflow_runs"]
         state, detail = verdict(runs, changed, paths)
         print(f"{state} {detail}".strip(), flush=True)
         if state != "wait":

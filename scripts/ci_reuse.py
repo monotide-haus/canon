@@ -18,9 +18,10 @@ What is left out must not be read. That is checked in the runs themselves, not b
     watch KIND / unread KIND  between the two, no process read an excluded file (by its access time; Linux); `unread suite`
                               also finds a test that compiles one in
 
-A run is trusted (`run_problem`) when it is of this repository and the right workflow file, was started by a push to
-main, by hand or by a `release/` pull request, and when the key computed again from the commit it ran on is the key
-wanted: what a run says about itself is not enough, and a branch that changes a workflow changes its own key.
+A run is trusted (`run_problem`) when it is of this repository and the right workflow file, was started by hand, by a
+push to main or to a `release/` branch, or by a `release/` pull request, and when the key computed again from the commit
+it ran on is the key wanted: what a run says about itself is not enough, and a branch that changes a workflow changes
+its own key.
 
     ci_reuse.py key build|suite|tree [--commit C]     print the key
     ci_reuse.py deps-key                              the cache key of the external dependencies' build, as step outputs
@@ -311,7 +312,8 @@ def run_problem(run: dict, repo: str, workflow: str, wanted: str, key_of: KeyOf)
     if path != workflow:
         return reject("wrong_workflow", f"run {number} is {path or 'an unknown workflow'}")
     event, branch = run.get("event"), str(run.get("head_branch") or "")
-    if not (event == "workflow_dispatch" or (event == "push" and branch == "main") or (event == "pull_request" and branch.startswith(RELEASE_PREFIX))):
+    on_release = branch.startswith(RELEASE_PREFIX)
+    if not (event == "workflow_dispatch" or (event == "push" and (branch == "main" or on_release)) or (event == "pull_request" and on_release)):
         return reject("wrong_event", f"run {number} is a {event} of {branch or 'an unknown branch'}")
     if key_of(str(run.get("head_sha", ""))) != wanted:
         return reject("head_mismatch", f"run {number} ran on commit {run.get('head_sha')}, whose key is another one")

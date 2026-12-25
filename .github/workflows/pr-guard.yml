@@ -6,9 +6,9 @@ name: PR Guard
 # workflow safety check and the man-page generator build. The server chart is only packaged at a release, so what it
 # renders is checked here too. All are cheap here,
 # so a filter can never hide them. The release-profile man-page build runs
-# in build-native.yml in a release run only (`release/*` and manual runs); the
-# debug `cargo check` below is what catches a broken generator in every other
-# pull request.
+# in build-native.yml only (a push to a `release/` branch and manual runs), which no
+# pull request waits for; the debug `cargo check` below is what catches a broken
+# generator in every pull request.
 
 on:
   pull_request:
@@ -67,8 +67,6 @@ jobs:
 
   man-check:
     name: Man-page generator builds (cargo check)
-    # A `release/` pull request builds the man pages themselves (build-native.yml `man`), once per code.
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -116,10 +114,10 @@ jobs:
         run: cargo check --locked --offline -p canon-cli --features man --example canon-man
 
   # The one check a ruleset requires of a pull request (#171). `Test` is filtered by `paths:` and reports nothing for a
-  # docs-only PR; `Build Native` always runs and its `scope` job may skip the build, which is green. This job reads both
-  # runs at the head sha (scripts/pr-aggregate.py): green or filtered out is a pass, a failure or a cancellation is a
-  # failure, a run that is not there yet or not finished is waited for, up to the limits of the script. The `paths:` it
-  # judges by are read from test.yml. The ruleset itself is a repository setting and is applied by the owner.
+  # docs-only PR. This job reads its run at the head sha (scripts/pr-aggregate.py): green or filtered out is a pass, a
+  # failure or a cancellation is a failure, a run that is not there yet or not finished is waited for, up to the limits
+  # of the script. The `paths:` it judges by are read from test.yml. The ruleset itself is a repository setting and is
+  # applied by the owner.
   required:
     name: Required checks
     if: github.event_name == 'pull_request'
@@ -133,7 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Wait for Test and Build Native at the head sha
+      - name: Wait for Test at the head sha
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
