@@ -173,6 +173,9 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         lake,
     } = parts(config)?;
     archive::sweep(&config.data).map_err(|problem| problem.to_string())?;
+    if let Some(backups) = &config.backup {
+        works::bring_back(&store, &config.canon, backups);
+    }
     let identities = Arc::new(Identities::new(config));
     let web = config.sign_on.is_some().then(|| {
         Arc::new(Pages::new(
@@ -305,9 +308,9 @@ fn run() -> Result<Value, String> {
             let mut report = backup::restore(&store, &repository, from)
                 .map_err(|problem| problem.to_string())?;
             let private = config.backup.as_deref().map(works::private_below);
-            let works = works::restore(&store, private.as_deref(), from).map_err(|problem| {
-                format!("{repository} is restored, but not the works: {problem}")
-            })?;
+            let works = works::restore(&store, &config.canon, private.as_deref(), from).map_err(
+                |problem| format!("{repository} is restored, but not the works: {problem}"),
+            )?;
             report["works"] = json!(works);
             Ok(report)
         }

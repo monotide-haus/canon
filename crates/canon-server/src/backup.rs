@@ -56,7 +56,7 @@ pub fn backup(
 ) -> Result<Value, StoreError> {
     let out = at("resolve", out, std::path::absolute(out))?;
     let (mut written, mut failed) = (Vec::new(), Vec::new());
-    let works = works::back_up(store, canon, private, &out).unwrap_or_else(|cause| {
+    let works = works::back_up(store, canon, &out).unwrap_or_else(|cause| {
         failed.push(format!("the works: {cause}"));
         false
     });
@@ -65,6 +65,9 @@ pub fn backup(
             Ok(facts) => written.push(facts),
             Err(cause) => failed.push(format!("{repository}: {cause}")),
         }
+    }
+    if let Some(Err(cause)) = private.map(|private| works::back_up_private(private, &out)) {
+        failed.push(format!("the private works: {cause}"));
     }
     if failed.is_empty() {
         Ok(json!({"backups": written, "works": works}))

@@ -9,7 +9,8 @@
 //!   another;
 //! - remember which session called last ([`Works::saw`]) and hand that on with the next run, so that no other operation touches
 //!   the database;
-//! - copy the database for a backup ([`back_up`]) and put it back where there is none ([`restore`]).
+//! - copy the database for a backup ([`back_up`]) and put it back where there is none ([`restore`]), at its start too
+//!   ([`bring_back`]).
 //!
 //! What a run says is never logged here, since it may tell of a private work.
 
@@ -24,7 +25,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::works_place::{CoveredRepository, SeenSession, WorksPlace, WORKS_ENV};
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::{json, Value};
 
 use crate::line::Line;
@@ -47,6 +48,12 @@ const MINUTE: Duration = Duration::from_mins(1);
 const SEEN_BYTES: usize = 48 * 1024;
 /// How long the copy of the database may take.
 const COPYING: Duration = Duration::from_mins(10);
+/// How long canon may take to read a copy that comes back. The server answers nobody before that.
+const CHECKING: Duration = Duration::from_mins(2);
+/// What follows the name of a file that is not whole yet.
+const PART: &str = "@";
+/// Held, in the data folder, by the one process that copies the database or puts it back.
+const COPY_LOCK: &str = "works-copy.lock";
 
 /// The folder for the events of private works below the folder `backup` of the settings.
 pub fn private_below(backup: &Path) -> PathBuf {
@@ -518,62 +525,57 @@ fn run_machine(
     Err(format!("canon {} ended with {status} ({code})", words[0]))
 }
 
-/// Copies the database of `store` to `out`, and the events of private works when they are kept elsewhere: whether there was a
-/// database. It goes before the records, which may then be newer than the copy and never older.
+/// Copies the database of `store` to `out`: whether there was one. It goes before the records, which may then be newer than the
+/// copy and never older. The copy is made in the data folder, so SQLite opens nothing on the storage of the backups.
 ///
 /// # Errors
 /// When canon cannot make the copy or a file cannot be written. The last copy is still there.
-pub(crate) fn back_up(
-    store: &Store,
-    canon: &Path,
-    private: Option<&Path>,
-    out: &Path,
-) -> Result<bool, StoreError> {
-    if let Some(private) = private {
-        copy_events(private, &out.join(PRIVATE))?;
-    }
+pub(crate) fn back_up(store: &Store, canon: &Path, out: &Path) -> Result<bool, StoreError> {
     let db = store.data().join(DB);
     if !at("read", &db, db.try_exists())? {
         return Ok(false);
     }
     at("make", out, fs::create_dir_all(out))?;
-    let new = beside(&out.join(DB));
-    let place = WorksPlace {
-        db: db.to_string_lossy().into_owned(),
-        here: String::new(),
-        private: None,
-        repositories: Vec::new(),
-        repeat: false,
-        seen: Vec::new(),
-    };
-    let output = new.to_string_lossy();
-    let made = run_machine(
-        canon,
-        own_environment(),
-        store.data(),
-        &["works-backup", "--output", &output],
-        &place,
-        COPYING,
-    )
-    .map_err(unavailable)
-    .and_then(|()| put(&new, &out.join(DB)));
-    if made.is_err() {
-        drop(fs::remove_file(&new));
-    }
-    made.map(|()| true)
+    let _turn = copy_turn(store, out)?;
+    let made = beside(&db);
+    let copied = copy_whole(store, canon, &db, &made, COPYING)
+        .and_then(|()| copy_file(&made, &out.join(DB)));
+    drop(fs::remove_file(&made));
+    copied.map(|()| true)
 }
 
-/// Brings the database back from the backups in `from`, when the server has none, and the events of private works it lacks:
-/// whether the database was put there. Nothing that is there is replaced.
+/// Copies the events of private works to `out`, when they are kept elsewhere. It goes after the records: an event is written
+/// before its record, so every record of the backup finds its event there.
 ///
 /// # Errors
 /// When a file cannot be read or written.
-pub fn restore(store: &Store, private: Option<&Path>, from: &Path) -> Result<bool, StoreError> {
+pub(crate) fn back_up_private(private: &Path, out: &Path) -> Result<(), StoreError> {
+    copy_events(private, &out.join(PRIVATE))
+}
+
+/// Brings the database back from the backups in `from`, when the server has none, and the events of private works it lacks:
+/// whether the database was put there. Nothing that is there is replaced. canon reads the copy whole before it counts.
+///
+/// # Errors
+/// When the copy does not open, or a file cannot be read or written. The server then still has no database.
+pub fn restore(
+    store: &Store,
+    canon: &Path,
+    private: Option<&Path>,
+    from: &Path,
+) -> Result<bool, StoreError> {
     if let Some(private) = private {
         copy_events(&from.join(PRIVATE), private)?;
     }
     let (copy, db) = (from.join(DB), store.data().join(DB));
-    if at("read", &db, db.try_exists())? || !at("read", &copy, copy.try_exists())? {
+    let wanted = || -> Result<bool, StoreError> {
+        Ok(!at("read", &db, db.try_exists())? && at("read", &copy, copy.try_exists())?)
+    };
+    if !wanted()? {
+        return Ok(false);
+    }
+    let _turn = copy_turn(store, from)?;
+    if !wanted()? {
         return Ok(false);
     }
     // what SQLite kept beside a file that is gone does not belong to the one that comes
@@ -583,12 +585,102 @@ pub fn restore(store: &Store, private: Option<&Path>, from: &Path) -> Result<boo
             at("remove", &left, fs::remove_file(&left))?;
         }
     }
-    let new = beside(&db);
-    let put = at("copy", &copy, fs::copy(&copy, &new)).and_then(|_| put(&new, &db));
-    if put.is_err() {
-        drop(fs::remove_file(&new));
+    let (brought, whole) = (beside(&db), beside(&db));
+    let put = copy_file(&copy, &brought)
+        .and_then(|()| copy_whole(store, canon, &brought, &whole, CHECKING))
+        .and_then(|()| put(&whole, &db));
+    for part in [&brought, &whole] {
+        drop(fs::remove_file(part));
     }
     put.map(|()| true)
+}
+
+/// [`restore`] for a server that starts, from its own backups, before anything makes a new database. What came of it goes to the
+/// log. A copy that does not come back gets another name beside the backups, since the next backup takes its place.
+pub fn bring_back(store: &Store, canon: &Path, backups: &Path) {
+    let copy = backups.join(DB);
+    let made: Option<DateTime<Utc>> = fs::metadata(&copy)
+        .and_then(|copy| copy.modified())
+        .ok()
+        .map(DateTime::from);
+    let problem = match restore(store, canon, Some(&private_below(backups)), backups) {
+        Ok(false) => return,
+        Ok(true) => {
+            let made = made.map(|made| made.to_rfc3339_opts(SecondsFormat::Secs, true));
+            let line = json!({"event": "works-restored", "from": copy.display().to_string(), "madeAt": made});
+            eprintln!("{line}");
+            return;
+        }
+        Err(problem) => problem,
+    };
+    let name = format!("{DB}.unread-{}", Utc::now().format("%Y%m%dT%H%M%SZ"));
+    let kept = backups.join(name);
+    let what = match fs::rename(&copy, &kept) {
+        Ok(()) => format!(
+            "the copy of the works did not come back and is kept as {}; the server starts without it",
+            kept.display()
+        ),
+        Err(cause) => format!(
+            "the copy of the works did not come back, and {} cannot be renamed ({cause}): the next backup replaces it",
+            copy.display()
+        ),
+    };
+    log_problem(&what, &problem);
+}
+
+/// The turn to copy the database of `store` to `backups` or back, over when the file is dropped. What one who had it before was
+/// killed over is removed.
+fn copy_turn(store: &Store, backups: &Path) -> Result<File, StoreError> {
+    let turn = store.data().join(COPY_LOCK);
+    let file = at("open", &turn, File::create(&turn))?;
+    at("lock", &turn, file.lock())?;
+    let part = format!("{DB}{PART}");
+    for folder in [store.data(), backups] {
+        for entry in at("list", folder, fs::read_dir(folder))? {
+            let entry = at("list", folder, entry)?;
+            if entry.file_name().to_string_lossy().starts_with(&part) {
+                at("remove", &entry.path(), fs::remove_file(entry.path()))?;
+            }
+        }
+    }
+    Ok(file)
+}
+
+/// canon's copy of the database `db` in the new file `to`; it reads every page of `db` for that.
+fn copy_whole(
+    store: &Store,
+    canon: &Path,
+    db: &Path,
+    to: &Path,
+    limit: Duration,
+) -> Result<(), StoreError> {
+    let place = WorksPlace {
+        db: db.to_string_lossy().into_owned(),
+        here: String::new(),
+        private: None,
+        repositories: Vec::new(),
+        repeat: false,
+        seen: Vec::new(),
+    };
+    run_machine(
+        canon,
+        own_environment(),
+        store.data(),
+        &["works-backup", "--output", &to.to_string_lossy()],
+        &place,
+        limit,
+    )
+    .map_err(unavailable)
+}
+
+/// Copies the file `from` to `to`, which is there whole or as it was before.
+fn copy_file(from: &Path, to: &Path) -> Result<(), StoreError> {
+    let new = beside(to);
+    let copied = at("copy", from, fs::copy(from, &new)).and_then(|_| put(&new, to));
+    if copied.is_err() {
+        drop(fs::remove_file(&new));
+    }
+    copied
 }
 
 /// A name beside `path` that nobody else uses, for a file that is not whole yet.
@@ -596,7 +688,7 @@ fn beside(path: &Path) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(
-        "@{}-{}",
+        "{PART}{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
@@ -652,9 +744,7 @@ fn copy_events(from: &Path, to: &Path) -> Result<(), StoreError> {
         if !whole || at("read", &place, place.try_exists())? {
             continue;
         }
-        let new = beside(&place);
-        at("copy", &event.path(), fs::copy(event.path(), &new))?;
-        put(&new, &place)?;
+        copy_file(&event.path(), &place)?;
     }
     Ok(())
 }

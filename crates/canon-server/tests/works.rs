@@ -66,7 +66,8 @@ fn named(name: &str) -> Repository {
 }
 
 /// The real binary behind the script. While the file `<tools>/hold-<command>` is there, a run of that command makes `reached`
-/// and waits: an index before it begins, an opening after it ended and before the server hears of it.
+/// and waits: an index and a backup before they begin, an opening after it ended and before the server hears of it. `half` holds a
+/// backup that wrote a part of its file.
 fn behind_a_script(tools: &Path) -> PathBuf {
     let script = format!(
         r#"#!/bin/sh
@@ -75,6 +76,16 @@ cd_tools='{tools}'
 if [ "$1" = works-index ] && [ -e "$cd_tools/hold-index" ]; then
   touch "$cd_tools/reached"
   while [ -e "$cd_tools/hold-index" ]; do sleep 0.05; done
+fi
+if [ "$1" = works-backup ] && [ -e "$cd_tools/hold-backup" ]; then
+  touch "$cd_tools/reached"
+  while [ -e "$cd_tools/hold-backup" ]; do sleep 0.05; done
+fi
+if [ "$1 $2" = "works-backup --output" ] && [ -e "$cd_tools/hold-half" ]; then
+  echo half > "$3"
+  touch "$cd_tools/reached"
+  while [ -e "$cd_tools/hold-half" ]; do sleep 0.05; done
+  exit 1
 fi
 if [ "$1 $2" = "works open" ] && [ -e "$cd_tools/hold-open" ]; then
   '{real}' "$@"
@@ -292,6 +303,51 @@ impl World {
         let reached = self.tools.join("reached");
         until("a run is held", || reached.exists());
         fs::remove_file(reached).unwrap();
+    }
+
+    /// A backup to the folder `out`, as the server or an operator makes it.
+    fn back_up_to(&self, out: &Path) -> Result<Value, canon_server::run::StoreError> {
+        let private = works::private_below(&self.fixture.scratch("backups"));
+        backup::backup(&self.store, &self.tools.join("canon"), Some(&private), out)
+    }
+
+    fn back_up(&self) {
+        let out = self.fixture.scratch("backups");
+        assert_eq!(self.back_up_to(&out).unwrap()["works"], true);
+    }
+
+    /// The file with the copy of the database.
+    fn copy(&self) -> PathBuf {
+        self.fixture.scratch("backups").join("works.db")
+    }
+
+    /// Deletes the database, once no run is on its way that would make a new one.
+    fn lose_the_database(&self) {
+        // a write has its repository read again behind the caller's back, and a search waits for that in every other one
+        for repository in [REPOSITORY, OTHER] {
+            let call = Call {
+                repository,
+                ..Call::default()
+            };
+            let found = self.ok("works.search", json!({"word": ["nothing"]}), call);
+            assert!(!found.to_string().contains("in time"), "{found:#}");
+        }
+        for name in ["works.db", "works.db-wal", "works.db-shm"] {
+            drop(fs::remove_file(self.fixture.scratch("data").join(name)));
+        }
+    }
+
+    /// What the servers of [`World::serve`] logged as `event`, but for the token's.
+    fn logged(&self, event: &str) -> Vec<Value> {
+        let mut found = Vec::new();
+        for log in fs::read_dir(self.fixture.scratch("log")).unwrap() {
+            let text = fs::read_to_string(log.unwrap().path()).unwrap();
+            let lines = text
+                .lines()
+                .filter_map(|line| serde_json::from_str(line).ok());
+            found.extend(lines.filter(|line: &Value| line["event"] == event));
+        }
+        found
     }
 
     fn folder(&self, name: &str) -> PathBuf {
@@ -518,9 +574,7 @@ fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
         })
     };
     let before = shown(&world);
-    for name in ["works.db", "works.db-wal", "works.db-shm"] {
-        drop(fs::remove_file(world.fixture.scratch("data").join(name)));
-    }
+    world.lose_the_database();
     let after = shown(&world);
     assert_eq!(after, before);
     let told = before[0].to_string();
@@ -654,7 +708,11 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
         key: Some(key),
         ..Call::default()
     };
-    let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true, "directive": ["private-directive-7"]});
+    let (target, performer) = ("standing#tests", "the-private-performer");
+    let input = json!({
+        "items": [target], "title": TITLE, "private": true, "directive": ["private-directive-7"], "workKind": "documentation",
+        "deliver": [format!("text={performer}"), "review=none"], "closest": ["text=README.md"],
+    });
     let id = id_of(&world.ok("works.open", input, call("k1")));
     let brief = "the private brief";
     let hand = Call {
@@ -672,16 +730,14 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
     let take = json!({"id": id, "reason": reason});
     world.ok("works.take-over", take, call("k3"));
     let result = "the-private-decision";
-    let close = json!({"work": id, "delivered": [format!("code=decision:{result}")]});
+    let close = json!({"work": id, "delivered": [format!("text=decision:{result}")]});
     world.ok("works.close", close, call("k4"));
-    let private = works::private_below(&world.fixture.scratch("backups"));
-    let canon = world.tools.join("canon");
-    let backups = world.fixture.scratch("backups");
-    let report = backup::backup(&world.store, &canon, Some(&private), &backups).unwrap();
-    assert_eq!(report["works"], true);
+    world.back_up();
 
     for hidden in [
         TITLE,
+        target,
+        performer,
         brief,
         CY.0,
         CY.1,
@@ -713,12 +769,14 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
     // the backup alone brings it back, to a server that has another folder for private works
     let empty = Store::open(&world.fixture.scratch("after")).unwrap();
     let anew = world.fixture.scratch("after-private");
-    assert!(works::restore(&empty, Some(&anew), &backups).unwrap());
+    let (canon, backups) = (canon_binary(), world.fixture.scratch("backups"));
+    let restore = || works::restore(&empty, &canon, Some(&anew), &backups).unwrap();
+    assert!(restore());
     let db = world.fixture.scratch("after").join("works.db");
     assert!(holds(&fs::read(&db).unwrap(), TITLE));
     assert_eq!(fs::read_dir(&anew).unwrap().count(), 4);
     fs::write(&db, "newer").unwrap();
-    assert!(!works::restore(&empty, Some(&anew), &backups).unwrap());
+    assert!(!restore());
     assert_eq!(fs::read(&db).unwrap(), b"newer", "nothing is replaced");
 }
 
@@ -748,6 +806,13 @@ fn works_open_17_a_work_over_two_repositories_is_one_work() {
     for repository in [REPOSITORY, OTHER] {
         let shown = world.ok("works.get", json!({"id": id}), from(repository));
         assert_eq!(shown["title"], "Tests in both", "{shown:#}");
+        assert_eq!(shown["items"], json!(["standing#tests", there]));
+        let delivers = shown["deliverables"].to_string();
+        assert!(delivers.contains("ada") && delivers.contains("bo"));
+        // its part: the work is found by the repository's own section
+        let of_its_own = json!({"item": "standing#tests"});
+        let found = world.ok("works.search", of_its_own, from(repository));
+        assert_eq!(found["works"][0]["id"], json!(id), "{found:#}");
         let own = json!({"items": ["standing#tests"]});
         let refusal = world.refused("works.open", own, from(repository), "WORK_ANSWER_REQUIRED");
         assert!(refusal.contains(&id), "{refusal}");
@@ -810,9 +875,7 @@ fn works_open_21_a_private_work_outlives_the_database() {
         ..Call::default()
     };
     let id = id_of(&world.ok("works.open", input, call));
-    for name in ["works.db", "works.db-wal", "works.db-shm"] {
-        drop(fs::remove_file(world.fixture.scratch("data").join(name)));
-    }
+    world.lose_the_database();
     let shown = world.ok("works.get", json!({"id": id}), Call::default());
     assert_eq!(
         (&shown["title"], &shown["state"]),
@@ -848,6 +911,198 @@ fn works_open_22_an_opening_says_which_repositories_were_not_compared() {
     assert_eq!(refused.code(), "UPSTREAM_UNAVAILABLE");
     let told = serde_json::to_value(&refused).unwrap();
     assert!(told.to_string().contains("retry"), "{told:#}");
+}
+
+/// Ada's hold on a new work about `item`, taken so often that its number is far above the one the records know.
+fn held_often(world: &World, item: &str, key: &str) -> String {
+    let id = world.open(item, key);
+    for _ in 0..3 {
+        world.ok("works.release", json!({"work": id}), Call::default());
+        world.ok("works.claim", json!({"id": id}), Call::default());
+    }
+    id
+}
+
+fn save(world: &World, id: &str, text: &str) -> Value {
+    let call = Call {
+        file: Some(text),
+        ..Call::default()
+    };
+    let input = json!({"id": id, "file": "draft.md"});
+    world.asked("works.save", input, call).unwrap()
+}
+
+#[test]
+fn a_server_without_a_database_takes_its_copy_back_and_the_records_win_over_it() {
+    let world = World::with(true, true);
+    let handed = held_often(&world, "standing#tests", "k1");
+    let taken = held_often(&world, "standing#issues", "k2");
+    let closed = held_often(&world, "standing#branches", "k3");
+    let kept = held_often(&world, "standing#releases", "k4");
+    for id in [&handed, &taken, &closed, &kept] {
+        assert_eq!(save(&world, id, "as far as ada came")["ok"], true);
+    }
+    world.back_up();
+    // times are compared by the second
+    let copied = chrono::Utc::now().timestamp();
+    until("the next second", || {
+        chrono::Utc::now().timestamp() > copied
+    });
+
+    // the numbers begin again at what the records know, and the copy has higher ones
+    world.lose_the_database();
+    let by = |who, key| Call {
+        who,
+        key: Some(key),
+        ..Call::default()
+    };
+    let to_bo = json!({"id": handed, "receiver": BO.0, "file": "brief.md"});
+    let hand = Call {
+        file: Some("go on"),
+        ..by(ADA, "k5")
+    };
+    world.ok("works.hand", to_bo, hand);
+    let take = json!({"id": taken, "reason": "ada went home"});
+    world.ok("works.take-over", take, by(BO, "k6"));
+    let result = json!({"work": closed, "delivered": ["code=decision:issue-7"]});
+    world.ok("works.close", result, by(ADA, "k7"));
+    world.lose_the_database();
+    drop(world.serve());
+
+    let restored = world.logged("works-restored");
+    assert_eq!(restored.len(), 1, "{restored:?}");
+    assert_eq!(restored[0]["from"], json!(world.copy()));
+    assert!(restored[0]["madeAt"].is_string(), "{restored:?}");
+    let shown = |id: &str| world.ok("works.get", json!({"id": id}), Call::default());
+    let refused = |id: &str| save(&world, id, "late")["error"]["code"].clone();
+    let old = shown(&kept)["holder"]["number"].as_u64().unwrap();
+    assert_eq!(old, 4);
+    assert!(shown(&handed)["holder"].is_null(), "{:#}", shown(&handed));
+    assert_eq!(refused(&handed), "WORK_HOLD_STALE");
+    let claimed = world.ok("works.claim", json!({"id": handed}), by(BO, "k8"));
+    assert!(claimed["hold"].as_u64() > Some(old), "{claimed:#}");
+    let holder = shown(&taken)["holder"].clone();
+    assert_eq!(holder["actor"], BO.0, "{holder:#}");
+    assert!(holder["number"].as_u64() > Some(old), "{holder:#}");
+    assert_eq!(refused(&taken), "WORK_HOLD_STALE");
+    assert_eq!(shown(&closed)["state"], "closed");
+    assert_eq!(refused(&closed), "WORK_STATE_CONFLICT");
+    // what no record speaks against is back
+    let back = shown(&kept);
+    assert_eq!(back["holder"]["actor"], ADA.0);
+    assert_eq!(back["draft"]["text"], "as far as ada came");
+    assert_eq!(save(&world, &kept, "further")["ok"], true);
+}
+
+#[test]
+fn a_copy_that_does_not_open_is_kept_and_named_and_the_server_starts_without_it() {
+    let world = World::with(true, true);
+    let id = world.open("standing#tests", "k1");
+    world.back_up();
+    let whole = fs::read(world.copy()).unwrap();
+    let half = &whole[..whole.len() / 2];
+    fs::write(world.copy(), half).unwrap();
+    world.lose_the_database();
+    drop(world.serve());
+    assert!(world.logged("works-restored").is_empty());
+    let kept: Vec<PathBuf> = fs::read_dir(world.fixture.scratch("backups"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.display().to_string().contains("works.db.unread-"))
+        .collect();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(fs::read(&kept[0]).unwrap(), half);
+    let said = json!(world.logged("problem")).to_string();
+    assert!(said.contains(kept[0].to_str().unwrap()), "{said}");
+    let shown = world.ok("works.get", json!({"id": id}), Call::default());
+    assert_eq!(shown["state"], "open", "the records have the work");
+}
+
+#[test]
+fn a_server_killed_while_it_copies_the_database_leaves_the_last_copy_whole() {
+    let world = World::with(true, true);
+    let id = held_often(&world, "standing#tests", "k1");
+    world.back_up();
+    let whole = fs::read(world.copy()).unwrap();
+    world.hold("half", true);
+    let server = world.serve();
+    world.until_held();
+    drop(server);
+    assert_eq!(fs::read(world.copy()).unwrap(), whole);
+    world.hold("half", false);
+
+    let parts = || -> Vec<String> {
+        ["data", "backups"]
+            .iter()
+            .flat_map(|folder| fs::read_dir(world.fixture.scratch(folder)).unwrap())
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.starts_with("works.db@"))
+            .collect()
+    };
+    // and what a copy to the backups leaves when it is cut off
+    fs::write(world.fixture.scratch("backups").join("works.db@1-1"), "ha").unwrap();
+    assert_eq!(parts().len(), 2, "{:?}", parts());
+    world.lose_the_database();
+    let server = world.serve();
+    until("the backup is made", || !world.logged("backup").is_empty());
+    drop(server);
+    assert_eq!(parts(), Vec::<String>::new());
+    let shown = world.ok("works.get", json!({"id": id}), Call::default());
+    assert_eq!(shown["holder"]["number"], 4, "{shown:#}");
+}
+
+/// The steps of `docs/remote/backup.md` for a server whose database is damaged.
+#[test]
+fn a_damaged_database_is_replaced_by_the_copy_which_no_backup_touched() {
+    let world = World::with(true, true);
+    let id = world.open("standing#tests", "k1");
+    assert_eq!(save(&world, &id, "as far as ada came")["ok"], true);
+    world.back_up();
+    let whole = fs::read(world.copy()).unwrap();
+    let data = world.fixture.scratch("data");
+    world.lose_the_database();
+    fs::write(data.join("works.db"), "no database\n".repeat(400)).unwrap();
+    world.refused("works.list", json!({}), Call::default(), "WORKS_DB_CORRUPT");
+    let backups = world.fixture.scratch("backups");
+    let failed = world.back_up_to(&backups).unwrap_err().to_string();
+    assert!(failed.contains("the works"), "{failed}");
+    assert_eq!(fs::read(world.copy()).unwrap(), whole);
+
+    let steps = format!(
+        "cd {}\ncp {} works.db.new\nrm -f works.db-wal works.db-shm\nmv works.db.new works.db\n",
+        data.display(),
+        world.copy().display()
+    );
+    let ran = Command::new("sh").args(["-euc", &steps]).status().unwrap();
+    assert!(ran.success());
+    drop(world.serve());
+    let shown = world.ok("works.get", json!({"id": id}), Call::default());
+    assert_eq!(shown["draft"]["text"], "as far as ada came", "{shown:#}");
+}
+
+#[test]
+fn a_private_work_opened_during_a_backup_has_its_event_in_it() {
+    let world = World::new();
+    let open = |item: &str, key: &str| {
+        let input = json!({"items": [item], "title": TITLE, "private": true});
+        let call = Call {
+            key: Some(key),
+            ..Call::default()
+        };
+        world.ok("works.open", input, call);
+    };
+    open("standing#tests", "k1");
+    let out = world.fixture.scratch("elsewhere");
+    world.hold("backup", true);
+    std::thread::scope(|scope| {
+        let backup = scope.spawn(|| world.back_up_to(&out));
+        world.until_held();
+        open("standing#issues", "k2");
+        world.hold("backup", false);
+        backup.join().unwrap().unwrap();
+    });
+    let events = fs::read_dir(works::private_below(&out)).unwrap().count();
+    assert_eq!(events, 2);
 }
 
 /// The lines of the one word that was searched, by repository.
@@ -1023,7 +1278,9 @@ impl World {
         );
         let settings = write("server.yaml", &settings);
         let server = || Command::new(env!("CARGO_BIN_EXE_canon-server"));
-        let name = format!("host-{}", Instant::now().elapsed().as_nanos());
+        let logs = self.fixture.scratch("log");
+        let log = logs.join(fs::read_dir(&logs).unwrap().count().to_string());
+        let name = format!("host-{}", log.file_name().unwrap().display());
         let made = server()
             .args(["tokens", "create", "--repositories", "*", "--name", &name])
             .args(["--config", &settings])
@@ -1031,8 +1288,6 @@ impl World {
             .unwrap();
         let made: Value = serde_json::from_slice(&made.stdout).unwrap();
         let token = made["data"]["token"].as_str().unwrap().to_string();
-        let logs = self.fixture.scratch("log");
-        let log = logs.join(fs::read_dir(&logs).unwrap().count().to_string());
         let child = server()
             .args(["serve", "--listen", "127.0.0.1:0", "--config", &settings])
             .stdout(Stdio::null())
