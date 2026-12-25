@@ -55,7 +55,7 @@ base64.workspace = true
 ureq.workspace = true
 sha2 = { workspace = true }
 # the evidence patterns of `canon.yaml` `workflows.patterns` (0.58)
-regex = "1.13"
+regex = { workspace = true }
 # Which of two workflow versions is the newer (`canon workflows retire`, 0.62).
 semver.workspace = true
 # The derived search index (`canon search`, `canon trace`): SQLite with FTS5 and its trigram tokenizer, built from the records on demand.
@@ -87,7 +87,7 @@ flate2 = { workspace = true }
 
 [dev-dependencies]
 # the old-name scan (tests/old_names.rs)
-regex = "1.13"
+regex = { workspace = true }
 # signing keys of the tests
 ring.workspace = true
 # the canon server of tests/remote_client.rs

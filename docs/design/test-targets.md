@@ -65,4 +65,6 @@ another file, its name and body unchanged, would make it stale.
 
 ## Cost {#test-targets-cost}
 
-One run lists the tree once and reads each `.rs` file once, however many records it judges.
+One run lists the tree once, however many records it judges. It reads each `.rs` file once for what it defines,
+stepping over everything but `fn`, `mod`, attributes and the ends of items. When a name has no test function, it reads
+them once more, and cuts whole only the files that hold such a name. A tree whose named tests are all there is read once.

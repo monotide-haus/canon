@@ -69,6 +69,7 @@ parking_lot = "0.12"
 parquet = "59.1.0"
 # JUnit XML test reports: read by `canon evidence add` and by the gate. A pure-Rust pull parser.
 quick-xml = "0.42"
+regex = "1.13"
 ring = "0.17"
 schemars = "1.2.1"
 semver = "1.0.28"

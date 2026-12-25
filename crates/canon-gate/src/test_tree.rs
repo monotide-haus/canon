@@ -1,15 +1,30 @@
 //! Where the Rust test functions a report names are in the tree that is judged (0.66, `docs/design/test-targets.md`).
 //!
-//! The tree is listed once and each `.rs` file read once, for the names the caller asks about. The text is only cut
-//! into words, marks and strings, with comments dropped: no macro is expanded and nothing is run, so a name the text
-//! does not settle is [`Look::Untold`], never a guess.
+//! The tree is listed once, for the tests the caller asks about. The text is only cut into words, marks and strings,
+//! with comments dropped: no macro is expanded and nothing is run, so a name the text does not settle is
+//! [`Look::Untold`], never a guess. Each `.rs` file is read once for what it defines: only `fn`, `mod`, attributes and
+//! the ends of items are looked at, and the rest is stepped over. When a test has no test function of its name, the
+//! files are read once more, and those that hold such a name are cut whole to see whether it is written there.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use canon_store::code_commit;
 use canon_store::git::GitCall;
+use regex::bytes::Regex;
+
+/// Where a comment, a literal, an attribute, the end of an item, `fn` or `mod` may begin. Nothing between two of them
+/// changes how the text after it is cut, and nothing there defines a name.
+static ANCHOR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r##"(?-u)/[/*]|["'#;{}]|\b(?:(?:br|cr|r)#*"|fn\b|mod\b)"##)
+        .expect("the anchor pattern is valid")
+});
+
+/// The closing quote of a string, or the `\` that keeps the byte after it in the string.
+static QUOTE_OR_ESCAPE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"["\\]"#).expect("the quote pattern is valid"));
 
 /// What the tree says of one test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,20 +64,24 @@ struct Places {
 }
 
 impl<'n> TestTree<'n> {
-    /// Read the tree of `repo` (the named commit's on a server) for `names`; `None` when it cannot be listed.
-    pub fn read(repo: &Path, names: impl IntoIterator<Item = &'n str>) -> Option<Self> {
+    /// Read the tree of `repo` (the named commit's on a server) for the tests `cases` name, each a path as
+    /// `module::function`; `None` when it cannot be listed.
+    pub fn read(repo: &Path, cases: impl IntoIterator<Item = &'n str>) -> Option<Self> {
         let listed = list(repo)?;
         let (manifests, sources): (Vec<&str>, Vec<&str>) = listed
             .iter()
             .map(String::as_str)
             .filter(|path| is_manifest(path) || path.ends_with(".rs"))
             .partition(|path| is_manifest(path));
+        let mut names = HashMap::new();
+        let mut leaves = BTreeSet::new();
+        for case in cases.into_iter().filter(|case| is_path(case)) {
+            names.extend(names_of(case).map(|name| (name, Places::default())));
+            leaves.extend(names_of(case).last());
+        }
         let mut tree = TestTree {
             packages: Vec::new(),
-            names: names
-                .into_iter()
-                .map(|name| (name, Places::default()))
-                .collect(),
+            names,
             composing: HashSet::new(),
             partial: false,
             // Asked of the listing: a server's folder holds the records and none of the product's files.
@@ -85,6 +104,19 @@ impl<'n> TestTree<'n> {
         })
         .is_err();
         tree.partial = manifests_unread || sources_unread;
+        // Whether a name is written matters only where no test function has it.
+        leaves.retain(|leaf| tree.names.get(leaf).is_some_and(|p| p.tests.is_empty()));
+        if !leaves.is_empty() {
+            let leaves: Vec<&str> = leaves.into_iter().collect();
+            // Identifiers, so none holds a mark of the pattern's language. Without a pattern every file is cut.
+            let any = Regex::new(&leaves.join("|")).ok();
+            tree.partial |= each_file(repo, &sources, |path, text| {
+                if any.as_ref().is_none_or(|any| any.is_match(text.as_bytes())) {
+                    tree.note_written(owner(path, &package_at), text);
+                }
+            })
+            .is_err();
+        }
         Some(tree)
     }
 
@@ -97,14 +129,9 @@ impl<'n> TestTree<'n> {
         self.package(name).is_some()
     }
 
-    /// The names to ask [`Self::read`] for, for one test path.
-    pub fn names_of(case: &str) -> impl Iterator<Item = &str> {
-        case.split("::").map(bare)
-    }
-
     /// What the tree says of the test `case` (`module::function`, a generated case after it) of `package`.
     pub fn look_up(&self, package: &str, case: &str) -> Look {
-        if !Self::names_of(case).all(is_identifier) {
+        if !is_path(case) {
             return Look::Untold;
         }
         let mut names = case.rsplit("::").map(bare);
@@ -154,80 +181,109 @@ impl<'n> TestTree<'n> {
         }
     }
 
-    /// Note what one `.rs` file of `package` says of the names asked about.
+    /// Note what one `.rs` file of `package` defines of the names asked about.
     fn index(&mut self, package: Option<usize>, text: &str) {
-        let mut attribute: Option<Attribute> = None;
-        let mut hash = false;
+        let bytes = text.as_bytes();
+        let mut lexer = Lexer {
+            source: text,
+            at: 0,
+        };
         let (mut test, mut generator) = (false, false);
-        // `fn` was the last word; then `fn [`, which `paste!` follows with `<`; or `fn name`, which `seq!` follows
-        // with `~`.
-        let (mut after_fn, mut after_fn_bracket, mut after_name) = (false, false, false);
-        let mut after_mod = false;
-        scan(text, |token| {
-            if let Some(open) = attribute.as_mut() {
-                if let Token::Word(word) = token {
-                    self.written(package, word);
-                } else if let Token::Text(text) = token {
-                    self.written_in(package, text);
-                }
-                if open.take(token) {
-                    test |= open.is_test;
-                    generator |= open.is_generator;
-                    attribute = None;
-                }
-                return;
+        while let Some(anchor) = ANCHOR.find_at(bytes, lexer.at) {
+            let from = anchor.start();
+            // The end of a longer word (`érfn`) begins nothing.
+            if from > 0 && is_word_byte(bytes[from]) && is_word_byte(bytes[from - 1]) {
+                lexer.at = from + 1;
+                continue;
             }
-            let bracket = std::mem::take(&mut after_fn_bracket) && token == Token::Mark(b'<');
-            let tilde = std::mem::take(&mut after_name) && token == Token::Mark(b'~');
-            if bracket || tilde {
-                self.composing.extend(package);
-            }
-            if std::mem::take(&mut after_fn) {
-                match token {
-                    Token::Word(name) => {
-                        match self.names.get_mut(name) {
-                            Some(places) if test => places.tests.push((package, generator)),
-                            Some(places) => places.functions.extend(package),
-                            None => {}
-                        }
-                        (test, generator) = (false, false);
-                        after_name = true;
-                        return;
-                    }
-                    Token::Mark(b'[') => after_fn_bracket = true,
-                    _ => {}
-                }
-            }
-            if std::mem::take(&mut after_mod) {
-                if let Token::Word(name) = token {
-                    if let Some(places) = self.names.get_mut(name) {
-                        places.modules.extend(package);
-                    }
-                }
-            }
+            lexer.at = from;
+            // Past a comment this is the token after it, which may be any.
+            let Some(token) = lexer.next() else {
+                break;
+            };
             match token {
-                Token::Word("fn") => after_fn = true,
-                Token::Word("mod") => after_mod = true,
-                Token::Word(word) => self.written(package, word),
-                Token::Text(text) => self.written_in(package, text),
-                Token::Mark(b'[') if hash => attribute = Some(Attribute::default()),
                 Token::Mark(b';' | b'{' | b'}') => (test, generator) = (false, false),
+                // `#[` and `#![`.
+                Token::Mark(b'#') => {
+                    let after = lexer.at;
+                    let mut open = lexer.next();
+                    if open == Some(Token::Mark(b'!')) {
+                        open = lexer.next();
+                    }
+                    if open != Some(Token::Mark(b'[')) {
+                        lexer.at = after;
+                        continue;
+                    }
+                    let mut attribute = Attribute::default();
+                    for token in lexer.by_ref() {
+                        if attribute.take(token) {
+                            test |= attribute.is_test;
+                            generator |= attribute.is_generator;
+                            break;
+                        }
+                    }
+                }
+                Token::Word("fn") => {
+                    let after = lexer.at;
+                    match lexer.next() {
+                        Some(Token::Word(name)) => {
+                            match self.names.get_mut(name) {
+                                Some(places) if test => places.tests.push((package, generator)),
+                                Some(places) => places.functions.extend(package),
+                                None => {}
+                            }
+                            (test, generator) = (false, false);
+                            // `fn name_~N` of `seq!`.
+                            let after = lexer.at;
+                            if lexer.next() == Some(Token::Mark(b'~')) {
+                                self.composing.extend(package);
+                            } else {
+                                lexer.at = after;
+                            }
+                        }
+                        // `fn [<…>]` of `paste!`.
+                        Some(Token::Mark(b'[')) if lexer.next() == Some(Token::Mark(b'<')) => {
+                            self.composing.extend(package);
+                            lexer.at = after;
+                        }
+                        _ => lexer.at = after,
+                    }
+                }
+                Token::Word("mod") => {
+                    let after = lexer.at;
+                    if let Some(Token::Word(name)) = lexer.next() {
+                        if let Some(places) = self.names.get_mut(name) {
+                            places.modules.extend(package);
+                        }
+                    }
+                    lexer.at = after;
+                }
+                Token::Word(_) | Token::Mark(_) | Token::Text(_) => {}
+            }
+        }
+    }
+
+    /// Note which of the names asked about one `.rs` file of `package` writes, in any way.
+    fn note_written(&mut self, package: Option<usize>, text: &str) {
+        for token in (Lexer {
+            source: text,
+            at: 0,
+        }) {
+            match token {
+                Token::Word(word) => self.written(package, word),
+                Token::Text(text) => {
+                    for word in text.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+                        self.written(package, word);
+                    }
+                }
                 Token::Mark(_) => {}
             }
-            // `#[` and `#![`.
-            hash = token == Token::Mark(b'#') || (hash && token == Token::Mark(b'!'));
-        });
+        }
     }
 
     fn written(&mut self, package: Option<usize>, word: &str) {
         if let Some(places) = self.names.get_mut(word) {
             places.written.extend(package);
-        }
-    }
-
-    fn written_in(&mut self, package: Option<usize>, text: &str) {
-        for word in text.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
-            self.written(package, word);
         }
     }
 }
@@ -284,98 +340,121 @@ enum Token<'t> {
     Text(&'t str),
 }
 
-/// Cut Rust source into words, marks and strings; comments, numbers, characters and lifetimes are dropped.
-fn scan<'t>(source: &'t str, mut visit: impl FnMut(Token<'t>)) {
-    let bytes = source.as_bytes();
-    let at = |i: usize| bytes.get(i).copied().unwrap_or(0);
-    // Past the closing quote of a string whose text starts at `from`, with `\` escapes.
-    let string_end = |from: usize| {
-        let mut i = from;
-        while i < bytes.len() && bytes[i] != b'"' {
-            i += if bytes[i] == b'\\' { 2 } else { 1 };
-        }
-        i.min(bytes.len())
-    };
-    let word_end = |from: usize| {
-        let mut i = from;
-        while is_word_byte(at(i)) {
-            i += 1;
-        }
-        i
-    };
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'/' if at(i + 1) == b'/' => {
-                i = source[i..].find('\n').map_or(bytes.len(), |n| i + n);
+/// Cuts Rust source into words, marks and strings; comments, numbers, characters and lifetimes are dropped.
+struct Lexer<'t> {
+    source: &'t str,
+    /// Where the next token is looked for.
+    at: usize,
+}
+
+impl<'t> Iterator for Lexer<'t> {
+    type Item = Token<'t>;
+
+    fn next(&mut self) -> Option<Token<'t>> {
+        let source = self.source;
+        let bytes = source.as_bytes();
+        let at = |i: usize| bytes.get(i).copied().unwrap_or(0);
+        // The closing quote of a string whose text starts at `from`, with `\` escapes.
+        let string_end = |mut from: usize| loop {
+            match QUOTE_OR_ESCAPE.find_at(bytes, from.min(bytes.len())) {
+                Some(found) if bytes[found.start()] == b'"' => break found.start(),
+                Some(found) => from = found.start() + 2,
+                None => break bytes.len(),
             }
-            b'/' if at(i + 1) == b'*' => {
-                let mut depth = 1;
-                i += 2;
-                while i < bytes.len() && depth > 0 {
-                    match (bytes[i], at(i + 1)) {
-                        (b'/', b'*') => (depth, i) = (depth + 1, i + 2),
-                        (b'*', b'/') => (depth, i) = (depth - 1, i + 2),
-                        _ => i += 1,
+        };
+        let word_end = |from: usize| {
+            let mut i = from;
+            while is_word_byte(at(i)) {
+                i += 1;
+            }
+            i
+        };
+        let mut i = self.at;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'/' if at(i + 1) == b'/' => {
+                    i = source[i..].find('\n').map_or(bytes.len(), |n| i + n);
+                }
+                b'/' if at(i + 1) == b'*' => {
+                    let mut depth = 1;
+                    i += 2;
+                    while i < bytes.len() && depth > 0 {
+                        match (bytes[i], at(i + 1)) {
+                            (b'/', b'*') => (depth, i) = (depth + 1, i + 2),
+                            (b'*', b'/') => (depth, i) = (depth - 1, i + 2),
+                            _ => i += 1,
+                        }
                     }
                 }
-            }
-            b'"' => {
-                let end = string_end(i + 1);
-                visit(Token::Text(source.get(i + 1..end).unwrap_or_default()));
-                i = end + 1;
-            }
-            b'\'' if at(i + 1) == b'\\' => {
-                i += 3;
-                while i < bytes.len() && bytes[i] != b'\'' {
+                b'"' => {
+                    let end = string_end(i + 1);
+                    self.at = end + 1;
+                    return Some(Token::Text(source.get(i + 1..end).unwrap_or_default()));
+                }
+                b'\'' if at(i + 1) == b'\\' => {
+                    i += 3;
+                    while i < bytes.len() && bytes[i] != b'\'' {
+                        i += 1;
+                    }
                     i += 1;
                 }
-                i += 1;
-            }
-            b'\'' => {
-                let width = source[i + 1..].chars().next().map_or(0, char::len_utf8);
-                i = if at(i + 1 + width) == b'\'' {
-                    i + width + 2
-                } else {
-                    word_end(i + 1)
-                };
-            }
-            b if b.is_ascii_digit() => i = word_end(i),
-            b if is_word_byte(b) => {
-                let end = word_end(i);
-                let word = &source[i..end];
-                let hashes = bytes[end..].iter().take_while(|&&b| b == b'#').count();
-                if matches!(word, "r" | "br" | "cr") && at(end + hashes) == b'"' {
-                    let from = end + hashes + 1;
-                    let close = format!("\"{}", &"################"[..hashes.min(16)]);
-                    let to = source[from..]
-                        .find(&close)
-                        .map_or(bytes.len(), |n| from + n);
-                    visit(Token::Text(&source[from..to]));
-                    i = to + close.len();
-                } else if word == "r" && hashes == 1 {
-                    // A raw identifier: the word after `r#` is the name.
-                    i = end + 1;
-                } else {
-                    // `b"…"` and `c"…"` are strings: the prefix is no word.
-                    if !(matches!(word, "b" | "c") && matches!(at(end), b'"' | b'\'')) {
-                        visit(Token::Word(word));
+                b'\'' => {
+                    let width = source[i + 1..].chars().next().map_or(0, char::len_utf8);
+                    i = if at(i + 1 + width) == b'\'' {
+                        i + width + 2
+                    } else {
+                        word_end(i + 1)
+                    };
+                }
+                b if b.is_ascii_digit() => i = word_end(i),
+                b if is_word_byte(b) => {
+                    let end = word_end(i);
+                    let word = &source[i..end];
+                    let hashes = bytes[end..].iter().take_while(|&&b| b == b'#').count();
+                    if matches!(word, "r" | "br" | "cr") && at(end + hashes) == b'"' {
+                        let from = end + hashes + 1;
+                        let close = format!("\"{}", &"################"[..hashes.min(16)]);
+                        let to = source[from..]
+                            .find(&close)
+                            .map_or(bytes.len(), |n| from + n);
+                        self.at = to + close.len();
+                        return Some(Token::Text(&source[from..to]));
+                    } else if word == "r" && hashes == 1 {
+                        // A raw identifier: the word after `r#` is the name.
+                        i = end + 1;
+                    } else if matches!(word, "b" | "c") && matches!(at(end), b'"' | b'\'') {
+                        // `b"…"` and `c"…"` are strings: the prefix is no word.
+                        i = end;
+                    } else {
+                        self.at = end;
+                        return Some(Token::Word(word));
                     }
-                    i = end;
+                }
+                b if b.is_ascii_whitespace() => i += 1,
+                b => {
+                    self.at = i + 1;
+                    return Some(Token::Mark(b));
                 }
             }
-            b if b.is_ascii_whitespace() => i += 1,
-            b => {
-                visit(Token::Mark(b));
-                i += 1;
-            }
         }
+        self.at = i;
+        None
     }
 }
 
 /// A byte of an identifier. Outside strings and comments a byte past ASCII is part of one.
 fn is_word_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 0x80
+}
+
+/// The names of a test path, the function last.
+fn names_of(case: &str) -> impl Iterator<Item = &str> {
+    case.split("::").map(bare)
+}
+
+/// Whether `case` is a Rust path, and so may be a test of the tree.
+fn is_path(case: &str) -> bool {
+    names_of(case).all(is_identifier)
 }
 
 fn bare(name: &str) -> &str {
@@ -519,6 +598,9 @@ mod tests {}
 fn config() {}
 mod config;
 made_by_a_macro!(from_an_argument);
+#[test]
+// Said of it.
+/* And this. */ fn behind_comments() {}
 "##;
 
     fn tree<'n>(names: &[&'n str]) -> TestTree<'n> {
@@ -530,6 +612,7 @@ made_by_a_macro!(from_an_argument);
             submodules: false,
         };
         tree.index(Some(0), SOURCE);
+        tree.note_written(Some(0), SOURCE);
         tree
     }
 
@@ -557,6 +640,7 @@ made_by_a_macro!(from_an_argument);
             "single",
             "case_1",
             "config",
+            "behind_comments",
         ];
         let tree = tree(&names);
         for found in [
@@ -564,6 +648,7 @@ made_by_a_macro!(from_an_argument);
             "with_a_runtime",
             "tests::parametrised::case_1_small",
             "under_cfg_attr",
+            "behind_comments",
         ] {
             assert_eq!(tree.look_up("own", found), Look::Found, "{found}");
         }

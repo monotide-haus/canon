@@ -444,12 +444,7 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
     if by_name.is_empty() {
         return found;
     }
-    let tree = TestTree::read(
-        repo,
-        by_name
-            .iter()
-            .flat_map(|&(_, case, _)| TestTree::names_of(case)),
-    );
+    let tree = TestTree::read(repo, by_name.iter().map(|&(_, case, _)| case));
     for (subject, case, sha256) in by_name {
         let report = reports.get(sha256).and_then(Option::as_ref);
         match look_up(tree.as_ref(), report, case) {
