@@ -61,6 +61,8 @@ struct ReleaseSnapshot {
     stable_kinds: BTreeSet<String>,
     schemas: BTreeMap<String, Value>,
     decisions: BTreeMap<String, String>,
+    /// The kinds the release published as withdrawn.
+    withdrawn: BTreeSet<String>,
 }
 
 fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
@@ -76,9 +78,13 @@ fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
         let mut stable_kinds = BTreeSet::new();
         let mut schemas = BTreeMap::new();
         let mut decisions = BTreeMap::new();
+        let mut withdrawn = BTreeSet::new();
         for entry in reg.kinds {
             if entry.state == KindStabilityState::Stable {
                 stable_kinds.insert(entry.id.clone());
+            }
+            if entry.state == KindStabilityState::Withdrawn {
+                withdrawn.insert(entry.id.clone());
             }
             if let Some(d) = entry.decision {
                 decisions.insert(entry.id.clone(), d);
@@ -96,6 +102,7 @@ fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
             stable_kinds,
             schemas,
             decisions,
+            withdrawn,
         });
     }
 
@@ -144,6 +151,7 @@ fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
         stable_kinds,
         schemas,
         decisions: BTreeMap::new(),
+        withdrawn: BTreeSet::new(),
     })
 }
 
@@ -155,6 +163,8 @@ fn check_registry_against_releases(
     let mut ever_stable: BTreeSet<String> = BTreeSet::new();
     let mut latest_baseline: BTreeMap<String, (&str, &Value)> = BTreeMap::new();
     let mut prior_decisions: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // Withdrawn by a release after the last one that had the kind: the decision was made then, and staying away needs no other.
+    let mut gone: BTreeSet<&str> = BTreeSet::new();
 
     for rel in releases {
         for id in &rel.stable_kinds {
@@ -162,7 +172,9 @@ fn check_registry_against_releases(
         }
         for (id, schema) in &rel.schemas {
             latest_baseline.insert(id.clone(), (rel.tag.as_str(), schema));
+            gone.remove(id.as_str());
         }
+        gone.extend(rel.withdrawn.iter().map(String::as_str));
         for (id, dec) in &rel.decisions {
             prior_decisions
                 .entry(id.clone())
@@ -189,6 +201,12 @@ fn check_registry_against_releases(
         let entry = current_entries.get(id.as_str());
         let cand_schema = current_schemas.get(&id);
         let used_decisions = prior_decisions.get(&id);
+        if gone.contains(id.as_str())
+            && cand_schema.is_none()
+            && entry.is_some_and(|e| e.state == KindStabilityState::Withdrawn)
+        {
+            continue;
+        }
 
         let incompatibility = match (entry, cand_schema) {
             (None, _) | (_, None) => vec![format!(
@@ -303,6 +321,7 @@ fn kind_stability_guard_refuses_reused_decision_and_removal() {
         decisions: [("review".to_string(), "pr:262".to_string())]
             .into_iter()
             .collect(),
+        withdrawn: BTreeSet::new(),
     };
 
     // Reusing `pr:262` when making `note` required must fail.
@@ -355,6 +374,7 @@ fn kind_stability_guard_refuses_reused_decision_and_removal() {
         decisions: [("review".to_string(), "pr:262".to_string())]
             .into_iter()
             .collect(),
+        withdrawn: BTreeSet::new(),
     };
     let errs_fresh = check_registry_against_releases(&[rel2], &reg, &schemas);
     assert!(
@@ -377,6 +397,7 @@ fn kind_stability_guard_refuses_reused_decision_and_removal() {
         .into_iter()
         .collect(),
         decisions: BTreeMap::new(),
+        withdrawn: BTreeSet::new(),
     };
     reg.kinds.retain(|e| e.id != "review");
     let errs_removed = check_registry_against_releases(&[rel3], &reg, &BTreeMap::new());
@@ -384,4 +405,47 @@ fn kind_stability_guard_refuses_reused_decision_and_removal() {
         !errs_removed.is_empty(),
         "removing a protected kind must fail"
     );
+}
+
+#[test]
+fn kind_stability_guard_asks_once_for_a_withdrawal_that_was_released() {
+    use serde_json::json;
+
+    let id = "handoff".to_string();
+    let decision = "pr:300".to_string();
+    let shape = |required: &[&str]| {
+        json!({
+            "type": "object",
+            "properties": { "kind": { "type": "string" }, "note": { "type": "string" } },
+            "required": required
+        })
+    };
+    let had_it = ReleaseSnapshot {
+        tag: "v0.63.1".to_string(),
+        stable_kinds: BTreeSet::from([id.clone()]),
+        schemas: BTreeMap::from([(id.clone(), shape(&["kind"]))]),
+        decisions: BTreeMap::new(),
+        withdrawn: BTreeSet::new(),
+    };
+    let withdrew_it = ReleaseSnapshot {
+        tag: "v0.64.0".to_string(),
+        stable_kinds: BTreeSet::new(),
+        schemas: BTreeMap::new(),
+        decisions: BTreeMap::from([(id.clone(), decision.clone())]),
+        withdrawn: BTreeSet::from([id.clone()]),
+    };
+    let mut reg = build_registry();
+    let entry = reg.kinds.iter_mut().find(|e| e.id == id).unwrap();
+    assert_eq!(entry.state, KindStabilityState::Withdrawn);
+    entry.decision = Some(decision);
+    let releases = [had_it, withdrew_it];
+    let errors = check_registry_against_releases(&releases, &reg, &BTreeMap::new());
+    assert!(errors.is_empty(), "{errors:?}");
+
+    // The kind comes back with another shape: the decision to withdraw it does not cover that.
+    let entry = reg.kinds.iter_mut().find(|e| e.id == id).unwrap();
+    entry.state = KindStabilityState::Stable;
+    let back = BTreeMap::from([(id, shape(&["kind", "note"]))]);
+    let errors = check_registry_against_releases(&releases, &reg, &back);
+    assert_eq!(errors.len(), 1, "{errors:?}");
 }

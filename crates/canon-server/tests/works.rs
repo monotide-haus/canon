@@ -845,9 +845,18 @@ fn works_open_18_two_openings_at_once_on_one_item_do_not_both_pass_unasked() {
         world.hold("index", false);
         first.join().unwrap()
     });
-    let (input, call) = there();
-    let refusal = world.refused("works.open", input, call, "WORK_ANSWER_REQUIRED");
-    assert!(refusal.contains(&first), "{refusal}");
+    // Nobody waits for the run that was held, since it lasted so long: until it has ended, the answer is again to come later.
+    until("the first is there to be answered", || {
+        let (input, call) = there();
+        let answer = world.asked("works.open", input, call).unwrap();
+        let error = &answer["error"];
+        if error["code"] == "WORK_OPEN_CONFLICT" {
+            return false;
+        }
+        assert_eq!(error["code"], "WORK_ANSWER_REQUIRED", "{answer:#}");
+        assert!(error.to_string().contains(&first), "{answer:#}");
+        true
+    });
 }
 
 #[test]

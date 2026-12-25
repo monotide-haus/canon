@@ -440,7 +440,8 @@ fn works_movein_06_a_finished_work_is_found_by_its_words_and_asks_for_nothing() 
 }
 
 #[test]
-fn works_movein_07_a_repository_without_code_compares_the_works_of_repositories_the_server_does_not_have() {
+fn works_movein_07_a_repository_without_code_compares_the_works_of_repositories_the_server_does_not_have(
+) {
     let mut server = Server::of([WORK, "acme/shop"].map(str::to_string));
     server.without_code = Some(WORK);
     let run = |who: &str, args: &[&str]| server.run(WORK, who, args);
