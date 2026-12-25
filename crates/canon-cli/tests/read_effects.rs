@@ -36,6 +36,15 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
         "trace",
         &[".canon/index/search.db", ".canon/index/.gitignore"],
     ),
+    // What a read of one change keeps: what each record file says about others, and the code trees it computed (#374).
+    (
+        "changes get",
+        &[
+            ".canon/index/records.json",
+            ".canon/index/code.json",
+            ".canon/index/.gitignore",
+        ],
+    ),
     // That a session which holds a work called, and that one which lost it was told: neither is known without the note.
     ("works get", &[".canon/works.db"]),
     ("works list", &[".canon/works.db"]),

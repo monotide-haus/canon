@@ -240,6 +240,23 @@ fn unscannable(dir: &Path, err: walkdir::Error) -> StoreError {
     }
 }
 
+/// A record file found by a walk and not opened.
+#[derive(Debug)]
+pub struct Listed {
+    /// The path below the tier root.
+    pub relative: PathBuf,
+    pub metadata: std::fs::Metadata,
+}
+
+impl Listed {
+    fn of(absolute: &Path, relative: PathBuf) -> Result<Self, StoreError> {
+        Ok(Self {
+            metadata: std::fs::symlink_metadata(absolute)?,
+            relative,
+        })
+    }
+}
+
 /// A record file found by a scan, before it is read.
 struct Candidate {
     absolute: PathBuf,
@@ -466,9 +483,9 @@ fn load_candidate(kind: RecordKind, candidate: &Candidate) -> Result<Loaded, Sto
 
 /// `load` of every candidate, in order. The files are independent, so a large batch is read by several
 /// threads.
-fn load_each<T: Send>(
-    candidates: &[Candidate],
-    load: impl Fn(&Candidate) -> Result<T, StoreError> + Sync,
+fn load_each<C: Sync, T: Send>(
+    candidates: &[C],
+    load: impl Fn(&C) -> Result<T, StoreError> + Sync,
 ) -> Vec<Result<T, StoreError>> {
     const PARALLEL_FROM: usize = 32;
     let threads = std::thread::available_parallelism()
@@ -671,6 +688,76 @@ impl GitTier {
             }
         }
         Ok(listed)
+    }
+
+    /// Every file below `kind={kind}/` in path order with its file system state, none opened. A symlink is refused, as a scan
+    /// refuses one. Evidence is listed by [`Self::evidence_listed`].
+    pub fn listed(&self, kind: RecordKind) -> Result<Vec<Listed>, StoreError> {
+        self.candidates(kind)?
+            .into_iter()
+            .map(|found| Listed::of(&found.absolute, found.relative))
+            .collect()
+    }
+
+    /// The evidence files of this tier in path order with their file system state, and the refusal of every other file below
+    /// `kind=evidence/`; none is opened.
+    pub fn evidence_listed(&self) -> Result<(Vec<Listed>, Vec<EvidenceViolation>), StoreError> {
+        let (files, violations) = self.evidence_listing()?;
+        let files = files
+            .into_iter()
+            .map(|file| Listed::of(&file.absolute, file.relative))
+            .collect::<Result<_, _>>()?;
+        Ok((files, violations))
+    }
+
+    /// The files at `relative` below this tier, each read and validated as [`Tier::read`]'s scan does it, in the order given.
+    pub fn read_files(
+        &self,
+        kind: RecordKind,
+        relative: &[&Path],
+    ) -> Result<Vec<Result<Arc<RawRecord>, EvidenceViolation>>, StoreError> {
+        let candidates = relative
+            .iter()
+            .map(|relative| {
+                let absolute = self.absolute(relative);
+                let stamp = std::fs::symlink_metadata(&absolute)
+                    .ok()
+                    .and_then(|metadata| FileStamp::of(&metadata));
+                Candidate {
+                    absolute,
+                    relative: relative.to_path_buf(),
+                    stamp,
+                    one_file_a_record: self.one_file_a_record,
+                }
+            })
+            .collect();
+        Ok(load_candidates(kind, candidates)?
+            .into_iter()
+            .map(|(_, loaded)| loaded)
+            .collect())
+    }
+
+    /// The [`evidence_files::FileFacts`] of the evidence files at `relative` below this tier, in the order given.
+    pub fn evidence_facts(
+        &self,
+        relative: &[&Path],
+    ) -> Result<Vec<evidence_files::FileFacts>, StoreError> {
+        load_each(relative, |relative| {
+            let bytes = read_counted(&self.absolute(relative))?;
+            Ok(evidence_files::file_facts(relative, &bytes))
+        })
+        .into_iter()
+        .collect()
+    }
+
+    /// The records of `wanted`, lines of the evidence file at `relative` below this tier.
+    pub fn evidence_lines(
+        &self,
+        relative: &Path,
+        wanted: &[&evidence_files::LineFacts],
+    ) -> Result<Vec<Result<RawRecord, EvidenceViolation>>, StoreError> {
+        let bytes = read_counted(&self.absolute(relative))?;
+        Ok(evidence_files::lines_of(relative, &bytes, wanted).collect())
     }
 
     /// The record files under `kind={kind}/` in path order, none when the directory is missing or is not

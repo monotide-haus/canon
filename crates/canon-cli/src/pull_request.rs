@@ -116,14 +116,18 @@ impl PullRequest {
             .chain(unlinked.iter().map(|change| (change, false)))
         {
             moved.extend(
-                crate::write_log::since_approval(repo, change)?
-                    .into_iter()
-                    // Of a change that is not judged here only its leaving matters.
-                    .filter(|write| linked || write.kind == Kind::Unlink)
-                    .map(|write| Moved {
-                        approval_of: change.as_str().to_string(),
-                        write,
-                    }),
+                crate::write_log::since_approval(
+                    repo,
+                    change,
+                    &crate::change_state::local_states(repo),
+                )?
+                .into_iter()
+                // Of a change that is not judged here only its leaving matters.
+                .filter(|write| linked || write.kind == Kind::Unlink)
+                .map(|write| Moved {
+                    approval_of: change.as_str().to_string(),
+                    write,
+                }),
             );
         }
         Ok(Self {

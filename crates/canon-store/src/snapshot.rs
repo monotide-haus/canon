@@ -88,6 +88,19 @@ impl Snapshot {
         }
     }
 
+    /// Makes `read` what [`Self::ledger`] answers for `kind`, in place of a scan: for a caller that knows which records its
+    /// questions turn on, and holds those and every file that does not read.
+    pub fn hold_ledger(&mut self, kind: RecordKind, read: SharedRead) {
+        self.ledger.kinds[Side::at(kind)] = OnceLock::from(read);
+    }
+
+    /// [`Self::hold_ledger`] for [`Self::archive`].
+    pub fn hold_archive(&mut self, kind: RecordKind, read: SharedRead) {
+        if let Some(side) = &mut self.archive {
+            side.kinds[Side::at(kind)] = OnceLock::from(read);
+        }
+    }
+
     /// The ledger tier itself, for what is not a read of a record kind.
     pub fn ledger_tier(&self) -> &GitTier {
         &self.ledger.tier

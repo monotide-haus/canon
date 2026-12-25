@@ -83,7 +83,7 @@ fn why(error: &GitError) -> String {
 /// it, whatever the user's configuration says: a file whose bytes changed is then read again. The last three keep what a
 /// copy of the repository's index may carry (a list of untracked files, a base index shared with the repository, collapsed
 /// directories) out of the answer and out of `.git`: one call without `core.splitIndex=false` writes a shared index there.
-const INDEX_CONFIG: [&str; 12] = [
+pub(crate) const INDEX_CONFIG: [&str; 12] = [
     "-c",
     "core.trustctime=true",
     "-c",
@@ -97,6 +97,19 @@ const INDEX_CONFIG: [&str; 12] = [
     "-c",
     "index.sparse=false",
 ];
+
+/// Whether the file at `path` (relative to the repository, as git lists it) is code, where `roots` are the spec roots
+/// ([`spec_root_prefixes`]) and `exclude` the `code.exclude` globs ([`code_exclude`]).
+pub(crate) fn is_code(path: &[u8], roots: &[String], exclude: &[Glob]) -> bool {
+    let name = String::from_utf8_lossy(path);
+    let under = |dir: &str| {
+        name.strip_prefix(dir)
+            .is_some_and(|rest| rest.starts_with('/'))
+    };
+    !(under(".canon")
+        || roots.iter().any(|root| under(root))
+        || exclude.iter().any(|glob| glob.matches(&name)))
+}
 
 /// One call of the code tree's git. `scratch` is where it keeps what it writes (see [`ScratchIndex`]: the run reads
 /// the repository and writes nothing in it, `.git` included, so a refusal changes nothing (atip/1 8.2) and a read
@@ -415,7 +428,7 @@ impl Drop for TempIndex {
 }
 
 /// Repo-relative directories (no trailing slash) of every configured spec root inside the repo.
-fn spec_root_prefixes(repo: &Path) -> Result<Vec<String>, CliError> {
+pub(crate) fn spec_root_prefixes(repo: &Path) -> Result<Vec<String>, CliError> {
     let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
     Ok(roots
@@ -674,7 +687,7 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<Seed, String> {
     let mut code = Vec::new();
     let mut rules = Vec::new();
     for entry in &all {
-        if scratch.is_code(entry.path) {
+        if scratch.is_own_code(entry.path) {
             entry.record(&scratch.prefix, &mut code);
         }
         if file_name(entry.path) == ATTRIBUTES {
@@ -687,7 +700,7 @@ fn seed_index(scratch: &Scratch, sha: &str) -> Result<Seed, String> {
     let whole = rules.iter().any(|path| gone_attributes(repo, path));
     let (entries, others): (Vec<Entry>, Vec<Entry>) = all
         .into_iter()
-        .partition(|entry| whole || scratch.is_code(entry.path) || holds_git_rules(entry.path));
+        .partition(|entry| whole || scratch.is_own_code(entry.path) || holds_git_rules(entry.path));
     let mut paths = Vec::new();
     for entry in &entries {
         paths.extend_from_slice(entry.path);
@@ -833,16 +846,9 @@ impl Scratch {
         })
     }
 
-    /// Whether the file at `path` (relative to the repository, as git lists it) is code.
-    fn is_code(&self, path: &[u8]) -> bool {
-        let name = String::from_utf8_lossy(path);
-        let under = |dir: &str| {
-            name.strip_prefix(dir)
-                .is_some_and(|rest| rest.starts_with('/'))
-        };
-        !(under(".canon")
-            || self.roots.iter().any(|root| under(root))
-            || self.exclude.iter().any(|glob| glob.matches(&name)))
+    /// [`is_code`] under this repository's settings.
+    fn is_own_code(&self, path: &[u8]) -> bool {
+        is_code(path, &self.roots, &self.exclude)
     }
 
     /// The size of the committed blob of each of `entries`, in their order: none for a submodule, and none for an object
@@ -904,7 +910,7 @@ impl Scratch {
                 .ok_or("the index listing does not read")?;
             // What lies outside the repository's own directory is no question of its settings.
             if let Some(own) = path.strip_prefix(self.prefix.as_slice()) {
-                if !self.is_code(own) {
+                if !self.is_own_code(own) {
                     dropped = true;
                     continue;
                 }

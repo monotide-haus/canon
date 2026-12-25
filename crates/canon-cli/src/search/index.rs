@@ -222,7 +222,7 @@ fn in_memory(
 }
 
 /// Create `dir` and its self-ignoring `.gitignore` (a `*` and nothing else).
-fn prepare_dir(dir: &Path) -> Result<(), String> {
+pub(crate) fn prepare_dir(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let ignore = dir.join(".gitignore");
     if std::fs::read_to_string(&ignore).ok().as_deref() != Some("*\n") {

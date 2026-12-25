@@ -224,6 +224,14 @@ pub const INDEX_DIR: &str = ".canon/index";
 /// same ignored directory).
 pub const INDEX_FILE: &str = ".canon/index/search.db";
 
+/// The derived index of what each record file says about others, which a read of one change (`canon changes get`) picks
+/// its files by (#374): rebuilt from the records and the `.feature` files, file by file, as they change.
+pub const RECORD_INDEX_FILE: &str = ".canon/index/records.json";
+
+/// The code trees a read of one change has computed, kept for the next one (#374): each commit's by its id, and the
+/// working tree's with what it was computed from. Derived from git's repository alone.
+pub const CODE_TREE_FILE: &str = ".canon/index/code.json";
+
 /// The `.gitignore` line covering [`INDEX_DIR`].
 pub const INDEX_GITIGNORE: &str = ".canon/index/";
 
@@ -318,6 +326,8 @@ mod tests {
             REPO_WRITE_LOCK_FILE,
             INDEX_DIR,
             INDEX_FILE,
+            RECORD_INDEX_FILE,
+            CODE_TREE_FILE,
             INDEX_GITIGNORE,
             WORKS_DB_FILE,
             WORKS_DB_GITIGNORE,

@@ -420,6 +420,19 @@ impl<'a> FlowScenarios<'a> {
         }
     }
 
+    /// [`Self::lazy`] over an index the caller has already made, from scans it took itself ([`flow_indexes_over`]).
+    pub(crate) fn made(
+        repo: &'a Path,
+        states: &'a [canon_model::ScenarioState],
+        by_change: Result<BTreeMap<String, FlowIndex>, FlowError>,
+    ) -> Self {
+        Self {
+            repo,
+            states,
+            by_change: std::cell::OnceCell::from(by_change),
+        }
+    }
+
     /// The scenarios pointing at `change`'s flow steps; empty when none does.
     pub fn of(&self, change: &ChangeId) -> Result<&FlowIndex, &FlowError> {
         static NONE: FlowIndex = FlowIndex::new();
@@ -434,6 +447,62 @@ impl<'a> FlowScenarios<'a> {
 fn flow_indexes(
     repo: &Path,
     states: &[canon_model::ScenarioState],
+) -> Result<BTreeMap<String, FlowIndex>, FlowError> {
+    flow_indexes_over(repo, states, |path, each| {
+        let Some(file) = crate::inventory::feature_file_scan(path) else {
+            return;
+        };
+        for scenario in &file.scan.scenarios {
+            each(
+                &scenario.scenario_id,
+                &scenario.title,
+                scenario.case_tags.iter().any(|c| c == "failure"),
+                &scenario.flow_tags,
+            );
+        }
+    })
+}
+
+/// A scenario of a `.feature` file that points at a flow step: all the flow rules take of the file.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+pub(crate) struct TaggedScenario {
+    pub id: String,
+    pub title: String,
+    pub failure: bool,
+    /// The `@flow:` tags, `<change>.<F-id>`.
+    pub flows: Vec<String>,
+}
+
+impl TaggedScenario {
+    /// The tagged scenarios of the file at `path`, none when it is not text; `None` when it cannot be read.
+    pub(crate) fn of_file(path: &Path) -> Option<Vec<TaggedScenario>> {
+        let Some(file) = crate::inventory::feature_file_scan(path) else {
+            return std::fs::read(path).ok().map(|_| Vec::new());
+        };
+        Some(
+            file.scan
+                .scenarios
+                .iter()
+                .filter(|scenario| !scenario.flow_tags.is_empty())
+                .map(|scenario| TaggedScenario {
+                    id: scenario.scenario_id.clone(),
+                    title: scenario.title.clone(),
+                    failure: scenario.case_tags.iter().any(|c| c == "failure"),
+                    flows: scenario.flow_tags.clone(),
+                })
+                .collect(),
+        )
+    }
+}
+
+/// What [`flow_indexes_over`] is told of one scenario: its id, title, whether it is a failure case, and its `@flow:` tags.
+pub(crate) type EachScenario<'a> = dyn FnMut(&str, &str, bool, &[String]) + 'a;
+
+/// The [`FlowIndex`] of every change, from the scenarios `scan` gives of each `.feature` file of the spec roots.
+pub(crate) fn flow_indexes_over(
+    repo: &Path,
+    states: &[canon_model::ScenarioState],
+    mut scan: impl FnMut(&Path, &mut EachScenario<'_>),
 ) -> Result<BTreeMap<String, FlowIndex>, FlowError> {
     let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))?;
     let closed = crate::scenario_state::closed_scenario_keys(states);
@@ -451,34 +520,26 @@ fn flow_indexes(
             }
         }
         for path in canon_fmt::util::feature_files(&root.root) {
-            let Some(file) = crate::inventory::feature_file_scan(&path) else {
-                continue;
-            };
-            for scenario in &file.scan.scenarios {
-                if closed.contains(&(root.id.as_str(), scenario.scenario_id.as_str())) {
-                    continue;
+            scan(&path, &mut |id, title, failure, flows| {
+                if closed.contains(&(root.id.as_str(), id)) {
+                    return;
                 }
-                let failure = scenario.case_tags.iter().any(|c| c == "failure");
                 // A change id holds no dot, so the first one ends it.
-                for (change, step) in scenario
-                    .flow_tags
-                    .iter()
-                    .filter_map(|tag| tag.split_once('.'))
-                {
+                for (change, step) in flows.iter().filter_map(|tag| tag.split_once('.')) {
                     let steps = by_change
                         .entry(change.to_string())
                         .or_default()
                         .entry(step.to_string())
                         .or_default();
-                    if !steps.iter().any(|s| s.id == scenario.scenario_id) {
+                    if !steps.iter().any(|s| s.id == id) {
                         steps.push(FlowScenario {
-                            id: scenario.scenario_id.clone(),
-                            title: scenario.title.clone(),
+                            id: id.to_string(),
+                            title: title.to_string(),
                             failure,
                         });
                     }
                 }
-            }
+            });
         }
     }
     Ok(by_change)
@@ -3425,26 +3486,36 @@ fn check_file(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             )))
     })?;
-    judge_text(repo, change, (&path, &text), words, None, tolerance, true)
+    judge_text(
+        repo,
+        change,
+        (&path, &text),
+        words,
+        (None, None),
+        tolerance,
+        true,
+    )
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
 /// caller that has already read the file and must judge those same bytes.
 /// `held` is a ledger the caller loaded before; it then answers every question
-/// about records, and [`Checked::ledger`] stays `None`. The word list is read as [`check_to_read`] reads it.
+/// about records, and [`Checked::ledger`] stays `None`. `scanned` is the caller's
+/// flow index, over that ledger's `scenario_state` records. The word list is read as [`check_to_read`] reads it.
 pub fn check_text(
     repo: &Path,
     change: ChangeId,
     path: &Path,
     text: &str,
     held: Option<&GateContext>,
+    scanned: Option<&FlowScenarios<'_>>,
 ) -> Result<Checked, CliError> {
     judge_text(
         repo,
         change,
         (path, text),
         &Words::read(repo).unwrap_or_default(),
-        held,
+        (held, scanned),
         &mut Tolerance::none(),
         false,
     )
@@ -3455,7 +3526,7 @@ fn judge_text(
     change: ChangeId,
     (path, text): (&Path, &str),
     words: &Words,
-    held: Option<&GateContext>,
+    (held, scanned): (Option<&GateContext>, Option<&FlowScenarios<'_>>),
     tolerance: &mut Tolerance<'_>,
     check_paths: bool,
 ) -> Result<Checked, CliError> {
@@ -3467,11 +3538,15 @@ fn judge_text(
     let loaded =
         held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger, None)));
     let phase = phase_of(loaded, &change, text);
+    let walked_flows;
     let flows = match (phase, loaded) {
-        (Phase::Building, Some(ctx)) if !is_chore(text) => Some(
-            flow_scenarios_among(repo, &ctx.scenario_states, &change)
-                .map_err(|e| flow_refusal(&e))?,
-        ),
+        (Phase::Building, Some(ctx)) if !is_chore(text) => Some(if let Some(scanned) = scanned {
+            scanned.of(&change).map_err(flow_refusal)?
+        } else {
+            walked_flows = flow_scenarios_among(repo, &ctx.scenario_states, &change)
+                .map_err(|e| flow_refusal(&e))?;
+            &walked_flows
+        }),
         _ => None,
     };
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
@@ -3503,7 +3578,7 @@ fn judge_text(
             language: &resolved,
             words,
         },
-        flows.as_ref(),
+        flows,
         refs.as_ref(),
         Some(approval),
         false,

@@ -1,0 +1,238 @@
+//! `canon changes get` opens the record files of the change it names and no other change's (#374), and answers from the
+//! records as they stand: what was added or damaged since an earlier call indexed them is in the answer.
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+#[path = "support/records.rs"]
+mod records;
+
+use std::path::Path;
+use std::process::Command;
+
+use canon_store::git_tier::{reads_under, FileStamp};
+use clap::Parser as _;
+use serde_json::Value;
+use tempfile::TempDir;
+
+const SAVE: &str = "cart-save";
+const PAY: &str = "cart-pay";
+
+fn canon(repo: &Path, args: &[&str]) -> Value {
+    let out = hermetic::canon()
+        .args(args)
+        .arg("--json")
+        .env("CANON_ACTOR", "dev-1")
+        .env("CANON_SESSION", "s-dev")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary");
+    assert!(
+        out.status.success(),
+        "{args:?}: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+fn note(repo: &Path, change: &str, seq: &str) {
+    canon(
+        repo,
+        &[
+            "findings",
+            "create",
+            "--change",
+            change,
+            "--round",
+            "1",
+            "--seq",
+            seq,
+            "--severity",
+            "note",
+            "--summary",
+            "a note",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--promote",
+        ],
+    );
+}
+
+/// Two changes, a finding on each, and every record old enough to be indexed.
+fn repo() -> TempDir {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@example.com"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let done = Command::new("git").args(args).current_dir(r).status();
+        assert!(done.expect("spawn git").success(), "git {args:?}");
+    }
+    canon(r, &["init", "--no-harness", "--no-agents-md"]);
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop",
+        ],
+    );
+    for change in [SAVE, PAY] {
+        canon(
+            r,
+            &[
+                "changes",
+                "create",
+                "--id",
+                change,
+                "--subject",
+                "shop",
+                "--title",
+                change,
+            ],
+        );
+        note(r, change, "1");
+    }
+    settle(r);
+    dir
+}
+
+fn settle(repo: &Path) {
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    for file in records::files_below(&repo.join(".canon/ledger")) {
+        std::fs::File::options()
+            .write(true)
+            .open(file)
+            .unwrap()
+            .set_modified(written)
+            .unwrap();
+    }
+}
+
+fn findings_of(answer: &Value) -> usize {
+    answer["data"]["findings"]["items"]
+        .as_array()
+        .unwrap()
+        .len()
+}
+
+#[test]
+fn a_read_of_one_change_opens_no_other_changes_record_once_they_are_indexed() {
+    let dir = repo();
+    let r = dir.path();
+    canon(r, &["changes", "get", SAVE]);
+
+    // this process has read nothing yet, so what it counts is what the call opens
+    let findings = r.join(".canon/ledger/kind=finding");
+    let line = [
+        "canon",
+        "changes",
+        "get",
+        SAVE,
+        "--json",
+        "--repo",
+        r.to_str().unwrap(),
+    ];
+    let _answer = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
+    assert_eq!(
+        reads_under(&findings.join(format!("change={PAY}"))).files,
+        0
+    );
+    assert!(reads_under(&findings.join(format!("change={SAVE}"))).files > 0);
+}
+
+#[test]
+fn a_record_added_or_damaged_after_the_index_was_built_is_in_the_next_answer() {
+    let dir = repo();
+    let r = dir.path();
+    assert_eq!(findings_of(&canon(r, &["changes", "get", SAVE])), 1);
+
+    note(r, SAVE, "2");
+    assert_eq!(findings_of(&canon(r, &["changes", "get", SAVE])), 2);
+
+    let damaged = records::record_files(&r.join(".canon/ledger/kind=finding/change=cart-save"));
+    std::fs::write(&damaged[0], "{}\n").unwrap();
+    let answer = canon(r, &["changes", "get", SAVE]);
+    assert_eq!(answer["data"]["findings"]["state"], "unreadable");
+    assert_eq!(findings_of(&answer), 1);
+}
+
+/// The word after git's own options, each `-c` with the setting it takes.
+#[cfg(unix)]
+fn subcommand(line: &str) -> &str {
+    let mut words = line.split_whitespace();
+    while let Some(word) = words.next() {
+        if word == "-c" {
+            words.next();
+        } else if !word.starts_with('-') {
+            return word;
+        }
+    }
+    ""
+}
+
+/// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
+/// Counted by a `git` on the path that notes each call in `$CALLS` and runs the real one.
+#[cfg(unix)]
+#[test]
+fn a_warm_read_of_one_change_builds_no_tree() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = repo();
+    let r = dir.path();
+    for args in [&["add", "-A"][..], &["commit", "-q", "-m", "records"]] {
+        let done = Command::new("git").args(args).current_dir(r).status();
+        assert!(done.expect("spawn git").success(), "git {args:?}");
+    }
+    // a code file written a moment ago is not vouched for yet
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    for file in records::files_below(r) {
+        if !file.starts_with(r.join(".git")) {
+            std::fs::File::options()
+                .write(true)
+                .open(file)
+                .unwrap()
+                .set_modified(written)
+                .unwrap();
+        }
+    }
+    let first = canon(r, &["changes", "get", SAVE]);
+
+    let tools = TempDir::new().unwrap();
+    let path = std::env::var_os("PATH").unwrap();
+    let git = std::env::split_paths(&path)
+        .map(|folder| folder.join("git"))
+        .find(|file| file.is_file())
+        .expect("git on the path");
+    let shim = tools.path().join("git");
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\nexec '{}' \"$@\"\n",
+        git.display()
+    );
+    std::fs::write(&shim, script).unwrap();
+    std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let calls = tools.path().join("calls");
+    let shimmed = std::env::join_paths(
+        std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&path)),
+    )
+    .unwrap();
+    let out = hermetic::canon()
+        .args(["changes", "get", SAVE, "--json"])
+        .env("PATH", shimmed)
+        .env("CALLS", &calls)
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+
+    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(answer["data"], first["data"]);
+    let calls = std::fs::read_to_string(&calls).unwrap();
+    assert_eq!(
+        calls.lines().map(subcommand).collect::<Vec<_>>(),
+        ["rev-parse", "config", "status", "rev-parse"],
+        "{calls}"
+    );
+}

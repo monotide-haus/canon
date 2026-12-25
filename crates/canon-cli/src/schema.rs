@@ -100,7 +100,7 @@ pub const META: &[CommandMeta] = &[
     row("changes drop", Write, HUMAN),
     row("changes reopen", Write, HUMAN),
     row("briefs list", Read, &[P, O]),
-    row("changes get", Read, EVERYONE),
+    row("changes get", Read, EVERYONE).note("keeps a derived index of the record files and `.feature` files so that it opens only the change's own, and the code trees it computed so that git is not asked for them again: writes the gitignored .canon/index/records.json, .canon/index/code.json and .canon/index/.gitignore when what one says changed or it is missing; a current file is not written, and one that cannot be written changes no answer"),
     row("changes list", Read, EVERYONE),
     row("changes link", Write, &[P, I, O]),
     row("changes unlink", Write, &[P, I, O]),
