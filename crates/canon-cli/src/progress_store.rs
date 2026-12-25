@@ -1,4 +1,4 @@
-//! Where the `task`, `handoff` and `run` records are kept, shown (0.30 `record-links`).
+//! Where the `task` and `run` records are kept, shown (0.30 `record-links`).
 //!
 //! They live in `.canon/progress.db`, a sqlite file of the work tree the command ran in. A second worktree of
 //! one repository has its own file, which is right for what the file holds in a checkout (the scenario

@@ -33,8 +33,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   envelope, 열두 개 레코드 종류, 아홉 개 조인 스파인 키 newtype, 그리고
   생성된 JSON 스키마 + 조인 스파인 문서 출력을 담당합니다. 실행 계보도
   함께 담습니다: `Run.parent_run_id`는 서브에이전트 run을 부모 run에
-  연결하고, `Handoff.from_role`/`to_role`은 핸드오프의 양쪽 끝에 역할
-  타입을 부여합니다. `Task.depends_on`은 플랜 코퍼스에서 추출한
+  연결합니다. `Task.depends_on`은 플랜 코퍼스에서 추출한
   **선언된** 플랜 의도입니다 — canon은 이 의존성을 기록할 뿐,
   스케줄링하거나 실행하지 않습니다. dispatch는 불변 content-addressed
   ContextPack 계보도 기록합니다. 자세한 내용은 [`context-pack`](/ko/cli/#setup)을
@@ -79,8 +78,8 @@ canon-store는 모든 레코드 종류를 작업 트리의 디스크에 있는 �
 ┌──────────────────────┬──────────────────────────┬──────────────────────────┐
 │ ledger (Git)         │ progress database (SQLite)    │ attachments              │
 ├──────────────────────┼──────────────────────────┼──────────────────────────┤
-│ authored specs       │ task / handoff /         │ evidence bytes           │
-│ promoted strategies  │ run                      │ (.canon/artifacts/       │
+│ authored specs       │ task / run               │ evidence bytes           │
+│ promoted strategies  │                          │ (.canon/artifacts/       │
 │ evidence ledger      │ (.canon/progress.db,          │ sha256/, Git or Git LFS) │
 │ (Hive, append-only)  │ gitignored)              │                          │
 └──────────────────────┴──────────────────────────┴──────────────────────────┘

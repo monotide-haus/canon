@@ -707,7 +707,7 @@ fn task_output_sorts_by_change_id_then_task_number_not_merge_order() {
 }
 
 // ── s21: the progress-db-kind reader fold ──
-// `task`/`handoff`/`run` records live in `.canon/progress.db`, which keeps every
+// `task`/`run` records live in `.canon/progress.db`, which keeps every
 // version of a record; the reader folds them to the latest.
 
 /// design.md R3's row-count-parity mitigation: an unsuperseded `task`
@@ -755,38 +755,6 @@ fn fold_is_a_noop_for_an_unsuperseded_task_corpus() {
     );
 }
 
-/// design.md R3's row-count-parity mitigation, `handoff` kind.
-#[test]
-fn fold_is_a_noop_for_an_unsuperseded_handoff_corpus() {
-    let fixture = support::Fixture::new();
-    let now = Utc::now();
-    fixture.plant_handoff("20260713-0900-first-topic-a1a1", "v1", now);
-    fixture.plant_handoff(
-        "20260713-0901-second-topic-b2b2",
-        "v1",
-        now + Duration::seconds(1),
-    );
-
-    let output = fixture.run_canon(&["query", "--kind", "handoff", "--json"]);
-    assert!(
-        output.status.success(),
-        "stderr: {}",
-        support::stderr(&output)
-    );
-    let payload = data_of(&support::stdout(&output));
-    let ids: Vec<String> = payload["records"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|r| r["id"].as_str().unwrap().to_string())
-        .collect();
-    assert_eq!(
-        ids.len(),
-        2,
-        "one write per key must fold to exactly 2 rows, not fewer: {ids:?}"
-    );
-}
-
 /// design.md R3's second mitigation: a superseded `Task` (two writes,
 /// same `task_id`, one carrying a newer `at`) folds to exactly the
 /// newer version — regardless of which write physically landed last.
@@ -816,35 +784,6 @@ fn fold_resolves_to_the_newer_version_for_a_superseded_task() {
         "two versions of the same task_id must fold to exactly one row: {records:?}"
     );
     assert_eq!(records[0]["status"], "done", "the chronologically newer (done) version must win, not the physically-last-arrived (open) one");
-}
-
-/// design.md R3's second mitigation, `handoff` kind.
-#[test]
-fn fold_resolves_to_the_newer_version_for_a_superseded_handoff() {
-    let fixture = support::Fixture::new();
-    let now = Utc::now();
-    let newer_at = now + Duration::seconds(10);
-    let older_at = now;
-    fixture.plant_handoff("20260713-0900-supersede-test-a1b2", "v2", newer_at);
-    fixture.plant_handoff("20260713-0900-supersede-test-a1b2", "v1", older_at);
-
-    let output = fixture.run_canon(&["query", "--kind", "handoff", "--json"]);
-    assert!(
-        output.status.success(),
-        "stderr: {}",
-        support::stderr(&output)
-    );
-    let payload = data_of(&support::stdout(&output));
-    let records = payload["records"].as_array().unwrap();
-    assert_eq!(
-        records.len(),
-        1,
-        "two versions of the same handoff id must fold to exactly one row: {records:?}"
-    );
-    assert_eq!(
-        records[0]["body"]["fields"]["tag"], "v2",
-        "the chronologically newer version must win, not the physically-last-arrived one"
-    );
 }
 
 /// s47: `canon inventory sync` re-materializes a `Scenario` index

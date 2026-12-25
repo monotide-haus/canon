@@ -121,9 +121,9 @@
       "components": "`run_id`"
     },
     {
-      "id": "handoff",
-      "kind": "handoff",
-      "components": "`id`"
+      "id": "work-event",
+      "kind": "work_event",
+      "components": "`work_id`, `event_id`"
     },
     {
       "id": "review",

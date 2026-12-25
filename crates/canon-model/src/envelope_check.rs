@@ -98,7 +98,6 @@ pub const fn is_pre_058a_generation(kind: RecordKind, schema: u32) -> bool {
         }
         RecordKind::Scenario
         | RecordKind::Run
-        | RecordKind::Handoff
         | RecordKind::Divergence
         | RecordKind::Trajectory
         | RecordKind::StrategyItem
@@ -108,7 +107,8 @@ pub const fn is_pre_058a_generation(kind: RecordKind, schema: u32) -> bool {
         | RecordKind::WorkflowEvent => schema <= 1,
         RecordKind::PreservationEvent
         | RecordKind::ScenarioState
-        | RecordKind::FindingSettlement => false,
+        | RecordKind::FindingSettlement
+        | RecordKind::WorkEvent => false,
     }
 }
 

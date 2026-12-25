@@ -312,7 +312,7 @@ impl GateContext {
         for extra_kind in [
             RecordKind::Task,
             RecordKind::Run,
-            RecordKind::Handoff,
+            RecordKind::WorkEvent,
             RecordKind::Trajectory,
             RecordKind::WorkflowEvent,
             RecordKind::FindingSettlement,

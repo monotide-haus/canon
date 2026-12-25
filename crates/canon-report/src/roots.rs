@@ -25,7 +25,7 @@
 //! already tolerates zero matches).
 //!
 //! # The sqlite progress db
-//! `task`/`handoff`/`run` records live in `.canon/progress.db`
+//! `task`/`run` records live in `.canon/progress.db`
 //! ([`canon_store::storage::PROGRESS_DB`]), a local file that needs no
 //! credential, so the report reads it: [`Roots::progress_db`] names the file,
 //! and [`Roots::materialize_progress`] writes every `records_history` row as

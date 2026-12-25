@@ -8,11 +8,13 @@
 //! `PLAN_STALE` and nothing is deleted. The step deletes nothing else: a row of any other kind, and every file outside
 //! those directories, stay as they were. The migrate's own snapshot is taken before the step acts, so
 //! `canon migrate-revert` restores the files and `.canon/progress.db` as the snapshot held them.
+//!
+//! The rows of [`UNREAD_KIND`] are counted in the preview and stay where they are.
 
 use std::path::{Path, PathBuf};
 
 use canon_store::sqlite_tier::SqliteTier;
-use canon_store::tier::RetiredKind;
+use canon_store::tier::{RetiredKind, UNREAD_KIND};
 
 use crate::safety::Effect;
 
@@ -28,6 +30,8 @@ pub struct Plan {
     dirs: Vec<String>,
     /// `.canon/progress.db` when it holds rows of a retired kind, and their `(kind, id, digest)` keys.
     db: Option<(PathBuf, Vec<RowKey>)>,
+    /// How many rows of [`UNREAD_KIND`] `.canon/progress.db` holds.
+    unread: usize,
 }
 
 fn rel(repo: &Path, path: &Path) -> String {
@@ -94,9 +98,12 @@ pub fn plan(repo: &Path, ledger: &Path) -> Result<Plan, String> {
         let names: Vec<&str> = RetiredKind::ALL.iter().map(|k| k.as_str()).collect();
         let tier = SqliteTier::connect_read_only(&read_at)
             .map_err(|e| format!("cannot open {}: {e}", rel(repo, &read_at)))?;
-        let keys = tier
-            .row_keys_of_kinds(&names)
-            .map_err(|e| format!("cannot read {}: {e}", rel(repo, &read_at)))?;
+        let keys_of = |kinds: &[&str]| {
+            tier.row_keys_of_kinds(kinds)
+                .map_err(|e| format!("cannot read {}: {e}", rel(repo, &read_at)))
+        };
+        plan.unread = keys_of(&[UNREAD_KIND])?.len();
+        let keys = keys_of(&names)?;
         if !keys.is_empty() {
             plan.db = Some((repo.join(canon_store::storage::PROGRESS_DB), keys));
         }
@@ -162,17 +169,24 @@ impl Plan {
 
     /// The step's lines of the preview.
     pub fn lines(&self) -> Vec<String> {
-        if self.is_empty() {
-            return Vec::new();
+        let mut out = Vec::new();
+        if self.unread > 0 {
+            out.push(format!(
+                "canon migrate: note — {} row(s) of the `{UNREAD_KIND}` kind in .canon/progress.db are no longer read; they stay in the file",
+                self.unread
+            ));
         }
-        let mut out = vec![format!(
+        if self.is_empty() {
+            return out;
+        }
+        out.push(format!(
             "canon migrate: plan: delete {} file(s) under the retired `session` and `event` kinds' directories, and the rows of those kinds in .canon/progress.db ({}); nothing else is touched",
             self.files.len(),
             match self.row_counts().as_slice() {
                 [] => "none".to_string(),
                 counts => counts.iter().map(|(kind, n)| format!("{n} `{kind}`")).collect::<Vec<_>>().join(", "),
             }
-        )];
+        ));
         out.push("canon migrate: note — the backup this run takes first holds the files and .canon/progress.db as they are now; `canon migrate-revert` restores them from it, and nothing else can bring a deleted row back".to_string());
         out
     }

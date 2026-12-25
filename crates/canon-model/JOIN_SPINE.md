@@ -12,7 +12,7 @@ The eleven keys that join every canon-model record kind together (S1 design D3, 
 | `scenario_id` | `<area>.<surface>.<nn>` — `[a-z0-9-]+\.[a-z0-9-]+\.\d{2,}`; never renumbered once assigned | spec ↔ test ↔ ledger ↔ divergence |
 | `session_id` | opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format | run ↔ actor |
 | `run_id` | ULID (Crockford base32, 26 chars) — `ulid::Ulid` | run ↔ manifest |
-| `handoff_id` | the donor CLI's handoff-id grammar: `YYYYMMDD-HHmm-<topic-slug>-<nonce>` | handoff ↔ run ↔ change |
+| `work_id` | 1 to 128 characters of `A-Za-z0-9._~:@-`: a ULID in lowercase when canon makes it, else the id its maker gave | work ↔ its events ↔ the works that answer it |
 | `sha` / `pr` | git commit SHA-1: exactly 40 lowercase hex characters | reward signals ↔ trajectory |
 | `regime_key` | `<role>/<repo>/<area>/<hash>`, four `/`-separated segments, the last a lowercase-hex digest | strategy write ↔ retrieval (identical at both ends) |
 | `subject_id` | subject slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the durable product-unit identifier | subject ↔ change ↔ scenario |

@@ -112,7 +112,7 @@ plain number 1. Example: today's review path is 48 tokens, the new one 18.
 - **R6. Canonical text, then escape.** A typed component is written in its
   canonical lowercase form (a ULID such as `RunId` is case-insensitive
   Crockford, so it is written lowercase and stays 26 characters). A
-  free-text component (regime key segment, handoff id) has every
+  free-text component (regime key segment, work id) has every
   byte outside `[a-z0-9.-]` (uppercase and `_` included) replaced by `+` and
   two lowercase hex digits; a typed id with such a character (a task id's
   `#`) is escaped the same way. `+` is chosen because a path and a URL leave

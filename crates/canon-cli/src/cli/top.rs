@@ -149,7 +149,7 @@ pub struct RetrieveArgs {
 
 #[derive(Debug, Args)]
 pub struct QueryArgs {
-    /// Record kind to read (e.g. handoff, strategy_item)
+    /// Record kind to read (e.g. work_event, strategy_item)
     #[arg(long, value_parser = crate::query::kind_parser(), value_name = "KIND")]
     pub kind: RecordKind,
     /// Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)

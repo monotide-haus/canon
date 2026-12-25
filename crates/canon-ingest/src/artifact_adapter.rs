@@ -25,7 +25,7 @@ use std::path::PathBuf;
 
 use canon_model::evidence::RawRecord;
 use canon_model::files::canon_yaml::ArtifactSourceConfig;
-use canon_model::ids::{RoleId, ScenarioId, TaskId};
+use canon_model::ids::{RoleId, ScenarioId};
 use chrono::{DateTime, Utc};
 
 /// What one [`ArtifactAdapter::parse`] call actually reads — resolved
@@ -43,22 +43,18 @@ pub enum ArtifactSourceHandle {
     Records(Vec<RawRecord>),
 }
 
-/// The S1 join-spine identifier an [`ArtifactEvent`] is keyed by — the
-/// key kinds an artifact can name (`scenario_id`,
-/// `task_id`; `change_id` is not listed separately because
-/// `TaskId::change_id()` already decomposes it, join-spine spec).
+/// The S1 join-spine identifier an [`ArtifactEvent`] is keyed by.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ArtifactJoinKey {
     Scenario(ScenarioId),
-    Task(TaskId),
 }
 
 impl ArtifactJoinKey {
     /// The concrete join-spine id string this key names
-    /// (`"platformer.hud.01"`, `"my-change#1.2"`) —
+    /// (`"platformer.hud.01"`) —
     /// deliberately NOT the source-kind-TAGGED identity string
     /// (`canon-cli::artifact_ingest::join_key_identity`'s
-    /// `scenario:`/`task:` prefixing, which exists so two
+    /// `scenario:` prefixing, which exists so two
     /// same-spelled ids of different kinds can never collide inside a
     /// digest).
     ///
@@ -72,7 +68,6 @@ impl ArtifactJoinKey {
     pub fn as_str(&self) -> &str {
         match self {
             Self::Scenario(id) => id.as_str(),
-            Self::Task(id) => id.as_str(),
         }
     }
 }
@@ -768,10 +763,6 @@ mod tests {
         assert_eq!(
             ArtifactJoinKey::Scenario(ScenarioId::parse("platformer.hud.01").unwrap()).as_str(),
             "platformer.hud.01"
-        );
-        assert_eq!(
-            ArtifactJoinKey::Task(TaskId::parse("frozen-fixture-change#1.4").unwrap()).as_str(),
-            "frozen-fixture-change#1.4"
         );
     }
 

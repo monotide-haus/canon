@@ -23,9 +23,8 @@ Scaffold `canon.yaml`, then validate and index a spec corpus.
 
    Writes a working `canon.yaml`. `canon init` keeps durable, reviewable
    records in Git and high-volume operational records in a local SQLite
-   file. Ten of canon-model's thirteen record kinds go to the git-backed
-   ledger (`.canon/ledger`); `task`, `handoff`, and `run` go to
-   `.canon/progress.db` (gitignored). The place is fixed, so `canon.yaml` holds
+   file. `task` and `run` records go to `.canon/progress.db` (gitignored),
+   every other kind to the git-backed ledger (`.canon/ledger`). The place is fixed, so `canon.yaml` holds
    only a `storage:` block, one real `specs.roots[]` entry and an empty
    `plans: { sources: [] }`:
 

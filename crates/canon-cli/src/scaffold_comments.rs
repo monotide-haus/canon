@@ -131,6 +131,11 @@ pub const ROWS: &[Row] = &[
         }],
         since: "0.54.0",
     },
+    Row {
+        current: &["# Where records live is fixed: task and run in this work tree's"],
+        old: &[Old { lines: &["# Where records live is fixed: task, handoff and run in this work tree's"], written: "0.47.0–0.63.1" }],
+        since: "0.64.0",
+    },
 ];
 
 /// One line the step replaces or deletes: its number in the file (from 1), the line as an earlier canon wrote it, and the

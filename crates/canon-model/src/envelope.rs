@@ -27,7 +27,9 @@ pub enum RecordKind {
     Task,
     Scenario,
     Run,
-    Handoff,
+    // One event of a work (0.64), in the place of the kind `handoff`: `crate::work_event`. Plain line comment, NOT a doc
+    // comment — see the `Subject` note below.
+    WorkEvent,
     Review,
     Divergence,
     Trajectory,
@@ -77,7 +79,7 @@ impl RecordKind {
         RecordKind::Task,
         RecordKind::Scenario,
         RecordKind::Run,
-        RecordKind::Handoff,
+        RecordKind::WorkEvent,
         RecordKind::Review,
         RecordKind::Divergence,
         RecordKind::Trajectory,
@@ -102,7 +104,7 @@ impl RecordKind {
             RecordKind::Task => "task",
             RecordKind::Scenario => "scenario",
             RecordKind::Run => "run",
-            RecordKind::Handoff => "handoff",
+            RecordKind::WorkEvent => "work_event",
             RecordKind::Review => "review",
             RecordKind::Divergence => "divergence",
             RecordKind::Trajectory => "trajectory",
@@ -151,9 +153,9 @@ impl RecordKind {
     ///   the list `subject_ids`, and a plan-imported change's `at` is the
     ///   same byte-stable source mtime, so a pre-0.18 and a 0.18 record
     ///   of one `change_id` can tie on `at` the same way.
-    /// - **`Run` and `Handoff` stay `1`** even though they ALSO gained
+    /// - **`Run` stayed `1`** even though it ALSO gained
     ///   fields on the same branch (`Run.parent_run_id`,
-    ///   `Run.injected_guidance`, the handoff role fields). Their `at`
+    ///   `Run.injected_guidance`). Its `at`
     ///   is stamped at DERIVATION time (`Utc::now()` at the dispatch
     ///   boundary, or the ingested transcript's own instant), so a
     ///   re-derivation always advances `at` and the two generations can
@@ -178,14 +180,14 @@ impl RecordKind {
             | RecordKind::StrategyItem => 3,
             RecordKind::Scenario
             | RecordKind::Run
-            | RecordKind::Handoff
             | RecordKind::Divergence
             | RecordKind::Trajectory
             | RecordKind::Subject
             | RecordKind::WorkflowEvent => 2,
             RecordKind::PreservationEvent
             | RecordKind::ScenarioState
-            | RecordKind::FindingSettlement => 1,
+            | RecordKind::FindingSettlement
+            | RecordKind::WorkEvent => 1,
         }
     }
 
@@ -202,14 +204,14 @@ impl RecordKind {
             | RecordKind::StrategyItem => &[1, 2, 3],
             RecordKind::Scenario
             | RecordKind::Run
-            | RecordKind::Handoff
             | RecordKind::Divergence
             | RecordKind::Trajectory
             | RecordKind::Subject
             | RecordKind::WorkflowEvent => &[1, 2],
             RecordKind::PreservationEvent
             | RecordKind::ScenarioState
-            | RecordKind::FindingSettlement => &[1],
+            | RecordKind::FindingSettlement
+            | RecordKind::WorkEvent => &[1],
         }
     }
 
@@ -522,9 +524,7 @@ mod tests {
     /// The `s38-evidence-bearing-memory` bump, asserted structurally so
     /// a future field addition cannot quietly bump a kind whose `at` is
     /// derivation-time (and therefore cannot tie) — see
-    /// [`RecordKind::schema_version`]'s bump rule. `Run` and `Handoff`
-    /// are named explicitly because both DID gain fields on the same
-    /// branch that bumped `Task` and both deliberately stayed at `1`.
+    /// [`RecordKind::schema_version`]'s bump rule.
     #[test]
     fn only_the_bumped_kinds_carry_a_bumped_schema_generation() {
         assert_eq!(
@@ -552,11 +552,6 @@ mod tests {
             2,
             "Run gained 0.58a envelope fields (gen 2)"
         );
-        assert_eq!(
-            RecordKind::Handoff.schema_version(),
-            2,
-            "Handoff gained 0.58a envelope fields (gen 2)"
-        );
         for kind in RecordKind::ALL {
             if matches!(
                 kind,
@@ -580,12 +575,9 @@ mod tests {
                 RecordKind::PreservationEvent
                     | RecordKind::ScenarioState
                     | RecordKind::FindingSettlement
+                    | RecordKind::WorkEvent
             ) {
-                assert_eq!(
-                    kind.schema_version(),
-                    1,
-                    "{kind:?} enters at generation 1 in 0.58"
-                );
+                assert_eq!(kind.schema_version(), 1, "{kind:?} enters at generation 1");
                 continue;
             }
             assert_eq!(

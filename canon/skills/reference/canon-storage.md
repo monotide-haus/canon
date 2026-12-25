@@ -8,8 +8,8 @@ The canonical list of these record kinds is `docs/cli/canon.cli.json`.
 
 | record | place | in git |
 | --- | --- | --- |
-| `task`, `handoff`, `run` | `.canon/progress.db` (sqlite, one per working tree) | no |
-| the other ten kinds (`change`, `evidence`, `strategy_item`, …) | `.canon/ledger/` (latest version) and `.canon/archive/` (superseded versions) | yes |
+| `task`, `run` | `.canon/progress.db` (sqlite, one per working tree) | no |
+| the other kinds (`change`, `evidence`, `strategy_item`, …) | `.canon/ledger/` (latest version) and `.canon/archive/` (superseded versions) | yes |
 | evidence attachment bytes | `.canon/artifacts/sha256/<digest>` | yes; through git LFS with `attachments: lfs` |
 | learn parquet | `.canon/learn/` | no |
 
@@ -72,12 +72,12 @@ Migrate reads the old values and does this with them:
 
 ## Reading records
 
-`canon query --kind <kind>` opens only the store of that kind. A damaged `.canon/progress.db` stops `--kind task`, `--kind handoff` and `--kind run` and leaves every ledger kind readable. A `.canon/progress.db` that does not exist yet reads as empty, and a read does not create it.
+`canon query --kind <kind>` opens only the store of that kind. A damaged `.canon/progress.db` stops `--kind task` and `--kind run` and leaves every ledger kind readable. A `.canon/progress.db` that does not exist yet reads as empty, and a read does not create it.
 
 ```bash
-# Read a kind. --kind is the kind wire string (`change`, `handoff`, …):
+# Read a kind. --kind is the kind wire string (`change`, `task`, …):
 # the stable snake_case name the record's own `kind` field holds.
-canon query --kind handoff --since 2026-06-01T00:00:00Z
+canon query --kind task --since 2026-06-01T00:00:00Z
 
 # Machine-readable output instead of the human table.
 canon query --kind trajectory --json

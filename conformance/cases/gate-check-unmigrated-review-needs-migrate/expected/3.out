@@ -1,7 +1,7 @@
 canon migrate: plan: rename 10 record file(s) to the 0.30 rule (`kind=<kind>/<components>_<digest8>.json`; evidence is `kind=evidence`, its body's kind value and digest change), before any other step
 canon migrate: plan: record the 0.29 key, 12-hex digest and body of each of the 1 evidence file(s) first; the pre-0.23 review pins are judged against that record
 canon migrate: plan:
-  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/
+  .gitignore: add .canon/progress.db*, .canon/audit/, .canon/ledger/kind=scenario/, .canon/archive/kind=scenario/, .canon/scenario-index.lock, .canon/artifact-store.lock, .canon/repo-write.lock, .canon/dashboard-snapshot/, .canon/learn/, .canon/migrate-backup/, .canon/migrate/, .canon/index/, .canon/works.db*
   write .canon/.gitattributes (add *.jsonl -text: git leaves the bytes of evidence files as they are)
   rebuild the scenario index (full sync)
   change           would move 1 of 2 file(s) (0.2 KiB); 1 stay
@@ -10,4 +10,4 @@ canon ledger compact: 4 superseded version(s) would move to .canon/archive; noth
 canon migrate: would leave 1 old review(s) as they are; none of them counts until its scenario is reviewed again (`canon reviews scenario`), and a later `canon migrate` judges them again:
   cart.add.01 (project root), reviewed by reviewer-2 at <ts>: cannot check: commit 01234567 is not in this repository; if it exists elsewhere, run `git fetch <remote> 0123456789abcdef0123456789abcdef01234567` and preview again
 canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format 0.63.1 when it needs it
-planDigest sha256:6b828130dfdec2968883a6de78abfa1e9b24715a99177d5e2478539775805d6c; nothing written. To act: canon migrate --commit --plan-digest=sha256:6b828130dfdec2968883a6de78abfa1e9b24715a99177d5e2478539775805d6c
+planDigest sha256:a0ccbdecc3cda86150edeaf3c99a77032d014fe6af5c9e55fac37dcae2dfc637; nothing written. To act: canon migrate --commit --plan-digest=sha256:a0ccbdecc3cda86150edeaf3c99a77032d014fe6af5c9e55fac37dcae2dfc637

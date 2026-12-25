@@ -140,8 +140,8 @@ pub fn hive_object_key(
     Ok(resolve_name(kind, json)?.relative_path(kind.as_str(), extension))
 }
 
-/// The path a git tier keeps a file of this one record at: the name of [`hive_object_key`], for a review and a finding in
-/// their folder ([`layout::folder`]). For evidence it is the file a command that recorded this record alone would write; a
+/// The path a git tier keeps a file of this one record at: the name of [`hive_object_key`], for a kind with folders in
+/// its folder ([`layout::folder`]). For evidence it is the file a command that recorded this record alone would write; a
 /// record that already stands in a file is where the scan found it.
 pub fn expected_relative_path(
     kind: RecordKind,
@@ -295,7 +295,7 @@ pub(crate) fn validate_body_after_envelope(
         Change, ChangeState, Divergence, Finding, FindingSettlement, PreservationEvent, Review,
         Run, Scenario, ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
     };
-    use canon_model::Handoff;
+    use canon_model::WorkEvent;
 
     macro_rules! try_deserialize {
         ($ty:ty) => {
@@ -311,7 +311,7 @@ pub(crate) fn validate_body_after_envelope(
         RecordKind::Task => try_deserialize!(Task),
         RecordKind::Scenario => try_deserialize!(Scenario),
         RecordKind::Run => try_deserialize!(Run),
-        RecordKind::Handoff => try_deserialize!(Handoff),
+        RecordKind::WorkEvent => try_deserialize!(WorkEvent),
         RecordKind::Review => try_deserialize!(Review),
         RecordKind::Divergence => try_deserialize!(Divergence),
         RecordKind::Trajectory => try_deserialize!(Trajectory),
@@ -552,6 +552,12 @@ mod tests {
             .to_str()
             .unwrap()
             .starts_with("kind=finding/change=add-login/add-login_1_2_"));
+        let event = json!({"kind": "work_event", "work_id": "w1", "event_id": "01M9ZZN98KG7C8RR2WP9J5VPK8"});
+        let path = expected_relative_path(RecordKind::WorkEvent, &event).unwrap();
+        assert!(path
+            .to_str()
+            .unwrap()
+            .starts_with("kind=work_event/work=w1/w1_01m9zzn98kg7c8rr2wp9j5vpk8_"));
     }
 
     /// What 0.30 to 0.63.0 wrote is the old layout, and only where 0.63.1 keeps it elsewhere.
@@ -710,8 +716,8 @@ mod tests {
         );
         assert!(stem(RecordKind::StrategyItem, &json)
             .starts_with("implementer+2fcanon+2fjoin-spine+2f9c93d024b1a2_"));
-        let handoff = json!({"kind": "handoff", "id": "Sess_1/x"});
-        assert!(stem(RecordKind::Handoff, &handoff).starts_with("+53ess+5f1+2fx_"));
+        let free = json!({"kind": "strategy_item", "regime_key": "Sess_1/x"});
+        assert!(stem(RecordKind::StrategyItem, &free).starts_with("+53ess+5f1+2fx_"));
     }
 
     #[test]

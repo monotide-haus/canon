@@ -2109,12 +2109,12 @@ trust_required:
         // A registry keyed to a DIFFERENT `RecordKind` than
         // `POLICY_BINDING_KIND` — exactly `bindings_for`'s documented
         // panic condition.
-        let handoff_schema = canon_model::schema_export::record_schemas()
+        let run_schema = canon_model::schema_export::record_schemas()
             .into_iter()
-            .find(|(kind, _)| *kind == RecordKind::Handoff)
-            .expect("canon-model exports a Handoff schema")
+            .find(|(kind, _)| *kind == RecordKind::Run)
+            .expect("canon-model exports a Run schema")
             .1;
-        let registry = SchemaRegistry::single(RecordKind::Handoff, handoff_schema);
+        let registry = SchemaRegistry::single(RecordKind::Run, run_schema);
 
         let resolution = PolicyResolution::resolve(dir.path(), &registry);
 

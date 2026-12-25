@@ -67,8 +67,7 @@
 //! `regime_key`'s `<hash>` component is
 //! [`canon_ingest::digest::content_digest`] of the source event's
 //! own [`event_identity`] (`scenario:<id>@<project_id>` /
-//! `scenario:<id>@-` when the event names no project /
-//! `task:<id>`) — the same digest primitive plan cursor
+//! `scenario:<id>@-` when the event names no project) — the same digest primitive plan cursor
 //! file names use (not a new hashing scheme) to give related events sharing one
 //! identity (e.g. an open review finding and its later remediation on
 //! ONE project's scenario) the identical `regime_key`, folding them
@@ -915,17 +914,14 @@ impl ScenarioTitleIndex {
     }
 
     /// The title `join_key` names, or `None` — which is the ONLY
-    /// outcome for a non-scenario join key (a `task:` id has
-    /// no scenario to name), an id this index never saw, or an id two
+    /// outcome for an id this index never saw, or an id two
     /// projects both define that `project_id` does not disambiguate.
     ///
     /// `None` is not a degraded rendering, it is the s38 rendering:
     /// [`RegimeEvidence::trajectory_text`] then emits its pre-s39 `task`
     /// byte for byte, so this whole join is purely additive.
     fn title_for(&self, join_key: &ArtifactJoinKey, project_id: Option<&str>) -> Option<&str> {
-        let ArtifactJoinKey::Scenario(scenario_id) = join_key else {
-            return None;
-        };
+        let ArtifactJoinKey::Scenario(scenario_id) = join_key;
         let by_project = self.titles.get(scenario_id.as_str())?;
         let title = match project_id {
             Some(project) => by_project.get(project)?,
@@ -1093,8 +1089,6 @@ const UNKNOWN_PROJECT: &str = "-";
 /// - `scenario:<scenario_id>@<project_id>`
 /// - `scenario:<scenario_id>@-` — no project, or one that is not a
 ///   well-formed [`ProjectId`] ([`UNKNOWN_PROJECT`])
-/// - `task:<task_id>` — the key names no project, so the form does not
-///   change
 ///
 /// `project_id` reaches here from adapter-emitted `detail`
 /// ([`event_project_id`]), i.e. artifact-supplied text of arbitrary
@@ -1109,14 +1103,10 @@ const UNKNOWN_PROJECT: &str = "-";
 /// the raw string — a wrong title costs prose, a wrong identity costs a
 /// join.)
 fn join_key_identity(key: &ArtifactJoinKey, project_id: Option<&str>) -> String {
-    match key {
-        ArtifactJoinKey::Scenario(id) => {
-            let parsed = project_id.and_then(|raw| ProjectId::parse(raw).ok());
-            let project = parsed.as_ref().map_or(UNKNOWN_PROJECT, ProjectId::as_str);
-            format!("scenario:{}@{project}", id.as_str())
-        }
-        ArtifactJoinKey::Task(id) => format!("task:{}", id.as_str()),
-    }
+    let ArtifactJoinKey::Scenario(id) = key;
+    let parsed = project_id.and_then(|raw| ProjectId::parse(raw).ok());
+    let project = parsed.as_ref().map_or(UNKNOWN_PROJECT, ProjectId::as_str);
+    format!("scenario:{}@{project}", id.as_str())
 }
 
 /// ONE event's [`join_key_identity`] — the single place both the
@@ -1574,8 +1564,7 @@ struct AntecedentEvent {
 /// (s39 `joined-evidence-grounding`).
 ///
 /// Keyed by the SOURCE-KIND-TAGGED identity rather than the bare
-/// [`ArtifactJoinKey::as_str`], so a `task:x` finding can never attach
-/// itself to a `scenario:x` verdict. It is the same string
+/// [`ArtifactJoinKey::as_str`]. It is the same string
 /// [`regime_hash`] digests, which makes "shares my join key" and "would
 /// have folded onto my regime" one question instead of two that can
 /// disagree. `BTreeMap` (not a hash map) because a bucket's contents
@@ -3117,24 +3106,6 @@ mod tests {
     }
 
     #[test]
-    fn a_non_scenario_identity_carries_no_project_segment() {
-        // A task-keyed event names no project, so its identity must be
-        // byte-identical whatever `detail` happens to carry — otherwise
-        // stored regimes would re-key.
-        let task = ArtifactJoinKey::Task(
-            canon_model::ids::TaskId::parse("frozen-fixture-change#1.4").unwrap(),
-        );
-        assert_eq!(
-            join_key_identity(&task, None),
-            "task:frozen-fixture-change#1.4"
-        );
-        assert_eq!(
-            join_key_identity(&task, Some("platformer")),
-            "task:frozen-fixture-change#1.4"
-        );
-    }
-
-    #[test]
     fn load_artifact_source_config_resolves_configured_paths_against_repo_and_leaves_others_unconfigured(
     ) {
         let repo = Path::new("/tmp/some-repo");
@@ -4093,34 +4064,6 @@ mod tests {
         assert_eq!(
             rendered_task(&key, vec![joined]),
             "platformer.hud.02: review attestation"
-        );
-    }
-
-    #[test]
-    fn a_non_scenario_join_key_renders_the_s38_task_byte_for_byte() {
-        // A task-keyed trajectory has no scenario to name, so
-        // the join must not merely MISS — it is never attempted, and the
-        // rendered text stays indistinguishable from s38's.
-        let key = regime("platformer", "41fdd8c5");
-        let titles = moving_platform_index();
-        let task_key = ArtifactJoinKey::Task(
-            canon_model::ids::TaskId::parse("frozen-fixture-change#1.4").unwrap(),
-        );
-        assert_eq!(titles.title_for(&task_key, Some("platformer")), None);
-        assert_eq!(titles.title_for(&task_key, None), None);
-
-        let joined = derived_joined(
-            &titles,
-            "ledger",
-            &key,
-            task_key,
-            Some("platformer"),
-            Kind::PrMergeNoRevert,
-            "2026-07-14T21:38:36Z",
-        );
-        assert_eq!(
-            rendered_task(&key, vec![joined]),
-            "frozen-fixture-change#1.4: PR merge with no revert"
         );
     }
 

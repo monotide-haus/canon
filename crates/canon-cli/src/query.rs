@@ -103,7 +103,7 @@ fn check_references(
 }
 
 /// `--kind`'s `clap` value parser — `<k>` is a [`RecordKind`] spelled by
-/// [`RecordKind::as_str`] (e.g. `handoff`, `strategy_item`, `evidence`): the
+/// [`RecordKind::as_str`] (e.g. `work_event`, `strategy_item`, `evidence`): the
 /// one name every surface uses, the record's own `kind` field, the ledger
 /// directory and `canon.yaml`'s `routing`/`aging` keys (0.30).
 pub fn parse_kind(s: &str) -> Result<RecordKind, RecordKindError> {
@@ -397,7 +397,7 @@ fn scope_sort_key(kind: RecordKind, raw: &RawRecord) -> (String, Vec<u64>) {
     }
 }
 
-/// The kinds kept in `.canon/progress.db` (`task`, `handoff`, `run`) hold every
+/// The kinds kept in `.canon/progress.db` (`task`, `run`) hold every
 /// retained historical version of a record, not one row per key — a raw
 /// `Store::query` result for one of them is not safe to hand straight to
 /// [`apply_scope`]/[`rollup_for`]. Folds via the SAME shared
@@ -548,7 +548,6 @@ fn is_key_ordered(kind: RecordKind) -> bool {
     matches!(
         kind,
         RecordKind::Task
-            | RecordKind::Handoff
             | RecordKind::Run
             | RecordKind::Subject
             | RecordKind::Finding

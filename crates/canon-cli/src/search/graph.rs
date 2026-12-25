@@ -166,6 +166,13 @@ fn record_title(version: &Version) -> String {
                     .join(" "),
             )
         }
+        RecordKind::WorkEvent => Some(
+            [pick("event"), pick("title").or_else(|| pick("work_id"))]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
         _ => pick("title").or_else(|| pick("summary")),
     }
     .filter(|title| !title.is_empty())
@@ -185,7 +192,6 @@ enum Target {
     Subject,
     Task,
     Run,
-    Handoff,
     Scenario,
     Review,
 }
@@ -244,15 +250,12 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
         RecordKind::WorkflowEvent | RecordKind::FindingSettlement => {
             one("change_id", Target::Change, None);
         }
-        RecordKind::Handoff => {
-            one("parent_handoff_id", Target::Handoff, None);
-            one("openspec_change_slug", Target::Change, None);
-        }
         RecordKind::Scenario => one("subject_id", Target::Subject, None),
         RecordKind::Change
         | RecordKind::Subject
         | RecordKind::Task
-        | RecordKind::PreservationEvent => {}
+        | RecordKind::PreservationEvent
+        | RecordKind::WorkEvent => {}
     }
     let lists: &[(&'static str, Target)] = match kind {
         RecordKind::Change => &[("subject_ids", Target::Subject)],
@@ -290,7 +293,6 @@ fn target_of(kind: RecordKind) -> Option<Target> {
         RecordKind::Subject => Some(Target::Subject),
         RecordKind::Task => Some(Target::Task),
         RecordKind::Run => Some(Target::Run),
-        RecordKind::Handoff => Some(Target::Handoff),
         _ => None,
     }
 }

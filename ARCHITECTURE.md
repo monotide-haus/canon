@@ -229,7 +229,7 @@ described as improving agent outcomes.
 `canon.yaml` is the repository configuration source; its optional `storage:`
 block (`mode: local`, `attachments: git | lfs`) is the whole storage
 configuration. Durable authored specs, reviews, divergences, evidence, findings,
-and strategies are written to the git-backed ledger; live task/handoff/run state
+and strategies are written to the git-backed ledger; live task/run state
 to `.canon/progress.db`; raw trajectories live in the learn store under
 `.canon/learn/`. `canon-store`'s `placement` resolves the place of a kind, not
 callers branching on a backend.

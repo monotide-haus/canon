@@ -129,8 +129,8 @@ fn old_files(root: &Path) -> Vec<String> {
         if !name.starts_with("kind=") || !entry.file_type().is_ok_and(|t| t.is_dir()) {
             continue;
         }
-        // A retired kind's files (`kind=session/`, `kind=event/`) are never counted: nothing reads or renames them.
-        if canon_store::tier::RetiredKind::parse(name.trim_start_matches("kind=")).is_some() {
+        // The files of a kind canon no longer has are never counted: nothing reads or renames them.
+        if canon_store::tier::is_former_kind(name.trim_start_matches("kind=")) {
             continue;
         }
         let legacy_dir = name == LEGACY_KIND_DIR;

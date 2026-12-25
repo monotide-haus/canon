@@ -1,6 +1,6 @@
 //! Where canon keeps its records, and the `canon.yaml` keys that say how.
 //!
-//! Placement is fixed and cannot be configured: `task`, `handoff` and `run` live in the
+//! Placement is fixed and cannot be configured: `task` and `run` live in the
 //! work tree's own sqlite file ([`PROGRESS_DB`], never committed), every other record kind in the
 //! git ledger ([`LEDGER_ROOT`], with the superseded versions in `.canon/archive`).
 //! [`placement`] is the one place that says which. The setting is `storage:`:
@@ -19,10 +19,10 @@
 use canon_model::envelope::RecordKind;
 use canon_model::paths;
 
-/// The ledger of the ten committed record kinds, relative to the repository root.
+/// The ledger of the committed record kinds, relative to the repository root.
 pub const LEDGER_ROOT: &str = paths::LEDGER_DIR;
 
-/// The work tree's sqlite file for `task`, `handoff` and `run`, relative to the repository root.
+/// The work tree's sqlite file for `task` and `run`, relative to the repository root.
 pub const PROGRESS_DB: &str = paths::PROGRESS_DB_FILE;
 
 /// The name [`PROGRESS_DB`] had before 0.51; see [`progress_db_state`].
@@ -118,7 +118,7 @@ impl Placement {
 /// The store `kind` lives in.
 pub const fn placement(kind: RecordKind) -> Placement {
     match kind {
-        RecordKind::Task | RecordKind::Handoff | RecordKind::Run => Placement::Progress,
+        RecordKind::Task | RecordKind::Run => Placement::Progress,
         _ => Placement::Ledger,
     }
 }
@@ -228,16 +228,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn placement_puts_task_handoff_run_in_the_progress_file_and_the_others_in_the_ledger() {
+    fn placement_puts_task_and_run_in_the_progress_file_and_the_others_in_the_ledger() {
         let progress: Vec<_> = RecordKind::ALL
             .into_iter()
             .filter(|kind| placement(*kind) == Placement::Progress)
             .collect();
-        assert_eq!(
-            progress,
-            [RecordKind::Task, RecordKind::Run, RecordKind::Handoff]
-        );
-        assert_eq!(RecordKind::ALL.len() - progress.len(), 14);
+        assert_eq!(progress, [RecordKind::Task, RecordKind::Run]);
+        assert_eq!(RecordKind::ALL.len() - progress.len(), 15);
     }
 
     #[test]

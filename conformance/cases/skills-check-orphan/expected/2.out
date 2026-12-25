@@ -24,3 +24,4 @@ owned-paths: canon writes these; exclude them from formatters and linters:
   .canon/skills/**
   .canon/strategies/**
   .canon/vocab/**
+  .canon/works.db*

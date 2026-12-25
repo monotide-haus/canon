@@ -6,7 +6,7 @@
 //! never silently drift from the types that implement it.
 
 use crate::ids::{
-    ChangeId, HandoffId, RegimeKey, ReviewId, RunId, ScenarioId, Sha, SubjectId, TaskId,
+    ChangeId, RegimeKey, ReviewId, RunId, ScenarioId, Sha, SubjectId, TaskId, WorkId,
     WorkflowEventId,
 };
 
@@ -53,9 +53,9 @@ pub fn rows() -> Vec<JoinSpineRow> {
             joins: RunId::JOINS,
         },
         JoinSpineRow {
-            key: "handoff_id",
-            grammar: HandoffId::GRAMMAR,
-            joins: HandoffId::JOINS,
+            key: "work_id",
+            grammar: WorkId::GRAMMAR,
+            joins: WorkId::JOINS,
         },
         JoinSpineRow {
             key: "sha` / `pr",

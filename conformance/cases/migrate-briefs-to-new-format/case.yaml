@@ -4,7 +4,7 @@ steps:
     exit: 1
   - args: [migrate]
     exit: 0
-  - args: [migrate, --commit, --plan-digest, "sha256:a9f04aea71dd07bcce96638c23f33514edc4fbb4243764d61c9b8ec92165b1c8"]
+  - args: [migrate, --commit, --plan-digest, "sha256:b3d9f57b50a4e9b2763519eea40e993f053e7bf296d44ab9fcdf7e03c98c345e"]
     exit: 0
   - args: [briefs, check, add-login]
     exit: 1
