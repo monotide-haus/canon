@@ -6,6 +6,8 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
 
+`0.65.0-rc.1` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.1`, and `0.65.0-rc.1` as the version of the image and the chart. `latest` stays on the stable release.
+
 ### Added
 
 - `canon works describe` says what a work that came from another tool is about and delivers, and compares it with the others. Such a work is claimed, saved and released as it is; `works hand` and `works close` refuse it with `WORK_DESCRIPTION_REQUIRED` until then.

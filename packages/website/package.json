@@ -1,6 +1,6 @@
 {
   "name": "@canon/website",
-  "version": "0.64.0",
+  "version": "0.65.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {
