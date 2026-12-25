@@ -127,7 +127,7 @@ Secrets are files. Git gets them from a credential helper. They are never in an 
 - A text that does not pass canon's own check is taken back. A published workflow version cannot change. A brief with blockers is saved and says so: it is a draft, and its approval refuses them.
 - Saving a brief records its author.
 
-A change also holds files: receipts, images, and what a workflow step names. They lie beside its brief, and `files.list`, `files.get` and `files.put` are the one way to them. Bytes are sent first with `PUT /repos/{owner}/{name}/uploads/{sha256}`, at most `uploads.maxMib` of the server's settings, by default 25 MiB; `OPTIONS` on the same path says how much, so that a client refuses a larger file before it sends it. An upload that nothing uses is deleted after a day.
+A change also holds files: receipts, images, and what a workflow step names. They lie beside its brief, and `files.list`, `files.get` and `files.put` are the one way to them. Bytes are sent first with `PUT /repos/{owner}/{name}/uploads/{sha256}`, at most `uploads.maxMib` of the server's settings, by default 25 MiB; `OPTIONS` on the same path says how much, so that a client refuses a larger file before it sends it. An upload that nothing uses is deleted after a day. A file sent for a call about works may be of a private one, so it is deleted when that call ends, whatever its outcome; a repeat sends it again.
 
 ## Identity
 

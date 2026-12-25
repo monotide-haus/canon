@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
+use canon_model::works_place::{CoveredRepository, WorksPlace, WORKS_ENV};
 use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::http::Front;
@@ -261,7 +262,8 @@ fn start_in_line(
             NonZeroUsize::new(places).expect("a place"),
             u64::MAX,
             patience,
-        )),
+        ))
+        .with_works(&moved.data, None),
     );
     let front = Arc::new(Front::new(
         operations,
@@ -555,6 +557,7 @@ fn canon_printed(
         .env("CANON_RECORDS_REF", RECORDS_REF)
         .env("CANON_TOKEN_NAME", "agent")
         .env("CANON_SERVED", "1")
+        .env(WORKS_ENV, works_of(folder))
         .env("CANON_ROLE", caller.role.expect("a role"))
         .env("CANON_ACTOR", caller.actor.expect("an actor"))
         .env(
@@ -583,6 +586,25 @@ fn canon_printed(
         String::from_utf8(output.stdout).expect("UTF-8"),
         String::from_utf8(output.stderr).expect("UTF-8"),
     )
+}
+
+/// What a server tells canon of the works, for a server of the repository in `folder` alone. The database is where git and the
+/// server do not look.
+fn works_of(folder: &Path) -> String {
+    let place = WorksPlace {
+        db: folder.join(".git/works.db").display().to_string(),
+        here: REPOSITORY.to_string(),
+        private: None,
+        repositories: vec![CoveredRepository {
+            name: REPOSITORY.to_string(),
+            readable: true,
+            writable: true,
+            not_ready: None,
+        }],
+        repeat: false,
+        seen: Vec::new(),
+    };
+    serde_json::to_string(&place).expect("it serializes")
 }
 
 /// `value` without what differs between two runs of one call: times, and the ids made from them.
@@ -1326,6 +1348,91 @@ fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(!path.exists(), "an upload a day old is still there");
+}
+
+#[test]
+fn a_file_sent_for_a_work_is_gone_when_the_call_ends_however_it_ends() {
+    const TITLE: &str = "the-hidden-title";
+    let moved = moved();
+    let left = moved.data.join(format!("uploads/{REPOSITORY}/.taken-1-0"));
+    fs::create_dir_all(&left).expect("what a killed server left");
+    fs::write(left.join("a"), TITLE).expect("write it");
+    // it takes the draft of w1, refuses the one of w2 and breaks at the one of w3
+    let body = format!(
+        "case \"$1\" in works) ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac\ncat > /dev/null\n\
+         grep -q {TITLE} draft.md || exit 9\n\
+         case \"$CANON_ROLE\" in planner) echo '{{\"ok\":false,\"error\":{{\"code\":\"INPUT_INVALID\",\"category\":\"INVALID\",\"message\":\"no\"}}}}'; exit 2 ;; reviewer) kill -9 $$ ;; esac\n\
+         echo '{{\"ok\":true,\"data\":{{}}}}'",
+        canon_binary().display()
+    );
+    let canon = script(&moved, "works", &body);
+    let server = start(&moved, canon, Duration::from_secs(60));
+    let holding = || {
+        let uploads = files(&moved.data.join("uploads"), |_| true);
+        let mut held = Vec::new();
+        for (path, bytes) in uploads {
+            if String::from_utf8_lossy(&bytes).contains(TITLE) {
+                held.push(path);
+            }
+        }
+        held
+    };
+    let draft = format!("# {TITLE}\n");
+    let save = |caller: As, input: &Value, sha256: &str| {
+        let files = [(sha256, "draft.md")];
+        server.request(
+            "POST",
+            "works/w1/save",
+            input,
+            caller,
+            Form::Envelope,
+            Some("k"),
+            &files,
+        )
+    };
+    let as_role = |role: &'static str| As {
+        role: Some(role),
+        ..IMPLEMENTER
+    };
+    let named = json!({"file": "draft.md"});
+    let reader = As {
+        token: "reader-secret",
+        ..IMPLEMENTER
+    };
+    for (what, caller, input, status) in [
+        ("saved", IMPLEMENTER, &named, 200),
+        ("refused by canon", as_role("planner"), &named, 422),
+        ("a broken canon", as_role("reviewer"), &named, 500),
+        ("refused before the run", reader, &named, 403),
+        (
+            "an input of another form",
+            IMPLEMENTER,
+            &json!({"file": 7}),
+            422,
+        ),
+    ] {
+        let (sha256, sent) = server.upload(draft.as_bytes());
+        assert_eq!(sent.status, 201, "{what}: the file was gone before");
+        assert_eq!(holding().len(), 1, "{what}");
+        let answered = save(caller, input, &sha256);
+        assert_eq!(answered.status, status, "{what}: {}", answered.json());
+        assert_eq!(holding(), Vec::<String>::new(), "{what}");
+    }
+
+    // a repeat is told to send the file again, and then it is taken
+    let (sha256, _) = server.upload(draft.as_bytes());
+    assert_eq!(save(IMPLEMENTER, &named, &sha256).status, 200);
+    let gone = save(IMPLEMENTER, &named, &sha256);
+    assert_eq!(gone.code(), (404, "UPLOAD_NOT_FOUND".to_string()));
+    server.upload(draft.as_bytes());
+    assert_eq!(save(IMPLEMENTER, &named, &sha256).status, 200);
+    assert_eq!(
+        files(&moved.data, |_| true)
+            .values()
+            .filter(|bytes| String::from_utf8_lossy(bytes).contains(TITLE))
+            .count(),
+        0
+    );
 }
 
 #[test]
@@ -2742,6 +2849,20 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
         "workflows.retire",
         "a newer locked version of the workflow; .23 retires one",
     ),
+    ("works.ask", "the work of its number; the tests of the works ask a person"),
+    ("works.block", "the work of its number"),
+    ("works.claim", "the work of its number; the tests of the works claim one"),
+    ("works.close", "the work of its number; the tests of the works close one"),
+    ("works.get", "the work of its number; the tests of the works show one"),
+    ("works.hand", "the work of its number; the tests of the works hand one over"),
+    ("works.look", "the work of its number"),
+    ("works.open", "the design section it is about; the tests of the works open one"),
+    ("works.release", "the work of its number; the tests of the works let one go"),
+    ("works.save", "the work of its number; the tests of the works save a draft"),
+    ("works.settle", "the work of its number"),
+    ("works.take-over", "the work of its number; the tests of the works take one over"),
+    ("works.wait", "the work of its number"),
+    ("works.withdraw", "the work of its number"),
 ];
 
 /// Every operation that writes, in an order in which each example finds the state it needs.
@@ -2795,6 +2916,19 @@ const WRITES: &[&str] = &[
     "changes.reopen",
     "changes.drop",
     "policy.approve",
+    "works.open",
+    "works.claim",
+    "works.save",
+    "works.hand",
+    "works.take-over",
+    "works.ask",
+    "works.wait",
+    "works.block",
+    "works.settle",
+    "works.look",
+    "works.close",
+    "works.withdraw",
+    "works.release",
 ];
 
 /// The records every schema example speaks of, as canon's own test of the examples makes them: subject `demo`, change
@@ -2902,6 +3036,8 @@ impl Example {
                 "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
             )],
             "files.put" => &[("out/receipt.json", "{}\n")],
+            "works.hand" => &[("brief.md", "Go on.\n")],
+            "works.save" => &[("draft.md", "So far.\n")],
             _ => &[],
         };
         Example {
@@ -3048,7 +3184,7 @@ fn not_on_a_server(id: &str) -> bool {
 }
 
 /// What `call` finds wrong with every operation of `served`, called in an order in which each example finds the state it
-/// needs: the write whose file the reads speak of, all reads at once, then the other writes one by one. An operation that
+/// needs: the write whose file the reads speak of, the reads side by side, then the other writes one by one. An operation that
 /// is neither served nor listed as none of a server's, or a write without a place in the order, fails the test.
 fn in_story(served: &Served, call: impl Fn(&str) -> Vec<String> + Sync) -> Vec<String> {
     let ids = operations();
@@ -3077,16 +3213,19 @@ fn in_story(served: &Served, call: impl Fn(&str) -> Vec<String> + Sync) -> Vec<S
 
     let mut problems = call(WRITES[0]);
     let call = &call;
-    problems.extend(std::thread::scope(|scope| {
-        let calls: Vec<_> = reads
-            .iter()
-            .map(|&operation| scope.spawn(move || call(operation)))
-            .collect();
-        calls
-            .into_iter()
-            .flat_map(|call| call.join().expect("a read"))
-            .collect::<Vec<_>>()
-    }));
+    // the server takes 32 requests at once and tells the others to come again
+    for some in reads.chunks(16) {
+        problems.extend(std::thread::scope(|scope| {
+            let calls: Vec<_> = some
+                .iter()
+                .map(|&operation| scope.spawn(move || call(operation)))
+                .collect();
+            calls
+                .into_iter()
+                .flat_map(|call| call.join().expect("a read"))
+                .collect::<Vec<_>>()
+        }));
+    }
     problems.extend(WRITES[1..].iter().flat_map(|operation| call(operation)));
     problems
 }

@@ -16,14 +16,18 @@ use serde_json::{json, Value};
 /// What becomes of one push.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Push {
-    /// Taken after so many milliseconds.
-    Slow(u64),
+    /// Taken.
+    Taken,
+    /// Taken once the test calls [`Manner::release`].
+    Held,
     /// The host's own rule says no.
     Refused,
     /// The same, and the host answers nothing from then on.
     RefusedThenDown,
     /// Taken, and the answer is lost. `true`: the host answers nothing from then on.
     AnswerLost(bool),
+    /// Taken at once, and the answer comes once the test calls [`Manner::release`].
+    AnswerHeld,
     /// Never applied, and there is no answer.
     Lost(bool),
 }
@@ -62,6 +66,20 @@ pub struct Manner {
     pub files: Mutex<Files>,
     /// The files that do not come when they are fetched, although the store says it has them.
     pub stuck: Mutex<Vec<String>>,
+    released: AtomicBool,
+}
+
+impl Manner {
+    /// Let the push go on that is held, or the next one that would be.
+    pub fn release(&self) {
+        self.released.store(true, Ordering::SeqCst);
+    }
+
+    fn until_released(&self) {
+        while !self.released.swap(false, Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
 }
 
 /// The server; it stops when this is dropped.
@@ -145,8 +163,8 @@ impl Host {
             manner.pushes.fetch_add(1, Ordering::SeqCst);
             push = manner.next.lock().unwrap().pop_front();
         }
-        if let Some(Push::Slow(millis)) = push {
-            std::thread::sleep(Duration::from_millis(millis));
+        if push == Some(Push::Held) {
+            manner.until_released();
         }
         if let Some(Push::Lost(down)) = push {
             manner.down.store(down, Ordering::SeqCst);
@@ -193,6 +211,9 @@ impl Host {
         let out = child.wait_with_output().unwrap().stdout;
         if refuses {
             std::fs::remove_file(&hook).unwrap();
+        }
+        if push == Some(Push::AnswerHeld) {
+            manner.until_released();
         }
         if push == Some(Push::RefusedThenDown) {
             manner.down.store(true, Ordering::SeqCst);
