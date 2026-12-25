@@ -1227,6 +1227,48 @@ fn a_list_of_items_is_told_of_the_works_and_waits_for_no_other_repository() {
     assert_eq!(told[0].1.repositories.len(), 2);
 }
 
+/// What the list of items of `repository` says of the section `item`, once every repository was read.
+fn state_of(world: &World, repository: &str, item: &str, caller: &Caller) -> Value {
+    let mut listed = Value::Null;
+    until("every repository was read", || {
+        let call = Call {
+            repository,
+            caller: caller.clone(),
+            ..Call::default()
+        };
+        listed = world.ok("items.list", json!({}), call);
+        listed["notCompared"].is_null()
+    });
+    let items = listed["items"].as_array().unwrap();
+    let item = items.iter().find(|held| held["id"] == item).unwrap();
+    item["state"].clone()
+}
+
+#[test]
+fn an_item_is_in_work_when_a_work_opened_in_another_repository_is_about_it() {
+    let world = World::new();
+    // reads every repository, as a server does at its start
+    for repository in [REPOSITORY, OTHER] {
+        let call = Call {
+            repository,
+            ..Call::default()
+        };
+        world.ok("works.search", json!({"word": ["nothing"]}), call);
+    }
+    let state = |item: &str| state_of(&world, OTHER, item, &agent());
+    assert_eq!(state("standing#tests"), "open");
+    let id = world.open(&format!("{OTHER}:standing#tests"), "k1");
+    until("the work is read", || state("standing#tests") == "in_work");
+    assert_eq!(state("standing#issues"), "open");
+    let result = json!({"work": id, "delivered": ["code=decision:issue-7"]});
+    let call = Call {
+        key: Some("k2"),
+        ..Call::default()
+    };
+    world.ok("works.close", result, call);
+    until("the closing is read", || state("standing#tests") == "built");
+}
+
 #[test]
 fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     let world = World::new();
