@@ -300,7 +300,7 @@ fn say(report: &WorkReport) {
             "branch",
             match &branch.merged_as {
                 Some(commit) => format!(
-                    "{} was merged as {commit}; it can be the result: --result code={commit}",
+                    "{} was merged as {commit}; it can be the result: --delivered code={commit}",
                     branch.name
                 ),
                 None => format!("{}: no commit was found that merged it", branch.name),

@@ -307,7 +307,7 @@ pub struct WorkHoldReport {
     pub this_folder_alone: bool,
     /// Who held it until now.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub taken_from: Option<Holder>,
+    pub taken_from: Option<TakenFrom>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief: Option<Brief>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -318,6 +318,17 @@ pub struct WorkHoldReport {
 }
 
 impl Report for WorkHoldReport {}
+
+/// The holder a work was taken from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenFrom {
+    pub actor: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// The number of the hold that ended.
+    pub number: u32,
+}
 
 /// The `works save` report.
 #[derive(Debug, Serialize, JsonSchema)]

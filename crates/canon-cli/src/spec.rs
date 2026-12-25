@@ -148,6 +148,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("TASK_ID", ValueType::String),
     ("TEXT", ValueType::String),
     ("TIMESTAMP", ValueType::String),
+    ("WORD", ValueType::String),
 ];
 
 /// How a default that clap does not hold is found, for the arguments whose help promises one: `(command or "*", argument

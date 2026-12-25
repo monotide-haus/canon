@@ -123,6 +123,14 @@ impl<'a> Call<'a> {
         Ok((recorded, !self.repeat))
     }
 
+    /// The number of the hold the caller has on the work, for an event anybody may record.
+    pub(crate) fn hold_of_caller(&self) -> Result<Option<u32>, CliError> {
+        let held = super::hold::read(self.place.db.conn(), &self.place.here, &self.found.id)?;
+        Ok(held
+            .filter(|held| held.is_of(&self.caller))
+            .map(|held| held.number))
+    }
+
     /// [`Self::record`] for a call that answers with the first of its events alone.
     pub(crate) fn answer(
         &self,

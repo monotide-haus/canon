@@ -59842,7 +59842,7 @@
         "arguments": [
           {
             "cli": {
-              "valueName": "PATH"
+              "valueName": "FILE"
             },
             "help": "The file the copy is written to; one that is there is replaced",
             "name": "output",
@@ -60350,8 +60350,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -60375,6 +60374,9 @@
             }
           },
           {
+            "cli": {
+              "valueName": "TEXT"
+            },
             "domain": {
               "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
             },
@@ -60800,8 +60802,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -60825,6 +60826,9 @@
             }
           },
           {
+            "cli": {
+              "valueName": "TEXT"
+            },
             "domain": {
               "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
             },
@@ -61238,8 +61242,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -61500,36 +61503,6 @@
             ],
             "type": "object"
           },
-          "Holder": {
-            "description": "Who holds a work.",
-            "properties": {
-              "actor": {
-                "type": "string"
-              },
-              "number": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "session": {
-                "type": "string"
-              },
-              "silent": {
-                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
-                "type": "boolean"
-              },
-              "since": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "actor",
-              "session",
-              "number",
-              "since"
-            ],
-            "type": "object"
-          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -61594,6 +61567,31 @@
               }
             ]
           },
+          "TakenFrom": {
+            "description": "The holder a work was taken from.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The number of the hold that ended.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "actor",
+              "number"
+            ],
+            "type": "object"
+          },
           "WorkClaimReport": {
             "description": "The `works claim` and `works take-over` report.",
             "properties": {
@@ -61641,7 +61639,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -61721,7 +61719,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -61768,11 +61766,14 @@
             "cli": {
               "valueName": "ROW=RESULT"
             },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
             "help": "The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`",
-            "name": "result",
+            "name": "delivered",
             "repeatable": true,
             "x-canon": {
-              "option": "--result"
+              "option": "--delivered"
             }
           },
           {
@@ -61916,7 +61917,7 @@
           "WORK_RECORD_CONFLICT",
           "WORK_RESULT_INVALID",
           "WORK_RESULT_REQUIRED",
-          "WORK_ROWS_INCOMPLETE",
+          "WORK_ROWS_REQUIRED",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -61927,7 +61928,7 @@
         "examples": [
           {
             "actor": "ada",
-            "result": [
+            "delivered": [
               "code=3f2a91bc"
             ],
             "session": "s-1"
@@ -61956,13 +61957,6 @@
         ],
         "summary": "Close a work you hold with the result of each deliverable",
         "validators": [
-          {
-            "arguments": [
-              "result"
-            ],
-            "code": "INPUT_INVALID",
-            "description": "a result is a deliverable canon knows, an equals sign and a place that is not blank."
-          },
           {
             "arguments": [
               "actor"
@@ -61995,24 +61989,8 @@
         "rejects": [
           [
             {
-              "actor": "ada",
-              "result": [
-                "size=1"
-              ],
-              "session": "s1"
-            },
-            {
-              "actor": "ada",
-              "result": [
-                "code="
-              ],
-              "session": "s1"
-            }
-          ],
-          [
-            {
               "actor": "a b",
-              "result": [
+              "delivered": [
                 "code=3f2a91bc"
               ],
               "session": "s1"
@@ -62021,7 +61999,7 @@
           [
             {
               "actor": "ada",
-              "result": [
+              "delivered": [
                 "code=3f2a91bc"
               ]
             }
@@ -62144,6 +62122,14 @@
                 "description": "Show this result first to whoever looks for its items",
                 "type": "boolean"
               },
+              "delivered": {
+                "description": "The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`",
+                "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "idempotencyKey": {
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
@@ -62166,13 +62152,6 @@
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
-              },
-              "result": {
-                "description": "The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               },
               "rev": {
                 "default": "HEAD",
@@ -62327,8 +62306,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -63931,8 +63909,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -63945,11 +63922,13 @@
             "cli": {
               "valueName": "NAME"
             },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
             "help": "Who goes on with it",
-            "name": "to",
-            "required": true,
+            "name": "receiver",
             "x-canon": {
-              "option": "--to"
+              "option": "--receiver"
             }
           },
           {
@@ -64085,8 +64064,8 @@
             "actor": "ada",
             "file": "brief.md",
             "id": "5ad569a6",
-            "session": "s-1",
-            "to": "bo"
+            "receiver": "bo",
+            "session": "s-1"
           }
         ],
         "idempotency": "appends",
@@ -64146,15 +64125,15 @@
             {
               "actor": "a b",
               "id": "5ad569a6",
-              "session": "s1",
-              "to": "bo"
+              "receiver": "bo",
+              "session": "s1"
             }
           ],
           [
             {
               "actor": "ada",
               "id": "5ad569a6",
-              "to": "bo"
+              "receiver": "bo"
             }
           ]
         ],
@@ -64247,6 +64226,11 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "receiver": {
+                "description": "Who goes on with it",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
@@ -64259,15 +64243,10 @@
                 "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
-              },
-              "to": {
-                "description": "Who goes on with it",
-                "type": "string"
               }
             },
             "required": [
               "id",
-              "to",
               "actor"
             ],
             "type": "object"
@@ -64415,7 +64394,7 @@
           },
           {
             "help": "Only the works in this state",
-            "name": "status",
+            "name": "workState",
             "possibleValues": [
               "open",
               "closed",
@@ -64423,7 +64402,7 @@
             ],
             "valueType": "enum",
             "x-canon": {
-              "option": "--status"
+              "option": "--work-state"
             }
           },
           {
@@ -64523,7 +64502,7 @@
         ],
         "examples": [
           {
-            "status": "open"
+            "workState": "open"
           }
         ],
         "input": {
@@ -64627,7 +64606,11 @@
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
               },
-              "status": {
+              "unreadSeparate": {
+                "description": "Only the works done separately that no other agent has looked at",
+                "type": "boolean"
+              },
+              "workState": {
                 "description": "Only the works in this state",
                 "enum": [
                   "open",
@@ -64635,10 +64618,6 @@
                   "withdrawn"
                 ],
                 "type": "string"
-              },
-              "unreadSeparate": {
-                "description": "Only the works done separately that no other agent has looked at",
-                "type": "boolean"
               }
             },
             "type": "object"
@@ -64765,8 +64744,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -65341,7 +65319,7 @@
           },
           {
             "cli": {
-              "valueName": "ANSWER:WORK"
+              "valueName": "TEXT"
             },
             "help": "How this work stands to an open or a withdrawn one: `join`, `use`, `rest`, `split` or `separately`, as `<answer>:<work>`",
             "name": "answer",
@@ -66645,8 +66623,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -67047,11 +67024,13 @@
           {
             "cli": {
               "position": 0,
-              "valueName": "WORD",
               "variadic": true
             },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
             "help": "The words to look for, each on its own",
-            "name": "words",
+            "name": "word",
             "repeatable": true
           },
           {
@@ -67085,7 +67064,7 @@
         "constraints": [
           {
             "names": [
-              "words",
+              "word",
               "item"
             ],
             "rule": "atLeastOne"
@@ -67128,7 +67107,7 @@
         ],
         "examples": [
           {
-            "words": [
+            "word": [
               "login"
             ]
           }
@@ -67218,9 +67197,10 @@
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
               },
-              "words": {
+              "word": {
                 "description": "The words to look for, each on its own",
                 "items": {
+                  "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -67422,8 +67402,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -67434,7 +67413,7 @@
           },
           {
             "cli": {
-              "valueName": "EVENT_ID"
+              "valueName": "NAME"
             },
             "defaultNote": "the only one that stands",
             "help": "The question, wait or block that ends (default: the only one that stands)",
@@ -67444,6 +67423,9 @@
             }
           },
           {
+            "cli": {
+              "valueName": "TEXT"
+            },
             "domain": {
               "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
             },
@@ -67864,8 +67846,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -68158,36 +68139,6 @@
             ],
             "type": "object"
           },
-          "Holder": {
-            "description": "Who holds a work.",
-            "properties": {
-              "actor": {
-                "type": "string"
-              },
-              "number": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "session": {
-                "type": "string"
-              },
-              "silent": {
-                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
-                "type": "boolean"
-              },
-              "since": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "actor",
-              "session",
-              "number",
-              "since"
-            ],
-            "type": "object"
-          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -68263,6 +68214,31 @@
               }
             ]
           },
+          "TakenFrom": {
+            "description": "The holder a work was taken from.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The number of the hold that ended.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "actor",
+              "number"
+            ],
+            "type": "object"
+          },
           "WorkHoldReport": {
             "description": "The `works claim` and `works take-over` report.",
             "properties": {
@@ -68305,7 +68281,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -68377,7 +68353,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -68426,8 +68402,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -68451,6 +68426,9 @@
             }
           },
           {
+            "cli": {
+              "valueName": "TEXT"
+            },
             "domain": {
               "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
             },
@@ -68864,8 +68842,7 @@
         "arguments": [
           {
             "cli": {
-              "position": 0,
-              "valueName": "WORK_ID"
+              "position": 0
             },
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
@@ -73299,10 +73276,10 @@
             "retryable": false
           },
           {
-            "code": "WORK_ROWS_INCOMPLETE",
+            "code": "WORK_ROWS_REQUIRED",
             "fix": "Give each row the message names a state, and each done one a proof, in the file of `--rows`.",
             "meaning": "a row of the list has no state, or is done without a proof; the message names each; nothing was recorded",
-            "refused": false,
+            "refused": true,
             "retryable": false
           },
           {

@@ -113,9 +113,8 @@ pub(crate) fn say(report: &WorkHoldReport) {
     if let Some(from) = &report.taken_from {
         crate::say!(
             false,
-            "taken from {}, who held it since {}",
-            from.actor,
-            from.since
+            "taken from {}, who is told with the next answer",
+            from.actor
         );
     }
     if !report.rows.is_empty() {
