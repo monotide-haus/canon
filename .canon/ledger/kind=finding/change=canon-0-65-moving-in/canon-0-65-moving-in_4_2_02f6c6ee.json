@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-065",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T08:31:03.310867999Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-65-moving-in",
+  "code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
+  "digest": "sha256:8e8733aba27c858c7418f4bc318afab969c5e44081abbaafc60f3be50670a588",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 옮겨 올 저장소는 닫힌 채로 만든다(`canon-server create --closed`). 닫힌 동안 그 저장소의 모든 명령은 옮기는 중이라고 답하고, F3의 명령은 기다렸다 다시 한다. 아직 들어오지 않은 일을 없다고 답하거나, 그것과 맞대지 않고 새 일을 여는 때가 없다.",
+    "prefix": "받는다. 초안과 브리프의 글은 한 글자도 고치지 않는다.\n",
+    "suffix": "\n- 다 넣고 수를 맞댄 뒤 `canon-server op"
+  },
+  "file_ref": ".canon/changes/canon-0-65-moving-in/brief.md:89",
+  "introduced_by": "86367ec25307de635e22c4d89491241ab0d25cb1",
+  "kind": "finding",
+  "review_id": "01MAP564MDN49CRZA1JCQ79N50",
+  "reviewed_sha": "86367ec25307de635e22c4d89491241ab0d25cb1",
+  "reviewer": "plan-reviewer-065",
+  "round": 4,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "The sentence that no work is opened without being compared with what is not in yet holds for the closed repository alone: an opening in another repository meanwhile can only record the closed one as not compared. Say so.",
+  "worktree_dirty": false
+}
