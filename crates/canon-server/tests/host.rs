@@ -1950,3 +1950,182 @@ fn server_host_30_a_pointer_without_its_file_is_not_taken() {
     server.write(&world.note(1)).unwrap();
     assert_eq!(world.notes(), ["1"]);
 }
+
+/// A server that has run with `attachments: git` and evidence with the file `old`, and gets `attachments: lfs` as it runs.
+fn switched_on(old: &[u8]) -> (World, Server) {
+    let (world, server) = World::imported();
+    world.attach(&server, 1, &[("old.mp4", old)]).unwrap();
+    // git looks into a file again that is no older than its index, and it counts in seconds
+    std::thread::sleep(Duration::from_millis(1100));
+    server.attachments("lfs");
+    (world, server)
+}
+
+/// Take the files of the host's records out of git LFS, as somebody does it by hand in a clone.
+fn out_of_lfs(world: &World) {
+    let clone = world.fixture.scratch("clone");
+    let bare = world.bare.display().to_string();
+    let store = format!("file://{bare}");
+    let line = ".canon/artifacts/.gitattributes";
+    git(&clone, &["clone", "-q", &bare, "."]);
+    for args in [
+        &["lfs", "install", "--local", "--skip-repo"][..],
+        &["config", "lfs.url", &store],
+        &["lfs", "pull"],
+        &["rm", "-q", line],
+        &["add", "--renormalize", FILES],
+        &["commit", "-q", "-m", "the attached files lie in git again"],
+        &["push", "-q", &bare, &format!("HEAD:{MAIN}")],
+    ] {
+        git(&clone, args);
+    }
+}
+
+/// What a commit has of an attached file.
+#[derive(Debug, PartialEq, Eq)]
+enum Kept {
+    Bytes,
+    Pointer,
+}
+
+impl World {
+    /// What the host's last commit has of the file `bytes`.
+    fn committed(&self, bytes: &[u8]) -> Kept {
+        let name = sha256(bytes);
+        let blob = format!("{MAIN}:{FILES}/{name}");
+        let size = git(&self.bare, &["cat-file", "-s", &blob]);
+        if size == bytes.len().to_string() {
+            return Kept::Bytes;
+        }
+        let text = git(&self.bare, &["cat-file", "blob", &blob]);
+        assert!(text.contains(&format!("oid sha256:{name}")), "{text}");
+        assert_eq!(self.held(&name).as_deref(), Some(bytes), "the host's file");
+        Kept::Pointer
+    }
+}
+
+impl Server {
+    /// Save `canon.yaml` with `attachments: <to>`, as a client does.
+    fn attachments(&self, to: &str) {
+        let text = fs::read_to_string(self.folder().join("canon.yaml")).unwrap();
+        let content: String = text
+            .split_inclusive('\n')
+            .map(|line| match line.split_once("attachments: ") {
+                Some((before, _)) => format!("{before}attachments: {to}\n"),
+                None => line.to_string(),
+            })
+            .collect();
+        assert_ne!(content, text);
+        let expected = sha256(text.as_bytes());
+        let key = format!("attachments-{to}-{}", &self.tip()[..8]);
+        let input = json!({"id": "canon.yaml", "content": content, "expected": expected});
+        let answer = self
+            .call("texts.put", PLANNER, &input, Some(&key), Vec::new())
+            .unwrap();
+        assert_eq!(answer.run.exit, 0, "{}", answer.run.stdout);
+    }
+
+    /// Whether the folder has each of `files` with its bytes.
+    fn reads(&self, files: &[&[u8]]) -> bool {
+        files
+            .iter()
+            .all(|bytes| self.file(&sha256(bytes)).as_deref() == Some(*bytes))
+    }
+
+    /// Whether the gate passes with nothing to say against a record.
+    fn passes(&self) -> bool {
+        let gate = self.gate();
+        gate["verdict"] == "pass" && gate["violations"] == json!([])
+    }
+
+    /// The files git sees as changed since the last commit of the records.
+    fn changed(&self) -> String {
+        let output = std::process::Command::new("git")
+            .current_dir(self.folder())
+            .args(["diff", "--name-only", RECORDS_REF])
+            .env("GIT_INDEX_FILE", ".git/canon-records.index")
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+}
+
+#[test]
+fn server_host_33_a_running_server_puts_the_next_file_in_lfs_and_leaves_the_older_ones() {
+    let (old, new) = (film(21, 70_000), film(22, 80_000));
+    let (world, server) = World::imported();
+    world.attach(&server, 1, &[("old.mp4", &old)]).unwrap();
+    assert_eq!(world.committed(&old), Kept::Bytes);
+    std::thread::sleep(Duration::from_millis(1100));
+    let (before, gate) = (world.tip(), server.gate());
+
+    server.attachments("lfs");
+    assert_eq!(world.since(&before), ["texts.put"]);
+    let settings = git(&world.bare, &["show", &format!("{MAIN}:canon.yaml")]);
+    assert!(settings.contains("attachments: lfs"), "{settings}");
+    assert_eq!(server.gate(), gate);
+
+    world.attach(&server, 2, &[("new.mp4", &new)]).unwrap();
+    assert_eq!(world.committed(&new), Kept::Pointer);
+    // the same file once more, and a write without one
+    world.attach(&server, 3, &[("old.mp4", &old)]).unwrap();
+    server.write(&world.note(1)).unwrap();
+    assert_eq!(world.committed(&old), Kept::Bytes);
+    assert_eq!(world.held(&sha256(&old)), None);
+    assert_eq!(server.changed(), "");
+    assert!(server.reads(&[&old, &new]) && server.passes());
+    assert_eq!(world.tip(), server.tip());
+}
+
+#[test]
+fn server_host_34_files_from_before_and_after_the_switch_come_back_on_an_empty_volume() {
+    let (old, new) = (film(23, 70_000), film(24, 80_000));
+    let (world, server) = switched_on(&old);
+    world.attach(&server, 2, &[("new.mp4", &new)]).unwrap();
+    let out = world.fixture.scratch("backup");
+    backup(&server.store, &canon_binary(), None, &out).unwrap();
+    let restored = world.server_with("restored", false);
+    let report = restore(&restored.store, &widget(), &out).unwrap();
+    assert_eq!(report["missingFiles"], json!([]));
+    let anew = world.server("anew");
+    anew.look().unwrap();
+    for other in [&restored, &anew] {
+        assert_eq!(other.records(), server.records());
+        assert_eq!(other.gate(), server.gate());
+        assert!(other.reads(&[&old, &new]));
+    }
+}
+
+#[test]
+fn server_host_35_files_leave_lfs_with_a_commit_that_holds_them_and_not_with_the_setting() {
+    let (old, new) = (film(25, 70_000), film(26, 80_000));
+    let (world, server) = switched_on(&old);
+    world.attach(&server, 2, &[("new.mp4", &new)]).unwrap();
+    let gate = server.gate();
+    server.attachments("git");
+    assert_eq!(server.gate(), gate);
+    let later = film(27, 60_000);
+    world.attach(&server, 3, &[("later.mp4", &later)]).unwrap();
+    assert_eq!(world.committed(&later), Kept::Pointer);
+    assert!(server.reads(&[&old, &new, &later]) && server.passes());
+
+    let gate = server.gate();
+    out_of_lfs(&world);
+    server.look().unwrap();
+    assert_eq!(server.gate(), gate);
+    let last = film(28, 50_000);
+    world.attach(&server, 4, &[("last.mp4", &last)]).unwrap();
+    let all: [&[u8]; 4] = [&old, &new, &later, &last];
+    for bytes in all {
+        assert_eq!(world.committed(bytes), Kept::Bytes);
+    }
+    assert_eq!(world.held(&sha256(&last)), None);
+    assert_eq!((server.changed(), server.told()), Default::default());
+    let anew = world.server("anew");
+    anew.look().unwrap();
+    for other in [&server, &anew] {
+        assert!(other.reads(&all) && other.passes());
+    }
+}
