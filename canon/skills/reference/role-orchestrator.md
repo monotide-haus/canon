@@ -738,7 +738,7 @@ canon works-import --file works.ndjson --dry-run --actor ada --session s-1 --jso
 ```
 ```text
 # Read the works and the items of this repository into the database of the works; for a canon server
-usage: canon works-index
+usage: canon works-index [--afresh]
 ```
 ```bash
 canon works-index --json

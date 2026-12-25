@@ -72,6 +72,9 @@ const MARK: &str = ".git/canon-writing";
 /// The file the OS lock is on.
 const LOCK: &str = ".git/canon-store.lock";
 
+/// There while the records of a repository are brought in ([`crate::moving`]). No bundle holds it: a backup notes it.
+const CLOSED: &str = ".git/canon-closed";
+
 /// How long a rollback waits for a canon process that outlived the server that started it: the longest a run may take.
 const ORPHAN: Duration = Duration::from_secs(65);
 
@@ -439,6 +442,10 @@ impl Records for Store {
         Ok(key)
     }
 
+    fn is_closed(&self, repository: &Repository) -> Result<bool, StoreError> {
+        is_closed(&self.path(repository))
+    }
+
     fn notice(&self, repository: &Repository) -> Option<String> {
         Store::notice(self, repository)
     }
@@ -530,6 +537,27 @@ pub(crate) fn refill(folder: &Path, paths: &[String]) -> Result<(), StoreError> 
         at("remove", &path, fs::remove_file(&path))?;
     }
     settle(folder)
+}
+
+/// Whether the repository in `folder` is closed.
+pub(crate) fn is_closed(folder: &Path) -> Result<bool, StoreError> {
+    let path = folder.join(CLOSED);
+    at("read", &path, path.try_exists())
+}
+
+/// Close the repository in `folder`, or open it.
+pub(crate) fn set_closed(folder: &Path, closed: bool) -> Result<(), StoreError> {
+    let path = folder.join(CLOSED);
+    if closed {
+        at(
+            "make",
+            &path,
+            File::create(&path).and_then(|file| file.sync_all()),
+        )?;
+    } else {
+        at("remove", &path, fs::remove_file(&path))?;
+    }
+    sync(&folder.join(".git"))
 }
 
 fn lock_file(folder: &Path) -> Result<File, StoreError> {

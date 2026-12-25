@@ -12,6 +12,8 @@ A team can bring the works of another tool into canon and go on with them (`cano
 - `canon works open --for-repository <owner/name>` in a repository of a server that has records and no code: works for repositories the server does not have, and with `none` works about a directive (`directive:<number>`) or an address.
 - `canon works list` tells of each work its receiver, its last call, its branches, when and why it was let go of, how often another session took it, and which of its waits are over. `--receiver` and `--for-repository` choose.
 - `canon works release --note` says why, and whoever claims the work next is told. `canon works wait --until` says when the wait ends.
+- A canon server can hold [a repository without code](docs/remote/without-code.md): `repositories: [{name: acme/work, code: none}]` in its settings, made with `canon-server create`. With `--closed` every call on it is refused with the reason `MOVING_IN` until `canon-server open`. Meanwhile `canon-server import-works --input <file>` brings in the works of another tool, all of them or none, and with `--dry-run` compares the file with what is there.
+- `canon works-index --afresh`, for a canon server: it forgets first what the database has of the repository.
 - `canon works-import`, for a canon server: it brings in a file of works, all of them or none, and names each line that is wrong.
 
 ### Changed

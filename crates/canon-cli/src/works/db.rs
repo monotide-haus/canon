@@ -97,6 +97,22 @@ pub struct Db {
 }
 
 impl Db {
+    /// Forgets everything of the repository `name`, also what no record can bring back.
+    pub(crate) fn forget(&mut self, name: &str) -> Result<(), DbError> {
+        let tx = self.write()?;
+        // no cascade reaches the text index
+        tx.execute(
+            "DELETE FROM fts WHERE rowid IN (SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1)",
+            [name],
+        )?;
+        tx.execute("DELETE FROM repository WHERE name = ?1", [name])?;
+        for kept in ["opening", "hold", "draft", "request"] {
+            tx.execute(&format!("DELETE FROM {kept} WHERE repository = ?1"), [name])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// The database of the repository at `repo`, which no server keeps and which is called `name` now. All it holds is of that
     /// repository, so what is kept follows it when its `origin` gives it another name.
     pub fn of_repository(repo: &Path, name: &str) -> Result<Db, DbError> {

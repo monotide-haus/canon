@@ -14,6 +14,7 @@ use canon_server::http::Front;
 use canon_server::identity::{self, Identities};
 use canon_server::import::{self, OldHost};
 use canon_server::lake::{Lake, OldEvidence};
+use canon_server::moving::{self, Brought};
 use canon_server::run::{check_canon, Operations, Repository, Web, RUN_TIMEOUT};
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
@@ -26,7 +27,8 @@ const USAGE: &str = "usage: canon-server <command> --config <file>, the command 
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
 restore --repository <owner/name> --from <dir>; publish --repository <owner/name>; \
-migrate --repository <owner/name>; archive [--repository <owner/name>] [--refill]; \
+migrate --repository <owner/name>; create --repository <owner/name> [--closed]; \
+import-works --repository <owner/name> --input <file> [--dry-run]; open --repository <owner/name>; archive [--repository <owner/name>] [--refill]; \
 replaced --repository <owner/name> [--confirmed <commit> --by <name>]; tokens <create|list|revoke> [--name <host>] \
 [--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
 
@@ -49,7 +51,7 @@ impl Args {
                 .ok_or_else(|| format!("{name} is not an option; {USAGE}"))?
                 .to_string();
             // the options without a value
-            let value = if matches!(name.as_str(), "read-only" | "refill") {
+            let value = if matches!(name.as_str(), "read-only" | "refill" | "closed" | "dry-run") {
                 String::new()
             } else {
                 raw.next()
@@ -85,14 +87,33 @@ impl Args {
     }
 }
 
+/// Why a command did not do its work, and what it found out all the same.
+struct Failure {
+    problem: String,
+    data: Value,
+}
+
+impl<T: Into<String>> From<T> for Failure {
+    fn from(problem: T) -> Failure {
+        Failure {
+            problem: problem.into(),
+            data: Value::Null,
+        }
+    }
+}
+
 fn main() -> ExitCode {
     match run() {
         Ok(report) => {
             println!("{}", json!({"ok": true, "data": report}));
             ExitCode::SUCCESS
         }
-        Err(problem) => {
-            println!("{}", json!({"ok": false, "error": problem}));
+        Err(Failure { problem, data }) => {
+            let mut line = json!({"ok": false, "error": problem});
+            if !data.is_null() {
+                line["data"] = data;
+            }
+            println!("{line}");
             ExitCode::from(2)
         }
     }
@@ -116,10 +137,10 @@ fn parts(config: &Config) -> Result<Parts, String> {
     let store = Arc::new(store);
     let app = App::new(config, github::system_clock).map(Arc::new);
     let credentials = app.clone().map(|app| app as Arc<dyn Credentials>);
-    let code = Arc::new(Code::new(
-        Arc::clone(&store),
-        code::sources(config, credentials),
-    ));
+    let code = Arc::new(
+        Code::new(Arc::clone(&store), code::sources(config, credentials))
+            .without(config.without_code.iter().cloned()),
+    );
     let mut operations = Operations::new(
         Arc::<Store>::clone(&store),
         Arc::<Code>::clone(&code),
@@ -230,8 +251,45 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
     canon_server::http::serve(&front, &server)
 }
 
-fn run() -> Result<Value, String> {
+/// `create`, `import-works` and `open`: a repository without code, from its making to its first call.
+fn moved_in(config: &Config, args: &Args) -> Result<Value, Failure> {
+    let repository = args.repository()?;
+    let Parts { store, code, .. } = parts(config)?;
+    if let Some(backups) = &config.backup {
+        // canon would make an empty database, and the server then not put the copy back
+        works::bring_back(&store, &config.canon, backups);
+    }
+    let canon = config.canon.as_path();
+    let told = |problem: canon_server::run::StoreError| problem.to_string();
+    match args.command.as_str() {
+        "create" => {
+            let closed = args.get("closed").is_some();
+            Ok(moving::create(&store, &code, canon, &repository, closed).map_err(told)?)
+        }
+        "open" => Ok(moving::open(&store, canon, &repository).map_err(told)?),
+        _ => {
+            let input = Path::new(args.need("input")?);
+            let preview = args.get("dry-run").is_some();
+            let brought = moving::import_works(&store, &code, canon, &repository, input, preview);
+            match brought.map_err(told)? {
+                Brought::In(report) => Ok(report),
+                Brought::Refused(problem, data) => Err(Failure { problem, data }),
+            }
+        }
+    }
+}
+
+fn run() -> Result<Value, Failure> {
     let args = Args::parse()?;
+    if matches!(args.command.as_str(), "create" | "import-works" | "open") {
+        let config = Config::load(Path::new(args.need("config")?)).map_err(|e| e.to_string())?;
+        return moved_in(&config, &args);
+    }
+    Ok(command(&args)?)
+}
+
+/// Every command that has nothing to say beside its problem.
+fn command(args: &Args) -> Result<Value, String> {
     if matches!(args.command.as_str(), "--version" | "version") {
         return Ok(json!({"version": VERSION}));
     }

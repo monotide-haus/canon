@@ -636,6 +636,13 @@ const SUBJECT_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "REVIEW_ROUND_CAP", meaning: "a change the subject answers for holds a review round past the policy's `reviews.max_rounds` that no escalated record covers (`review-round-cap`); a status override does not waive it", fix: "Escalate the open blockers to the human, record the next round of that stage with `--escalation <ref>` naming the decision (`canon reviews brief` or `canon findings create`), then run `canon subjects move` again." },
 ];
 
+const UPSTREAM_UNAVAILABLE_REASONS: &[ReasonInfo] = &[ReasonInfo {
+    reason: "MOVING_IN",
+    meaning:
+        "the repository is closed while its records are brought in: nothing is read or written",
+    fix: "Wait until the server's operator opens it, then run the same command again.",
+}];
+
 const REPORT_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
     reason: "STALE",
     meaning: "`report check` found the report missing or out of date",
@@ -935,7 +942,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("TYPED_ATOMS_INVALID", Condition::Invalid, "the typed-atoms file for the change does not parse", "Fix the change's typed-atoms file so it parses.", &[]),
     CodeInfo::core("UNVERIFIABLE", "a check examined nothing, so it cannot report clean: data.unverifiable is true and meta.coverage says what was looked at", "Widen the check so it examines something; meta.coverage says what was looked at.", &[]),
     CodeInfo::of("UPLOAD_NOT_FOUND", Condition::NotFound, "the canon server lost a file of the command between its upload and the call, twice; nothing was recorded", "Run the same command again.", &[]),
-    CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the canon server could not reach the product repository, its own store or the originals of old evidence; nothing was written", "Wait a moment, then run the same command again.", &[]),
+    CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the canon server could not reach the product repository, its own store or the originals of old evidence; nothing was written", "Wait a moment, then run the same command again.", UPSTREAM_UNAVAILABLE_REASONS),
     CodeInfo::of("WORKFLOW_CHECK_FAILED", Condition::Failed, "`workflows check` (or `workflows lock`) ran and its answer is that a definition is not well formed: a schema violation, an id or version that does not match its path, a duplicate step id, a `next` or `requires` that names no step, a self-loop, an unreachable step, a step from which no terminal step is reachable, an evidence kind with no pattern, or a composition (`extends`), scale or `handsTo` problem; `data.problems` names each with its file and JSON Pointer", "Fix each problem `data.problems` names, then run `canon workflows check` again.", &[]).verdict(),
     CodeInfo::of("WORKFLOW_EVIDENCE_INVALID", Condition::Invalid, "`workflows done` got no `--evidence` for a step whose evidence is required, or a value that does not fit the step's evidence kind (`path`: a relative path without `..`; `command`: a non-empty command line; `review`: a review id; `record`: a scenario, finding or workflow event id; another kind: the regular expression `canon.yaml` `workflows.patterns.<kind>` declares); reason `WORKFLOW_EVIDENCE_PATTERN`; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it", "Pass an --evidence value of the step's kind (`canon workflows get <id>@<version>` names it), then run the command again.", WORKFLOW_EVIDENCE_INVALID_REASONS),
     CodeInfo::of("WORKFLOW_HANDOFF_INVALID", Condition::Invalid, "`--from` names no `done` event of a step that hands to this step, or the step receives no handoff (reason `WORKFLOW_HANDOFF_WRONG_SOURCE`); nothing was written", "Pass --from with the `done` event of a step whose `handsTo` names this step, or drop --from for a step that receives no handoff.", WORKFLOW_HANDOFF_INVALID_REASONS),

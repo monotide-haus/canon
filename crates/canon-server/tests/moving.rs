@@ -1,0 +1,617 @@
+//! A repository without code, from its making to its first call, with both real binaries: `canon-server create`, `import-works`
+//! and `open`, and canon as the client of the server that serves it meanwhile.
+
+#[path = "support/fixture.rs"]
+mod fixture;
+#[path = "support/git_host.rs"]
+mod git_host;
+
+use std::fs;
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
+use std::time::{Duration, Instant};
+
+use fixture::{canon_binary, git};
+use git_host::Host;
+use serde_json::{json, Value};
+use tempfile::TempDir;
+
+const WORK: &str = "acme/work";
+const OTHER: &str = "acme/other";
+/// A repository the server does not have.
+const ELSEWHERE: &str = "acme/elsewhere";
+const ADA: (&str, &str) = ("ada", "session-of-ada");
+const BO: (&str, &str) = ("bo", "session-of-bo");
+
+/// The operator's side: settings with two repositories without code, and a folder for each thing.
+struct Place {
+    dir: TempDir,
+    canon: PathBuf,
+    /// The git host that keeps the records of [`WORK`].
+    host: Option<Host>,
+}
+
+impl Place {
+    fn new() -> Place {
+        let place = Place {
+            dir: tempfile::tempdir().unwrap(),
+            canon: canon_binary(),
+            host: None,
+        };
+        // once: a server that runs reads them whenever it calls a host
+        place.write("user", "canon");
+        place.write("secret", "secret");
+        place
+    }
+
+    fn hosted() -> Place {
+        let mut place = Place::new();
+        let bare = place.folder("records/acme-work.git");
+        let init = ["init", "-q", "--bare", "--initial-branch=main", "."];
+        git(&bare, &init);
+        let records = place.folder("records");
+        place.host = Some(Host::start(records, |user, secret| {
+            (user, secret) == ("canon", "secret")
+        }));
+        place
+    }
+
+    fn folder(&self, name: &str) -> PathBuf {
+        let folder = self.dir.path().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn write(&self, name: &str, text: &str) -> String {
+        let path = self.dir.path().join(name);
+        fs::write(&path, text).unwrap();
+        path.display().to_string()
+    }
+
+    /// The settings of a server with its data in `data`.
+    fn settings(&self, data: &str) -> String {
+        let [user, secret] =
+            ["user", "secret"].map(|name| self.dir.path().join(name).display().to_string());
+        let mut text = format!(
+            "url: http://127.0.0.1:1\ndata: {}\ncanon: {}\nowners: [{{name: acme, code: mirror}}]\n\
+             repositories:\n  - {{name: {WORK}, code: none}}\n  - {{name: {OTHER}, code: none}}\n\
+             mirror: {{url: \"http://127.0.0.1:9\", usernameFile: {user}, tokenFile: {secret}}}\n",
+            self.folder(data).display(),
+            self.canon.display(),
+        );
+        if let Some(host) = &self.host {
+            text.push_str(&format!(
+                "records: {{url: \"{}/{{owner}}-{{name}}.git\", usernameFile: {user}, tokenFile: {secret}, repositories: [{WORK}]}}\n",
+                host.url
+            ));
+        }
+        self.write(&format!("{data}.yaml"), &text)
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_canon-server"));
+        command
+            .args(args)
+            .args(["--config", &self.settings("data")]);
+        command
+    }
+
+    /// `canon-server <args>`: whether it did its work, and its line.
+    fn operator(&self, args: &[&str]) -> (bool, Value) {
+        answer(&self.command(args).output().unwrap())
+    }
+
+    fn done(&self, args: &[&str]) -> Value {
+        let (ok, answer) = self.operator(args);
+        assert!(ok, "{args:?}: {answer:#}");
+        answer["data"].clone()
+    }
+
+    fn refused(&self, args: &[&str]) -> Value {
+        let (ok, answer) = self.operator(args);
+        assert!(!ok, "{args:?}: {answer:#}");
+        answer
+    }
+
+    fn create_closed(&self, repository: &str) {
+        self.done(&["create", "--repository", repository, "--closed"]);
+    }
+
+    fn file(&self, lines: &[Value]) -> String {
+        let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        self.write("works.ndjson", &text)
+    }
+
+    fn import(&self, lines: &[Value], more: &[&str]) -> (bool, Value) {
+        let file = self.file(lines);
+        let import = ["import-works", "--repository", WORK, "--input", &file];
+        self.operator(&[&import[..], more].concat())
+    }
+
+    /// Moves the folder of `repository` aside, as an operator does.
+    fn aside(&self, repository: &str, to: &str) {
+        let from = self.folder("data").join("repos").join(repository);
+        fs::rename(from, self.folder("aside").join(to)).unwrap();
+    }
+
+    fn records(&self, repository: &str) -> String {
+        let folder = self.folder("data").join("repos").join(repository);
+        git(&folder, &["rev-parse", "refs/canon/records"])
+    }
+
+    fn serve(&self) -> Served<'_> {
+        let home = self.folder("home");
+        let mut child = self
+            .command(&["serve", "--listen", "127.0.0.1:0"])
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut log = BufReader::new(child.stderr.take().unwrap()).lines();
+        let address = loop {
+            let line = log.next().expect("the server starts").unwrap();
+            let line: Value = serde_json::from_str(&line).unwrap_or_default();
+            if line["event"] == "serve" {
+                break line["listen"].as_str().unwrap().to_string();
+            }
+        };
+        // the server writes a line for each request: somebody has to read them, and a failed test shows them
+        std::thread::spawn(move || {
+            for line in log.map_while(Result::ok) {
+                eprintln!("{line}");
+            }
+        });
+        let served = Served {
+            place: self,
+            child,
+            url: format!("http://{address}"),
+        };
+        let name = format!("host-{}", address.rsplit(':').next().unwrap());
+        let token = self.done(&["tokens", "create", "--name", &name, "--repositories", "*"]);
+        let mut login = served
+            .command(WORK, ADA)
+            .args(["login", "--token-stdin"])
+            .current_dir(&home)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut pipe = login.stdin.take().unwrap();
+        pipe.write_all(token["token"].as_str().unwrap().as_bytes())
+            .unwrap();
+        drop(pipe);
+        assert!(login.wait().unwrap().success());
+        served
+    }
+}
+
+/// The server, killed when this is dropped.
+struct Served<'p> {
+    place: &'p Place,
+    child: Child,
+    url: String,
+}
+
+impl Drop for Served<'_> {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Served<'_> {
+    fn command(&self, repository: &str, (actor, session): (&str, &str)) -> Command {
+        let home = self.place.folder("home");
+        let mut command = Command::new(canon_binary());
+        command
+            .current_dir(&home)
+            .env_clear()
+            .env("PATH", home.join("no-programs"))
+            .env("HOME", &home)
+            .env("CANON_SERVER", &self.url)
+            .env("CANON_REPOSITORY", repository)
+            .env("CANON_ROLE", "implementer")
+            .env("CANON_ACTOR", actor)
+            .env("CANON_SESSION", session);
+        command
+    }
+
+    fn say(&self, repository: &str, who: (&str, &str), args: &[&str]) -> Value {
+        let out = self
+            .command(repository, who)
+            .args(args)
+            .arg("--json")
+            .output()
+            .unwrap();
+        answer(&out).1
+    }
+
+    fn ok(&self, repository: &str, who: (&str, &str), args: &[&str]) -> Value {
+        let answer = self.say(repository, who, args);
+        assert_eq!(answer["ok"], true, "{args:?}: {answer:#}");
+        answer["data"].clone()
+    }
+
+    /// The error of a call that is refused with `code`.
+    fn no(&self, repository: &str, who: (&str, &str), args: &[&str], code: &str) -> Value {
+        let answer = self.say(repository, who, args);
+        assert_eq!(answer["error"]["code"], code, "{args:?}: {answer:#}");
+        answer["error"].clone()
+    }
+}
+
+fn answer(out: &Output) -> (bool, Value) {
+    let said = String::from_utf8_lossy(&out.stdout);
+    let value = serde_json::from_str(&said)
+        .unwrap_or_else(|_| panic!("{said}{}", String::from_utf8_lossy(&out.stderr)));
+    (out.status.success(), value)
+}
+
+/// An open work that Bo holds under `number`.
+fn held(id: &str, number: u32) -> Value {
+    json!({
+        "id": id, "formerIds": [format!("{id}-old")], "title": format!("The work {id}"),
+        "openedAt": "2026-11-01T10:00:00Z", "forRepositories": [ELSEWHERE],
+        "holder": {"actor": BO.0, "session": BO.1, "number": number, "seenAt": "2026-11-05T10:00:00Z"},
+        "draft": {"by": BO.0, "at": "2026-11-05T09:00:00Z", "text": format!("the draft of {id}\n")}
+    })
+}
+
+fn ids(list: &Value) -> Vec<&str> {
+    let works = list["works"].as_array().unwrap();
+    let mut ids: Vec<&str> = works
+        .iter()
+        .map(|work| work["id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+fn problems(answer: &Value) -> Vec<(u64, &str)> {
+    let problems = answer["data"]["problems"].as_array().unwrap();
+    problems
+        .iter()
+        .map(|one| {
+            (
+                one["line"].as_u64().unwrap(),
+                one["field"].as_str().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_repository_without_code_is_made_and_comes_back_from_a_backup() {
+    let place = Place::new();
+    let made = place.done(&["create", "--repository", WORK]);
+    assert_eq!(made["closed"], false);
+    place.refused(&["create", "--repository", WORK]);
+    let unnamed = place.refused(&["create", "--repository", "acme/widget"]);
+    assert!(unnamed.to_string().contains("code: none"), "{unnamed}");
+    place.refused(&["import", "--repository", OTHER]);
+
+    let served = place.serve();
+    let first = [
+        "works",
+        "open",
+        "design#login",
+        "--for-repository",
+        ELSEWHERE,
+    ];
+    let opened = served.ok(WORK, ADA, &first);
+    let id = opened["id"].as_str().unwrap();
+    served.no(WORK, BO, &first, "WORK_ANSWER_REQUIRED");
+    // the same name in another repository is another item
+    let other = [
+        "works",
+        "open",
+        "design#login",
+        "--for-repository",
+        "acme/another",
+    ];
+    served.ok(WORK, BO, &other);
+    // what needs the code says that there is none
+    let commit = "a".repeat(40);
+    for rev in [&["--rev", commit.as_str()][..], &[]] {
+        let review = [
+            "reviews",
+            "scenario",
+            "auth.login.01",
+            "--review-outcome",
+            "signed",
+            "--original-spec-ref",
+            "x",
+        ];
+        let review = [&review[..], rev].concat();
+        let error = served.no(WORK, ADA, &review, "COMMIT_NOT_FOUND");
+        assert!(error.to_string().contains("has no code"), "{error}");
+    }
+    served.ok(WORK, ADA, &["status"]);
+
+    let out = place.folder("backup").display().to_string();
+    place.done(&["backup", "--out", &out]);
+    let there = place.settings("there");
+    let restored = Command::new(env!("CARGO_BIN_EXE_canon-server"))
+        .args([
+            "restore",
+            "--repository",
+            WORK,
+            "--from",
+            &out,
+            "--config",
+            &there,
+        ])
+        .output()
+        .unwrap();
+    assert!(answer(&restored).0, "{restored:?}");
+    // when Ada was last here is the time of her last call, so the two readings differ in it
+    let read = |served: &Served<'_>| {
+        let mut work = served.ok(WORK, ADA, &["works", "get", id]);
+        let seen = work["holder"].as_object_mut().unwrap().remove("seen");
+        assert!(seen.is_some(), "{work:#}");
+        work
+    };
+    let before = read(&served);
+    drop(served);
+    fs::remove_dir_all(place.folder("data")).unwrap();
+    fs::rename(place.folder("there"), place.dir.path().join("data")).unwrap();
+    let served = place.serve();
+    assert_eq!(read(&served), before);
+}
+
+#[test]
+fn a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on() {
+    let place = Place::new();
+    place.create_closed(WORK);
+    place.done(&["create", "--repository", OTHER]);
+    let served = place.serve();
+    let lines = [held("w1", 7), held("w2", 3)];
+
+    let (ok, preview) = place.import(&lines, &["--dry-run"]);
+    assert!(ok && preview["data"]["added"] == 2, "{preview:#}");
+    let (ok, report) = place.import(&lines, &[]);
+    assert!(ok, "{report:#}");
+    for (member, count) in [
+        ("works", 2),
+        ("held", 2),
+        ("drafts", 2),
+        ("added", 2),
+        ("same", 0),
+    ] {
+        assert_eq!(report["data"][member], count, "{member}: {report:#}");
+    }
+    let records = place.records(WORK);
+
+    // everything is there, and nobody is told so or that something is missing
+    let draft = place.write("draft", "further");
+    for args in [
+        &["works", "list"][..],
+        &["works", "get", "w1"],
+        &["works", "claim", "w1"],
+        &["works", "open", "design#x", "--for-repository", ELSEWHERE],
+        &["works", "save", "w1", "--file", &draft],
+        &["status"],
+    ] {
+        let error = served.no(WORK, BO, args, "UPSTREAM_UNAVAILABLE");
+        assert_eq!(error["reason"], "MOVING_IN", "{args:?}: {error:#}");
+    }
+    let elsewhere = ["works", "open", "directive:9", "--for-repository", "none"];
+    let opened = served.ok(OTHER, ADA, &elsewhere);
+    assert!(
+        opened["notCompared"].to_string().contains(WORK),
+        "{opened:#}"
+    );
+    assert_eq!(place.records(WORK), records);
+
+    // the comparison before the opening
+    let (ok, again) = place.import(&lines, &["--dry-run"]);
+    assert!(ok, "{again:#}");
+    assert_eq!(
+        (&again["data"]["added"], &again["data"]["same"]),
+        (&json!(0), &json!(2))
+    );
+    let (ok, differs) = place.import(&[held("w1", 8), held("w2", 3)], &["--dry-run"]);
+    assert!(!ok);
+    assert_eq!(problems(&differs), [(1, "holder.number")], "{differs:#}");
+
+    let opened = place.done(&["open", "--repository", WORK]);
+    assert_eq!(opened["changed"], true);
+    assert_eq!(
+        place.done(&["open", "--repository", WORK])["changed"],
+        false
+    );
+    let (ok, late) = place.import(&[held("w3", 1)], &[]);
+    assert!(
+        !ok && late["error"].to_string().contains("is open"),
+        "{late:#}"
+    );
+
+    let work = served.ok(WORK, ADA, &["works", "get", "w2-old"]);
+    assert_eq!(work["id"], "w2");
+    assert_eq!(work["draft"]["text"], "the draft of w2\n");
+    // what Bo saved and opened while it was closed was kept on his machine, and came with the first call after that
+    let work = served.ok(WORK, ADA, &["works", "get", "w1"]);
+    assert_eq!(work["draft"]["text"], "further");
+    let list = served.ok(WORK, ADA, &["works", "list"]);
+    assert_eq!(ids(&list).len(), 3, "{list:#}");
+    let save = |number| ["works", "save", "w1", "--file", &draft, "--number", number];
+    served.no(WORK, BO, &save("6"), "WORK_HOLD_STALE");
+    assert_eq!(served.ok(WORK, BO, &save("7"))["hold"], 7);
+}
+
+#[test]
+fn a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed() {
+    let place = Place::new();
+    place.create_closed(WORK);
+    let records = place.records(WORK);
+    let mut spoken = held("w2", 3);
+    spoken["originQuote"] = json!("do it");
+    let (ok, report) = place.import(&[held("w1", 7), spoken], &[]);
+    assert!(!ok);
+    assert_eq!(problems(&report), [(2, "originQuote")], "{report:#}");
+    assert_eq!(place.records(WORK), records);
+    let (ok, missing) = place.operator(&[
+        "import-works",
+        "--repository",
+        WORK,
+        "--input",
+        "/nowhere/works.ndjson",
+    ]);
+    assert!(
+        !ok && missing.to_string().contains("WORK_FILE_INVALID"),
+        "{missing:#}"
+    );
+
+    let out = place.folder("backup").display().to_string();
+    place.done(&["backup", "--out", &out]);
+    place.aside(WORK, "work");
+    let restored = place.done(&["restore", "--repository", WORK, "--from", &out]);
+    assert_eq!(restored["closed"], true);
+    let served = place.serve();
+    served.no(WORK, ADA, &["works", "list"], "UPSTREAM_UNAVAILABLE");
+}
+
+#[test]
+fn a_repository_set_aside_and_made_anew_has_nothing_of_the_one_before() {
+    let place = Place::new();
+    place.create_closed(WORK);
+    place.done(&["create", "--repository", OTHER]);
+    let (ok, first) = place.import(&[held("w1", 7), held("w2", 3)], &[]);
+    assert!(ok, "{first:#}");
+    place.done(&["open", "--repository", WORK]);
+    let served = place.serve();
+    let elsewhere = ["works", "open", "directive:9", "--for-repository", "none"];
+    let other = served.ok(OTHER, ADA, &elsewhere);
+    let other = other["id"].as_str().unwrap();
+    let later = place.write("draft", "saved after the first import");
+    served.ok(WORK, BO, &["works", "save", "w1", "--file", &later]);
+    served.ok(
+        WORK,
+        ADA,
+        &["works", "take-over", "w2", "--reason", "bo is away"],
+    );
+
+    place.aside(WORK, "work");
+    place.create_closed(WORK);
+    // the other tool went on: the second work has another holder, a third one came
+    let mut second = held("w2", 5);
+    second["holder"]["session"] = json!("another-session");
+    let (ok, report) = place.import(&[held("w1", 7), second, held("w3", 1)], &[]);
+    assert!(ok && report["data"]["added"] == 3, "{report:#}");
+    // meanwhile the others are written to
+    let draft = place.write("other", "of another repository");
+    served.ok(OTHER, ADA, &["works", "save", other, "--file", &draft]);
+    place.done(&["open", "--repository", WORK]);
+
+    assert_eq!(
+        ids(&served.ok(WORK, ADA, &["works", "list"])),
+        ["w1", "w2", "w3"]
+    );
+    let get = |id| served.ok(WORK, ADA, &["works", "get", id]);
+    assert_eq!(get("w1")["draft"]["text"], "the draft of w1\n");
+    let holder = &get("w2")["holder"];
+    assert_eq!(
+        (&holder["actor"], &holder["session"], &holder["number"]),
+        (&json!("bo"), &json!("another-session"), &json!(5))
+    );
+    let kept = served.ok(OTHER, ADA, &["works", "get", other]);
+    assert_eq!(kept["draft"]["text"], "of another repository");
+    assert_eq!(kept["holder"]["actor"], ADA.0);
+    assert!(place.folder("aside").join("work/.git").is_dir());
+}
+
+/// canon behind a script that stops an import after canon wrote its records and before the server hears of it.
+fn held_after_the_records(place: &mut Place) -> PathBuf {
+    let tools = place.folder("tools");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = works-import ] && [ -e '{0}/hold' ]; then\n  '{1}' \"$@\"\n  touch '{0}/reached'\n  while [ -e '{0}/hold' ]; do sleep 0.05; done\n  exit 0\nfi\nexec '{1}' \"$@\"\n",
+        tools.display(),
+        canon_binary().display()
+    );
+    let canon = tools.join("canon");
+    fs::write(&canon, script).unwrap();
+    let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    fs::set_permissions(&canon, runs).unwrap();
+    place.canon = canon;
+    tools
+}
+
+#[test]
+fn an_import_that_is_killed_leaves_nothing_and_the_next_one_brings_all() {
+    let mut place = Place::new();
+    let tools = held_after_the_records(&mut place);
+    place.create_closed(WORK);
+    let records = place.records(WORK);
+    let lines = [held("w1", 7), held("w2", 3)];
+    fs::write(tools.join("hold"), "").unwrap();
+    let file = place.file(&lines);
+    let mut import = place
+        .command(&["import-works", "--repository", WORK, "--input", &file])
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let since = Instant::now();
+    while !tools.join("reached").exists() {
+        assert!(since.elapsed() < Duration::from_secs(60), "canon never ran");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    import.kill().unwrap();
+    import.wait().unwrap();
+    fs::remove_file(tools.join("hold")).unwrap();
+    assert_eq!(place.records(WORK), records);
+    let (ok, preview) = place.import(&lines, &["--dry-run"]);
+    assert!(ok, "{preview:#}");
+    let counted = |answer: &Value| {
+        let data = &answer["data"];
+        (data["added"].clone(), data["same"].clone())
+    };
+    assert_eq!(counted(&preview), (json!(2), json!(0)));
+    let (_, report) = place.import(&lines, &[]);
+    assert_eq!(counted(&report), (json!(2), json!(0)), "{report:#}");
+    let (_, again) = place.import(&lines, &[]);
+    assert_eq!(counted(&again), (json!(0), json!(2)), "{again:#}");
+}
+
+/// With the records on a git host the repository goes there when it is made, and a file of works is one commit there.
+#[test]
+fn a_repository_without_code_lives_on_a_git_host_and_comes_back_from_it() {
+    let place = Place::hosted();
+    let bare = place.folder("records/acme-work.git");
+    let commits = |bare: &Path| git(bare, &["rev-list", "--count", "main"]);
+    place.create_closed(WORK);
+    let made: u32 = commits(&bare).trim().parse().unwrap();
+    let (ok, report) = place.import(&[held("w1", 7), held("w2", 3)], &[]);
+    assert!(ok, "{report:#}");
+    assert_eq!(commits(&bare).trim(), (made + 1).to_string());
+    place.done(&["open", "--repository", WORK]);
+    // while the host has it, no second one is made beside it
+    place.aside(WORK, "work");
+    let refusal = place.refused(&["create", "--repository", WORK, "--closed"]);
+    assert!(refusal.to_string().contains("git host"), "{refusal}");
+
+    let served = place.serve();
+    let since = Instant::now();
+    let work = loop {
+        let answer = served.say(WORK, ADA, &["works", "get", "w1"]);
+        if answer["ok"] == true {
+            break answer["data"].clone();
+        }
+        // like every repository on a git host, it is unknown until the server has fetched it, then its works are read
+        let code = answer["error"]["code"].as_str().unwrap();
+        assert!(
+            ["REPOSITORY_NOT_FOUND", "UPSTREAM_UNAVAILABLE"].contains(&code),
+            "{answer:#}"
+        );
+        assert!(since.elapsed() < Duration::from_secs(60), "{answer:#}");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(work["holder"]["number"], 7);
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--for-repository",
+        ELSEWHERE,
+    ];
+    served.ok(WORK, ADA, &open);
+}

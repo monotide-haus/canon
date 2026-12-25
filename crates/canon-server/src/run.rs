@@ -253,6 +253,14 @@ pub trait Records: Send + Sync {
         Err(StoreError::Unavailable("it keeps no works".to_string()))
     }
 
+    /// Whether `repository` is closed while its records are brought in: nobody reads it or writes in it.
+    ///
+    /// # Errors
+    /// When its folder cannot be looked at.
+    fn is_closed(&self, _repository: &Repository) -> Result<bool, StoreError> {
+        Ok(false)
+    }
+
     /// What everybody who works in `repository` has to know of its records.
     fn notice(&self, _repository: &Repository) -> Option<String> {
         None
@@ -272,6 +280,11 @@ pub trait Code: Send + Sync {
     /// # Errors
     /// When the repository's clone cannot be used.
     fn tip(&self, repository: &Repository) -> Result<Option<String>, StoreError>;
+
+    /// Whether `repository` holds records and no code. Its [`Code::tip`] is then a commit the server made.
+    fn is_without(&self, _repository: &Repository) -> bool {
+        false
+    }
 }
 
 /// The kind of a caller.
@@ -557,6 +570,17 @@ pub(crate) fn store_refusal(problem: &StoreError) -> atip::Error {
         .hint(atip::Hint::text(AGAIN))
         .retry_after(5),
     }
+}
+
+/// The refusal of a call that needs a commit of a repository without code.
+fn no_code(repository: &Repository) -> atip::Error {
+    error(
+        "COMMIT_NOT_FOUND",
+        format!("{repository} has no code on this server, so it has no commit to name; nothing was recorded"),
+    )
+    .hint(atip::Hint::text(
+        "record it in the repository that has the code; this one holds works",
+    ))
 }
 
 fn denied(message: impl Into<String>) -> atip::Error {
@@ -1345,6 +1369,9 @@ impl Operations {
         if facts.writes {
             let bound = collection.is_some_and(|name| COMMIT_BOUND.contains(&name));
             if bound && facts.takes_rev && rev.is_none() && !self.may_take_the_tip(call)? {
+                if self.code.is_without(call.repository) {
+                    return Err(no_code(call.repository));
+                }
                 let refused =
                     error("COMMIT_REQUIRED", "name the commit this was made on").field("/rev");
                 return Err(if call.operation == "reviews.brief" {
@@ -1386,6 +1413,9 @@ impl Operations {
             match found {
                 Found::Found => {}
                 _ if gate => {}
+                Found::NotThere if self.code.is_without(call.repository) => {
+                    return Err(no_code(call.repository).field(format!("/{name}")))
+                }
                 Found::NotThere => {
                     return Err(
                         error("COMMIT_NOT_FOUND", format!("there is no commit {sha}"))
@@ -1440,6 +1470,16 @@ impl Operations {
         check_paths(&call, facts)?;
         if let (Some(works), Acting::Agent { actor, session, .. }) = (&self.works, call.acting) {
             works.saw(actor, session);
+        }
+        let is_closed = self.records.is_closed(call.repository);
+        if is_closed.map_err(|problem| store_refusal(&problem))? {
+            return Err(error(
+                "UPSTREAM_UNAVAILABLE",
+                format!("{} is being moved in and is closed until all of it is there; nothing was read or written", call.repository),
+            )
+            .reason("MOVING_IN")
+            .hint(atip::Hint::text(AGAIN))
+            .retry_after(30));
         }
         if PULL_REQUEST_OPERATIONS.contains(&call.operation) {
             name_pull_request(call.repository, &mut call.input)?;

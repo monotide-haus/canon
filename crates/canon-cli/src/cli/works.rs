@@ -558,6 +558,9 @@ pub struct WorkWithdrawArgs {
 
 #[derive(Debug, Args)]
 pub struct WorksIndexArgs {
+    /// Forget first what the database has of this repository, its holds and drafts too: for one that was made anew
+    #[arg(long)]
+    pub afresh: bool,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[arg(from_global)]
