@@ -396,7 +396,7 @@
       "type": "object",
       "properties": {
         "headings": {
-          "description": "A glob of Markdown files, relative to the repository: a heading that ends in `{#name}` is an item.",
+          "description": "A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.",
           "type": [
             "string",
             "null"

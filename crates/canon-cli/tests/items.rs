@@ -318,6 +318,58 @@ fn a_file_outside_the_repository_or_behind_a_link_is_refused() {
     assert!(refused(dir.path(), &[], "ITEM_SOURCE_INVALID").contains("docs/link.md"));
 }
 
+/// A link the glob matches, or a folder behind one, is never read and never left out without a word, in a folder and on a server.
+#[cfg(unix)]
+#[test]
+fn a_glob_follows_no_symbolic_link_and_says_which_one_is_on_its_way() {
+    for (link, target, refused) in [
+        ("docs/again.md", "design.md", true),
+        ("docs/more", "../notes", true),
+        ("docs/out", "../../elsewhere", true),
+        ("docs/licence", "../LICENCE", false),
+        ("other", "notes", false),
+    ] {
+        let dir = repo_with(SOURCES);
+        let repo = dir.path();
+        write(repo, "notes/a.md", "# Note {#note}\n");
+        write(repo, "LICENCE", "free\n");
+        std::fs::create_dir_all(repo.join("../elsewhere")).unwrap();
+        std::os::unix::fs::symlink(target, repo.join(link)).unwrap();
+        git(repo, &["add", "docs", "notes", "LICENCE", link]);
+        git(repo, &["commit", "-qm", "links"]);
+        let commit = git(repo, &["rev-parse", "HEAD"]);
+        let mut served = command(repo, &[]);
+        served
+            .env("CANON_SERVED", "1")
+            .env("CANON_CODE_COMMIT", commit);
+        for answer in [answer(command(repo, &[])), answer(served)] {
+            assert_eq!(answer["ok"], !refused, "{link}: {answer}");
+            if refused {
+                assert_eq!(answer["error"]["code"], "ITEM_SOURCE_INVALID");
+                let message = answer["error"]["message"].as_str().unwrap();
+                assert!(message.contains(link), "{message}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_heading_is_read_as_markdown_shows_it() {
+    let dir = repo_with("items: {sources: [{id: d, headings: docs/design.md}]}\n");
+    let repo = dir.path();
+    let design = |text: &str| write(repo, "docs/design.md", text);
+    design("\u{feff}# First {#first}\n\n<!-- once\n## Gone {#gone}\n-->\n\n## Last {#last}\n");
+    let data = listed(repo, &["--source", "d"]);
+    assert_eq!(ids(&data), ["d#first", "d#last"]);
+    assert_eq!(data["sources"][0]["headingsWithoutId"], 0, "{data}");
+
+    design("# First {#first}\n\n## Two {#a} {#b}\n");
+    let message = refused(repo, &[], "ITEM_SOURCE_INVALID");
+    for part in ["docs/design.md:3", "{#a}", "{#b}"] {
+        assert!(message.contains(part), "{message}");
+    }
+}
+
 /// On a server the files are those of the commit that is judged, and no file lies in the folder.
 #[cfg(unix)]
 #[test]

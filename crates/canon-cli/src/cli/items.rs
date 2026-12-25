@@ -8,7 +8,7 @@ use crate::paging::PageFlags;
 pub enum ItemCommand {
     /// List what a work can be about: headings with an id, entries of JSON lists, scenarios and the standing subjects
     #[command(
-        after_help = "Examples:\n  canon items list\n  canon items list --source design\n  canon items list --below design#login --json\n\n`items.sources` in canon.yaml names the files. A heading is an item when it ends in `{#name}`; the others are counted."
+        after_help = "Examples:\n  canon items list\n  canon items list --source design\n  canon items list --below design#login --json\n\n`items.sources` in canon.yaml names the files. A `#` heading is an item when it ends in one `{#name}`; the others are counted. A heading underlined with `===` or `---` is none."
     )]
     List(ItemListArgs),
 }

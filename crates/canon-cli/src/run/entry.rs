@@ -712,7 +712,8 @@ pub fn refuse_without_config(
         .flatten()
         .copied()
         .unwrap_or(false);
-    // On a server a setting that leads out of the repository is refused whatever the command, save what repairs it.
+    // What repairs `canon.yaml` runs whatever is wrong in it. On a server a setting that leads out of the repository stops every
+    // other command, also those that need no `canon.yaml`.
     let repairs = command == "texts get"
         || command == "texts put"
             && leaf
@@ -741,7 +742,9 @@ pub fn refuse_without_config(
     }
     // The found canon.yaml is validated against its schema (0.57); `init-check` reports the same problems as its `schema` section instead.
     let error = match crate::context::require_config(repo.map(PathBuf::as_path)) {
-        Ok(root) if command != "init-check" => crate::context::validate_config(&root).err()?,
+        Ok(root) if command != "init-check" && !repairs => {
+            crate::context::validate_config(&root).err()?
+        }
         Ok(_) => return None,
         Err(error) => error,
     };

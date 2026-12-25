@@ -297,6 +297,8 @@ fn edit(text: &str, doc: &Value, writes_storage: bool) -> Result<(String, Vec<Re
     let storage = crate::init::STORAGE_BLOCK.replace('\n', nl);
     let is_comment = |line: &str| line.trim_start().starts_with('#');
     let is_blank = |line: &str| line.trim().is_empty();
+    // a list may stand in the column of its key
+    let is_entry = |line: &str| line.starts_with("- ") || line.trim_end() == "-";
     let mut blocks: Vec<(usize, usize, &'static str)> = Vec::new();
     let mut at = 0;
     while at < lines.len() {
@@ -317,7 +319,7 @@ fn edit(text: &str, doc: &Value, writes_storage: bool) -> Result<(String, Vec<Re
                 if clean_gap {
                     end = i;
                 }
-            } else if line.starts_with([' ', '\t']) {
+            } else if line.starts_with([' ', '\t']) || is_entry(line) {
                 end = i;
                 clean_gap = true;
             } else {
@@ -426,6 +428,12 @@ mod tests {
         assert!(!step.writes_storage);
         assert_eq!(step.removed.len(), 1);
         assert!(plan(&step.text).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_list_in_the_column_of_its_key_goes_with_it() {
+        let text = format!("handoff_templates:\n- planning\n# a comment\n-\n  design\n{BASE}");
+        assert_eq!(plan(&text).unwrap().text, BASE);
     }
 
     #[test]

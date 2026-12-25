@@ -1715,6 +1715,42 @@ fn server_store_26_a_repository_of_an_older_canon_is_moved_in_one_commit() {
 }
 
 #[test]
+fn a_setting_canon_no_longer_reads_goes_in_the_commit_that_moves_the_records() {
+    let moved = moved();
+    let folder = moved.folder();
+    let settings = folder.join("canon.yaml");
+    let before = std::fs::read_to_string(&settings).unwrap();
+    let (held, gate) = (before_0631::digests(&folder.join(".canon")), moved.gate());
+    moved
+        .store
+        .write(
+            &widget(),
+            &moved.fixture.main,
+            &WRITER,
+            "texts.put",
+            &[],
+            &mut |folder| {
+                before_0631::take_apart(&folder.path.join(".canon"), digest8);
+                let old = format!("handoff_templates:\n- planning\n{before}");
+                std::fs::write(folder.path.join("canon.yaml"), old).unwrap();
+                true
+            },
+        )
+        .unwrap();
+    let count = commits(&folder);
+    let done = migrate(&moved.store, &CANON, &widget()).unwrap();
+    let effects = done["effects"].to_string();
+    assert!(effects.contains("delete handoff_templates"), "{done}");
+    assert_eq!(commits(&folder), count + 1, "one commit");
+    assert_eq!(std::fs::read_to_string(&settings).unwrap(), before);
+    assert_eq!(before_0631::digests(&folder.join(".canon")), held);
+    let (code, found, _) = moved.gate();
+    assert_eq!((code, found), (gate.0, gate.1));
+    let again = migrate(&moved.store, &CANON, &widget()).unwrap();
+    assert_eq!(again["changed"], false, "{again}");
+}
+
+#[test]
 fn server_store_25_an_import_moves_the_records_of_an_older_canon_before_its_first_commit() {
     let fixture = Fixture::new();
     let work = fixture.work();

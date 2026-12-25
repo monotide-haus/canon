@@ -58,24 +58,34 @@ pub fn migrate(store: &Store, canon: &Path, repository: &Repository) -> Result<V
     }))
 }
 
-/// Run `canon migrate` in `folder`, preview and commit: what it says it did, `None` when nothing had to move.
+/// Run `canon migrate` in `folder`, preview and commit, until it has nothing left to do: what it says it did, `None` when
+/// nothing had to move.
 pub(crate) fn move_files(
     canon: &Path,
     folder: &Folder<'_>,
 ) -> Result<Option<Vec<Value>>, StoreError> {
-    let preview = run(canon, folder, &[])?;
-    let Some(plan) = preview["planDigest"].as_str() else {
-        return Ok(None);
-    };
-    let done = run(canon, folder, &["--commit", "--plan-digest", plan])?;
-    // the history of the records is what takes a move back here
-    let journal = folder.path.join(paths::MIGRATE_JOURNAL_FILE);
-    if at("read", &journal, journal.try_exists())? {
-        at("remove", &journal, std::fs::remove_file(&journal))?;
+    let mut effects: Option<Vec<Value>> = None;
+    let mut last = Value::Null;
+    loop {
+        let mut preview = run(canon, folder, &[])?;
+        let Some(plan) = preview["planDigest"].as_str() else {
+            return Ok(effects);
+        };
+        if last == *plan {
+            return Err(unavailable(
+                "`canon migrate` did what it had planned and plans it again",
+            ));
+        }
+        let done = run(canon, folder, &["--commit", "--plan-digest", plan])?;
+        // the history of the records is what takes a move back here
+        let journal = folder.path.join(paths::MIGRATE_JOURNAL_FILE);
+        if at("read", &journal, journal.try_exists())? {
+            at("remove", &journal, std::fs::remove_file(&journal))?;
+        }
+        let did = done["effects"].as_array().cloned().unwrap_or_default();
+        effects.get_or_insert_default().extend(did);
+        last = preview["planDigest"].take();
     }
-    Ok(Some(
-        done["effects"].as_array().cloned().unwrap_or_default(),
-    ))
 }
 
 /// The `data` of one `canon migrate --json`.

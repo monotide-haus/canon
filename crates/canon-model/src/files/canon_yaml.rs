@@ -67,7 +67,7 @@ pub struct ItemSource {
     /// The first part of its items' ids, `<id>#<item>`.
     #[schemars(pattern(super::workflow::ID_PATTERN), length(min = 1, max = 60))]
     pub id: String,
-    /// A glob of Markdown files, relative to the repository: a heading that ends in `{#name}` is an item.
+    /// A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.
     pub headings: Option<String>,
     /// A JSON file, relative to the repository, that holds a list.
     pub json: Option<String>,
