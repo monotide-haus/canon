@@ -31,7 +31,7 @@ items:
     - {id: screens, json: docs/screens.json, list: /screens, item: id, title: name, parent: section}
 ```
 
-- A heading is an item when it carries an id, as in `## Login {#login}`. A heading without one is counted and reported, never given an id by canon.
+- A `#` heading is an item when it ends in one id, as in `## Login {#login}`. A heading without one is counted and reported, never given an id by canon.
 - Scenarios are items without being named here. A scenario is below the design sections that the brief of its flow step links.
 - Each repository has standing subjects: `branches`, `issues`, `design-docs`, `features`, `tests`, `releases`, `records`, `search`, `budget`, `capacity`. A survey or a cleanup is about one of these.
 - An id is `<repository>:<source>#<id>`. It is never moved to another item and never used again. Two items with one id are refused. An id that is gone is remembered from stage 3 on; until then canon cannot tell that it is used again.

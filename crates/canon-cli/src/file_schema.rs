@@ -420,12 +420,10 @@ items:
         assert_eq!(workflows.patterns.len(), 1);
         assert_eq!(workflows.scale.as_deref(), Some("scale/1.0.0.yaml"));
         std::fs::write(repo.join("docs/screens.json"), r#"{"screens": []}"#).unwrap();
-        assert!(std::process::Command::new("git")
+        canon_store::git::GitCall::new(repo)
             .args(["init", "-q"])
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+            .run()
+            .unwrap();
         assert_eq!(
             crate::works::items::Items::read(repo).unwrap().sources[0].headings_without_id,
             Some(1)

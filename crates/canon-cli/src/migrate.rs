@@ -280,7 +280,7 @@ fn effects(
 }
 
 /// What the storage step does to `canon.yaml`, as an effect's detail; `None` when it does nothing.
-fn storage_detail(step: &migrate_storage::Step) -> Option<String> {
+pub(crate) fn storage_detail(step: &migrate_storage::Step) -> Option<String> {
     if step.is_empty() {
         return None;
     }

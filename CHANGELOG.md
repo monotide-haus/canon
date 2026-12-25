@@ -6,7 +6,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ### Before you upgrade
 
-- **A `canon.yaml` with `handoff_templates` is refused** with `CONFIG_INVALID` until the key is gone. `canon migrate` removes it, with the comment lines right above it. For a repository on a server, take it out of `canon.yaml` by hand.
+- **A `canon.yaml` with `handoff_templates` is refused** with `CONFIG_INVALID` until the key is gone. `canon migrate` removes it, with the comment lines right above it. For a repository on a server, whoever runs the server runs `canon-server migrate --repository <owner/name>`; or save the file without the key, with `canon texts get canon.yaml` and `canon texts put canon.yaml`, which work whatever is wrong in it.
 
 ### Changed
 
@@ -15,7 +15,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ### Added
 
-- `canon items list` shows what a work can be about, with what lies above each item (`canon-0-64-works`). Items are the headings that carry an id (`## Login {#login}`) and the entries of JSON lists, from the files `items.sources` in `canon.yaml` names, and without being named the scenarios and ten standing subjects of the repository, such as `standing#tests`. A scenario lies below the design sections that the brief of its flow step links. `--below <source>#<item>` and `--source` narrow the list. Headings without an id are counted and never changed. A source that cannot be read, a file outside the repository or behind a symbolic link, and one id on two items are refused with `ITEM_SOURCE_INVALID`, which names the file and the place.
+- `canon items list` shows what a work can be about, with what lies above each item (`canon-0-64-works`). Items are the `#` headings that end in one id (`## Login {#login}`) and the entries of JSON lists, from the files `items.sources` in `canon.yaml` names, and without being named the scenarios and ten standing subjects of the repository, such as `standing#tests`. A scenario lies below the design sections that the brief of its flow step links. `--below <source>#<item>` and `--source` narrow the list. Headings without an id are counted and never changed. A source that cannot be read, a file outside the repository or behind a symbolic link, a heading with two ids, and one id on two items are refused with `ITEM_SOURCE_INVALID`, which names the file and the place.
 
 ### Removed
 

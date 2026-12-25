@@ -229,3 +229,51 @@ fn a_served_canon_yaml_is_repaired_through_texts_and_takes_no_new_value_of_that_
     );
     assert_eq!(files(&other), kept, "the other repository is as it was");
 }
+
+/// Whatever is wrong in `canon.yaml`, its caller can read it and save it whole, and nothing else runs until it is right.
+#[test]
+fn a_canon_yaml_that_breaks_its_schema_is_read_and_repaired_through_texts() {
+    let (_dir, mine, _other) = two();
+    let whole = std::fs::read_to_string(mine.join("canon.yaml")).expect("read canon.yaml");
+    for broken in [
+        format!("handoff_templates: [planning]\n{whole}"),
+        format!("no_such_key: 1\n{whole}"),
+    ] {
+        for served in [true, false] {
+            std::fs::write(mine.join("canon.yaml"), &broken).expect("write canon.yaml");
+            let refused = canon(&mine, served, &["status"]);
+            assert_eq!(refused["error"]["code"], "CONFIG_INVALID", "{refused}");
+            if served {
+                let hint = refused["error"]["hint"].to_string();
+                assert!(
+                    hint.contains("canon texts get canon.yaml")
+                        && hint.contains("canon texts put canon.yaml"),
+                    "{hint}"
+                );
+            }
+            let read = canon(&mine, served, &["texts", "get", "canon.yaml"]);
+            assert_eq!(read["data"]["body"], broken, "{read}");
+            let put = |content: &str| {
+                let digest = read["data"]["sha256"].as_str().expect("the digest");
+                let call = ["texts", "put", "canon.yaml", "--content", content];
+                let author = ["--actor", "planner", "--session", "planner"];
+                canon(
+                    &mine,
+                    served,
+                    &[&call[..], &["--expected", digest], &author[..]].concat(),
+                )
+            };
+            for still in [
+                format!("{broken}# saved\n"),
+                format!("another_key: 1\n{whole}"),
+            ] {
+                let refused = put(&still);
+                assert_eq!(refused["error"]["code"], "TEXT_INVALID", "{refused}");
+            }
+            let mended = put(&whole);
+            assert_eq!(mended["ok"], true, "{mended}");
+            let status = canon(&mine, served, &["status"]);
+            assert_eq!(status["ok"], true, "{status}");
+        }
+    }
+}

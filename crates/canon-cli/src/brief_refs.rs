@@ -484,7 +484,7 @@ fn module_names(doc: &Value) -> Vec<String> {
 // ───────────────────────────── files and anchors ─────────────────────────────
 
 /// A repository-relative path with `/` separators and no `.` or `..` part; `None` when it climbs out of the repository.
-fn normalize(path: &str) -> Option<String> {
+pub(crate) fn normalize(path: &str) -> Option<String> {
     let mut parts: Vec<&str> = Vec::new();
     for part in path.split('/') {
         match part {
@@ -559,14 +559,17 @@ fn heading_of(line: &str) -> Option<(String, Option<String>)> {
     if closing.len() < text.len() && (closing.is_empty() || closing.ends_with([' ', '\t'])) {
         text = closing.trim_end();
     }
-    if let Some(open) = text.rfind("{#") {
-        if let Some(id) = text[open + 2..].strip_suffix('}') {
-            if !id.is_empty() && !id.contains(char::is_whitespace) {
-                return Some((text[..open].trim_end().to_string(), Some(id.to_string())));
-            }
-        }
-    }
-    Some((text.to_string(), None))
+    Some(match id_at_end(text) {
+        Some((title, id)) => (title.to_string(), Some(id.to_string())),
+        None => (text.to_string(), None),
+    })
+}
+
+/// The explicit id `{#id}` a heading's text ends in, and the text before it.
+pub(crate) fn id_at_end(text: &str) -> Option<(&str, &str)> {
+    let open = text.rfind("{#")?;
+    let id = text[open + 2..].strip_suffix('}')?;
+    (!id.is_empty() && !id.contains(char::is_whitespace)).then(|| (text[..open].trim_end(), id))
 }
 
 /// The values of the `id` and `name` attributes of the `<a ...>` tags of a line.
@@ -638,9 +641,10 @@ pub(crate) struct Heading {
     pub id: Option<String>,
 }
 
-/// The headings of a markdown file, those in a fenced block left out.
+/// The headings of a markdown file, those in a fenced block or an HTML comment left out. A byte order mark before the first
+/// one is no part of it.
 pub(crate) fn headings_of(text: &str) -> Vec<Heading> {
-    outside_fences(text)
+    canon_ingest::markdown::text_lines(text.strip_prefix('\u{feff}').unwrap_or(text))
         .filter_map(|(line, content)| {
             let level = heading_level(content)?;
             let (title, id) = heading_of(content)?;

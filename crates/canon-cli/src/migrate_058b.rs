@@ -1785,9 +1785,23 @@ pub fn maybe_run_layout(repo: &Path, mode: &Mode, more_left: bool, json: bool) -
     }
 }
 
-/// `canon migrate` that a server runs: the layout stage alone. The stages before it change files of the product's checkout,
-/// which a server does not have.
+/// `canon migrate` that a server runs: a key of `canon.yaml` that stops every other command, then the layout stage, each in a
+/// run of its own. The other stages change files of the product's checkout, which a server does not have.
 pub fn run_served(repo: &Path, mode: &Mode, json: bool) -> u8 {
+    match served_settings(repo, mode) {
+        Ok(None) => {}
+        Ok(Some(report)) => {
+            if json {
+                crate::json_out::data("migrate", &report);
+            } else {
+                for effect in &report.effects {
+                    println!("{effect}");
+                }
+            }
+            return 0;
+        }
+        Err(err) => return err.emit("canon migrate", json),
+    }
     if let Some(code) = maybe_run_layout(repo, mode, false, json) {
         return code;
     }
@@ -1809,6 +1823,47 @@ pub fn run_served(repo: &Path, mode: &Mode, json: bool) -> u8 {
         println!("canon migrate: nothing to move");
     }
     0
+}
+
+/// Takes the key [`crate::migrate_storage::handoff_templates_in`] finds out of `canon.yaml`; `None` when it is not there.
+fn served_settings(repo: &Path, mode: &Mode) -> Result<Option<Migrate058bReport>, CliError> {
+    let path = repo.join("canon.yaml");
+    let text = match canon_store::eio::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => {
+            return Err(crate::read_cause::config_error(format!(
+                "canon.yaml could not be read: {e}"
+            )))
+        }
+    };
+    if crate::migrate_storage::handoff_templates_in(&text).is_none() {
+        return Ok(None);
+    }
+    let step =
+        crate::migrate_storage::plan(&text).map_err(crate::migrate_storage::Refusal::into_error)?;
+    let digest = format!(
+        "sha256:{:x}",
+        Sha256::digest([text.as_bytes(), step.text.as_bytes()].concat())
+    );
+    if let Mode::Commit(named) = mode {
+        if *named != digest {
+            return Err(refused(
+                "PLAN_STALE",
+                format!("this repository has plan digest `{digest}`, not the plan digest `{named}`; re-run `canon migrate` to refresh"),
+            ));
+        }
+        write_atomic(&path, step.text.as_bytes()).map_err(|e| {
+            crate::cli_error::failed("WRITE_FAILED", format!("canon.yaml was not written: {e}"))
+        })?;
+    }
+    let rewrite = Effect::path("rewrite", "canon.yaml")
+        .detail(crate::migrate::storage_detail(&step).unwrap_or_default());
+    Ok(Some(Migrate058bReport {
+        plan_digest: Some(digest),
+        effects: vec![safety::effect_line(&rewrite)],
+        ..Migrate058bReport::default()
+    }))
 }
 
 fn run_with_058b(

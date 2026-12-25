@@ -677,10 +677,14 @@ pub fn validate_config(root: &Path) -> Result<(), CliError> {
     if let Some(message) = crate::migrate_storage::handoff_templates_in(&text) {
         return Err(crate::cli_error::refused("CONFIG_INVALID", message)
             .reason("CANON_YAML")
-            .hint(atip::Hint::text(crate::served::or(
-                "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`",
-                "remove the key from the repository's canon.yaml, then run the command again",
-            ))));
+            .hint(atip::Hint::text(if crate::served::served() {
+                format!(
+                    "whoever runs the server runs `canon-server migrate --repository <owner/name>`; or take the key out of {}",
+                    crate::served::place("canon.yaml", "canon.yaml")
+                )
+            } else {
+                "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`".to_string()
+            })));
     }
     match canon_yaml_problems(&text) {
         Some((reason, message)) => Err(crate::cli_error::refused("CONFIG_INVALID", format!("`{}`: {message}", path.display()))

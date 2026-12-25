@@ -3,7 +3,7 @@
 //!
 //! | source | an item is | above it |
 //! |---|---|---|
-//! | `headings` of `items.sources` | a heading that ends in `{#name}` | the nearest heading around it that is an item |
+//! | `headings` of `items.sources` | a `#` heading that ends in one `{#name}` | the nearest heading around it that is an item |
 //! | `json` of `items.sources` | an entry of a list | the entry or item its `parent` member names |
 //! | [`SCENARIOS`] | a scenario of a spec root, `scenario#<root>/<id>` | the sections the brief of its flow step links |
 //! | [`STANDING`] | a standing subject of every repository | nothing |
@@ -15,13 +15,15 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use canon_model::files::canon_yaml::{ItemSource, ItemsSection};
-use canon_model::paths;
+use canon_model::{path_glob, paths};
 use canon_store::code_commit;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::brief_refs::{anchors_of, glob_matches, headings_of, linked_parts};
+use crate::brief_refs::{
+    anchors_of, glob_matches, headings_of, id_at_end, linked_parts, normalize,
+};
 use crate::cli::items::ItemListArgs;
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -168,17 +170,34 @@ fn configured(repo: &Path) -> Result<Vec<ItemSource>, CliError> {
     Ok(section.unwrap_or_default().sources)
 }
 
+/// Whether a glob can match a file below the folder `folder`.
+fn enters(glob: &str, folder: &str) -> bool {
+    let mut parts = folder.split('/');
+    for wanted in glob.trim_start_matches("./").split('/') {
+        match parts.next() {
+            Some(part) if wanted != "**" => {
+                if !path_glob::matches_rooted(wanted, part) {
+                    return false;
+                }
+            }
+            _ => return true,
+        }
+    }
+    false
+}
+
 /// The files the sources are read from: the working tree's, or on a server those of the commit that is judged.
 struct Files<'r> {
     repo: &'r Path,
-    links: Vec<String>,
+    /// The symbolic links of the commit; `None` for a working tree, where the file system says it.
+    links: Option<HashSet<String>>,
 }
 
 impl<'r> Files<'r> {
     fn new(repo: &'r Path) -> Result<Files<'r>, CliError> {
         let links = match (code_commit::named(), code_commit::links(repo)) {
-            (None, _) => Vec::new(),
-            (Some(_), Some(links)) => links,
+            (None, _) => None,
+            (Some(_), Some(links)) => Some(links.into_iter().collect()),
             (Some(commit), None) => {
                 return Err(crate::read_cause::repo_error(format!(
                     "git cannot list the files of the commit {commit}"
@@ -197,10 +216,20 @@ impl<'r> Files<'r> {
             ));
         };
         let records = format!("{}/", paths::CANON_DIR);
-        let matched: BTreeSet<String> = files
-            .into_iter()
-            .filter(|file| !file.starts_with(&records) && glob_matches(glob, file))
-            .collect();
+        let mut matched: BTreeSet<String> = BTreeSet::new();
+        for file in files.iter().filter(|file| !file.starts_with(&records)) {
+            let matches = glob_matches(glob, file);
+            if (matches || enters(glob, file)) && self.is_link(file) {
+                if matches || self.leads_to_a_folder(file, &files) {
+                    return Err(invalid(
+                        place,
+                        format!("`{file}` is a symbolic link on the way of `{glob}`, and canon follows none: name the files it leads to by their own path"),
+                    ));
+                }
+            } else if matches {
+                matched.insert(file.clone());
+            }
+        }
         if matched.is_empty() {
             return Err(invalid(
                 place,
@@ -210,12 +239,42 @@ impl<'r> Files<'r> {
         Ok(matched.into_iter().collect())
     }
 
-    /// Whether a symbolic link of the commit is on the way to `path`.
+    /// Whether `path` itself is a symbolic link.
+    fn is_link(&self, path: &str) -> bool {
+        match &self.links {
+            Some(links) => links.contains(path),
+            None => std::fs::symlink_metadata(self.repo.join(path))
+                .is_ok_and(|metadata| metadata.is_symlink()),
+        }
+    }
+
+    /// Whether a symbolic link is on the way to `path`.
     fn through_a_link(&self, path: &str) -> bool {
-        self.links.iter().any(|link| {
-            path.strip_prefix(link.as_str())
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        })
+        path.match_indices('/')
+            .map(|(at, _)| &path[..at])
+            .chain([path])
+            .any(|part| self.is_link(part))
+    }
+
+    /// Whether the symbolic link `link` leads to a folder, or out of the repository, where a commit cannot say what there is.
+    /// `files` are those of the repository.
+    fn leads_to_a_folder(&self, link: &str, files: &[String]) -> bool {
+        if self.links.is_none() {
+            return self.repo.join(link).is_dir();
+        }
+        let Ok(target) = crate::git_rev::read_text(self.repo, link) else {
+            return true;
+        };
+        let beside = link.rsplit_once('/').map_or("", |(folder, _)| folder);
+        match normalize(&format!("{beside}/{target}")).filter(|_| !target.starts_with('/')) {
+            Some(to) => files.iter().any(|file| {
+                to.is_empty()
+                    || file
+                        .strip_prefix(&to)
+                        .is_some_and(|rest| rest.starts_with('/'))
+            }),
+            None => true,
+        }
     }
 
     fn read(&self, path: &str, place: &str) -> Result<String, CliError> {
@@ -317,6 +376,12 @@ impl Reading<'_> {
                     continue;
                 };
                 let line = heading.line + 1;
+                if let Some((_, other)) = id_at_end(&heading.title) {
+                    return Err(invalid(
+                        &format!("{path}:{line}"),
+                        format!("the heading ends in two ids, `{{#{other}}}` and `{{#{name}}}`: an item has one"),
+                    ));
+                }
                 if !is_item_name(&name) {
                     return Err(invalid(
                         &format!("{path}:{line}"),

@@ -601,7 +601,12 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     // `canon.yaml` says where the others are, so it is read again after its own save.
     let layout = Layout::read(repo);
     let (after, blockers) = problems(repo, &layout, &path, kind);
-    let new: Vec<String> = after.difference(&before).cloned().collect();
+    let mut new: Vec<String> = after.difference(&before).cloned().collect();
+    if path == CANON_YAML {
+        // no other command runs while the file breaks its schema, so that it did before is no reason to save it
+        let left = crate::context::canon_yaml_problems(&args.content).map(|(_, said)| said);
+        new.extend(left.filter(|said| before.contains(said)));
+    }
     if !new.is_empty() {
         put_back(&file, previous.as_deref()).map_err(|e| write_failed(&path, &e))?;
         let saved = format!("`{path}`");
