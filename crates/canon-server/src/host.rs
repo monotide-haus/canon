@@ -99,6 +99,8 @@ pub struct Host {
     /// `None`: without signing in.
     credentials: Option<Arc<dyn Credentials>>,
     named: BTreeSet<Repository>,
+    /// [`GATHER`], unless [`Host::gathering`] says otherwise.
+    gather: Duration,
 }
 
 impl Host {
@@ -111,7 +113,15 @@ impl Host {
             url: url.to_string(),
             credentials,
             named: named.into_iter().collect(),
+            gather: GATHER,
         }
+    }
+
+    /// The same host, whose shared push takes writes for `gather` after the first of them instead of two seconds.
+    #[must_use]
+    pub fn gathering(mut self, gather: Duration) -> Host {
+        self.gather = gather;
+        self
     }
 
     /// The host the settings name.
@@ -405,14 +415,15 @@ impl Turn<'_> {
         queue.batch.as_ref().map(|batch| Arc::clone(&batch.end))
     }
 
-    /// Whether the batch is to be pushed now. When not, a writer waits who takes the next turn: only a turn ends its waiting.
-    fn is_last(&self) -> bool {
+    /// Whether the batch is to be pushed now, which takes writes for `gather`. When not, a writer waits who takes the next turn:
+    /// only a turn ends its waiting.
+    fn is_last(&self, gather: Duration) -> bool {
         let queue = self.0.queue();
         queue.waiting == 0
             || queue
                 .batch
                 .as_ref()
-                .is_none_or(|batch| batch.writes >= TOGETHER || batch.opened.elapsed() >= GATHER)
+                .is_none_or(|batch| batch.writes >= TOGETHER || batch.opened.elapsed() >= gather)
     }
 
     fn close(&self, end: End) {
@@ -798,6 +809,11 @@ impl Store {
             .filter(|host| host.named.contains(repository))
     }
 
+    /// How many writes about `repository` wait for their turn, the one that has it not counted.
+    pub fn waiting(&self, repository: &Repository) -> usize {
+        self.hosting.line(repository).queue().waiting
+    }
+
     /// The write `job` of a repository whose records live on `host`: answered when the host has its commit.
     ///
     /// # Errors
@@ -874,7 +890,7 @@ impl Store {
         let Some(end) = turn.join(matches!(ran, Ok((_, true)))) else {
             return ran.map(|(revision, _)| revision);
         };
-        if turn.is_last() {
+        if turn.is_last(host.gather) {
             turn.close(match self.deliver(host, repository) {
                 Ok(()) => End::Done,
                 Err(StoreError::Unconfirmed(why)) => End::Unknown(why),

@@ -105,11 +105,16 @@ impl World {
 
     /// [`World::server`], with the git host in its settings or without.
     fn server_with(&self, data: &str, hosted: bool) -> Server {
-        Server::on(
-            &self.fixture.scratch(data),
-            hosted.then_some(&*self.host.url),
-            &self.code_host(),
-        )
+        self.server_on(data, hosted.then(|| self.records()))
+    }
+
+    fn server_on(&self, data: &str, records: Option<RecordsHost>) -> Server {
+        Server::on(&self.fixture.scratch(data), records, &self.code_host())
+    }
+
+    /// The git host as the server's settings name it.
+    fn records(&self) -> RecordsHost {
+        records_at(&self.host.url)
     }
 
     fn code_host(&self) -> String {
@@ -137,6 +142,30 @@ impl World {
 
     fn next(&self, pushes: &[Push]) {
         self.host.manner.next.lock().unwrap().extend(pushes);
+    }
+
+    /// What `first` answers, whose push the host holds until `meanwhile` is over, and what that gave. `meanwhile` can ask
+    /// whether the push is still on its way.
+    fn while_pushed<T: Send, U>(
+        &self,
+        first: impl FnOnce() -> T + Send,
+        meanwhile: impl FnOnce(&dyn Fn() -> bool) -> U,
+    ) -> (T, U) {
+        let manner = &self.host.manner;
+        manner.next.lock().unwrap().push_front(Push::Held);
+        let pushes = manner.pushes.load(Ordering::SeqCst);
+        std::thread::scope(|scope| {
+            let writing = scope.spawn(first);
+            let on_its_way = || !writing.is_finished();
+            while manner.pushes.load(Ordering::SeqCst) == pushes {
+                assert!(on_its_way(), "answered before the push");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let got = meanwhile(&on_its_way);
+            assert!(on_its_way(), "the push was not waited for");
+            manner.release();
+            (writing.join().unwrap(), got)
+        })
     }
 
     fn down(&self, down: bool) {
@@ -173,17 +202,18 @@ impl World {
     }
 }
 
+fn records_at(url: &str) -> RecordsHost {
+    let url = format!("{url}/{{owner}}-{{name}}.git");
+    RecordsHost::new(&url, Some(Arc::new(Signed)), [widget()])
+}
+
 fn text(run: &canon_model::server::Run) -> Value {
     serde_json::from_str(&run.stdout).unwrap()
 }
 
 impl Server {
     /// A server that starts on the folder `data`.
-    fn on(data: &Path, records_host: Option<&str>, code_host: &str) -> Server {
-        let records = records_host.map(|url| {
-            let url = format!("{url}/{{owner}}-{{name}}.git");
-            RecordsHost::new(&url, Some(Arc::new(Signed)), [widget()])
-        });
+    fn on(data: &Path, records: Option<RecordsHost>, code_host: &str) -> Server {
         let store = Arc::new(Store::open(data).unwrap().on_host(records));
         let source = Source {
             base: code_host.to_string(),
@@ -306,25 +336,33 @@ fn unknown(answer: &Result<Answer, String>) -> bool {
     answer.as_ref().err().map(String::as_str) == Some("WRITE_CONFIRMATION_TIMEOUT")
 }
 
-/// The writes `inputs` that all wait while an earlier push is on its way, so that they go out together: their answers.
-fn together(world: &World, server: &Server, inputs: &[Value]) -> Vec<Result<Answer, String>> {
+/// One write, to be run in a thread of its own.
+type Writing<'a> = Box<dyn FnOnce() -> Result<Answer, String> + Send + 'a>;
+
+/// The answers of `writers`, who all stand in the line before an earlier push ends, so that they can go out together.
+fn behind_a_push(
+    world: &World,
+    server: &Server,
+    writers: Vec<Writing<'_>>,
+) -> Vec<Result<Answer, String>> {
     std::thread::scope(|scope| {
-        let first = scope.spawn(|| server.write(&world.note(90)));
-        let pushes = world.host.manner.pushes.load(Ordering::SeqCst);
-        let begun = Instant::now();
-        while world.host.manner.pushes.load(Ordering::SeqCst) == pushes {
-            assert!(begun.elapsed() < Duration::from_secs(30), "no push came");
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let waiting: Vec<_> = inputs
-            .iter()
-            .map(|input| {
-                let running = scope.spawn(move || server.write(input));
-                std::thread::sleep(Duration::from_millis(100));
-                running
-            })
-            .collect();
-        first.join().unwrap().unwrap();
+        let (first, waiting) = world.while_pushed(
+            || server.write(&world.note(90)),
+            |on_its_way| {
+                let mut waiting = Vec::new();
+                for write in writers {
+                    let running = scope.spawn(write);
+                    while server.store.waiting(&widget()) == waiting.len() {
+                        let may_come = on_its_way() && !running.is_finished();
+                        assert!(may_come, "a writer did not wait for the push");
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    waiting.push(running);
+                }
+                waiting
+            },
+        );
+        first.unwrap();
         waiting
             .into_iter()
             .map(|running| running.join().unwrap())
@@ -332,8 +370,14 @@ fn together(world: &World, server: &Server, inputs: &[Value]) -> Vec<Result<Answ
     })
 }
 
-/// Long enough for [`together`] to line its writers up.
-const HOLD: Push = Push::Slow(3000);
+/// [`behind_a_push`] with a write for each of `inputs`.
+fn together(world: &World, server: &Server, inputs: &[Value]) -> Vec<Result<Answer, String>> {
+    let writers = inputs
+        .iter()
+        .map(|input| Box::new(move || server.write(input)) as Writing<'_>)
+        .collect();
+    behind_a_push(world, server, writers)
+}
 
 #[test]
 fn server_host_01_a_write_is_answered_when_the_host_has_it_and_a_repeat_adds_nothing() {
@@ -448,7 +492,6 @@ fn server_host_04_a_push_that_comes_after_nothing_was_written_is_refused() {
 fn server_host_05_ten_writes_at_once_are_ten_commits_and_share_a_push() {
     let (world, server) = World::imported();
     let before = world.tip();
-    world.next(&[HOLD]);
     let pushes = world.host.manner.pushes.load(Ordering::SeqCst);
     let inputs: Vec<Value> = (1..=10).map(|seq| world.note(seq)).collect();
     let answers = together(&world, &server, &inputs);
@@ -471,7 +514,6 @@ fn server_host_06_a_write_that_canon_refuses_between_two_others_takes_none_of_th
     server.write(&world.note(2)).unwrap();
     let mut wrong = world.note(2);
     wrong["summary"] = json!("another text under the same number");
-    world.next(&[HOLD]);
     let answers = together(&world, &server, &[world.note(1), wrong, world.note(3)]);
     let exits: Vec<u8> = answers
         .iter()
@@ -488,9 +530,15 @@ fn server_host_06_a_write_that_canon_refuses_between_two_others_takes_none_of_th
 fn server_host_07_a_shared_push_has_one_outcome_and_the_repeats_make_each_record_once() {
     for push in [Push::Refused, Push::AnswerLost(true), Push::Lost(true)] {
         let (world, server) = World::imported();
+        drop(server);
+        // on a slow machine the third write comes after the two seconds, and then rightly has a push of its own
+        let server = world.server_on("data", Some(world.records().gathering(Duration::MAX)));
         let inputs = [world.note(1), world.note(2), world.note(3)];
-        world.next(&[HOLD, push]);
+        world.next(&[push]);
+        let pushes = world.host.manner.pushes.load(Ordering::SeqCst);
         let answers = together(&world, &server, &inputs);
+        let made = world.host.manner.pushes.load(Ordering::SeqCst) - pushes;
+        assert_eq!(made, 2, "{push:?}: the held one, and one for all three");
         let expected = if push == Push::Refused {
             unwritten
         } else {
@@ -680,7 +728,7 @@ fn the_other_process() {
     let url = |name: &str| std::env::var(name).unwrap();
     let server = Server::on(
         Path::new(&data),
-        Some(&url("CANON_HOST_TEST_RECORDS")),
+        Some(records_at(&url("CANON_HOST_TEST_RECORDS"))),
         &url("CANON_HOST_TEST_CODE"),
     );
     if let Ok(attached) = std::env::var("CANON_HOST_TEST_ATTACHES") {
@@ -813,19 +861,14 @@ fn server_host_13_a_file_under_another_temporary_name_is_the_same_write() {
 fn server_host_14_a_read_does_not_wait_for_a_push_and_answers_without_its_record() {
     let (world, server) = World::imported();
     let records = server.records();
-    world.next(&[HOLD]);
-    let pushes = world.host.manner.pushes.load(Ordering::SeqCst);
-    std::thread::scope(|scope| {
-        let writing = scope.spawn(|| server.write(&world.note(1)));
-        while world.host.manner.pushes.load(Ordering::SeqCst) == pushes {
-            assert!(!writing.is_finished(), "answered before the push");
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        assert_eq!(server.told(), "");
-        assert_eq!(server.records(), records);
-        assert!(!writing.is_finished(), "the read waited for the push");
-        writing.join().unwrap().unwrap();
-    });
+    let (written, ()) = world.while_pushed(
+        || server.write(&world.note(1)),
+        |_| {
+            assert_eq!(server.told(), "");
+            assert_eq!(server.records(), records);
+        },
+    );
+    written.unwrap();
     assert_ne!(server.records(), records);
 }
 
@@ -1058,7 +1101,6 @@ fn server_host_17_a_script_run_again_from_its_start_makes_one_file_and_one_appro
         }
         Ok(())
     };
-    let good = Push::Slow(0);
     for (at, push) in [Push::Refused, Push::AnswerLost(true), Push::Lost(true)]
         .into_iter()
         .flat_map(|push| [(0, push), (1, push)])
@@ -1067,7 +1109,7 @@ fn server_host_17_a_script_run_again_from_its_start_makes_one_file_and_one_appro
         git(&world.bare, &["update-ref", MAIN, &start]);
         let server = world.server(&format!("data-{at}-{push:?}"));
         server.look().unwrap();
-        let faults: Vec<Push> = std::iter::repeat_n(good, at).chain([push]).collect();
+        let faults: Vec<Push> = std::iter::repeat_n(Push::Taken, at).chain([push]).collect();
         world.next(&faults);
         let failed = script(&server).unwrap_err();
         let expected = if push == Push::Refused {
@@ -1418,17 +1460,8 @@ fn server_host_21_whatever_step_fails_no_answer_says_that_a_record_is_not_there_
         fs::create_dir_all(lock.parent().unwrap()).unwrap();
         let answer = if name == "records" {
             // a write removes this one by itself before it pushes: it comes while the push is on its way
-            world.next(&[Push::Slow(1000)]);
-            let pushes = world.host.manner.pushes.load(Ordering::SeqCst);
-            std::thread::scope(|scope| {
-                let writing = scope.spawn(|| server.write(&input));
-                while world.host.manner.pushes.load(Ordering::SeqCst) == pushes {
-                    assert!(!writing.is_finished(), "answered before the push");
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-                fs::write(&lock, "").unwrap();
-                writing.join().unwrap()
-            })
+            let hold = |_: &dyn Fn() -> bool| fs::write(&lock, "").unwrap();
+            world.while_pushed(|| server.write(&input), hold).0
         } else {
             fs::write(&lock, "").unwrap();
             server.write(&input)
@@ -1475,7 +1508,6 @@ fn server_host_21_whatever_step_fails_no_answer_says_that_a_record_is_not_there_
 fn server_host_22_the_operators_command_beside_the_live_server_takes_no_write_away() {
     let (world, server) = World::imported();
     let beside = world.server("data");
-    world.next(&[HOLD]);
     let inputs = [world.note(1), world.note(2), world.note(3), world.note(4)];
     let done = std::sync::atomic::AtomicBool::new(false);
     let answers = std::thread::scope(|scope| {
@@ -1671,33 +1703,17 @@ fn server_host_24_a_file_the_host_does_not_take_leaves_no_record_and_takes_no_ot
     }
 
     // between two others that share a push
-    world.next(&[HOLD]);
-    let (first, refused, last) = std::thread::scope(|scope| {
-        let holding = scope.spawn(|| server.write(&world.note(90)));
-        let pushes = world.host.manner.pushes.load(Ordering::SeqCst);
-        let begun = Instant::now();
-        while world.host.manner.pushes.load(Ordering::SeqCst) == pushes {
-            assert!(begun.elapsed() < Duration::from_secs(30), "no push came");
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let mut waiting = Vec::new();
-        for n in 1..=2 {
-            let (world, server) = (&world, &server);
-            waiting.push(scope.spawn(move || server.write(&world.note(n))));
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        let attached = scope.spawn(attach);
-        std::thread::sleep(Duration::from_millis(100));
-        let last = scope.spawn(|| server.write(&world.note(3)));
-        holding.join().unwrap().unwrap();
-        for writer in waiting {
-            writer.join().unwrap().unwrap();
-        }
-        (true, attached.join().unwrap(), last.join().unwrap())
-    });
-    assert!(first);
+    let note = |seq| -> Writing<'_> {
+        let (world, server) = (&world, &server);
+        Box::new(move || server.write(&world.note(seq)))
+    };
+    let writers = vec![note(1), note(2), Box::new(attach), note(3)];
+    let mut answers = behind_a_push(&world, &server, writers);
+    let refused = answers.remove(2);
     assert!(unwritten(&refused), "{refused:?}");
-    last.unwrap();
+    for answer in answers {
+        answer.unwrap();
+    }
     assert_eq!(world.notes(), ["1", "2", "3", "90"]);
     assert_eq!((world.tip(), world.naming(&name)), (server.tip(), 0));
 

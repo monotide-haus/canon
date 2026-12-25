@@ -38,6 +38,7 @@ const TITLE: &str = "the-hidden-title";
 /// Who calls, unless a test says somebody else.
 const ADA: (&str, &str) = ("ada-the-actor", "ada-the-session");
 const BO: (&str, &str) = ("bo-the-actor", "bo-the-session");
+const CY: (&str, &str) = ("cy-the-actor", "cy-the-session");
 
 #[derive(Debug)]
 struct Signed;
@@ -108,6 +109,14 @@ fn agent() -> Caller {
 fn reader() -> Caller {
     Caller {
         may_write: false,
+        ..agent()
+    }
+}
+
+/// A token for the first repository alone.
+fn widget_alone() -> Caller {
+    Caller {
+        repositories: Repositories::Named(vec![REPOSITORY.to_string()]),
         ..agent()
     }
 }
@@ -486,26 +495,37 @@ fn works_hold_11_claims_and_drafts_make_no_record_and_take_the_right_to_write() 
 #[test]
 fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
     let world = World::new();
-    let id = world.open("standing#tests", "k1");
-    let hand = Call {
-        key: Some("k2"),
-        file: Some("go on with the slow ones"),
+    let call = |key| Call {
+        key: Some(key),
         ..Call::default()
     };
-    let to_bo = json!({"id": id, "to": BO.0, "file": "brief.md"});
+    let closed = world.open("standing#issues", "k1");
+    let result = json!({"work": closed, "delivered": ["code=decision:issue-7"]});
+    world.ok("works.close", result, call("k2"));
+    let id = world.open("standing#tests", "k3");
+    let question = json!({"id": id, "whom": "dana", "note": "Which tests are slow?"});
+    world.ok("works.ask", question, call("k4"));
+    let hand = Call {
+        file: Some("go on with the slow ones"),
+        ..call("k5")
+    };
+    let to_bo = json!({"id": id, "receiver": BO.0, "file": "brief.md"});
     let handed = world.ok("works.hand", to_bo, hand);
     let shown = |world: &World| {
-        let input = json!({"id": id, "events": true});
-        world.ok("works.get", input, Call::default())
+        [&id, &closed].map(|id| {
+            let input = json!({"id": id, "events": true});
+            world.ok("works.get", input, Call::default())
+        })
     };
     let before = shown(&world);
     for name in ["works.db", "works.db-wal", "works.db-shm"] {
         drop(fs::remove_file(world.fixture.scratch("data").join(name)));
     }
     let after = shown(&world);
-    for member in ["id", "title", "state", "brief", "record"] {
-        assert_eq!(after[member], before[member], "{member}");
-    }
+    assert_eq!(after, before);
+    let told = before[0].to_string();
+    assert!(told.contains("Which tests are slow?"), "{told}");
+    assert_eq!(before[1]["state"], "closed");
     let bo = Call {
         who: BO,
         ..Call::default()
@@ -515,6 +535,82 @@ fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
         claimed["hold"], handed["hold"],
         "one more than in the records"
     );
+}
+
+#[test]
+fn works_hold_04_the_end_of_a_session_frees_what_it_holds() {
+    let world = World::new();
+    let mine = [
+        world.open("standing#tests", "k1"),
+        world.open("standing#issues", "k2"),
+    ];
+    let bo = || Call {
+        who: BO,
+        ..Call::default()
+    };
+    let input = json!({"items": ["standing#branches"]});
+    let call = Call {
+        key: Some("k3"),
+        ..bo()
+    };
+    let other = id_of(&world.ok("works.open", input, call));
+    world.ok("works.release", json!({}), Call::default());
+    let claim = |id: &str| json!({"id": id});
+    world.refused(
+        "works.claim",
+        claim(&other),
+        Call::default(),
+        "WORK_HOLD_CONFLICT",
+    );
+    for id in &mine {
+        world.ok("works.claim", claim(id), bo());
+    }
+}
+
+#[test]
+fn works_hold_12_and_13_a_live_hold_is_taken_over_with_a_reason_alone() {
+    let world = World::new();
+    let id = world.open("standing#tests", "k1");
+    let bo = |key| Call {
+        who: BO,
+        key: Some(key),
+        ..Call::default()
+    };
+    let held = |world: &World| world.ok("works.get", json!({"id": id}), Call::default());
+    let (tip, before) = (world.tip(), held(&world)["holder"].clone());
+    assert_eq!(before["actor"], ADA.0);
+    let without = world.asked("works.take-over", json!({"id": id}), bo("k2"));
+    assert!(!without.is_ok_and(|answer| answer["ok"] == true));
+    assert_eq!((world.tip(), &held(&world)["holder"]), (tip, &before));
+
+    let reason = "ada went home";
+    let input = || json!({"id": id, "reason": reason});
+    let taken = world.ok("works.take-over", input(), bo("k3"));
+    assert!(
+        taken["hold"].as_u64() > before["number"].as_u64(),
+        "{taken:#}"
+    );
+    let tip = world.tip();
+    let again = world.ok("works.take-over", input(), bo("k3"));
+    assert_eq!((&again["hold"], world.tip()), (&taken["hold"], tip));
+    let shown = json!({"id": id, "events": true});
+    let record = world.ok("works.get", shown, bo("k4"))["record"].to_string();
+    assert!(record.contains(reason), "{record}");
+
+    // the former holder hears of it with his next answer, once, and saves nothing
+    let told = || {
+        let answer = world.asked("works.list", json!({}), Call::default());
+        answer.unwrap()["meta"]["warnings"].to_string()
+    };
+    let first = told();
+    assert!(first.contains(BO.0) && first.contains(reason), "{first}");
+    assert!(!told().contains(reason));
+    let late = Call {
+        file: Some("too late"),
+        ..Call::default()
+    };
+    let input = json!({"id": id, "file": "draft.md"});
+    world.refused("works.save", input, late, "WORK_HOLD_STALE");
 }
 
 #[test]
@@ -565,8 +661,19 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
         file: Some(brief),
         ..call("k2")
     };
-    let to = json!({"id": id, "to": "cy-the-receiver", "file": "brief.md"});
+    let to = json!({"id": id, "receiver": CY.0, "file": "brief.md"});
     world.ok("works.hand", to, hand);
+    let cy = Call {
+        who: CY,
+        ..Call::default()
+    };
+    world.ok("works.claim", json!({"id": id}), cy);
+    let reason = "the private reason";
+    let take = json!({"id": id, "reason": reason});
+    world.ok("works.take-over", take, call("k3"));
+    let result = "the-private-decision";
+    let close = json!({"work": id, "delivered": [format!("code=decision:{result}")]});
+    world.ok("works.close", close, call("k4"));
     let private = works::private_below(&world.fixture.scratch("backups"));
     let canon = world.tools.join("canon");
     let backups = world.fixture.scratch("backups");
@@ -576,7 +683,10 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
     for hidden in [
         TITLE,
         brief,
-        "cy-the-receiver",
+        CY.0,
+        CY.1,
+        reason,
+        result,
         "private-directive-7",
         ADA.0,
         ADA.1,
@@ -596,7 +706,9 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
             serde_json::from_slice(&fs::read(file.unwrap().path()).unwrap()).unwrap();
         states.push((event["actor"]["agent_id"].clone(), event["state"].clone()));
     }
-    assert_eq!(states, vec![(json!("private"), json!("open")); 2]);
+    states.sort_by_key(|(_, state)| state.to_string());
+    let of = |state: &str| (json!("private"), json!(state));
+    assert_eq!(states, [of("closed"), of("open"), of("open"), of("open")]);
 
     // the backup alone brings it back, to a server that has another folder for private works
     let empty = Store::open(&world.fixture.scratch("after")).unwrap();
@@ -604,7 +716,7 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
     assert!(works::restore(&empty, Some(&anew), &backups).unwrap());
     let db = world.fixture.scratch("after").join("works.db");
     assert!(holds(&fs::read(&db).unwrap(), TITLE));
-    assert_eq!(fs::read_dir(&anew).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(&anew).unwrap().count(), 4);
     fs::write(&db, "newer").unwrap();
     assert!(!works::restore(&empty, Some(&anew), &backups).unwrap());
     assert_eq!(fs::read(&db).unwrap(), b"newer", "nothing is replaced");
@@ -738,6 +850,76 @@ fn works_open_22_an_opening_says_which_repositories_were_not_compared() {
     assert!(told.to_string().contains("retry"), "{told:#}");
 }
 
+/// The lines of the one word that was searched, by repository.
+fn lines(found: &Value) -> BTreeMap<String, Value> {
+    let words = found["words"].as_array().unwrap();
+    assert_eq!(words.len(), 1, "{found:#}");
+    let lines = words[0]["repositories"].as_array().unwrap();
+    lines
+        .iter()
+        .map(|line| {
+            let name = line["repository"].as_str().unwrap();
+            (name.to_string(), line.clone())
+        })
+        .collect()
+}
+
+#[test]
+fn works_search_02_a_repository_that_cannot_be_read_has_a_line_that_says_so() {
+    let world = World::new();
+    let input = json!({"items": ["standing#tests"], "title": "Sweeping the tests"});
+    let call = Call {
+        key: Some("k1"),
+        ..Call::default()
+    };
+    world.ok("works.open", input, call);
+    let search = || {
+        let found = world.ok(
+            "works.search",
+            json!({"word": ["sweeping"]}),
+            Call::default(),
+        );
+        lines(&found)
+    };
+    let before = search();
+    assert_eq!(before[REPOSITORY]["works"], 1, "{before:?}");
+    assert_eq!(before[OTHER]["works"], 0, "{before:?}");
+    git(&world.folder(OTHER), &["update-ref", "-d", RECORDS_REF]);
+    let after = search();
+    assert_eq!(after.len(), 2);
+    assert_eq!(after[REPOSITORY], before[REPOSITORY]);
+    assert!(after[OTHER]["notRead"].is_string(), "{after:?}");
+    assert!(after[OTHER].get("works").is_none(), "{after:?}");
+}
+
+#[test]
+fn works_search_04_a_repository_the_token_does_not_cover_is_counted_and_not_shown() {
+    let world = World::new();
+    let title = "Sweeping the tests";
+    let input = json!({"items": ["standing#tests"], "title": title});
+    let call = Call {
+        repository: OTHER,
+        key: Some("k1"),
+        ..Call::default()
+    };
+    let id = id_of(&world.ok("works.open", input, call));
+    let search = |caller| {
+        let call = Call {
+            caller,
+            ..Call::default()
+        };
+        world.ok("works.search", json!({"word": ["sweeping"]}), call)
+    };
+    let all = search(agent());
+    assert_eq!(lines(&all)[OTHER]["works"], 1, "{all:#}");
+    let found = search(widget_alone());
+    assert_eq!(lines(&found).into_keys().collect::<Vec<_>>(), [REPOSITORY]);
+    assert_eq!(found["closedRepositories"], 1, "{found:#}");
+    for hidden in [OTHER, title, id.as_str()] {
+        assert!(!found.to_string().contains(hidden), "{hidden}: {found:#}");
+    }
+}
+
 #[test]
 fn a_run_is_told_which_repositories_the_token_covers_and_may_write() {
     let world = World::new();
@@ -754,10 +936,6 @@ fn a_run_is_told_which_repositories_the_token_covers_and_may_write() {
             .into_iter()
             .map(|held| (held.name, held.readable, held.writable))
             .collect::<Vec<_>>()
-    };
-    let widget_alone = || Caller {
-        repositories: Repositories::Named(vec![REPOSITORY.to_string()]),
-        ..agent()
     };
     let of = |other: (bool, bool), own: (bool, bool)| {
         vec![
@@ -950,7 +1128,7 @@ fn an_opening_killed(point: Killed) {
         Killed::Index => world.hold("index", true),
         Killed::Answer => {
             let mut next = host.manner.next.lock().unwrap();
-            next.push_back(Push::AnswerSlow(4000));
+            next.push_back(Push::AnswerHeld);
         }
     }
     let answered = std::thread::scope(|scope| {
@@ -977,7 +1155,10 @@ fn an_opening_killed(point: Killed) {
             world.hold("open", false);
         }
         Killed::Index => world.hold("index", false),
-        Killed::Answer => assert_eq!(answered, None),
+        Killed::Answer => {
+            assert_eq!(answered, None);
+            host.manner.release();
+        }
     }
 
     let server = world.serve();
