@@ -2,9 +2,9 @@
 //!
 //! The tree is listed once, for the tests the caller asks about. The text is only cut into words, marks and strings,
 //! with comments dropped: no macro is expanded and nothing is run, so a name the text does not settle is
-//! [`Look::Untold`], never a guess. Each `.rs` file is read once for what it defines: only `fn`, `mod`, attributes and
-//! the ends of items are looked at, and the rest is stepped over. When a test has no test function of its name, the
-//! files are read once more, and those that hold such a name are cut whole to see whether it is written there.
+//! [`Look::Untold`], never a guess. Each `.rs` file is read once. It is looked through for what it defines: only `fn`,
+//! `mod`, attributes and the ends of items are cut, and the rest is stepped over. When a test has no test function of
+//! its name, the files that hold such a name are then cut whole, to see whether it is written there.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
@@ -18,7 +18,7 @@ use regex::bytes::Regex;
 /// Where a comment, a literal, an attribute, the end of an item, `fn` or `mod` may begin. Nothing between two of them
 /// changes how the text after it is cut, and nothing there defines a name.
 static ANCHOR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r##"(?-u)/[/*]|["'#;{}]|\b(?:(?:br|cr|r)#*"|fn\b|mod\b)"##)
+    Regex::new(r#"(?-u)/[/*]|["'#;{}]|\b(?:(?:br|cr|r)#*"|fn\b|mod\b)"#)
         .expect("the anchor pattern is valid")
 });
 
@@ -99,8 +99,12 @@ impl<'n> TestTree<'n> {
             package_at.insert(directory(path), at);
         })
         .is_err();
+        // Held for the second look: asking git for a commit's files again would cost more than their bytes do here.
+        let mut read = Vec::with_capacity(sources.len());
         let sources_unread = each_file(repo, &sources, |path, text| {
-            tree.index(owner(path, &package_at), text);
+            let package = owner(path, &package_at);
+            tree.index(package, text);
+            read.push((package, text.to_string()));
         })
         .is_err();
         tree.partial = manifests_unread || sources_unread;
@@ -110,12 +114,11 @@ impl<'n> TestTree<'n> {
             let leaves: Vec<&str> = leaves.into_iter().collect();
             // Identifiers, so none holds a mark of the pattern's language. Without a pattern every file is cut.
             let any = Regex::new(&leaves.join("|")).ok();
-            tree.partial |= each_file(repo, &sources, |path, text| {
+            for (package, text) in &read {
                 if any.as_ref().is_none_or(|any| any.is_match(text.as_bytes())) {
-                    tree.note_written(owner(path, &package_at), text);
+                    tree.note_written(*package, text);
                 }
-            })
-            .is_err();
+            }
         }
         Some(tree)
     }
