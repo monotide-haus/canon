@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "planner"
+  },
+  "at": "2026-12-25T21:21:52.321452047Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "digest": "sha256:12d727bad0b361d038b53ef2668c37fe99ba7b38cfa1148312f15dba753c6d6b",
+  "domain": "planning",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "milestones",
+  "summary": "The state of a milestone is computed from its items and works, and every item that a new design drops says where it went",
+  "title": "Milestones that say what is left, and items that do not disappear unsaid"
+}
