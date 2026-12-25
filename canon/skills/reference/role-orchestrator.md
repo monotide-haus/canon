@@ -654,7 +654,7 @@ canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-
 ```
 ```text
 # List the works of the repository, the last opened first
-usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>] [--unread-separate] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon works list --work-state open --json
@@ -731,7 +731,7 @@ canon works-backup --output works.db --json
 ```
 ```text
 # Bring in the works of another tool, all of them or none; for a canon server
-usage: canon works-import --file <FILE> --actor <ACTOR_ID> [--dry-run] [--session <SESSION_ID>]
+usage: canon works-import --file <PATH> --actor <ACTOR_ID> [--dry-run] [--session <SESSION_ID>]
 ```
 ```bash
 canon works-import --file works.ndjson --dry-run --actor ada --session s-1 --json
