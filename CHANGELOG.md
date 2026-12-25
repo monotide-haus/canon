@@ -25,6 +25,7 @@ A team can bring the works of another tool into canon and go on with them (`cano
 ### Fixed
 
 - A canon server answers reads of a repository while several agents write into it without a gap. Before, a read waited until the writes stopped, and failed after 150 seconds.
+- `canon works save` on a server no longer keeps the other calls of its repository waiting. The server takes 128 calls at once, 32 before, so sessions that end together and each save and release many works are not told to come again.
 
 ## 0.64.0 (2026-12-25)
 

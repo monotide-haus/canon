@@ -158,7 +158,7 @@ pub struct Folder<'a> {
     pub history: &'a str,
 }
 
-/// A file a client uploaded, placed in the folder for one run only.
+/// A file a client uploaded. It is placed in the folder for one run only, or read where it lies.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placed {
     /// Relative to the folder, as the client named it.
@@ -1497,8 +1497,10 @@ impl Operations {
         let originals = self.originals(&call, &commit)?;
         let place = self.works_place(&call)?;
         let mut ran: Option<Ran> = None;
-        // a read with files takes the writer's lock too: the files are placed for it alone
-        let done = if writes || !call.files.is_empty() {
+        // a read with files takes the writer's lock too: the files are placed for it alone. A call that only the database hears
+        // of reads them where they were uploaded, so it holds up nobody
+        let in_folder = !call.files.is_empty() && !keeps_no_record(call.operation);
+        let done = if writes || in_folder {
             self.write(&call, &commit, writes, place.as_ref(), &mut ran)
         } else {
             self.records.read(call.repository, &commit, &mut |folder| {
@@ -1739,7 +1741,20 @@ impl Operations {
             }
         }
         if !call.files.is_empty() {
-            let sent: Vec<&str> = call.files.iter().map(|file| file.path.as_str()).collect();
+            let apart = keeps_no_record(call.operation);
+            let sent: BTreeMap<&str, PathBuf> = call
+                .files
+                .iter()
+                .map(|file| {
+                    let lies = if apart {
+                        std::path::absolute(&file.source)?
+                    } else {
+                        PathBuf::from(&file.path)
+                    };
+                    Ok((file.path.as_str(), lies))
+                })
+                .collect::<std::io::Result<_>>()
+                .map_err(|problem| broken("a file of the call has no path", &problem))?;
             command.env("CANON_REQUEST_FILES", serde_json::json!(sent).to_string());
         }
         let since = originals.map_or_else(Instant::now, Fetched::asked);

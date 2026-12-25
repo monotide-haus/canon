@@ -168,6 +168,8 @@ pub(crate) fn run(args: &WorkSaveArgs) -> u8 {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use canon_model::{paths, WorkEvent};
     use rusqlite::{Connection, ErrorCode};
     use serde_json::json;
@@ -207,13 +209,22 @@ mod tests {
         let found = found::here(&place, "/id", "w1").unwrap();
 
         let other = Connection::open(repo.join(paths::WORKS_DB_FILE)).unwrap();
-        other.busy_timeout(std::time::Duration::ZERO).unwrap();
+        other.busy_timeout(Duration::ZERO).unwrap();
         let take = || {
             other.execute(
                 "UPDATE hold SET number = 2, actor = 'bo', session = 's-2' WHERE work = 'w1'",
                 [],
             )
         };
+        // another run writes for longer than one waits: nothing is saved, and the caller is told to come again
+        place.db.conn().busy_timeout(Duration::ZERO).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let busy = check_and_write(&place, &found, &saving(&ada, "first"), || {
+            panic!("it waits before it looks")
+        });
+        assert_eq!(busy.unwrap_err().code(), "WORKS_DB_UNAVAILABLE");
+        other.execute_batch("ROLLBACK").unwrap();
+
         let (hold, _, is_new) = check_and_write(&place, &found, &saving(&ada, "first"), || {
             let refused = take().unwrap_err();
             assert_eq!(refused.sqlite_error_code(), Some(ErrorCode::DatabaseBusy));
