@@ -61,6 +61,8 @@ mv /var/lib/canon/repos/acme/work /var/lib/canon/work.first
 
 With the records on a git host, first rename the repository there and make an empty one: the server fetches again what the host has. A volume that is lost while the repository is closed comes back open from a git host, and closed from a backup.
 
+**To go back to canon 0.64,** which has no such repositories, stop the server first. Take `repositories` out of the settings, because 0.64 does not start with it. Move the folder out of `repos`, as above; do that for a closed one too, because 0.64 does not know the mark. Then start 0.64. When you return, put the folder and the setting back before you start the newer canon: the works, their holders and their drafts are as they were.
+
 ## The file
 
 One JSON object a line, in UTF-8. A field that canon does not know, one that is missing, or a private work keeps the whole file out.

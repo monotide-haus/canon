@@ -8,6 +8,11 @@ A team can bring the works of another tool into canon and go on with them (`cano
 
 `0.65.0-rc.1` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.1`, and `0.65.0-rc.1` as the version of the image and the chart. `latest` stays on the stable release.
 
+### Before you upgrade
+
+- **Nothing to migrate.** Records and settings of 0.64 are read as they are, and clients of 0.64 go on working with a server of 0.65.
+- **Going back is one step more** once the server's settings name a repository under `repositories`: canon 0.64 does not start with that key. The [guide](docs/remote/without-code.md) has the order.
+
 ### Added
 
 - `canon works describe` says what a work that came from another tool is about and delivers, and compares it with the others. Such a work is claimed, saved and released as it is; `works hand` and `works close` refuse it with `WORK_DESCRIPTION_REQUIRED` until then.
