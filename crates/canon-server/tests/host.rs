@@ -2129,3 +2129,33 @@ fn server_host_35_files_leave_lfs_with_a_commit_that_holds_them_and_not_with_the
         assert!(other.reads(&all) && other.passes());
     }
 }
+
+#[test]
+fn server_host_36_on_a_filled_or_copied_volume_a_write_takes_no_older_file_to_lfs() {
+    let (old, new) = (film(29, 70_000), film(30, 80_000));
+    let (world, server) = switched_on(&old);
+    world.attach(&server, 2, &[("new.mp4", &new)]).unwrap();
+    drop(server);
+    let anew = world.server("anew");
+    anew.look().unwrap();
+    for copied in [false, true] {
+        if copied {
+            // git knows a file by its times and its place on the disk
+            for bytes in [&old, &new] {
+                let path = anew.folder().join(FILES).join(sha256(bytes));
+                fs::remove_file(&path).unwrap();
+                fs::write(&path, bytes).unwrap();
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1100));
+        let before = world.tip();
+        anew.write(&world.note(1 + usize::from(copied))).unwrap();
+        let range = format!("{before}..{MAIN}");
+        let written = git(&world.bare, &["diff", "--name-only", &range]);
+        assert!(!written.contains(FILES), "copied {copied}: {written}");
+        assert_eq!(world.committed(&old), Kept::Bytes);
+        assert_eq!(world.committed(&new), Kept::Pointer);
+        assert_eq!(anew.changed(), "", "copied {copied}");
+        assert!(anew.reads(&[&old, &new]));
+    }
+}
