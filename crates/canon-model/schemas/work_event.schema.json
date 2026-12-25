@@ -383,7 +383,7 @@
       ]
     },
     "NotCompared": {
-      "description": "A repository, or one source of items, that could not be read when the work was compared.",
+      "description": "A repository, or in it one source of items or the records of one work, that could not be read when the work was compared.",
       "type": "object",
       "properties": {
         "reason": {
@@ -393,6 +393,13 @@
           "type": "string"
         },
         "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "work": {
+          "description": "The name of the folder of the work's records.",
           "type": [
             "string",
             "null"

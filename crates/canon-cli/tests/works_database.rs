@@ -89,7 +89,7 @@ fn about(items: &[&str], list: &[String]) -> Asked {
             .iter()
             .map(|item| ItemRef::parse(item, SHOP))
             .collect(),
-        list: list.iter().cloned().collect(),
+        list: list.iter().map(|row| ItemRef::of_row(row, SHOP)).collect(),
         deliverables: BTreeSet::from([Deliverable::Code, Deliverable::Release]),
     }
 }
@@ -119,7 +119,7 @@ fn said(db: &Db) -> Vec<String> {
         "SELECT work.id, event.place, event.id, event.body FROM event JOIN work ON work.key = event.work",
         "SELECT work.id, what FROM said_twice JOIN work ON work.key = said_twice.work",
         "SELECT work.id, target.repository, item FROM target JOIN work ON work.key = target.work",
-        "SELECT work.id, row.id, version, row.state, proof FROM row JOIN work ON work.key = row.work",
+        "SELECT work.id, row.repository, row.id, version, row.state, proof FROM row JOIN work ON work.key = row.work",
         "SELECT work.id, row, performer FROM deliverable JOIN work ON work.key = deliverable.work",
         "SELECT work.id, event, row, place, value, current FROM result JOIN work ON work.key = result.work",
         "SELECT work.id, fts.title, fts.body FROM fts JOIN work ON work.key = fts.rowid",
@@ -280,6 +280,31 @@ fn a_record_that_does_not_read_hides_no_other() {
         .map(|held| held.work.as_str())
         .collect();
     assert_eq!(works, ["w1"]);
+    let named: Vec<_> = found
+        .not_compared
+        .iter()
+        .map(|out| (out.repository.as_str(), out.work.as_deref()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (SHOP, Some("")),
+            (SHOP, Some("work=w2")),
+            (SHOP, Some("work=w3"))
+        ],
+        "each could be the one that overlaps"
+    );
+    assert!(found.not_compared[2]
+        .reason
+        .contains("work=w3/w3_x_00000000.json"));
+    let closed = compare(
+        db.conn(),
+        &about(&["design#login"], &[]),
+        &[covered(SHOP, false)],
+    );
+    let closed = closed.unwrap();
+    assert!(closed.not_compared.is_empty());
+    assert_eq!(closed.not_compared_there, 3);
     let broken: Vec<String> = db
         .conn()
         .prepare("SELECT path FROM broken ORDER BY path")
@@ -323,6 +348,50 @@ fn half_of_the_shorter_list_asks_and_one_row_less_does_not() {
     assert!(compared(&db, &about(&["standing#issues"], &rows(150, 300)))
         .overlaps
         .is_empty());
+}
+
+#[test]
+fn a_row_is_the_same_in_its_repository_and_everywhere_when_it_names_it() {
+    let (shop, site) = (repository(), repository());
+    let both = [covered(SHOP, true), covered(SITE, true)];
+    for (theirs, ours, same) in [
+        ("#12", "#12", false),
+        ("main", "main", false),
+        ("acme/shop#12", "acme/shop#12", true),
+        ("acme/shop#12", "#12", true),
+        ("acme/shop:design#login", "design#login", true),
+        ("design#login", "design#login", false),
+        ("https://example.org/a", "https://example.org/a", true),
+        ("a/b/c:1", "a/b/c:1", false),
+    ] {
+        let work = ulid::Ulid::new().to_string();
+        let said = opening("t", &["standing#records"], &[theirs.to_string()]);
+        record(site.path(), &work, 1, &said);
+        let mut db = Db::open(&shop.path().join(".canon/rows.db")).unwrap();
+        index(&mut db, SHOP, shop.path()).unwrap();
+        index(&mut db, SITE, site.path()).unwrap();
+        let asked = about(&["standing#issues"], &[ours.to_string()]);
+        let found = compare(db.conn(), &asked, &both).unwrap();
+        assert_eq!(
+            !found.overlaps.is_empty(),
+            same,
+            "{theirs} and {ours}: {found:?}"
+        );
+
+        let now = Utc::now();
+        let their_list = Asked {
+            list: BTreeSet::from([ItemRef::of_row(theirs, SITE)]),
+            ..Asked::default()
+        };
+        assert_eq!(note(&mut db, SITE, "w1", &their_list, now), None);
+        assert_eq!(
+            note(&mut db, SHOP, "w2", &asked, now).is_some(),
+            same,
+            "{theirs}"
+        );
+        db.conn().execute("DELETE FROM opening", []).unwrap();
+        std::fs::remove_dir_all(site.path().join(".canon/ledger")).unwrap();
+    }
 }
 
 #[test]

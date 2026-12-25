@@ -12,17 +12,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use canon_model::work_event::{Deliverable, NotCompared};
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, OptionalExtension as _};
+use serde::{Deserialize, Serialize};
 
 use super::db::DbError;
 
 /// How long an opening on its way keeps another one waiting. A run that takes longer was stopped.
 const OPENING_SECONDS: i64 = 300;
 
-/// An item and the repository it is of.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// An item, or a row of a list, and the repository it is of.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ItemRef {
+    /// Empty for a row that is an address, which is the same everywhere.
     pub repository: String,
-    /// `<source>#<item>`.
+    /// `<source>#<item>`; of a row what it says, without the repository it names.
     pub item: String,
 }
 
@@ -41,6 +43,37 @@ impl ItemRef {
             },
         }
     }
+
+    /// Reads a row of the list of a work opened in `here`. A row that names its repository, as `<owner/name>:…` or
+    /// `<owner/name>#…`, or that is an address, is the same wherever the work was opened; any other is a row of `here`.
+    pub fn of_row(text: &str, here: &str) -> ItemRef {
+        let (repository, item) = if text.contains("://") {
+            ("", text)
+        } else {
+            match text.find([':', '#']) {
+                Some(end) if is_repository(&text[..end]) => {
+                    (&text[..end], text[end..].trim_start_matches(':'))
+                }
+                _ => (here, text),
+            }
+        };
+        ItemRef {
+            repository: repository.to_string(),
+            item: item.to_string(),
+        }
+    }
+}
+
+/// Whether `text` is an `<owner>/<name>`.
+fn is_repository(text: &str) -> bool {
+    let is_name = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    };
+    text.split_once('/')
+        .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
 }
 
 /// A repository the comparison is about.
@@ -57,8 +90,8 @@ pub struct Covered {
 #[derive(Debug, Clone, Default)]
 pub struct Asked {
     pub targets: Vec<ItemRef>,
-    /// The ids of the rows of its list.
-    pub list: BTreeSet<String>,
+    /// The rows of its list ([`ItemRef::of_row`]).
+    pub list: BTreeSet<ItemRef>,
     pub deliverables: BTreeSet<Deliverable>,
 }
 
@@ -149,12 +182,15 @@ impl Overlap {
 pub struct Comparison {
     /// The works in the repositories the caller may read: first those that ask, then by repository and id.
     pub overlaps: Vec<Overlap>,
-    /// The repositories the caller may read, and the sources of items in them, that were not compared.
+    /// The repositories the caller may read, and in them the sources of items and the folders of works that do not read, none
+    /// of which was compared.
     pub not_compared: Vec<NotCompared>,
     /// How many repositories the caller may not read.
     pub closed_repositories: usize,
     /// Whether one of those holds a work that would ask.
     pub overlap_there: bool,
+    /// How many of the repositories the caller may not read, their sources and their folders of works were not compared.
+    pub not_compared_there: usize,
 }
 
 /// Compares `asked` with every work of the repositories `covered`.
@@ -181,8 +217,8 @@ pub fn compare(
         }
     }
     if !asked.list.is_empty() {
-        let list = serde_json::Value::from_iter(asked.list.iter().map(String::as_str)).to_string();
-        let mut rows = conn.prepare_cached("SELECT work.key, count(*), work.listed FROM json_each(?1) AS asked JOIN row ON row.id = asked.value JOIN work ON work.key = row.work GROUP BY work.key")?;
+        let list = stored(&asked.list)?;
+        let mut rows = conn.prepare_cached("SELECT work.key, count(*), work.listed FROM json_each(?1) AS asked JOIN row ON row.repository = asked.value ->> 'repository' AND row.id = asked.value ->> 'item' JOIN work ON work.key = row.work GROUP BY work.key")?;
         let found = rows.query_map([list], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
@@ -206,9 +242,16 @@ pub fn compare(
         .collect();
     let mut comparison = Comparison {
         closed_repositories: covered.iter().filter(|held| !held.readable).count(),
-        not_compared: not_compared(conn, covered)?,
         ..Comparison::default()
     };
+    for repository in covered {
+        let out = not_compared(conn, repository)?;
+        if repository.readable {
+            comparison.not_compared.extend(out);
+        } else {
+            comparison.not_compared_there += out.len();
+        }
+    }
     let mut work = conn.prepare_cached("SELECT repository.name, work.id, work.state, work.title FROM work JOIN repository ON repository.id = work.repository WHERE work.key = ?1")?;
     for (key, shared) in shared {
         let overlap = work.query_row([key], |row| {
@@ -288,41 +331,64 @@ fn along(
     Ok(found)
 }
 
-fn not_compared(conn: &Connection, covered: &[Covered]) -> Result<Vec<NotCompared>, DbError> {
-    let mut held =
-        conn.prepare_cached("SELECT id FROM repository WHERE name = ?1 AND indexed = 1")?;
-    let mut left_out = conn.prepare_cached(
-        "SELECT source, reason FROM left_out WHERE repository = ?1 ORDER BY source",
-    )?;
-    let mut out = Vec::new();
-    for repository in covered.iter().filter(|repository| repository.readable) {
-        let id: Option<i64> = held
-            .query_row([&repository.name], |row| row.get(0))
-            .optional()?;
-        let reason = match (&repository.not_ready, id) {
-            (Some(reason), _) => Some(reason.clone()),
-            (None, None) => Some("its records were not read yet".to_string()),
-            (None, Some(_)) => None,
-        };
-        if let Some(reason) = reason {
-            out.push(NotCompared {
-                repository: repository.name.clone(),
-                source: None,
-                reason,
-            });
-            continue;
-        }
-        for source in left_out.query_map([id], |row| {
+/// What of `repository` was not compared: all of it, or the sources of items and the folders of works that do not read.
+fn not_compared(conn: &Connection, repository: &Covered) -> Result<Vec<NotCompared>, DbError> {
+    let nothing_of = |reason: String| {
+        vec![NotCompared {
+            repository: repository.name.clone(),
+            source: None,
+            work: None,
+            reason,
+        }]
+    };
+    if let Some(reason) = &repository.not_ready {
+        return Ok(nothing_of(reason.clone()));
+    }
+    let id: Option<i64> = conn
+        .prepare_cached("SELECT id FROM repository WHERE name = ?1 AND indexed = 1")?
+        .query_row([&repository.name], |row| row.get(0))
+        .optional()?;
+    let Some(id) = id else {
+        return Ok(nothing_of("its records were not read yet".to_string()));
+    };
+    let mut out = conn
+        .prepare_cached(
+            "SELECT source, reason FROM left_out WHERE repository = ?1 ORDER BY source",
+        )?
+        .query_map([id], |row| {
             Ok(NotCompared {
                 repository: repository.name.clone(),
                 source: Some(row.get(0)?),
+                work: None,
                 reason: row.get(1)?,
             })
-        })? {
-            out.push(source?);
-        }
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut broken = conn.prepare_cached(
+        "SELECT folder.name, min(broken.path), broken.reason, count(*) FROM broken JOIN folder ON folder.id = broken.folder WHERE folder.repository = ?1 GROUP BY folder.id ORDER BY folder.name",
+    )?;
+    let broken = broken.query_map([id], |row| {
+        let (path, reason, files): (String, String, u32) = (row.get(1)?, row.get(2)?, row.get(3)?);
+        Ok(NotCompared {
+            repository: repository.name.clone(),
+            source: None,
+            work: Some(row.get(0)?),
+            reason: match files {
+                1 => format!("{path}: {reason}"),
+                _ => format!("{path}: {reason} (and {} more that do not read)", files - 1),
+            },
+        })
+    })?;
+    for folder in broken {
+        out.push(folder?);
     }
     Ok(out)
+}
+
+/// `rows` as the database holds them.
+fn stored(rows: &BTreeSet<ItemRef>) -> Result<String, DbError> {
+    serde_json::to_string(rows)
+        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)).into())
 }
 
 /// Notes that the work `work` of `repository` is about to open, for the runs that cannot see its record yet. `None` when it is
@@ -343,11 +409,7 @@ pub fn note_opening(
         "DELETE FROM opening WHERE at <= ?1 OR (repository = ?2 AND work = ?3)",
         params![now - OPENING_SECONDS, repository, work],
     )?;
-    let targets: BTreeSet<String> = asked
-        .targets
-        .iter()
-        .map(|item| format!("{}:{}", item.repository, item.item))
-        .collect();
+    let targets: BTreeSet<ItemRef> = asked.targets.iter().cloned().collect();
     let mut others = conn.prepare_cached("SELECT at, targets, list FROM opening")?;
     let others = others.query_map([], |row| {
         Ok((
@@ -357,7 +419,7 @@ pub fn note_opening(
         ))
     })?;
     let set =
-        |text: String| -> BTreeSet<String> { serde_json::from_str(&text).unwrap_or_default() };
+        |text: String| -> BTreeSet<ItemRef> { serde_json::from_str(&text).unwrap_or_default() };
     let mut rival: Option<i64> = None;
     for other in others {
         let (at, other_targets, other_list) = other?;
@@ -374,12 +436,15 @@ pub fn note_opening(
     if let Some(at) = rival {
         return Ok(DateTime::from_timestamp(at + OPENING_SECONDS, 0));
     }
-    let text = |set: &BTreeSet<String>| {
-        serde_json::Value::from_iter(set.iter().map(String::as_str)).to_string()
-    };
     conn.execute(
         "INSERT INTO opening (repository, work, at, targets, list) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![repository, work, now, text(&targets), text(&asked.list)],
+        params![
+            repository,
+            work,
+            now,
+            stored(&targets)?,
+            stored(&asked.list)?
+        ],
     )?;
     Ok(None)
 }

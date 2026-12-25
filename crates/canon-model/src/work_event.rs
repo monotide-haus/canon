@@ -238,12 +238,15 @@ pub enum ReopenReason {
     Conflicts,
 }
 
-/// A repository, or one source of items, that could not be read when the work was compared.
+/// A repository, or in it one source of items or the records of one work, that could not be read when the work was compared.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NotCompared {
     pub repository: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// The name of the folder of the work's records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<String>,
     pub reason: String,
 }
 

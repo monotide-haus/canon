@@ -347,15 +347,15 @@ fn write_work(
 ) -> rusqlite::Result<()> {
     let opening = work.opening();
     let title = opening.map(|(_, opening)| opening.title.as_str());
-    let mut rows: BTreeMap<&str, Row<'_>> = BTreeMap::new();
+    let mut rows: BTreeMap<ItemRef, Row<'_>> = BTreeMap::new();
     for row in opening.into_iter().flat_map(|(_, opening)| &opening.list) {
-        rows.entry(&row.id).or_insert(Row {
+        rows.entry(ItemRef::of_row(&row.id, name)).or_insert(Row {
             version: row.version.as_deref(),
             ended: None,
         });
     }
     for row in work.closings().flat_map(|(_, closing)| &closing.rows) {
-        rows.entry(&row.id)
+        rows.entry(ItemRef::of_row(&row.id, name))
             .or_default()
             .ended
             .get_or_insert((row.state, row.proof.as_deref()));
@@ -409,12 +409,12 @@ fn write_work(
         }
     }
     let mut row = tx.prepare_cached(
-        "INSERT INTO row (work, id, version, state, proof) VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO row (work, repository, id, version, state, proof) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
     for (id, Row { version, ended }) in rows {
         let state = ended.map(|(state, _)| state.as_str());
         let proof = ended.and_then(|(_, proof)| proof);
-        row.execute(params![key, id, version, state, proof])?;
+        row.execute(params![key, id.repository, id.item, version, state, proof])?;
     }
     let mut result = tx.prepare_cached("INSERT INTO result (work, event, row, place, value, current) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
     for (event, closing) in work.closings() {
