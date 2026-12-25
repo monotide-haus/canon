@@ -56,7 +56,7 @@ Commands without a group word.
 | `canon skills-install` | none | none | write: Install the canonical `canon` bundle or legacy developer skills | `canon skills-install --json` |
 | `canon status` | none | none | read: Show where this repo stands: subjects by status, their gaps, and the next commands | `canon status --json` |
 | `canon trace` | `<trace-id>` | none | read: Follow a finding's review loop in time order: review, finding, fix, re-review, evidence | `canon trace add-login_1_1 --json` |
-| `canon works-backup` | none | `--output <PATH>` | write: Copy the database of the works while others use it; for a canon server | `canon works-backup --output works.db --json` |
+| `canon works-backup` | none | `--output <FILE>` | write: Copy the database of the works while others use it; for a canon server | `canon works-backup --output works.db --json` |
 | `canon works-index` | none | none | write: Read the works and the items of this repository into the database of the works; for a canon server | `canon works-index --json` |
 {/* canon:generated cli-top end */}
 
@@ -386,22 +386,22 @@ Who does what about which item, what came of it, and who holds it now.
 
 | Command | Operands | Required options | Effect | Example |
 |---|---|---|---|---|
-| `canon works ask` | `<work-id>` | `--whom <NAME>`, `--actor <ACTOR_ID>`, one of `--ref` or `--note` | write: Record a question to a person | `canon works ask 5ad569a6 --whom "the owner" --note "which of the two?" --actor ada --session s-1 --json` |
-| `canon works block` | `<work-id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | write: Record what a work keeps from going on | `canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json` |
-| `canon works claim` | `<work-id>` | `--actor <ACTOR_ID>` | write: Hold a work nobody holds; the answer has its brief, its draft and the rows left | `canon works claim 5ad569a6 --actor ada --session s-1 --json` |
-| `canon works close` | `<work-id>` (optional) | `--actor <ACTOR_ID>` | write: Close a work you hold with the result of each deliverable | `canon works close --result code=3f2a91bc --actor ada --session s-1 --json` |
-| `canon works get` | `<work-id>` | none | read: Show one work: its state, who holds it, its draft and brief, what it waits for, its results | `canon works get 5ad569a6 --json` |
-| `canon works hand` | `<work-id>` | `--to <NAME>`, `--actor <ACTOR_ID>` | write: Hand a work you hold to somebody else, with a brief | `canon works hand 5ad569a6 --to bo --file brief.md --actor ada --session s-1 --json` |
-| `canon works list` | none | none | read: List the works of the repository, the last opened first | `canon works list --status open --json` |
-| `canon works look` | `<work-id>` | `--verdict <VERDICT>`, `--actor <ACTOR_ID>` | write: Say of a work done separately whether that is right; for another agent than its author | `canon works look 5ad569a6 --verdict separate --actor ada --session s-1 --json` |
+| `canon works ask` | `<id>` | `--whom <NAME>`, `--actor <ACTOR_ID>`, one of `--ref` or `--note` | write: Record a question to a person | `canon works ask 5ad569a6 --whom "the owner" --note "which of the two?" --actor ada --session s-1 --json` |
+| `canon works block` | `<id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | write: Record what a work keeps from going on | `canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json` |
+| `canon works claim` | `<id>` | `--actor <ACTOR_ID>` | write: Hold a work nobody holds; the answer has its brief, its draft and the rows left | `canon works claim 5ad569a6 --actor ada --session s-1 --json` |
+| `canon works close` | `<work-id>` (optional) | `--actor <ACTOR_ID>` | write: Close a work you hold with the result of each deliverable | `canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json` |
+| `canon works get` | `<id>` | none | read: Show one work: its state, who holds it, its draft and brief, what it waits for, its results | `canon works get 5ad569a6 --json` |
+| `canon works hand` | `<id>` | `--actor <ACTOR_ID>` | write: Hand a work you hold to somebody else, with a brief | `canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-1 --json` |
+| `canon works list` | none | none | read: List the works of the repository, the last opened first | `canon works list --work-state open --json` |
+| `canon works look` | `<id>` | `--verdict <VERDICT>`, `--actor <ACTOR_ID>` | write: Say of a work done separately whether that is right; for another agent than its author | `canon works look 5ad569a6 --verdict separate --actor ada --session s-1 --json` |
 | `canon works open` | `<item-id>` (repeatable) | `--actor <ACTOR_ID>` | write: Open a work on one or more items; whoever opens it holds it | `canon works open "design#login" --actor ada --session s-1 --json` |
 | `canon works release` | `<work-id>` (optional) | `--actor <ACTOR_ID>` | write: Let go of a work, or of every work this session holds when none is named | `canon works release 5ad569a6 --actor ada --session s-1 --json` |
-| `canon works save` | `<work-id>` | `--file <PATH>`, `--actor <ACTOR_ID>` | write: Save the draft of the next brief of a work you hold | `canon works save 5ad569a6 --file draft.md --actor ada --session s-1 --json` |
-| `canon works search` | `<word>` (optional) (repeatable) | one of `--words` or `--item` | read: Look for what exists: for each word one line per repository, then the works and results that have it | `canon works search login --json` |
-| `canon works settle` | `<work-id>` | `--actor <ACTOR_ID>`, one of `--ref` or `--note` | write: End a question, a wait or a block | `canon works settle 5ad569a6 --note "the first one" --actor ada --session s-1 --json` |
-| `canon works take-over` | `<work-id>` | `--reason <TEXT>`, `--actor <ACTOR_ID>` | write: Hold a work somebody else holds, with a reason that is recorded | `canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor ada --session s-1 --json` |
-| `canon works wait` | `<work-id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | write: Record what a work waits for | `canon works wait 5ad569a6 --on "the release" --actor ada --session s-1 --json` |
-| `canon works withdraw` | `<work-id>` | `--reason <TEXT>`, `--actor <ACTOR_ID>` | write: Withdraw an open work; the reason is shown to the next who opens one on the same items | `canon works withdraw 5ad569a6 --reason "the screen is gone" --actor ada --session s-1 --json` |
+| `canon works save` | `<id>` | `--file <PATH>`, `--actor <ACTOR_ID>` | write: Save the draft of the next brief of a work you hold | `canon works save 5ad569a6 --file draft.md --actor ada --session s-1 --json` |
+| `canon works search` | `<word>` (optional) (repeatable) | one of `--word` or `--item` | read: Look for what exists: for each word one line per repository, then the works and results that have it | `canon works search login --json` |
+| `canon works settle` | `<id>` | `--actor <ACTOR_ID>`, one of `--ref` or `--note` | write: End a question, a wait or a block | `canon works settle 5ad569a6 --note "the first one" --actor ada --session s-1 --json` |
+| `canon works take-over` | `<id>` | `--reason <TEXT>`, `--actor <ACTOR_ID>` | write: Hold a work somebody else holds, with a reason that is recorded | `canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor ada --session s-1 --json` |
+| `canon works wait` | `<id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | write: Record what a work waits for | `canon works wait 5ad569a6 --on "the release" --actor ada --session s-1 --json` |
+| `canon works withdraw` | `<id>` | `--reason <TEXT>`, `--actor <ACTOR_ID>` | write: Withdraw an open work; the reason is shown to the next who opens one on the same items | `canon works withdraw 5ad569a6 --reason "the screen is gone" --actor ada --session s-1 --json` |
 {/* canon:generated cli-works end */}
 
 A workflow version can say who may write its roles:
