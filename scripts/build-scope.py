@@ -5,14 +5,15 @@ Native release builds (four platforms, man pages, attested manifest) run on push
 request: they take longer than a pull request's verdict may. The answers are the job outputs, written to
 $GITHUB_OUTPUT:
 
-    skip     `true` only when there is nothing to build: see `reason`
-    mode     `release` or `skip`
-    exclude  the matrix `exclude` list as JSON (`[]` for release and skip)
+    skip     `true` when nothing is built: see `reason`
+    mode     `release`, `follow` or `skip`
+    exclude  the matrix `exclude` list as JSON (`[]` for every mode but `quick`)
     key      the build key of the checkout (scripts/ci_reuse.py)
 
     event                                      builds
-    a push to a `release/` branch              unless a green run already built the same code (same build key), or a run
-                                               is building it now: publish.yml finds that run's result
+    a push to a `release/` branch              unless a green run already built the same code (same build key: `skip`), or
+                                               a run is building it now (`follow`: the `follow` job waits for that run and
+                                               ends as it does, so this commit does not show green over a failing build)
     a push to main                             only when main has no cache of the dependencies' build under today's key:
                                                a cache saved from main is the one every later run may restore
     a manual run, or anything else             always
@@ -61,7 +62,7 @@ def main_has_caches(api: ci_reuse.Api, repo: str, names: list[str]) -> bool:
 
 
 def decide(event: str, branch: str, base_repo: str, own_run: str, repo: pathlib.Path, key: str, api: ci_reuse.Api = ci_reuse.gh_api, key_of: ci_reuse.KeyOf | None = None) -> tuple[str, str]:
-    """(`release` or `skip`, why)."""
+    """(`release`, `follow` or `skip`, why)."""
     try:
         if event == "push" and branch == "main":
             if main_has_caches(api, base_repo, cache_names(repo)):
@@ -74,7 +75,7 @@ def decide(event: str, branch: str, base_repo: str, own_run: str, repo: pathlib.
                 return "skip", f"run {found['run_id']} (commit {found['commit']}) built this code"
             going = release_build.find_running(api, base_repo, key, key_of, own_run)
             if going["verdict"] == "pass":
-                return "skip", f"run {going['run_id']} (commit {going['commit']}) is building this code; publish waits for its result"
+                return "follow", f"run {going['run_id']} (commit {going['commit']}) is building this code"
             return "release", f"no accepted build of this code ({found['verdict']}: {found['reason']})"
     except (ci_reuse.Unreadable, OSError) as error:
         return "release", f"the earlier builds cannot be read: {error}"
@@ -99,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", f"Native build: **{mode}**. {why}.\n")
     ci_reuse.append_env_file(
         "GITHUB_OUTPUT",
-        f"skip={'true' if mode == 'skip' else 'false'}\nmode={mode}\nexclude={json.dumps(exclude_for(mode), separators=(',', ':'))}\nkey={key}\n",
+        f"skip={'false' if mode == 'release' else 'true'}\nmode={mode}\nexclude={json.dumps(exclude_for(mode), separators=(',', ':'))}\nkey={key}\n",
     )
     return 0
 

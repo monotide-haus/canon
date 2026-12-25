@@ -85,7 +85,7 @@ class EarlierBuildTests(unittest.TestCase):
         self.assertEqual(self.mode(Api(manifest=5), "workflow_dispatch"), "release")
 
     def test_a_run_that_is_building_the_same_code_is_followed_and_one_that_ended_is_not(self) -> None:
-        self.assertEqual(self.mode(Api(claim=5, status="in_progress", conclusion=None)), "skip")
+        self.assertEqual(self.mode(Api(claim=5, status="in_progress", conclusion=None)), "follow")
         self.assertEqual(self.mode(Api(claim=5, conclusion="failure")), "release")
         self.assertEqual(self.mode(Api(claim=99, status="in_progress", conclusion=None)), "release")
 
