@@ -14,18 +14,19 @@ Source: 저장소 소유자의 결정(2026-12-25, 설계를 이대로 짓는다)
 
 | 설계의 문장(자리) | 이 브리프 | 다른 점과 까닭 |
 |---|---|---|
-| "A milestone gets a closing condition" (The three things) | F2. 마일스톤이 부르는 항목이 모두 지어졌거나 미뤄졌거나 버려지면 끝난다 | 없음 |
+| "A milestone gets a closing condition" (The three things) | F2. 부른 항목 가운데 열린 것, 짓는 중인 것, 미룬 것이 없고 지어진 것이 하나 이상이면 끝난다 | 좁힌다. 버린 것만 남은 마일스톤과 아무것도 부르지 않는 마일스톤은 끝난 것이 아니다 |
 | "No status is written by hand" (The three things) | F2. 마일스톤을 닫는 명령이 없다. 상태는 부를 때마다 계산한다 | 없음 |
-| "canon lists every item of the old one. Its author says of each: same, changed, split into others, or dropped" (Replacing a design) | F3에서 그대로 짓는다 | 저절로 적는 것 하나를 더한다. 파일만 옮겨 간 절은 canon이 「같음」으로 적을 줄을 만들어 준다. 장 하나를 옮기면 수십 줄이 되기 때문이다 |
-| "A merge that makes an item disappear without a line is refused" (Replacing a design) | F3에서 그대로 짓는다. 막는 것은 이것 하나다 | 없음 |
+| "canon lists every item of the old one. Its author says of each: same, changed, split into others, or dropped" (Replacing a design) | F3. 사라진 항목만 묻는다. 번호가 남은 항목은 「같음」으로 세고 그 수를 답에 적는다 | 좁히고 더한다. 남은 항목까지 하나씩 물으면 글자만 고쳐도 수백 줄을 적어야 한다. 남은 항목의 뜻이 바뀐 것은 F4로 적는다. 파일만 옮겨 간 절은 「같음」 줄을 한 번에 적어 준다 |
+| "A merge that makes an item disappear without a line is refused" (Replacing a design) | F3에서 짓는다. 항목의 자리를 적은 모든 저장소에 적용한다 | 더한다. 파일 안에 이미 적힌 은퇴 표시도 줄로 친다. 사라진 번호를 다른 항목에 다시 쓰는 것도 같은 자리에서 거절한다 |
 | "An id that is gone is remembered from stage 3 on" (Items) | F3의 줄이 그 기억이다. 사라진 번호를 다른 항목에 다시 쓰면 거절한다 | 없음 |
 | "A decision that changes an item lists the places that name the item, and their holders are told" (Replacing a design) | F4에서 그대로 짓는다 | 없음 |
 | "the works and scenarios of that item show 'not looked at since' until somebody looks" (Replacing a design) | F4에서 그대로 짓는다. 막지 않는다 | 없음 |
-| 항목의 상태는 지어짐, 짓는 중, 미룸, 버림, 지을 것 없음, 열림이다 (Items) | F2에서 여섯을 모두 계산한다 | 지어짐의 근거를 둘 더한다. 아래 두 줄이다 |
+| 항목의 상태는 지어짐, 짓는 중, 미룸, 버림, 지을 것 없음, 열림이다 (Items) | F2에서 여섯을 모두 계산한다. 버린 항목에는 대신할 항목도 적을 수 있다 | 겹칠 때의 순서를 정하고, 지어짐의 근거를 둘 더한다. 아래 두 줄이다 |
 | "`built` when a finished building, documentation or fix about it delivered its code or text" (Items) | F2. 아래 시나리오가 모두 증거와 심사를 갖추고 그 변경이 나갔으면 지어진 것으로 센다 | 더한다. canon으로 지은 것은 일을 열지 않았어도 근거가 기록에 이미 있다 |
 | "An item built before canon knew works reads as open" (Items) | F2. 훑는 일의 목록에서 근거와 함께 「끝남」으로 적힌 항목은 지어진 것으로 센다 | 더한다. 그러지 않으면 오래된 로드맵은 모두 「남음」으로 나온다 |
 | "`{id: design, headings: "docs/design/**/*.md"}`" (Items) | F1. 파일마다 따로 센 절, 목록 안의 목록, 이미 적힌 은퇴 표시를 읽는다 | 더한다. 아래 Intent의 저장소에서 지금 설정으로 읽지 못하는 것들이다 |
 | 로드맵은 `spec/roadmap.json`이다 ([roadmap](.canon/specs/kind=feature/area=roadmap/check.feature)) | 자리를 바꾸지 않는다. `links`에 `items`와 `works`를 더한다 | 더한다. 두 칸은 없어도 된다 |
+| 설계에 없다 | F5. 대신하는 결정의 근거와, 건네는 글에 빠진 것을 알린다 | 더한다. 앞의 것은 이슈 425이고, 뒤의 것은 건네받은 이가 다시 물은 일들을 읽은 조사에서 왔다. 둘 다 알리기만 한다 |
 | 지시의 상태, 제품판이 읽을 것 (Stages 4, 5) | 짓지 않는다 | 다음 단계의 브리프에서 짓는다 |
 
 ## Intent
@@ -57,7 +58,7 @@ canon은 항목과 일을 안다. 그러나 마일스톤은 둘 다 모른다. �
 
 ## Step detail
 
-User names: `items list`, `items replace`, `items defer`, `items mark`, `milestones list`, `milestones get`, `gate check --diff`, `roadmap check`, `briefs check`, `works hand`, `works look`, `canon.yaml`, `spec/roadmap.json`, `chapters/*.md`, `screens.json`, `links.items`, `links.works`, `links.chains`, `dependsOn`, `in_progress`, `ITEM_GONE_UNSAID`, `notLookedAtSince`
+User names: `items list`, `items replace`, `items defer`, `items mark`, `milestones list`, `milestones get`, `gate check --diff`, `roadmap check`, `briefs check`, `works hand`, `works look`, `canon.yaml`, `spec/roadmap.json`, `chapters/*.md`, `screens.json`, `links.items`, `links.works`, `links.chains`, `dependsOn`, `in_progress`, `unknown`, `ITEM_GONE_UNSAID`, `notLookedAtSince`
 
 ### F1 항목의 자리
 
@@ -65,79 +66,97 @@ User names: `items list`, `items replace`, `items defer`, `items mark`, `milesto
 items:
   sources:
     - {id: design, headings: "chapters/*.md", ids: file}
-    - {id: states, json: screens.json, list: /screens/*/states, item: id, parent: /screens, retired: retired}
+    - {id: states, json: screens.json, list: /screens/*/states, item: id, retired: [retired, moved]}
 ```
 
 - `ids: file`이면 절의 번호는 파일 안에서만 하나면 된다. 항목의 번호는 `design#chapters/shelf.md/login`이다. 적지 않으면 지금처럼 자리 전체에서 하나여야 한다.
-- `list`에 `*`를 하나 쓰면 바깥 목록의 줄마다 안쪽 목록을 읽는다. 안쪽 항목의 위는 바깥 줄이다. 번호는 여전히 자리 전체에서 하나여야 한다.
-- `retired`는 바깥 줄이나 파일 맨 위에서, 은퇴한 번호를 적어 두는 칸의 이름이다. 번호의 목록이거나, 번호를 이름으로 하는 묶음이다. 여기에 있는 번호는 F3에서 이미 말한 것으로 센다. 같은 말을 두 번 적지 않는다.
+- `list`에 `*`를 하나 쓰면 바깥 목록의 줄마다 안쪽 목록을 읽는다. 바깥 목록도 항목의 자리로 적었으면 안쪽 항목의 위는 그 줄의 항목이고, 아니면 위가 없다. 이때 `parent`는 쓰지 않는다. 번호는 여전히 자리 전체에서 하나여야 하고, 줄마다 되풀이되는 번호는 읽지 못한다.
+- `retired`는 바깥 줄이나 파일 맨 위에서, 은퇴한 번호를 적어 두는 칸의 이름이고 여럿이어도 된다. 칸의 값은 번호의 목록이거나, 번호를 이름으로 하는 묶음이다. 여기에 있는 번호는 F3에서 이미 말한 것으로 센다. 같은 말을 두 번 적지 않는다.
 - 읽지 못하는 칸이 있으면 지금처럼 파일과 자리를 적어 거절한다.
 
 ### F2 마일스톤의 상태
 
-- `links.items`는 항목의 번호 목록이다. 절이나 화면을 적으면 그 아래 항목까지 함께 센다. `links.works`는 일의 번호 목록이다. 옛 도구의 번호도 된다. `links.chains`에 적힌 번호는 옮겨 온 일의 옛 번호이면 그 일로 읽는다.
+- `links.items`는 항목의 번호 목록이다. 절이나 화면을 적으면 그 아래의 절과 줄까지 함께 센다. 그 아래의 시나리오는 따로 세지 않고, 절이 지어졌는지의 근거로만 쓴다. 시나리오를 직접 적으면 그것을 센다.
+- `links.works`는 일의 번호 목록이다. 옛 도구의 번호도 된다. `links.chains`에 적힌 번호는 옮겨 온 일의 옛 번호이면 그 일로 읽는다.
+- 항목의 상태는 하나다. 여럿에 맞으면 위의 것이 이긴다.
+
+  | 상태 | 언제 |
+  |---|---|
+  | 버림 | F3의 버린 줄이나 은퇴 표시가 있다 |
+  | 지을 것 없음 | 그렇다고 적었다 |
+  | 짓는 중 | 열린 일이 이 항목을 부른다 |
+  | 지어짐 | 끝난 짓기, 문서, 고침이 코드나 글을 냈다. 또는 바로 아래 시나리오가 하나 이상이고 모두 증거와 심사를 갖추고 나갔다. 또는 훑는 일의 줄이 근거와 함께 「끝남」이다. 줄이 여럿이면 나중 것이 이긴다. 「해당 없음」인 줄은 근거가 아니다 |
+  | 미룸 | 미룬 날짜가 아직 지나지 않았다 |
+  | 열림 | 나머지 모두 |
+
 - 무엇으로 세는지는 위에서부터 처음 있는 것 하나다.
 
   | 마일스톤에 있는 것 | 세는 것 | 끝남 |
   |---|---|---|
-  | `items` | 항목 | 남은 것이 0이고, 지어진 것이 하나 이상이다 |
+  | `items` | 항목 | 열림, 짓는 중, 미룸이 0이고 지어짐이 하나 이상이다 |
   | `works`, `chains` | 거두지 않은 일 | 모두 끝났고 하나 이상이다 |
   | `canon`, `changes` | 주제와 변경 | 모두 나갔다 |
   | `release` | 태그 | 태그가 있다. 답에 「릴리스로만 세었다」고 적는다 |
-  | 없음 | 없음 | 끝나지 않는다. 「셀 것이 없다」고 답한다 |
+  | 그 밖의 칸만 있거나 없음 | 없음 | 끝나지 않는다. 「셀 것이 없다」고 답한다 |
 
-- 상태는 `planned`, `in_progress`, `done`이고, 막힌 일이 있으면 `blocked`를 곁에 적는다. 앞선 마일스톤(`dependsOn`)이 끝나지 않았으면 그것도 적는다. 상태를 바꾸지는 않는다.
+- 끝나지 않았으면 `planned`이거나 `in_progress`다. 센 것 가운데 하나라도 시작했거나 끝났으면 `in_progress`이고, 하나도 없으면 `planned`다. 미루거나 버린 것은 시작으로 치지 않는다.
+- 막힌 일이 있으면 `blocked`를 곁에 적는다. 앞선 마일스톤(`dependsOn`)이 끝나지 않았으면 그것도 적는다. 둘 다 상태를 바꾸지는 않는다.
 - `milestones get`은 `부른 항목 = 지어짐 + 짓는 중 + 열림 + 미룸 + 버림 + 지을 것 없음`을 답하고, 남은 항목을 하나씩 댄다. 항목마다 근거가 되는 일, 증거, 줄의 번호가 있다.
-- 읽지 못한 것이 있으면 상태는 `unknown`이고 무엇을 못 읽었는지 적는다. 모르는 것을 「계획」이나 「끝남」으로 적지 않는다. 다른 저장소의 항목과 일은 서버가 읽을 수 있을 때만 센다.
+- 읽지 못한 것이 하나라도 있으면 상태는 `unknown`이다. 합계에는 읽은 것만 있고, 읽지 못한 것은 수와 이름을 따로 적는다. 다른 저장소의 항목과 일은 서버가 읽을 수 있을 때만 센다.
+- 부른 번호가 F3의 줄로 갈 곳이 있으면 그 항목을 센다. 「같음」과 「바뀜」은 새 항목, 「나뉨」은 새 항목 모두, 「버림」은 버린 항목이다. 줄이 이어지면 끝까지 따라간다.
 - `items defer <항목> --until <날짜> --reason <까닭>`은 미룬다. 날짜가 지나면 다시 열림이 된다. 지을 것이 없는 절은 `items mark <항목> --note --reason <까닭>`으로 적는다.
-- `roadmap check`는 두 칸의 번호가 있는 항목과 일인지 본다. 없는 번호는 어긋남으로 적는다.
+- `roadmap check`는 두 칸의 번호가 있는 항목과 일인지 본다. 줄이나 은퇴 표시로 갈 곳을 아는 번호는 있는 것으로 친다. 나머지는 어긋남으로 적는다.
 
 ### F3 사라진 항목
 
-- `gate check --diff <기준>`은 기준과 지금의 항목을 비교한다. 시나리오는 지금의 규칙이 따로 보므로 세지 않는다.
-- 사라진 항목마다 줄이 있어야 한다. 넷 가운데 하나다.
+- `gate check --diff <기준>..<지금>`이 두 커밋의 항목을 비교한다. 범위 없이 부른 `gate check`는 비교하지 않는다. 그래서 CI가 범위를 주어야 막힌다. 시나리오는 지금의 규칙이 따로 보므로 세지 않는다.
+- 기준은 기준의 `canon.yaml`로, 지금은 지금의 `canon.yaml`로 읽는다. 그래서 자리를 빼거나 번호 매기는 법을 바꿔도 항목이 사라진 것으로 본다. 자리 하나를 통째로 뺄 때는 `items replace --source <자리> --dropped --decision <근거>` 한 줄이면 된다.
+- 사라진 항목마다 줄이 있어야 한다. 넷 가운데 하나다. 줄은 그 변경 안에서 새로 적은 것만 친다. 앞선 변경의 줄로는 지나가지 않는다.
 
   | 명령 | 뜻 | 옛 결과 |
   |---|---|---|
   | `items replace <옛> --same <새>` | 이름이나 자리만 바뀌었다 | 새 항목이 그대로 잇는다 |
   | `items replace <옛> --changed <새>` | 뜻이 바뀌어 새 항목이 되었다 | 다시 본다(F4) |
   | `items replace <옛> --split <새>…` | 여럿으로 나뉘었다 | 새 항목마다 다시 본다(F4) |
-  | `items replace <옛> --dropped --decision <근거>` | 짓지 않는다 | 남기만 한다 |
+  | `items replace <옛> --dropped --decision <근거> [--by <새>]` | 짓지 않는다. 대신하는 항목이 있으면 적는다 | 남기만 한다 |
 
-- 줄이 없으면 `ITEM_GONE_UNSAID`로 거절하고, 항목마다 적을 명령을 그대로 준다. 파일이 옮겨졌고 절의 번호가 같은 것이 한 곳에만 있으면 `--same`으로 채운 명령을 준다. `items replace --moved`는 그런 줄을 한 번에 보여 주고, `--commit`을 붙이면 적는다.
-- `<새>`가 없는 항목이거나 `--decision`이 비면 거절한다. 줄을 잘못 적었으면 다시 적는다. 나중 줄이 이긴다.
-- 사라진 번호를 다른 항목에 다시 쓰면 거절한다. 같은 항목이 돌아온 것이면 `items replace <번호> --same <번호>`로 적는다.
+- 줄이 없으면 `ITEM_GONE_UNSAID`로 거절하고 사라진 항목을 하나씩 댄다. 같은 절이 다른 파일 한 곳에만 있으면 그대로 부를 수 있는 `--same` 명령을 준다. 갈 곳을 모르는 항목에는 넷 가운데 고르라고 하고, 근거나 새 번호를 비워 둔 꼴만 보여 준다. 버리는 명령을 채워서 주지 않는다.
+- `items replace --moved --diff <기준>..<지금>`은 옮겨 간 절의 「같음」 줄을 한 번에 적는다. `--dry-run`은 적지 않고 보여 준다. 새 자리가 둘 이상인 절은 적지 않고 남긴다.
+- `<새>`가 없는 항목이거나, 근거가 비었거나, 보여 준 꼴의 빈자리 글자 그대로이면 거절한다. 잘못 적은 줄은 다시 적는다. 나중 줄이 이기고, 나중은 일의 사건과 같은 순서로 가린다.
+- 전에 사라진 번호를 다시 쓰면 거절한다. 같은 항목이 돌아온 것이면 `items replace <번호> --same <번호>`로 적는다. 그 줄은 돌아온 것만 말한다. 다시 사라지면 새 줄이 있어야 한다.
+- 줄, 미룸, 표시는 저장소의 기록에 한 종류로 남는다. 앞의 것을 지우지 않고 더하기만 한다.
 - 마일스톤이 부르던 항목을 더 부르지 않게 되면 알린다. 막지는 않는다.
 - ==**남은 항목에서 줄어든 글을 알린다.**== 절마다 기준에 있던 문장과 표의 줄 가운데 저장소의 항목 파일 어디에도 없는 것을 센다. 띄어쓰기와 꾸밈 글자는 보지 않는다. 절의 번호, 줄어든 수, 처음 세 줄을 보여 준다. 막지 않는다.
-- 기준을 읽지 못하거나 항목의 자리가 기준에 없었으면, 비교하지 못했다고 적는다. 자리를 처음 적은 변경은 사라진 것이 없다.
+- 기준 커밋이 없으면 지금처럼 실패한다. 항목의 자리 하나를 기준에서 읽지 못하면 그 자리를 비교하지 못했다고 적고 지나간다. 자리를 처음 적은 변경은 사라진 것이 없다.
 
 ### F4 뜻이 바뀐 항목
 
 - `items mark <항목> --changed --decision <근거>`는 번호가 그대로인데 뜻이 바뀐 것을 적는다. 답은 그 항목을 부르는 일, 시나리오, 마일스톤의 목록이다.
 - 그 일을 쥔 이는 다음에 부르는 명령의 답에서 한 번 듣는다.
-- `items list`, `works get`, `milestones get`은 그 뒤에 아무도 보지 않은 일과 시나리오를 `notLookedAtSince`로 보인다. 일은 다음 저장이나 `works look`이, 시나리오는 그 뒤의 심사가 표시를 지운다.
+- `items list`, `works get`, `milestones get`은 그 뒤에 아무도 보지 않은 일과 시나리오를 `notLookedAtSince`로 보인다. 일은 그 일을 하는 이가 `items mark <항목> --looked --for <일>`로 보았다고 적으면, 시나리오는 그 뒤에 심사가 하나 더 있으면 표시가 사라진다. 초안을 저장하는 것은 본 것으로 치지 않는다.
 - 글자만 고친 것은 아무것도 묻지 않는다. canon은 뜻이 바뀌었는지를 추측하지 않는다.
 
 ### F5 알리기만 하는 것
 
-- 브리프의 `Decisions this replaces`에서 결정한 기록의 번호와 그때의 답이 없는 줄은, `briefs check`와 `briefs get`이 심사하는 이와 승인하는 이에게 보인다. 보였다는 것이 승인 기록에 남는다. 브리프와 승인을 막지 않는다.
-- `works hand`는 건네는 브리프에 다음 할 일, 확인한 사실, 바꾼 것과 그 상태, 열어 볼 자리 가운데 없는 것을 적어 준다. 건네기는 된다.
+- 브리프의 `Decisions this replaces`는 줄마다 `<기록>: <그때의 답>`으로 적는다. 기록은 결정의 번호, 주소, 커밋, 증거 가운데 하나다. 기록이 없거나 쌍점 뒤가 빈 줄은, `briefs check`와 `briefs get`이 심사하는 이와 승인하는 이에게 보인다. 보였다는 것이 승인 기록에 남는다. 브리프와 승인을 막지 않는다.
+- `works hand`는 건네는 브리프에 제목 `Next`, `Facts`, `Changes`, `References` 가운데 없거나 빈 것을 적어 준다. 머리의 같은 이름 칸도 되고, 저장소의 말로 쓴 제목도 된다. 건네기는 된다.
 
 ## Acceptance
 
-- F1: 한 번호가 여러 파일에 있는 설계 문서를 `ids: file`로 읽으면 절마다 다른 항목이 된다. `*`로 안쪽 목록을 읽으면 위가 바깥 줄이다. `*`가 둘이면 거절된다.
+- F1: 한 번호가 여러 파일에 있는 설계 문서를 `ids: file`로 읽으면 절마다 다른 항목이 된다. `*`로 안쪽 목록을 읽으면, 바깥 목록이 자리일 때 위가 그 줄이다. `*`가 둘이거나 `parent`와 함께 쓰면 거절된다.
 - F2: 항목을 부르는 마일스톤에서 남은 항목을 하나씩 짓거나 미루거나 버리면, 상태가 `planned`, `in_progress`, `done`으로 바뀐다. 매번 여섯 수를 더하면 부른 수와 같다.
 - F2: 아무것도 부르지 않는 마일스톤과, 버린 항목만 있는 마일스톤은 `done`이 아니다. 일의 저장소를 읽지 못하면 `unknown`이다.
-- F2: 미룬 날짜가 지나면 그 항목은 다시 열림이다.
+- F2: 미룬 날짜가 지나면 그 항목은 다시 열림이다. 미룬 항목에 일을 열면 짓는 중이고, 지어진 항목에 일을 다시 열어도 짓는 중이다.
+- F2: 이름이 바뀌거나 나뉜 항목을 부르던 마일스톤은 파일을 고치지 않아도 새 항목으로 센다.
 - F2: 마일스톤 189개와 항목 3,000개가 있는 저장소에서 `milestones list`가 걸린 시간과 메모리를 적는다. 2초를 넘으면 고친다.
-- F3: ==**절 하나를 지운 변경은 거절되고, 받은 명령을 그대로 부르면 지나간다.**== 네 가지 줄마다 옛 결과가 표대로 된다.
-- F3: 장 하나를 다른 파일로 옮긴 변경은 `items replace --moved --commit` 한 번으로 지나간다.
-- F3: 은퇴 표시가 있는 번호는 묻지 않는다. 사라진 번호를 다른 항목에 쓰면 거절된다.
+- F3: ==**절 하나를 지운 변경은 거절되고, 네 가지 가운데 하나를 적으면 지나간다.**== 줄마다 옛 결과가 표대로 된다. 받은 꼴을 채우지 않고 부르면 거절된다.
+- F3: 장 하나를 다른 파일로 옮긴 변경은 `items replace --moved` 한 번으로 지나간다. 항목의 자리에 `ids: file`을 처음 적은 변경도 같다.
+- F3: 은퇴 표시가 있는 번호는 묻지 않는다. 사라진 번호를 다른 항목에 쓰면 거절된다. 돌아왔다고 적은 번호가 다시 사라지면 또 묻는다.
 - F3: 절은 남기고 문장만 뺀 변경은 지나가고, 뺀 줄이 알림에 나온다. 다른 절로 옮긴 문장은 나오지 않는다.
 - F3: 실제로 설계를 다시 쓴 변경 둘에 돌려, 되돌린 PR이 적은 것 가운데 몇을 찾았는지와 헛알림이 몇인지를 적는다.
 - F4: 뜻이 바뀐 항목의 일을 쥔 이는 다음 답에서 한 번만 듣는다. 다시 본 뒤에는 표시가 없다.
 - F5: 근거가 없는 줄이 있어도 승인은 되고, 승인 기록에 그 줄을 보였다고 남는다.
-- 전체: 두 칸과 새 설정을 쓰지 않는 저장소에서는 0.65의 답과 달라지는 것이 없다.
+- 전체: 새 칸과 새 설정을 쓰지 않는 저장소에서 0.65와 달라지는 것은 셋뿐이다. 항목의 자리를 적은 저장소에 F3의 거절이 생긴다. 항목의 상태에 새 근거 둘이 더해진다. F5의 알림이 나온다. 항목의 자리가 없는 저장소에서는 F5의 알림뿐이다.
 
 ## Questions and assumptions
 
