@@ -1022,28 +1022,27 @@ fn a_claim_waits_while_the_server_migrates_its_records() {
     let id = opened["data"]["id"].as_str().unwrap().to_string();
     server.done(ADA, &["release", &id]);
     server.stop();
-    {
-        let store = Store::open(&server.folder("data")).unwrap();
-        let writer = Writer {
-            token: "host-a",
-            actor: "rev",
-            session: "rev-1",
-            call: "",
-        };
-        let digest8 = |bytes: &[u8]| {
-            let hash = ring::digest::digest(&ring::digest::SHA256, bytes);
-            let first = &hash.as_ref()[..4];
-            first.iter().map(|byte| format!("{byte:02x}")).collect()
-        };
-        let widget = Repository::parse(REPOSITORY).unwrap();
-        let mut older = |folder: &canon_server::run::Folder<'_>| {
-            before_0631::take_apart(&folder.path.join(".canon"), digest8);
-            true
-        };
-        store
-            .write(&widget, &server.fixture.main, &writer, "findings.create", &[], &mut older)
-            .unwrap();
-    }
+    let store = Store::open(&server.folder("data")).unwrap();
+    let writer = Writer {
+        token: "host-a",
+        actor: "rev",
+        session: "rev-1",
+        call: "",
+    };
+    let digest8 = |bytes: &[u8]| {
+        let hash = ring::digest::digest(&ring::digest::SHA256, bytes);
+        let first = &hash.as_ref()[..4];
+        first.iter().map(|byte| format!("{byte:02x}")).collect()
+    };
+    let widget = Repository::parse(REPOSITORY).unwrap();
+    let mut older = |folder: &canon_server::run::Folder<'_>| {
+        before_0631::take_apart(&folder.path.join(".canon"), digest8);
+        true
+    };
+    store
+        .write(&widget, &server.fixture.main, &writer, "findings.create", &[], &mut older)
+        .unwrap();
+    drop(store);
     server.start_again();
     let (claim, notice) = server.waiting(BO, &["claim", &id]);
     assert!(notice.contains("migrates its records"), "{notice}");
