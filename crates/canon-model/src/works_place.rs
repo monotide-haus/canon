@@ -49,6 +49,9 @@ pub struct CoveredRepository {
     pub readable: bool,
     /// Whether the caller may write in it, which is what the content of a private work takes.
     pub writable: bool,
+    /// Whether it is a repository of records alone, without code: its works are for other repositories.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_code: bool,
     /// Why the server did not bring it up to date in the database before this run; absent when it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_ready: Option<String>,
@@ -60,7 +63,7 @@ mod tests {
 
     #[test]
     fn a_place_reads_as_it_was_written_and_leaves_out_what_is_not_set() {
-        let text = r#"{"db":"/data/works.db","here":"acme/widget","repositories":[{"name":"acme/widget","readable":true,"writable":true},{"name":"acme/other","readable":false,"writable":false,"notReady":"it took too long"}]}"#;
+        let text = r#"{"db":"/data/works.db","here":"acme/widget","repositories":[{"name":"acme/widget","readable":true,"writable":true},{"name":"acme/other","readable":false,"writable":false,"withoutCode":true,"notReady":"it took too long"}]}"#;
         let place: WorksPlace = serde_json::from_str(text).unwrap();
         assert_eq!(place.private, None);
         assert_eq!(

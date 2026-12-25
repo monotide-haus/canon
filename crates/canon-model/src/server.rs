@@ -83,6 +83,7 @@ const NOT_SERVED: &[&str] = &[
     "skills-doctor",
     "skills-install",
     "works-backup",
+    "works-import",
     "works-index",
 ];
 

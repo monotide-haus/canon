@@ -1,61 +1,17 @@
 //! `canon works get`: one work whole.
 
-use std::collections::BTreeMap;
-
-use canon_model::work_event::{AnswerKind, LookVerdict, ReopenReason, WorkSettlement, WorkState};
-use canon_model::{WorkContent, WorkEvent};
+use canon_model::work_event::{AnswerKind, LookVerdict, ReopenReason, WorkState};
+use canon_model::WorkContent;
 use rusqlite::params;
 
 use super::db::DbError;
 use super::find::{self, Found};
 use super::place::{reader, Place};
-use super::report::{Answered, Branch, Settled, Wait, WorkReport};
+use super::report::{Answered, Branch, WorkReport};
 use super::{claim, found, hold, merged, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
-
-/// The questions, waits and blocks of a work: those that stand first.
-pub(crate) fn waits(found: &Found) -> Vec<Wait> {
-    let mut settled: BTreeMap<String, (&WorkEvent, &WorkSettlement)> = BTreeMap::new();
-    for event in &found.work.events {
-        if let WorkContent::Settle(settlement) = &event.content {
-            settled
-                .entry(settlement.of.to_string())
-                .or_insert((event, settlement));
-        }
-    }
-    let mut waits: Vec<Wait> = found
-        .work
-        .events
-        .iter()
-        .filter_map(|event| {
-            let (on, reference, note) = match &event.content {
-                WorkContent::Ask(question) => (&question.whom, &question.reference, &question.note),
-                WorkContent::Wait(stop) | WorkContent::Block(stop) => {
-                    (&stop.what, &stop.reference, &stop.note)
-                }
-                _ => return None,
-            };
-            let id = event.event_id.to_string();
-            Some(Wait {
-                kind: event.content.name().to_string(),
-                on: on.clone(),
-                reference: reference.clone(),
-                note: note.clone(),
-                settled: settled.get(&id).map(|(end, settlement)| Settled {
-                    at: super::view::time(end.envelope.at),
-                    by: end.envelope.actor.agent_id.clone(),
-                    reference: settlement.reference.clone(),
-                    note: settlement.note.clone(),
-                }),
-                event: id,
-            })
-        })
-        .collect();
-    waits.sort_by_key(|wait| wait.settled.is_some());
-    waits
-}
 
 fn reason_name(reason: ReopenReason) -> &'static str {
     match reason {
@@ -165,7 +121,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
     let draft = if found.hidden {
         None
     } else {
-        view::last_draft(&place, &found.repository, &found.id)?
+        view::last_draft(&place, &found)?
     };
     let list = view::list(&found);
     let brief = view::last_brief(&found);
@@ -181,31 +137,33 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
     };
     let hold_ended = if found.state() == WorkState::Open && !found.hidden {
         hold::read(place.db.conn(), &found.repository, &found.id)?
-            .and_then(|held| Some(format!("hold {} {}", held.number, held.ended?)))
+            .and_then(|held| Some(format!("hold {} {}", held.number, held.ended?.text())))
     } else {
         None
     };
-    let branches = match opening {
-        Some((event, opening)) if found.repository == place.here => opening
-            .branches
-            .iter()
+    let opened_at = found.work.opened_at();
+    let branches = if found.repository == place.here {
+        let branches = found.work.branches().iter();
+        branches
             .map(|name| Branch {
                 name: name.clone(),
-                merged_as: merged::merged_as(&place.repo, name, event.envelope.at),
+                merged_as: opened_at.and_then(|at| merged::merged_as(&place.repo, name, at)),
             })
-            .collect(),
-        _ => Vec::new(),
+            .collect()
+    } else {
+        Vec::new()
     };
     let report = WorkReport {
-        opened_at: found
+        given: view::given(&place, &found)?,
+        former_ids: found
             .work
-            .events
-            .first()
-            .map(|event| super::view::time(event.envelope.at)),
-        ended_at: found
-            .work
-            .end()
-            .map(|event| super::view::time(event.envelope.at)),
+            .import()
+            .map_or_default(|import| import.former_ids.clone()),
+        // of a private work the caller may not read, only the time of its first event is known
+        opened_at: opened_at
+            .or_else(|| Some(found.work.events.first()?.envelope.at))
+            .map(view::time),
+        ended_at: found.work.end().map(|end| view::time(end.at)),
         deliverables: opening
             .into_iter()
             .flat_map(|(_, opening)| &opening.deliverables)
@@ -222,9 +180,9 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         draft: draft.map(|(draft, _)| draft),
         rows: view::count(list, &states),
         as_of: closing.and_then(|closing| closing.as_of.clone()),
-        waits: waits(&found),
+        waits: view::waits(&found),
         branches,
-        directives: opening.map_or_default(|(_, opening)| opening.directives.clone()),
+        directives: found.work.directives().to_vec(),
         answers: answers(&found),
         unanswered: unanswered(&place, &found)?,
         said_twice: found.work.said_twice(),
@@ -259,6 +217,8 @@ fn say(report: &WorkReport) {
     part("about", report.work.about.join(", "));
     part("delivers", report.deliverables.join(", "));
     part("directives", report.directives.join(", "));
+    part("for", report.given.receiver.clone().unwrap_or_default());
+    part("former ids", report.former_ids.join(", "));
     if let Some(rows) = &report.rows {
         part(
             "rows",
@@ -280,6 +240,9 @@ fn say(report: &WorkReport) {
         let mut said = format!("{} ({})", wait.on, wait.event);
         for more in [&wait.note, &wait.reference].into_iter().flatten() {
             said.push_str(&format!("; {more}"));
+        }
+        if let Some(until) = &wait.until {
+            said.push_str(&format!("; until {until}"));
         }
         match &wait.settled {
             None => said.push_str(". It stands"),
@@ -333,10 +296,8 @@ fn say(report: &WorkReport) {
     if let Some(brief) = &report.brief {
         crate::say!(
             false,
-            "\nbrief of {} to {}, {}:\n{}",
-            brief.from,
-            brief.to,
-            brief.at,
+            "\n{}:\n{}",
+            view::brief_head(brief),
             brief.text.trim_end()
         );
         part("rows left", claim::some(&brief.rows));

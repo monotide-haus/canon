@@ -5,7 +5,7 @@ use chrono::Utc;
 use super::find::Found;
 use super::hold::{self, Caller, Hold};
 use super::place::{writer, Place};
-use super::report::WorkHoldReport;
+use super::report::{Released, WorkHoldReport};
 use super::{found, open_state, view};
 use crate::cli::works::WorkClaimArgs;
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
@@ -17,27 +17,33 @@ pub(crate) fn report(
     found: &Found,
     number: u32,
 ) -> Result<WorkHoldReport, CliError> {
-    let draft = view::last_draft(place, &place.here, &found.id)?;
+    let draft = view::last_draft(place, found)?;
     let brief = view::last_brief(found);
     let list = view::list(found);
     let rows = view::left(list, &view::states(list, draft.as_ref(), brief.as_ref()));
     Ok(WorkHoldReport {
         id: found.id.clone(),
-        title: found
-            .work
-            .opening()
-            .map(|(_, opening)| opening.title.clone()),
+        title: found.work.title().map(str::to_string),
         hold: number,
         this_folder_alone: !place.served,
         taken_from: None,
+        released: None,
         brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
         rows,
     })
 }
 
-/// Takes the work for `caller`: the hold, and whether it is a new one.
-fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<(u32, bool), CliError> {
+/// The hold a caller has on a work after it asked for one.
+struct Taken {
+    number: u32,
+    is_new: bool,
+    /// The end of the hold before a new one.
+    before: Option<Released>,
+}
+
+/// Takes the work for `caller`.
+fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<Taken, CliError> {
     let now = Utc::now();
     let silent_after = place.silent_after;
     let here = place.here.clone();
@@ -46,7 +52,11 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<(u32, bool)
     let held = hold::read(&tx, &here, &found.id)?;
     if let Some(held) = &held {
         if held.is_of(caller) {
-            return Ok((held.number, false));
+            return Ok(Taken {
+                number: held.number,
+                is_new: false,
+                before: None,
+            });
         }
         let id = &found.id;
         let holder = held.holder(now, silent_after);
@@ -80,10 +90,17 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<(u32, bool)
         since: super::view::time(now),
         seen: now.timestamp(),
         ended: None,
+        shifts: held.as_ref().map_or(0, |held| held.shifts_with(caller)),
     };
     hold::write(&tx, &here, &found.id, &hold).map_err(sql)?;
     tx.commit().map_err(sql)?;
-    Ok((number, true))
+    Ok(Taken {
+        number,
+        is_new: true,
+        before: held
+            .and_then(|held| held.ended)
+            .map(|ended| ended.released()),
+    })
 }
 
 fn claim(args: &WorkClaimArgs) -> Result<(WorkHoldReport, bool), CliError> {
@@ -92,13 +109,14 @@ fn claim(args: &WorkClaimArgs) -> Result<(WorkHoldReport, bool), CliError> {
     let found = found::here(&place, "/id", &args.id)?;
     open_state::require_open(&found)?;
     let mut taken = take(&mut place, &found, &caller)?;
-    if !taken.1 {
+    if !taken.is_new {
         place.answered()?;
     } else if place.settle()? {
         taken = take(&mut place, &found, &caller)?;
     }
-    let (number, new) = taken;
-    Ok((report(&place, &found, number)?, new))
+    let mut report = report(&place, &found, taken.number)?;
+    report.released = taken.before;
+    Ok((report, taken.is_new))
 }
 
 /// Says what a holder goes on from.
@@ -125,6 +143,9 @@ pub(crate) fn say(report: &WorkHoldReport) {
             from.actor
         );
     }
+    if let Some(note) = report.released.as_ref().and_then(|end| end.note.as_ref()) {
+        crate::say!(false, "let go of before: {note}");
+    }
     if !report.rows.is_empty() {
         crate::say!(
             false,
@@ -136,10 +157,8 @@ pub(crate) fn say(report: &WorkHoldReport) {
     if let Some(brief) = &report.brief {
         crate::say!(
             false,
-            "\nbrief of {} to {}, {}:\n{}",
-            brief.from,
-            brief.to,
-            brief.at,
+            "\n{}:\n{}",
+            view::brief_head(brief),
             brief.text.trim_end()
         );
     }

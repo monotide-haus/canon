@@ -137,6 +137,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         "works.wait",
         "works.withdraw",
         "works-backup",
+        "works-import",
         "works-index",
     ] {
         assert!(operations.insert(id), "duplicate {id}");

@@ -114,6 +114,7 @@ pub const META: &[CommandMeta] = &[
     row("works search", Read, EVERYONE)
         .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works open", Write, EVERYONE),
+    row("works describe", Write, EVERYONE),
     row("works get", Read, EVERYONE)
         .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works list", Read, EVERYONE)
@@ -135,6 +136,7 @@ pub const META: &[CommandMeta] = &[
     row("works withdraw", Write, EVERYONE),
     row("works-index", Write, &[O])
         .note("writes the database of the works, which git ignores"),
+    row("works-import", Write, &[O]),
     row("works-backup", Write, &[O]).note("writes the file --output names"),
     row("context", Read, EVERYONE),
     row("context-packs create", Write, &[O, I]),

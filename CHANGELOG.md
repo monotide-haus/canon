@@ -2,6 +2,22 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.65.0 (unreleased)
+
+A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
+
+### Added
+
+- `canon works describe` says what a work that came from another tool is about and delivers, and compares it with the others. Such a work is claimed, saved and released as it is; `works hand` and `works close` refuse it with `WORK_DESCRIPTION_REQUIRED` until then.
+- `canon works open --for-repository <owner/name>` in a repository of a server that has records and no code: works for repositories the server does not have, and with `none` works about a directive (`directive:<number>`) or an address.
+- `canon works list` tells of each work its receiver, its last call, its branches, when and why it was let go of, how often another session took it, and which of its waits are over. `--receiver` and `--for-repository` choose.
+- `canon works release --note` says why, and whoever claims the work next is told. `canon works wait --until` says when the wait ends.
+- `canon works-import`, for a canon server: it brings in a file of works, all of them or none, and names each line that is wrong.
+
+### Changed
+
+- In the answers of `works get` and `works claim`, `brief.to` is left out when a brief was for nobody in particular, which only a work from another tool can have.
+
 ## 0.64.0 (unreleased)
 
 canon knows who does what: `canon works` opens a work on a part of your design, says who holds it, and keeps what came of it, so two agents do not do the same thing unasked (`canon-0-64-works`). Nothing you use today needs it.

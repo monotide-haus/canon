@@ -599,6 +599,7 @@ fn works_of(folder: &Path) -> String {
             name: REPOSITORY.to_string(),
             readable: true,
             writable: true,
+            without_code: false,
             not_ready: None,
         }],
         repeat: false,
@@ -2795,6 +2796,10 @@ const NOT_ON_A_SERVER: &[(&str, &str)] = &[
     (
         "works-backup",
         "copies the database of the works, which the server does itself",
+    ),
+    (
+        "works-import",
+        "brings in the works of another tool, which whoever runs the server does",
     ),
     (
         "works-index",

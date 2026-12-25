@@ -16,9 +16,36 @@ pub struct Holder {
     pub session: String,
     pub number: u32,
     pub since: String,
+    /// The last call of this session.
+    pub seen: String,
     /// No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub silent: bool,
+}
+
+/// The end of a hold.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Released {
+    pub at: String,
+    /// Why, as its holder said it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// Who a work is meant for, and what came of its last hold.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Given {
+    /// Who it was last given to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub receiver: Option<String>,
+    /// When nobody holds it: the end of its last hold.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub released: Option<Released>,
+    /// How often another session took it; absent for a private work this caller may not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shifts: Option<u32>,
 }
 
 /// One work in a list.
@@ -35,12 +62,18 @@ pub struct WorkLine {
     /// Absent for a private work this caller may not read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// The repositories it is for, when that is not the one it was opened in; empty for a work of none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub for_repositories: Option<Vec<String>>,
+    /// It came from another tool, and nothing says what it is about and delivers: `works describe` does.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub undescribed: bool,
     /// The items it is about.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub about: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holder: Option<Holder>,
-    /// Why it was withdrawn.
+    /// Why it was withdrawn, or why it ended in the tool it came from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// The results, as `<row>: <place>`.
@@ -101,14 +134,14 @@ pub struct Overlapping {
     pub shared: Vec<String>,
 }
 
-/// The `works open` report.
+/// The `works open` and `works describe` report.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkOpenReport {
     pub id: String,
     pub title: String,
     pub kind: WorkKind,
-    /// The number of the hold; absent when the work was opened for somebody else.
+    /// The number of the caller's hold; absent when he does not hold the work.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hold: Option<u32>,
     /// No server keeps the holds: this one is known in this folder alone.
@@ -117,6 +150,9 @@ pub struct WorkOpenReport {
     /// The rows the work got of a list that another work had.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rows: Option<RowsLeft>,
+    /// The targets canon could not look at, since their repository is not on this server: compared by their id alone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_verified: Vec<String>,
     /// The works that have something in common with this one and ask for no answer.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub shown: Vec<Overlapping>,
@@ -187,6 +223,11 @@ impl RowsLeft {
 pub struct WorkReport {
     #[serde(flatten)]
     pub work: WorkLine,
+    #[serde(flatten)]
+    pub given: Given,
+    /// The ids it had in the tool it came from.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub former_ids: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -237,7 +278,9 @@ impl Report for WorkReport {}
 #[serde(rename_all = "camelCase")]
 pub struct Brief {
     pub from: String,
-    pub to: String,
+    /// Absent when it was for nobody in particular.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
     pub at: String,
     pub text: String,
     /// The rows that were left.
@@ -277,6 +320,9 @@ pub struct Wait {
     pub reference: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// When a wait ends at the latest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
     /// What ended it; absent while it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settled: Option<Settled>,
@@ -317,11 +363,26 @@ pub struct Answered {
     pub looked: Option<String>,
 }
 
+/// One work of a list, with what whoever hands out work asks of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkListed {
+    #[serde(flatten)]
+    pub work: WorkLine,
+    #[serde(flatten)]
+    pub given: Given,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub branches: Vec<String>,
+    /// The waits that stand and whose time is over.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub overdue: Vec<Wait>,
+}
+
 /// The `works list` report.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkListReport {
-    pub works: Vec<WorkLine>,
+    pub works: Vec<WorkListed>,
 }
 
 impl Report for WorkListReport {}
@@ -341,6 +402,9 @@ pub struct WorkHoldReport {
     /// Who held it until now.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub taken_from: Option<TakenFrom>,
+    /// The end of the hold before this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub released: Option<Released>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief: Option<Brief>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -428,6 +492,45 @@ pub struct WorksIndexReport {
 }
 
 impl Report for WorksIndexReport {}
+
+/// The `works-import` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorksImportReport {
+    /// The lines of the file.
+    pub works: usize,
+    /// Those that are not over.
+    pub open: usize,
+    pub held: usize,
+    pub drafts: usize,
+    pub asks: usize,
+    pub waits: usize,
+    /// The works that were recorded, or would be with `--dry-run`.
+    pub added: usize,
+    /// The works that are there already and say the same.
+    pub same: usize,
+    /// The digest of the file.
+    pub sha256: String,
+    /// What keeps the file out, in the order of its lines. Nothing was recorded then.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<ImportProblem>,
+}
+
+impl Report for WorksImportReport {}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportProblem {
+    /// From 1.
+    pub line: usize,
+    /// The id of the work, when the line has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The field, as `holder.number` or `asks.0.whom`; absent when the line as a whole does not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    pub reason: String,
+}
 
 /// The `works-backup` report.
 #[derive(Debug, Serialize, JsonSchema)]

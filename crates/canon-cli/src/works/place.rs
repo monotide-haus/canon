@@ -173,6 +173,7 @@ impl Place {
                         name: repository.name,
                         readable: repository.readable,
                         writable: repository.writable,
+                        without_code: repository.without_code,
                         not_ready: repository.not_ready,
                     })
                     .collect(),
@@ -199,6 +200,7 @@ impl Place {
                     name: here.clone(),
                     readable: true,
                     writable: true,
+                    without_code: false,
                     not_ready: None,
                 }],
                 here,
@@ -298,6 +300,13 @@ impl Place {
             )?;
         }
         Ok(indexed)
+    }
+
+    /// Whether this repository has no code, so that its works are for others.
+    pub(crate) fn is_without_code(&self) -> bool {
+        self.covered
+            .iter()
+            .any(|held| held.without_code && held.name == self.here)
     }
 
     /// Whether the caller may write in `repository`, and so read its private works.

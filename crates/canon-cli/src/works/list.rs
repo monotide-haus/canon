@@ -1,24 +1,44 @@
 //! `canon works list`: the works of a repository, the last opened first.
 
 use canon_model::work_event::WorkState;
+use chrono::{DateTime, Utc};
+use rusqlite::params;
 
-use super::compare::{target, ItemRef, Target};
-use super::find;
+use super::compare::ItemRef;
+use super::event::Stop;
+use super::find::{self, Found};
 use super::place::{db_error, reader, Place};
-use super::report::WorkListReport;
+use super::report::{Wait, WorkListReport, WorkListed};
+use super::target::{may_be_there, NONE};
 use super::{hold, look, view};
 use crate::cli::works::{StateArg, WorkListArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::paging::PageMeta;
 
-fn is_in(state: WorkState, wanted: StateArg) -> bool {
-    matches!(
-        (state, wanted),
-        (WorkState::Open, StateArg::Open)
-            | (WorkState::Closed, StateArg::Closed)
-            | (WorkState::Withdrawn, StateArg::Withdrawn)
-    )
+fn state_of(wanted: StateArg) -> WorkState {
+    match wanted {
+        StateArg::Open => WorkState::Open,
+        StateArg::Closed => WorkState::Closed,
+        StateArg::Withdrawn => WorkState::Withdrawn,
+    }
+}
+
+/// The waits of a work that stand and whose time is over.
+fn overdue(found: &Found, now: DateTime<Utc>) -> Vec<Wait> {
+    let is_over = |stop: Stop<'_>| stop.until.is_some_and(|until| until <= now);
+    if found.state() != WorkState::Open || !found.work.stops().any(is_over) {
+        return Vec::new();
+    }
+    let over: Vec<String> = found
+        .work
+        .stops()
+        .filter(|stop| is_over(*stop))
+        .map(|stop| stop.id.to_string())
+        .collect();
+    let mut waits = view::waits(found);
+    waits.retain(|wait| wait.settled.is_none() && over.contains(&wait.event));
+    waits
 }
 
 fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
@@ -40,12 +60,14 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
                 "set CANON_ACTOR and CANON_SESSION, or run under a harness that names its session",
             ))),
         };
-    let item = args
-        .item
+    let base = args
+        .for_repository
         .as_deref()
-        .map(|item| ItemRef::parse(item, &place.here));
+        .filter(|name| *name != NONE)
+        .unwrap_or(&place.here);
+    let item = args.item.as_deref().map(|item| ItemRef::parse(item, base));
     if let Some(item) = &item {
-        if target(conn, item)? == Target::None {
+        if !may_be_there(&place, item)? {
             return Err(refused(
                 "ITEM_NOT_FOUND",
                 format!("there is no item `{}`", view::item(item, &place.here)),
@@ -58,12 +80,14 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
     }
     let sql = |error: rusqlite::Error| db_error(&error.into());
     let keys: Vec<i64> = conn
-        .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 ORDER BY work.opened_at DESC, work.key DESC")
+        .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND (?2 IS NULL OR work.state = ?2) ORDER BY work.opened_at DESC, work.key DESC")
         .and_then(|mut keys| {
-            let keys = keys.query_map([&place.here], |row| row.get(0))?;
+            let state = args.work_state.map(|state| state_of(state).as_str());
+            let keys = keys.query_map(params![place.here, state], |row| row.get(0))?;
             keys.collect()
         })
         .map_err(sql)?;
+    let now = Utc::now();
     let mut works = Vec::new();
     for key in keys {
         let found = find::load(&place, key)?;
@@ -76,23 +100,34 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
                     .any(|target| ItemRef::parse(target, &place.here) == *item)
             })
         };
-        let wanted = args
-            .work_state
-            .is_none_or(|state| is_in(found.state(), state))
-            && held.as_ref().is_none_or(|held| held.contains(&found.id))
+        let is_for = |wanted: &String| match found.work.for_repositories() {
+            Some([]) => wanted == NONE,
+            Some(repositories) => repositories.contains(wanted),
+            None => *wanted == place.here,
+        };
+        let wanted = held.as_ref().is_none_or(|held| held.contains(&found.id))
             && item.as_ref().is_none_or(is_about)
-            && (args.directive.is_empty()
-                || opening.is_some_and(|opening| {
-                    let mut answered = opening.directives.iter();
-                    answered.any(|directive| args.directive.contains(directive))
-                }))
+            && (args.directive.is_empty() || {
+                let mut answered = found.work.directives().iter();
+                answered.any(|directive| args.directive.contains(directive))
+            })
+            && args
+                .receiver
+                .as_deref()
+                .is_none_or(|receiver| found.work.receiver() == Some(receiver))
+            && args.for_repository.as_ref().is_none_or(is_for)
             && (!args.unread_separate || look::unread(&found.work).next().is_some());
         if wanted {
-            works.push(view::line(&place, &found)?);
+            works.push(WorkListed {
+                work: view::line(&place, &found)?,
+                given: view::given(&place, &found)?,
+                branches: found.work.branches().to_vec(),
+                overdue: overdue(&found, now),
+            });
         }
     }
     let (works, meta) =
-        crate::paging::paginate("works list", works, |work| work.id.clone(), &page)?;
+        crate::paging::paginate("works list", works, |listed| listed.work.id.clone(), &page)?;
     place.answered()?;
     Ok((WorkListReport { works }, meta))
 }
@@ -104,8 +139,16 @@ pub(crate) fn run(args: &WorkListArgs) -> u8 {
                 crate::json_out::data_with_meta("works list", &report, meta.to_json());
                 return 0;
             }
-            for work in &report.works {
-                crate::say!(false, "{}", view::text(work));
+            for listed in &report.works {
+                crate::say!(false, "{}", view::text(&listed.work));
+                for wait in &listed.overdue {
+                    crate::say!(
+                        false,
+                        "  its wait for {} was over at {}",
+                        wait.on,
+                        wait.until.as_deref().unwrap_or_default()
+                    );
+                }
             }
             if report.works.is_empty() {
                 crate::say!(false, "no work");

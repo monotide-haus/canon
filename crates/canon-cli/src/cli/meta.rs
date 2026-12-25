@@ -86,6 +86,7 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::Work { action } => match action {
             WorkCommand::Search(_) => "works search",
             WorkCommand::Open(_) => "works open",
+            WorkCommand::Describe(_) => "works describe",
             WorkCommand::Get(_) => "works get",
             WorkCommand::List(_) => "works list",
             WorkCommand::Claim(_) => "works claim",
@@ -102,6 +103,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkCommand::Withdraw(_) => "works withdraw",
         },
         Command::WorksIndex(_) => "works-index",
+        Command::WorksImport(_) => "works-import",
         Command::WorksBackup(_) => "works-backup",
         Command::Inventory { action } => match action {
             InventoryCommand::Sync(_) => "inventory sync",

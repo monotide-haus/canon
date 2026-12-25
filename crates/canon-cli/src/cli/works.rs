@@ -19,6 +19,11 @@ pub enum WorkCommand {
         after_help = "Examples:\n  canon works open design#login\n  canon works open design#login --because wrong:3f2a91bc\n  canon works open design#login --work-kind build --title 'Sign in' \\\n      --deliver text=ada --deliver code=ada --deliver tests=bo --deliver measurement=none --deliver review=cy --deliver release=none \\\n      --closest code=src/session.rs --looked tests=tests --words tests=lockout --looked text=docs --words text='sign in' --looked review=works --words review=login\n\nA small fix gives the item alone. Another kind says who delivers each row it needs (`none` for a row it does not need) and\nwhat exists already: --closest, or --looked and --words for nothing found. Rows by kind: build: text, code, tests,\nmeasurement, review, release; documentation: text, review; research: table, decision; survey: rows, table; fix: code.\nA work about the same is answered with --answer, a finished result with --because."
     )]
     Open(Box<WorkOpenArgs>),
+    /// Say what a work that came from another tool is about and delivers, and compare it with the others
+    #[command(
+        after_help = "Examples:\n  canon works describe 5ad569a6 design#login\n  canon works describe 5ad569a6 design#login design#account --work-kind documentation --deliver text=ada --deliver review=bo\n\nSuch a work can be claimed and saved without it, and is handed over or closed only after it. The kind, the deliverables, the\nanswers and the reason are those of `canon works open`; what exists already is not asked for, since the work is under way."
+    )]
+    Describe(Box<WorkDescribeArgs>),
     /// Show one work: its state, who holds it, its draft and brief, what it waits for, its results
     Get(WorkGetArgs),
     /// List the works of the repository, the last opened first
@@ -39,7 +44,7 @@ pub enum WorkCommand {
     /// Record a question to a person
     Ask(WorkAskArgs),
     /// Record what a work waits for
-    Wait(WorkStopArgs),
+    Wait(WorkWaitArgs),
     /// Record what a work keeps from going on
     Block(WorkStopArgs),
     /// End a question, a wait or a block
@@ -56,7 +61,7 @@ pub enum WorkCommand {
 }
 
 /// The key of a repeat.
-#[derive(Debug, Args)]
+#[derive(Debug, Clone, Args)]
 pub struct KeyArgs {
     /// A repeat of this call with the same key records nothing new and gives the same answer
     #[arg(long, value_name = "KEY", value_parser = crate::cli::trimmed)]
@@ -68,8 +73,8 @@ pub struct WorkSearchArgs {
     /// The words to look for, each on its own
     #[arg(id = "word", value_name = "WORD", value_parser = crate::cli::trimmed)]
     pub word: Vec<String>,
-    /// Also the works and results of this item, the current result first
-    #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
+    /// Also the works and results of this item, directive or address, the current result first
+    #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_target)]
     pub item: Option<String>,
     /// Show at most this many works
     #[arg(long, value_parser = crate::cli::safe_min1, value_name = "LIMIT", default_value = "10")]
@@ -82,8 +87,8 @@ pub struct WorkSearchArgs {
 
 #[derive(Debug, Args)]
 pub struct WorkOpenArgs {
-    /// What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository
-    #[arg(id = "items", value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
+    /// What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address
+    #[arg(id = "items", value_name = "ITEM_ID", value_parser = crate::works::items::parse_target)]
     pub items: Vec<String>,
     /// What kind of work it is; a work on one item without a list is a fix when none is given
     #[arg(long, value_enum, value_name = "KIND")]
@@ -130,6 +135,9 @@ pub struct WorkOpenArgs {
     /// A branch the work is done on
     #[arg(long, value_name = "REF")]
     pub branch: Vec<String>,
+    /// The repository a work is for, `<owner/name>`, or `none`; needed where a repository has records and no code. Several times for several
+    #[arg(long, value_name = "NAME")]
+    pub for_repository: Vec<String>,
     /// Keep in the records only the id, the state and the times; on a canon server alone
     #[arg(long)]
     pub private: bool,
@@ -147,6 +155,88 @@ pub struct WorkOpenArgs {
     pub repo: RepoArgs,
     #[arg(from_global)]
     pub json: bool,
+}
+
+/// `works describe`: the part of [`WorkOpenArgs`] that a work under way still lacks.
+#[derive(Debug, Args)]
+pub struct WorkDescribeArgs {
+    /// The work: its id, one it had in the other tool, or 8 or more digits of its short number
+    #[arg(id = "id", value_name = "ID")]
+    pub id: String,
+    /// What the work is about, as `works open` takes it
+    #[arg(id = "items", value_name = "ITEM_ID", value_parser = crate::works::items::parse_target)]
+    pub items: Vec<String>,
+    /// What kind of work it is; a work on one item without a list is a fix when none is given
+    #[arg(long, value_enum, value_name = "KIND")]
+    pub work_kind: Option<KindArg>,
+    /// What the work is called (default: the title it came with)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub title: Option<String>,
+    /// The list the work is about: a text file with one row a line, `<row>` or `<row><TAB><version>`
+    #[arg(long, value_name = "PATH")]
+    pub rows: Option<PathBuf>,
+    /// Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need
+    #[arg(long, value_name = "TEXT")]
+    pub deliver: Vec<String>,
+    /// How this work stands to an open or a withdrawn one: `join`, `use`, `rest`, `split` or `separately`, as `<answer>:<work>`
+    #[arg(long, value_name = "TEXT")]
+    pub answer: Vec<String>,
+    /// Why the work is done separately
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub reason: Option<String>,
+    /// Why a finished result is opened again: `after`, `omitted`, `wrong`, `changed` or `conflicts`, as `<reason>:<work>`
+    #[arg(long, value_name = "TEXT")]
+    pub because: Option<String>,
+    /// The number of a directive the work answers, beside those it came with
+    #[arg(long, value_name = "N")]
+    pub directive: Vec<String>,
+    /// A branch the work is done on, beside those it came with
+    #[arg(long, value_name = "REF")]
+    pub branch: Vec<String>,
+    /// The repository a work is for, `<owner/name>`, or `none` (default: as it came). Several times for several
+    #[arg(long, value_name = "NAME")]
+    pub for_repository: Vec<String>,
+    #[command(flatten)]
+    pub key: KeyArgs,
+    #[command(flatten)]
+    pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+impl WorkDescribeArgs {
+    /// The work, and what is said of it as an opening says it.
+    pub fn opening(&self) -> (&str, WorkOpenArgs) {
+        let opening = WorkOpenArgs {
+            items: self.items.clone(),
+            work_kind: self.work_kind,
+            title: self.title.clone(),
+            rows: self.rows.clone(),
+            deliver: self.deliver.clone(),
+            closest: Vec::new(),
+            looked: Vec::new(),
+            searched: Vec::new(),
+            able: Vec::new(),
+            tried: Vec::new(),
+            gave: Vec::new(),
+            answer: self.answer.clone(),
+            reason: self.reason.clone(),
+            because: self.because.clone(),
+            directive: self.directive.clone(),
+            branch: self.branch.clone(),
+            for_repository: self.for_repository.clone(),
+            private: false,
+            no_claim: false,
+            work: None,
+            key: self.key.clone(),
+            author: self.author.clone(),
+            repo: self.repo.clone(),
+            json: self.json,
+        };
+        (&self.id, opening)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -177,8 +267,8 @@ pub struct WorkListArgs {
     /// Only what this actor and session hold
     #[arg(long)]
     pub mine: bool,
-    /// Only the works on this item
-    #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
+    /// Only the works on this item, directive or address
+    #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_target)]
     pub item: Option<String>,
     /// Only the works in this state
     #[arg(long, value_enum, value_name = "STATE")]
@@ -186,6 +276,12 @@ pub struct WorkListArgs {
     /// Only the works that answer one of these directives
     #[arg(long, value_name = "N")]
     pub directive: Vec<String>,
+    /// Only the works last given to this name
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub receiver: Option<String>,
+    /// Only the works for this repository, `<owner/name>`, or those for `none`
+    #[arg(long, value_name = "NAME")]
+    pub for_repository: Option<String>,
     /// Only the works done separately that no other agent has looked at
     #[arg(long)]
     pub unread_separate: bool,
@@ -262,6 +358,9 @@ pub struct WorkReleaseArgs {
     /// The work to let go of (default: every work this actor and session hold)
     #[arg(id = "work", value_name = "WORK_ID")]
     pub work: Option<String>,
+    /// Why, in one line, for whoever takes it next
+    #[arg(long, value_name = "TEXT")]
+    pub note: Option<String>,
     #[command(flatten)]
     pub author: AuthorArgs,
     #[command(flatten)]
@@ -321,7 +420,16 @@ pub struct WorkAskArgs {
     pub json: bool,
 }
 
-/// `works wait` and `works block`.
+#[derive(Debug, Args)]
+pub struct WorkWaitArgs {
+    #[command(flatten)]
+    pub stop: WorkStopArgs,
+    /// When it ends at the latest; from then on `works list` says that it is over
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
+    pub until: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// `works block`, and `works wait` but for its time.
 #[derive(Debug, Args)]
 pub struct WorkStopArgs {
     /// The work: its id, or 8 or more digits of its short number
@@ -402,7 +510,7 @@ pub struct WorkCloseArgs {
     /// The work to close (default: the one work this actor and session hold)
     #[arg(id = "work", value_name = "WORK_ID")]
     pub work: Option<String>,
-    /// The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`
+    /// The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`; in a repository without code `<row>=<owner/name>#<number>`, a commit or an address
     #[arg(long, value_name = "TEXT")]
     pub delivered: Vec<String>,
     /// The work that delivers a row instead, `<row>=<work>`
@@ -450,6 +558,21 @@ pub struct WorkWithdrawArgs {
 
 #[derive(Debug, Args)]
 pub struct WorksIndexArgs {
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct WorksImportArgs {
+    /// The works: a text file with one JSON object a line
+    #[arg(long, value_name = "FILE")]
+    pub file: PathBuf,
+    #[command(flatten)]
+    pub dry_run: crate::cli::DryRunArgs,
+    #[command(flatten)]
+    pub author: AuthorArgs,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[arg(from_global)]

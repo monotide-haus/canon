@@ -1,18 +1,22 @@
-//! `canon works`, `canon works-index` and `canon works-backup`: the dispatch of the group.
+//! `canon works`, `canon works-index`, `canon works-import` and `canon works-backup`: the dispatch of the group.
 
 use std::process::ExitCode;
 
-use crate::cli::works::{WorksBackupArgs, WorksIndexArgs};
+use crate::cli::works::{WorksBackupArgs, WorksImportArgs, WorksIndexArgs};
 use crate::cli::WorkCommand;
 use crate::works::{
-    claim, close, get, hand, list, look, machine, open, release, save, search, settle, stops,
-    take_over, withdraw,
+    claim, close, get, hand, import, list, look, machine, open, release, save, search, settle,
+    stops, take_over, withdraw,
 };
 
 pub fn run(cmd: WorkCommand) -> ExitCode {
     ExitCode::from(match cmd {
         WorkCommand::Search(args) => search::run(&args),
         WorkCommand::Open(args) => open::run(&args),
+        WorkCommand::Describe(args) => {
+            let (id, args) = args.opening();
+            open::run_describe(id, &args)
+        }
         WorkCommand::Get(args) => get::run(&args),
         WorkCommand::List(args) => list::run(&args),
         WorkCommand::Claim(args) => claim::run(&args),
@@ -32,6 +36,10 @@ pub fn run(cmd: WorkCommand) -> ExitCode {
 
 pub fn run_index(args: &WorksIndexArgs) -> ExitCode {
     ExitCode::from(machine::run_index(args))
+}
+
+pub fn run_import(args: &WorksImportArgs) -> ExitCode {
+    ExitCode::from(import::run(args))
 }
 
 pub fn run_backup(args: &WorksBackupArgs) -> ExitCode {

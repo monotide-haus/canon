@@ -307,9 +307,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works withdraw",
         ],
     ),
-    ("works/arguments.rs", &["works open"]),
+    ("works/arguments.rs", &["works open", "works describe"]),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
+    ("works/described.rs", &["works hand", "works close"]),
     ("works/hand.rs", &["works hand"]),
     ("works/look.rs", &["works look"]),
     ("works/search.rs", &["works search"]),
@@ -323,6 +324,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "works/found.rs",
         &[
+            "works describe",
             "works get",
             "works claim",
             "works take-over",
@@ -340,14 +342,23 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     (
         "works/lines.rs",
-        &["works open", "works save", "works hand", "works close"],
+        &[
+            "works open",
+            "works describe",
+            "works save",
+            "works hand",
+            "works close",
+        ],
     ),
+    ("works/import.rs", &["works-import"]),
+    ("works/target.rs", &["works open", "works describe"]),
     ("works/list.rs", &["works list"]),
     ("works/machine.rs", &["works-backup"]),
-    ("works/open.rs", &["works open"]),
+    ("works/open.rs", &["works open", "works describe"]),
     (
         "works/open_state.rs",
         &[
+            "works describe",
             "works claim",
             "works take-over",
             "works save",
@@ -367,6 +378,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "works/record.rs",
         &[
             "works open",
+            "works describe",
+            "works-import",
             "works take-over",
             "works hand",
             "works ask",
@@ -378,7 +391,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works withdraw",
         ],
     ),
-    ("works/place.rs", &["works", "works-index", "works-backup"]),
+    (
+        "works/place.rs",
+        &["works", "works-index", "works-import", "works-backup"],
+    ),
     // the command writes the draft of its own hold; a bug is all it can meet besides
     ("works/save.rs", &["works save"]),
     // The layout stage's own refusals; `refusal` is the admission check's, which `derive` gives to every leaf it can stop.

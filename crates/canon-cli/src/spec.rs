@@ -170,6 +170,9 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("works open", "workKind", "`fix` for one item without a list"),
     ("works open", "title", "the title of the first item"),
     ("works open", "work", "canon makes one"),
+    ("works describe", "workKind", "`fix` for one item without a list"),
+    ("works describe", "title", "the title it came with"),
+    ("works describe", "forRepository", "the repositories it came with"),
     ("works save", "number", "the hold this actor and session have"),
     ("works hand", "number", "the hold this actor and session have"),
     ("works close", "number", "the hold this actor and session have"),
@@ -270,6 +273,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "works ask",
     "works block",
     "works claim",
+    "works describe",
     "works hand",
     "works look",
     "works save",
@@ -390,6 +394,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("works block", &["id", "on", "actor"]),
     ("works claim", &["id", "actor"]),
     ("works close", &["actor"]),
+    ("works describe", &["id", "items", "actor"]),
     ("works get", &["id"]),
     ("works hand", &["id", "receiver", "actor"]),
     ("works look", &["id", "verdict", "actor"]),
@@ -401,6 +406,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("works wait", &["id", "on", "actor"]),
     ("works withdraw", &["id", "reason", "actor"]),
     ("works-backup", &["output"]),
+    ("works-import", &["file", "actor"]),
 ];
 
 /// What `when` says of the batch output of an operation that takes a batch.

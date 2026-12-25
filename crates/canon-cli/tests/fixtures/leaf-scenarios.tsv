@@ -120,6 +120,7 @@ works.search	works.search.01,works.search.03	works.search.02,works.search.04
 works.open	works.open.01,works.open.11	works.open.02,works.open.06
 works.get	works.close.05	works.close.08
 works.list	works.open.12,works.open.15	works.search.04
+works.describe	works.open.01	works.open.02,works.open.06
 works.claim	works.hold.03,works.hold.08	works.hold.02
 works.take-over	works.hold.12	works.hold.13
 works.save	works.hold.03,works.hold.11	works.hold.02
@@ -133,4 +134,5 @@ works.look	works.open.12	works.open.13
 works.close	works.close.02,works.close.09	works.close.01,works.close.04
 works.withdraw	works.hold.10	works.open.14
 works-index	works.hold.09	works.search.02
+works-import	works.hold.03	works.hold.02
 works-backup	works.hold.09	works.open.20

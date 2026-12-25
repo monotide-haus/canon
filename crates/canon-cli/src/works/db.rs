@@ -37,6 +37,8 @@ CREATE INDEX broken_folder ON broken (folder);
 CREATE TABLE work (key INTEGER PRIMARY KEY, folder INTEGER NOT NULL REFERENCES folder ON DELETE CASCADE, repository INTEGER NOT NULL, id TEXT NOT NULL, state TEXT NOT NULL, kind TEXT, title TEXT, opened_at TEXT, ended_at TEXT, highest_hold INTEGER NOT NULL, listed INTEGER NOT NULL, private INTEGER NOT NULL);
 CREATE INDEX work_id ON work (repository, id);
 CREATE INDEX work_folder ON work (folder);
+CREATE TABLE former (repository INTEGER NOT NULL, id TEXT NOT NULL, work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, PRIMARY KEY (repository, id, work)) WITHOUT ROWID;
+CREATE INDEX former_work ON former (work);
 CREATE TABLE event (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, place INTEGER NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (work, place)) WITHOUT ROWID;
 CREATE TABLE said_twice (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, place INTEGER NOT NULL, what TEXT NOT NULL, PRIMARY KEY (work, place)) WITHOUT ROWID;
 CREATE TABLE target (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, repository TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY (work, repository, item)) WITHOUT ROWID;
@@ -53,7 +55,7 @@ CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize='trigram');
 /// they do ([`super::hold::read_from_records`]).
 const KEPT: &str = "
 CREATE TABLE IF NOT EXISTS opening (repository TEXT NOT NULL, work TEXT NOT NULL, at INTEGER NOT NULL, targets TEXT NOT NULL, list TEXT NOT NULL, PRIMARY KEY (repository, work)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS hold (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, since TEXT NOT NULL, seen INTEGER NOT NULL, ended TEXT, PRIMARY KEY (repository, work)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS hold (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, since TEXT NOT NULL, seen INTEGER NOT NULL, ended TEXT, ended_at TEXT, note TEXT, shifts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (repository, work)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS hold_session ON hold (actor, session);
 CREATE TABLE IF NOT EXISTS draft (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, at TEXT NOT NULL, body TEXT NOT NULL, states TEXT NOT NULL, PRIMARY KEY (repository, work, number)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS notice (id INTEGER PRIMARY KEY, actor TEXT NOT NULL, session TEXT NOT NULL, said TEXT NOT NULL);
@@ -262,6 +264,13 @@ fn make_tables(conn: &mut Connection) -> Result<(), DbError> {
         }
         tx.execute_batch(DERIVED)?;
         tx.execute_batch(KEPT)?;
+        // the holds of canon 0.64 stay, without what it did not note
+        let is_noted = tx
+            .prepare("SELECT 1 FROM pragma_table_info('hold') WHERE name = 'shifts'")?
+            .exists([])?;
+        if !is_noted {
+            tx.execute_batch("ALTER TABLE hold ADD COLUMN ended_at TEXT; ALTER TABLE hold ADD COLUMN note TEXT; ALTER TABLE hold ADD COLUMN shifts INTEGER NOT NULL DEFAULT 0; UPDATE hold SET ended_at = since WHERE ended IS NOT NULL;")?;
+        }
         tx.execute_batch("DROP TABLE IF EXISTS schema; CREATE TABLE schema (made_by TEXT NOT NULL, derived TEXT NOT NULL);")?;
         tx.execute(
             "INSERT INTO schema (made_by, derived) VALUES (?1, ?2)",
@@ -311,6 +320,30 @@ mod tests {
         assert_eq!((count("repository"), count("opening")), (0, 1));
         assert_eq!(count("later"), 0, "a table it does not know stays");
         db.conn().prepare("SELECT * FROM shape").unwrap_err();
+    }
+
+    #[test]
+    fn the_holds_of_a_canon_that_noted_less_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("works.db");
+        let db = Db::open(&path).unwrap();
+        db.conn()
+            .execute_batch(
+                "DROP TABLE hold;
+                 CREATE TABLE hold (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, since TEXT NOT NULL, seen INTEGER NOT NULL, ended TEXT, PRIMARY KEY (repository, work)) WITHOUT ROWID;
+                 INSERT INTO hold VALUES ('a/b', 'w1', 3, 'ada', 's-1', '2026-12-25T10:00:00Z', 5, NULL), ('a/b', 'w2', 4, 'bo', 's-2', '2026-12-25T11:00:00Z', 6, 'was let go');
+                 UPDATE schema SET made_by = 'canon 0.64.0';",
+            )
+            .unwrap();
+        drop(db);
+        let db = Db::open(&path).unwrap();
+        let read = |work: &str| {
+            super::super::hold::read(db.conn(), "a/b", work)
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!((read("w1").number, read("w1").ended), (3, None));
+        assert_eq!(read("w2").ended.unwrap().text(), "was let go");
     }
 
     #[test]

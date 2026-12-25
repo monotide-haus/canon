@@ -1,32 +1,28 @@
 //! `canon works settle`: the end of a question, a wait or a block.
 
 use canon_model::work_event::WorkSettlement;
-use canon_model::{WorkContent, WorkEvent};
+use canon_model::{WorkContent, WorkEventId};
 
 use super::act::{self, Call};
 use super::arguments::at;
-use super::event::Work;
+use super::event::{Stop, Work};
 use super::report::WorkEventReport;
 use crate::cli::works::WorkSettleArgs;
 use crate::cli_error::{refused, CliError};
 
 /// The questions, waits and blocks that nothing ended.
-fn standing(work: &Work) -> Vec<&WorkEvent> {
-    work.events
-        .iter()
-        .filter(|event| {
-            matches!(
-                event.content,
-                WorkContent::Ask(_) | WorkContent::Wait(_) | WorkContent::Block(_)
-            ) && !work.events.iter().any(|later| {
-                matches!(&later.content, WorkContent::Settle(end) if end.of == event.event_id)
-            })
+fn standing(work: &Work) -> Vec<Stop<'_>> {
+    work.stops()
+        .filter(|stop| {
+            !work.events.iter().any(
+                |later| matches!(&later.content, WorkContent::Settle(end) if end.of == stop.id),
+            )
         })
         .collect()
 }
 
-fn is_named(event: &WorkEvent, given: &str) -> bool {
-    let id = event.event_id.to_string();
+fn is_named(id: WorkEventId, given: &str) -> bool {
+    let id = id.to_string();
     id.eq_ignore_ascii_case(given)
         || (given.len() >= 8 && crate::short::of_id(&id).starts_with(&given.to_ascii_lowercase()))
 }
@@ -46,16 +42,20 @@ fn settle(args: &WorkSettleArgs) -> Result<(WorkEventReport, bool), CliError> {
         let work = &call.found.work;
         let standing = standing(work);
         let ends = match &args.event {
-            Some(given) => standing.iter().find(|event| is_named(event, given)),
+            Some(given) => standing.iter().find(|stop| is_named(stop.id, given)),
             None => standing.first().filter(|_| standing.len() == 1),
         };
         let Some(ends) = ends else {
-            let ids: Vec<String> = standing
-                .iter()
-                .map(|event| event.event_id.to_string())
-                .collect();
+            let ids: Vec<String> = standing.iter().map(|stop| stop.id.to_string()).collect();
+            let is_there = |given: &str| {
+                work.stops().any(|stop| is_named(stop.id, given))
+                    || work
+                        .events
+                        .iter()
+                        .any(|event| is_named(event.event_id, given))
+            };
             let why = match &args.event {
-                Some(given) if work.events.iter().any(|event| is_named(event, given)) => {
+                Some(given) if is_there(given) => {
                     format!("`{given}` is no question, wait or block that still stands")
                 }
                 Some(given) => format!("the work {} has no event `{given}`", call.found.id),
@@ -80,7 +80,7 @@ fn settle(args: &WorkSettleArgs) -> Result<(WorkEventReport, bool), CliError> {
                 ))));
         };
         let settlement = WorkSettlement {
-            of: ends.event_id,
+            of: ends.id,
             reference: args.reference.clone(),
             note: args.note.clone(),
         };
