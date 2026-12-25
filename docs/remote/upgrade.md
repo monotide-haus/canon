@@ -1,6 +1,6 @@
 # Upgrade the server
 
-An upgrade replaces one pod. The server is away for a moment, and clients that ask meanwhile fail and can run the command again.
+An upgrade replaces one pod. The server is away for a moment. Clients that ask meanwhile fail and can run the command again; those that claim, hand over or close a work [wait up to 5 minutes](clients.md).
 
 1. Read the version's section in the [changelog](../../CHANGELOG.md).
 2. Make a backup and [rehearse the restore](backup.md#rehearse-a-restore).

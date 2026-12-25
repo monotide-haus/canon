@@ -70,6 +70,7 @@ const ENV_VARS: &[EnvVar] = &[
 /// build waits for the repository write lock, in milliseconds; `CANON_TEST_HOLD_AFTER_RUN_MS`: how long a debug build keeps
 /// the lock after its run; `CANON_TEST_PAUSE_AFTER_GATE_MS`: how long a debug build pauses between the check of a plan's
 /// digest and its first effect: the three seams of the test of the lock; `CANON_TEST_INDEX_LOCK_WAIT_MS`: how long a debug build waits for the scenario-index lock, in milliseconds; `CANON_TEST_SERVER_WAIT_MS`: how long a debug build waits for a canon server's answer, in milliseconds;
+/// `CANON_TEST_SERVER_PATIENCE_MS`: how long a debug build tries again while a canon server is away, in milliseconds;
 /// `CANON_TEST_STOP_AT`: a debug build fails the named step of a command
 /// that works in steps with an I/O error after the steps before it made their effects, for the tests of the `<SUBJECT>_INCOMPLETE` codes; `CANON_TEST_EIO`: a debug build fails the reads of the paths a glob names with
 /// `EIO`, the error a repeat can pass, for the tests of every `_UNAVAILABLE` call site (`canon_store::eio`); `CANON_TEST_GIT_DEADLINE_MS`: how long a debug build lets one git call run before it stops the git process, in milliseconds
@@ -105,6 +106,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_READS_TO",
     "CANON_TEST_READS_UNDER",
     "CANON_TEST_REPO_LOCK_WAIT_MS",
+    "CANON_TEST_SERVER_PATIENCE_MS",
     "CANON_TEST_SERVER_WAIT_MS",
     "CANON_TEST_STOP_AT",
     "CANON_TOKEN_NAME",

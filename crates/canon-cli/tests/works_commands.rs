@@ -805,7 +805,7 @@ fn the_records_hold_only_the_id_and_the_state_of_a_private_work() {
     let place = served(&shop, true);
     let opened = shop.on_server(
         &place,
-        "ada",
+        "lou",
         &[
             "works",
             "open",
@@ -819,7 +819,7 @@ fn the_records_hold_only_the_id_and_the_state_of_a_private_work() {
     let brief = shop.list("brief", ["the hidden brief".to_string()]);
     let handed = shop.on_server(
         &place,
-        "ada",
+        "lou",
         &["works", "hand", id, "--receiver", "bo", "--file", &brief],
     );
     assert_eq!(handed["ok"], true, "{handed}");
@@ -832,7 +832,8 @@ fn the_records_hold_only_the_id_and_the_state_of_a_private_work() {
         );
         assert_eq!(record["actor"], json!({"agent_id": "private"}));
         let said = format!("{path}{record}").to_lowercase();
-        for word in ["hidden", "design", "ada", "code", "bo\""] {
+        // no id and no digest has `lou` in it by chance: neither is written with these letters
+        for word in ["hidden", "design", "lou", "code", "bo\""] {
             assert!(!said.contains(word), "`{word}` in {said}");
         }
     }
@@ -854,7 +855,7 @@ fn the_records_hold_only_the_id_and_the_state_of_a_private_work() {
             said.contains(&id.to_lowercase()) && said.contains("open"),
             "{said}"
         );
-        for word in ["hidden", "design", "ada", "session-of"] {
+        for word in ["hidden", "design", "lou", "session-of"] {
             assert!(!said.contains(word), "`{word}` in {said}");
         }
     }

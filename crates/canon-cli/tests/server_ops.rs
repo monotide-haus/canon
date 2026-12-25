@@ -1222,7 +1222,7 @@ fn a_server_reads_only_the_files_a_call_brought_for_what_the_call_names() {
     std::fs::write(r.join("receipt.json"), "{}\n").unwrap();
     let brought = [
         ("CANON_SERVED", "1"),
-        ("CANON_REQUEST_FILES", r#"["receipt.json"]"#),
+        ("CANON_REQUEST_FILES", r#"{"receipt.json": "receipt.json"}"#),
     ];
     ok_env(r, &put("receipt.json", "receipt.json"), &brought);
 }

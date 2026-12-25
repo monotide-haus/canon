@@ -1455,6 +1455,22 @@ impl Store {
         (!lines.is_empty()).then(|| lines.join("\n"))
     }
 
+    /// Whether the host has records of `repository`, which is made in `folder`.
+    ///
+    /// # Errors
+    /// [`StoreError::Invalid`] when it has; [`StoreError::Unavailable`] when it does not say.
+    pub(crate) fn not_on_host_yet(
+        &self,
+        repository: &Repository,
+        folder: &Path,
+    ) -> Result<(), StoreError> {
+        let Some(host) = self.host_of(repository) else {
+            return Ok(());
+        };
+        let remote = host.remote(repository).map_err(unavailable)?;
+        no_records(&host_tips(folder, &remote).map_err(unavailable)?)
+    }
+
     /// Before a new repository gets its place: send the records in `folder` to the host, when they are to live there.
     ///
     /// # Errors
@@ -1469,13 +1485,7 @@ impl Store {
         };
         let remote = host.remote(repository).map_err(unavailable)?;
         let tips = host_tips(folder, &remote).map_err(unavailable)?;
-        if tips.records.is_some() {
-            return Err(StoreError::Invalid {
-                what: "repository".to_string(),
-                problem: "has records on the git host already; the server fetches them by itself"
-                    .to_string(),
-            });
-        }
+        no_records(&tips)?;
         self.know_pins(repository, folder, &remote, tips.pins)
             .map_err(unavailable)?;
         let local = records_tip(folder)?;
@@ -1683,6 +1693,18 @@ fn hosted(folder: &Path) -> Result<(), StoreError> {
         return Ok(());
     }
     at("write", &path, fs::write(&path, ""))
+}
+
+/// Refuse when the host has records.
+fn no_records(tips: &Tips) -> Result<(), StoreError> {
+    if tips.records.is_none() {
+        return Ok(());
+    }
+    Err(StoreError::Invalid {
+        what: "repository".to_string(),
+        problem: "has records on the git host already; the server fetches them by itself"
+            .to_string(),
+    })
 }
 
 /// [`Store::tend`] each named repository now and every minute, each on a thread of its own, for the serving process.

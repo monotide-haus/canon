@@ -324,9 +324,16 @@ impl Place {
     }
 
     /// The place on the file itself, what was read of the records of this repository, and whether that changed the file.
-    pub(crate) fn indexed(repo: &Path) -> Result<(Place, Indexed, bool), CliError> {
+    /// `afresh`: nothing the file had of the repository counts any more.
+    pub(crate) fn indexed(repo: &Path, afresh: bool) -> Result<(Place, Indexed, bool), CliError> {
         let mut place = Place::open(repo, false)?;
         let before = place.db.conn().total_changes();
+        if afresh {
+            place
+                .db
+                .forget(&place.here)
+                .map_err(|error| db_error(&error))?;
+        }
         let indexed = place.read_records()?;
         let changed = place.db.conn().total_changes() > before;
         Ok((place, indexed, changed))

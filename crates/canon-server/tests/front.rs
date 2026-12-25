@@ -567,10 +567,11 @@ fn canon_printed(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let brought: Vec<&str> = ["approval", "evaluation", "file", "signatureFile"]
+    let brought: BTreeMap<&str, &str> = ["approval", "evaluation", "file", "signatureFile"]
         .iter()
         .filter_map(|name| input[name].as_str())
         .filter(|path| folder.join(path).is_file())
+        .map(|path| (path, path))
         .collect();
     if !brought.is_empty() {
         command.env("CANON_REQUEST_FILES", json!(brought).to_string());
@@ -1361,7 +1362,7 @@ fn a_file_sent_for_a_work_is_gone_when_the_call_ends_however_it_ends() {
     // it takes the draft of w1, refuses the one of w2 and breaks at the one of w3
     let body = format!(
         "case \"$1\" in works) ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac\ncat > /dev/null\n\
-         grep -q {TITLE} draft.md || exit 9\n\
+         grep -q {TITLE} \"$(printf %s \"$CANON_REQUEST_FILES\" | sed 's/.*:\"\\(.*\\)\"}}/\\1/')\" || exit 9\n\
          case \"$CANON_ROLE\" in planner) echo '{{\"ok\":false,\"error\":{{\"code\":\"INPUT_INVALID\",\"category\":\"INVALID\",\"message\":\"no\"}}}}'; exit 2 ;; reviewer) kill -9 $$ ;; esac\n\
          echo '{{\"ok\":true,\"data\":{{}}}}'",
         canon_binary().display()
@@ -1434,6 +1435,30 @@ fn a_file_sent_for_a_work_is_gone_when_the_call_ends_however_it_ends() {
             .count(),
         0
     );
+}
+
+#[test]
+fn a_file_sent_for_a_work_is_gone_when_its_run_takes_too_long() {
+    let moved = moved();
+    let body = format!(
+        "case \"$1\" in works) exec sleep 5 ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac",
+        canon_binary().display()
+    );
+    let server = start(&moved, script(&moved, "slow", &body), Duration::from_secs(1));
+    let (sha256, _) = server.upload(b"a draft\n");
+    let left = || files(&moved.data.join("uploads"), |_| true).len();
+    assert_eq!(left(), 1);
+    let answered = server.request(
+        "POST",
+        "works/w1/save",
+        &json!({"file": "draft.md"}),
+        IMPLEMENTER,
+        Form::Envelope,
+        Some("k"),
+        &[(sha256.as_str(), "draft.md")],
+    );
+    assert_eq!(answered.code(), (504, "CANON_TIMEOUT".to_string()));
+    assert_eq!(left(), 0);
 }
 
 #[test]
@@ -3220,7 +3245,7 @@ fn in_story(served: &Served, call: impl Fn(&str) -> Vec<String> + Sync) -> Vec<S
 
     let mut problems = call(WRITES[0]);
     let call = &call;
-    // the server takes 32 requests at once and tells the others to come again
+    // each call starts a canon, here and on the server
     for some in reads.chunks(16) {
         problems.extend(std::thread::scope(|scope| {
             let calls: Vec<_> = some

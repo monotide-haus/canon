@@ -11,7 +11,7 @@
 //! Fetching writes objects and refs only, never a file of the folder, so it takes no lock of the store: reads and writes go
 //! on. Fetches of one repository follow each other, those of two repositories do not.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::fs::OpenOptions;
 use std::io::Write as _;
@@ -24,7 +24,7 @@ use serde_json::json;
 
 use crate::config::{CodeSource, Config};
 use crate::git::{Git, GitError};
-use crate::run::{Found, Repository, StoreError};
+use crate::run::{Found, Repository, StoreError, RECORDS_REF};
 use crate::store::{at, unavailable, unlock, Store};
 
 /// How long a fetch for one request may take; with canon's own 60 s a client waits less than two minutes.
@@ -406,6 +406,8 @@ type LastFailure = Option<(Instant, String)>;
 pub struct Code {
     store: Arc<Store>,
     sources: Sources,
+    /// The repositories without code. Each has one commit in place of it, which the server made.
+    without: BTreeSet<Repository>,
     lines: Mutex<HashMap<Repository, Arc<Mutex<LastFailure>>>>,
 }
 
@@ -414,8 +416,16 @@ impl Code {
         Code {
             store,
             sources,
+            without: BTreeSet::new(),
             lines: Mutex::default(),
         }
+    }
+
+    /// The code of a server on which `repositories` have none.
+    #[must_use]
+    pub fn without(mut self, repositories: impl IntoIterator<Item = Repository>) -> Code {
+        self.without.extend(repositories);
+        self
     }
 
     /// The source of `repository`'s owner; `None` when the server does not serve the owner.
@@ -453,6 +463,9 @@ impl Code {
     /// # Errors
     /// [`StoreError::Unavailable`] when the host gives no answer; what was fetched before stays.
     pub fn refresh(&self, repository: &Repository) -> Result<(), StoreError> {
+        if self.without.contains(repository) {
+            return Ok(());
+        }
         let folder = self.store.folder(repository)?;
         let line = self.line(repository);
         let _turn = line.lock().unwrap_or_else(PoisonError::into_inner);
@@ -471,6 +484,12 @@ impl Code {
         repository: &Repository,
         folder: &Path,
     ) -> Result<(), StoreError> {
+        if self.without.contains(repository) {
+            // the records lie on top of the commit that stands for the code
+            let args = ["rev-list", "--max-parents=0", RECORDS_REF];
+            let first = Git::new(folder, args).text()?;
+            return stand_for_code(folder, &first);
+        }
         let remote = self.remote(repository)?;
         fetch_refs(folder, &remote, true, FIRST_FETCH)?;
         if let Some(branch) = default_branch(folder, &remote, FETCH)? {
@@ -508,6 +527,19 @@ impl Code {
     }
 }
 
+/// The name of the default branch of a repository without code.
+const ONLY_BRANCH: &str = "main";
+
+/// Make `commit` what the folder of a repository without code has in its place.
+pub(crate) fn stand_for_code(folder: &Path, commit: &str) -> Result<(), StoreError> {
+    let branch = format!("refs/remotes/origin/{ONLY_BRANCH}");
+    Git::new(folder, ["update-ref", &branch, commit]).run()?;
+    set_default_branch(folder, ONLY_BRANCH)?;
+    pin(folder, commit)?;
+    Git::new(folder, ["update-ref", "--no-deref", "HEAD", commit]).run()?;
+    Ok(())
+}
+
 /// `<base>/<owner>/<name>.git`.
 pub(crate) fn address(source: &Source, repository: &Repository) -> String {
     format!(
@@ -524,6 +556,11 @@ impl crate::run::Code for Code {
         let sha = sha.to_ascii_lowercase();
         if !is_full_sha(&sha) {
             return Ok(Found::NotThere);
+        }
+        if self.without.contains(repository) {
+            // the folder has the commits of the records too, and none of them is code
+            let is_it = tip(&folder)?.is_some_and(|tip| tip == sha);
+            return Ok(if is_it { Found::Found } else { Found::NotThere });
         }
         if pin(&folder, &sha)? {
             return Ok(Found::Found);
@@ -553,6 +590,10 @@ impl crate::run::Code for Code {
 
     fn tip(&self, repository: &Repository) -> Result<Option<String>, StoreError> {
         tip(&self.store.folder(repository)?)
+    }
+
+    fn is_without(&self, repository: &Repository) -> bool {
+        self.without.contains(repository)
     }
 }
 

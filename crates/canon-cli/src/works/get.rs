@@ -173,6 +173,11 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
         rows: view::count(list, &states),
+        rows_left: if found.state() == WorkState::Open {
+            view::left(list, &states)
+        } else {
+            Vec::new()
+        },
         as_of: closing.and_then(|closing| closing.as_of.clone()),
         waits: view::waits(&found),
         branches,
@@ -188,7 +193,8 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
     Ok(report)
 }
 
-fn say(report: &WorkReport) {
+/// Says the work `report`.
+pub(crate) fn say(report: &WorkReport) {
     crate::say!(false, "{}", view::text(&report.work));
     if let Some(holder) = &report.work.holder {
         crate::say!(
@@ -230,6 +236,7 @@ fn say(report: &WorkReport) {
             ),
         );
     }
+    part("rows left", claim::some(&report.rows_left));
     for wait in &report.waits {
         let mut said = format!("{} ({})", wait.on, wait.event);
         for more in [&wait.note, &wait.reference].into_iter().flatten() {
@@ -294,7 +301,6 @@ fn say(report: &WorkReport) {
             view::brief_head(brief),
             brief.text.trim_end()
         );
-        part("rows left", claim::some(&brief.rows));
     }
     if let Some(draft) = &report.draft {
         crate::say!(

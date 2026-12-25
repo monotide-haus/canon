@@ -747,6 +747,7 @@ dependencies = [
  "base64 0.22.1",
  "canon-model",
  "chrono",
+ "parking_lot",
  "ring",
  "serde",
  "serde_json",

@@ -300,11 +300,21 @@ pub enum StateArg {
     Withdrawn,
 }
 
+/// Of a call that waits for a canon server.
+#[derive(Debug, Clone, Args)]
+pub struct WaitArgs {
+    /// Fail at once when the canon server is away for a moment (default: try again for 5 minutes)
+    #[arg(long)]
+    pub no_wait: bool,
+}
+
 #[derive(Debug, Args)]
 pub struct WorkClaimArgs {
     /// The work: its id, or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID")]
     pub id: String,
+    #[command(flatten)]
+    pub wait: WaitArgs,
     #[command(flatten)]
     pub author: AuthorArgs,
     #[command(flatten)]
@@ -323,6 +333,8 @@ pub struct WorkTakeOverArgs {
     pub reason: String,
     #[command(flatten)]
     pub key: KeyArgs,
+    #[command(flatten)]
+    pub wait: WaitArgs,
     #[command(flatten)]
     pub author: AuthorArgs,
     #[command(flatten)]
@@ -389,6 +401,8 @@ pub struct WorkHandArgs {
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
+    pub wait: WaitArgs,
+    #[command(flatten)]
     pub author: AuthorArgs,
     #[command(flatten)]
     pub repo: RepoArgs,
@@ -412,6 +426,8 @@ pub struct WorkAskArgs {
     pub note: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
+    #[command(flatten)]
+    pub wait: WaitArgs,
     #[command(flatten)]
     pub author: AuthorArgs,
     #[command(flatten)]
@@ -531,6 +547,8 @@ pub struct WorkCloseArgs {
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
+    pub wait: WaitArgs,
+    #[command(flatten)]
     pub author: AuthorArgs,
     #[command(flatten)]
     pub repo: RepoArgs,
@@ -558,6 +576,9 @@ pub struct WorkWithdrawArgs {
 
 #[derive(Debug, Args)]
 pub struct WorksIndexArgs {
+    /// Forget first what the database has of this repository, its holds and drafts too: for one that was made anew
+    #[arg(long)]
+    pub afresh: bool,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[arg(from_global)]
