@@ -2849,25 +2849,20 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
         "workflows.retire",
         "a newer locked version of the workflow; .23 retires one",
     ),
+    ("works.ask", "the work of its number; the tests of the works ask a person"),
+    ("works.block", "the work of its number"),
     ("works.claim", "the work of its number; the tests of the works claim one"),
+    ("works.close", "the work of its number; the tests of the works close one"),
     ("works.get", "the work of its number; the tests of the works show one"),
     ("works.hand", "the work of its number; the tests of the works hand one over"),
+    ("works.look", "the work of its number"),
     ("works.open", "the design section it is about; the tests of the works open one"),
     ("works.release", "the work of its number; the tests of the works let one go"),
     ("works.save", "the work of its number; the tests of the works save a draft"),
-];
-
-/// The operations of works that are declared and not built yet: each leaves this list when it answers.
-const NOT_BUILT: &[&str] = &[
-    "works.ask",
-    "works.block",
-    "works.close",
-    "works.look",
-    "works.search",
-    "works.settle",
-    "works.take-over",
-    "works.wait",
-    "works.withdraw",
+    ("works.settle", "the work of its number"),
+    ("works.take-over", "the work of its number; the tests of the works take one over"),
+    ("works.wait", "the work of its number"),
+    ("works.withdraw", "the work of its number"),
 ];
 
 /// Every operation that writes, in an order in which each example finds the state it needs.
@@ -3156,10 +3151,6 @@ fn unexpected(operation: &str, answered: &Value) -> Option<String> {
     let needs = REFUSED_IN_THIS_STORY
         .iter()
         .find(|(name, _)| *name == operation);
-    if NOT_BUILT.contains(&operation) {
-        let built = !answered.to_string().contains("not built yet");
-        return built.then(|| format!("{operation} is built: drop it from the list: {answered}"));
-    }
     match (answered["ok"] == true, needs) {
         (true, None) | (false, Some(_)) => None,
         (true, Some((_, state))) => Some(format!(
