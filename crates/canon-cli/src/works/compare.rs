@@ -332,7 +332,10 @@ fn along(
 }
 
 /// What of `repository` was not compared: all of it, or the sources of items and the folders of works that do not read.
-fn not_compared(conn: &Connection, repository: &Covered) -> Result<Vec<NotCompared>, DbError> {
+pub(super) fn not_compared(
+    conn: &Connection,
+    repository: &Covered,
+) -> Result<Vec<NotCompared>, DbError> {
     let nothing_of = |reason: String| {
         vec![NotCompared {
             repository: repository.name.clone(),

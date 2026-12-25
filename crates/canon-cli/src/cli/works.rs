@@ -66,7 +66,7 @@ pub struct KeyArgs {
 #[derive(Debug, Args)]
 pub struct WorkSearchArgs {
     /// The words to look for, each on its own
-    #[arg(id = "words", value_name = "WORD")]
+    #[arg(id = "words", value_name = "WORD", value_parser = crate::cli::trimmed)]
     pub words: Vec<String>,
     /// Also the works and results of this item, the current result first
     #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]

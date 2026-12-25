@@ -174,6 +174,7 @@ pub(crate) static TABLES: Tables = Tables {
         .outside(TEXT_OUTSIDE),
         // -------------------------------------------------------------------- the people and things a work names: --whom, --on
         name(&["works ask"], "whom"),
+        name(&["works search"], "words"),
         name(&["works block", "works wait"], "on"),
         // ------------------------------------------------------------------------------------------- a name: --approver
         name(

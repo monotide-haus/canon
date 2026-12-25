@@ -61500,36 +61500,6 @@
             ],
             "type": "object"
           },
-          "Holder": {
-            "description": "Who holds a work.",
-            "properties": {
-              "actor": {
-                "type": "string"
-              },
-              "number": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "session": {
-                "type": "string"
-              },
-              "silent": {
-                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
-                "type": "boolean"
-              },
-              "since": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "actor",
-              "session",
-              "number",
-              "since"
-            ],
-            "type": "object"
-          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -61594,6 +61564,31 @@
               }
             ]
           },
+          "TakenFrom": {
+            "description": "The holder a work was taken from.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The number of the hold that ended.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "actor",
+              "number"
+            ],
+            "type": "object"
+          },
           "WorkClaimReport": {
             "description": "The `works claim` and `works take-over` report.",
             "properties": {
@@ -61641,7 +61636,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -61721,7 +61716,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -61916,7 +61911,7 @@
           "WORK_RECORD_CONFLICT",
           "WORK_RESULT_INVALID",
           "WORK_RESULT_REQUIRED",
-          "WORK_ROWS_INCOMPLETE",
+          "WORK_ROWS_REQUIRED",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -67050,6 +67045,9 @@
               "valueName": "WORD",
               "variadic": true
             },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
             "help": "The words to look for, each on its own",
             "name": "words",
             "repeatable": true
@@ -67221,6 +67219,7 @@
               "words": {
                 "description": "The words to look for, each on its own",
                 "items": {
+                  "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -68158,36 +68157,6 @@
             ],
             "type": "object"
           },
-          "Holder": {
-            "description": "Who holds a work.",
-            "properties": {
-              "actor": {
-                "type": "string"
-              },
-              "number": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "session": {
-                "type": "string"
-              },
-              "silent": {
-                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
-                "type": "boolean"
-              },
-              "since": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "actor",
-              "session",
-              "number",
-              "since"
-            ],
-            "type": "object"
-          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -68263,6 +68232,31 @@
               }
             ]
           },
+          "TakenFrom": {
+            "description": "The holder a work was taken from.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The number of the hold that ended.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "actor",
+              "number"
+            ],
+            "type": "object"
+          },
           "WorkHoldReport": {
             "description": "The `works claim` and `works take-over` report.",
             "properties": {
@@ -68305,7 +68299,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -68377,7 +68371,7 @@
               "takenFrom": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/Holder"
+                    "$ref": "#/schemas/TakenFrom"
                   },
                   {
                     "type": "null"
@@ -73299,10 +73293,10 @@
             "retryable": false
           },
           {
-            "code": "WORK_ROWS_INCOMPLETE",
+            "code": "WORK_ROWS_REQUIRED",
             "fix": "Give each row the message names a state, and each done one a proof, in the file of `--rows`.",
             "meaning": "a row of the list has no state, or is done without a proof; the message names each; nothing was recorded",
-            "refused": false,
+            "refused": true,
             "retryable": false
           },
           {

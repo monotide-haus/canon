@@ -1,13 +1,12 @@
 //! `canon works list`: the works of a repository, the last opened first.
 
-use canon_model::work_event::{AnswerKind, WorkState};
-use canon_model::WorkContent;
+use canon_model::work_event::WorkState;
 
 use super::compare::{target, ItemRef, Target};
-use super::find::{self, Found};
+use super::find;
 use super::place::{db_error, reader, Place};
 use super::report::WorkListReport;
-use super::{hold, view};
+use super::{hold, look, view};
 use crate::cli::works::{StateArg, WorkListArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -20,16 +19,6 @@ fn is_in(state: WorkState, wanted: StateArg) -> bool {
             | (WorkState::Closed, StateArg::Closed)
             | (WorkState::Withdrawn, StateArg::Withdrawn)
     )
-}
-
-/// Whether the work was opened separately from another and no other agent has looked at that.
-fn is_unread(found: &Found) -> bool {
-    found.work.events.iter().any(|event| {
-        matches!(&event.content, WorkContent::Answer(answer) if answer.answer == AnswerKind::Separately)
-            && !found.work.events.iter().any(|later| {
-                matches!(&later.content, WorkContent::Look(look) if look.answer_event == event.event_id)
-            })
-    })
 }
 
 fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
@@ -93,7 +82,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
             && args.directive.as_ref().is_none_or(|directive| {
                 opening.is_some_and(|opening| opening.directives.contains(directive))
             })
-            && (!args.unread_separate || is_unread(&found));
+            && (!args.unread_separate || look::unread(&found.work).next().is_some());
         if wanted {
             works.push(view::line(&place, &found)?);
         }
