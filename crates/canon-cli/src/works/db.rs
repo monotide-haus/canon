@@ -332,7 +332,8 @@ mod tests {
                 "DROP TABLE hold;
                  CREATE TABLE hold (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, since TEXT NOT NULL, seen INTEGER NOT NULL, ended TEXT, PRIMARY KEY (repository, work)) WITHOUT ROWID;
                  INSERT INTO hold VALUES ('a/b', 'w1', 3, 'ada', 's-1', '2026-12-25T10:00:00Z', 5, NULL), ('a/b', 'w2', 4, 'bo', 's-2', '2026-12-25T11:00:00Z', 6, 'was let go');
-                 UPDATE schema SET made_by = 'canon 0.64.0';",
+                 DROP TABLE former;
+                 UPDATE schema SET made_by = 'canon 0.64.0', derived = replace(derived, 'CREATE TABLE former ', '');",
             )
             .unwrap();
         drop(db);

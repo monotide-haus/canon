@@ -154,7 +154,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (133, 24, 5)
+        (134, 24, 5)
     );
     assert_eq!(
         tree["data"]["operations"]
