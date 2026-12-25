@@ -534,10 +534,15 @@ fn works_movein_21_a_call_that_waits_while_the_repository_is_moved_in_is_recorde
     let place = Place::new();
     place.create_closed(WORK);
     let served = place.serve();
-    let (waiting, notice) = served.waiting(WORK, ADA, &TAKE);
+    let (mut waiting, notice) = served.waiting(WORK, ADA, &TAKE);
     assert!(notice.contains("is being moved in"), "{notice}");
     let (ok, report) = place.import(&[held("w1", 7)], &[]);
     assert!(ok, "{report:#}");
+    let ended = waiting.try_wait().unwrap();
+    assert!(
+        ended.is_none(),
+        "it waits until the repository is opened: {ended:?}"
+    );
     place.done(&["open", "--repository", WORK]);
     let (ok, taken) = answer(&waiting.wait_with_output().unwrap());
     assert!(ok, "{taken:#}");

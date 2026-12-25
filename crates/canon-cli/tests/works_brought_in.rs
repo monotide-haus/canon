@@ -288,12 +288,23 @@ fn works_movein_04_a_former_id_names_the_work_and_what_it_waits_for_can_be_settl
 
     let work = shop.ok("bo", &["works", "get", "w1"]);
     let waits = work["waits"].as_array().unwrap();
-    let kinds: Vec<_> = waits
+    let came: Vec<_> = waits
         .iter()
-        .map(|wait| wait["kind"].as_str().unwrap())
+        .map(|wait| ["kind", "on", "note", "until"].map(|field| wait[field].as_str()))
         .collect();
-    assert_eq!(kinds, ["ask", "wait", "wait"]);
-    assert_eq!(waits[1]["until"], "2026-11-20T00:00:00Z");
+    assert_eq!(
+        came,
+        [
+            [Some("ask"), Some("the owner"), Some("which one?"), None],
+            [
+                Some("wait"),
+                Some("the release"),
+                None,
+                Some("2026-11-20T00:00:00Z")
+            ],
+            [Some("wait"), Some("the review"), None, None],
+        ]
+    );
     let listed = shop.ok("bo", &["works", "list", "--receiver", "bo"]);
     assert_eq!(listed["works"].as_array().unwrap().len(), 1);
     for field in ["formerIds", "openedAt", "directives"] {
@@ -436,7 +447,9 @@ fn works_movein_06_a_finished_work_is_found_by_its_words_and_asks_for_nothing() 
     assert_eq!(work["results"], json!(["acme/elsewhere#12"]));
     assert_eq!(work["undescribed"], Value::Null);
     shop.refused("cy", &["works", "claim", "w3"], "WORK_STATE_CONFLICT");
-    shop.ok("cy", &["works", "open", "design#login"]);
+    // of the same name, and still nobody is asked about the finished one
+    let open = ["works", "open", "design#login", "--title", "Lantern repair"];
+    shop.ok("cy", &open);
 }
 
 #[test]

@@ -1105,19 +1105,23 @@ fn works_movein_18_a_claim_that_waited_long_enough_fails_and_leaves_nothing() {
     let claim = |more: &[&str]| {
         let out = server
             .works(BO, &[&["works", "claim", &id, "--json"], more].concat())
-            .env("CANON_TEST_SERVER_PATIENCE_MS", "1500")
+            .env("CANON_TEST_SERVER_PATIENCE_MS", "3000")
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(2), "{}", said(&out));
         said(&out)
     };
+    let since = std::time::Instant::now();
     let waited = claim(&[]);
+    let lasted = since.elapsed().as_secs();
     assert!(
         waited.contains("REMOTE_UNAVAILABLE")
-            && waited.contains("canon tries again for")
+            && waited.contains("canon tries again for 3 s")
             && waited.contains("canon tried again for"),
         "{waited}"
     );
+    // it said 3 s; without the setting of this test it would be 5 minutes
+    assert!((3..60).contains(&lasted), "{lasted} s: {waited}");
     let hasty = claim(&["--no-wait"]);
     assert!(
         hasty.contains("REMOTE_UNAVAILABLE") && !hasty.contains("again for"),
