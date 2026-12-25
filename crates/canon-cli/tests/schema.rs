@@ -271,7 +271,8 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
             "REPORT_CHECK_FAILED",
             "SELFTEST_FAILED",
             "SKILLS_CHECK_FAILED",
-            "WORKFLOW_CHECK_FAILED"
+            "WORKFLOW_CHECK_FAILED",
+            "WORKS_IMPORT_FAILED"
         ]
     );
     assert!(v["errors"]

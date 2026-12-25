@@ -734,7 +734,7 @@ canon works-backup --output works.db --json
 usage: canon works-import --file <PATH> --actor <ACTOR_ID> [--dry-run] [--session <SESSION_ID>]
 ```
 ```bash
-canon works-import --file works.ndjson --dry-run --actor ada --session s-1 --json
+canon works-import --file works.ndjson --actor ada --session s-1 --json
 ```
 ```text
 # Read the works and the items of this repository into the database of the works; for a canon server
