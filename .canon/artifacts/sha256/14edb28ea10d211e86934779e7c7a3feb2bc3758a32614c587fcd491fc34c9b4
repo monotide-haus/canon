@@ -1,0 +1,2 @@
+works.movein.14 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The import is killed after canon wrote and before the server kept it; the records are unchanged, a preview counts both works as new, the next import adds both and a further one counts both as the same.

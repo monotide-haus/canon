@@ -1,0 +1,2 @@
+works.movein.09 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The work read after restoring a backup onto an emptied data folder equals the one before, apart from the time of the last call. Limit: of the commands that need code, only recording a scenario review and adding evidence are called, with and without a commit.

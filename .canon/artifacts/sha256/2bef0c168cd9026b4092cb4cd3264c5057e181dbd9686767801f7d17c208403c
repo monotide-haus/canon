@@ -1,0 +1,2 @@
+works.movein.11 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The counts of each file are compared before and after each import, a second file that contradicts the first is refused with its own line numbers and changes nothing, and the works read as expected after opening.

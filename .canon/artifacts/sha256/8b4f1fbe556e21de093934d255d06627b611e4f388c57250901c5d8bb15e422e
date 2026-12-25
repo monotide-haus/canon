@@ -1,0 +1,2 @@
+works.movein.10 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. Reading, claiming, saving and opening are refused with the moving-in reason before and after the file is in, the records stay unchanged, and after opening the holder saves with its number while an earlier one is refused.

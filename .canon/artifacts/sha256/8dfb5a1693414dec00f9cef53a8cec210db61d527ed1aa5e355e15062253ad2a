@@ -1,0 +1,2 @@
+works.movein.18 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Not approved. That the first claim waits and fails, that the one with --no-wait prints no waiting notice and that nobody holds the work afterwards are asserted. That the first fails after the time it said is not: no time is measured or compared, only the presence of the two messages, so the test would stay green if the claim gave up long before or after the announced time.

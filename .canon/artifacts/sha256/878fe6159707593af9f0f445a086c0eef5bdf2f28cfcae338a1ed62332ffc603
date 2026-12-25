@@ -1,0 +1,2 @@
+works.movein.01 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. A file with a missing field, unknown fields and wrong values is tried both with --dry-run and for real; each time no record is written and the exact list of line and field is compared.
