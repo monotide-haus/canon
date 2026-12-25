@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:09.690453064Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:ac618fdca7d4b0e82dc846484deab0c202ed41e7fb1c098bd752811063461249",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- F3: ==**절 하나를 지운 변경은 거절되고, 받은 명령을 그대로 부르면 지나간다.**== 네 가지 줄마다 옛 결과가 표대로 된다.",
+    "prefix": "가 걸린 시간과 메모리를 적는다. 2초를 넘으면 고친다.\n",
+    "suffix": "\n- F3: 장 하나를 다른 파일로 옮긴 변경은 `item"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:133",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 8,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "For a removed section with no counterpart canon can print only a template with the decision or the new id left open, so 'run the command as given' works for moves only; never print a runnable drop with a placeholder decision, and refuse the placeholder text.",
+  "worktree_dirty": false
+}

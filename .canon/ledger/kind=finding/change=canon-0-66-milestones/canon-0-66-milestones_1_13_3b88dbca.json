@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:11.199625010Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:5cc400592265fa5135887e4050306a9d3b2fe668b5b4ecb6e7147420f900cd2a",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  | 마일스톤에 있는 것 | 세는 것 | 끝남 |",
+    "prefix": "- 무엇으로 세는지는 위에서부터 처음 있는 것 하나다.\n\n",
+    "suffix": "\n  |---|---|---|\n  | `items` | 항"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:81",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 13,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The counting table leaves out the existing link members specs, statements and directives, so a milestone with only these answers 'nothing to count' and never ends; say that this is meant.",
+  "worktree_dirty": false
+}
