@@ -1,0 +1,2 @@
+works.movein.20 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The holder gets a copy equal to the last reading, marked as a copy with a time not before the save, and another actor is refused. Limit: the stated time has a lower bound only.

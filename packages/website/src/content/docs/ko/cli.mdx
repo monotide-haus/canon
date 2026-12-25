@@ -61,6 +61,7 @@ Commands without a group word.
 | `canon status` | none | none | 읽기: Show where this repo stands: subjects by status, their gaps, and the next commands | `canon status --json` |
 | `canon trace` | `<trace-id>` | none | 읽기: Follow a finding's review loop in time order: review, finding, fix, re-review, evidence | `canon trace add-login_1_1 --json` |
 | `canon works-backup` | none | `--output <FILE>` | 쓰기: Copy the database of the works while others use it; for a canon server | `canon works-backup --output works.db --json` |
+| `canon works-import` | none | `--file <PATH>`, `--actor <ACTOR_ID>` | 쓰기: Bring in the works of another tool, all of them or none; for a canon server | `canon works-import --file works.ndjson --actor ada --session s-1 --json` |
 | `canon works-index` | none | none | 쓰기: Read the works and the items of this repository into the database of the works; for a canon server | `canon works-index --json` |
 {/* canon:generated cli-top end */}
 
@@ -394,6 +395,7 @@ Who does what about which item, what came of it, and who holds it now.
 | `canon works block` | `<id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | 쓰기: Record what a work keeps from going on | `canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json` |
 | `canon works claim` | `<id>` | `--actor <ACTOR_ID>` | 쓰기: Hold a work nobody holds; the answer has its brief, its draft and the rows left | `canon works claim 5ad569a6 --actor ada --session s-1 --json` |
 | `canon works close` | `<work-id>` (optional) | `--actor <ACTOR_ID>` | 쓰기: Close a work you hold with the result of each deliverable | `canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json` |
+| `canon works describe` | `<id>`, `<item-id>` (repeatable) | `--actor <ACTOR_ID>` | 쓰기: Say what a work that came from another tool is about and delivers, and compare it with the others | `canon works describe 5ad569a6 "design#login" --actor ada --session s-1 --json` |
 | `canon works get` | `<id>` | none | 읽기: Show one work: its state, who holds it, its draft and brief, what it waits for, its results | `canon works get 5ad569a6 --json` |
 | `canon works hand` | `<id>` | `--receiver <NAME>`, `--actor <ACTOR_ID>` | 쓰기: Hand a work you hold to somebody else, with a brief | `canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-1 --json` |
 | `canon works list` | none | none | 읽기: List the works of the repository, the last opened first | `canon works list --work-state open --json` |

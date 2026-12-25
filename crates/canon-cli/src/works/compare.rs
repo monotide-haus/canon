@@ -20,18 +20,33 @@ use super::db::DbError;
 /// How long an opening on its way keeps another one waiting. A run that takes longer was stopped.
 const OPENING_SECONDS: i64 = 300;
 
+/// Begins a target that is the number of a directive.
+pub(crate) const DIRECTIVE: &str = "directive:";
+
 /// An item, or a row of a list, and the repository it is of.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ItemRef {
-    /// Empty for a row that is an address, which is the same everywhere.
+    /// Empty for a directive and an address, which are the same everywhere.
     pub repository: String,
     /// `<source>#<item>`; of a row what it says, without the repository it names.
     pub item: String,
 }
 
 impl ItemRef {
+    /// Whether it is an item of a repository, and no directive and no address.
+    pub(crate) fn is_item(&self) -> bool {
+        !self.repository.is_empty()
+    }
+
     /// Reads `<repository>:<source>#<item>`, or `<source>#<item>` for an item of `here`. The id of a source has no colon.
+    /// `directive:<id>` and an address are of no repository.
     pub fn parse(text: &str, here: &str) -> ItemRef {
+        if text.contains("://") || (text.starts_with(DIRECTIVE) && !text.contains('#')) {
+            return ItemRef {
+                repository: String::new(),
+                item: text.to_string(),
+            };
+        }
         let source = text.split('#').next().unwrap_or(text);
         match source.rfind(':') {
             Some(colon) => ItemRef {
@@ -66,7 +81,7 @@ impl ItemRef {
 }
 
 /// Whether `text` is an `<owner>/<name>`.
-fn is_repository(text: &str) -> bool {
+pub(crate) fn is_repository(text: &str) -> bool {
     let is_name = |part: &str| {
         !part.is_empty()
             && part
@@ -85,6 +100,8 @@ pub struct Covered {
     pub readable: bool,
     /// Whether the caller may write in it, and so read its private works.
     pub writable: bool,
+    /// Whether it has records and no code, and its works are for other repositories.
+    pub without_code: bool,
     /// Why it was not brought up to date for this comparison.
     pub not_ready: Option<String>,
 }
@@ -284,7 +301,14 @@ pub fn compare(
                     comparison.private_overlaps.insert(overlap.repository);
                 }
             }
-            Some(_) => comparison.overlap_there |= overlap.asks(),
+            // a target of a repository the caller may not read is not known to be there, so nothing is said of it
+            Some(_) => {
+                comparison.overlap_there |= overlap.shared.iter().any(|shared| {
+                    shared.asks()
+                        && !matches!(shared, Shared::Item(item)
+                            if covering.get(item.repository.as_str()).is_some_and(|held| !held.readable))
+                });
+            }
             None => {}
         }
     }

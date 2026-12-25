@@ -204,7 +204,10 @@ impl Front {
             .envs(served_env(&self.commit));
         let sent = self.script.lock().unwrap().placed.clone();
         if !placed.is_empty() {
-            let sent = &sent[sent.len() - placed.len()..];
+            let sent: BTreeMap<_, _> = sent[sent.len() - placed.len()..]
+                .iter()
+                .map(|name| (name, name))
+                .collect();
             command.env("CANON_REQUEST_FILES", json!(sent).to_string());
         }
         if !input.is_empty() {

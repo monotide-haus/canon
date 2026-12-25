@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::works_brought_in" tests="8" failures="0" errors="0"><testcase name="works_movein_01_one_wrong_line_keeps_the_whole_file_out_and_each_is_named_with_its_field" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.680+00:00" time="1.118" />
+        <testcase name="works_movein_02_the_same_file_again_adds_nothing_and_another_content_names_what_differs" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.679+00:00" time="3.438" />
+        <testcase name="works_movein_03_the_holder_goes_on_with_its_number_and_the_one_before_cannot_save" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.680+00:00" time="5.143" />
+        <testcase name="works_movein_04_a_former_id_names_the_work_and_what_it_waits_for_can_be_settled" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.679+00:00" time="5.462" />
+        <testcase name="works_movein_05_a_work_that_nobody_described_is_neither_handed_over_nor_closed" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.680+00:00" time="9.513" />
+        <testcase name="works_movein_06_a_finished_work_is_found_by_its_words_and_asks_for_nothing" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.680+00:00" time="2.335" />
+        <testcase name="works_movein_07_a_repository_without_code_compares_the_works_of_repositories_the_server_does_not_have" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.680+00:00" time="15.863" />
+    <testcase name="works_movein_08_the_rows_of_a_list_are_of_the_repository_the_work_is_for" classname="canon-cli::works_brought_in" timestamp="2026-12-25T19:46:58.679+00:00" time="3.360" />
+        </testsuite><testsuite name="canon-server::moving" tests="9" failures="0" errors="0"><testcase name="works_movein_09_a_repository_without_code_is_made_and_comes_back_from_a_backup" classname="canon-server::moving" timestamp="2026-12-25T19:49:02.091+00:00" time="14.126" />
+        <testcase name="works_movein_10_a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on" classname="canon-server::moving" timestamp="2026-12-25T19:49:02.344+00:00" time="19.922" />
+        <testcase name="works_movein_11_a_second_file_comes_in_beside_the_first_and_each_is_compared_alone" classname="canon-server::moving" timestamp="2026-12-25T19:49:03.406+00:00" time="10.353" />
+        <testcase name="works_movein_12_a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed" classname="canon-server::moving" timestamp="2026-12-25T19:49:05.766+00:00" time="6.060" />
+        <testcase name="works_movein_13_a_repository_set_aside_and_made_anew_has_nothing_of_the_one_before" classname="canon-server::moving" timestamp="2026-12-25T19:49:09.394+00:00" time="18.158" />
+        <testcase name="works_movein_14_an_import_that_is_killed_leaves_nothing_and_the_next_one_brings_all" classname="canon-server::moving" timestamp="2026-12-25T19:49:11.837+00:00" time="5.517" />
+        <testcase name="works_movein_15_a_repository_without_code_lives_on_a_git_host_and_comes_back_from_it" classname="canon-server::moving" timestamp="2026-12-25T19:49:13.762+00:00" time="17.826" />
+        <testcase name="works_movein_21_a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened" classname="canon-server::moving" timestamp="2026-12-25T19:49:16.223+00:00" time="8.322" />
+        <testcase name="works_movein_22_a_call_that_waits_for_the_git_host_is_recorded_once" classname="canon-server::moving" timestamp="2026-12-25T19:49:17.359+00:00" time="17.811" />
+    </testsuite><testsuite name="canon-server::client" tests="5" failures="0" errors="0"><testcase name="works_movein_16_a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once" classname="canon-server::client" timestamp="2026-12-25T19:48:23.506+00:00" time="42.258" />
+        <testcase name="works_movein_17_a_claim_waits_while_the_server_migrates_its_records" classname="canon-server::client" timestamp="2026-12-25T19:48:29.444+00:00" time="39.942" />
+        <testcase name="works_movein_18_a_claim_that_waited_long_enough_fails_and_leaves_nothing" classname="canon-server::client" timestamp="2026-12-25T19:48:43.447+00:00" time="42.128" />
+        <testcase name="works_movein_19_a_waiting_call_does_not_come_before_the_opening_of_its_work" classname="canon-server::client" timestamp="2026-12-25T19:48:53.024+00:00" time="45.123" />
+        <testcase name="works_movein_20_a_work_that_is_held_is_read_without_the_server_as_it_was_saved_last" classname="canon-server::client" timestamp="2026-12-25T19:48:55.439+00:00" time="52.356" />
+    </testsuite></testsuites>

@@ -1,12 +1,15 @@
 //! The canon client against the server itself: both binaries of this build, a repository moved in, and empty folders that hold
 //! nothing before and after.
 
+#[path = "../../canon-cli/tests/support/before_0631.rs"]
+mod before_0631;
 #[path = "support/fixture.rs"]
 mod fixture;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{BufRead as _, BufReader, Write as _};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -14,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use canon_server::code::{Code, Source, Sources};
 use canon_server::import::{import, Request};
-use canon_server::run::Repository;
+use canon_server::run::{Records as _, Repository, Writer};
 use canon_server::store::Store;
 use fixture::{canon, canon_binary, git, Fixture, CHANGE, FINDINGS, REPOSITORY};
 use serde_json::{json, Value};
@@ -114,6 +117,7 @@ fn listening(settings: &Path, listen: &str) -> (Child, String, Arc<Mutex<String>
         .args(["serve", "--listen", listen, "--config"])
         .arg(settings)
         .stderr(Stdio::piped())
+        .process_group(0)
         .spawn()
         .unwrap();
     let mut log = BufReader::new(child.stderr.take().unwrap());
@@ -159,9 +163,30 @@ impl Server {
         command
     }
 
+    /// Kills the server with the children it has, so that its address is free. A child that is just being started holds the
+    /// server's socket until it becomes the program it is to run, and outlives the server.
     fn stop(&mut self) {
-        self.child.kill().unwrap();
+        let group = self.child.id().to_string();
+        let killed = Command::new("kill")
+            .args(["-KILL", "--", &format!("-{group}")])
+            .status()
+            .unwrap();
+        assert!(killed.success());
         self.child.wait().unwrap();
+        let is_alive = || {
+            let all = Command::new("ps")
+                .args(["-A", "-o", "pgid=,stat="])
+                .output()
+                .unwrap();
+            assert!(all.status.success(), "{}", said(&all));
+            said(&all).lines().any(|line| {
+                let (of, state) = line.trim().split_once(' ').unwrap();
+                of == group && !state.trim_start().starts_with('Z')
+            })
+        };
+        while is_alive() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
     }
 
     /// Starts the server again where it was.
@@ -656,6 +681,22 @@ impl Server {
         envelope
     }
 
+    /// Starts `canon works <args> --json`, and comes back once it said that it waits for the server, with what it said.
+    fn waiting(&self, agent: Agent, args: &[&str]) -> (Waiting, String) {
+        let args = [&["works"], args, &["--json"]].concat();
+        let mut child = self
+            .works(agent, &args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut says = BufReader::new(child.stderr.take().unwrap());
+        let mut notice = String::new();
+        says.read_line(&mut notice).unwrap();
+        assert!(notice.contains("canon tries again for"), "{notice}");
+        (Waiting { child, says }, notice)
+    }
+
     fn mine(&self, agent: Agent) -> Value {
         self.done(agent, &["list", "--mine"])
     }
@@ -963,6 +1004,193 @@ fn a_kept_opening_that_meets_an_open_work_waits_for_its_answer() {
     let work = server.done(ADA, &["get", &id]);
     assert_eq!(work["data"]["draft"]["text"], "begun while away");
     assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+}
+
+/// A call that waits for the server, and what it says further.
+struct Waiting {
+    child: Child,
+    says: BufReader<std::process::ChildStderr>,
+}
+
+/// The end of a call that waited; it said so once.
+fn ended(mut waiting: Waiting) -> Value {
+    let mut further = String::new();
+    waiting.says.read_to_string(&mut further).unwrap();
+    assert!(!further.contains("tries again"), "{further}");
+    let out = waiting.child.wait_with_output().unwrap();
+    assert!(out.status.success(), "{further}{}", said(&out));
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+#[test]
+fn works_movein_16_a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once() {
+    let mut server = Server::with_machines();
+    let id_of = |opened: Value| opened["data"]["id"].as_str().unwrap().to_string();
+    let handed = id_of(server.done(ADA, &["open", ITEM]));
+    let claimed = id_of(server.done(ADA, &["open", "standing#issues"]));
+    server.done(ADA, &["release", &claimed]);
+    let brief = server.draft("brief.md", "go on here");
+    server.stop();
+    let (claim, first) = server.waiting(BO, &["claim", &claimed]);
+    let hand = ["hand", &handed, "--receiver", "bo", "--file", &brief];
+    let (hand, notice) = server.waiting(ADA, &hand);
+    for notice in [first, notice] {
+        assert!(notice.contains("5 min"), "{notice}");
+    }
+    server.start_again();
+    assert_eq!(ended(claim)["data"]["hold"], 2);
+    assert_eq!(ended(hand)["data"]["id"], handed.as_str());
+    let work = server.done(BO, &["get", &handed]);
+    assert_eq!(work["data"]["events"], 2, "{work:#}");
+    assert_eq!(work["data"]["brief"]["text"], "go on here", "{work:#}");
+    let work = server.done(BO, &["get", &claimed]);
+    assert_eq!(work["data"]["holder"]["number"], 2, "{work:#}");
+}
+
+/// The server has a newer canon than its records, until whoever runs it moves them.
+#[test]
+fn works_movein_17_a_claim_waits_while_the_server_migrates_its_records() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    server.done(ADA, &["release", &id]);
+    server.stop();
+    let store = Store::open(&server.folder("data")).unwrap();
+    let writer = Writer {
+        token: "host-a",
+        actor: "rev",
+        session: "rev-1",
+        call: "",
+    };
+    let digest8 = |bytes: &[u8]| {
+        let hash = ring::digest::digest(&ring::digest::SHA256, bytes);
+        let first = &hash.as_ref()[..4];
+        first.iter().map(|byte| format!("{byte:02x}")).collect()
+    };
+    let widget = Repository::parse(REPOSITORY).unwrap();
+    let mut older = |folder: &canon_server::run::Folder<'_>| {
+        before_0631::take_apart(&folder.path.join(".canon"), digest8);
+        true
+    };
+    store
+        .write(
+            &widget,
+            &server.fixture.main,
+            &writer,
+            "findings.create",
+            &[],
+            &mut older,
+        )
+        .unwrap();
+    drop(store);
+    server.start_again();
+    let (claim, notice) = server.waiting(BO, &["claim", &id]);
+    assert!(notice.contains("migrates its records"), "{notice}");
+    let moved = Command::new(env!("CARGO_BIN_EXE_canon-server"))
+        .args(["migrate", "--repository", REPOSITORY, "--config"])
+        .arg(&server.settings)
+        .output()
+        .unwrap();
+    assert!(moved.status.success(), "{}", said(&moved));
+    assert_eq!(ended(claim)["data"]["hold"], 2);
+}
+
+#[test]
+fn works_movein_18_a_claim_that_waited_long_enough_fails_and_leaves_nothing() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    server.done(ADA, &["release", &id]);
+    server.stop();
+    let claim = |more: &[&str]| {
+        let out = server
+            .works(BO, &[&["works", "claim", &id, "--json"], more].concat())
+            .env("CANON_TEST_SERVER_PATIENCE_MS", "3000")
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+        said(&out)
+    };
+    let since = std::time::Instant::now();
+    let waited = claim(&[]);
+    let lasted = since.elapsed().as_secs();
+    assert!(
+        waited.contains("REMOTE_UNAVAILABLE")
+            && waited.contains("canon tries again for 3 s")
+            && waited.contains("canon tried again for"),
+        "{waited}"
+    );
+    // it said 3 s; without the setting of this test it would be 5 minutes
+    assert!((3..60).contains(&lasted), "{lasted} s: {waited}");
+    let hasty = claim(&["--no-wait"]);
+    assert!(
+        hasty.contains("REMOTE_UNAVAILABLE") && !hasty.contains("again for"),
+        "{hasty}"
+    );
+    server.start_again();
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"].get("holder"), None, "{work:#}");
+}
+
+/// What the machine keeps of the work goes first in each try.
+#[test]
+fn works_movein_19_a_waiting_call_does_not_come_before_the_opening_of_its_work() {
+    let mut server = Server::with_machines();
+    server.stop();
+    server.refused(ADA, &["open", ITEM], "REMOTE_UNAVAILABLE");
+    let id = kept_opening(&server.refused(ADA, &["list", "--mine"], "REMOTE_UNAVAILABLE"));
+    let (ask, _) = server.waiting(ADA, &["ask", &id, "--whom", "sam", "--note", "which one?"]);
+    server.start_again();
+    ended(ask);
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"]["events"], 2, "{work:#}");
+    assert_eq!(work["data"]["waits"][0]["on"], "sam", "{work:#}");
+}
+
+#[test]
+fn works_movein_20_a_work_that_is_held_is_read_without_the_server_as_it_was_saved_last() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    let draft = server.draft("ada.md", "what ada found");
+    let saved = server.done(ADA, &["save", &id, "--file", &draft]);
+    let there = server.done(ADA, &["get", &id]);
+    server.stop();
+    let mut copy = server.done(ADA, &["get", &id]);
+    let told = warned(&copy, "WORK_COPY");
+    assert_eq!(told.len(), 1, "{copy:#}");
+    let (_, since) = told[0].split_once(", from ").unwrap();
+    let since = since.split(": ").next().unwrap();
+    // both are written alike, so the later one is the greater text
+    let saved = saved["data"]["at"].as_str().unwrap();
+    assert!(
+        since.len() == saved.len() && since >= saved,
+        "{since} {saved}"
+    );
+    // the time of the last call of the holder moves with each of them
+    let mut there = there["data"].clone();
+    for work in [&mut there, &mut copy["data"]] {
+        work["holder"].as_object_mut().unwrap().remove("seen");
+    }
+    assert_eq!(copy["data"], there);
+    let text = server.works(ADA, &["works", "get", &id]).output().unwrap();
+    assert!(
+        text.status.success() && said(&text).contains("what ada found"),
+        "{}",
+        said(&text)
+    );
+    // it is the holder's own, and it has no events
+    server.refused(CY, &["get", &id], "REMOTE_UNAVAILABLE");
+    server.refused(ADA, &["get", &id, "--events"], "REMOTE_UNAVAILABLE");
+    let newer = server.draft("newer.md", "found later");
+    server.refused(ADA, &["save", &id, "--file", &newer], "REMOTE_UNAVAILABLE");
+    let copy = server.done(ADA, &["get", &id]);
+    assert_eq!(warned(&copy, "WORK_KEPT").len(), 1, "{copy:#}");
+
+    server.start_again();
+    server.done(ADA, &["release", &id]);
+    server.stop();
+    server.refused(ADA, &["get", &id], "REMOTE_UNAVAILABLE");
 }
 
 #[test]

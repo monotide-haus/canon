@@ -1,0 +1,2 @@
+works.movein.18 at 4eea8388d7a72197dd3355784503cca48b89cd3d; the test passed in the reviewer's own run of that commit.
+Read the changed test whole. The first claim says it tries for three seconds, lasts at least that long and well under the default, and then fails; the one with --no-wait prints no waiting notice and nobody holds the work afterwards.

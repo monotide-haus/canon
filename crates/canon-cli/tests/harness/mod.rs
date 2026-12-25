@@ -601,6 +601,15 @@ fn prepare_works(name: &str, repo: &Path, home: &Path) {
     put(repo, "docs/design.md", "# Login {#login}\n");
     put(repo, "draft.md", "half done\n");
     put(repo, "brief.md", "go on with the second half\n");
+    put(
+        repo,
+        "works.ndjson",
+        concat!(
+            r#"{"id":"login-work","title":"Login","openedAt":"2026-12-01T10:00:00Z","forRepositories":["acme/widget"],"#,
+            r#""holder":{"actor":"ada","session":"s-1","number":4,"seenAt":"2026-12-02T10:00:00Z"}}"#,
+            "\n"
+        ),
+    );
     let open = |work: &str, actor: &str, session: &str, more: &[&str]| {
         let mut argv = vec!["works", "open", "design#login", "--work", work];
         argv.extend(["--actor", actor, "--session", session]);
@@ -609,7 +618,22 @@ fn prepare_works(name: &str, repo: &Path, home: &Path) {
     };
     let work = WORKS_EXAMPLES[0].1;
     match name {
-        "works open" => {}
+        "works open" | "works-import" => {}
+        "works describe" => {
+            ok(
+                repo,
+                home,
+                &[
+                    "works-import",
+                    "--file",
+                    "works.ndjson",
+                    "--actor",
+                    "bo",
+                    "--session",
+                    "s-2",
+                ],
+            );
+        }
         "works claim" => open(work, "ada", "s-1", &["--no-claim"]),
         "works take-over" => open(work, "bo", "s-2", &[]),
         "works look" => {
@@ -937,7 +961,7 @@ pub fn case(name: &str, base: &Path, home: &Path) -> Case {
             ok(&repo, home, &["inventory", "sync"]);
         }
         "strategies promote" => seed_strategy(&repo, STORY_STRATEGY_ID),
-        name if name.starts_with("works ") => {
+        name if name.starts_with("works ") || name == "works-import" => {
             prepare_works(name, &repo, home);
         }
         _ => {}

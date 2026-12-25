@@ -7,6 +7,8 @@
 //! canon: canon                     # the canon binary (default `canon`, found on PATH)
 //! web: /usr/share/canon/web        # the built web pages (this is the default)
 //! backup: {dir: /var/backup/canon} # hourly bundles; absent: none
+//! repositories:                    # optional: those that are not as their owner's others
+//!   - {name: acme/work, code: none}
 //! owners:                          # the owners served, each with its code source
 //!   - {name: acme, code: github-app}
 //!   - {name: widgets, code: mirror}
@@ -81,6 +83,45 @@ pub enum ConfigError {
 pub enum CodeSource {
     GithubApp,
     Mirror,
+}
+
+/// A repository that is set up on its own, and not as its owner's others.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenRepository {
+    name: String,
+    /// The one thing there is to say of it.
+    #[serde(rename = "code")]
+    _code: WithoutCode,
+}
+
+#[derive(Debug, Deserialize)]
+enum WithoutCode {
+    #[serde(rename = "none")]
+    None,
+}
+
+/// The repositories without code, or what is wrong with the entry of that number.
+fn without_code(
+    written: &[WrittenRepository],
+    owners: &[Owner],
+) -> Result<Vec<Repository>, (usize, &'static str)> {
+    let mut named = Vec::new();
+    for (index, entry) in written.iter().enumerate() {
+        let repository = Repository::parse(&entry.name)
+            .map_err(|_problem| (index, "has a name that is not `<owner>/<name>`"))?;
+        if !owners.iter().any(|owner| owner.name == repository.owner()) {
+            return Err((
+                index,
+                "names a repository whose owner is not under `owners`",
+            ));
+        }
+        if named.contains(&repository) {
+            return Err((index, "names a repository a second time"));
+        }
+        named.push(repository);
+    }
+    Ok(named)
 }
 
 /// One owner the server serves. The name is lowercase.
@@ -331,6 +372,8 @@ struct Written {
     uploads: Option<WrittenUploads>,
     owners: Vec<Owner>,
     #[serde(default)]
+    repositories: Vec<WrittenRepository>,
+    #[serde(default)]
     github_app: Option<GithubApp>,
     #[serde(default)]
     mirror: Option<Mirror>,
@@ -362,6 +405,8 @@ pub struct Config {
     /// How large one uploaded file may be, in MiB.
     pub upload_max_mib: u64,
     pub owners: Vec<Owner>,
+    /// The repositories that hold records and no code.
+    pub without_code: Vec<Repository>,
     pub github_app: Option<GithubApp>,
     pub mirror: Option<Mirror>,
     /// Where records live that this server does not keep alone.
@@ -591,6 +636,8 @@ impl Config {
                 CodeSource::GithubApp | CodeSource::Mirror => {}
             }
         }
+        let without_code = without_code(&file.repositories, &owners)
+            .map_err(|(index, problem)| invalid(&format!("repositories[{index}]"), problem))?;
         let mut actions_issuer = file
             .github_actions_issuer
             .unwrap_or_else(|| GITHUB_ACTIONS.to_string());
@@ -639,6 +686,7 @@ impl Config {
             backup: file.backup.map(|backup| backup.dir),
             upload_max_mib,
             owners,
+            without_code,
             github_app,
             mirror: file.mirror,
             records,

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-065",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T08:31:01.627037911Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-65-moving-in",
+  "code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
+  "digest": "sha256:dfe557dbda851315b82945f074ada59a7fa7dbbc424d096869e7e340cac04d36",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  | 자리를 바꾸기 전 | 넣은 일의 수, 쥔 이와 쥔 번호, 초안의 해시를 옛 도구의 것과 맞댄다 | 하나라도 다르면 바꾸지 않는다 |",
+    "prefix": "| 멈추거나 되돌리는 선 |\n  |---|---|---|\n",
+    "suffix": "\n  | 바꾼 뒤 한 시간 | 넘겨받은 이가 없는데 쥔 이"
+  },
+  "file_ref": ".canon/changes/canon-0-65-moving-in/brief.md:95",
+  "introduced_by": "86367ec25307de635e22c4d89491241ab0d25cb1",
+  "kind": "finding",
+  "review_id": "01MAP564MDN49CRZA1JCQ79N50",
+  "reviewed_sha": "86367ec25307de635e22c4d89491241ab0d25cb1",
+  "reviewer": "plan-reviewer-065",
+  "round": 4,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "While the repository is closed every command for it answers that it is moving, so the holders, hold numbers and draft hashes that are to be compared with the old tool before opening cannot be read; the import answers counts only. Name what gives them.",
+  "worktree_dirty": false
+}

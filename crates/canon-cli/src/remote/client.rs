@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use atip::doc::{Argument, ValueType};
 use atip::input::{Host, Received, Spec};
@@ -23,6 +24,7 @@ use serde_json::{json, Map, Value};
 use super::address::{self, Address};
 use super::http::{self, NoAnswer, Request, Server};
 use super::kept::{Shelf, Who};
+use super::patience;
 use super::pending::Key;
 use crate::authors::SESSION_ENV;
 use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
@@ -256,6 +258,10 @@ pub(crate) struct Sending<'a> {
     pub(crate) files: &'a BTreeMap<String, Upload>,
     pub(crate) who: &'a Who,
     pub(crate) output: &'a str,
+    /// Whether it fails at once when the server is away for a moment.
+    pub(crate) is_hasty: bool,
+    /// How long the answer is waited for.
+    pub(crate) wait: Duration,
 }
 
 /// One call of the operation of `call`, and what it answered printed.
@@ -264,6 +270,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
     for name in ["repo", "as"] {
         document.remove(name);
     }
+    let is_hasty = document.remove(patience::NO_WAIT) == Some(Value::Bool(true));
     let files = files_of(&call.operation, &mut document, root)?;
     let who = Who {
         actor: actor(&document),
@@ -277,22 +284,28 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
         files: &files,
         who: &who,
         output: if atip::json_mode() { "json" } else { "text" },
+        is_hasty,
+        wait: http::wait(),
     };
     if call.operation.starts_with("works.") {
         if let Some(shelf) = Shelf::of(address) {
             return super::away::ask(&shelf, sending);
         }
     }
-    print(&once(&sending).map_err(NoAnswer::into_error)?)
+    print(&once(&sending, key_of(&sending).as_ref()).map_err(NoAnswer::into_error)?)
 }
 
-/// Sends a call nothing is kept of but its key.
-pub(crate) fn once(call: &Sending<'_>) -> Result<Run, NoAnswer> {
-    let key = writes(call.operation).then(|| {
+/// The key `call` is sent with; `None` for a read.
+pub(crate) fn key_of(call: &Sending<'_>) -> Option<Key> {
+    writes(call.operation).then(|| {
         text(&call.document, "idempotencyKey")
             .map_or_else(|| Key::of(&fingerprint(call)), |given| Key::given(&given))
-    });
-    let run = post(call, key.as_ref());
+    })
+}
+
+/// Sends a call nothing is kept of but its `key`.
+pub(crate) fn once(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswer> {
+    let run = post(call, key);
     let is_answered = match &run {
         Ok(_) => true,
         Err(NoAnswer::Refused(error)) => error.code() != "REMOTE_SERVER_UNSUPPORTED",
@@ -320,7 +333,7 @@ pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswe
     let server = Server::new(
         address,
         super::credentials::token(&address.server)?,
-        http::wait(),
+        call.wait,
     );
     let http = atip::Step::new(call.operation.to_string(), document)
         .to_http(crate::spec::structure().for_crate(), "")
@@ -746,6 +759,8 @@ mod tests {
                 files: &files,
                 who: &Who::default(),
                 output: "json",
+                is_hasty: false,
+                wait: http::WAIT,
             })
         };
         assert_eq!(

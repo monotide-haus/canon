@@ -1,4 +1,4 @@
-//! Finding a work by what a caller gives: its id, or eight or more digits of its short number.
+//! Finding a work by what a caller gives: its id, one it had in another tool, or eight or more digits of its short number.
 
 use canon_model::work_event::WorkState;
 use rusqlite::params;
@@ -28,17 +28,27 @@ impl Found {
     }
 }
 
-/// The works of the repositories `named` that `given` names: none, one, or several whose short numbers begin with it.
-fn ids(place: &Place, named: &[&str], given: &str) -> Result<Vec<(i64, String, String)>, DbError> {
+/// The key of the row of a work, its repository and its id.
+type Key = (i64, String, String);
+
+/// The works of the repositories `named` that have the id `given`, now or in the tool they came from.
+fn exact(place: &Place, named: &[&str], given: &str) -> Result<Vec<Key>, DbError> {
     let mut found = Vec::new();
     let conn = place.db.conn();
-    let mut exact = conn.prepare_cached("SELECT work.key, work.id FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND work.id = ?2")?;
+    let mut exact = conn.prepare_cached("SELECT work.key, work.id FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND work.id = ?2 UNION SELECT work.key, work.id FROM former JOIN work ON work.key = former.work JOIN repository ON repository.id = former.repository WHERE repository.name = ?1 AND former.id = ?2")?;
     for name in named {
         for row in exact.query_map(params![name, given], |row| Ok((row.get(0)?, row.get(1)?)))? {
             let (key, id) = row?;
             found.push((key, (*name).to_string(), id));
         }
     }
+    Ok(found)
+}
+
+/// The works of the repositories `named` that `given` names: none, one, or several whose short numbers begin with it.
+fn ids(place: &Place, named: &[&str], given: &str) -> Result<Vec<Key>, DbError> {
+    let mut found = exact(place, named, given)?;
+    let conn = place.db.conn();
     let short = given.to_ascii_lowercase();
     let is_short = (8..=64).contains(&short.len()) && short.bytes().all(|b| b.is_ascii_hexdigit());
     if !found.is_empty() || !is_short {
@@ -92,6 +102,15 @@ pub(crate) fn load(place: &Place, key: i64) -> Result<Found, DbError> {
         private,
         hidden,
     })
+}
+
+/// The works of this repository that have `id`, now or in the tool they came from.
+pub(crate) fn known_as(place: &Place, id: &str) -> Result<Vec<Found>, DbError> {
+    let mut known = Vec::new();
+    for (key, ..) in exact(place, &[&place.here], id)? {
+        known.push(load(place, key)?);
+    }
+    Ok(known)
 }
 
 /// The one work `given` names in a repository the caller may read, this one first.

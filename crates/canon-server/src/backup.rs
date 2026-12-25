@@ -29,7 +29,9 @@ use crate::host::ASIDE;
 use crate::import::{copy_progress, unchanged};
 use crate::lfs;
 use crate::run::{Repository, StoreError, RECORDS_REF};
-use crate::store::{at, entries, init, records_tip, revision, settle, unavailable, Store};
+use crate::store::{
+    at, entries, init, is_closed, records_tip, revision, set_closed, settle, unavailable, Store,
+};
 use crate::uploads::is_sha256;
 use crate::works;
 
@@ -124,6 +126,7 @@ fn one(store: &Store, repository: &Repository, out: &Path) -> Result<Value, Stor
         "defaultBranch": default,
         "origin": Git::new(&folder, ["config", "remote.origin.url"]).answer()?,
         "progress": progress,
+        "closed": is_closed(&folder)?,
         "newFiles": files,
     });
     let path = new.join(FACTS);
@@ -320,6 +323,11 @@ pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Va
         let progress = copy_progress(&from, &folder.join(paths::CANON_DIR))?;
         // writes whose callers never got an answer: their repeat writes them again
         Git::new(folder, ["update-ref", "-d", ASIDE]).run()?;
+        // before it can be seen: what came in of it may be a part
+        let closed = facts["closed"] == true;
+        if closed {
+            set_closed(folder, true)?;
+        }
         store.publish_new(repository, folder)?;
         Ok(json!({
             "repository": repository.to_string(),
@@ -329,6 +337,7 @@ pub fn restore(store: &Store, repository: &Repository, from: &Path) -> Result<Va
             "files": files.len(),
             "missingFiles": missing,
             "progress": progress,
+            "closed": closed,
         }))
     })
 }

@@ -176,6 +176,7 @@ const REFUSALS: &[Row] = &[
     lit("findings settle", &["findings", "settle", "--change", "no-such-change"], "FINDING_NOT_FOUND"),
     // canon works (0.64): a work that is not there; `open` has no item to be about, and what a server runs beside the calls meets a broken configuration and a folder that is missing.
     lit("works open", &["works", "open", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    lit("works describe", &["works", "describe", "5ad569a6", "design#login", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works claim", &["works", "claim", "5ad569a6", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works take-over", &["works", "take-over", "5ad569a6", "--reason", "gone", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works save", &["works", "save", "5ad569a6", "--file", "canon.yaml", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
@@ -189,6 +190,7 @@ const REFUSALS: &[Row] = &[
     lit("works close", &["works", "close", "5ad569a6", "--delivered", "code=3f2a91bc", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works withdraw", &["works", "withdraw", "5ad569a6", "--reason", "gone", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works-index", &["works-index"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
+    lit("works-import", &["works-import", "--file", "@missing/works.ndjson", "--actor", "ada", "--session", "s1"], "WORK_FILE_INVALID"),
     lit("works-backup", &["works-backup", "--output", "@missing/works.db"], "WRITE_INVALID"),
 ];
 

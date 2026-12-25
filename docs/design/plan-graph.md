@@ -101,6 +101,8 @@ A directive from outside, for example a message of the owner, is a reference wit
 
 Comparison runs over all repositories of a server. A work over several repositories is one work with a part for each. Its records lie in the repository where it was opened, and the server shows it in the others. In a repository without a server a hold is known in that checkout alone, and the answer says so.
 
+A work of another tool is brought in with one record that says all that tool knew. Its holder and its draft are read from that record like those of a hand-over, so they come back when the database is lost, and whoever brought it in never holds it. The hold keeps its number, and the next one is higher.
+
 canon does not start or wake sessions, and knows no tool of its users by name. A client may keep its own ids: an imported id stays as it is.
 
 A private work is read with a token that may write in its repository. Everybody else sees its id and state, and in the comparison that an overlap exists in its repository; a list of items does not count it for him and says how many private works it did not count. Who opens on a single item can learn that a private work is about it, and nothing else of that work. Its events reach the backup folder before the answer. A server without a backup folder refuses private works, and so does a repository without a server.
@@ -109,7 +111,7 @@ A private work is read with a token that may write in its repository. Everybody 
 
 | stops | goes on |
 |---|---|
-| taking a hold, handing over | writing and committing code of a work already held |
+| taking a hold, handing over, after the client tried again for five minutes | writing and committing code of a work already held; its brief and draft are read from a copy on the machine |
 | the comparison | writing a new work down: the client keeps it, sends it later, and is asked then |
 | checks that ask the server | opening a pull request; the work is attached later |
 | new states for readers | saving drafts on the machine; they are refused later if somebody took over |
@@ -159,6 +161,8 @@ kind=work_event/work=<work>/<work>_<event>_<digest>.json
 | `open` | kind, title, targets, list, deliverables, search record, trial, directives, branches, what was not compared, and for a finished result the reason to open it again |
 | `answer` | the other work, one of the five answers, a reference, a reason |
 | `look` | what the second reader of a "separately" found |
+| `import` | everything another tool knew of a work: title, former ids, repositories, holder, number, draft, brief, questions, waits, how it ended |
+| `describe` | of a work that was brought in: what `open` says, without the search record |
 | `hand_over` | to whom, the brief, the rows left, the number of the hold; for a take-over the reason |
 | `ask`, `wait`, `block`, and `settle`, which ends one | whom or what, a reference |
 | `close` | the result of each deliverable, the state of each row, the time and commit it was true for, and whether it is the current result |

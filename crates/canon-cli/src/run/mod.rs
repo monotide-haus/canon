@@ -90,6 +90,7 @@ pub fn run(cli: Cli) -> ExitCode {
         },
         Command::Work { action } => works::run(action),
         Command::WorksIndex(args) => works::run_index(&args),
+        Command::WorksImport(args) => works::run_import(&args),
         Command::WorksBackup(args) => works::run_backup(&args),
         Command::Inventory { action } => inventory::run(action),
         Command::Gate { action } => gate::run(action),

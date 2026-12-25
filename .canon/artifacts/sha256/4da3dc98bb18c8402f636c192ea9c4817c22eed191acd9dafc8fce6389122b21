@@ -1,0 +1,2 @@
+works.movein.12 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The wrong line leaves the records unchanged; after restoring the backup the repository reports itself closed, a list is refused, and a preview counts every work of the file as new.

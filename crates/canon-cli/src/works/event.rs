@@ -2,9 +2,105 @@
 
 use std::collections::BTreeMap;
 
-use canon_model::work_event::{HandOver, WorkClosing, WorkOpening, WorkState};
+use canon_model::work_event::{
+    HandOver, ImportedHow, WorkClosing, WorkImport, WorkOpening, WorkState,
+};
 use canon_model::{WorkContent, WorkEvent, WorkEventId};
 use chrono::{DateTime, Utc};
+
+/// How a work ended.
+#[derive(Debug, Clone, Copy)]
+pub struct End<'w> {
+    /// The event that says it.
+    pub event: &'w WorkEvent,
+    pub at: DateTime<Utc>,
+    pub state: WorkState,
+    pub reason: Option<&'w str>,
+}
+
+/// A question, a wait or a block.
+#[derive(Debug, Clone, Copy)]
+pub struct Stop<'w> {
+    /// What a `settle` names.
+    pub id: WorkEventId,
+    /// `ask`, `wait` or `block`.
+    pub kind: &'static str,
+    /// The person, the thing, or the work.
+    pub on: &'w str,
+    pub reference: Option<&'w str>,
+    pub note: Option<&'w str>,
+    pub until: Option<DateTime<Utc>>,
+}
+
+fn end_of(event: &WorkEvent) -> Option<End<'_>> {
+    let (at, state, reason) = match &event.content {
+        WorkContent::Close(_) => (event.envelope.at, WorkState::Closed, None),
+        WorkContent::Withdraw { reason } => (
+            event.envelope.at,
+            WorkState::Withdrawn,
+            Some(reason.as_str()),
+        ),
+        WorkContent::Import(import) => {
+            let ended = import.ended.as_ref()?;
+            let state = match ended.how {
+                ImportedHow::Closed => WorkState::Closed,
+                ImportedHow::Withdrawn => WorkState::Withdrawn,
+            };
+            (ended.at, state, ended.reason.as_deref())
+        }
+        _ => return None,
+    };
+    Some(End {
+        event,
+        at,
+        state,
+        reason,
+    })
+}
+
+/// The questions, waits and blocks `event` says.
+fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
+    let id = event.event_id;
+    match &event.content {
+        WorkContent::Ask(question) => vec![Stop {
+            id,
+            kind: "ask",
+            on: &question.whom,
+            reference: question.reference.as_deref(),
+            note: question.note.as_deref(),
+            until: None,
+        }],
+        WorkContent::Wait(stop) | WorkContent::Block(stop) => vec![Stop {
+            id,
+            kind: event.content.name(),
+            on: &stop.what,
+            reference: stop.reference.as_deref(),
+            note: stop.note.as_deref(),
+            until: stop.until,
+        }],
+        WorkContent::Import(import) => {
+            let asks = import.asks.iter().map(|ask| Stop {
+                id: ask.id,
+                kind: "ask",
+                on: &ask.question.whom,
+                reference: ask.question.reference.as_deref(),
+                note: ask.question.note.as_deref(),
+                until: None,
+            });
+            let waits = import.waits.iter().map(|wait| Stop {
+                id: wait.id,
+                kind: "wait",
+                on: &wait.stop.what,
+                reference: wait.stop.reference.as_deref(),
+                note: wait.stop.note.as_deref(),
+                until: wait.stop.until,
+            });
+            asks.chain(waits).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// One work: its events in order.
 ///
 /// The order is `seq`, then the time, then the event's id, so two clones that both wrote read alike once they are merged.
@@ -34,28 +130,104 @@ fn place(event: &WorkEvent) -> (u32, DateTime<Utc>, WorkEventId) {
 }
 
 impl Work {
-    /// The first `open`; none when its record is private or does not read.
+    /// The first `open`, or the first `describe` of a work that was brought in: what it is about and delivers. None when the
+    /// record is private or does not read, or when nobody described the work yet.
     pub fn opening(&self) -> Option<(&WorkEvent, &WorkOpening)> {
         self.events.iter().find_map(|event| match &event.content {
-            WorkContent::Open(opening) => Some((event, opening.as_ref())),
+            WorkContent::Open(opening) | WorkContent::Describe(opening) => {
+                Some((event, opening.as_ref()))
+            }
             _ => None,
         })
     }
 
-    /// The first event that ended the work.
-    pub fn end(&self) -> Option<&WorkEvent> {
-        self.events.iter().find(|event| {
-            matches!(
-                event.content,
-                WorkContent::Close(_) | WorkContent::Withdraw { .. }
-            )
+    /// What another tool knew of the work.
+    pub fn import(&self) -> Option<&WorkImport> {
+        self.events.iter().find_map(|event| match &event.content {
+            WorkContent::Import(import) => Some(import.as_ref()),
+            _ => None,
         })
     }
 
+    pub fn title(&self) -> Option<&str> {
+        self.opening()
+            .map(|(_, opening)| opening.title.as_str())
+            .or_else(|| self.import().map(|import| import.title.as_str()))
+    }
+
+    pub fn opened_at(&self) -> Option<DateTime<Utc>> {
+        self.import()
+            .map(|import| import.opened_at)
+            .or_else(|| self.opening().map(|(event, _)| event.envelope.at))
+    }
+
+    /// The repositories the work is for, when that is not the one it is recorded in alone; empty for a work of none.
+    pub fn for_repositories(&self) -> Option<&[String]> {
+        match self.opening() {
+            Some((_, opening)) => opening.for_repositories.as_deref(),
+            None => self
+                .import()
+                .map(|import| import.for_repositories.as_slice()),
+        }
+    }
+
+    /// The repository the rows of its list are of when they name none; `here` is the one the work is recorded in.
+    pub fn repository_of_rows<'w>(&'w self, here: &'w str) -> &'w str {
+        match self.for_repositories() {
+            Some([one]) => one,
+            _ => here,
+        }
+    }
+
+    /// Whether it was brought in and nobody has said yet what it is about and delivers.
+    pub fn is_undescribed(&self) -> bool {
+        self.opening().is_none() && self.import().is_some()
+    }
+
+    /// The numbers of the directives the work answers.
+    pub fn directives(&self) -> &[String] {
+        match self.opening() {
+            Some((_, opening)) => &opening.directives,
+            None => self.import().map_or(&[], |import| &import.directives),
+        }
+    }
+
+    pub fn branches(&self) -> &[String] {
+        match self.opening() {
+            Some((_, opening)) => &opening.branches,
+            None => self.import().map_or(&[], |import| &import.branches),
+        }
+    }
+
+    /// Who the work was last given to.
+    pub fn receiver(&self) -> Option<&str> {
+        let handed = self
+            .events
+            .iter()
+            .rev()
+            .find_map(|event| match &event.content {
+                WorkContent::HandOver(hand_over) => match hand_over.how {
+                    HandOver::Given { .. } => Some(hand_over.to.as_str()),
+                    HandOver::Taken { .. } => None,
+                },
+                _ => None,
+            });
+        handed.or_else(|| self.import()?.receiver.as_deref())
+    }
+
+    /// The questions, waits and blocks, in order.
+    pub fn stops(&self) -> impl Iterator<Item = Stop<'_>> {
+        self.events.iter().flat_map(stops_of)
+    }
+
+    /// The first end of the work.
+    pub fn end(&self) -> Option<End<'_>> {
+        self.events.iter().find_map(end_of)
+    }
+
     pub fn state(&self) -> WorkState {
-        match self.end().map(|event| &event.content) {
-            Some(WorkContent::Close(_)) => WorkState::Closed,
-            Some(_) => WorkState::Withdrawn,
+        match self.end() {
+            Some(end) => end.state,
             None => self
                 .events
                 .iter()
@@ -80,9 +252,10 @@ impl Work {
     pub fn highest_hold(&self) -> u32 {
         self.events
             .iter()
-            .filter_map(|event| {
-                let given = matches!(event.content, WorkContent::HandOver(_));
-                event.hold.map(|hold| hold.saturating_add(u32::from(given)))
+            .filter_map(|event| match &event.content {
+                WorkContent::Import(import) => Some(import.highest_hold()),
+                WorkContent::HandOver(_) => Some(event.hold?.saturating_add(1)),
+                _ => event.hold,
             })
             .max()
             .unwrap_or(0)
@@ -96,20 +269,24 @@ impl Work {
         for event in &self.events {
             let id = &event.event_id;
             match &event.content {
-                WorkContent::Open(_) => match opened {
+                WorkContent::Open(_) | WorkContent::Describe(_) => match opened {
                     Some(first) => twice.push(format!(
-                        "the opening {id} came after {}, which counts",
+                        "the {} {id} came after {}, which counts",
+                        match event.content {
+                            WorkContent::Open(_) => "opening",
+                            _ => "description",
+                        },
                         first.event_id
                     )),
                     None => opened = Some(event),
                 },
                 WorkContent::Close(_) | WorkContent::Withdraw { .. } => {
-                    if let Some(first) = self.end().filter(|first| first.event_id != *id) {
+                    if let Some(first) = self.end().filter(|first| first.event.event_id != *id) {
                         twice.push(format!(
                             "the {} {id} came after the {} {}, which counts",
                             event.content.name(),
-                            first.content.name(),
-                            first.event_id
+                            first.event.content.name(),
+                            first.event.event_id
                         ));
                     }
                 }
@@ -141,13 +318,42 @@ impl Work {
         let mut said: Vec<&str> = Vec::new();
         for event in &self.events {
             match &event.content {
-                WorkContent::Open(opening) => {
+                WorkContent::Open(opening) | WorkContent::Describe(opening) => {
+                    said.extend(
+                        opening
+                            .for_repositories
+                            .iter()
+                            .flatten()
+                            .map(String::as_str),
+                    );
                     said.extend(opening.targets.iter().map(String::as_str));
                     said.extend(opening.list.iter().map(|row| row.id.as_str()));
                     said.extend(opening.directives.iter().map(String::as_str));
                     said.extend(opening.branches.iter().map(String::as_str));
                     for tried in &opening.trial {
                         said.extend([&*tried.reference, &*tried.input, &*tried.outcome]);
+                    }
+                }
+                WorkContent::Import(import) => {
+                    let lists = [
+                        &import.former_ids,
+                        &import.for_repositories,
+                        &import.directives,
+                        &import.branches,
+                    ];
+                    said.extend(lists.into_iter().flatten().map(String::as_str));
+                    said.extend(import.receiver.as_deref());
+                    said.extend(import.brief.as_ref().map(|brief| brief.text.as_str()));
+                    said.extend(import.draft.as_ref().map(|draft| draft.text.as_str()));
+                    said.extend(import.released.as_ref().and_then(|end| end.note.as_deref()));
+                    for stop in stops_of(event) {
+                        said.push(stop.on);
+                        said.extend(stop.reference);
+                        said.extend(stop.note);
+                    }
+                    if let Some(ended) = &import.ended {
+                        said.extend(ended.reason.as_deref());
+                        said.extend(ended.results.iter().map(String::as_str));
                     }
                 }
                 WorkContent::Answer(answer) => {
@@ -229,7 +435,13 @@ mod tests {
             event(1, 1, Some(1), open),
         ]);
         assert_eq!(work.state(), WorkState::Closed);
-        assert!(work.end().unwrap().event_id.to_string().ends_with("02"));
+        assert!(work
+            .end()
+            .unwrap()
+            .event
+            .event_id
+            .to_string()
+            .ends_with("02"));
         assert_eq!(work.closings().count(), 2);
         assert_eq!(work.said_twice().len(), 1, "{:?}", work.said_twice());
         assert!(work.said_twice()[0].contains("VP03 came after the close"));

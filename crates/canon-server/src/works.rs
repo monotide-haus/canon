@@ -19,7 +19,7 @@ use std::ffi::OsString;
 use std::fmt;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -190,6 +190,7 @@ impl Works {
                     name: repository.to_string(),
                     readable,
                     writable: readable && writes,
+                    without_code: self.code.is_without(repository),
                     not_ready: not_ready.remove(repository).map(str::to_string),
                 }
             })
@@ -286,6 +287,9 @@ impl Works {
             log_problem("a repository cannot be read for the works", &problem);
             NOT_READ
         };
+        if self.records.is_closed(repository).map_err(unreadable)? {
+            return Err("it is being moved in");
+        }
         let commit = self
             .code
             .tip(repository)
@@ -348,6 +352,7 @@ impl Works {
             name: repository.to_string(),
             readable: true,
             writable: true,
+            without_code: self.code.is_without(repository),
             not_ready: None,
         };
         let place = self.told(repository, vec![covered]);
@@ -504,12 +509,29 @@ const NOT_READ: &str = "the server cannot read it now";
 /// Runs one of canon's commands for the works in `folder`. The problem holds the code of canon's refusal and none of its text.
 fn run_machine(
     canon: &Path,
-    mut environment: Vec<(&'static str, OsString)>,
+    environment: Vec<(&'static str, OsString)>,
     folder: &Path,
     words: &[&str],
     place: &WorksPlace,
     limit: Duration,
 ) -> Result<(), String> {
+    let (answer, status) = answer_of(canon, environment, folder, words, place, limit)?;
+    if status.success() {
+        return Ok(());
+    }
+    let code = answer["error"]["code"].as_str().unwrap_or("no code");
+    Err(format!("canon {} ended with {status} ({code})", words[0]))
+}
+
+/// What `canon <words>` answers in `folder`, null when that is no JSON, and how it ended.
+fn answer_of(
+    canon: &Path,
+    mut environment: Vec<(&'static str, OsString)>,
+    folder: &Path,
+    words: &[&str],
+    place: &WorksPlace,
+    limit: Duration,
+) -> Result<(Value, ExitStatus), String> {
     let place = serde_json::to_string(place).map_err(|problem| problem.to_string())?;
     environment.push((WORKS_ENV, place.into()));
     environment.push(("CANON_SERVED", "1".into()));
@@ -523,12 +545,56 @@ fn run_machine(
     let (stdout, _, status) = finish(&mut child, Instant::now() + limit)
         .map_err(|problem| format!("canon's output cannot be read: {problem}"))?
         .ok_or_else(|| format!("canon {} did not end in {} s", words[0], limit.as_secs()))?;
-    if status.success() {
-        return Ok(());
+    let answer = serde_json::from_slice(&stdout).unwrap_or_default();
+    Ok((answer, status))
+}
+
+/// Runs `canon <words>` for the operator in the folder of `repository`, which lies in `store` or is about to: its answer.
+///
+/// # Errors
+/// When canon does not run or does not end in `limit`.
+pub(crate) fn run_in(
+    store: &Store,
+    canon: &Path,
+    (repository, without_code): (&Repository, bool),
+    folder: &Folder<'_>,
+    words: &[&str],
+    limit: Duration,
+) -> Result<Value, StoreError> {
+    let place = WorksPlace {
+        db: store.data().join(DB).to_string_lossy().into_owned(),
+        here: repository.to_string(),
+        private: None,
+        repositories: vec![CoveredRepository {
+            name: repository.to_string(),
+            readable: true,
+            writable: true,
+            without_code,
+            not_ready: None,
+        }],
+        repeat: false,
+        seen: Vec::new(),
+    };
+    let mut environment = own_environment();
+    environment.push(("CANON_CODE_COMMIT", folder.commit.into()));
+    environment.push(("CANON_RECORDS_REF", folder.history.into()));
+    environment.push(("CANON_ROLE", "orchestrator".into()));
+    let (answer, status) =
+        answer_of(canon, environment, folder.path, words, &place, limit).map_err(unavailable)?;
+    if answer["ok"].as_bool() == Some(status.success()) {
+        Ok(answer)
+    } else {
+        Err(unavailable(format!(
+            "canon {} gave no answer ({status})",
+            words[0]
+        )))
     }
-    let answer: Value = serde_json::from_slice(&stdout).unwrap_or_default();
-    let code = answer["error"]["code"].as_str().unwrap_or("no code");
-    Err(format!("canon {} ended with {status} ({code})", words[0]))
+}
+
+/// Whether the server in `store` has a database of the works.
+pub(crate) fn has_database(store: &Store) -> Result<bool, StoreError> {
+    let db = store.data().join(DB);
+    at("read", &db, db.try_exists())
 }
 
 /// Copies the database of `store` to `out`: whether there was one. It goes before the records, which may then be newer than the

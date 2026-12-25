@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-065",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T07:04:38.253266989Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-65-moving-in",
+  "code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
+  "digest": "sha256:3cdf486f3d63854145349fc7448ae585054d696c1c67602f559fdd0f14dcfff2",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 가정: 되돌아가는 길은 옛 도구의 쓰기를 다시 여는 것이다. 그사이 canon에 적은 것은 손으로 옮긴다. 그래서 옮긴 뒤 한 시간 안에 정한다.",
+    "prefix": ". 사람이 정한 기한은 기다리는 것의 끝 날짜로 옮긴다.\n",
+    "suffix": "\n\n## Out of scope\n\n- 옛 도구에서 파일을 "
+  },
+  "file_ref": ".canon/changes/canon-0-65-moving-in/brief.md:108",
+  "introduced_by": "c1f80628d45bd353ecdc7d751c53b28402a22fc3",
+  "kind": "finding",
+  "resolution_code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
+  "resolution_sha": "b196859c2c47989420b05a844cd7c00776062401",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAP03676QVVRHGRYS7Q0TKR3",
+  "reviewed_sha": "c1f80628d45bd353ecdc7d751c53b28402a22fc3",
+  "reviewer": "plan-reviewer-065",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Imported records cannot be taken back, and after going back to the old tool a second file is refused for every work that changed meanwhile. Say that the records stay and how a second move goes.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,2 @@
+works.movein.03 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The holder saves with the brought number after the draft was read as it came; an earlier number is refused as stale; after a release the next hold has a higher number and the old one is refused.

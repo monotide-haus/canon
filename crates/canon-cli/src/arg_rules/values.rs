@@ -156,6 +156,7 @@ pub(crate) static TABLES: Tables = Tables {
                     "works block",
                     "works claim",
                     "works close",
+                    "works describe",
                     "works hand",
                     "works look",
                     "works open",
@@ -165,6 +166,7 @@ pub(crate) static TABLES: Tables = Tables {
                     "works take-over",
                     "works wait",
                     "works withdraw",
+                    "works-import",
                 ],
                 "actor",
             ),
@@ -175,7 +177,7 @@ pub(crate) static TABLES: Tables = Tables {
         // -------------------------------------------------------------------- the people and things a work names: --whom, --on
         name(&["works ask"], "whom"),
         name(&["works search"], "word"),
-        name(&["works hand"], "receiver"),
+        name(&["works hand", "works list"], "receiver"),
         name(&["works block", "works wait"], "on"),
         // ------------------------------------------------------------------------------------------- a name: --approver
         name(
@@ -274,7 +276,12 @@ pub(crate) static TABLES: Tables = Tables {
         .inside(&["https://example.com/pr/147", " a "])
         .outside(&["", " ", "\t"]),
         sentence(
-            &["works open", "works take-over", "works withdraw"],
+            &[
+                "works describe",
+                "works open",
+                "works take-over",
+                "works withdraw",
+            ],
             "reason",
         ),
         DomainRow::new(

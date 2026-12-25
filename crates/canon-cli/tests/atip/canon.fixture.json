@@ -48,7 +48,7 @@
       "sh",
       "-eu",
       "-c",
-      "printf 'Fixture context.\n' > fixture-doc.md; printf 'Review the fixture.\n' > fixture-prompt.md; printf '%s\n' '{\"manifestVersion\":1,\"capabilityVersion\":1,\"selectedDocs\":[\"fixture-doc.md\"],\"examples\":[],\"toolSchemas\":[],\"injectedGuidance\":[]}' > context-manifest.json; printf '%s\n' '{\"manifestVersion\":1,\"capabilityVersion\":1,\"selectedDocs\":[],\"prompt\":\"fixture-prompt.md\",\"examples\":[],\"toolSchemas\":[],\"injectedGuidance\":[]}' > prompt-manifest.json; printf '%s\n' '<testsuite><testcase classname=\"fixture\" name=\"fixture.probe.01 covers the fixture\"/></testsuite>' > fixture-report.xml"
+      "printf 'Fixture context.\n' > fixture-doc.md; printf '%s\n' '{\"id\":\"fixture-moved\",\"title\":\"Moved\",\"openedAt\":\"2026-12-01T10:00:00Z\",\"forRepositories\":[],\"holder\":{\"actor\":\"fixture-worker\",\"session\":\"fixture-worker-session\",\"number\":4,\"seenAt\":\"2026-12-02T10:00:00Z\"}}' > fixture-moved.ndjson; printf '%s\n' '{\"id\":\"fixture-new\",\"title\":\"Moved\",\"openedAt\":\"2026-12-01T10:00:00Z\",\"forRepositories\":[],\"holder\":{\"actor\":\"fixture-worker\",\"session\":\"fixture-worker-session\",\"number\":4,\"seenAt\":\"2026-12-02T10:00:00Z\"}}' > fixture-new.ndjson; printf 'Review the fixture.\n' > fixture-prompt.md; printf '%s\n' '{\"manifestVersion\":1,\"capabilityVersion\":1,\"selectedDocs\":[\"fixture-doc.md\"],\"examples\":[],\"toolSchemas\":[],\"injectedGuidance\":[]}' > context-manifest.json; printf '%s\n' '{\"manifestVersion\":1,\"capabilityVersion\":1,\"selectedDocs\":[],\"prompt\":\"fixture-prompt.md\",\"examples\":[],\"toolSchemas\":[],\"injectedGuidance\":[]}' > prompt-manifest.json; printf '%s\n' '<testsuite><testcase classname=\"fixture\" name=\"fixture.probe.01 covers the fixture\"/></testsuite>' > fixture-report.xml"
     ],
     [
       "sh",
@@ -191,6 +191,7 @@
     {"operation": "works.open", "arguments": {"items": ["standing#tests"], "work": "fixture-held", "actor": "fixture-worker", "session": "fixture-worker-session"}},
     {"operation": "works.open", "arguments": {"items": ["standing#issues"], "work": "fixture-free", "noClaim": true, "actor": "fixture-worker", "session": "fixture-worker-session"}},
     {"operation": "works.open", "arguments": {"items": ["standing#tests"], "work": "fixture-separate", "answer": ["separately:fixture-held"], "reason": "Another part of the tests", "actor": "fixture-other", "session": "fixture-other-session"}},
+    {"operation": "works-import", "arguments": {"file": "fixture-moved.ndjson", "actor": "fixture-worker", "session": "fixture-worker-session"}},
     {"operation": "works.ask", "arguments": {"id": "fixture-held", "whom": "fixture-owner", "note": "Which of the two?", "actor": "fixture-worker", "session": "fixture-worker-session"}}
   ],
   "timeoutSeconds": 120,
@@ -338,6 +339,10 @@
       "batchFailsAt": [{"input":[{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session"},{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "works.open", "arguments": {"items": ["standing#records"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
+    "works.describe": {
+      "batchFailsAt": [{"input":[{"id":"fixture-moved","items":["directive:41"],"actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-moved","items":["directive:41"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.describe", "arguments": {"id": "fixture-moved", "items": ["directive:41"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
     "works.claim": {
       "batchFailsAt": [{"input":[{"id":"fixture-free","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-free","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "works.claim", "arguments": {"id": "fixture-free", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
@@ -389,6 +394,10 @@
     "works-index": {
       "batchFailsAt": [{"input":[{},{"repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "works-index", "arguments": {}}]
+    },
+    "works-import": {
+      "batchFailsAt": [{"input":[{"file":"fixture-new.ndjson","actor":"fixture-worker","session":"fixture-worker-session"},{"file":"fixture-new.ndjson","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works-import", "arguments": {"file": "fixture-new.ndjson", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "works-backup": {
       "batchFailsAt": [{"input":[{"output":"works-copy.db"},{"output":"works-copy.db","repo":"fixture-doc.md"}],"index":1}],

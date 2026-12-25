@@ -1,7 +1,6 @@
 //! The refusal of a call on a work that is no longer open.
 
 use canon_model::work_event::WorkState;
-use canon_model::WorkContent;
 
 use super::find::Found;
 use crate::cli_error::{refused, CliError};
@@ -10,9 +9,10 @@ pub(crate) fn require_open(found: &Found) -> Result<(), CliError> {
     if found.state() == WorkState::Open {
         return Ok(());
     }
-    let why = match found.work.end().map(|event| &event.content) {
-        Some(WorkContent::Withdraw { reason }) => format!("withdrawn: {reason}"),
-        _ => found.state().as_str().to_string(),
+    let state = found.state().as_str();
+    let why = match found.work.end().and_then(|end| end.reason) {
+        Some(reason) => format!("{state}: {reason}"),
+        None => state.to_string(),
     };
     Err(refused(
         "WORK_STATE_CONFLICT",

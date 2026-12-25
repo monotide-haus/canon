@@ -145,6 +145,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("subjects move", Holds::With("to"), "`--to` rewrites the subject's records; without it the leaf reads"),
     ("subjects unadopt", Holds::Always, RECORD_WRITER),
     ("works open", Holds::Always, RECORD_WRITER),
+    ("works describe", Holds::Always, RECORD_WRITER),
     ("works claim", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
     ("works take-over", Holds::Always, RECORD_WRITER),
     ("works save", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
@@ -158,6 +159,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("works close", Holds::Always, RECORD_WRITER),
     ("works withdraw", Holds::Always, RECORD_WRITER),
     ("works-index", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
+    ("works-import", Holds::Always, RECORD_WRITER),
     ("works-backup", Holds::Never, "writes the --output file, which no plan reads"),
 ];
 

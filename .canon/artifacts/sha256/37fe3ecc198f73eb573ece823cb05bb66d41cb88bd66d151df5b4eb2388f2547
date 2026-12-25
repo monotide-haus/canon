@@ -1,0 +1,2 @@
+works.movein.16 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. Both calls say once that they wait and for how long, both succeed when the server is back, the handed work has two events and its brief, and the claimed work has the number of a single new hold.

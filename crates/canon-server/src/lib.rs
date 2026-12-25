@@ -19,6 +19,7 @@ pub mod lake;
 pub(crate) mod lfs;
 pub mod line;
 pub mod migrate;
+pub mod moving;
 pub mod oidc;
 pub mod run;
 pub mod store;

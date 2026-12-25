@@ -1,0 +1,2 @@
+works.movein.04 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Not approved. The former ids, the settling of the waits and the overdue wait are asserted. That the question and the waits are as they came is only partly asserted: their kinds and the date of the first wait are checked, but not whom the question asks or its note, nor what the second wait is for. The test would stay green if those were lost or changed on the way in.

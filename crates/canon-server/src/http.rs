@@ -32,9 +32,12 @@ use crate::run::{
 use crate::uploads::{is_sha256, Taken, Uploads};
 use crate::VERSION;
 
-/// The most requests answered at once, those that wait among them; one more is told to come again. A request may hold a document
-/// of 8 MiB, though most hold a few KiB; an uploaded file goes to the disk as it arrives.
-const MAX_IN_FLIGHT: usize = 32;
+/// The most requests taken at once; one more is told to come again. Most of them wait, for the lock of their repository or for
+/// a place in the [`crate::line::Line`], which says by the processors and the memory how many runs of canon there are at a time.
+/// So there is room here for all who come together, such as a few sessions that end and each save and release 20 works. A
+/// request that waits holds a thread and its document, mostly a few KiB: some MiB for all of them. A document may have 8 MiB,
+/// so they never hold more than 1 GiB; an uploaded file goes to the disk as it arrives.
+const MAX_IN_FLIGHT: usize = 128;
 /// How many files are on their way to browsers at a time. A video that is paused holds its connection, so they are counted
 /// apart from the requests above, which an agent's write is one of.
 const MAX_DOWNLOADS: usize = 128;
