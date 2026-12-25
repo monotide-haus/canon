@@ -10,14 +10,14 @@
 //! The files are read before the write lock is taken. Of two runs that index one repository at once the later one may bring
 //! older files; the files' times it notes are of what it read, so the next run sees the difference and reads the folder again.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use canon_model::envelope::RecordKind;
 use canon_model::paths;
-use canon_model::work_event::RowState;
-use canon_model::WorkEvent;
+use canon_model::work_event::{RowState, WorkState};
+use canon_model::{WorkContent, WorkEvent};
 use canon_store::git_tier::{FileStamp, GitTier};
 use rusqlite::{params, OptionalExtension as _, Transaction};
 
@@ -71,6 +71,8 @@ struct ReadFolder {
     name: String,
     stamp: String,
     works: BTreeMap<String, Work>,
+    /// The ids of its private works.
+    private: BTreeSet<String>,
     broken: Vec<(String, String)>,
 }
 
@@ -81,13 +83,25 @@ impl ReadFolder {
     }
 }
 
-/// Brings what `db` holds of the repository `name`, whose folder is `repo`, up to date.
+/// Brings what `db` holds of the repository `name`, whose folder is `repo`, up to date. The events of private works are read from
+/// the folder `private`; without one only their states are known.
 ///
 /// # Errors
 /// The records or the settings cannot be read, or the database cannot be used.
-pub fn index(db: &mut Db, name: &str, repo: &Path) -> Result<Indexed, IndexError> {
-    let listed = folders(&repo.join(paths::LEDGER_DIR))?;
-    index_listed(db, name, repo, listed)
+pub fn index(
+    db: &mut Db,
+    name: &str,
+    repo: &Path,
+    private: Option<&Path>,
+) -> Result<Indexed, IndexError> {
+    let mut listed = folders(&repo.join(paths::LEDGER_DIR))?;
+    if private.is_some() {
+        // what was read without the folder is read again with it
+        for folder in listed.values_mut().filter(|held| !held.stamp.is_empty()) {
+            folder.stamp.push_str(" private");
+        }
+    }
+    index_listed(db, name, repo, private, listed)
 }
 
 /// [`index`] from the folders `listed` a moment ago. Other runs may have written and indexed since.
@@ -95,6 +109,7 @@ fn index_listed(
     db: &mut Db,
     name: &str,
     repo: &Path,
+    private: Option<&Path>,
     mut listed: BTreeMap<String, Folder>,
 ) -> Result<Indexed, IndexError> {
     let (items, left_out) = Items::read_apart(repo).map_err(IndexError::Items)?;
@@ -147,7 +162,7 @@ fn index_listed(
         let read: Vec<ReadFolder> = changed
             .by_ref()
             .take(FOLDERS_A_WRITE)
-            .map(|(name, folder)| read_folder(&tier, name, folder))
+            .map(|(name, folder)| read_folder(&tier, private, name, folder))
             .collect();
         if read.is_empty() {
             break;
@@ -228,10 +243,12 @@ fn folders(ledger: &Path) -> Result<BTreeMap<String, Folder>, IndexError> {
     Ok(found)
 }
 
-fn read_folder(tier: &GitTier, name: String, folder: Folder) -> ReadFolder {
+fn read_folder(tier: &GitTier, private: Option<&Path>, name: String, folder: Folder) -> ReadFolder {
     let mut events: Vec<WorkEvent> = Vec::with_capacity(folder.files.len());
     let mut broken = Vec::new();
     let mut stamp = folder.stamp;
+    let mut private_works = BTreeSet::new();
+    let mut unread: BTreeMap<String, String> = BTreeMap::new();
     for file in folder.files {
         let read = match tier.read_at(RecordKind::WorkEvent, &file) {
             Ok(read) => read,
@@ -250,16 +267,50 @@ fn read_folder(tier: &GitTier, name: String, folder: Folder) -> ReadFolder {
                 .map(|violation| (shown(&file), violation.detail)),
         );
         for record in read.records {
-            match serde_json::from_value(record.0) {
-                Ok(event) => events.push(event),
-                Err(error) => broken.push((shown(&file), error.to_string())),
+            let event: WorkEvent = match serde_json::from_value(record.0) {
+                Ok(event) => event,
+                Err(error) => {
+                    broken.push((shown(&file), error.to_string()));
+                    continue;
+                }
+            };
+            let WorkContent::Private { .. } = event.content else {
+                events.push(event);
+                continue;
+            };
+            private_works.insert(event.work_id.to_string());
+            match private.map(|folder| super::private::read(folder, &event)) {
+                Some(Ok(event)) => events.push(event),
+                Some(Err(why)) => {
+                    // the file may come back, and nothing in the records changes then
+                    stamp.clear();
+                    broken.push((shown(&file), why));
+                    events.push(event);
+                }
+                None => {
+                    unread.insert(event.work_id.to_string(), shown(&file));
+                    events.push(event);
+                }
             }
         }
     }
+    let works = works(events);
+    // one that ended is in nobody's way
+    broken.extend(
+        unread
+            .into_iter()
+            .filter(|(work, _)| {
+                works
+                    .get(work)
+                    .is_some_and(|work| work.state() == WorkState::Open)
+            })
+            .map(|(_, file)| (file, "a private work: only its server reads it".to_string())),
+    );
     ReadFolder {
         name,
         stamp,
-        works: works(events),
+        works,
+        private: private_works,
         broken,
     }
 }
@@ -348,7 +399,7 @@ fn write_folder(
     repository: i64,
     name: &str,
     folder: &ReadFolder,
-) -> rusqlite::Result<()> {
+) -> Result<(), DbError> {
     tx.prepare_cached("INSERT INTO folder (repository, name, stamp) VALUES (?1, ?2, ?3)")?
         .execute(params![repository, folder.name, folder.stamp])?;
     let key = tx.last_insert_rowid();
@@ -357,7 +408,9 @@ fn write_folder(
             .execute(params![key, path, reason])?;
     }
     for (id, work) in &folder.works {
-        write_work(tx, repository, name, key, id, work)?;
+        let private = folder.private.contains(id);
+        write_work(tx, repository, name, key, id, work, private)?;
+        super::hold::read_from_records(tx, name, id, work)?;
         // the record is there, so nobody has to be told that the opening is on its way
         tx.prepare_cached("DELETE FROM opening WHERE repository = ?1 AND work = ?2")?
             .execute(params![name, id])?;
@@ -379,6 +432,7 @@ fn write_work(
     folder: i64,
     id: &str,
     work: &Work,
+    private: bool,
 ) -> rusqlite::Result<()> {
     let opening = work.opening();
     let title = opening.map(|(_, opening)| opening.title.as_str());
@@ -395,7 +449,7 @@ fn write_work(
             .ended
             .get_or_insert((row.state, row.proof.as_deref()));
     }
-    tx.prepare_cached("INSERT INTO work (folder, repository, id, state, kind, title, opened_at, ended_at, highest_hold, listed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")?
+    tx.prepare_cached("INSERT INTO work (folder, repository, id, state, kind, title, opened_at, ended_at, highest_hold, listed, private) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")?
         .execute(params![
             folder,
             repository,
@@ -407,6 +461,7 @@ fn write_work(
             work.end().map(|event| event.envelope.at.to_rfc3339()),
             work.highest_hold(),
             number(rows.len())?,
+            private,
         ])?;
     let key = tx.last_insert_rowid();
     let mut event =
@@ -475,7 +530,6 @@ fn write_work(
 
 #[cfg(test)]
 mod tests {
-    use canon_model::work_event::WorkState;
     use serde_json::json;
 
     use super::*;
@@ -510,28 +564,28 @@ mod tests {
         let repo = dir.path();
         std::fs::write(repo.join("canon.yaml"), "storage: { mode: local }\n").unwrap();
         let ledger = repo.join(paths::LEDGER_DIR);
-        let mut db = Db::of_repository(repo).unwrap();
+        let mut db = Db::open(&repo.join(paths::WORKS_DB_FILE)).unwrap();
         let is_open = |work: &str| (work.to_string(), WorkState::Open.as_str().to_string());
 
         // this run lists, another one opens a work and indexes it, and this run goes on
         open(repo, "w1");
         let before = folders(&ledger).unwrap();
         open(repo, "w2");
-        index(&mut db, REPOSITORY, repo).unwrap();
-        index_listed(&mut db, REPOSITORY, repo, before).unwrap();
+        index(&mut db, REPOSITORY, repo, None).unwrap();
+        index_listed(&mut db, REPOSITORY, repo, None, before).unwrap();
         assert_eq!(held(&db), [is_open("w1"), is_open("w2")]);
 
         // the other order: the folder goes after it was listed, and is not read
         let before = folders(&ledger).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w2")).unwrap();
-        index_listed(&mut db, REPOSITORY, repo, before).unwrap();
-        index(&mut db, REPOSITORY, repo).unwrap();
+        index_listed(&mut db, REPOSITORY, repo, None, before).unwrap();
+        index(&mut db, REPOSITORY, repo, None).unwrap();
         assert_eq!(held(&db), [is_open("w1")]);
 
         let mut new = Db::open(&repo.join("new.db")).unwrap();
         let before = folders(&ledger).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w1")).unwrap();
-        index_listed(&mut new, REPOSITORY, repo, before).unwrap();
+        index_listed(&mut new, REPOSITORY, repo, None, before).unwrap();
         assert!(held(&new).is_empty(), "{:?}", held(&new));
     }
 }
