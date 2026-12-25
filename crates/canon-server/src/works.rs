@@ -67,7 +67,7 @@ struct Reading {
     wanted: u64,
     begun: u64,
     ended: u64,
-    /// When the run that goes on began.
+    /// When the run that goes on was asked for, or began when it follows another.
     since: Option<Instant>,
     /// Whether a thread sees to the runs.
     running: bool,
@@ -75,6 +75,19 @@ struct Reading {
     held: Option<String>,
     /// Why the last run did not.
     failed: Option<&'static str>,
+}
+
+impl Reading {
+    /// How long one who gives up at `deadline` still waits at `now`; `None`: no longer. Nobody waits for a run that has lasted for
+    /// `limit`, whoever asked for it: else each caller would wait anew for a repository that is stuck.
+    fn patience(&self, now: Instant, deadline: Instant, limit: Duration) -> Option<Duration> {
+        let until = self
+            .since
+            .map_or(deadline, |since| deadline.min(since + limit));
+        until
+            .checked_duration_since(now)
+            .filter(|left| !left.is_zero())
+    }
 }
 
 /// When a session was last seen, and up to when the database knows it.
@@ -196,8 +209,8 @@ impl Works {
         }
     }
 
-    /// Brings `repositories` up to date in the database and waits for that, no longer than `limit`: why each of the others is
-    /// not.
+    /// Brings `repositories` up to date in the database and waits for that, no longer than `limit` and for no run that has lasted
+    /// as long: why each of the others is not.
     fn bring<'r>(
         self: &Arc<Self>,
         repositories: &[&'r Repository],
@@ -216,12 +229,7 @@ impl Works {
                     if held {
                         continue;
                     }
-                    match self.ask(repository, limit) {
-                        Some(number) => asked.push((repository, number)),
-                        None => {
-                            not_ready.insert(*repository, TOO_LONG);
-                        }
-                    }
+                    asked.push((repository, self.ask(repository)));
                 }
                 Err(why) => {
                     not_ready.insert(*repository, why);
@@ -238,11 +246,10 @@ impl Works {
                     }
                     break;
                 }
-                let left = deadline.saturating_duration_since(Instant::now());
-                if left.is_zero() {
+                let Some(left) = reading.patience(Instant::now(), deadline, limit) else {
                     not_ready.insert(repository, TOO_LONG);
                     break;
-                }
+                };
                 readings = self
                     .read
                     .wait_timeout(readings, left)
@@ -288,23 +295,22 @@ impl Works {
         Ok((format!("{commit}\n{records}"), commit))
     }
 
-    /// Asks for a run that reads `repository` from now on: its number. `None` when the one that goes on has lasted for `limit`
-    /// already, so that not every caller waits for a repository that is stuck.
-    fn ask(self: &Arc<Self>, repository: &Repository, limit: Duration) -> Option<u64> {
+    /// Asks for a run that reads `repository` from now on: its number.
+    fn ask(self: &Arc<Self>, repository: &Repository) -> u64 {
         let mut readings = self.readings();
         let reading = readings.entry(repository.clone()).or_default();
         reading.wanted = reading.begun + 1;
         let number = reading.wanted;
         if reading.running {
-            let stuck = reading.since.is_some_and(|since| since.elapsed() >= limit);
-            return (!stuck).then_some(number);
+            return number;
         }
         reading.running = true;
+        reading.since = Some(Instant::now());
         drop(readings);
         let works = Arc::clone(self);
         let repository = repository.clone();
         std::thread::spawn(move || works.read_wanted(&repository));
-        Some(number)
+        number
     }
 
     /// The runs for `repository` until nobody wants another.
@@ -318,7 +324,7 @@ impl Works {
                     return;
                 }
                 reading.begun += 1;
-                reading.since = Some(Instant::now());
+                reading.since.get_or_insert_with(Instant::now);
                 reading.begun
             };
             let outcome = self.index(repository);
@@ -397,7 +403,7 @@ impl Works {
         if let Some(reading) = self.readings().get_mut(repository) {
             reading.held = None;
         }
-        self.ask(repository, READING);
+        self.ask(repository);
     }
 
     /// Notes that a session called, whatever it asked for.
@@ -809,43 +815,67 @@ mod tests {
     }
 
     #[test]
-    fn a_repository_that_is_stuck_is_not_read_and_the_other_is_and_nobody_waits_for_it_again() {
+    fn a_run_that_lasted_as_long_as_one_waits_is_waited_for_no_longer() {
+        let limit = Duration::from_secs(20);
+        let second = Duration::from_secs(1);
+        let asked = Instant::now();
+        let reading = Reading {
+            since: Some(asked),
+            ..Reading::default()
+        };
+        let left = |now: Instant, deadline| reading.patience(now, deadline, limit);
+        assert_eq!(left(asked, asked + limit), Some(limit));
+        // one who comes late has a deadline of his own, and waits only for what is left of the run's time
+        let late = asked + limit.checked_sub(second).unwrap();
+        assert_eq!(left(late, late + limit), Some(second));
+        let later = asked + limit;
+        assert_eq!(left(later, later + limit), None);
+        // his own deadline ends it too, and between two runs it is all there is
+        assert_eq!(left(asked, asked + second), Some(second));
+        let none = Reading::default();
+        assert_eq!(none.patience(later, later + limit, limit), Some(limit));
+    }
+
+    #[test]
+    fn a_repository_that_is_stuck_is_not_read_and_the_other_is_and_no_caller_starts_another_run() {
         let dir = tempfile::tempdir().unwrap();
         for name in ["quick", "stuck"] {
             fs::create_dir(dir.path().join(name)).unwrap();
         }
-        let canon = dir.path().join("canon");
-        let script =
-            "#!/bin/sh\necho run >> runs\ncase \"$PWD\" in *stuck) exec sleep 20 ;; esac\n";
+        let (canon, hold) = (dir.path().join("canon"), dir.path().join("hold"));
+        fs::write(&hold, "").unwrap();
+        let script = "#!/bin/sh\necho run >> runs\n\
+                      case \"$PWD\" in *stuck) while [ -e ../hold ]; do sleep 0.05; done ;; esac\n";
         fs::write(&canon, script).unwrap();
         for_the_owner(&canon, 0o700).unwrap();
+        let long = Duration::from_mins(10);
         let two = Arc::new(Two(dir.path().to_path_buf()));
         let running = Running {
             records: Arc::<Two>::clone(&two),
             code: Arc::<Two>::clone(&two),
             canon,
-            timeout: Duration::from_secs(15),
-            line: Arc::new(Line::new(
-                NonZeroUsize::new(4).unwrap(),
-                u64::MAX,
-                Duration::from_secs(10),
-            )),
+            timeout: long,
+            line: Arc::new(Line::new(NonZeroUsize::new(4).unwrap(), u64::MAX, long)),
         };
         let works = Arc::new(Works::new(running, dir.path(), None));
         let all = two.repositories().unwrap();
         let all: Vec<&Repository> = all.iter().collect();
-        let limit = Duration::from_secs(1);
-        assert_eq!(
-            works.bring(&all, limit),
-            HashMap::from([(all[1], TOO_LONG)])
-        );
-        let since = Instant::now();
-        assert_eq!(
-            works.bring(&all, limit),
-            HashMap::from([(all[1], TOO_LONG)])
-        );
-        assert!(since.elapsed() < limit, "{:?}", since.elapsed());
-        let runs = fs::read_to_string(dir.path().join("quick/runs")).unwrap();
-        assert_eq!(runs, "run\n", "what did not change is not read again");
+        let (quick, stuck) = (all[0], all[1]);
+        let runs = |of: &Repository| {
+            fs::read_to_string(dir.path().join(of.name()).join("runs")).unwrap_or_default()
+        };
+        assert_eq!(works.bring(&[quick], long), HashMap::new());
+        works.ask(stuck);
+        while runs(stuck).is_empty() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        for _ in 0..3 {
+            let not_ready = works.bring(&all, Duration::from_millis(1));
+            assert_eq!(not_ready, HashMap::from([(stuck, TOO_LONG)]));
+        }
+        assert_eq!(runs(stuck), "run\n");
+        assert_eq!(runs(quick), "run\n", "it did not change");
+        fs::remove_file(&hold).unwrap();
+        assert_eq!(works.bring(&all, long), HashMap::new(), "it goes on");
     }
 }
