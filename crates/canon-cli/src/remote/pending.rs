@@ -92,7 +92,7 @@ fn directory() -> Option<PathBuf> {
 }
 
 /// `canon/<name>` in the user's state directory; `None` when nothing says where that is.
-pub(super) fn state(name: &str) -> Option<PathBuf> {
+pub(crate) fn state(name: &str) -> Option<PathBuf> {
     let set = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
     let state = set("XDG_STATE_HOME")
         .map(PathBuf::from)

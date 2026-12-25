@@ -237,7 +237,7 @@ pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
 }
 
 /// Says what the server's canon said.
-pub(super) fn print(run: &Run) -> Result<ExitCode, CliError> {
+pub(crate) fn print(run: &Run) -> Result<ExitCode, CliError> {
     let mut out = std::io::stdout().lock();
     std::io::stderr()
         .write_all(run.stderr.as_bytes())
@@ -249,13 +249,13 @@ pub(super) fn print(run: &Run) -> Result<ExitCode, CliError> {
 
 /// One call as it is sent: the input document without its key, the files by what the server calls them, who makes it, and
 /// the form of the answer.
-pub(super) struct Sending<'a> {
-    pub(super) address: &'a Address,
-    pub(super) operation: &'a str,
-    pub(super) document: Map<String, Value>,
-    pub(super) files: &'a BTreeMap<String, Upload>,
-    pub(super) who: &'a Who,
-    pub(super) output: &'a str,
+pub(crate) struct Sending<'a> {
+    pub(crate) address: &'a Address,
+    pub(crate) operation: &'a str,
+    pub(crate) document: Map<String, Value>,
+    pub(crate) files: &'a BTreeMap<String, Upload>,
+    pub(crate) who: &'a Who,
+    pub(crate) output: &'a str,
 }
 
 /// One call of the operation of `call`, and what it answered printed.
@@ -287,7 +287,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
 }
 
 /// Sends a call nothing is kept of but its key.
-pub(super) fn once(call: &Sending<'_>) -> Result<Run, NoAnswer> {
+pub(crate) fn once(call: &Sending<'_>) -> Result<Run, NoAnswer> {
     let key = writes(call.operation).then(|| {
         text(&call.document, "idempotencyKey")
             .map_or_else(|| Key::of(&fingerprint(call)), |given| Key::given(&given))
@@ -306,7 +306,7 @@ pub(super) fn once(call: &Sending<'_>) -> Result<Run, NoAnswer> {
 }
 
 /// Sends `call` with `key`.
-pub(super) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswer> {
+pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswer> {
     let Sending {
         address,
         files,
@@ -448,7 +448,7 @@ fn writes(id: &str) -> bool {
         .is_some_and(|operation| operation["effect"] != "read")
 }
 
-pub(super) fn text(document: &Map<String, Value>, name: &str) -> Option<String> {
+pub(crate) fn text(document: &Map<String, Value>, name: &str) -> Option<String> {
     document.get(name)?.as_str().map(str::to_string)
 }
 
@@ -470,7 +470,7 @@ fn session(document: &Map<String, Value>) -> Option<String> {
 }
 
 /// The digest of everything the request says, for the key of a repeat.
-pub(super) fn fingerprint(call: &Sending<'_>) -> String {
+pub(crate) fn fingerprint(call: &Sending<'_>) -> String {
     let Sending {
         address,
         files,
@@ -521,7 +521,7 @@ pub(crate) struct Upload {
 }
 
 impl Upload {
-    pub(super) fn new(path: String, argument: String, bytes: Vec<u8>) -> Upload {
+    pub(crate) fn new(path: String, argument: String, bytes: Vec<u8>) -> Upload {
         Upload {
             path,
             argument,
@@ -530,11 +530,11 @@ impl Upload {
         }
     }
 
-    pub(super) fn argument(&self) -> &str {
+    pub(crate) fn argument(&self) -> &str {
         &self.argument
     }
 
-    pub(super) fn bytes(&self) -> &[u8] {
+    pub(crate) fn bytes(&self) -> &[u8] {
         &self.bytes
     }
 }

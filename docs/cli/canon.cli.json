@@ -74137,6 +74137,11 @@
             "meaning": "canon refused an opening or a draft that this machine keeps, and it is still kept; the message has the refusal and its place"
           },
           {
+            "code": "WORK_KEPT_REPLACED",
+            "fix": "Nothing to do: the newer draft counts.",
+            "meaning": "a draft that this machine kept is forgotten without being sent, because the same caller has a newer draft of the same work; the message names the work and the time of the older one"
+          },
+          {
             "code": "WORK_KEPT_SENT",
             "fix": "Nothing to do.",
             "meaning": "an opening or a draft that this machine kept has been sent, and canon took it; the message names the work"

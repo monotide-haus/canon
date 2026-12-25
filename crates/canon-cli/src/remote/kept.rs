@@ -6,6 +6,7 @@
 //! | `kept/<ulid>/call.json` | a `works open` or `works save` that has no answer yet or was refused, with its key; the names sort by time |
 //! | `kept/<ulid>/file`, `…/rows` | the files the call names, as they were given |
 //! | `turns/<ulid>` | the lock of the process that works on that call |
+//! | `saved/<work>.<caller>` | the name of the last draft of a caller that the server took |
 //! | `told/<caller>/<ulid>.json` | what a caller has to be told about a call of its own that another one sent |
 //! | `held/<work>.<caller>.json` | the number of the hold a caller has on a work |
 //!
@@ -174,6 +175,10 @@ fn id_of(dir: &Path, call: &Call) -> String {
     if call.is_opening() {
         return call.work.clone();
     }
+    name_of(dir)
+}
+
+fn name_of(dir: &Path) -> String {
     dir.file_name()
         .map_or_default(|name| name.to_string_lossy().into_owned())
 }
@@ -196,6 +201,11 @@ pub(crate) struct Shown {
 }
 
 impl Shown {
+    /// Its folder's name; a later call has a greater one.
+    fn name(&self) -> String {
+        name_of(&self.dir)
+    }
+
     /// The call for this process; `None` when another one has it or it is gone.
     pub(crate) fn take(&self) -> Option<Entry> {
         let turn = turn(&self.dir)?;
@@ -454,6 +464,34 @@ impl Shelf {
                 &serde_json::to_vec(&hold)?,
             )
         });
+    }
+
+    /// Remembers that the server took the draft `entry` of `work`: an older one of the same caller comes too late.
+    pub(crate) fn saved(&self, entry: &Entry, work: &str) {
+        let folder = self.dir.join("saved");
+        let place = folder.join(format!("{work}.{}", entry.call.who.digest()));
+        let name = name_of(&entry.dir);
+        if fs::read_to_string(&place).is_ok_and(|last| last > name) {
+            return;
+        }
+        let _ = own_folder(&folder).and_then(|()| replace(&place, name.as_bytes()));
+    }
+
+    /// Whether the server took a newer draft of the same caller and work than the kept draft `shown`.
+    pub(crate) fn is_outdated(&self, shown: &Shown) -> bool {
+        let caller = shown.call.who.digest();
+        !shown.call.is_opening()
+            && fs::read_dir(self.dir.join("saved"))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .any(|entry| {
+                    let place = entry.file_name().to_string_lossy().into_owned();
+                    place
+                        .split_once('.')
+                        .is_some_and(|(work, of)| of == caller && is_named(work, &shown.call.work))
+                        && fs::read_to_string(entry.path()).is_ok_and(|last| last > shown.name())
+                })
     }
 
     /// Keeps `warning` until the next call of `who`.

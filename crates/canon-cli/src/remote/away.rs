@@ -62,7 +62,7 @@ struct Away<'a> {
 }
 
 /// Answers `call`, and sends what `shelf` keeps.
-pub(super) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError> {
+pub(crate) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError> {
     let shows_kept =
         call.operation == "works.list" && call.document.get("mine") == Some(&Value::Bool(true));
     let mut away = Away {
@@ -170,6 +170,10 @@ impl Away<'_> {
             if entry.call.refused.is_some() {
                 continue;
             }
+            if self.shelf.is_outdated(&shown) {
+                self.replace(entry);
+                continue;
+            }
             self.sent.insert(shown.dir);
             match self.send(&mut entry) {
                 Ok(run) if run.exit == 0 => self.landed(entry, &run),
@@ -194,7 +198,7 @@ impl Away<'_> {
     fn send(&self, entry: &mut Entry) -> Result<Run, NoAnswer> {
         let files = entry.files().map_err(|error| {
             NoAnswer::Refused(refused(
-                "INPUT_INVALID",
+                "WORK_FILE_INVALID",
                 format!("a file that this machine kept cannot be read: {error}"),
             ))
         })?;
@@ -236,6 +240,7 @@ impl Away<'_> {
             let held = hold.map_or_default(|number| format!("; you hold it (number {number})"));
             format!("the work {work} is open now: this machine kept its opening until the server answered{held}")
         } else {
+            self.saved(&entry, run);
             format!("the draft of {work} from {} is saved now: this machine kept it until the server answered", call.at)
         };
         let who = call.who.clone();
@@ -245,6 +250,27 @@ impl Away<'_> {
             self.tell(&who, warning);
         }
         entry.remove();
+    }
+
+    /// Forgets a draft for a newer one of the same caller, who is told.
+    fn replace(&mut self, entry: Entry) {
+        let call = &entry.call;
+        let message = format!(
+            "the draft of {} from {}, which this machine kept, is given up for the newer one you saved",
+            call.work, call.at
+        );
+        let who = call.who.clone();
+        self.tell(&who, Warning::new("WORK_KEPT_REPLACED", message));
+        entry.remove();
+    }
+
+    /// The server took the draft `entry`.
+    fn saved(&self, entry: &Entry, run: &Run) {
+        let work = saved_in(run, &entry.call.output);
+        // it becomes the name of a file
+        if let Some(work) = work.filter(|work| WorkId::parse(work).is_ok()) {
+            self.shelf.saved(entry, &work);
+        }
     }
 
     fn keep_refused(&mut self, entry: &mut Entry, refusal: Refusal) {
@@ -305,7 +331,9 @@ impl Away<'_> {
             .into_iter()
             // a refused draft is a new one when it is saved again: the hold has another number by then
             .find(|kept| {
-                kept.call.fingerprint == fingerprint && (is_opening || kept.call.refused.is_none())
+                kept.call.fingerprint == fingerprint
+                    && (is_opening
+                        || (kept.call.refused.is_none() && !self.shelf.is_outdated(kept)))
             })
             .and_then(|kept| kept.take());
         let was_kept = earlier.is_some();
@@ -318,17 +346,16 @@ impl Away<'_> {
             return self.after_the_kept();
         };
         let work = entry.call.work.clone();
-        // an opening that is said again takes the place of the one that was kept under its id
-        let replaced =
-            |kept: &Shown| is_opening && kept.call.is_opening() && kept.call.work == work;
-        if !is_opening {
-            self.drop_kept(&|kept| {
-                !kept.call.is_opening()
-                    && kept.call.who.is(who)
-                    && (is_named(&kept.call.work, &work) || is_named(&work, &kept.call.work))
-                    && (kept.call.refused.is_none() || kept.call.fingerprint == fingerprint)
-            });
-        }
+        // an opening that is said again takes the place of the one that was kept under its id, a draft that of the earlier ones
+        let replaced = |kept: &Shown| {
+            if is_opening {
+                return kept.call.is_opening() && kept.call.work == work;
+            }
+            !kept.call.is_opening()
+                && kept.call.who.is(who)
+                && (is_named(&kept.call.work, &work) || is_named(&work, &kept.call.work))
+                && (kept.call.refused.is_none() || kept.call.fingerprint == fingerprint)
+        };
         let unreachable = self.send_kept(&replaced);
         let is_early = !is_opening && self.waits_to_open(&work);
         let answer = match unreachable {
@@ -350,14 +377,20 @@ impl Away<'_> {
         match answer {
             Ok(run) if run.exit == 0 => {
                 self.learn(self.call.operation, who, self.call.output, &run);
+                if !is_opening {
+                    self.saved(&entry, &run);
+                }
                 entry.remove();
-                self.drop_kept(&replaced);
+                self.drop_kept(&replaced, &fingerprint);
                 // drafts of a work that is open only now
                 self.send_kept(&|_| false);
                 Ok(Answer::Ran(run))
             }
             Ok(run) => {
                 let refusal = refusal_of(&run, &entry.call.output);
+                if !is_opening && NO_LONGER_YOURS.contains(&refusal.code.as_str()) {
+                    self.drop_kept(&replaced, &fingerprint);
+                }
                 self.refused_now(entry, refusal, was_kept);
                 Ok(Answer::Ran(run))
             }
@@ -369,7 +402,7 @@ impl Away<'_> {
                 if !sent && !was_kept {
                     entry.note(|call| call.maybe_taken = false);
                 }
-                self.drop_kept(&replaced);
+                self.drop_kept(&replaced, &fingerprint);
                 Err(not_yet(&error, &entry))
             }
         }
@@ -394,10 +427,17 @@ impl Away<'_> {
         }
     }
 
-    fn drop_kept(&self, which: &dyn Fn(&Shown) -> bool) {
+    /// Forgets the kept calls that the one with `fingerprint` takes the place of. One that another process is sending stays: a
+    /// draft of those is found to be outdated when its turn comes.
+    fn drop_kept(&mut self, which: &dyn Fn(&Shown) -> bool, fingerprint: &str) {
         for shown in self.shelf.all().iter().filter(|shown| which(shown)) {
-            if let Some(entry) = shown.take() {
+            let Some(entry) = shown.take() else {
+                continue;
+            };
+            if entry.call.is_opening() || entry.call.fingerprint == fingerprint {
                 entry.remove();
+            } else {
+                self.replace(entry);
             }
         }
     }
@@ -589,6 +629,16 @@ fn hold_in(run: &Run, output: &str) -> Option<(String, u64)> {
         rest.split_whitespace().next()?.to_string(),
         number.parse().ok()?,
     ))
+}
+
+/// The work whose draft a run says it saved.
+fn saved_in(run: &Run, output: &str) -> Option<String> {
+    if output == "json" {
+        let envelope: Value = serde_json::from_str(&run.stdout).ok()?;
+        return envelope["data"]["id"].as_str().map(str::to_string);
+    }
+    let rest = run.stdout.strip_prefix("saved the draft of ")?;
+    rest.split_whitespace().next().map(str::to_string)
 }
 
 /// The warnings beside a success.

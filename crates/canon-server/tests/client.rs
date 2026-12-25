@@ -830,6 +830,57 @@ fn a_client_killed_before_it_sent_a_draft_has_it_and_sends_it_later() {
     assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
 }
 
+/// The older draft is on its way in another process while the newer one is saved, and then gets no answer.
+#[test]
+fn an_older_draft_is_not_sent_over_a_newer_one() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    server.stop();
+    let older = server.draft("older.md", "the older text");
+    server.refused(ADA, &["save", &id, "--file", &older], "REMOTE_UNAVAILABLE");
+    let kept = server.kept(ADA).remove(0);
+    let turns = kept.parent().unwrap().with_file_name("turns");
+    let turn = fs::File::open(turns.join(kept.file_name().unwrap())).unwrap();
+    turn.lock().unwrap();
+    server.start_again();
+    // a draft that is refused for a mistake takes nothing's place
+    let newer = server.draft("newer.md", "the newer text");
+    let wrong = ["save", &id, "--file", &newer, "--rows", &newer];
+    let (code, answer) = server.say(ADA, &wrong);
+    assert_eq!(code, Some(2), "{answer:#}");
+    assert_eq!(server.kept(ADA), std::slice::from_ref(&kept));
+    server.done(ADA, &["save", &id, "--file", &newer]);
+    assert_eq!(server.kept(ADA), [kept]);
+    drop(turn);
+
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"]["draft"]["text"], "the newer text", "{work:#}");
+    assert_eq!(warned(&work, "WORK_KEPT_REPLACED").len(), 1, "{work:#}");
+    assert_eq!(warned(&work, "WORK_KEPT_SENT").len(), 0, "{work:#}");
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+    // the older text again, on purpose, is a new draft
+    server.done(ADA, &["save", &id, "--file", &older]);
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"]["draft"]["text"], "the older text");
+}
+
+/// A draft kept while the server was away outlives a later one that is refused for a mistake.
+#[test]
+fn a_kept_draft_is_not_lost_to_a_later_one_with_a_mistake() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    server.stop();
+    let first = server.draft("first.md", "the first text");
+    server.refused(ADA, &["save", &id, "--file", &first], "REMOTE_UNAVAILABLE");
+    server.start_again();
+    let (code, answer) = server.say(ADA, &["save", &id, "--file", &first, "--rows", &first]);
+    assert_eq!(code, Some(2), "{answer:#}");
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"]["draft"]["text"], "the first text", "{work:#}");
+}
+
 #[test]
 fn two_sessions_on_one_machine_each_open_their_own_work_once() {
     let mut server = Server::with_machines();
