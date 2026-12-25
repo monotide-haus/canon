@@ -3220,7 +3220,7 @@ fn in_story(served: &Served, call: impl Fn(&str) -> Vec<String> + Sync) -> Vec<S
 
     let mut problems = call(WRITES[0]);
     let call = &call;
-    // the server takes 32 requests at once and tells the others to come again
+    // each call starts a canon, here and on the server
     for some in reads.chunks(16) {
         problems.extend(std::thread::scope(|scope| {
             let calls: Vec<_> = some
