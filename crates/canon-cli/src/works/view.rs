@@ -113,6 +113,21 @@ pub(crate) fn line(place: &Place, found: &Found) -> Result<WorkLine, DbError> {
     })
 }
 
+/// The ids the work had in the tool it came from.
+pub(crate) fn former_ids(found: &Found) -> Vec<String> {
+    let import = found.work.import();
+    import.map_or_default(|import| import.former_ids.clone())
+}
+
+/// When the work was opened. Of a private one the caller may not read, only the time of its first event is known.
+pub(crate) fn opened_at(found: &Found) -> Option<String> {
+    let work = &found.work;
+    let at = work
+        .opened_at()
+        .or_else(|| Some(work.events.first()?.envelope.at));
+    at.map(time)
+}
+
 /// Who the work is meant for, and what came of its last hold.
 pub(crate) fn given(place: &Place, found: &Found) -> Result<Given, DbError> {
     if found.hidden {

@@ -279,9 +279,9 @@ pub struct WorkListArgs {
     /// Only the works last given to this name
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub receiver: Option<String>,
-    /// Only the works for this repository, `<owner/name>`, or those for `none`
+    /// Only the works for one of these repositories, `<owner/name>`, or those for `none`
     #[arg(long, value_name = "NAME")]
-    pub for_repository: Option<String>,
+    pub for_repository: Vec<String>,
     /// Only the works done separately that no other agent has looked at
     #[arg(long)]
     pub unread_separate: bool,
@@ -567,7 +567,7 @@ pub struct WorksIndexArgs {
 #[derive(Debug, Args)]
 pub struct WorksImportArgs {
     /// The works: a text file with one JSON object a line
-    #[arg(long, value_name = "FILE")]
+    #[arg(long, value_name = "PATH")]
     pub file: PathBuf,
     #[command(flatten)]
     pub dry_run: crate::cli::DryRunArgs,

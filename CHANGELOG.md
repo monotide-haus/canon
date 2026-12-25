@@ -10,7 +10,7 @@ A team can bring the works of another tool into canon and go on with them (`cano
 
 - `canon works describe` says what a work that came from another tool is about and delivers, and compares it with the others. Such a work is claimed, saved and released as it is; `works hand` and `works close` refuse it with `WORK_DESCRIPTION_REQUIRED` until then.
 - `canon works open --for-repository <owner/name>` in a repository of a server that has records and no code: works for repositories the server does not have, and with `none` works about a directive (`directive:<number>`) or an address.
-- `canon works list` tells of each work its receiver, its last call, its branches, when and why it was let go of, how often another session took it, and which of its waits are over. `--receiver` and `--for-repository` choose.
+- `canon works list` tells of each work when it was opened, its former ids, its directives, its receiver, its last call, its branches, when and why it was let go of, how often another session took it, and which of its waits are over. `--receiver` and `--for-repository` choose; several repositories may be named.
 - `canon works release --note` says why, and whoever claims the work next is told. `canon works wait --until` says when the wait ends.
 - `canon works-import`, for a canon server: it brings in a file of works, all of them or none, and names each line that is wrong.
 

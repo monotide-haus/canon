@@ -60,11 +60,10 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
                 "set CANON_ACTOR and CANON_SESSION, or run under a harness that names its session",
             ))),
         };
-    let base = args
-        .for_repository
-        .as_deref()
-        .filter(|name| *name != NONE)
-        .unwrap_or(&place.here);
+    let base = match args.for_repository.as_slice() {
+        [one] if one != NONE => one,
+        _ => &place.here,
+    };
     let item = args.item.as_deref().map(|item| ItemRef::parse(item, base));
     if let Some(item) = &item {
         if !may_be_there(&place, item)? {
@@ -105,6 +104,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
             Some(repositories) => repositories.contains(wanted),
             None => *wanted == place.here,
         };
+        let repositories = &args.for_repository;
         let wanted = held.as_ref().is_none_or(|held| held.contains(&found.id))
             && item.as_ref().is_none_or(is_about)
             && (args.directive.is_empty() || {
@@ -115,12 +115,15 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
                 .receiver
                 .as_deref()
                 .is_none_or(|receiver| found.work.receiver() == Some(receiver))
-            && args.for_repository.as_ref().is_none_or(is_for)
+            && (repositories.is_empty() || repositories.iter().any(is_for))
             && (!args.unread_separate || look::unread(&found.work).next().is_some());
         if wanted {
             works.push(WorkListed {
                 work: view::line(&place, &found)?,
                 given: view::given(&place, &found)?,
+                former_ids: view::former_ids(&found),
+                opened_at: view::opened_at(&found),
+                directives: found.work.directives().to_vec(),
                 branches: found.work.branches().to_vec(),
                 overdue: overdue(&found, now),
             });
