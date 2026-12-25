@@ -988,7 +988,7 @@ impl Store {
             if !folder.join(&receipt).is_file() {
                 return Ok(None);
             }
-            // it finds the answer and runs nothing
+            // it finds the answer; for a write about works canon gives it again and records nothing
             run(&Folder {
                 path: folder,
                 commit: job.commit,

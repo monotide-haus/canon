@@ -19,7 +19,7 @@ use canon_server::store::Store;
 use canon_server::uploads::Uploads;
 use canon_server::web::Pages;
 use canon_server::webhook::Webhook;
-use canon_server::{archive, backup, migrate, VERSION};
+use canon_server::{archive, backup, migrate, works, VERSION};
 use serde_json::{json, Value};
 
 const USAGE: &str = "usage: canon-server <command> --config <file>, the command one of: serve [--listen <host:port>]; \
@@ -153,6 +153,7 @@ fn parts(config: &Config) -> Result<Parts, String> {
     if let Some((_, checks)) = &github {
         operations = operations.on_write(Arc::<Checks>::clone(checks));
     }
+    operations = operations.with_works(&config.data, config.backup.as_deref());
     Ok(Parts {
         store,
         code,
@@ -198,6 +199,7 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
     let front = Arc::new(front);
     host::keep(&store, &code);
     std::thread::spawn(move || code.keep_fresh());
+    let works = operations.works().cloned();
     if let Some((_, checks, _)) = checks {
         std::thread::spawn(move || checks.run(&*operations));
     }
@@ -205,8 +207,13 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         let store = Arc::clone(&store);
         std::thread::spawn(move || archive::daily(&store, &*lake, days));
     }
+    if let Some(works) = works {
+        std::thread::spawn(move || works.keep());
+    }
     if let Some(out) = config.backup.clone() {
-        std::thread::spawn(move || backup::hourly(&store, &out));
+        let canon = config.canon.clone();
+        let private = works::private_below(&out);
+        std::thread::spawn(move || backup::hourly(&store, &canon, Some(&private), &out));
     }
     // the address bound, which is not `listen` when that asks for any port
     let bound = server
@@ -280,13 +287,29 @@ fn run() -> Result<Value, String> {
             import::export(&parts(&config)?.store, &repository, out)
                 .map_err(|problem| problem.to_string())
         }
-        "backup" => backup::backup(&parts(&config)?.store, Path::new(args.need("out")?))
-            .map_err(|problem| problem.to_string()),
+        "backup" => {
+            let private = config.backup.as_deref().map(works::private_below);
+            let out = Path::new(args.need("out")?);
+            backup::backup(
+                &parts(&config)?.store,
+                &config.canon,
+                private.as_deref(),
+                out,
+            )
+            .map_err(|problem| problem.to_string())
+        }
         "restore" => {
             let repository = args.repository()?;
             let from = Path::new(args.need("from")?);
-            backup::restore(&parts(&config)?.store, &repository, from)
-                .map_err(|problem| problem.to_string())
+            let store = parts(&config)?.store;
+            let mut report = backup::restore(&store, &repository, from)
+                .map_err(|problem| problem.to_string())?;
+            let private = config.backup.as_deref().map(works::private_below);
+            let works = works::restore(&store, private.as_deref(), from).map_err(|problem| {
+                format!("{repository} is restored, but not the works: {problem}")
+            })?;
+            report["works"] = json!(works);
+            Ok(report)
         }
         "publish" => {
             let repository = args.repository()?;

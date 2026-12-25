@@ -604,7 +604,7 @@ fn server_host_10_an_empty_volume_is_filled_from_the_host_with_every_answered_wr
     server.look().unwrap();
     let records = server.records();
     let out = world.fixture.scratch("backup");
-    backup(&server.store, &out).unwrap();
+    backup(&server.store, &canon_binary(), None, &out).unwrap();
 
     let anew = world.server("anew");
     let early = anew.write(&world.note(2));

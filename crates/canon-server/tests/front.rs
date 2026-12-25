@@ -2685,6 +2685,14 @@ const NOT_ON_A_SERVER: &[(&str, &str)] = &[
         "writes skill files on the caller's machine",
     ),
     ("skills.", "prints the skill files of the caller's binary"),
+    (
+        "works-backup",
+        "copies the database of the works, which the server does itself",
+    ),
+    (
+        "works-index",
+        "reads the works into the database, which the server does itself",
+    ),
 ];
 
 /// The operations whose schema example is refused in the story of the examples, and the state each needs. One that
