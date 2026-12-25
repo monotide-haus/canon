@@ -120,7 +120,18 @@ pub(crate) struct Request<'a> {
 pub(crate) struct Entry {
     dir: PathBuf,
     pub(crate) call: Call,
-    _turn: File,
+    _turn: Turn,
+}
+
+/// The lock of the process that works on a kept call.
+#[derive(Debug)]
+struct Turn(File);
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        // closing the file is not enough: a process that is being started at this moment has it open too, and the lock with it
+        let _ = self.0.unlock();
+    }
 }
 
 impl Entry {
@@ -311,7 +322,7 @@ fn turn_of(dir: &Path) -> PathBuf {
 }
 
 /// The turn on the kept call in `dir`; `None` when another process has it or the call is gone.
-fn turn(dir: &Path) -> Option<File> {
+fn turn(dir: &Path) -> Option<Turn> {
     // not in the folder: one with an open file in it cannot be renamed everywhere
     let place = turn_of(dir);
     own_folder(place.parent()?).ok()?;
@@ -321,7 +332,7 @@ fn turn(dir: &Path) -> Option<File> {
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let file = options.open(place).ok()?;
     file.try_lock().ok()?;
-    Some(file)
+    Some(Turn(file))
 }
 
 impl Shelf {
