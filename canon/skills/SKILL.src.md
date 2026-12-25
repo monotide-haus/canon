@@ -222,7 +222,8 @@ that git already tracks must be taken out of the commit.
 scenario's text (title, steps, tables, `Examples`, the Background and Rule it
 inherits) and lists each hit with its neighbors in the record graph: the
 records it names or that name it, the review loop around a finding, the brief
-step a scenario covers. A reference no committed source holds is a neighbor
+step a scenario covers. Works are not among them: `canon works search` finds those.
+A reference no committed source holds is a neighbor
 marked `placeholder`, never an error. `--node-kind` (repeatable) keeps hits of those
 kinds, `--expand <N>` sets the hops (default 1), `--top <N>` the hits (default
 20; there is no next page). Korean is found from three characters; a shorter text is found as a part of

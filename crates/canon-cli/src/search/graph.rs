@@ -166,13 +166,6 @@ fn record_title(version: &Version) -> String {
                     .join(" "),
             )
         }
-        RecordKind::WorkEvent => Some(
-            [pick("event"), pick("title").or_else(|| pick("work_id"))]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" "),
-        ),
         _ => pick("title").or_else(|| pick("summary")),
     }
     .filter(|title| !title.is_empty())

@@ -251,8 +251,10 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
     };
     let others = BESIDE_THE_CORPUS
         .into_iter()
-        .filter_map(|kind| records.ledger(kind).ok())
-        .flat_map(|read| &read.violations);
+        // [`GateContext::load_to_judge`] alone opens the events of works
+        .filter(|kind| *kind != RecordKind::WorkEvent || ctx.judges_every_record())
+        .filter_map(|kind| records.ledger_unreadable(kind).ok())
+        .flatten();
     let held = ctx
         .corpus_violations
         .iter()

@@ -528,6 +528,7 @@ to project records: the paths `canon schema <OPERATION> --json` lists under
 flow steps, and scenario text, and lists each hit with its neighbors in the
 record graph (`data.hits[]`, `data.neighbors[]`, `data.edges[]`, `data.counts`,
 `data.index`). Repeat `--node-kind` to keep hits of the requested kinds.
+Works are not among the records it finds: use `canon works search`.
 `--expand <N>` sets the hops (default 1); `--top <N>` caps hits (default 20, no next page).
 Korean is found from three characters; a shorter text is found as a part of a
 node's text, in id order. The text is read as typed. An empty text is exit 2
