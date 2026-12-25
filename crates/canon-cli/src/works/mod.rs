@@ -33,5 +33,5 @@ pub(crate) mod search;
 pub(crate) mod settle;
 pub(crate) mod stops;
 pub(crate) mod take_over;
-mod view;
+pub(crate) mod view;
 pub(crate) mod withdraw;

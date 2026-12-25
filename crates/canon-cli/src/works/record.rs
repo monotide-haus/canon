@@ -87,6 +87,29 @@ pub fn refuse_ignored(repo: &Path, work: &str) -> Result<(), Ignored> {
     })
 }
 
+fn id_of_key(repository: &str, key: &str, of: &[&str]) -> ulid::Ulid {
+    let mut hash = Sha256::new();
+    for part in [repository, key].iter().chain(of) {
+        hash.update((part.len() as u64).to_be_bytes());
+        hash.update(part);
+    }
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&hash.finalize()[..16]);
+    ulid::Ulid::from_bytes(bytes)
+}
+
+const OF_WORK: &[&str] = &["work"];
+
+/// The id of a work, in small letters as the name of its folder is written.
+fn written(id: ulid::Ulid) -> String {
+    id.to_string().to_ascii_lowercase()
+}
+
+/// The id of the work that `key` opens in `repository`, for a caller that has to know it before the work is open.
+pub(crate) fn work_of_key(repository: &str, key: &str) -> String {
+    written(id_of_key(repository, key, OF_WORK))
+}
+
 /// Where the ids of what a call records come from: its key and what it asks for, or chance.
 #[derive(Debug, Clone)]
 pub(crate) struct Ids<'a> {
@@ -107,24 +130,14 @@ impl<'a> Ids<'a> {
     }
 
     fn id(&self, of: &[&str]) -> ulid::Ulid {
-        let Some(key) = self.key else {
-            return ulid::Ulid::new();
-        };
-        let mut hash = Sha256::new();
-        for part in [self.repository.as_str(), key].iter().chain(of) {
-            hash.update((part.len() as u64).to_be_bytes());
-            hash.update(part);
-        }
-        let mut bytes = [0; 16];
-        bytes.copy_from_slice(&hash.finalize()[..16]);
-        ulid::Ulid::from_bytes(bytes)
+        self.key
+            .map_or_else(ulid::Ulid::new, |key| id_of_key(&self.repository, key, of))
     }
 
     /// The id of a work that is opened without one. It comes from the key alone, so a key that opened another work is known even
     /// when the database was lost.
     pub(crate) fn work(&self) -> Result<WorkId, CliError> {
-        // in small letters, as the name of its folder is written
-        WorkId::parse(self.id(&["work"]).to_string().to_ascii_lowercase())
+        WorkId::parse(written(self.id(OF_WORK)))
             .map_err(|error| crate::cli_error::failed("INTERNAL", error.to_string()))
     }
 
