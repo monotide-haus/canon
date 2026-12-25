@@ -32,7 +32,9 @@ canon does not expand macros and runs nothing. It says it cannot tell, and count
   function under no test attribute), or the package composes function names (`fn [<…>]` of `paste!`, `fn case_~N` of
   `seq!`);
 - an earlier segment of the case is a function of that package that is no known generator, under any attribute or none:
-  an attribute canon does not know (`#[apply(…)]` of `rstest_reuse`, `#[test_casing]`) may name cases after it;
+  an attribute canon does not know (`#[apply(…)]` of `rstest_reuse`, `#[test_casing]`) may name cases after it. A
+  segment with a module of the package between it and the last one is a module of the path, not such a function: in
+  `config::tests::gone`, a `fn config` elsewhere in the package changes nothing;
 - the test function is in the tree but not in the package the report names, as after a move or a renamed crate, or the
   package is not in a tree that has submodules;
 - the report is not one of a cargo package (another runner, a doc test, a name that is no Rust path), or the report

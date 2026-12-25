@@ -42,6 +42,8 @@ struct Places {
     tests: Vec<(Option<usize>, bool)>,
     /// The packages with a function of this name under any other attribute, or none.
     functions: BTreeSet<usize>,
+    /// The packages with a module of this name.
+    modules: BTreeSet<usize>,
     /// The packages that write the name in any other way.
     written: BTreeSet<usize>,
 }
@@ -130,17 +132,20 @@ impl<'n> TestTree<'n> {
             || self.partial
             || self.packages.is_empty()
             || (at.is_none() && self.submodules);
+        // Whether a module stands between the segment looked at and the last one.
+        let mut past_module = false;
         for parent in names.filter_map(|name| self.names.get(name)) {
             if tested(parent, true) {
                 return Look::Found;
             }
             // A function of this package under an attribute canon does not know may name cases after itself
-            // (`#[apply(…)]`, `#[test_casing]`); a generator in another package may have been moved there.
-            unsettled |= here(&parent.functions)
-                || parent
-                    .tests
-                    .iter()
-                    .any(|(owner, generator)| *generator || (at.is_some() && *owner == at));
+            // (`#[apply(…)]`, `#[test_casing]`); a generator in another package may have been moved there. The cases of
+            // a function hold no module of the source, so a segment before one is a module of the path.
+            let function = here(&parent.functions)
+                || at.is_some() && parent.tests.iter().any(|(owner, _)| *owner == at);
+            unsettled |=
+                parent.tests.iter().any(|(_, generator)| *generator) || (function && !past_module);
+            past_module |= here(&parent.modules);
         }
         if unsettled {
             Look::Untold
@@ -157,6 +162,7 @@ impl<'n> TestTree<'n> {
         // `fn` was the last word; then `fn [`, which `paste!` follows with `<`; or `fn name`, which `seq!` follows
         // with `~`.
         let (mut after_fn, mut after_fn_bracket, mut after_name) = (false, false, false);
+        let mut after_mod = false;
         scan(text, |token| {
             if let Some(open) = attribute.as_mut() {
                 if let Token::Word(word) = token {
@@ -192,8 +198,16 @@ impl<'n> TestTree<'n> {
                     _ => {}
                 }
             }
+            if std::mem::take(&mut after_mod) {
+                if let Token::Word(name) = token {
+                    if let Some(places) = self.names.get_mut(name) {
+                        places.modules.extend(package);
+                    }
+                }
+            }
             match token {
                 Token::Word("fn") => after_fn = true,
+                Token::Word("mod") => after_mod = true,
                 Token::Word(word) => self.written(package, word),
                 Token::Text(text) => self.written_in(package, text),
                 Token::Mark(b'[') if hash => attribute = Some(Attribute::default()),
@@ -502,6 +516,8 @@ fn cased(n: u32) {}
 #[test]
 fn single() {}
 mod tests {}
+fn config() {}
+mod config;
 made_by_a_macro!(from_an_argument);
 "##;
 
@@ -540,6 +556,7 @@ made_by_a_macro!(from_an_argument);
             "cased",
             "single",
             "case_1",
+            "config",
         ];
         let tree = tree(&names);
         for found in [
@@ -555,6 +572,8 @@ made_by_a_macro!(from_an_argument);
             "in_a_comment",
             "in_a_nested_comment",
             "still_in_it",
+            // `config` is a function too, but a module stands after it: it is the path, not what generated the case.
+            "config::tests::deleted",
         ] {
             assert_eq!(tree.look_up("own", gone), Look::Gone, "{gone}");
         }
