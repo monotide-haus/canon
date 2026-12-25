@@ -1,7 +1,8 @@
 # canon-works
 
-Before you start something, find out whether it exists or somebody has it, then say that you do it. A work is somebody
-doing something about an item: a section of the design, a scenario, or a standing subject of the repository.
+Find out whether something exists or somebody has it before you start; open, hold, hand over and close a work.
+
+A work is somebody doing something about an item: a section of the design, a scenario, or a standing subject of the repository.
 
 ## A small fix: one line to open, one to close
 

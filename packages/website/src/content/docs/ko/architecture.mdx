@@ -36,7 +36,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   연결합니다. `Task.depends_on`은 플랜 코퍼스에서 추출한
   **선언된** 플랜 의도입니다 — canon은 이 의존성을 기록할 뿐,
   스케줄링하거나 실행하지 않습니다. dispatch는 불변 content-addressed
-  ContextPack 계보도 기록합니다. 자세한 내용은 [`context-pack`](/ko/cli/#setup)을
+  ContextPack 계보도 기록합니다. 자세한 내용은 [`context-pack`](/ko/cli/#canon-context-packs)을
   참고하세요.
 - **canon-store** — 레코드 종류마다 git으로 추적되는 ledger 또는 sqlite 진행 상태
   데이터베이스로 보내는 `Store` 하나입니다.
@@ -59,7 +59,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   절대 수동 편집하지 않는 markdown 상태 리포트와, 대시보드가 읽는
   `--snapshot` Parquet export를 담당합니다. 리포트에는 9개 mart가
   포함되고 대시보드는 의도적으로 6개 패널만 렌더링합니다.
-  [CLI surface](/ko/cli/#surface)를 참고하세요.
+  [CLI surface](/ko/cli/#명령-레퍼런스)를 참고하세요.
 - **canon-cli** — 위 모든 것이 연결되는 단일 엔트리포인트 바이너리입니다.
   CLI는 ATIP 2.0 CLI L2를 선언합니다. `canon schema --json`으로 컬렉션, operation,
   공유 인자를 조회할 수 있습니다. operation ID 뒤에 `--schemas`를 붙이면 JSON Schema를
@@ -95,7 +95,7 @@ append-only Hive 파티션 JSON으로 일반 PR diff에서 리뷰할 수 있습�
 
 Retention은 `canon purge`가 맡으며, allowlist된 운영 레코드만 제거합니다.
 Git history는 이 lifecycle의 대상이 아닙니다.
-[CLI 레퍼런스](/ko/cli/#surface)를 참고하세요.
+[CLI 레퍼런스](/ko/cli/#명령-레퍼런스)를 참고하세요.
 
 ## 플라이휠
 
