@@ -53,3 +53,5 @@ One test can prove several scenarios, and its author puts all their ids at the s
 |---|---|---|
 | [Every completion has evidence](ARCHITECTURE.md#3-every-completion-has-evidence) | a scenario gets the evidence of each test that names it as its own | none |
 | `evidence.add.22`: a case binds only to its own leading id, never to one it mentions | the ids at the start of a title are all its own | wider: the scenario said nothing of several ids at the start |
+
+Approved: journey 2026-12-25T09:38:45Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAP55WMRQW94BPFY4YMZCQRW)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAP55WMRQW94BPFY4YMZCQRW) (code tree 56a09b3803323e4954a2606fcddcab2f11e077bd) (brief sha256:8e6fde837fa3798066484e64ffe5475124c09085ec668053d194046669c52501)

@@ -2631,8 +2631,22 @@ mod tests {
             ],
             "cart.add.05 is only mentioned"
         );
-        let unindexed: Vec<&str> = batch.unindexed.iter().map(|(id, _)| id.as_str()).collect();
-        assert_eq!(unindexed, ["cart.add.09", "cart.add.12", "cart_add_13"]);
+        let unindexed: Vec<(&str, &str)> = batch
+            .unindexed
+            .iter()
+            .map(|(id, case)| (id.as_str(), case.as_str()))
+            .collect();
+        assert_eq!(
+            unindexed,
+            [
+                (
+                    "cart.add.09",
+                    "cart.add.04, cart.add.09. Refuses what cart.add.05 takes"
+                ),
+                ("cart.add.12", "Both"),
+                ("cart_add_13", "cart_add_13 cart.add.08: takes ten"),
+            ]
+        );
         assert_eq!(batch.without_id, 0);
     }
 
