@@ -40,6 +40,7 @@ pub mod task;
 pub mod text;
 pub mod top;
 pub mod workflow;
+pub mod works;
 
 pub use adapter::AdapterCommand;
 pub use artifacts::ArtifactsCommand;
@@ -73,6 +74,7 @@ pub use task::TaskCommand;
 pub use text::{FileCommand, TextCommand};
 pub use top::*;
 pub use workflow::WorkflowCommand;
+pub use works::WorkCommand;
 
 use clap::{CommandFactory, Parser, Subcommand};
 
@@ -296,6 +298,16 @@ pub enum Command {
         #[command(subcommand)]
         action: ItemCommand,
     },
+    /// Who does what about which item, what came of it, and who holds it now
+    #[command(name = "works")]
+    Work {
+        #[command(subcommand)]
+        action: WorkCommand,
+    },
+    /// Read the works and the items of this repository into the database of the works; for a canon server
+    WorksIndex(works::WorksIndexArgs),
+    /// Copy the database of the works while others use it; for a canon server
+    WorksBackup(works::WorksBackupArgs),
     /// Index a validated .feature corpus into the scenario ledger
     Inventory {
         #[command(subcommand)]

@@ -33,6 +33,7 @@ pub mod task;
 pub mod text;
 mod top;
 pub mod workflow;
+pub mod works;
 
 use crate::cli::top::{
     CompletionArgs, ContextArgs, DashboardArgs, FormatArgs, InitArgs, InitCheckArgs, MigrateArgs,
@@ -87,6 +88,9 @@ pub fn run(cli: Cli) -> ExitCode {
                 ExitCode::from(crate::works::items::run_list(&args))
             }
         },
+        Command::Work { action } => works::run(action),
+        Command::WorksIndex(args) => works::run_index(&args),
+        Command::WorksBackup(args) => works::run_backup(&args),
         Command::Inventory { action } => inventory::run(action),
         Command::Gate { action } => gate::run(action),
         Command::Evidence { action } => evidence::run(*action),

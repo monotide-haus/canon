@@ -205,8 +205,34 @@ fn helper_answers(line: &str, code: &str) -> bool {
             .any(|(marker, codes, _)| line.contains(marker.as_str()) && codes.contains(&code))
 }
 
-/// Codes registered ahead of the commands that emit them (none: every code is emitted).
-const AWAITING_WIRING: &[&str] = &[];
+/// Codes registered ahead of the commands that emit them: those of `canon works`.
+const AWAITING_WIRING: &[&str] = &[
+    "WORKS_DB_CORRUPT",
+    "WORKS_DB_UNAVAILABLE",
+    "WORK_ANSWER_INVALID",
+    "WORK_ANSWER_REQUIRED",
+    "WORK_BRIEF_REQUIRED",
+    "WORK_DELIVERABLE_REQUIRED",
+    "WORK_EVENT_NOT_FOUND",
+    "WORK_FILE_INVALID",
+    "WORK_HOLD_CONFLICT",
+    "WORK_HOLD_REQUIRED",
+    "WORK_HOLD_STALE",
+    "WORK_NOT_FOUND",
+    "WORK_OPEN_CONFLICT",
+    "WORK_PERFORMER_CONFLICT",
+    "WORK_PERFORMER_REQUIRED",
+    "WORK_PRIVATE_DENIED",
+    "WORK_RECORD_CONFLICT",
+    "WORK_REOPEN_REASON_REQUIRED",
+    "WORK_RESULT_INVALID",
+    "WORK_RESULT_REQUIRED",
+    "WORK_ROWS_INCOMPLETE",
+    "WORK_SEARCH_REQUIRED",
+    "WORK_SELF_LOOK_DENIED",
+    "WORK_STATE_CONFLICT",
+    "WORK_TRIAL_REQUIRED",
+];
 
 /// For each source file, the command prefixes that get a code the file builds
 /// without an `emit("canon …")` next to it: helpers, `to_cli_error`

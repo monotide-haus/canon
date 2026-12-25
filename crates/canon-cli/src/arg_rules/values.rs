@@ -149,6 +149,32 @@ pub(crate) static TABLES: Tables = Tables {
             ],
             "actor",
         ),
+        DomainRow::new(
+            Scope::Arguments(
+                &[
+                    "works ask",
+                    "works block",
+                    "works claim",
+                    "works close",
+                    "works hand",
+                    "works look",
+                    "works open",
+                    "works release",
+                    "works save",
+                    "works settle",
+                    "works take-over",
+                    "works wait",
+                    "works withdraw",
+                ],
+                "actor",
+            ),
+            Domain::matching(LINE_TEXT),
+        )
+        .inside(&["impl", " impl ", "impl\n", "\timpl"])
+        .outside(TEXT_OUTSIDE),
+        // -------------------------------------------------------------------- the people and things a work names: --whom, --on
+        name(&["works ask"], "whom"),
+        name(&["works block", "works wait"], "on"),
         // ------------------------------------------------------------------------------------------- a name: --approver
         name(
             &[
@@ -239,6 +265,19 @@ pub(crate) static TABLES: Tables = Tables {
                     "scenarios retire",
                     "scenarios supersede",
                 ],
+                "ref",
+            ),
+            Domain::matching(NOT_BLANK),
+        )
+        .inside(&["https://example.com/pr/147", " a "])
+        .outside(&["", " ", "\t"]),
+        sentence(
+            &["works open", "works take-over", "works withdraw"],
+            "reason",
+        ),
+        DomainRow::new(
+            Scope::Arguments(
+                &["works ask", "works block", "works settle", "works wait"],
                 "ref",
             ),
             Domain::matching(NOT_BLANK),
