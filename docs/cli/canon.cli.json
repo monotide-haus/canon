@@ -1174,6 +1174,11 @@
           },
           {
             "effect": "write",
+            "operation": "works-import",
+            "summary": "Bring in the works of another tool, all of them or none; for a canon server"
+          },
+          {
+            "effect": "write",
             "operation": "works-index",
             "summary": "Read the works and the items of this repository into the database of the works; for a canon server"
           },
@@ -1200,6 +1205,12 @@
             "on": "collection",
             "operation": "works.close",
             "summary": "Close a work you hold with the result of each deliverable"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "works.describe",
+            "summary": "Say what a work that came from another tool is about and delivers, and compare it with the others"
           },
           {
             "effect": "read",
@@ -60185,6 +60196,493 @@
     },
     {
       "arguments": {
+        "operation": "works-import"
+      },
+      "data": {
+        "arguments": [
+          {
+            "help": "The works: a text file with one JSON object a line",
+            "name": "file",
+            "required": true,
+            "valueType": "path",
+            "x-canon": {
+              "option": "--file"
+            }
+          },
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--dry-run"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORKS_IMPORT_FAILED",
+          "WORK_FILE_INVALID",
+          "WORK_RECORD_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "dryRun": true,
+            "file": "works.ndjson",
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "replay-safe",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "operation": "works-import",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorksImportReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchWorksImportReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Bring in the works of another tool, all of them or none; for a canon server",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": [
+            "orchestrator"
+          ]
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works-import",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "works-import",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "file": "works.ndjson",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "file": "works.ndjson"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BatchWorksImportReportWorksImportReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchWorksImportReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "BatchWorksImportReportWorksImportReport": {
+            "description": "The `works-import` report.",
+            "properties": {
+              "added": {
+                "description": "The works that were recorded, or would be with `--dry-run`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "asks": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "drafts": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "held": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "open": {
+                "description": "Those that are not over.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "problems": {
+                "description": "What keeps the file out, in the order of its lines. Nothing was recorded then.",
+                "items": {
+                  "$ref": "#/schemas/ImportProblem"
+                },
+                "type": "array"
+              },
+              "same": {
+                "description": "The works that are there already and say the same.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "sha256": {
+                "description": "The digest of the file.",
+                "type": "string"
+              },
+              "waits": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "works": {
+                "description": "The lines of the file.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "works",
+              "open",
+              "held",
+              "drafts",
+              "asks",
+              "waits",
+              "added",
+              "same",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "ImportProblem": {
+            "properties": {
+              "field": {
+                "description": "The field, as `holder.number` or `asks.0.whom`; absent when the line as a whole does not read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "The id of the work, when the line has one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "line": {
+                "description": "From 1.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "line",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
+                "type": "boolean"
+              },
+              "file": {
+                "description": "The works: a text file with one JSON object a line",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "WorksImportReport": {
+            "description": "The `works-import` report.",
+            "properties": {
+              "added": {
+                "description": "The works that were recorded, or would be with `--dry-run`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "asks": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "drafts": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "held": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "open": {
+                "description": "Those that are not over.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "problems": {
+                "description": "What keeps the file out, in the order of its lines. Nothing was recorded then.",
+                "items": {
+                  "$ref": "#/schemas/ImportProblem"
+                },
+                "type": "array"
+              },
+              "same": {
+                "description": "The works that are there already and say the same.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "sha256": {
+                "description": "The digest of the file.",
+                "type": "string"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              },
+              "waits": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "works": {
+                "description": "The lines of the file.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "works",
+              "open",
+              "held",
+              "drafts",
+              "asks",
+              "waits",
+              "added",
+              "same",
+              "sha256"
+            ],
+            "title": "WorksImportReport",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "works-index"
       },
       "data": {
@@ -61555,12 +62053,15 @@
                 "type": "string"
               },
               "to": {
-                "type": "string"
+                "description": "Absent when it was for nobody in particular.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "from",
-              "to",
               "at",
               "text"
             ],
@@ -61656,6 +62157,25 @@
               }
             ]
           },
+          "Released": {
+            "description": "The end of a hold.",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "note": {
+                "description": "Why, as its holder said it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
+          },
           "TakenFrom": {
             "description": "The holder a work was taken from.",
             "properties": {
@@ -61717,6 +62237,17 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Released"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The end of the hold before this one."
               },
               "rows": {
                 "description": "The rows that are left.",
@@ -61798,6 +62329,17 @@
               "id": {
                 "type": "string"
               },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Released"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The end of the hold before this one."
+              },
               "rows": {
                 "description": "The rows that are left.",
                 "items": {
@@ -61858,7 +62400,7 @@
             "domain": {
               "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
             },
-            "help": "The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`",
+            "help": "The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`; in a repository without code `<row>=<owner/name>#<number>`, a commit or an address",
             "name": "delivered",
             "repeatable": true,
             "x-canon": {
@@ -61999,6 +62541,7 @@
           "UPSTREAM_UNAVAILABLE",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
+          "WORK_DESCRIPTION_REQUIRED",
           "WORK_FILE_INVALID",
           "WORK_HOLD_REQUIRED",
           "WORK_HOLD_STALE",
@@ -62212,7 +62755,7 @@
                 "type": "boolean"
               },
               "delivered": {
-                "description": "The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`",
+                "description": "The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`; in a repository without code `<row>=<owner/name>#<number>`, a commit or an address",
                 "items": {
                   "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
@@ -62383,6 +62926,1246 @@
             ],
             "title": "WorkCloseReport",
             "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.describe"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The work: its id, one it had in the other tool, or 8 or more digits of its short number",
+            "name": "id",
+            "required": true
+          },
+          {
+            "cli": {
+              "position": 1,
+              "valueName": "ITEM_ID",
+              "variadic": true
+            },
+            "domain": {
+              "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$"
+            },
+            "help": "What the work is about, as `works open` takes it",
+            "name": "items",
+            "repeatable": true,
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "KIND"
+            },
+            "defaultNote": "`fix` for one item without a list",
+            "help": "What kind of work it is; a work on one item without a list is a fix when none is given",
+            "name": "workKind",
+            "possibleValues": [
+              "build",
+              "documentation",
+              "research",
+              "survey",
+              "fix"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--work-kind"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "defaultNote": "the title it came with",
+            "help": "What the work is called (default: the title it came with)",
+            "name": "title",
+            "x-canon": {
+              "option": "--title"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "PATH"
+            },
+            "help": "The list the work is about: a text file with one row a line, `<row>` or `<row><TAB><version>`",
+            "name": "rows",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--rows"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*$"
+            },
+            "help": "Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need",
+            "name": "deliver",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--deliver"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "How this work stands to an open or a withdrawn one: `join`, `use`, `rest`, `split` or `separately`, as `<answer>:<work>`",
+            "name": "answer",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--answer"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Why the work is done separately",
+            "name": "reason",
+            "x-canon": {
+              "option": "--reason"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$"
+            },
+            "help": "Why a finished result is opened again: `after`, `omitted`, `wrong`, `changed` or `conflicts`, as `<reason>:<work>`",
+            "name": "because",
+            "x-canon": {
+              "option": "--because"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
+            "help": "The number of a directive the work answers, beside those it came with",
+            "name": "directive",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--directive"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$"
+            },
+            "help": "A branch the work is done on, beside those it came with",
+            "name": "branch",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--branch"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "defaultNote": "the repositories it came with",
+            "domain": {
+              "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$"
+            },
+            "help": "The repository a work is for, `<owner/name>`, or `none` (default: as it came). Several times for several",
+            "name": "forRepository",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--for-repository"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "constraints": [
+          {
+            "if": {
+              "name": "reason"
+            },
+            "require": [
+              "answer"
+            ],
+            "rule": "requires"
+          }
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "ITEM_NOT_FOUND",
+          "ITEM_SOURCE_INVALID",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_ANSWER_INVALID",
+          "WORK_ANSWER_REQUIRED",
+          "WORK_DELIVERABLE_REQUIRED",
+          "WORK_FILE_INVALID",
+          "WORK_HOLD_CONFLICT",
+          "WORK_NOT_FOUND",
+          "WORK_OPEN_CONFLICT",
+          "WORK_PERFORMER_CONFLICT",
+          "WORK_PERFORMER_REQUIRED",
+          "WORK_RECORD_CONFLICT",
+          "WORK_REOPEN_REASON_REQUIRED",
+          "WORK_STATE_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "id": "5ad569a6",
+            "items": [
+              "design#login"
+            ],
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "once",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "works.describe",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkDescribeReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchWorkDescribeReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Say what a work that came from another tool is about and delivers, and compare it with the others",
+        "validators": [
+          {
+            "arguments": [
+              "items",
+              "workKind",
+              "rows"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "a work about several items or with a list is no fix: it names its kind."
+          },
+          {
+            "arguments": [
+              "deliver",
+              "workKind"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "a work that several deliver is no fix: it names its kind."
+          },
+          {
+            "arguments": [
+              "title"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the title is one line: it holds no line break."
+          },
+          {
+            "arguments": [
+              "answer"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work."
+          },
+          {
+            "arguments": [
+              "forRepository"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`none` stands alone: a work of no repository is for no other either."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.describe",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "works.describe",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "items": [
+                "design#login",
+                "design#payment"
+              ],
+              "session": "s1"
+            },
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "rows": "rows.txt",
+              "session": "s1",
+              "workKind": "fix"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "deliver": [
+                "tests=bo"
+              ],
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1",
+              "title": "Log\nin"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "answer": [
+                "later:5ad569a6"
+              ],
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "forRepository": [
+                "none",
+                "acme/widget"
+              ],
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ]
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkOpenReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchWorkDescribeReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Holder": {
+            "description": "Who holds a work.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
+              "session": {
+                "type": "string"
+              },
+              "silent": {
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
+                "type": "boolean"
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor",
+              "session",
+              "number",
+              "since",
+              "seen"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "answer": {
+                "description": "How this work stands to an open or a withdrawn one: `join`, `use`, `rest`, `split` or `separately`, as `<answer>:<work>`",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "because": {
+                "description": "Why a finished result is opened again: `after`, `omitted`, `wrong`, `changed` or `conflicts`, as `<reason>:<work>`",
+                "pattern": "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$",
+                "type": "string"
+              },
+              "branch": {
+                "description": "A branch the work is done on, beside those it came with",
+                "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "deliver": {
+                "description": "Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need",
+                "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "directive": {
+                "description": "The number of a directive the work answers, beside those it came with",
+                "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "forRepository": {
+                "description": "The repository a work is for, `<owner/name>`, or `none` (default: as it came). Several times for several",
+                "items": {
+                  "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "description": "The work: its id, one it had in the other tool, or 8 or more digits of its short number",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "items": {
+                "description": "What the work is about, as `works open` takes it",
+                "items": {
+                  "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "reason": {
+                "description": "Why the work is done separately",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "rows": {
+                "description": "The list the work is about: a text file with one row a line, `<row>` or `<row><TAB><version>`",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "title": {
+                "description": "What the work is called (default: the title it came with)",
+                "type": "string"
+              },
+              "workKind": {
+                "description": "What kind of work it is; a work on one item without a list is a fix when none is given",
+                "enum": [
+                  "build",
+                  "documentation",
+                  "research",
+                  "survey",
+                  "fix"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "items",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "NotCompared": {
+            "description": "A repository, or in it one source of items or the records of one work, that could not be read when the work was compared.",
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "repository": {
+                "type": "string"
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "work": {
+                "description": "The name of the folder of the work's records.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "repository",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "Overlapping": {
+            "description": "Another work that has something in common with one.",
+            "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "current": {
+                "description": "Named as the current result of its items.",
+                "type": "boolean"
+              },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Holder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "private": {
+                "type": "boolean"
+              },
+              "reason": {
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "results": {
+                "description": "The results, as `<row>: <place>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "shared": {
+                "description": "What the two share, one sentence each.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "description": "Absent for a private work this caller may not read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "shared"
+            ],
+            "type": "object"
+          },
+          "RowsLeft": {
+            "description": "What a work got of the list of earlier ones.",
+            "properties": {
+              "also": {
+                "description": "The other works that have a row of the list, the last closed first. Of a row in several, the last one counts.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "cannotBeTold": {
+                "description": "The rows they finished without a version on both sides: canon cannot tell whether they changed, and leaves them out.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "changed": {
+                "description": "The rows they finished that have another version now.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "of": {
+                "description": "The earlier work: the one the reason names, or the last that has a row of the list.",
+                "type": "string"
+              },
+              "open": {
+                "description": "The rows they left open, and those none of them has.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "of",
+              "open",
+              "changed",
+              "cannotBeTold"
+            ],
+            "type": "object"
+          },
+          "SameWords": {
+            "description": "The works in other repositories that have all the words of a search, or of a title when nothing was searched for.",
+            "properties": {
+              "more": {
+                "description": "How many more there are.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "words": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "works": {
+                "description": "At most three, the last opened first.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "words",
+              "works"
+            ],
+            "type": "object"
+          },
+          "WorkDescribeReport": {
+            "description": "The `works open` and `works describe` report.",
+            "properties": {
+              "closedRepositories": {
+                "description": "How many repositories the caller may not read.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "hold": {
+                "description": "The number of the caller's hold; absent when he does not hold the work.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/schemas/WorkKind"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "notCompared": {
+                "items": {
+                  "$ref": "#/schemas/NotCompared"
+                },
+                "type": "array"
+              },
+              "notComparedThere": {
+                "description": "How many of the repositories the caller may not read, their sources of items and their works were not compared.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "notVerified": {
+                "description": "The targets canon could not look at, since their repository is not on this server: compared by their id alone.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "overlapThere": {
+                "description": "One of those has a work that overlaps.",
+                "type": "boolean"
+              },
+              "privateOverlapIn": {
+                "description": "The repositories the caller may read and not write in that have a private work which overlaps.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RowsLeft"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The rows the work got of a list that another work had."
+              },
+              "sameWords": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SameWords"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The works in other repositories that have the same words. They ask for no answer either."
+              },
+              "shown": {
+                "description": "The works that have something in common with this one and ask for no answer.",
+                "items": {
+                  "$ref": "#/schemas/Overlapping"
+                },
+                "type": "array"
+              },
+              "thisFolderAlone": {
+                "description": "No server keeps the holds: this one is known in this folder alone.",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "kind"
+            ],
+            "title": "WorkOpenReport",
+            "type": "object"
+          },
+          "WorkKind": {
+            "enum": [
+              "build",
+              "documentation",
+              "research",
+              "survey",
+              "fix"
+            ],
+            "type": "string"
+          },
+          "WorkLine": {
+            "description": "One work in a list.",
+            "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "current": {
+                "description": "Named as the current result of its items.",
+                "type": "boolean"
+              },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Holder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "private": {
+                "type": "boolean"
+              },
+              "reason": {
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "results": {
+                "description": "The results, as `<row>: <place>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "description": "Absent for a private work this caller may not read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "WorkOpenReport": {
+            "description": "The `works open` and `works describe` report.",
+            "properties": {
+              "closedRepositories": {
+                "description": "How many repositories the caller may not read.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "hold": {
+                "description": "The number of the caller's hold; absent when he does not hold the work.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/schemas/WorkKind"
+              },
+              "notCompared": {
+                "items": {
+                  "$ref": "#/schemas/NotCompared"
+                },
+                "type": "array"
+              },
+              "notComparedThere": {
+                "description": "How many of the repositories the caller may not read, their sources of items and their works were not compared.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "notVerified": {
+                "description": "The targets canon could not look at, since their repository is not on this server: compared by their id alone.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "overlapThere": {
+                "description": "One of those has a work that overlaps.",
+                "type": "boolean"
+              },
+              "privateOverlapIn": {
+                "description": "The repositories the caller may read and not write in that have a private work which overlaps.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RowsLeft"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The rows the work got of a list that another work had."
+              },
+              "sameWords": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SameWords"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The works in other repositories that have the same words. They ask for no answer either."
+              },
+              "shown": {
+                "description": "The works that have something in common with this one and ask for no answer.",
+                "items": {
+                  "$ref": "#/schemas/Overlapping"
+                },
+                "type": "array"
+              },
+              "thisFolderAlone": {
+                "description": "No server keeps the holds: this one is known in this folder alone.",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "kind"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
           }
         }
       }
@@ -62658,12 +64441,15 @@
                 "type": "string"
               },
               "to": {
-                "type": "string"
+                "description": "Absent when it was for nobody in particular.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "from",
-              "to",
               "at",
               "text"
             ],
@@ -62721,6 +64507,10 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
               "session": {
                 "type": "string"
               },
@@ -62736,7 +64526,211 @@
               "actor",
               "session",
               "number",
-              "since"
+              "since",
+              "seen"
+            ],
+            "type": "object"
+          },
+          "ImportedAsk": {
+            "description": "A question to a person.",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "$ref": "#/schemas/WorkEventId",
+                "description": "What a `settle` names; made by canon."
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "whom": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "whom"
+            ],
+            "type": "object"
+          },
+          "ImportedBrief": {
+            "description": "The brief of the last hand-over.",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "to": {
+                "description": "Absent when it was for nobody in particular.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "at",
+              "text"
+            ],
+            "type": "object"
+          },
+          "ImportedDraft": {
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "by": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "by",
+              "at",
+              "text"
+            ],
+            "type": "object"
+          },
+          "ImportedEnd": {
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "how": {
+                "$ref": "#/schemas/ImportedHow"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "results": {
+                "description": "Each `<owner>/<name>#<number>`, a commit or an address.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "at",
+              "how"
+            ],
+            "type": "object"
+          },
+          "ImportedHold": {
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seen_at": {
+                "description": "The last sign of life of the session.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "session": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor",
+              "session",
+              "number",
+              "seen_at"
+            ],
+            "type": "object"
+          },
+          "ImportedHow": {
+            "enum": [
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
+          },
+          "ImportedRelease": {
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
+          },
+          "ImportedWait": {
+            "description": "`wait` and `block`.",
+            "properties": {
+              "id": {
+                "$ref": "#/schemas/WorkEventId",
+                "description": "What a `settle` names; made by canon."
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "until": {
+                "description": "When the wait ends at the latest.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "what": {
+                "description": "What the work waits for, or the work it blocks.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "what"
             ],
             "type": "object"
           },
@@ -62880,6 +64874,25 @@
               "finding_settlement"
             ],
             "type": "string"
+          },
+          "Released": {
+            "description": "The end of a hold.",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "note": {
+                "description": "Why, as its holder said it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
           },
           "ReopenReason": {
             "oneOf": [
@@ -63131,6 +65144,13 @@
                   }
                 ],
                 "description": "What ended it; absent while it stands."
+              },
+              "until": {
+                "description": "When a wait ends at the latest.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -63210,6 +65230,34 @@
                 "properties": {
                   "event": {
                     "const": "open",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "event"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/schemas/WorkImport",
+                "description": "A work that was begun in another tool: everything that tool knew of it.",
+                "properties": {
+                  "event": {
+                    "const": "import",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "event"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/schemas/WorkOpening",
+                "description": "What a work that was brought in is about and delivers, which its import cannot say.",
+                "properties": {
+                  "event": {
+                    "const": "describe",
                     "type": "string"
                   }
                 },
@@ -63534,6 +65582,23 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "formerIds": {
+                "description": "The ids it had in the tool it came from.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "holdEnded": {
                 "description": "How the last hold ended, when nobody holds the work.",
                 "type": [
@@ -63574,7 +65639,14 @@
                 "type": "boolean"
               },
               "reason": {
-                "description": "Why it was withdrawn.",
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "receiver": {
+                "description": "Who it was last given to.",
                 "type": [
                   "string",
                   "null"
@@ -63589,6 +65661,17 @@
                   "array",
                   "null"
                 ]
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Released"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When nobody holds it: the end of its last hold."
               },
               "repository": {
                 "description": "The repository it was opened in; absent for the one the command works on.",
@@ -63622,6 +65705,15 @@
                 },
                 "type": "array"
               },
+              "shifts": {
+                "description": "How often another session took it; absent for a private work this caller may not read.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "state": {
                 "$ref": "#/schemas/WorkState"
               },
@@ -63638,6 +65730,10 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
               },
               "waits": {
                 "description": "The questions, waits and blocks: those that stand first.",
@@ -63707,6 +65803,139 @@
             "description": "1 to 128 characters of `A-Za-z0-9._~:@-`: a ULID in lowercase when canon makes it, else the id its maker gave — joins: work ↔ its events ↔ the works that answer it",
             "type": "string"
           },
+          "WorkImport": {
+            "description": "`import`: one work as another tool kept it. Who holds it, its draft and its brief are those of that tool.",
+            "properties": {
+              "asks": {
+                "description": "The questions without an answer.",
+                "items": {
+                  "$ref": "#/schemas/ImportedAsk"
+                },
+                "type": "array"
+              },
+              "branches": {
+                "description": "As `<owner>/<name>:<branch>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "brief": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ImportedBrief"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "directives": {
+                "description": "The numbers of the directives the work answers, never their text.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "draft": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ImportedDraft"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ended": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ImportedEnd"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "for_repositories": {
+                "description": "The repositories the work is for, as `<owner>/<name>`; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "former_ids": {
+                "description": "The other ids the work is found by.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ImportedHold"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_number": {
+                "description": "The highest number a hold had, when nobody holds the work.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "opened_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "receiver": {
+                "description": "Who the work is meant for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ImportedRelease"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "shifts": {
+                "default": 0,
+                "description": "How often another session took the work.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "waits": {
+                "items": {
+                  "$ref": "#/schemas/ImportedWait"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "title",
+              "opened_at",
+              "for_repositories",
+              "shifts"
+            ],
+            "type": "object"
+          },
           "WorkKind": {
             "enum": [
               "build",
@@ -63741,7 +65970,7 @@
             "type": "object"
           },
           "WorkOpening": {
-            "description": "`open`: what the work is about, what it delivers, and what its author looked for first.",
+            "description": "`open` and `describe`: what the work is about, what it delivers, and what its author looked for first.",
             "properties": {
               "branches": {
                 "items": {
@@ -63761,6 +65990,16 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "for_repositories": {
+                "description": "The repositories the work is for, as `<owner>/<name>`, when it is not the one it is recorded in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "list": {
                 "description": "The things a work about many things is about: a set, in the order it was given.",
@@ -63792,7 +66031,7 @@
                 "type": "array"
               },
               "targets": {
-                "description": "Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another.",
+                "description": "Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another. A work of no repository has\n`directive:<id>` or an address.",
                 "items": {
                   "type": "string"
                 },
@@ -63890,6 +66129,18 @@
                 "type": "object"
               },
               {
+                "description": "Something outside the repository, which has no code: a pull request, a commit or an address, as it was given.",
+                "properties": {
+                  "reference": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reference"
+                ],
+                "type": "object"
+              },
+              {
                 "description": "Another work delivers the row.",
                 "properties": {
                   "passed_to": {
@@ -63973,6 +66224,14 @@
                 ]
               },
               "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "until": {
+                "description": "When the wait ends at the latest.",
+                "format": "date-time",
                 "type": [
                   "string",
                   "null"
@@ -64138,6 +66397,7 @@
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
           "WORK_BRIEF_REQUIRED",
+          "WORK_DESCRIPTION_REQUIRED",
           "WORK_FILE_INVALID",
           "WORK_HOLD_REQUIRED",
           "WORK_HOLD_STALE",
@@ -64476,9 +66736,9 @@
               "valueName": "ITEM_ID"
             },
             "domain": {
-              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+              "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$"
             },
-            "help": "Only the works on this item",
+            "help": "Only the works on this item, directive or address",
             "name": "item",
             "x-canon": {
               "option": "--item"
@@ -64512,6 +66772,32 @@
             "repeatable": true,
             "x-canon": {
               "option": "--directive"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Only the works last given to this name",
+            "name": "receiver",
+            "x-canon": {
+              "option": "--receiver"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$"
+            },
+            "help": "Only the works for this repository, `<owner/name>`, or those for `none`",
+            "name": "forRepository",
+            "x-canon": {
+              "option": "--for-repository"
             }
           },
           {
@@ -64637,6 +66923,10 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
               "session": {
                 "type": "string"
               },
@@ -64652,7 +66942,8 @@
               "actor",
               "session",
               "number",
-              "since"
+              "since",
+              "seen"
             ],
             "type": "object"
           },
@@ -64685,9 +66976,14 @@
                 },
                 "type": "array"
               },
+              "forRepository": {
+                "description": "Only the works for this repository, `<owner/name>`, or those for `none`",
+                "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$",
+                "type": "string"
+              },
               "item": {
-                "description": "Only the works on this item",
-                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "description": "Only the works on this item, directive or address",
+                "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$",
                 "type": "string"
               },
               "limit": {
@@ -64700,6 +66996,11 @@
               "mine": {
                 "description": "Only what this actor and session hold; on a canon server also what this machine keeps to send later",
                 "type": "boolean"
+              },
+              "receiver": {
+                "description": "Only the works last given to this name",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
               },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
@@ -64802,6 +67103,104 @@
             ],
             "type": "object"
           },
+          "Released": {
+            "description": "The end of a hold.",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "note": {
+                "description": "Why, as its holder said it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
+          },
+          "Settled": {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "by"
+            ],
+            "type": "object"
+          },
+          "Wait": {
+            "description": "A question, a wait or a block.",
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "`ask`, `wait` or `block`.",
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on": {
+                "description": "The person, the thing, or the work.",
+                "type": "string"
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "settled": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Settled"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What ended it; absent while it stands."
+              },
+              "until": {
+                "description": "When a wait ends at the latest.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "kind",
+              "on"
+            ],
+            "type": "object"
+          },
           "WorkKind": {
             "enum": [
               "build",
@@ -64812,8 +67211,31 @@
             ],
             "type": "string"
           },
-          "WorkLine": {
-            "description": "One work in a list.",
+          "WorkListReport": {
+            "description": "The `works list` report.",
+            "properties": {
+              "kept": {
+                "description": "With `--mine`, on a canon server: what this machine keeps because it was not sent yet or was refused, the oldest first.",
+                "items": {
+                  "$ref": "#/schemas/KeptCall"
+                },
+                "type": "array"
+              },
+              "works": {
+                "items": {
+                  "$ref": "#/schemas/WorkListed"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "works"
+            ],
+            "title": "WorkListReport",
+            "type": "object"
+          },
+          "WorkListed": {
+            "description": "One work of a list, with what whoever hands out work asks of it.",
             "properties": {
               "about": {
                 "description": "The items it is about.",
@@ -64822,9 +67244,25 @@
                 },
                 "type": "array"
               },
+              "branches": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "current": {
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
+              },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "holder": {
                 "anyOf": [
@@ -64849,15 +67287,40 @@
                   }
                 ]
               },
+              "overdue": {
+                "description": "The waits that stand and whose time is over.",
+                "items": {
+                  "$ref": "#/schemas/Wait"
+                },
+                "type": "array"
+              },
               "private": {
                 "type": "boolean"
               },
               "reason": {
-                "description": "Why it was withdrawn.",
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
                 "type": [
                   "string",
                   "null"
                 ]
+              },
+              "receiver": {
+                "description": "Who it was last given to.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Released"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When nobody holds it: the end of its last hold."
               },
               "repository": {
                 "description": "The repository it was opened in; absent for the one the command works on.",
@@ -64873,6 +67336,15 @@
                 },
                 "type": "array"
               },
+              "shifts": {
+                "description": "How often another session took it; absent for a private work this caller may not read.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "state": {
                 "$ref": "#/schemas/WorkState"
               },
@@ -64882,35 +67354,16 @@
                   "string",
                   "null"
                 ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "state"
             ],
-            "type": "object"
-          },
-          "WorkListReport": {
-            "description": "The `works list` report.",
-            "properties": {
-              "kept": {
-                "description": "With `--mine`, on a canon server: what this machine keeps because it was not sent yet or was refused, the oldest first.",
-                "items": {
-                  "$ref": "#/schemas/KeptCall"
-                },
-                "type": "array"
-              },
-              "works": {
-                "items": {
-                  "$ref": "#/schemas/WorkLine"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "works"
-            ],
-            "title": "WorkListReport",
             "type": "object"
           },
           "WorkState": {
@@ -65362,9 +67815,9 @@
               "variadic": true
             },
             "domain": {
-              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+              "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$"
             },
-            "help": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository",
+            "help": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address",
             "name": "items",
             "repeatable": true,
             "required": true
@@ -65574,6 +68027,20 @@
             }
           },
           {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$"
+            },
+            "help": "The repository a work is for, `<owner/name>`, or `none`; needed where a repository has records and no code. Several times for several",
+            "name": "forRepository",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--for-repository"
+            }
+          },
+          {
             "help": "Keep in the records only the id, the state and the times; on a canon server alone",
             "name": "private",
             "valueType": "boolean",
@@ -65702,6 +68169,7 @@
           "WORK_PRIVATE_DENIED",
           "WORK_RECORD_CONFLICT",
           "WORK_REOPEN_REASON_REQUIRED",
+          "WORK_REPOSITORY_REQUIRED",
           "WORK_SEARCH_REQUIRED",
           "WORK_TRIAL_REQUIRED",
           "WRITE_CONFIRMATION_TIMEOUT",
@@ -65772,6 +68240,13 @@
             ],
             "code": "INPUT_INVALID",
             "description": "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work."
+          },
+          {
+            "arguments": [
+              "forRepository"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`none` stands alone: a work of no repository is for no other either."
           },
           {
             "arguments": [
@@ -65868,6 +68343,19 @@
           ],
           [
             {
+              "actor": "ada",
+              "forRepository": [
+                "none",
+                "acme/widget"
+              ],
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
               "actor": "a b",
               "items": [
                 "design#login"
@@ -65936,7 +68424,7 @@
             "type": "object"
           },
           "BatchWorkOpenReportWorkOpenReport": {
-            "description": "The `works open` report.",
+            "description": "The `works open` and `works describe` report.",
             "properties": {
               "closedRepositories": {
                 "description": "How many repositories the caller may not read.",
@@ -65948,7 +68436,7 @@
                 ]
               },
               "hold": {
-                "description": "The number of the hold; absent when the work was opened for somebody else.",
+                "description": "The number of the caller's hold; absent when he does not hold the work.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": [
@@ -65976,6 +68464,13 @@
                   "integer",
                   "null"
                 ]
+              },
+              "notVerified": {
+                "description": "The targets canon could not look at, since their repository is not on this server: compared by their id alone.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "overlapThere": {
                 "description": "One of those has a work that overlaps.",
@@ -66043,6 +68538,10 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
               "session": {
                 "type": "string"
               },
@@ -66058,7 +68557,8 @@
               "actor",
               "session",
               "number",
-              "since"
+              "since",
+              "seen"
             ],
             "type": "object"
           },
@@ -66132,6 +68632,14 @@
                 },
                 "type": "array"
               },
+              "forRepository": {
+                "description": "The repository a work is for, `<owner/name>`, or `none`; needed where a repository has records and no code. Several times for several",
+                "items": {
+                  "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "gave": {
                 "description": "What it gave for that input, `<row>=<outcome>`",
                 "items": {
@@ -66146,9 +68654,9 @@
                 "type": "string"
               },
               "items": {
-                "description": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository",
+                "description": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address",
                 "items": {
-                  "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                  "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$",
                   "type": "string"
                 },
                 "minItems": 1,
@@ -66299,6 +68807,16 @@
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
               },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
               "holder": {
                 "anyOf": [
                   {
@@ -66326,7 +68844,7 @@
                 "type": "boolean"
               },
               "reason": {
-                "description": "Why it was withdrawn.",
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
                 "type": [
                   "string",
                   "null"
@@ -66362,6 +68880,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -66468,6 +68990,16 @@
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
               },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
               "holder": {
                 "anyOf": [
                   {
@@ -66495,7 +69027,7 @@
                 "type": "boolean"
               },
               "reason": {
-                "description": "Why it was withdrawn.",
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
                 "type": [
                   "string",
                   "null"
@@ -66524,6 +69056,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -66533,7 +69069,7 @@
             "type": "object"
           },
           "WorkOpenReport": {
-            "description": "The `works open` report.",
+            "description": "The `works open` and `works describe` report.",
             "properties": {
               "closedRepositories": {
                 "description": "How many repositories the caller may not read.",
@@ -66545,7 +69081,7 @@
                 ]
               },
               "hold": {
-                "description": "The number of the hold; absent when the work was opened for somebody else.",
+                "description": "The number of the caller's hold; absent when he does not hold the work.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": [
@@ -66578,6 +69114,13 @@
                   "integer",
                   "null"
                 ]
+              },
+              "notVerified": {
+                "description": "The targets canon could not look at, since their repository is not on this server: compared by their id alone.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "overlapThere": {
                 "description": "One of those has a work that overlaps.",
@@ -66672,6 +69215,16 @@
             "defaultNote": "every work this actor and session hold",
             "help": "The work to let go of (default: every work this actor and session hold)",
             "name": "work"
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Why, in one line, for whoever takes it next",
+            "name": "note",
+            "x-canon": {
+              "option": "--note"
+            }
           },
           {
             "cli": {
@@ -66900,6 +69453,10 @@
                   "reviewer",
                   "orchestrator"
                 ],
+                "type": "string"
+              },
+              "note": {
+                "description": "Why, in one line, for whoever takes it next",
                 "type": "string"
               },
               "repo": {
@@ -67406,9 +69963,9 @@
               "valueName": "ITEM_ID"
             },
             "domain": {
-              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+              "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$"
             },
-            "help": "Also the works and results of this item, the current result first",
+            "help": "Also the works and results of this item, directive or address, the current result first",
             "name": "item",
             "x-canon": {
               "option": "--item"
@@ -67517,6 +70074,10 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
               "session": {
                 "type": "string"
               },
@@ -67532,7 +70093,8 @@
               "actor",
               "session",
               "number",
-              "since"
+              "since",
+              "seen"
             ],
             "type": "object"
           },
@@ -67550,8 +70112,8 @@
                 "type": "string"
               },
               "item": {
-                "description": "Also the works and results of this item, the current result first",
-                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "description": "Also the works and results of this item, directive or address, the current result first",
+                "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$",
                 "type": "string"
               },
               "limit": {
@@ -67646,6 +70208,16 @@
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
               },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
               "holder": {
                 "anyOf": [
                   {
@@ -67673,7 +70245,7 @@
                 "type": "boolean"
               },
               "reason": {
-                "description": "Why it was withdrawn.",
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
                 "type": [
                   "string",
                   "null"
@@ -67702,6 +70274,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -68471,12 +71047,15 @@
                 "type": "string"
               },
               "to": {
-                "type": "string"
+                "description": "Absent when it was for nobody in particular.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "from",
-              "to",
               "at",
               "text"
             ],
@@ -68583,6 +71162,25 @@
               }
             ]
           },
+          "Released": {
+            "description": "The end of a hold.",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "note": {
+                "description": "Why, as its holder said it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
+          },
           "TakenFrom": {
             "description": "The holder a work was taken from.",
             "properties": {
@@ -68639,6 +71237,17 @@
               },
               "id": {
                 "type": "string"
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Released"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The end of the hold before this one."
               },
               "rows": {
                 "description": "The rows that are left.",
@@ -68711,6 +71320,17 @@
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Released"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The end of the hold before this one."
               },
               "rows": {
                 "description": "The rows that are left.",
@@ -68860,6 +71480,19 @@
             }
           },
           "repo",
+          {
+            "cli": {
+              "valueName": "TIMESTAMP"
+            },
+            "domain": {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$"
+            },
+            "help": "When it ends at the latest; from then on `works list` says that it is over",
+            "name": "until",
+            "x-canon": {
+              "option": "--until"
+            }
+          },
           "as"
         ],
         "effect": "write",
@@ -68935,6 +71568,13 @@
         "validators": [
           {
             "arguments": [
+              "until"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "Reads the value as RFC 3339: a date (`2030-01-01`, UTC midnight) or a date-time (`2030-01-01T10:00:00Z`); the date must exist on the calendar: `2026-02-30` is refused."
+          },
+          {
+            "arguments": [
               "actor"
             ],
             "code": "INPUT_INVALID",
@@ -68963,6 +71603,15 @@
         "kind": "schemas",
         "operation": "works.wait",
         "rejects": [
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "on": "it",
+              "session": "s1",
+              "until": "2026-02-30"
+            }
+          ],
           [
             {
               "actor": "a b",
@@ -69079,6 +71728,11 @@
               "session": {
                 "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "until": {
+                "description": "When it ends at the latest; from then on `works list` says that it is over",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$",
                 "type": "string"
               }
             },
@@ -70455,6 +73109,12 @@
             "on": "collection",
             "operation": "works.close",
             "summary": "Close a work you hold with the result of each deliverable"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "works.describe",
+            "summary": "Say what a work that came from another tool is about and delivers, and compare it with the others"
           },
           {
             "effect": "read",
@@ -73505,6 +76165,14 @@
             "retryable": true
           },
           {
+            "code": "WORKS_IMPORT_FAILED",
+            "fix": "Mend each line `data.problems` names where the file is made, then run `canon works-import` again.",
+            "meaning": "`works-import` read the file and its answer is that a line cannot be brought in: a field that is missing, unknown or malformed, an id that is taken, or a work that is there and says something else; data.problems names each, and nothing was recorded",
+            "refused": false,
+            "retryable": false,
+            "verdict": true
+          },
+          {
             "code": "WORK_ANSWER_INVALID",
             "fix": "Name a work the refusal or `canon works search` shows, as `--answer <answer>:<work>` or `--because <reason>:<work>`.",
             "meaning": "an `--answer` or `--because` names no work of that state, or says something the command does not know, or a separate work has no `--reason`; nothing was recorded",
@@ -73529,6 +76197,13 @@
             "code": "WORK_DELIVERABLE_REQUIRED",
             "fix": "Pass `--deliver <row>=<actor>` for each row the message names, or `--deliver <row>=none` for one the work does not need.",
             "meaning": "the kind of the work needs a deliverable nobody was named for; the message names each missing row; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_DESCRIPTION_REQUIRED",
+            "fix": "Say it with `canon works describe <id> <item>`, then run the command again.",
+            "meaning": "the work came from another tool, and nothing says what it is about and delivers; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -73613,6 +76288,13 @@
             "code": "WORK_REOPEN_REASON_REQUIRED",
             "fix": "Open the result. If it does not do, pass why with `--because <reason>:<work>`: `after`, `omitted`, `wrong`, `changed` or `conflicts`.",
             "meaning": "an item of the work has a finished result; `error.details` names it with the place to open it; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_REPOSITORY_REQUIRED",
+            "fix": "Pass `--for-repository <owner/name>`, once for each, or `--for-repository none` for a work of no repository.",
+            "meaning": "the repository has records and no code, and nothing says which repository the work is for; nothing was recorded",
             "refused": true,
             "retryable": false
           },
