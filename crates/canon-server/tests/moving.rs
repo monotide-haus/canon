@@ -439,6 +439,57 @@ fn a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on()
     assert_eq!(served.ok(WORK, BO, &save("7"))["hold"], 7);
 }
 
+/// The works that ended come first and the open ones later: each file is counted and compared by its own lines.
+#[test]
+fn a_second_file_comes_in_beside_the_first_and_each_is_compared_alone() {
+    let place = Place::new();
+    place.create_closed(WORK);
+    let ended = |id: &str| {
+        json!({
+            "id": id, "title": format!("The work {id}"), "openedAt": "2026-10-01T10:00:00Z",
+            "forRepositories": [ELSEWHERE], "lastNumber": 2,
+            "ended": {"at": "2026-10-09T10:00:00Z", "how": "closed", "results": [format!("{ELSEWHERE}#4")]}
+        })
+    };
+    let finished = [ended("e1"), ended("e2"), ended("e3")];
+    let open = [held("w1", 7), held("w2", 3)];
+    let counts = |lines: &[Value], more: &[&str]| {
+        let (ok, report) = place.import(lines, more);
+        assert!(ok, "{report:#}");
+        ["works", "open", "added", "same"].map(|name| report["data"][name].as_u64().unwrap())
+    };
+    let preview = &["--dry-run"][..];
+
+    assert_eq!(counts(&finished, &[]), [3, 0, 3, 0]);
+    assert_eq!(counts(&finished, preview), [3, 0, 0, 3]);
+    assert_eq!(counts(&open, preview), [2, 2, 2, 0]);
+    assert_eq!(counts(&open, &[]), [2, 2, 2, 0]);
+    assert_eq!(counts(&open, preview), [2, 2, 0, 2]);
+    assert_eq!(counts(&finished, preview), [3, 0, 0, 3]);
+
+    // a work of the first file that the second gives as open is named, and nothing comes in
+    let records = place.records(WORK);
+    let (ok, report) = place.import(&[held("w3", 1), held("e1", 3)], &[]);
+    assert!(!ok);
+    let named = problems(&report);
+    assert!(
+        !named.is_empty() && named.iter().all(|(line, _)| *line == 2),
+        "{report:#}"
+    );
+    assert_eq!(place.records(WORK), records);
+
+    place.done(&["open", "--repository", WORK]);
+    let served = place.serve();
+    for id in ["e1", "e2", "e3"] {
+        let work = served.ok(WORK, ADA, &["works", "get", id]);
+        assert_eq!(work["state"], "closed", "{work:#}");
+    }
+    for (id, number) in [("w1", 7), ("w2", 3)] {
+        let work = served.ok(WORK, ADA, &["works", "get", id]);
+        assert_eq!(work["holder"]["number"], number, "{work:#}");
+    }
+}
+
 #[test]
 fn a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened() {
     let place = Place::new();

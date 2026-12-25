@@ -37,7 +37,7 @@ Do it while the repository is closed. Nobody can then be told that a work does n
    canon-server import-works --config <file> --repository acme/work --input works.ndjson --dry-run
    ```
 
-3. **Stop the writes in the other tool,** write the file once more, and bring it in. All of it comes in or nothing.
+3. **Stop the writes in the other tool,** write the file once more, and bring it in. All of it comes in or nothing. Further files can follow while it is closed, for example the finished works first and the open ones later; do steps 2 to 4 with each. The counts are those of the given file alone, and a work that is in two files must say the same in both.
 
    ```sh
    canon-server import-works --config <file> --repository acme/work --input works.ndjson
