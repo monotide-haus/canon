@@ -1,0 +1,2 @@
+works.movein.21 at 4eea8388d7a72197dd3355784503cca48b89cd3d; the test passed in the reviewer's own run of that commit.
+Read the changed test whole. The take-over says why it waits, is still running after the file is in and before the opening, succeeds after it and is recorded once. Limit: no further try is forced between the file being in and the opening, so a server that let the call in at that point would be noticed only by chance of timing.
