@@ -42,7 +42,7 @@ fn is_file(repo: &Path, path: &str) -> bool {
         || matches!(code_commit::committed(repo, path), Ok(Some(_)))
 }
 
-/// Where a result is, as `--result` says it.
+/// Where a result is, as `--delivered` says it.
 fn place_of(repo: &Path, row: Deliverable, value: &str) -> Result<ResultPlace, CliError> {
     for (prefix, make) in [
         (
@@ -67,7 +67,7 @@ fn place_of(repo: &Path, row: Deliverable, value: &str) -> Result<ResultPlace, C
         return Ok(ResultPlace::File(value.to_string()));
     }
     Err(invalid(
-        "/result",
+        "/delivered",
         format!(
             "the result of `{}`, `{value}`, is no commit and no file of this repository",
             row.as_str()
@@ -84,7 +84,7 @@ fn results(
     args: &WorkCloseArgs,
 ) -> Result<Vec<WorkResult>, CliError> {
     let mut given: BTreeMap<Deliverable, Vec<ResultPlace>> = BTreeMap::new();
-    for (row, value) in pairs(&args.result) {
+    for (row, value) in pairs(&args.delivered) {
         given
             .entry(row)
             .or_default()
@@ -124,7 +124,7 @@ fn results(
         .collect();
     if let Some(row) = given.keys().find(|row| !needed.contains(row)) {
         return Err(invalid(
-            "/result",
+            "/delivered",
             format!("the work does not deliver `{}`", row.as_str()),
             "`canon works get` shows what it delivers",
         ));
@@ -139,18 +139,18 @@ fn results(
         let merged = opening.branches.iter().find_map(|branch| {
             let commit = merged::merged_as(&place.repo, branch, opened?)?;
             Some(format!(
-                "the branch {branch} was merged as {commit}: `--result {first}={commit}`"
+                "the branch {branch} was merged as {commit}: `--delivered {first}={commit}`"
             ))
         });
         return Err(refused(
             "WORK_RESULT_REQUIRED",
             format!("nothing says what came of `{}`", missing.join("`, `")),
         )
-        .field("/result")
+        .field("/delivered")
         .expected(missing.iter().map(ToString::to_string).collect::<Vec<_>>())
         .hint(atip::Hint::text(merged.unwrap_or_else(|| {
             format!(
-                "add `--result {first}=<commit or file>`, or `--passed {first}=<work>` when another work delivers it"
+                "add `--delivered {first}=<commit or file>`, or `--passed {first}=<work>` when another work delivers it"
             )
         }))));
     }
@@ -200,7 +200,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         .map(|file| lines::states(&repo, file).map(|states| (file, states)))
         .transpose()?;
     let asked = serde_json::json!({
-        "call": "works close", "work": args.work, "result": args.result, "passed": args.passed,
+        "call": "works close", "work": args.work, "delivered": args.delivered, "passed": args.passed,
         "rows": given.as_ref().map(|(_, states)| states), "rev": args.rev, "current": args.current, "number": args.number,
     });
     let call = Call::begin(

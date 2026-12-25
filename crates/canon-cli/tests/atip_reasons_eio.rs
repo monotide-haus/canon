@@ -952,7 +952,7 @@ fn atip_reasons_12_every_unavailable_code_is_driven_by_a_test_here_or_is_no_read
         "SPEC_ROOT_UNAVAILABLE",
         "STRATEGY_SIGNATURE_UNAVAILABLE",
     ];
-    // Not an operating-system read: another process holds a lock (`REPO_LOCK_UNAVAILABLE`, `INVENTORY_INDEX_UNAVAILABLE`, `STORAGE_UNAVAILABLE`),
+    // Not an operating-system read: another process holds a lock (`REPO_LOCK_UNAVAILABLE`, `INVENTORY_INDEX_UNAVAILABLE`, `STORAGE_UNAVAILABLE`, `WORKS_DB_UNAVAILABLE`),
     // the port is taken (`DASHBOARD_PORT_UNAVAILABLE`), the dashboard's snapshot warning (`DASHBOARD_SNAPSHOT_UNAVAILABLE`), the sqlite file
     // `dispatch diff` reads does not answer (`DISPATCH_DIFF_RECORDS_UNAVAILABLE`), or a server on the network does not answer
     // (`REMOTE_UNAVAILABLE`; the canon server's own `UPSTREAM_UNAVAILABLE` and `WRITE_UNAVAILABLE`), each proved by the tests of its command.
@@ -965,6 +965,7 @@ fn atip_reasons_12_every_unavailable_code_is_driven_by_a_test_here_or_is_no_read
         "REPO_LOCK_UNAVAILABLE",
         "STORAGE_UNAVAILABLE",
         "UPSTREAM_UNAVAILABLE",
+        "WORKS_DB_UNAVAILABLE",
         "WRITE_UNAVAILABLE",
     ];
     let registry: Vec<&str> = all_codes()

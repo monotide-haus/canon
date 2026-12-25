@@ -44,9 +44,19 @@ pub(crate) struct Place {
 /// The refusal of a database that cannot be used.
 pub(crate) fn db_error(error: &DbError) -> CliError {
     match error {
-        DbError::Damaged(_) => refused("WORKS_DB_CORRUPT", error.to_string()),
+        DbError::Damaged(_) => refused("WORKS_DB_CORRUPT", error.to_string()).hint(
+            atip::Hint::text(crate::served::or(
+                "delete the file the message names, then run this again",
+                "whoever runs the server deletes the file or puts its backup back",
+            )),
+        ),
         DbError::Busy | DbError::Sql(_) | DbError::File(_) => {
-            refused("WORKS_DB_UNAVAILABLE", error.to_string())
+            refused("WORKS_DB_UNAVAILABLE", error.to_string()).hint(atip::Hint::text(
+                crate::served::or(
+                    "run the same command again in a moment; if it stays so, see that `.canon` is writable and has space",
+                    "run the same command again in a moment; if it stays so, tell whoever runs the server",
+                ),
+            ))
         }
     }
 }

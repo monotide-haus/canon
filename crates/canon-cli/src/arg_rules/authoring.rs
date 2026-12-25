@@ -38,8 +38,6 @@ const DIRECTIVE: &str = "^[^\\p{White_Space}\\p{Cc}]{1,64}$";
 const BRANCH: &str = "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$";
 const ANSWER_OF_A_WORK: &str =
     "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work.";
-const RESULT_OF_A_ROW: &str =
-    "a result is a deliverable canon knows, an equals sign and a place that is not blank.";
 const LARGER_WORK: &str = "a work about several items or with a list is no fix: it names its kind.";
 const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];
 const OF_ROW_OUTSIDE: &[&str] = &["", "code", "code=", "code= ", "size=1", "=ada", "code=a\nb"];
@@ -85,7 +83,7 @@ pub(crate) static TABLES: Tables = Tables {
         ),
         ("policy approve", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"]), Rule::requires("relayed-via", &["note"])]),
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
-        ("works search", &[Rule::at_least_one(&["words", "item"])]),
+        ("works search", &[Rule::at_least_one(&["word", "item"])]),
         ("works open", &[Rule::requires("reason", &["answer"])]),
         ("works ask", &[Rule::at_least_one(&["ref", "note"])]),
         ("works settle", &[Rule::at_least_one(&["ref", "note"])]),
@@ -408,8 +406,8 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works release 5ad569a6 --actor ada"] },
         ]),
         ("works hand", &[
-            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works hand 5ad569a6 --to bo --session s1 --actor \"a b\""] },
-            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works hand 5ad569a6 --to bo --actor ada"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works hand 5ad569a6 --receiver bo --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works hand 5ad569a6 --receiver bo --actor ada"] },
         ]),
         ("works ask", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works ask 5ad569a6 --whom bo --note why --session s1 --actor \"a b\""] },
@@ -432,9 +430,8 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works look 5ad569a6 --verdict same --actor ada"] },
         ]),
         ("works close", &[
-            Validator { arguments: &["result"], code: "INPUT_INVALID", description: RESULT_OF_A_ROW, rejects: &["canon works close --result size=1 --actor ada --session s1", "canon works close --result code= --actor ada --session s1"] },
-            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works close --result code=3f2a91bc --session s1 --actor \"a b\""] },
-            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works close --result code=3f2a91bc --actor ada"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works close --delivered code=3f2a91bc --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works close --delivered code=3f2a91bc --actor ada"] },
         ]),
         ("works withdraw", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works withdraw 5ad569a6 --reason gone --session s1 --actor \"a b\""] },
@@ -524,6 +521,7 @@ pub(crate) static TABLES: Tables = Tables {
         of_a_row("able"),
         of_a_row("tried"),
         of_a_row("gave"),
+        DomainRow::new(Scope::Arguments(&["works close"], "delivered"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["works close"], "passed"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
         DomainRow::new(Scope::Arguments(&["works open"], "work"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),

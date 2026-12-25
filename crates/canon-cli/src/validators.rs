@@ -138,7 +138,7 @@ fn check_decision_relay(command: &str, args: &crate::cli::DecisionArgs) -> Resul
     )
 }
 
-/// Who writes in a call of `canon works` but `open` and `close`, which have a check of their own; none in one that reads.
+/// Who writes in a call of `canon works` but `open`, which has a check of its own; none in one that reads.
 fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
     Some(match action {
         WorkCommand::Claim(args) => ("canon works claim", &args.author),
@@ -151,9 +151,9 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         WorkCommand::Block(args) => ("canon works block", &args.author),
         WorkCommand::Settle(args) => ("canon works settle", &args.author),
         WorkCommand::Look(args) => ("canon works look", &args.author),
+        WorkCommand::Close(args) => ("canon works close", &args.author),
         WorkCommand::Withdraw(args) => ("canon works withdraw", &args.author),
         WorkCommand::Open(_)
-        | WorkCommand::Close(_)
         | WorkCommand::Search(_)
         | WorkCommand::Get(_)
         | WorkCommand::List(_) => return None,
@@ -420,12 +420,6 @@ pub fn refusal(
         Command::Work {
             action: WorkCommand::Open(args),
         } => ("canon works open", crate::works::open::check(args)),
-        Command::Work {
-            action: WorkCommand::Close(args),
-        } => (
-            "canon works close",
-            crate::works::arguments::check_close(args),
-        ),
         Command::Work { action } => {
             let (label, author) = author_of(action)?;
             (

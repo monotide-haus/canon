@@ -307,7 +307,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works withdraw",
         ],
     ),
-    ("works/arguments.rs", &["works open", "works close"]),
+    ("works/arguments.rs", &["works open"]),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
     ("works/hand.rs", &["works hand"]),

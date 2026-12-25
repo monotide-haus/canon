@@ -112,7 +112,7 @@ fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
         troubles.push((held.name.clone(), trouble(&out)));
     }
     let mut asked: Vec<&String> = Vec::new();
-    for word in &args.words {
+    for word in &args.word {
         if !asked.contains(&word) {
             asked.push(word);
         }

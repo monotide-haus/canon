@@ -75,8 +75,8 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
             })
         };
         let wanted = args
-            .status
-            .is_none_or(|status| is_in(found.state(), status))
+            .work_state
+            .is_none_or(|state| is_in(found.state(), state))
             && held.as_ref().is_none_or(|held| held.contains(&found.id))
             && item.as_ref().is_none_or(is_about)
             && args.directive.as_ref().is_none_or(|directive| {

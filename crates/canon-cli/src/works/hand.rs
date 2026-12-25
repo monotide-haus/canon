@@ -23,7 +23,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         .map(|file| lines::states(&repo, file).map(|states| (file, states)))
         .transpose()?;
     let asked = serde_json::json!({
-        "call": "works hand", "id": args.id, "to": args.to, "brief": brief,
+        "call": "works hand", "id": args.id, "receiver": args.receiver, "brief": brief,
         "rows": states.as_ref().map(|(_, states)| states), "number": args.number,
     });
     let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
@@ -46,7 +46,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         let Some(brief) = brief.or_else(|| own_draft.map(|(draft, _)| draft.text)) else {
             return Err(refused(
                 "WORK_BRIEF_REQUIRED",
-                format!("nothing tells {} where the work stands", args.to),
+                format!("nothing tells {} where the work stands", args.receiver),
             )
             .field("/file")
             .hint(atip::Hint::text(
@@ -54,7 +54,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
             )));
         };
         let hand_over = WorkHandOver {
-            to: args.to.clone(),
+            to: args.receiver.clone(),
             how: HandOver::Given {
                 brief,
                 rows: view::left(list, &states),
@@ -70,7 +70,7 @@ pub(crate) fn run(args: &WorkHandArgs) -> u8 {
             false,
             "handed {} to {}, who takes it with `canon works claim {}`",
             report.id,
-            args.to,
+            args.receiver,
             report.id
         );
     })

@@ -48,7 +48,7 @@ pub enum WorkCommand {
     Look(WorkLookArgs),
     /// Close a work you hold with the result of each deliverable
     #[command(
-        after_help = "Examples:\n  canon works close --result code=3f2a91bc\n  canon works close 5ad569a6 --result table=docs/branches.json --result rows=docs/branches.json --rows rows.txt\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead."
+        after_help = "Examples:\n  canon works close --delivered code=3f2a91bc\n  canon works close 5ad569a6 --delivered table=docs/branches.json --delivered rows=docs/branches.json --rows rows.txt\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead."
     )]
     Close(WorkCloseArgs),
     /// Withdraw an open work; the reason is shown to the next who opens one on the same items
@@ -66,8 +66,8 @@ pub struct KeyArgs {
 #[derive(Debug, Args)]
 pub struct WorkSearchArgs {
     /// The words to look for, each on its own
-    #[arg(id = "words", value_name = "WORD", value_parser = crate::cli::trimmed)]
-    pub words: Vec<String>,
+    #[arg(id = "word", value_name = "WORD", value_parser = crate::cli::trimmed)]
+    pub word: Vec<String>,
     /// Also the works and results of this item, the current result first
     #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
     pub item: Option<String>,
@@ -116,7 +116,7 @@ pub struct WorkOpenArgs {
     #[arg(long, value_name = "ROW=OUTCOME")]
     pub gave: Vec<String>,
     /// How this work stands to an open or a withdrawn one: `join`, `use`, `rest`, `split` or `separately`, as `<answer>:<work>`
-    #[arg(long, value_name = "ANSWER:WORK")]
+    #[arg(long, value_name = "TEXT")]
     pub answer: Vec<String>,
     /// Why the work is done separately
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
@@ -161,7 +161,7 @@ pub enum KindArg {
 #[derive(Debug, Args)]
 pub struct WorkGetArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// Show every event whole
     #[arg(long)]
@@ -182,7 +182,7 @@ pub struct WorkListArgs {
     pub item: Option<String>,
     /// Only the works in this state
     #[arg(long, value_enum)]
-    pub status: Option<StateArg>,
+    pub work_state: Option<StateArg>,
     /// Only the works that answer this directive
     #[arg(long, value_name = "NUMBER")]
     pub directive: Option<String>,
@@ -207,7 +207,7 @@ pub enum StateArg {
 #[derive(Debug, Args)]
 pub struct WorkClaimArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     #[command(flatten)]
     pub author: AuthorArgs,
@@ -220,7 +220,7 @@ pub struct WorkClaimArgs {
 #[derive(Debug, Args)]
 pub struct WorkTakeOverArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// Why it is taken from its holder, who is told
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
@@ -238,7 +238,7 @@ pub struct WorkTakeOverArgs {
 #[derive(Debug, Args)]
 pub struct WorkSaveArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// The draft: a text file
     #[arg(long, value_name = "PATH")]
@@ -273,11 +273,11 @@ pub struct WorkReleaseArgs {
 #[derive(Debug, Args)]
 pub struct WorkHandArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// Who goes on with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
-    pub to: String,
+    pub receiver: String,
     /// The brief for them: a text file
     #[arg(long, value_name = "PATH")]
     pub file: Option<PathBuf>,
@@ -300,13 +300,13 @@ pub struct WorkHandArgs {
 #[derive(Debug, Args)]
 pub struct WorkAskArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// The person who is asked
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub whom: String,
     /// Where the question stands: a link, an issue, a ticket
-    #[arg(long = "ref", value_name = "REF")]
+    #[arg(long = "ref", value_name = "TEXT")]
     pub reference: Option<String>,
     /// The question in one line
     #[arg(long, value_name = "TEXT")]
@@ -325,13 +325,13 @@ pub struct WorkAskArgs {
 #[derive(Debug, Args)]
 pub struct WorkStopArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// What it waits for, or the work it keeps from going on
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub on: String,
     /// Where that stands: a link, an issue, a ticket
-    #[arg(long = "ref", value_name = "REF")]
+    #[arg(long = "ref", value_name = "TEXT")]
     pub reference: Option<String>,
     /// More about it in one line
     #[arg(long, value_name = "TEXT")]
@@ -349,13 +349,13 @@ pub struct WorkStopArgs {
 #[derive(Debug, Args)]
 pub struct WorkSettleArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// The question, wait or block that ends (default: the only one that stands)
-    #[arg(long, value_name = "EVENT_ID")]
+    #[arg(long, value_name = "NAME")]
     pub event: Option<String>,
     /// Where the answer stands: a link, an issue, a ticket
-    #[arg(long = "ref", value_name = "REF")]
+    #[arg(long = "ref", value_name = "TEXT")]
     pub reference: Option<String>,
     /// The answer in one line
     #[arg(long, value_name = "TEXT")]
@@ -373,7 +373,7 @@ pub struct WorkSettleArgs {
 #[derive(Debug, Args)]
 pub struct WorkLookArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// `separate`: the works are rightly separate; `same`: they are one work
     #[arg(long, value_enum)]
@@ -404,7 +404,7 @@ pub struct WorkCloseArgs {
     pub work: Option<String>,
     /// The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`
     #[arg(long, value_name = "ROW=RESULT")]
-    pub result: Vec<String>,
+    pub delivered: Vec<String>,
     /// The work that delivers a row instead, `<row>=<work>`
     #[arg(long, value_name = "ROW=WORK")]
     pub passed: Vec<String>,
@@ -433,7 +433,7 @@ pub struct WorkCloseArgs {
 #[derive(Debug, Args)]
 pub struct WorkWithdrawArgs {
     /// The work: its id, or 8 or more digits of its short number
-    #[arg(id = "id", value_name = "WORK_ID")]
+    #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// Why it is given up
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
@@ -459,7 +459,7 @@ pub struct WorksIndexArgs {
 #[derive(Debug, Args)]
 pub struct WorksBackupArgs {
     /// The file the copy is written to; one that is there is replaced
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "FILE")]
     pub output: PathBuf,
     #[command(flatten)]
     pub repo: RepoArgs,
