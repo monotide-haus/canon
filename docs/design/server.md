@@ -1,4 +1,4 @@
-# The canon server
+# The canon server {#server}
 
 - **Status:** the design for release 0.63, in force once the change below is approved.
 - **Scope:** where a repository's records live when they are not in its git, how clients, people and GitHub reach them, and what the server answers.
@@ -32,7 +32,7 @@ It replaces the design behind the changes `canon-0-51-remote-mode` and `canon-0-
 | SonarQube | the state of processing is apart from the verdict; "none" is not a pass | a queue to poll |
 | Buildkite, Git LFS | a report's bytes travel with the commit's name; a file is `PUT` under its hash | skipping invalid results: it can hide a failure |
 
-## Operations over HTTP
+## Operations over HTTP {#server-http}
 
 The server serves canon's own operations, once per repository, under `/repos/{owner}/{name}/v2/`: for example `POST /repos/acme/widget/v2/reviews/scenario`. The `atip` crate derives routes, methods, errors and the OpenAPI document from canon's operation list. A second, hand-written API was rejected, because it would drift from the CLI.
 
@@ -41,7 +41,7 @@ The server serves canon's own operations, once per repository, under `/repos/{ow
 - A client that sends `Accept: application/vnd.canon.run+json` gets `{exit, stdout, stderr}` of the run, so that it prints what local mode would print. Any other caller gets the plain answer.
 - JSON holds full ids. Text and web pages show 8 hex characters. Inputs accept them and refuse an ambiguous one with the candidates.
 
-## Reading a change
+## Reading a change {#change-page}
 
 `changes.get` returns a whole change. `changes.list` with a pull request and a commit returns the same for that pull request's changes and reads no others.
 
@@ -59,7 +59,7 @@ meta.x-canon: {revision, commit}
 - `freshness` is `current`, `stale` or `unknown` for the commit asked about.
 - `revision` counts the repository's writes. `approvalDigest` is what an approval binds; it differs from the `sha256` of the bytes.
 
-## Links and the gate
+## Links and the gate {#change-links}
 
 `changes.link` puts the URL of a pull request, branch or commit on a change. A pull request number on every record was rejected: it is wrong once a change moves to another pull request.
 
@@ -73,7 +73,7 @@ The gate takes a pull request and its head commit, not the temporary merge commi
 
 Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), naming the record and the commit, so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`, under `staleness.mode: warn` too. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
 
-## Code facts
+## Code facts {#code-facts}
 
 The server keeps a clone of each product. When a request names a commit it does not have, it fetches it, pull request refs included, and pins it, so a force-push cannot remove it. This is the only path by which code arrives; a webhook only starts it early. A review of code, a finding of one or evidence must name its commit, because a default would record code its writer never saw. A review of a brief, and a finding that names such a review, judge a text the server holds: without `--rev` they are recorded on the tip of the default branch, and the answer names that commit. The record keeps `commit_defaulted`, so a commit the server filled in stays apart from one the caller named, in an export too.
 
@@ -106,7 +106,7 @@ These are the answers to a write or a read. The gate says `unverifiable` when it
 
 Facts sent by CI were rejected: the server could not check them, or answer a later question about the same commit.
 
-## The GitHub App
+## The GitHub App {#github-app}
 
 canon ships a manifest. Whoever runs a server creates the app from it in their own account, so no key is shared between installations.
 
@@ -119,7 +119,7 @@ canon ships a manifest. Whoever runs a server creates the app from it in their o
 
 Secrets are files. Git gets them from a credential helper. They are never in an argument, a URL, a log or an error.
 
-## Texts and files
+## Texts and files {#server-texts}
 
 `texts.put` saves a brief, a feature file, a workflow definition or a settings file (`canon.yaml`, the policy, the scale) whole, with the `sha256` of the text that was read, or `none` for a new one.
 
@@ -129,7 +129,7 @@ Secrets are files. Git gets them from a credential helper. They are never in an 
 
 A change also holds files: receipts, images, and what a workflow step names. They lie beside its brief, and `files.list`, `files.get` and `files.put` are the one way to them. Bytes are sent first with `PUT /repos/{owner}/{name}/uploads/{sha256}`, at most `uploads.maxMib` of the server's settings, by default 25 MiB; `OPTIONS` on the same path says how much, so that a client refuses a larger file before it sends it. An upload that nothing uses is deleted after a day. A file sent for a call about works may be of a private one, so it is deleted when that call ends, whatever its outcome; a repeat sends it again.
 
-## Identity
+## Identity {#identity}
 
 | caller | proof | may |
 |---|---|---|
@@ -143,7 +143,7 @@ A change also holds files: receipts, images, and what a workflow step names. The
 - Pages and their calls live under `/web/`, behind the sign-on. `/repos/` has no login page in front.
 - An author does not review their own work: canon refuses the same actor or the same session. Each write also stores the name of its token. With a token shared by a host, a false session can be traced, not prevented.
 
-## Storage
+## Storage {#server-storage}
 
 The folder of a repository is a git folder that has the product's commits, with the server's `canon.yaml` and `.canon/` in it. The history of the records is a git ref of its own, one commit per write. The product's own `.canon/` and `canon.yaml` are never checked out, because they would overwrite the server's.
 
@@ -165,7 +165,7 @@ The folder of a repository is a git folder that has the product's commits, with 
 
 The server calls `canon <operation> --repo <folder> --input - --json` with an environment that holds only `PATH`, `HOME`, `TMPDIR`, `CANON_ACTOR`, `CANON_SESSION`, `CANON_ROLE`, `CANON_TOKEN_NAME`, `CANON_SERVED`, `CANON_REQUEST_FILES`, `CANON_CODE_COMMIT` and `CANON_RECORDS_REF`; a query of old evidence also has `CANON_MOVED_EVIDENCE`, and a call about works or the list of items `CANON_WORKS`. The token name is the configured name, never the token. `CANON_SERVED` is set on every call, a person's on the web pages too, and makes hints and next steps name the calls of a server where local canon names a file. `CANON_REQUEST_FILES` lists the files a call uploaded; a path in a report opens one of those or a file of the code commit. The code commit stands for the working tree and `HEAD` everywhere, and the server's `canon.yaml` never counts as code. The records ref is where canon reads the history of `.canon/`.
 
-### Large files and old evidence
+### Large files and old evidence {#large-files}
 
 The records' repository holds the records in force. Two things that grow without end live elsewhere.
 
@@ -175,7 +175,7 @@ The records' repository holds the records in force. Two things that grow without
 - **A summary of each record sent stays in git**: the record without `evidence` and `evidence_note`, and with the hash of the original. The gate reads it. A shorter one, with only scenario, actor, time, commit and result, was rejected: rules that read attachments, tasks or activities would answer differently after a move. A gate that asks the lake was rejected too: with the lake down, every repository's gate would stop.
 - **`canon query --history` on a server reads both** and shows the originals. The server fetches them before it takes the repository's lock, so no write waits for the lake. Without the lake it answers `UPSTREAM_UNAVAILABLE`, never a part.
 
-### The works of all repositories
+### The works of all repositories {#server-works}
 
 Works are compared over every repository of the server ([the design](plan-graph.md)). Their events are records like others. What is read from them for the comparison, who holds a work and the drafts are in one SQLite file, `works.db` in the data folder. The records win: the file can be deleted, and only holds, drafts and openings on their way are lost with it. A server that runs meanwhile is then started again, because it remembers which repositories it has read.
 
@@ -188,18 +188,24 @@ Works are compared over every repository of the server ([the design](plan-graph.
 - **A server that starts without `works.db` puts the last hourly copy back** before it reads the records into it, and one line of the log says so. A copy that does not open is kept under another name, and the server starts without it. `restore` puts the copy back too, and only where there is no database. A command of its own was rejected: an empty volume fills itself from the git host without one.
 - **The records win over a copy that came back.** They may be newer. A hold whose work was handed over or taken over since is void, whatever its number says, and a closed work has no holder. An opening that was on its way counts for five minutes from its own time.
 
-## The client
+## The client {#client}
 
-The server and the repository come from `--server` and `--repository`, else from `CANON_SERVER` and `CANON_REPOSITORY`, else from the `remote:` block of the nearest `canon.yaml`. With none of them canon refuses and says what to set. It never guesses from git. The client sends the actor and the session of its environment and uploads files. Each write carries a key, so a repeat after a lost answer adds nothing. The name of a file that only brings bytes is not part of the key, so a repeat with a new temporary file is the same write. Without the server a command fails; there is no copy.
+The server and the repository come from `--server` and `--repository`, else from `CANON_SERVER` and `CANON_REPOSITORY`, else from the `remote:` block of the nearest `canon.yaml`. With none of them canon refuses and says what to set. It never guesses from git. The client sends the actor and the session of its environment and uploads files. Each write carries a key, so a repeat after a lost answer adds nothing. The name of a file that only brings bytes is not part of the key, so a repeat with a new temporary file is the same write. Without the server a command fails, and no record can be read. Two calls about works are kept and sent later:
 
-## Moving in and out
+- **`works open` and `works save` are written on the machine before they are sent,** in `canon/works/` of the user's state directory, for its owner alone. What the server took is forgotten there. An opening without an answer stays, and the answer says that the work is not open yet. A draft stays with the number of its hold, so that a late one is refused when somebody took over.
+- **The next `works` command that reaches the server sends what is kept,** the oldest first, with the key and in the name of its first attempt, also for another session of the same machine. The id of a work comes from the key, so a call that arrived twice opens one work. A draft waits for the opening of its work.
+- **A kept call that is refused stays, and is not sent again by itself.** Its session is told once, and `works list --mine` shows it with the refusal and the command that says it again. An opening that needs an answer keeps its id that way. `works withdraw` gives a kept call up.
+- **Nothing is dropped for its age.** A key alone may go after a day, since the command can be given again; a draft cannot.
+- An opening that is refused while its caller waits is not kept: the caller has the answer. Claiming and handing over are not kept, since only the server can say who holds a work.
+
+## Moving in and out {#server-moving}
 
 `canon-server import` takes the settings and records of one commit and the commits those records name, and compares the hash of every file. It refuses a repository the server already has. From the old remote mode it takes the records of the git host (`--records`), and refuses while a branch there holds records that never landed, unless each such branch is given up by name (`--leave`). `canon-server export` gives the folder back for local mode. Records in the layout of an earlier canon are moved before the first commit. For a repository the server has, `canon-server migrate` does that in one commit, and until then its calls are refused; moving them at the server's start was rejected, since a start would then write to every repository.
 
-## Public repositories
+## Public repositories {#public-repositories}
 
 They get a second installation, where reads and pages need no login and writes do. A public switch per repository was rejected: one wrong switch would publish private records.
 
 ## Not in 0.63
 
-A token per session, charts on the web, and scenario edits that wait for their code to merge. Git access for clients, an offline copy and live co-editing are not planned.
+A token per session, charts on the web, and scenario edits that wait for their code to merge. Git access for clients, an offline copy of the records and live co-editing are not planned.
