@@ -261,7 +261,8 @@ fn start_in_line(
             NonZeroUsize::new(places).expect("a place"),
             u64::MAX,
             patience,
-        )),
+        ))
+        .with_works(&moved.data, None),
     );
     let front = Arc::new(Front::new(
         operations,
@@ -1326,6 +1327,91 @@ fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(!path.exists(), "an upload a day old is still there");
+}
+
+#[test]
+fn a_file_sent_for_a_work_is_gone_when_the_call_ends_however_it_ends() {
+    const TITLE: &str = "the-hidden-title";
+    let moved = moved();
+    let left = moved.data.join(format!("uploads/{REPOSITORY}/.taken-1-0"));
+    fs::create_dir_all(&left).expect("what a killed server left");
+    fs::write(left.join("a"), TITLE).expect("write it");
+    // it takes the draft of w1, refuses the one of w2 and breaks at the one of w3
+    let body = format!(
+        "case \"$1\" in works) ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac\ncat > /dev/null\n\
+         grep -q {TITLE} draft.md || exit 9\n\
+         case \"$CANON_ROLE\" in planner) echo '{{\"ok\":false,\"error\":{{\"code\":\"INPUT_INVALID\",\"category\":\"INVALID\",\"message\":\"no\"}}}}'; exit 2 ;; reviewer) kill -9 $$ ;; esac\n\
+         echo '{{\"ok\":true,\"data\":{{}}}}'",
+        canon_binary().display()
+    );
+    let canon = script(&moved, "works", &body);
+    let server = start(&moved, canon, Duration::from_secs(60));
+    let holding = || {
+        let uploads = files(&moved.data.join("uploads"), |_| true);
+        let mut held = Vec::new();
+        for (path, bytes) in uploads {
+            if String::from_utf8_lossy(&bytes).contains(TITLE) {
+                held.push(path);
+            }
+        }
+        held
+    };
+    let draft = format!("# {TITLE}\n");
+    let save = |caller: As, input: &Value, sha256: &str| {
+        let files = [(sha256, "draft.md")];
+        server.request(
+            "POST",
+            "works/w1/save",
+            input,
+            caller,
+            Form::Envelope,
+            Some("k"),
+            &files,
+        )
+    };
+    let as_role = |role: &'static str| As {
+        role: Some(role),
+        ..IMPLEMENTER
+    };
+    let named = json!({"file": "draft.md"});
+    let reader = As {
+        token: "reader-secret",
+        ..IMPLEMENTER
+    };
+    for (what, caller, input, status) in [
+        ("saved", IMPLEMENTER, &named, 200),
+        ("refused by canon", as_role("planner"), &named, 422),
+        ("a broken canon", as_role("reviewer"), &named, 500),
+        ("refused before the run", reader, &named, 403),
+        (
+            "an input of another form",
+            IMPLEMENTER,
+            &json!({"file": 7}),
+            422,
+        ),
+    ] {
+        let (sha256, sent) = server.upload(draft.as_bytes());
+        assert_eq!(sent.status, 201, "{what}: the file was gone before");
+        assert_eq!(holding().len(), 1, "{what}");
+        let answered = save(caller, input, &sha256);
+        assert_eq!(answered.status, status, "{what}: {}", answered.json());
+        assert_eq!(holding(), Vec::<String>::new(), "{what}");
+    }
+
+    // a repeat is told to send the file again, and then it is taken
+    let (sha256, _) = server.upload(draft.as_bytes());
+    assert_eq!(save(IMPLEMENTER, &named, &sha256).status, 200);
+    let gone = save(IMPLEMENTER, &named, &sha256);
+    assert_eq!(gone.code(), (404, "UPLOAD_NOT_FOUND".to_string()));
+    server.upload(draft.as_bytes());
+    assert_eq!(save(IMPLEMENTER, &named, &sha256).status, 200);
+    assert_eq!(
+        files(&moved.data, |_| true)
+            .values()
+            .filter(|bytes| String::from_utf8_lossy(bytes).contains(TITLE))
+            .count(),
+        0
+    );
 }
 
 #[test]

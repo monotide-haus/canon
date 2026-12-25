@@ -893,7 +893,7 @@ fn pull_request_of(text: &str, repository: &str) -> Option<u64> {
 }
 
 /// Whether the operation is about works, which canon keeps in the database of all repositories.
-fn is_about_works(operation: &str) -> bool {
+pub(crate) fn is_about_works(operation: &str) -> bool {
     operation.starts_with("works.")
 }
 
