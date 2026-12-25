@@ -2,6 +2,12 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.66.0 (unreleased)
+
+### Fixed
+
+- With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
+
 ## 0.65.0 (unreleased)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).

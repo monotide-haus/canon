@@ -11,10 +11,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io::Read as _;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use canon_model::paths;
 use ring::digest::{Context, SHA256};
 
 use crate::code::{signed, Failed, Remote};
@@ -46,6 +47,9 @@ const SETTINGS: [(&str, &str); 6] = [
     ("filter.lfs.required", "true"),
 ];
 
+/// What an attribute that gives files to git LFS says.
+const FILTER: &str = "filter=lfs";
+
 /// The git attributes of a repository's folder: the bytes of a file are never converted, and what else the records say of
 /// their files holds.
 pub(crate) const ATTRIBUTES: &str = "* -text -ident -working-tree-encoding\n";
@@ -67,6 +71,25 @@ pub(crate) fn set_up(folder: &Path) -> Result<(), StoreError> {
         Git::new(folder, ["config", key, value]).run()?;
     }
     Ok(())
+}
+
+/// Whether the attributes of the records in `folder` give attached files to git LFS.
+pub(crate) fn takes_attached(folder: &Path) -> Result<bool, StoreError> {
+    let path = folder
+        .join(paths::ARTIFACTS_SHA256_DIR)
+        .with_file_name(".gitattributes");
+    match fs::read_to_string(&path) {
+        Ok(text) => Ok(text.contains(FILTER)),
+        Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(cause) => at("read", &path, Err(cause)),
+    }
+}
+
+/// `git` with the filter of [`SETTINGS`] off: it takes a file as it is.
+pub(crate) fn unfiltered(git: Git) -> Git {
+    git.config("filter.lfs.clean", "")
+        .config("filter.lfs.process", "")
+        .config("filter.lfs.required", "false")
 }
 
 /// The file a pointer stands for.
@@ -205,7 +228,7 @@ pub(crate) fn of_tree(folder: &Path, treeish: &str) -> Result<Vec<(String, Point
         .filter(|file| file.path.rsplit('/').next() == Some(".gitattributes"))
     {
         let text = Git::new(folder, ["cat-file", "blob", &file.blob]).text()?;
-        uses |= text.contains("filter=lfs");
+        uses |= text.contains(FILTER);
     }
     if !uses {
         return Ok(Vec::new());
