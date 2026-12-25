@@ -498,16 +498,18 @@ fn write_work(
     private: bool,
 ) -> rusqlite::Result<()> {
     let opening = work.opening();
-    let title = opening.map(|(_, opening)| opening.title.as_str());
+    let title = work.title();
+    let of_rows = work.repository_of_rows(name);
     let mut rows: BTreeMap<ItemRef, Row<'_>> = BTreeMap::new();
     for row in opening.into_iter().flat_map(|(_, opening)| &opening.list) {
-        rows.entry(ItemRef::of_row(&row.id, name)).or_insert(Row {
-            version: row.version.as_deref(),
-            ended: None,
-        });
+        rows.entry(ItemRef::of_row(&row.id, of_rows))
+            .or_insert(Row {
+                version: row.version.as_deref(),
+                ended: None,
+            });
     }
     for row in work.closings().flat_map(|(_, closing)| &closing.rows) {
-        rows.entry(ItemRef::of_row(&row.id, name))
+        rows.entry(ItemRef::of_row(&row.id, of_rows))
             .or_default()
             .ended
             .get_or_insert((row.state, row.proof.as_deref()));
@@ -520,13 +522,21 @@ fn write_work(
             work.state().as_str(),
             opening.map(|(_, opening)| opening.work_kind.as_str()),
             title,
-            opening.map(|(event, _)| event.envelope.at.to_rfc3339()),
-            work.end().map(|event| event.envelope.at.to_rfc3339()),
+            work.opened_at().map(|at| at.to_rfc3339()),
+            work.end().map(|end| end.at.to_rfc3339()),
             work.highest_hold(),
             number(rows.len())?,
             private,
         ])?;
     let key = tx.last_insert_rowid();
+    if let Some(import) = work.import() {
+        let mut former = tx.prepare_cached(
+            "INSERT INTO former (repository, id, work) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+        )?;
+        for id in &import.former_ids {
+            former.execute(params![repository, id, key])?;
+        }
+    }
     let mut event =
         tx.prepare_cached("INSERT INTO event (work, place, id, body) VALUES (?1, ?2, ?3, ?4)")?;
     for (place, held) in work.events.iter().enumerate() {

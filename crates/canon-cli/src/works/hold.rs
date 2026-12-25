@@ -1,17 +1,18 @@
 //! Who holds a work: one actor in one session, under a number that only grows.
 //!
 //! An opening, a hand-over and a take-over are records, so the hold they leave is read from them when they are indexed
-//! ([`read_from_records`]) and never written by the run that records them: a record that never came leaves no hold. A claim,
-//! a release and the last call of a session are no records and live in the database alone.
+//! ([`read_from_records`]) and never written by the run that records them: a record that never came leaves no hold. So does
+//! an import, which says who held the work in the tool it came from. A claim, a release and the last call of a session are no
+//! records and live in the database alone.
 
-use canon_model::work_event::{HandOver, WorkHandOver};
+use canon_model::work_event::{HandOver, WorkHandOver, WorkImport};
 use canon_model::{WorkContent, WorkEvent};
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, OptionalExtension as _, Transaction};
 
 use super::db::DbError;
 use super::event::Work;
-use super::report::Holder;
+use super::report::{Holder, Released};
 
 /// How long the last call of a session stays as noted before a later one is noted.
 const NOTED_EVERY_SECONDS: i64 = 60;
@@ -33,11 +34,46 @@ pub struct Hold {
     pub since: String,
     /// The last call of its session, in seconds since 1970.
     pub seen: i64,
-    /// How it ended, as what follows "hold <number>"; absent while it stands.
-    pub ended: Option<String>,
+    pub ended: Option<Ended>,
+    /// How often another session took the work, up to this hold.
+    pub shifts: u32,
+}
+
+/// The end of a hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ended {
+    /// What follows "hold <number>".
+    pub how: String,
+    /// RFC 3339.
+    pub at: String,
+    /// What its holder said of it.
+    pub note: Option<String>,
+}
+
+impl Ended {
+    /// How it ended and what was said of it.
+    pub fn text(&self) -> String {
+        match &self.note {
+            Some(note) => format!("{}: {note}", self.how),
+            None => self.how.clone(),
+        }
+    }
+
+    pub fn released(&self) -> Released {
+        Released {
+            at: self.at.clone(),
+            note: self.note.clone(),
+        }
+    }
 }
 
 impl Hold {
+    /// How often another session took the work once `caller` holds it after this hold.
+    pub fn shifts_with(&self, caller: &Caller) -> u32 {
+        let is_same = self.actor == caller.actor && self.session == caller.session;
+        self.shifts.saturating_add(u32::from(!is_same))
+    }
+
     /// Whether it stands and is of `caller`.
     pub fn is_of(&self, caller: &Caller) -> bool {
         self.ended.is_none() && self.actor == caller.actor && self.session == caller.session
@@ -54,6 +90,8 @@ impl Hold {
             session: self.session.clone(),
             number: self.number,
             since: self.since.clone(),
+            seen: DateTime::from_timestamp(self.seen, 0)
+                .map_or_else(|| self.since.clone(), super::view::time),
             silent: self.is_silent(now, silent_after),
         })
     }
@@ -61,7 +99,7 @@ impl Hold {
 
 pub fn read(conn: &Connection, repository: &str, work: &str) -> Result<Option<Hold>, DbError> {
     Ok(conn
-        .prepare_cached("SELECT number, actor, session, since, seen, ended FROM hold WHERE repository = ?1 AND work = ?2")?
+        .prepare_cached("SELECT number, actor, session, since, seen, ended, ended_at, note, shifts FROM hold WHERE repository = ?1 AND work = ?2")?
         .query_row([repository, work], |row| {
             Ok(Hold {
                 number: row.get(0)?,
@@ -69,7 +107,15 @@ pub fn read(conn: &Connection, repository: &str, work: &str) -> Result<Option<Ho
                 session: row.get(2)?,
                 since: row.get(3)?,
                 seen: row.get(4)?,
-                ended: row.get(5)?,
+                ended: match row.get::<_, Option<String>>(5)? {
+                    Some(how) => Some(Ended {
+                        how,
+                        at: row.get(6)?,
+                        note: row.get(7)?,
+                    }),
+                    None => None,
+                },
+                shifts: row.get(8)?,
             })
         })
         .optional()?)
@@ -81,9 +127,19 @@ pub fn write(
     work: &str,
     hold: &Hold,
 ) -> Result<(), rusqlite::Error> {
-    conn.prepare_cached("INSERT OR REPLACE INTO hold (repository, work, number, actor, session, since, seen, ended) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")?
+    conn.prepare_cached("INSERT OR REPLACE INTO hold (repository, work, number, actor, session, since, seen, ended, ended_at, note, shifts) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")?
         .execute(params![
-            repository, work, hold.number, hold.actor, hold.session, hold.since, hold.seen, hold.ended
+            repository,
+            work,
+            hold.number,
+            hold.actor,
+            hold.session,
+            hold.since,
+            hold.seen,
+            hold.ended.as_ref().map(|ended| &ended.how),
+            hold.ended.as_ref().map(|ended| &ended.at),
+            hold.ended.as_ref().and_then(|ended| ended.note.as_ref()),
+            hold.shifts
         ])?;
     Ok(())
 }
@@ -105,28 +161,78 @@ fn handed_over(work: &Work) -> impl Iterator<Item = (String, &WorkEvent, &WorkHa
     })
 }
 
+/// The hold an import left, when the work is not over: the one of its holder, or an ended one that keeps the number.
+fn brought_in(import: &WorkImport) -> Option<Hold> {
+    if import.ended.is_some() {
+        return None;
+    }
+    let since = import
+        .brief
+        .as_ref()
+        .map_or(import.opened_at, |brief| brief.at.max(import.opened_at));
+    let since = super::view::time(since);
+    if let Some(holder) = &import.holder {
+        return Some(Hold {
+            number: holder.number,
+            actor: holder.actor.clone(),
+            session: holder.session.clone(),
+            since,
+            seen: holder.seen_at.timestamp(),
+            ended: None,
+            shifts: import.shifts,
+        });
+    }
+    let released = import.released.as_ref();
+    (import.highest_hold() > 0).then(|| Hold {
+        number: import.highest_hold(),
+        actor: String::new(),
+        session: String::new(),
+        ended: Some(Ended {
+            how: "was released before the work was brought in".to_string(),
+            at: released.map_or_else(|| since.clone(), |end| super::view::time(end.at)),
+            note: released.and_then(|end| end.note.clone()),
+        }),
+        since,
+        seen: 0,
+        shifts: import.shifts,
+    })
+}
+
 /// The hold the events of a work left: the one with the highest number any of them has. A hand-over leaves the next number
 /// to nobody, a take-over to whoever took the work. It stands since the last hand-over at the earliest, so that none ends it
 /// a second time.
 fn left_by(work: &Work) -> Option<Hold> {
     let mut left: Option<Hold> = None;
     for event in &work.events {
+        if let WorkContent::Import(import) = &event.content {
+            left = left.or_else(|| brought_in(import));
+            continue;
+        }
         let Some(hold) = event.hold else { continue };
         let (number, ended) = match &event.content {
             WorkContent::HandOver(hand_over) => (
                 hold.saturating_add(1),
                 match hand_over.how {
-                    HandOver::Given { .. } => Some(format!("was handed to {}", hand_over.to)),
+                    HandOver::Given { .. } => Some(Ended {
+                        how: format!("was handed to {}", hand_over.to),
+                        at: super::view::time(event.envelope.at),
+                        note: None,
+                    }),
                     HandOver::Taken { .. } => None,
                 },
             ),
             _ => (hold, None),
         };
         if left.as_ref().is_none_or(|left| number > left.number) {
-            left = Some(Hold {
-                number,
+            let by = Caller {
                 actor: event.envelope.actor.agent_id.clone(),
                 session: session_of(event),
+            };
+            left = Some(Hold {
+                number,
+                shifts: left.map_or(0, |left| left.shifts_with(&by)),
+                actor: by.actor,
+                session: by.session,
                 since: super::view::time(event.envelope.at),
                 seen: event.envelope.at.timestamp(),
                 ended,
@@ -172,6 +278,13 @@ pub fn read_from_records(
             return Ok(());
         }
         left.number = held.number.saturating_add(1);
+    }
+    if let Some(held) = &held {
+        // the claims between two records are known to the database alone
+        left.shifts = left.shifts.max(held.shifts_with(&Caller {
+            actor: left.actor.clone(),
+            session: left.session.clone(),
+        }));
     }
     if let Some(former) = held.filter(|held| held.ended.is_none()) {
         let ended_by = later
@@ -302,7 +415,12 @@ mod tests {
             session: format!("session-of-{who}"),
             since: format!("2026-12-25T{since}Z"),
             seen: 0,
-            ended: ended.map(Into::into),
+            ended: ended.map(|how| Ended {
+                how: how.into(),
+                at: format!("2026-12-25T{since}Z"),
+                note: None,
+            }),
+            shifts: 0,
         }
     }
 
@@ -329,7 +447,7 @@ mod tests {
         let copy = held("ada", 4, "10:05:00", None);
         let (hold, told) = after(&copy, vec![opened(), handed("11:00:00")]);
         assert_eq!(
-            (hold.number, hold.ended.as_deref()),
+            (hold.number, hold.ended.map(|ended| ended.how).as_deref()),
             (5, Some("was handed to bo"))
         );
         assert!(told.is_empty(), "{told:?}");

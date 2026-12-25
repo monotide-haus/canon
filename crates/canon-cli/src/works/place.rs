@@ -173,6 +173,7 @@ impl Place {
                         name: repository.name,
                         readable: repository.readable,
                         writable: repository.writable,
+                        without_code: repository.without_code,
                         not_ready: repository.not_ready,
                     })
                     .collect(),
@@ -199,6 +200,7 @@ impl Place {
                     name: here.clone(),
                     readable: true,
                     writable: true,
+                    without_code: false,
                     not_ready: None,
                 }],
                 here,
@@ -300,6 +302,13 @@ impl Place {
         Ok(indexed)
     }
 
+    /// Whether this repository has no code, so that its works are for others.
+    pub(crate) fn is_without_code(&self) -> bool {
+        self.covered
+            .iter()
+            .any(|held| held.without_code && held.name == self.here)
+    }
+
     /// Whether the caller may write in `repository`, and so read its private works.
     pub(crate) fn may_write(&self, repository: &str) -> bool {
         self.covered
@@ -315,9 +324,16 @@ impl Place {
     }
 
     /// The place on the file itself, what was read of the records of this repository, and whether that changed the file.
-    pub(crate) fn indexed(repo: &Path) -> Result<(Place, Indexed, bool), CliError> {
+    /// `afresh`: nothing the file had of the repository counts any more.
+    pub(crate) fn indexed(repo: &Path, afresh: bool) -> Result<(Place, Indexed, bool), CliError> {
         let mut place = Place::open(repo, false)?;
         let before = place.db.conn().total_changes();
+        if afresh {
+            place
+                .db
+                .forget(&place.here)
+                .map_err(|error| db_error(&error))?;
+        }
         let indexed = place.read_records()?;
         let changed = place.db.conn().total_changes() > before;
         Ok((place, indexed, changed))

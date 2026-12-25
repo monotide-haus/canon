@@ -10,6 +10,7 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 | `data` (chart) | the folder of the records, uploads and hashed tokens. One server process owns it |
 | `uploads.maxMib` | optional: how large one file a client sends may be, in MiB, a whole number from 1 on. Default 25. A file put beside a brief (`canon files put`) lies in git as it is, also with `attachments: lfs`, and is at most 25 MiB whatever this says: attach videos and large pictures to evidence. A file must arrive within 150 seconds, and each write waits at most 45 seconds for its files to reach the [git host](records-host.md#attached-files). How much room they take: [Attached files](records-host.md#attached-files) |
 | `owners` | the GitHub accounts served, each `{name, code}` with `code: mirror` or `code: github-app` |
+| `repositories` | optional: repositories that hold records and no code, each `{name, code: none}`. See [A repository without code](without-code.md) |
 | `mirror.url` | a git host that serves `<url>/<owner>/<name>.git`; needed by an owner on the mirror |
 | `mirror.usernameFile`, `mirror.tokenFile` (chart) | files with its user name and token |
 | `records.url` | optional: the git host that keeps the records, an address with `{owner}` and `{name}`. See [Keep the records on a git host](records-host.md) |
@@ -51,6 +52,8 @@ The proxy in front must remove the sign-on headers from requests that come from 
 |---|---|
 | `serve [--listen <host:port>]` | runs the server, on `0.0.0.0:8080` by default |
 | `import --repository <owner/name> [--commit <sha>]` | [moves a repository in](connect.md); `--records` and `--leave` are for [the old remote mode](migrate.md) |
+| `create --repository <owner/name> [--closed]`, `open --repository <owner/name>` | makes [a repository without code](without-code.md), and opens a closed one |
+| `import-works --repository <owner/name> --input <file> [--dry-run]` | [brings in the works](without-code.md#bring-in-the-works-of-another-tool) of another tool |
 | `export --repository <owner/name> --out <dir>` | writes the records as a folder for local mode |
 | `backup --out <dir>`, `restore --repository <owner/name> --from <dir>` | [backup and restore](backup.md) |
 | `publish --repository <owner/name>` | [puts the records on a git host](records-host.md#the-branch-is-gone) that lost its branch, and makes the [attached files](records-host.md#attached-files) whole on both sides |

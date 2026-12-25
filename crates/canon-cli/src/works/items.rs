@@ -169,6 +169,21 @@ pub(crate) fn parse_item_id(text: &str) -> Result<String, String> {
     }
 }
 
+/// Reads what a work can be about: an item, `directive:<number>` or an address.
+pub(crate) fn parse_target(text: &str) -> Result<String, String> {
+    let is_word = !text.contains(|c: char| c.is_whitespace() || c.is_control());
+    let is_directive = text
+        .strip_prefix(super::compare::DIRECTIVE)
+        .is_some_and(|number| !number.is_empty() && !number.contains('#'));
+    let is_address = text
+        .split_once("://")
+        .is_some_and(|(scheme, rest)| !scheme.is_empty() && !rest.is_empty());
+    if is_word && (is_directive || is_address) {
+        return Ok(text.to_string());
+    }
+    parse_item_id(text)
+}
+
 /// `items.sources` of the `canon.yaml` in `repo`.
 fn configured(repo: &Path) -> Result<Vec<ItemSource>, CliError> {
     let text = match canon_store::eio::read_to_string(repo.join("canon.yaml")) {

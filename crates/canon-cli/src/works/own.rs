@@ -26,7 +26,7 @@ pub(crate) fn require(
     let now = held.as_ref().map_or_else(
         || "nobody holds it".to_string(),
         |held| match &held.ended {
-            Some(ended) => format!("hold {} {ended}", held.number),
+            Some(ended) => format!("hold {} {}", held.number, ended.text()),
             None => format!(
                 "{} holds it since {} with number {}",
                 held.actor, held.since, held.number
@@ -51,8 +51,14 @@ pub(crate) fn require(
                 .as_ref()
                 .is_some_and(|session| session.as_str() == caller.session)
     });
+    let brought_in = found
+        .work
+        .import()
+        .and_then(|import| import.holder.as_ref());
+    let was_brought_in = brought_in
+        .is_some_and(|holder| holder.actor == caller.actor && holder.session == caller.session);
     let id = &found.id;
-    if number.is_some() || drafted || recorded {
+    if number.is_some() || drafted || recorded || was_brought_in {
         return Err(refused(
             "WORK_HOLD_STALE",
             format!("your hold on the work {id} ended: {now}. Nothing was written"),

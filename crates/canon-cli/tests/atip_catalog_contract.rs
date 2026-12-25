@@ -137,18 +137,24 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         "works.wait",
         "works.withdraw",
         "works-backup",
+        "works-import",
         "works-index",
     ] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     collections.extend(["items", "works"]);
+    // 0.65 added `works describe` (`canon-0-65-moving-in`).
+    assert!(
+        operations.insert("works.describe"),
+        "duplicate works.describe"
+    );
     // 0.62 added `findings settle` (`canon-0-62-dangling-findings`) and `workflows retire` (`canon-0-62-workflow-retire`).
     for id in ["findings.settle", "workflows.retire"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (132, 24, 5)
+        (134, 24, 5)
     );
     assert_eq!(
         tree["data"]["operations"]
@@ -638,7 +644,8 @@ fn atip_claim20_11_registry_declares_outcomes_without_exit_codes() {
             "REPORT_CHECK_FAILED",
             "SELFTEST_FAILED",
             "SKILLS_CHECK_FAILED",
-            "WORKFLOW_CHECK_FAILED"
+            "WORKFLOW_CHECK_FAILED",
+            "WORKS_IMPORT_FAILED"
         ])
     );
     assert_eq!(

@@ -16,12 +16,12 @@ fn invalid(field: &str, file: &Path, why: impl std::fmt::Display) -> CliError {
 
 /// The text of `file`, which the argument at `field` names.
 pub(crate) fn text(repo: &Path, file: &Path, field: &str) -> Result<String, CliError> {
-    let meta = std::fs::metadata(file).map_err(|error| invalid(field, file, error))?;
-    crate::served::sent(repo, file).map_err(|error| invalid(field, file, error))?;
+    let lies = crate::served::brought(repo, file).map_err(|error| invalid(field, file, error))?;
+    let meta = std::fs::metadata(&lies).map_err(|error| invalid(field, file, error))?;
     if !meta.is_file() || meta.len() > MAX_BYTES {
         return Err(invalid(field, file, "it is no file of at most 8 MiB"));
     }
-    let bytes = std::fs::read(file).map_err(|error| invalid(field, file, error))?;
+    let bytes = std::fs::read(&lies).map_err(|error| invalid(field, file, error))?;
     let text = String::from_utf8(bytes)
         .map_err(|error| invalid(field, file, format!("it is not UTF-8 text: {error}")))?;
     if text.trim().is_empty() {

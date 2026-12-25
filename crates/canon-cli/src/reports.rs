@@ -215,6 +215,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::works::items::ItemListReport>("items list", "ItemListReport"),
         entry::<crate::works::report::WorkSearchReport>("works search", "WorkSearchReport"),
         entry::<crate::works::report::WorkOpenReport>("works open", "WorkOpenReport"),
+        entry::<crate::works::report::WorkOpenReport>("works describe", "WorkDescribeReport"),
         entry::<crate::works::report::WorkReport>("works get", "WorkGetReport"),
         entry::<crate::works::report::WorkListReport>("works list", "WorkListReport"),
         entry::<crate::works::report::WorkHoldReport>("works claim", "WorkClaimReport"),
@@ -230,6 +231,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::works::report::WorkCloseReport>("works close", "WorkCloseReport"),
         entry::<crate::works::report::WorkWithdrawReport>("works withdraw", "WorkWithdrawReport"),
         entry::<crate::works::report::WorksIndexReport>("works-index", "WorksIndexReport"),
+        entry::<crate::works::report::WorksImportReport>("works-import", "WorksImportReport"),
         entry::<crate::works::report::WorksBackupReport>("works-backup", "WorksBackupReport"),
         entry::<crate::change_state::ChangeStateReport>("changes defer", "ChangeDeferReport"),
         entry::<crate::change_state::ChangeStateReport>("changes drop", "ChangeDropReport"),
@@ -422,6 +424,10 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::texts::TextPutReport>("texts put", "BatchTextPutReport"),
         batch_entry::<crate::files::FilePutReport>("files put", "BatchFilePutReport"),
         batch_entry::<crate::works::report::WorkOpenReport>("works open", "BatchWorkOpenReport"),
+        batch_entry::<crate::works::report::WorkOpenReport>(
+            "works describe",
+            "BatchWorkDescribeReport",
+        ),
         batch_entry::<crate::works::report::WorkHoldReport>("works claim", "BatchWorkClaimReport"),
         batch_entry::<crate::works::report::WorkHoldReport>(
             "works take-over",
@@ -449,6 +455,10 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::works::report::WorksIndexReport>(
             "works-index",
             "BatchWorksIndexReport",
+        ),
+        batch_entry::<crate::works::report::WorksImportReport>(
+            "works-import",
+            "BatchWorksImportReport",
         ),
         batch_entry::<crate::works::report::WorksBackupReport>(
             "works-backup",

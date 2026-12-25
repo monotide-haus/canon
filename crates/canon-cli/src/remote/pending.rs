@@ -67,8 +67,8 @@ impl Key {
     }
 
     /// The write was answered: its key is not used again.
-    pub fn answered(self) {
-        if let Some(file) = self.file {
+    pub fn answered(&self) {
+        if let Some(file) = &self.file {
             // one that stays is used until it is too old, by the same command only
             let _ = std::fs::remove_file(file);
         }

@@ -109,6 +109,12 @@ pub fn import(
     if let Some(old) = &request.records {
         check_address(old.url)?;
     }
+    if code.is_without(repository) {
+        return Err(invalid(
+            "repository",
+            "has no code in the server's settings; `canon-server create` makes it",
+        ));
+    }
     if code.source(repository).is_none() {
         return Err(invalid(
             "repository",
@@ -155,7 +161,7 @@ pub fn import(
         };
         let moved = crate::migrate::move_files(request.canon, &imported)?;
         index_scenarios(repository, request.canon, folder, &commit)?;
-        save(folder, &commit, &taken.left)?;
+        save(folder, "import", &commit, &taken.left)?;
         store.publish_new(repository, folder)?;
         let mut report = json!({
             "repository": repository.to_string(),
@@ -724,7 +730,11 @@ pub(crate) fn check(files: &[Entry]) -> Result<(), StoreError> {
 }
 
 /// Write `files` to the disk, those in git LFS from the first of `hosts` that has them, and compare every hash.
-fn check_out(folder: &Path, files: &[Entry], hosts: &[Remote]) -> Result<(), StoreError> {
+pub(crate) fn check_out(
+    folder: &Path,
+    files: &[Entry],
+    hosts: &[Remote],
+) -> Result<(), StoreError> {
     let mut index = String::new();
     for file in files {
         index.push_str(&format!("{} {}\t{}\0", file.mode, file.blob, file.path));
@@ -810,7 +820,7 @@ impl Commits for Unfinished {
 }
 
 /// Build the scenario index with `canon inventory sync`, run as every operation of the server is.
-fn index_scenarios(
+pub(crate) fn index_scenarios(
     repository: &Repository,
     canon: &Path,
     folder: &Path,
@@ -869,15 +879,20 @@ fn index_scenarios(
 }
 
 /// Make the folder as it is the first commit of the history.
-fn save(folder: &Path, commit: &str, left: &[String]) -> Result<(), StoreError> {
+pub(crate) fn save(
+    folder: &Path,
+    operation: &str,
+    commit: &str,
+    left: &[String],
+) -> Result<(), StoreError> {
     let tree = folder_tree(folder)?;
-    let mut trailers = vec![("Canon-Operation", "import"), ("Canon-Code", commit)];
+    let mut trailers = vec![("Canon-Operation", operation), ("Canon-Code", commit)];
     trailers.extend(
         left.iter()
             .map(|branch| ("Canon-Left-Branch", branch.as_str())),
     );
     let note = Note {
-        subject: "import",
+        subject: operation,
         writer: Writer {
             token: SERVER,
             actor: "",

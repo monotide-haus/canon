@@ -27,6 +27,13 @@ const OWNER_REASONS: &[ReasonInfo] = &[ReasonInfo {
     fix: "Ask the server's operator for a token that is.",
 }];
 
+const UPSTREAM_REASONS: &[ReasonInfo] = &[ReasonInfo {
+    reason: "MOVING_IN",
+    meaning:
+        "the repository is closed while its records are brought in: nothing is read or written",
+    fix: "Wait until the operator opens it, then try again.",
+}];
+
 /// Every code the server answers itself, sorted by code.
 pub const CODES: &[CodeInfo] = &[
     CodeInfo::of("ACTOR_DENIED", Condition::Denied, "the call would record a person's own answer, which an agent only relays or gives under delegation; nothing was written", "Ask the person, and only on their explicit answer repeat the call with `--relayed-via <the question tool>`, `--relay-ref <where they answered>` and their name as `--approver`; a brief they can also approve on the server's web page. A signed approval is not taken here.", &[]),
@@ -44,7 +51,7 @@ pub const CODES: &[CodeInfo] = &[
     CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the server holds no repository of that name; nothing was made", "Name the right repository, or ask the operator to import it.", &[]),
     CodeInfo::of("ROLE_INVALID", Condition::Invalid, "the call names a role the server does not know, or writes without one; canon takes a write without a role for a person's own, so nothing was run", "Set `CANON_ROLE` to planner, implementer, reviewer or orchestrator.", &[]),
     CodeInfo::of("UPLOAD_NOT_FOUND", Condition::NotFound, "a file the request names was not uploaded, or its upload expired; nothing was run", "Upload the file again, then repeat the request.", &[]),
-    CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its code host, its records, its store of old evidence or the identity issuer; nothing was made", "Wait for the service to come back, then try again.", &[]),
+    CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its code host, its records, its store of old evidence or the identity issuer; nothing was made", "Wait for the service to come back, then try again.", UPSTREAM_REASONS),
     CodeInfo::of("WRITE_CONFIRMATION_TIMEOUT", Condition::Timeout, "the git host that keeps the records did not say whether it took the write", "Run the same command again: a record that did arrive is not written twice.", &[]),
     CodeInfo::of("WRITE_UNAVAILABLE", Condition::Unavailable, "the write stopped part-way and nothing of it was kept", "Repeat the request.", &[]),
 ];

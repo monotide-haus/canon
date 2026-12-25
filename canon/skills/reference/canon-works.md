@@ -86,13 +86,17 @@ canon works save 5ad569a6 --file draft.md --actor ada
 canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada
 canon works claim 5ad569a6 --actor bo
 canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor cy
-canon works release 5ad569a6 --actor cy
+canon works release 5ad569a6 --note "the day is over; the draft has the rest" --actor cy
 ```
 
 One session holds a work at a time. Save a draft of the next brief at each step: what is done, what is left, where it stands. Hand over
 with a brief that whoever goes on can start from; `claim` prints it with the draft. `take-over` is for a live hold and needs a reason;
 the former holder is told in its next answer. A holder that makes no call for 24 hours (`works.silent_after_hours`) can be replaced by a
 plain `claim`. Without a server a hold is known in this folder alone, and the answer says so.
+
+When the canon server is away, `claim`, `take-over`, `hand`, `ask` and `close` try again for 5 minutes and are recorded once; let them
+run, or say `--no-wait`. `open` and `save` fail at once and lose nothing: your machine keeps them and sends them with a later command.
+`canon works get` then shows a work you hold as it was when you last claimed or saved it.
 
 When the work waits, say for what, and end it when it does not:
 
@@ -102,7 +106,8 @@ canon works settle 5ad569a6 --note "The first one" --actor ada
 canon works wait 5ad569a6 --on "the release" --actor ada
 ```
 
-`settle` needs `--event` when several stand; `canon works get` lists them. `block --on <what>` says what this work keeps from going on.
+Add `--until 2027-01-15` when the wait has an end: from then on `canon works list` says that it is over. `settle` needs `--event`
+when several stand; `canon works get` lists them. `block --on <what>` says what this work keeps from going on.
 
 ## Close it
 
@@ -111,6 +116,36 @@ canon works wait 5ad569a6 --on "the release" --actor ada
 (`git rev-parse --short HEAD`). For work that is not needed any more, `canon works withdraw <id> --reason "<why>"`.
 
 Closing a work ends no step of a change: evidence, review and the subject's status go on as `canon status` says.
+
+## A work that came from another tool
+
+It keeps its id, and is also found by the ids it had. Its holder, its draft and its brief are those of that tool, so go on
+where you were: `save`, `release`, `claim` and `take-over` work as they are. What it is about and delivers nobody asked there, and
+`works list` says so. Say it before you hand it over or close it; until then both are refused with `WORK_DESCRIPTION_REQUIRED`:
+
+```bash
+canon works describe 5ad569a6 "design#login" --actor ada
+```
+
+The kind, the deliverables and the answers are those of `works open`. What you found before is not asked, since the work is
+under way.
+
+## A repository without code
+
+A server can have a repository of records alone, for works of repositories it does not have and for those of none. There
+`works open` needs to know whose work it is:
+
+```bash
+canon works open "design#login" --for-repository acme/shop --actor ada
+canon works open "directive:41" --for-repository none --actor ada
+```
+
+An item without a repository is then one of `acme/shop`. When the server does not have that repository, canon compares the
+item by its id and says that it could not look at it. A work for several repositories names each with an option of its own and
+writes its items whole, `acme/shop:design#login`. A work of none is about the directive that asked for it, or an address. Its
+results are a commit, `<owner/name>#<number>` or an address. Once a repository is on the server, open its works there.
+
+`canon works list --receiver bo` shows what was given to bo, and `--for-repository acme/shop` the works of one repository.
 
 ## A work about many things
 

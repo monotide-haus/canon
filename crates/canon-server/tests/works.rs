@@ -66,7 +66,7 @@ fn named(name: &str) -> Repository {
 }
 
 /// The real binary behind the script. While the file `<tools>/hold-<command>` is there, a run of that command makes `reached`
-/// and waits: an index and a backup before they begin, an opening after it ended and before the server hears of it. `half` holds a
+/// and waits: an index and a backup before they begin, one save before it begins, an opening after it ended and before the server hears of it. `half` holds a
 /// backup that wrote a part of its file.
 fn behind_a_script(tools: &Path) -> PathBuf {
     let script = format!(
@@ -86,6 +86,10 @@ if [ "$1 $2" = "works-backup --output" ] && [ -e "$cd_tools/hold-half" ]; then
   touch "$cd_tools/reached"
   while [ -e "$cd_tools/hold-half" ]; do sleep 0.05; done
   exit 1
+fi
+if [ "$1 $2" = "works save" ] && mv "$cd_tools/hold-save" "$cd_tools/held-save" 2>/dev/null; then
+  touch "$cd_tools/reached"
+  while [ -e "$cd_tools/held-save" ]; do sleep 0.05; done
 fi
 if [ "$1 $2" = "works open" ] && [ -e "$cd_tools/hold-open" ]; then
   '{real}' "$@"
@@ -548,6 +552,59 @@ fn works_hold_11_claims_and_drafts_make_no_record_and_take_the_right_to_write() 
     assert!(!world.folder(REPOSITORY).join("draft.md").exists());
 }
 
+/// The first of two saves of one session is held before it begins, so it is written last.
+#[test]
+fn a_save_holds_up_nobody_and_of_two_at_once_the_one_written_last_stands() {
+    let world = World::new();
+    let id = world.open("standing#tests", "k1");
+    let folder = world.folder(REPOSITORY);
+    world.hold("save", true);
+    let first = std::thread::scope(|scope| {
+        let first = scope.spawn(|| save(&world, &id, "the first"));
+        world.until_held();
+        assert!(!folder.join("draft.md").exists());
+        // the other calls end while it runs
+        let second = save(&world, &id, "the second");
+        assert_eq!(second["ok"], true, "{second:#}");
+        let held = world.ok("works.get", json!({"id": id}), Call::default());
+        assert_eq!(held["draft"]["text"], "the second");
+        assert_eq!(held["draft"]["at"], second["data"]["at"]);
+        fs::remove_file(world.tools.join("held-save")).unwrap();
+        first.join().unwrap()
+    });
+    assert_eq!(first["ok"], true, "{first:#}");
+    let held = world.ok("works.get", json!({"id": id}), Call::default());
+    assert_eq!(held["draft"]["text"], "the first");
+    assert_eq!(held["draft"]["at"], first["data"]["at"]);
+}
+
+/// A file of a save lies where it was uploaded, which is nobody's to know.
+#[test]
+fn a_refused_save_names_its_file_as_the_caller_does() {
+    let world = World::new();
+    let id = world.open("standing#tests", "k1");
+    let sent = world.fixture.scratch("sent");
+    for (name, text, why) in [
+        ("notes/draft.md", " ", "it is empty"),
+        ("./draft.md", "\n", "it is empty"),
+    ] {
+        let call = Call {
+            file: Some(text),
+            ..Call::default()
+        };
+        let input = json!({"id": id, "file": name});
+        let refusal = world.refused("works.save", input, call, "WORK_FILE_INVALID");
+        assert!(refusal.contains(&format!("`{name}`: {why}")), "{refusal}");
+        assert!(!refusal.contains(sent.to_str().unwrap()), "{refusal}");
+    }
+    // a file of the server that the call did not bring
+    let database = world.fixture.scratch("data").join("works.db");
+    let input = json!({"id": id, "file": database});
+    let call = Call::default();
+    let refused = world.asked("works.save", input, call).unwrap_err();
+    assert_eq!(refused.code(), "INPUT_INVALID");
+}
+
 #[test]
 fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
     let world = World::new();
@@ -845,9 +902,18 @@ fn works_open_18_two_openings_at_once_on_one_item_do_not_both_pass_unasked() {
         world.hold("index", false);
         first.join().unwrap()
     });
-    let (input, call) = there();
-    let refusal = world.refused("works.open", input, call, "WORK_ANSWER_REQUIRED");
-    assert!(refusal.contains(&first), "{refusal}");
+    // Nobody waits for the run that was held, since it lasted so long: until it has ended, the answer is again to come later.
+    until("the first is there to be answered", || {
+        let (input, call) = there();
+        let answer = world.asked("works.open", input, call).unwrap();
+        let error = &answer["error"];
+        if error["code"] == "WORK_OPEN_CONFLICT" {
+            return false;
+        }
+        assert_eq!(error["code"], "WORK_ANSWER_REQUIRED", "{answer:#}");
+        assert!(error.to_string().contains(&first), "{answer:#}");
+        true
+    });
 }
 
 #[test]

@@ -7,6 +7,7 @@ A canon server keeps the canon records of your repositories: briefs, approvals, 
 | try it on one machine | [Try the server](try.md) |
 | install it on Kubernetes | [Install the server](install.md) |
 | move a repository in, or out | [Connect a repository](connect.md) |
+| keep works of repositories the server does not have, or bring in those of another tool | [A repository without code](without-code.md) |
 | give an agent, a CI job or a person access | [Clients and tokens](clients.md) |
 | let the server read your code | [Code access](code-access.md) |
 | save and bring back the records | [Backup and restore](backup.md) |

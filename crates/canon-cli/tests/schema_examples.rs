@@ -43,6 +43,8 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("scenarios.supersede", "an existing active replacement scenario: the scratch repo leaves `auth.login.02` free for `scenarios create`, so superseding with `--by auth.login.02` is refused (SCENARIO_NOT_FOUND)"),
     ("works.open", "an item: the scratch repo names no source of items"),
     ("works.close", "a work this session holds"),
+    ("works.describe", "a work that came from another tool"),
+    ("works-import", "a file of works"),
     ("works.get", "a work with the id of the example"),
     ("works.claim", "a work with the id of the example"),
     ("works.take-over", "a work with the id of the example"),

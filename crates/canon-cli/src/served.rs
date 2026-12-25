@@ -3,6 +3,7 @@
 //! folder every function here gives back what the message said before.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 use canon_gate::staleness::Unresolvable;
@@ -28,15 +29,32 @@ pub(crate) fn may_open(repo: &Path, file: &Path) -> bool {
     if !served() {
         return true;
     }
+    files_of_the_call().values().any(|lies| {
+        repo.join(lies)
+            .canonicalize()
+            .is_ok_and(|lies| lies == file)
+    })
+}
+
+/// The files the call brought, by the name the caller gave each, and where they lie: in the folder under that name, or
+/// elsewhere for a call that has no turn of its own in the folder ([`canon_model::server::keeps_no_record`]).
+fn files_of_the_call() -> BTreeMap<String, PathBuf> {
     let sent = std::env::var("CANON_REQUEST_FILES").unwrap_or_default();
-    serde_json::from_str::<Vec<String>>(&sent)
-        .unwrap_or_default()
-        .iter()
-        .any(|sent| {
-            repo.join(sent)
-                .canonicalize()
-                .is_ok_and(|sent| sent == file)
-        })
+    serde_json::from_str(&sent).unwrap_or_default()
+}
+
+/// Where the file lies that the caller names `path`. In a folder that is `path`.
+///
+/// # Errors
+/// On a server, for a file the call did not bring.
+pub(crate) fn brought(repo: &Path, path: &Path) -> std::io::Result<PathBuf> {
+    let elsewhere = files_of_the_call()
+        .into_iter()
+        .find(|(sent, lies)| lies.is_absolute() && repo.join(sent) == repo.join(path));
+    match elsewhere {
+        Some((_, lies)) if served() => Ok(lies),
+        _ => sent(repo, path).map(|()| path.to_path_buf()),
+    }
 }
 
 /// That this run may open `path`, a file its caller names for the call alone: the bytes are read, and no path is kept.

@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-065",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T07:04:37.212387490Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-65-moving-in",
+  "code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
+  "digest": "sha256:94a67402568d8a48d0f49b014d039aa9b7b3dae142bf367e0dfcaf943c5c452f",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "### F2 옮기기\n\n- `canon works import --input <파일>`은 한 줄에 일 하나인 JSON을 읽는다. 어느 도구의 것인지는 묻지 않는다. 줄의 모양은 `canon schema`와 문서에 있다.\n- 한 줄에 드는 것은 다음과 같다.\n  - 번호와 옛 번호들, 제목, 연 때, 어느 저장소의 일인지\n  - 쥔 이의 담당, 세션, 쥔 번호, 마지막 소식\n  - 초안, 마지막 브리프와 받는 이, 답을 기다리는 물음, 기다리는 것\n  - 지시의 번호, 브랜치, 끝난 일이면 끝난 때와 결과의 번호\n- 쥔 번호는 옛 도구의 것을 그대로 쓴다. 쥐고 있던 이의 다음 저장은 받고, 앞사람의 늦은 저장은 거절한다.\n- 세션이 몇 번 바뀌었는지도 그대로 받아 보인다. 저장을 가리는 데는 쓰지 않는다.\n- ==**모르는 칸이 있거나 필요한 칸이 비면 하나도 넣지 않고, 줄마다 까닭을 적는다.**== `--dry-run`은 넣지 않고 같은 답을 준다.\n- 같은 파일을 다시 넣으면 더하는 것이 없다. 번호가 같은데 내용이 다르면 거절하고 어느 칸이 다른지 적는다.\n- 답은 넣은 일, 쥔 일, 초안, 물음의 수와 파일의 해시다. 옛 도구에서 센 수와 맞대어 본다.\n- 옛 번호는 일의 다른 이름으로 남는다. `works get <옛 번호>`가 그 일을 준다. PR과 대화에 적힌 옛 번호를 고치지 않아도 된다.\n- 열린 일과 끝난 일을 모두 옮긴다. 끝난 일은 대상이 없어 답을 묻지는 않고, `works search`에 나온다. 비공개로 끝난 일은 옮기지 않고 옛 자리에 둔다.\n- 대상이 없는 일은 `works list`와 `works get`이 그렇다고 알린다. 쥐기와 저장은 된다. 건네기와 끝내기는 대상을 적어야 되고, 그때 다른 일과 맞댄다.\n- 사람의 말을 옮겨 적은 칸은 파일에 있으면 거절한다. 지시의 번호만 받는다.\n- 비공개인 일이 파일에 있으면 거절한다. 모두가 쓰는 저장소에서는 모두가 읽기 때문이다.\n",
+    "prefix": "저 온 일은 옮기지 않는다. 비교는 두 곳을 다 본다.\n\n",
+    "suffix": "\n### F3 짧은 멈춤\n\n- 서버에 닿지 않거나 서버가 "
+  },
+  "file_ref": ".canon/changes/canon-0-65-moving-in/brief.md:63-81",
+  "introduced_by": "c1f80628d45bd353ecdc7d751c53b28402a22fc3",
+  "kind": "finding",
+  "resolution_code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
+  "resolution_sha": "b196859c2c47989420b05a844cd7c00776062401",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAP03676QVVRHGRYS7Q0TKR3",
+  "reviewed_sha": "c1f80628d45bd353ecdc7d751c53b28402a22fc3",
+  "reviewer": "plan-reviewer-065",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "The design says a work opens with what it delivers and where its author looked, and closes with a result for each deliverable. The brief declares only that imported works come without targets; its import line has no kind, deliverables or search record, so as built such a work closes with no result at all and an old result has no row. Say this difference and require kind and deliverables with the targets at the first hand-over or close.",
+  "worktree_dirty": false
+}

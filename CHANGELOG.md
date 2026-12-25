@@ -2,7 +2,32 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.64.0 (2026-12-26)
+## 0.65.0 (unreleased)
+
+A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
+
+### Added
+
+- `canon works describe` says what a work that came from another tool is about and delivers, and compares it with the others. Such a work is claimed, saved and released as it is; `works hand` and `works close` refuse it with `WORK_DESCRIPTION_REQUIRED` until then.
+- `canon works open --for-repository <owner/name>` in a repository of a server that has records and no code: works for repositories the server does not have, and with `none` works about a directive (`directive:<number>`) or an address.
+- `canon works list` tells of each work when it was opened, its former ids, its directives, its receiver, its last call, its branches, when and why it was let go of, how often another session took it, and which of its waits are over. `--receiver` and `--for-repository` choose; several repositories may be named.
+- `canon works release --note` says why, and whoever claims the work next is told. `canon works wait --until` says when the wait ends.
+- A canon server can hold [a repository without code](docs/remote/without-code.md): `repositories: [{name: acme/work, code: none}]` in its settings, made with `canon-server create`. With `--closed` every call on it is refused with the reason `MOVING_IN` until `canon-server open`. Meanwhile `canon-server import-works --input <file>` brings in the works of another tool, all of them or none, and with `--dry-run` compares the file with what is there.
+- `canon works-index --afresh`, for a canon server: it forgets first what the database has of the repository.
+- `canon works-import`, for a canon server: it brings in a file of works, all of them or none, and names each line that is wrong.
+- `canon works claim`, `take-over`, `hand`, `ask` and `close` wait up to 5 minutes for a canon server that is away for a moment, and are recorded once. `--no-wait` fails at once.
+- While the server is away `canon works get` gives the copy your machine has of a work you hold, and says from when it is (`WORK_COPY`). In every answer `rowsLeft` names the rows that are left.
+
+### Changed
+
+- In the answers of `works get` and `works claim`, `brief.to` is left out when a brief was for nobody in particular, which only a work from another tool can have.
+
+### Fixed
+
+- A canon server answers reads of a repository while several agents write into it without a gap. Before, a read waited until the writes stopped, and failed after 150 seconds.
+- `canon works save` on a server no longer keeps the other calls of its repository waiting. The server takes 128 calls at once, 32 before, so sessions that end together and each save and release many works are not told to come again.
+
+## 0.64.0 (2026-12-25)
 
 canon knows who does what: `canon works` opens a work on a part of your design, says who holds it, and keeps what came of it, so two agents do not do the same thing unasked (`canon-0-64-works`). Nothing you use today needs it.
 

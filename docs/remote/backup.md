@@ -66,7 +66,7 @@ To rehearse with the hourly backup itself, leave the `backup` line out and resto
 
 For a repository whose records live on a git host you need no `restore`: the server fetches them from there, and `restore` is refused while the host has them.
 
-`restore` refuses a repository the server has, so nothing is overwritten. Move a damaged one aside first; until the restore is done its requests get 404.
+`restore` refuses a repository the server has, so nothing is overwritten. Move a damaged one aside first; until the restore is done its requests get 404. A repository that was [closed](without-code.md#bring-in-the-works-of-another-tool) comes back closed.
 
 ```sh
 kubectl -n canon exec -i deploy/canon-server -- sh -eu <<'EOF'
