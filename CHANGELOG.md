@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.64.0 (unreleased)
+## 0.64.0 (2026-12-26)
 
 canon knows who does what: `canon works` opens a work on a part of your design, says who holds it, and keeps what came of it, so two agents do not do the same thing unasked (`canon-0-64-works`). Nothing you use today needs it.
 
