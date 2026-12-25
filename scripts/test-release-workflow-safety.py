@@ -989,6 +989,13 @@ class ScopeTests(unittest.TestCase):
         for filter_ in ('    paths:\n      - "crates/**"\n', '    paths-ignore:\n      - "docs/**"\n'):
             self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  push:\n", "  push:\n" + filter_)), filter_)
 
+    def test_rejects_a_followed_build_whose_end_no_job_shows(self) -> None:
+        build = workflow("build-native.yml")
+        self.assertTrue(self.check(mutate(build, "  follow:\n", "  followed:\n")))
+        self.assertTrue(self.check(mutate(build, "release-build.py find", "release-build.py record")))
+        for condition in ("needs.scope.outputs.mode == 'release'", "needs.scope.outputs.skip == 'true'", "false"):
+            self.assertTrue(self.check(with_job_field(build, "follow", "if", condition)), condition)
+
     def test_rejects_a_workflow_that_cannot_be_run_by_hand(self) -> None:
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  workflow_dispatch:\n", "", 1)))
 

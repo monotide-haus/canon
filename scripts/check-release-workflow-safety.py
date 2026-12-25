@@ -1216,8 +1216,21 @@ def scope_errors(text: str, workflow: str) -> list[str]:
         for output in ("skip", "mode", "exclude", "key"):
             if not re.search(rf"^    outputs:\n(?:      .*\n)*?      {output}:", scope + "\n", re.MULTILINE):
                 errors.append(f"{workflow}: the `scope` job must output `{output}`")
+    follow = _job_block(text, "follow")
+    if not follow or "scope" not in _needs(follow) or "release-build.py find" not in follow:
+        errors.append(f"{workflow}: a `follow` job must wait for `scope` and run scripts/release-build.py find: a commit that follows another's build shows how it ends")
+    else:
+        condition = _field(follow, "if") or ""
+        for mode in ("follow", "release", "skip", None):
+            try:
+                got = _reads(condition, {"needs.scope.outputs.mode": mode, "needs.scope.outputs.skip": None if mode is None else str(mode != "release").lower()})
+            except ValueError as error:
+                errors.append(f"{workflow}: job `follow`: the condition `{condition}` cannot be read ({error})")
+                break
+            if got != (mode == "follow"):
+                errors.append(f"{workflow}: job `follow` must {'run' if mode == 'follow' else 'be skipped'} when `scope` says {mode}")
     for name in _job_names(text):
-        if name in ("scope", "safety"):
+        if name in ("scope", "safety", "follow"):
             continue
         job = _job_block(text, name)
         if "scope" not in _needs(job):

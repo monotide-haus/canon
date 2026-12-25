@@ -39,13 +39,19 @@ name: Build Native
 #   release   a manual run; a push to a `release/` branch       four    yes
 #             whose code no green run built; a push to main
 #             when main lacks a cache
-#   skip      everything else (`skip` is `true`)                none    no
+#   follow    a push to a `release/` branch whose code a run is   none    no (the `follow` job
+#             building now                                                 waits for that run)
+#   skip      everything else                                   none    no
 #
-# Before the tag: the release pull request does not say whether macOS or Windows
-# compiles. This workflow's run on the release branch does (its checks show on the
-# branch's head commit). publish.yml publishes only what such a run built, so a tag on
-# code that does not compile publishes nothing, but the tag is then spent: read the run
-# first. At the commit to be tagged, `python3 scripts/release-build.py find --repo <owner>/<repo>`
+# `skip` is `true` for `follow` and `skip`.
+#
+# Before the tag: a release pull request's verdict does not wait to hear whether macOS
+# or Windows compiles. Its page shows it: the checks of this workflow's run on the
+# release branch lie on the branch's head commit, and a commit pushed while the same
+# code was still building gets the `follow` job, which fails when that build does.
+# publish.yml publishes only what such a run built, so a tag on code that does not
+# compile publishes nothing, but the tag is then spent: read those checks first. At the
+# commit to be tagged, `python3 scripts/release-build.py find --repo <owner>/<repo>`
 # waits for a build that is still going and exits non-zero when there is none.
 #
 # "Whose code no green run built": the build key (scripts/ci_reuse.py) leaves out what no binary is made from (`.canon/`, the
@@ -112,6 +118,29 @@ jobs:
           EVENT: ${{ github.event_name }}
           BRANCH: ${{ github.ref_name }}
         run: python3 scripts/build-scope.py --event "$EVENT" --branch "$BRANCH" --base-repo "$GITHUB_REPOSITORY" --own-run "$GITHUB_RUN_ID"
+
+  # The checks of a run show on the commit it ran on. A commit that follows another commit's build (the same code) gets that build's
+  # end here, so its release pull request shows a red build as red.
+  follow:
+    name: The build of this code, followed
+    needs: [scope]
+    if: needs.scope.outputs.mode == 'follow'
+    runs-on: ubuntu-26.04
+    # Longer than a build takes, and than `find` waits (25 minutes).
+    timeout-minutes: 30
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-follow
+      cancel-in-progress: true
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Wait for the run that builds this code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-build.py find --repo "$GITHUB_REPOSITORY"
 
   safety:
     name: Release workflow safety check
