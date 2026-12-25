@@ -408,7 +408,11 @@ jobs:
       matrix:
         partition: [1, 2, 3, 4]
     steps:
+      # The whole history and its tags: the guard of released record kinds (`scripts/ci-scope.py` `KIND_GUARD`) returns
+      # early in a checkout without release tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Install Rust
         uses: ./.github/actions/setup-rust

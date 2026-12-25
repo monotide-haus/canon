@@ -1980,6 +1980,9 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
                 "needs.scope.outputs.changed_tests": "--test atip_catalog_contract",
                 "needs.scope.outputs.atip_changed": "true",
             }, want)
+    checkout = next((step for step in _steps(jobs["rust-pr-tests"]) if "actions/checkout@" in step), "")
+    if _with_value(checkout, "fetch-depth") != "0":
+        errors.append(f"{workflow}: `rust-pr-tests` must check out with `fetch-depth: 0`: the guard of released record kinds returns early without release tags")
     run_lines = [line.strip() for line in jobs["atip-pr"].splitlines() if line.strip().startswith("run:") and "atip check" in line]
     atip_cmd = run_lines[0] if run_lines else ""
     if "--level L2" not in atip_cmd or "--static" not in atip_cmd or "--spec docs/cli/canon.cli.json" not in atip_cmd or "--fixture crates/canon-cli/tests/atip/canon.fixture.json" not in atip_cmd:
