@@ -285,8 +285,12 @@ fn make_tables(conn: &mut Connection) -> Result<(), DbError> {
             .prepare("SELECT 1 FROM pragma_table_info('hold') WHERE name = 'shifts'")?
             .exists([])?;
         if !is_noted {
-            tx.execute_batch("ALTER TABLE hold ADD COLUMN ended_at TEXT; ALTER TABLE hold ADD COLUMN note TEXT; ALTER TABLE hold ADD COLUMN shifts INTEGER NOT NULL DEFAULT 0; UPDATE hold SET ended_at = since WHERE ended IS NOT NULL;")?;
+            tx.execute_batch("ALTER TABLE hold ADD COLUMN ended_at TEXT; ALTER TABLE hold ADD COLUMN note TEXT; ALTER TABLE hold ADD COLUMN shifts INTEGER NOT NULL DEFAULT 0;")?;
         }
+        // canon 0.64 says of no hold when it ended, also in a table that has the column
+        tx.execute_batch(
+            "UPDATE hold SET ended_at = since WHERE ended IS NOT NULL AND ended_at IS NULL",
+        )?;
         tx.execute_batch("DROP TABLE IF EXISTS schema; CREATE TABLE schema (made_by TEXT NOT NULL, derived TEXT NOT NULL);")?;
         tx.execute(
             "INSERT INTO schema (made_by, derived) VALUES (?1, ?2)",
@@ -361,6 +365,34 @@ mod tests {
         };
         assert_eq!((read("w1").number, read("w1").ended), (3, None));
         assert_eq!(read("w2").ended.unwrap().text(), "was let go");
+    }
+
+    /// Canon 0.64 takes the table as this version left it, and ends a hold without saying when.
+    #[test]
+    fn a_hold_that_ended_while_canon_0_64_ran_in_between_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("works.db");
+        let db = Db::open(&path).unwrap();
+        db.conn()
+            .execute_batch(
+                "INSERT INTO hold VALUES ('a/b', 'w1', 3, 'ada', 's-1', '2026-12-25T10:00:00Z', 5, NULL, NULL, NULL, 2), ('a/b', 'w2', 4, 'bo', 's-2', '2026-12-25T11:00:00Z', 6, 'was let go', '2026-12-25T12:00:00Z', 'the rest is easy', 1);
+                 UPDATE hold SET ended = 'was let go' WHERE work = 'w1';
+                 INSERT OR REPLACE INTO hold (repository, work, number, actor, session, since, seen, ended) VALUES ('a/b', 'w3', 1, 'cy', 's-3', '2026-12-25T13:00:00Z', 7, 'was handed to bo');
+                 DROP TABLE former;
+                 UPDATE schema SET made_by = 'canon 0.64.0', derived = replace(derived, 'CREATE TABLE former ', '');",
+            )
+            .unwrap();
+        drop(db);
+        let db = Db::open(&path).unwrap();
+        let ended = |work: &str| {
+            let hold = super::super::hold::read(db.conn(), "a/b", work);
+            hold.unwrap().unwrap().ended.unwrap()
+        };
+        assert_eq!(ended("w1").at, "2026-12-25T10:00:00Z");
+        assert_eq!(ended("w3").at, "2026-12-25T13:00:00Z");
+        let noted = ended("w2");
+        assert_eq!(noted.at, "2026-12-25T12:00:00Z", "what was noted stays");
+        assert_eq!(noted.text(), "was let go: the rest is easy");
     }
 
     #[test]
