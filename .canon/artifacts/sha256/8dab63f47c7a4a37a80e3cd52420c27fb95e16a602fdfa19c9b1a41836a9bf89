@@ -1,0 +1,2 @@
+works.movein.02 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The same file again, tried and real, adds nothing, counts every work as the same and leaves the records unchanged. A changed file is refused and the differing fields are named per line.

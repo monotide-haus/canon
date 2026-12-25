@@ -1,0 +1,2 @@
+works.movein.15 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The import adds exactly one commit on the host; after the data folder is removed the server gets both works with their holders and numbers from the host.

@@ -1,0 +1,2 @@
+works.movein.08 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. Rows of the same name in two repositories are two works, a second work for the first repository is asked because of the rows alone, and a work for no repository is refused with the named code.

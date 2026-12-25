@@ -1,0 +1,2 @@
+works.movein.21 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. The take-over says it waits because the repository is being moved in, succeeds after the opening, gets the number after the brought one and the work has two events. Limit: it is not checked that the call is still waiting just before the opening.

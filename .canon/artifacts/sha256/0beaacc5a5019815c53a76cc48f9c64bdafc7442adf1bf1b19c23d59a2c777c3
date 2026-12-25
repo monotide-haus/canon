@@ -1,0 +1,2 @@
+works.movein.13 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole. After saving and taking over, setting the folder aside and importing anew, the changed draft and holder are those of the file, the other repository keeps its draft and holder, and the folder set aside keeps its records commit.

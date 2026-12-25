@@ -1,0 +1,2 @@
+works.movein.07 at 341eceefb6370d3fb4a85efa73733c5949308e22; the test passed in the CI test run of that commit.
+Read the test whole and the comparison code. The second opening on the same item is asked about the first; the opening answer lists the item as not verified. Limit: that list is checked on a successful opening; the refusal that asks does not carry it.
