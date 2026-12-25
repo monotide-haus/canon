@@ -52,7 +52,8 @@ man-pages/
 # change again.
 #
 # The events of the works join them: a work is what its events say, and
-# one that stays local is a work nobody else can see.
+# one that stays local is a work nobody else can see. The steps of a
+# workflow and the decisions about a divergence are written by hand too.
 #
 # Written as `ledger/*` + re-includes because a negation cannot
 # resurrect a path whose PARENT directory is excluded. `_staging/` is
@@ -68,6 +69,8 @@ man-pages/
 !.canon/ledger/kind=scenario_state/
 !.canon/ledger/kind=finding_settlement/
 !.canon/ledger/kind=work_event/
+!.canon/ledger/kind=workflow_event/
+!.canon/ledger/kind=divergence/
 # The evidence artifact store (0.14): the bytes `canon evidence add
 # --artifact/--report` bound, one file per sha256. Authored on the same
 # argument as the ledger re-includes above -- no source regenerates a
