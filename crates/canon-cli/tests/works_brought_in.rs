@@ -536,6 +536,8 @@ fn a_repository_without_code_compares_the_works_of_repositories_the_server_does_
         1
     );
     assert_eq!(count(&["--item", "directive:41"]), 1);
+    let found = run("ada", &["works", "search", "--item", "directive:41"]);
+    assert_eq!(found["data"]["works"].as_array().unwrap().len(), 1, "{found:#}");
 }
 
 #[test]

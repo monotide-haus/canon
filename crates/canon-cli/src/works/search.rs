@@ -6,11 +6,12 @@ use std::collections::BTreeMap;
 use canon_model::work_event::NotCompared;
 use rusqlite::params;
 
-use super::compare::{not_compared, target, works_with, ItemRef, Target};
+use super::compare::{not_compared, works_with, ItemRef};
 use super::db::DbError;
 use super::find;
 use super::place::{reader, Place};
 use super::report::{RepositoryAnswer, WordAnswer, WorkSearchReport};
+use super::target::may_be_there;
 use super::view;
 use crate::cli::works::WorkSearchArgs;
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
@@ -67,11 +68,7 @@ fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
     let mut hits: BTreeMap<i64, Hit> = BTreeMap::new();
     if let Some(given) = &args.item {
         let item = ItemRef::parse(given, &place.here);
-        let readable = place
-            .covered
-            .iter()
-            .any(|held| held.readable && held.name == item.repository);
-        if !readable || target(place.db.conn(), &item)? == Target::None {
+        if !may_be_there(&place, &item)? {
             return Err(
                 refused("ITEM_NOT_FOUND", format!("there is no item `{given}`"))
                     .field("/item")
