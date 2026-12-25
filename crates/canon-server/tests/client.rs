@@ -9,6 +9,7 @@ mod fixture;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -116,6 +117,7 @@ fn listening(settings: &Path, listen: &str) -> (Child, String, Arc<Mutex<String>
         .args(["serve", "--listen", listen, "--config"])
         .arg(settings)
         .stderr(Stdio::piped())
+        .process_group(0)
         .spawn()
         .unwrap();
     let mut log = BufReader::new(child.stderr.take().unwrap());
@@ -161,9 +163,30 @@ impl Server {
         command
     }
 
+    /// Kills the server with the children it has, so that its address is free. A child that is just being started holds the
+    /// server's socket until it becomes the program it is to run, and outlives the server.
     fn stop(&mut self) {
-        self.child.kill().unwrap();
+        let group = self.child.id().to_string();
+        let killed = Command::new("kill")
+            .args(["-KILL", "--", &format!("-{group}")])
+            .status()
+            .unwrap();
+        assert!(killed.success());
         self.child.wait().unwrap();
+        let is_alive = || {
+            let all = Command::new("ps")
+                .args(["-A", "-o", "pgid=,stat="])
+                .output()
+                .unwrap();
+            assert!(all.status.success(), "{}", said(&all));
+            said(&all).lines().any(|line| {
+                let (of, state) = line.trim().split_once(' ').unwrap();
+                of == group && !state.trim_start().starts_with('Z')
+            })
+        };
+        while is_alive() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
     }
 
     /// Starts the server again where it was.
