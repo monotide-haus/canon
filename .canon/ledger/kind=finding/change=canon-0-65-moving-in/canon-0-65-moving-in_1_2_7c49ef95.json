@@ -1,15 +1,15 @@
 {
-  "activity": "finding-raised",
+  "activity": "finding-closed",
   "actor": {
     "agent_id": "plan-reviewer-065",
     "role": "reviewer"
   },
-  "at": "2026-12-25T07:02:02.704356499Z",
+  "at": "2026-12-25T07:04:37.461550129Z",
   "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
   "change_id": "canon-0-65-moving-in",
   "code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
-  "digest": "sha256:1d8db1c9d727932bf8c4d4746e2a0301dfe48dfa342552341fbdbd2b11cd0325",
-  "disposition": "open",
+  "digest": "sha256:becabfc3ac8845093b024466e5b955161b60787912bf6dd9be107b8e9fd15d80",
+  "disposition": "fixed",
   "file_quote": {
     "exact": "  - 쥔 이의 담당, 세션, 쥔 번호, 마지막 소식\n  - 초안, 마지막 브리프와 받는 이, 답을 기다리는 물음, 기다리는 것\n  - 지시의 번호, 브랜치, 끝난 일이면 끝난 때와 결과의 번호\n- 쥔 번호는 옛 도구의 것을 그대로 쓴다. 쥐고 있던 이의 다음 저장은 받고, 앞사람의 늦은 저장은 거절한다.",
     "prefix": "번호와 옛 번호들, 제목, 연 때, 어느 저장소의 일인지\n",
@@ -18,6 +18,9 @@
   "file_ref": ".canon/changes/canon-0-65-moving-in/brief.md:68-71",
   "introduced_by": "c1f80628d45bd353ecdc7d751c53b28402a22fc3",
   "kind": "finding",
+  "resolution_code_tree": "2b5059912ebc49b5607b517f9eacf3dab14b4645",
+  "resolution_sha": "b196859c2c47989420b05a844cd7c00776062401",
+  "resolution_worktree_dirty": false,
   "review_id": "01MAP03676QVVRHGRYS7Q0TKR3",
   "reviewed_sha": "c1f80628d45bd353ecdc7d751c53b28402a22fc3",
   "reviewer": "plan-reviewer-065",
