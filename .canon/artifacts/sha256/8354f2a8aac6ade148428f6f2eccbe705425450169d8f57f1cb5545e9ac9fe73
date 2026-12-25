@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli" tests="1" failures="0" errors="0"><testcase name="evidence_attach::tests::evidence_add_144_a_case_gives_a_record_for_every_id_its_title_starts_with" classname="canon-cli" timestamp="2026-12-25T09:52:02.147+00:00" time="0.017" />
+        </testsuite><testsuite name="canon-cli::works_commands" tests="3" failures="0" errors="0"><testcase name="works_close_07_without_versions_only_the_open_rows_come_back" classname="canon-cli::works_commands" timestamp="2026-12-25T09:50:14.444+00:00" time="1.348" />
+        <testcase name="works_open_06_to_10_and_23_each_refusal_comes_in_its_order_and_alone" classname="canon-cli::works_commands" timestamp="2026-12-25T09:50:18.976+00:00" time="2.070" />
+        <testcase name="works_open_09_a_work_that_found_nothing_of_the_kind_is_not_asked_for_a_trial" classname="canon-cli::works_commands" timestamp="2026-12-25T09:50:19.138+00:00" time="0.506" />
+        </testsuite></testsuites>

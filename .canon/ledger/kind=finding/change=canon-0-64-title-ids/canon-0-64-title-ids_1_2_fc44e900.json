@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-064",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T08:30:52.608735071Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-64-title-ids",
+  "code_tree": "e03091fa959f5a91d3f7b587feaf10340aa4a899",
+  "digest": "sha256:aeecf7c4da7e63db3dcd5203b207269dcf87329a704da0bb6d02379a973bee29",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "                // an underscored id only leads, so an owned case has it indexed\n                let is_indexed =\n                    request.indexed.contains(&id.as_str()) || (is_owned && !id.contains('.'));",
+    "prefix": "  }\n            for id in ids {\n",
+    "suffix": "\n                if !is_indexed "
+  },
+  "file_ref": "crates/canon-cli/src/evidence_attach.rs:1174-1176",
+  "introduced_by": "fd4b4e16e796985cf63fcb7b8d1a3c58a4f319f8",
+  "kind": "finding",
+  "review_id": "01MAP55WMRQW94BPFY4YMZCQRW",
+  "reviewed_sha": "30bdfd0f608b17b9325b38b19a8506e5c139af25",
+  "reviewer": "plan-reviewer-064",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A title that leads with an underscored id that is not indexed, followed by a dotted id that is, does not name the first one as skipped: any owned case is taken to have its underscored id indexed.",
+  "worktree_dirty": false
+}
