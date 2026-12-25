@@ -5,8 +5,8 @@
 //!   names it.
 //! - The records' own history is [`RECORDS_REF`], one commit per write, on top of the product commit the records came with.
 //!   It has an index of its own ([`INDEX`]); the folder's `HEAD` and index are never used for it.
-//! - Writes run alone, reads share ([`Store::exclusive`], [`Store::shared`]): in the process by a lock that lets no reader
-//!   overtake a waiting writer, between processes (`canon-server backup` beside `serve`) by an OS lock on [`LOCK`].
+//! - Writes run alone, reads share ([`Store::exclusive`], [`Store::shared`]): in the process by a lock that serves in
+//!   the order of arrival, so that neither side is passed over while the other one goes on, between processes (`canon-server backup` beside `serve`) by an OS lock on [`LOCK`].
 //! - A write leaves [`MARK`] while it runs. A folder that has the mark when the lock is taken, or when the server starts, is
 //!   put back to the last commit first ([`settle`]), so a write counts from the moment its commit is made and not before.
 //!
@@ -19,10 +19,11 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
+use parking_lot::RwLock;
 use serde_json::json;
 
 use crate::git::{Git, GitError, LOCAL};
@@ -233,7 +234,7 @@ impl Store {
         let folder = self.folder(repository)?;
         let lock = self.lock(repository);
         // a panic while it was held left the mark, which is what counts
-        let _alone = lock.write().unwrap_or_else(PoisonError::into_inner);
+        let _alone = lock.write();
         let file = lock_file(&folder)?;
         at("lock", &folder, file.lock())?;
         if at("read", &folder, folder.join(MARK).try_exists())? {
@@ -251,7 +252,7 @@ impl Store {
         loop {
             let folder = self.folder(repository)?;
             let lock = self.lock(repository);
-            let reading = lock.read().unwrap_or_else(PoisonError::into_inner);
+            let reading = lock.read();
             let file = lock_file(&folder)?;
             at("lock", &folder, file.lock_shared())?;
             if !at("read", &folder, folder.join(MARK).try_exists())? {
@@ -1097,6 +1098,8 @@ pub(crate) fn differing(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, AtomicUsize};
+
     use super::*;
 
     #[test]
@@ -1114,6 +1117,59 @@ mod tests {
             fs::write(month.join("a.jsonl"), vec![b'x'; 800 * lines]).unwrap();
         }
         assert_eq!(records_held(folder), Some(15));
+    }
+
+    /// Three go on without a gap on one side, and one comes on the other: how many turns they had before it had its own.
+    fn turns_before(store: &Store, widget: &Repository, crowd_writes: bool) -> usize {
+        const LONGEST: usize = 3000;
+        let turn = |writes: bool, run: &dyn Fn()| {
+            let run = |_: &Path| {
+                run();
+                Ok(())
+            };
+            if writes {
+                store.exclusive(widget, run).unwrap();
+            } else {
+                store.shared(widget, run).unwrap();
+            }
+        };
+        let (turns, is_over) = (AtomicUsize::new(0), AtomicBool::new(false));
+        std::thread::scope(|scope| {
+            for _ in 0..3 {
+                scope.spawn(|| {
+                    while !is_over.load(Ordering::SeqCst) && turns.load(Ordering::SeqCst) < LONGEST
+                    {
+                        turn(crowd_writes, &|| {
+                            std::thread::sleep(Duration::from_millis(2));
+                            turns.fetch_add(1, Ordering::SeqCst);
+                        });
+                    }
+                });
+            }
+            while turns.load(Ordering::SeqCst) < 10 {
+                std::thread::yield_now();
+            }
+            let before = turns.load(Ordering::SeqCst);
+            let had = AtomicUsize::new(0);
+            turn(!crowd_writes, &|| {
+                had.store(turns.load(Ordering::SeqCst), Ordering::SeqCst);
+            });
+            is_over.store(true, Ordering::SeqCst);
+            had.load(Ordering::SeqCst) - before
+        })
+    }
+
+    #[test]
+    fn neither_reads_nor_writes_are_passed_over_while_the_others_go_on() {
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::open(data.path()).unwrap();
+        let widget = Repository::parse("acme/widget").unwrap();
+        fs::create_dir_all(store.path(&widget).join(".git")).unwrap();
+        for crowd_writes in [true, false] {
+            let turns = turns_before(&store, &widget, crowd_writes);
+            // those that stood there already, and what the machine lets by until the one has asked
+            assert!(turns < 100, "crowd_writes {crowd_writes}: {turns}");
+        }
     }
 
     #[test]
