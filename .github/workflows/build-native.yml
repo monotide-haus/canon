@@ -322,7 +322,7 @@ jobs:
             package_dir: core-linux-arm64
             binary_ext: ""
             lg_page: "16"
-            alpine_image: rust:1.100.0-alpine3.24@sha256:de1e0058543a81ed7b046629167db587c67a94bdf37cce14eb27f0ec83baaffb
+            alpine_image: rust:1.100.1-alpine3.24@sha256:8dff9d92dbf2ec89a5f1dca2cc9f1e8fff245268023e8697a1c219c5c175f31d
             quick: "false"
           - host: windows-2025
             target: x86_64-pc-windows-msvc

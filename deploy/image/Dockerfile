@@ -12,7 +12,7 @@
 #     docker build --target source -f deploy/image/Dockerfile .
 
 # The toolchain of rust-toolchain.toml (bump it with `channel`), as a multi-arch index so it builds on either host.
-FROM rust:1.100.0-alpine3.24@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS build
+FROM rust:1.100.1-alpine3.24@sha256:8dff9d92dbf2ec89a5f1dca2cc9f1e8fff245268023e8697a1c219c5c175f31d AS build
 RUN apk add --no-cache musl-dev make
 WORKDIR /src
 COPY . .

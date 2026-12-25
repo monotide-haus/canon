@@ -129,7 +129,14 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
     let (works, meta) =
         crate::paging::paginate("works list", works, |listed| listed.work.id.clone(), &page)?;
     place.answered()?;
-    Ok((WorkListReport { works }, meta))
+    Ok((
+        WorkListReport {
+            works,
+            // the machine of the caller adds what it keeps
+            kept: Vec::new(),
+        },
+        meta,
+    ))
 }
 
 pub(crate) fn run(args: &WorkListArgs) -> u8 {

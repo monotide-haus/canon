@@ -4,12 +4,12 @@ use canon_model::WorkContent;
 use chrono::Utc;
 
 use super::act::{self, Call};
-use super::report::WorkEventReport;
+use super::report::WorkWithdrawReport;
 use super::{hold, open_state};
 use crate::cli::works::WorkWithdrawArgs;
 use crate::cli_error::{refused, CliError};
 
-fn withdraw(args: &WorkWithdrawArgs) -> Result<(WorkEventReport, bool), CliError> {
+fn withdraw(args: &WorkWithdrawArgs) -> Result<(WorkWithdrawReport, bool), CliError> {
     let asked =
         serde_json::json!({ "call": "works withdraw", "id": args.id, "reason": args.reason });
     let mut call = Call::begin(
@@ -19,7 +19,7 @@ fn withdraw(args: &WorkWithdrawArgs) -> Result<(WorkEventReport, bool), CliError
         ("/id", Some(&args.id)),
         asked,
     )?;
-    call.answer(|call| {
+    let (report, new) = call.answer(|call| {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;
         let held = hold::read(place.db.conn(), &place.here, &found.id)?;
@@ -42,7 +42,13 @@ fn withdraw(args: &WorkWithdrawArgs) -> Result<(WorkEventReport, bool), CliError
             reason: args.reason.clone(),
         };
         Ok((call.hold_of_caller()?, vec![content]))
-    })
+    })?;
+    let report = WorkWithdrawReport {
+        id: report.id,
+        event: Some(report.event),
+        state: report.state,
+    };
+    Ok((report, new))
 }
 
 pub(crate) fn run(args: &WorkWithdrawArgs) -> u8 {

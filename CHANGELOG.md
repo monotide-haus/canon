@@ -36,6 +36,7 @@ To use works, name the files of your design under `items.sources` in `canon.yaml
 - `canon works search`, `open` and `close`: find what exists, say what you do, record the result. A small fix is one line to open and one to close. `open` is refused with `WORK_ANSWER_REQUIRED` until you say how your work stands to an open or withdrawn one on the same item, and with `WORK_REOPEN_REASON_REQUIRED` until you say why a finished result is opened again.
 - `canon works claim`, `save`, `hand`, `take-over` and `release` pass a work from one agent to the next, with a brief. `ask`, `wait`, `block` and `settle` record what it waits for. A hold is free for others after 24 hours without a call of its session (`works.silent_after_hours`). Without a server it is known in one folder.
 - `canon items list` shows what a work can be about and whether it is `open`, `in_work` or `built`: headings with an id, entries of JSON lists, scenarios, and ten standing subjects such as `standing#tests`. What was built before this version reads as `open`.
+- `canon works open` and `canon works save` lose nothing while a canon server is away. They fail with `REMOTE_UNAVAILABLE`, keep the opening or the draft on the machine, and the next `canon works` command that reaches the server sends it once. What is refused then stays: `canon works list --mine` shows it in `kept`, and `canon works withdraw <id>` gives it up. A draft that is refused because somebody took over the work stays too.
 
 ### Changed
 
@@ -45,6 +46,14 @@ To use works, name the files of your design under `items.sources` in `canon.yaml
 
 - `handoff_templates` in `canon.yaml`, and in canon's own vocabulary the directives `handoff-dev`, `handoff-design`, `handoff-content` and `handoff-test` and the enum `handoff-domain`. No command used them.
 - The `handoff` adapter of `canon ingest-records`, which never led to a verdict. The answer (schema version 3.1) has no `handoff` in `adapters` and no `progressStore`, and the text has no `progress store:` line.
+
+### Fixed
+
+- A test that proves several scenarios gives each of them a record (`canon-0-64-title-ids`, #426). A title may start with several dotted ids, with only spaces and commas between them (`cart.add.04, cart.add.05: a blank title is refused`), and a Cucumber scenario may have a tag for each. `canon evidence add-all` read the first id alone and said nothing of the others; now each one that is not indexed is named as skipped too. A failure of such a test counts against every scenario it names. An id later in a title is still only a mention.
+
+### Contributors
+
+- Building canon from source takes Rust 1.100.1.
 
 ## 0.63.1 (2026-12-25)
 

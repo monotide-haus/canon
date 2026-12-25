@@ -19,7 +19,7 @@ exclude = ["vendor/tiny_http"]
 [workspace.package]
 version = "0.63.1"
 edition = "2021"
-rust-version = "1.100.0"
+rust-version = "1.100.1"
 license = "MIT"
 publish = false
 

@@ -213,6 +213,7 @@ const AWAITING_WIRING: &[&str] = &[];
 /// conversions and constants emitted by the caller. A prefix names a command
 /// or a group (`brief` is `brief approve` and `brief check`).
 const FILE_DEFAULTS: &[(&str, &[&str])] = &[
+    ("remote/away.rs", &["works save"]),
     // `store_error`: the refusal of a store that cannot be opened or attached, emitted by both commands.
     ("artifacts.rs", &["artifacts verify"]),
     // `emit(CMD, …)` takes the command from a constant the scan cannot read: every code of the file is the command's.
@@ -764,6 +765,8 @@ const TEMPLATED: &[(&str, &[&str])] =
 /// `emit` to name its command (or a helper whose caller emits it for one
 /// command only): the command that prints it.
 const SPLICED: &[(&str, &str)] = &[
+    // `remote/away.rs` reads it in the answer to an opening
+    ("WORK_OPEN_CONFLICT", "works open"),
     ("INGEST_SOURCE_INVALID", "ingest-plans"),
     ("SCENARIO_NOT_FOUND", "findings create"),
     ("SCENARIO_INDEX_REQUIRED", "evidence approval-payload"),
@@ -1327,15 +1330,18 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                     // canon as a client (0.63): the refusals are built in helpers that every command shares which may work on a server
                     // (`remote::client::codes_of`), some of them also `login` and `logout`; a code goes to those that declare it, and
                     // one none of them declares is attributed to no command
-                    None if name.starts_with("remote/") => META
-                        .iter()
-                        .map(|m| m.path)
-                        .filter(|leaf| {
-                            (matches!(*leaf, "login" | "logout")
-                                || canon_cli::remote::client::codes_of(leaf).contains(code))
-                                && declares(leaf, code)
-                        })
-                        .collect(),
+                    None if name.starts_with("remote/")
+                        && !defaults.contains_key(name.as_str()) =>
+                    {
+                        META.iter()
+                            .map(|m| m.path)
+                            .filter(|leaf| {
+                                (matches!(*leaf, "login" | "logout")
+                                    || canon_cli::remote::client::codes_of(leaf).contains(code))
+                                    && declares(leaf, code)
+                            })
+                            .collect()
+                    }
                     None => {
                         if let Some(prefixes) = defaults.get(name.as_str()) {
                             prefixes.iter().flat_map(|p| leaves_under(p)).collect()

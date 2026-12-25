@@ -383,9 +383,45 @@ pub struct WorkListed {
 #[serde(rename_all = "camelCase")]
 pub struct WorkListReport {
     pub works: Vec<WorkListed>,
+    /// With `--mine`, on a canon server: what this machine keeps because it was not sent yet or was refused, the oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<KeptCall>,
 }
 
 impl Report for WorkListReport {}
+
+/// An opening or a draft that this machine keeps.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptCall {
+    /// What `works withdraw` takes to give it up: the id of the work of an opening.
+    pub id: String,
+    /// `works.open` or `works.save`.
+    pub operation: String,
+    /// The work that is opened, or whose draft it is.
+    pub work: String,
+    pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// Where it lies: the folder of an opening, the file of a draft.
+    pub place: String,
+    /// What canon said to it; absent while it was not sent, or nobody knows whether it arrived.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused: Option<KeptRefusal>,
+    /// The command line that says it again. An answer is added to it.
+    pub again: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptRefusal {
+    pub code: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+}
 
 /// The `works claim` and `works take-over` report.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -462,6 +498,19 @@ pub struct WorkEventReport {
 }
 
 impl Report for WorkEventReport {}
+
+/// The `works withdraw` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkWithdrawReport {
+    pub id: String,
+    /// The event that was recorded; absent when only this machine kept what was given up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event: Option<String>,
+    pub state: WorkState,
+}
+
+impl Report for WorkWithdrawReport {}
 
 /// The `works close` report.
 #[derive(Debug, Serialize, JsonSchema)]
