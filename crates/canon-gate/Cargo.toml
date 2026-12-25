@@ -13,6 +13,7 @@ path = "src/lib.rs"
 
 [dependencies]
 base64 = { workspace = true }
+quick-xml = { workspace = true }
 ring = { workspace = true }
 canon-model = { workspace = true }
 canon-store = { workspace = true }

@@ -158,6 +158,55 @@ fn blob(answer: &[u8]) -> Option<Vec<u8>> {
     answer.get(end + 1..end + 1 + size).map(<[u8]>::to_vec)
 }
 
+/// What the named commit holds at each of `paths`, in their order, read by one git process; `None` at a place where it
+/// holds no file. A link is not followed: the file it points at is listed under its own path. `None` in local mode.
+pub fn committed_many(repo: &Path, paths: &[&str]) -> io::Result<Option<Vec<Option<Vec<u8>>>>> {
+    let Some(commit) = named() else {
+        return Ok(None);
+    };
+    let mut asked = String::new();
+    let askable = |path: &str| !path.is_empty() && !path.contains(['\n', '\r', '\0']);
+    for path in paths.iter().filter(|path| askable(path)) {
+        asked.push_str(commit);
+        asked.push_str(":./");
+        asked.push_str(path);
+        asked.push('\n');
+    }
+    let answer = GitCall::new(repo)
+        .args(["cat-file", "--batch"])
+        .stdin(asked.as_bytes())
+        .tree_listing()
+        .run()
+        .map_err(io::Error::other)?
+        .stdout;
+    let mut rest = answer.as_slice();
+    Ok(Some(
+        paths
+            .iter()
+            .map(|path| askable(path).then(|| next_object(&mut rest)).flatten())
+            .collect(),
+    ))
+}
+
+/// The first object of an answer of `git cat-file --batch` over several names, taken off `rest`; `None` when it is no
+/// file.
+fn next_object(rest: &mut &[u8]) -> Option<Vec<u8>> {
+    let end = rest.iter().position(|&b| b == b'\n')?;
+    let header = std::str::from_utf8(&rest[..end]).ok()?;
+    let after = &rest[end + 1..];
+    // `<id> <type> <size>`, then the bytes and a line feed; `<name> missing` has neither.
+    let Some((head, size)) = header
+        .rsplit_once(' ')
+        .and_then(|(head, size)| Some((head, size.parse::<usize>().ok()?)))
+    else {
+        *rest = after;
+        return None;
+    };
+    let bytes = after.get(..size)?;
+    *rest = after.get(size + 1..).unwrap_or_default();
+    head.ends_with(" blob").then(|| bytes.to_vec())
+}
+
 /// Every file of the named commit, relative to `repo` with `/` separators, its `.canon/` left out. `None` in local mode
 /// and when git cannot list them.
 pub fn files(repo: &Path) -> Option<Vec<String>> {

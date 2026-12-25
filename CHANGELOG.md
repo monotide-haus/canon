@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.66.0 (unreleased)
+
+`canon gate check` notices that the test behind a record was deleted or renamed, also where the report named no file (`canon-0-66-deleted-tests`, #417).
+
+### Before you upgrade
+
+- **Read the `missing_tests` advisory of `canon gate check`.** A repository that was green stays green: what 0.66 finds is an advisory until you ask for more. `canon gate check --json` lists every scenario; record fresh evidence or retire it.
+- **Then set `test_targets: {mode: require}`** in `.canon/policy.yaml` and run `canon policy approve`, to make a missing test `stale-evidence`. Upgrade every checkout and CI first: an older canon refuses a policy with this key.
+
+### Added
+
+- A test of a `cargo nextest` report, which names no file, is looked up by name among the `.rs` files of the package the report names. Until now such evidence was never checked.
+- The `untold_tests` advisory counts the scenarios whose test canon could not look up (another runner's report that names no file, a name only a macro writes, a test that moved to another package). It never fails the check.
+- A record that names a Rust file is also reported when its function's name is now only part of a longer one (`adds` renamed to `adds_twice`).
+
 ## 0.65.0 (unreleased)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).

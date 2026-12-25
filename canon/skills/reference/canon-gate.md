@@ -913,6 +913,23 @@ else is listed as not stored, with both digests. It exits `0` whenever it
 ran (the gate decides whether an unstored file matters), `2` when the
 ledger cannot be read or a write fails.
 
+## The test behind a record (0.66)
+
+A passing record stands for a test, and `canon gate check` asks whether it is still in the tree it judges.
+
+- **A record that names a file** (the report named one, or `--test-file` did): the file and the recorded symbol must be
+  there, else `stale-evidence`. In a `.rs` file a function name that is now only part of a longer word (`adds` renamed
+  to `adds_twice`) is reported under `test_targets.mode`.
+- **A record by name only** (`cargo nextest`): the test is looked up as a function under a test attribute (`#[test]`,
+  `#[tokio::test]`, `#[rstest]`, `#[test_case]`, `#[quickcheck]`) in the package the report names. Cases of `rstest` and
+  `test_case` are found by their function. A move to another file of the package changes nothing. A test that is gone
+  is the `missing_tests` advisory, or `stale-evidence` under `test_targets.mode: require`.
+
+What canon cannot tell is the `untold_tests` advisory, which counts the scenarios and never fails: the name is written
+in the package but not as a test function (a macro argument, a string), the package composes names with `paste!`, the
+function is in another package now, or the report is not one of a cargo package. A name that a macro of another package
+composes from parts is reported as gone; `--test-file` on a new record judges it by file instead.
+
 ## Effect-aware risk approvals (`risk_tiers`)
 
 `risk_tiers` is absent by default and remains a no-op when absent. When it

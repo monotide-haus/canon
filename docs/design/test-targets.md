@@ -32,7 +32,7 @@ canon does not expand macros and runs nothing. It says it cannot tell, and count
   function under no test attribute), or the package composes function names (`fn [<…>]` of `paste!`);
 - the test function is in the tree but not in the package the report names, as after a move or a renamed crate;
 - the report is not one of a cargo package (another runner, a doc test, a name that is no Rust path), or the report
-  or the tree cannot be read.
+  or the tree cannot be read, or the tree holds no cargo package.
 
 What is counted never fails the check, and is never read as found. A name that a macro of another package composes
 from parts is reported as gone; `--test-file` on a new record is the way past it.

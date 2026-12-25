@@ -324,6 +324,7 @@ mod tests {
                 spec_coverage: None,
                 evidence_binding: binding,
                 reviews: None,
+                test_targets: Default::default(),
                 diagnostics: Vec::new(),
             },
             evidence,

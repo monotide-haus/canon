@@ -400,6 +400,7 @@ mod tests {
                 }),
                 evidence_binding: None,
                 reviews: None,
+                test_targets: Default::default(),
                 diagnostics: Vec::new(),
             },
             evidence,

@@ -33,6 +33,7 @@ pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
     "schema",
     "spec_coverage",
     "staleness",
+    "test_targets",
     "trust_required",
     "trust_sample",
 ];
@@ -112,6 +113,29 @@ pub struct PolicyYaml {
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<ReviewsSection>")]
     pub reviews: Option<serde_yaml::Value>,
+    /// What a test that evidence names by name only, and that is gone, does (0.66); parsed into
+    /// [`TestTargetsSection`]. Kept as YAML, `null` included, so `test_targets: null` is a malformed section.
+    #[serde(default, deserialize_with = "present_yaml")]
+    #[schemars(with = "Option<TestTargetsSection>")]
+    pub test_targets: Option<serde_yaml::Value>,
+}
+
+/// `test_targets:` (0.66).
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TestTargetsSection {
+    #[serde(default)]
+    pub mode: TestTargetsMode,
+}
+
+/// `test_targets.mode`: under `warn` a test that is gone is the `missing_tests` advisory of `canon gate check`; under
+/// `require` it is `stale-evidence`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum TestTargetsMode {
+    #[default]
+    Warn,
+    Require,
 }
 
 /// A trust level an evidence kind requires: `agent` < `human`.

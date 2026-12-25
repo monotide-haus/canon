@@ -48,8 +48,7 @@ serde_json = { workspace = true, features = ["raw_value"] }
 schemars = { workspace = true, features = ["chrono04"] }
 jsonschema.workspace = true
 # JUnit XML test reports (`canon evidence add --report junit:<path>`).
-# Already in the lockfile transitively; a pure-Rust pull parser.
-quick-xml = "0.42"
+quick-xml.workspace = true
 serde_yaml.workspace = true
 base64.workspace = true
 # The canon server of remote mode (`remote`), the GitHub Actions identity token and the pull request a land reads: HTTP with TLS.
