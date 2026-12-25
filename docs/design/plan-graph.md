@@ -111,7 +111,7 @@ A private work is read with a token that may write in its repository. Everybody 
 
 | stops | goes on |
 |---|---|
-| taking a hold, handing over | writing and committing code of a work already held |
+| taking a hold, handing over, after the client tried again for five minutes | writing and committing code of a work already held; its brief and draft are read from a copy on the machine |
 | the comparison | writing a new work down: the client keeps it, sends it later, and is asked then |
 | checks that ask the server | opening a pull request; the work is attached later |
 | new states for readers | saving drafts on the machine; they are refused later if somebody took over |

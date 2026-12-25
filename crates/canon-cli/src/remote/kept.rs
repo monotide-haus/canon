@@ -9,6 +9,7 @@
 //! | `saved/<work>.<caller>` | the name of the last draft of a caller that the server took |
 //! | `told/<caller>/<ulid>.json` | what a caller has to be told about a call of its own that another one sent |
 //! | `held/<work>.<caller>.json` | the number of the hold a caller has on a work |
+//! | `copies/<work>.<caller>.json` | the work as it was when that caller last took or saved it, to be read while the server is away |
 //!
 //! A kept call holds its key itself, so [`super::pending`] has none for it. It stays until the server took it or somebody gives
 //! it up. The folders are for their owner alone, since a call can be about a private work.
@@ -25,6 +26,7 @@ use serde_json::{Map, Value};
 use super::address::Address;
 use super::client::Upload;
 use crate::json_out::Warning;
+use crate::works::report::WorkReport;
 
 /// The version of [`Call`] this canon writes and reads.
 const SCHEMA: u32 = 1;
@@ -239,6 +241,14 @@ pub(crate) struct Hold {
     pub(crate) number: u64,
     actor: Option<String>,
     session: Option<String>,
+}
+
+/// A work as the server last gave it to its holder.
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct Copy {
+    /// RFC 3339.
+    pub(crate) at: String,
+    pub(crate) work: WorkReport,
 }
 
 /// The folder of one repository of one server.
@@ -525,11 +535,36 @@ impl Shelf {
             .collect()
     }
 
-    /// Forgets the holds of `who`, on `given` alone when that is named.
+    /// Forgets the holds of `who` and the copies of those works, on `given` alone when that is named.
     pub(crate) fn forget(&self, who: &Who, given: Option<&str>) {
-        for (path, _) in self.holds_of(who, given) {
+        for (path, hold) in self.holds_of(who, given) {
+            let _ = fs::remove_file(self.copy_place(who, &hold.work));
             let _ = fs::remove_file(path);
         }
+    }
+
+    fn copy_place(&self, who: &Who, work: &str) -> PathBuf {
+        let name = format!("{work}.{}.json", who.digest());
+        self.dir.join("copies").join(name)
+    }
+
+    /// Keeps `copy` for `who`, who holds the work, in the place of the one before.
+    pub(crate) fn keep_copy(&self, who: &Who, copy: &Copy) {
+        let place = self.copy_place(who, &copy.work.work.id);
+        // without it the work cannot be read while the server is away, and nothing else changes
+        let _ = own_folder(&self.dir.join("copies"))
+            .and_then(|()| replace(&place, &serde_json::to_vec(copy)?));
+    }
+
+    /// The copy `who` has of the work `given` names.
+    pub(crate) fn copy(&self, who: &Who, given: &str) -> Option<Copy> {
+        self.holds_of(who, None).find_map(|(_, hold)| {
+            let place = self.copy_place(who, &hold.work);
+            let copy: Copy = serde_json::from_slice(&fs::read(place).ok()?).ok()?;
+            let is_it =
+                is_named(&hold.work, given) || copy.work.former_ids.iter().any(|id| id == given);
+            is_it.then_some(copy)
+        })
     }
 }
 

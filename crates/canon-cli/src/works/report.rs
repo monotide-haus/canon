@@ -4,12 +4,12 @@
 use canon_model::work_event::{NotCompared, WorkKind, WorkState};
 use canon_model::WorkEvent;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::json_out::Report;
 
 /// Who holds a work.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Holder {
     pub actor: String,
@@ -19,12 +19,12 @@ pub struct Holder {
     /// The last call of this session.
     pub seen: String,
     /// No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub silent: bool,
 }
 
 /// The end of a hold.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Released {
     pub at: String,
@@ -34,7 +34,7 @@ pub struct Released {
 }
 
 /// Who a work is meant for, and what came of its last hold.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Given {
     /// Who it was last given to.
@@ -49,7 +49,7 @@ pub struct Given {
 }
 
 /// One work in a list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkLine {
     pub id: String,
@@ -66,10 +66,10 @@ pub struct WorkLine {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub for_repositories: Option<Vec<String>>,
     /// It came from another tool, and nothing says what it is about and delivers: `works describe` does.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub undescribed: bool,
     /// The items it is about.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub about: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holder: Option<Holder>,
@@ -77,12 +77,12 @@ pub struct WorkLine {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// The results, as `<row>: <place>`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub results: Vec<String>,
     /// Named as the current result of its items.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub current: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private: bool,
 }
 
@@ -218,7 +218,7 @@ impl RowsLeft {
 }
 
 /// The `works get` report.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkReport {
     #[serde(flatten)]
@@ -226,14 +226,14 @@ pub struct WorkReport {
     #[serde(flatten)]
     pub given: Given,
     /// The ids it had in the tool it came from.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub former_ids: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<String>,
     /// The deliverables that are needed, as `<row>=<actor>`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deliverables: Vec<String>,
     /// How the last hold ended, when nobody holds the work.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -245,24 +245,27 @@ pub struct WorkReport {
     /// The list, counted by state.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rows: Option<RowCount>,
+    /// The rows of the list that are left, while the work is open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rows_left: Vec<String>,
     /// The commit and the time the rows of a closed list were true for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub as_of: Option<canon_model::work_event::AsOf>,
     /// The questions, waits and blocks: those that stand first.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waits: Vec<Wait>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub branches: Vec<Branch>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
     /// What it said of other works when it was opened.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Answered>,
     /// The works on the same items that neither side answered: two clones opened them at once.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unanswered: Vec<String>,
     /// What two clones both did, where the first counts.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub said_twice: Vec<String>,
     /// How many events the work has.
     pub events: usize,
@@ -274,7 +277,7 @@ pub struct WorkReport {
 impl Report for WorkReport {}
 
 /// The brief of the last hand-over.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Brief {
     pub from: String,
@@ -284,12 +287,12 @@ pub struct Brief {
     pub at: String,
     pub text: String,
     /// The rows that were left.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rows: Vec<String>,
 }
 
 /// The last draft that was saved.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Draft {
     pub by: String,
@@ -298,7 +301,7 @@ pub struct Draft {
     pub text: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RowCount {
     pub all: usize,
@@ -308,7 +311,7 @@ pub struct RowCount {
 }
 
 /// A question, a wait or a block.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Wait {
     pub event: String,
@@ -328,7 +331,7 @@ pub struct Wait {
     pub settled: Option<Settled>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Settled {
     pub at: String,
@@ -340,7 +343,7 @@ pub struct Settled {
 }
 
 /// A branch of the work and the commit that merged it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Branch {
     pub name: String,
@@ -350,7 +353,7 @@ pub struct Branch {
 }
 
 /// What a work said of another one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Answered {
     pub work: String,

@@ -440,6 +440,36 @@ fn a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on()
 }
 
 #[test]
+fn a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened() {
+    let place = Place::new();
+    place.create_closed(WORK);
+    let served = place.serve();
+    let take = ["works", "take-over", "w1", "--reason", "bo is away"];
+    let mut waiting = served
+        .command(WORK, ADA)
+        .args(take)
+        .arg("--json")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut notice = String::new();
+    BufReader::new(waiting.stderr.take().unwrap())
+        .read_line(&mut notice)
+        .unwrap();
+    assert!(notice.contains("is being moved in"), "{notice}");
+    let (ok, report) = place.import(&[held("w1", 7)], &[]);
+    assert!(ok, "{report:#}");
+    place.done(&["open", "--repository", WORK]);
+    let (ok, taken) = answer(&waiting.wait_with_output().unwrap());
+    assert!(ok, "{taken:#}");
+    assert_eq!(taken["data"]["hold"], 8, "{taken:#}");
+    let work = served.ok(WORK, ADA, &["works", "get", "w1"]);
+    assert_eq!(work["holder"]["number"], 8, "{work:#}");
+    assert_eq!(work["events"], 2, "{work:#}");
+}
+
+#[test]
 fn a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed() {
     let place = Place::new();
     place.create_closed(WORK);

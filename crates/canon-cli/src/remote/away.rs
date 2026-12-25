@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use atip::Hint;
 use canon_model::server::Run;
@@ -15,12 +16,13 @@ use serde_json::{json, Map, Value};
 
 use super::client::{self, Sending};
 use super::http::NoAnswer;
-use super::kept::{is_named, Call, Entry, Refusal, Request, Shelf, Shown, Who};
+use super::kept::{is_named, Call, Copy, Entry, Refusal, Request, Shelf, Shown, Who};
+use super::patience::{self, Patience};
 use super::pending::Key;
 use crate::cli_error::{refused, with_message, CliError};
 use crate::json_out::{self, Warning};
 use crate::works::record::work_of_key;
-use crate::works::report::{KeptCall, KeptRefusal, WorkWithdrawReport};
+use crate::works::report::{KeptCall, KeptRefusal, WorkReport, WorkWithdrawReport};
 
 /// The refusals of a draft after which the machine may have the only copy that counts: the work is no longer the caller's.
 const NO_LONGER_YOURS: [&str; 3] = [
@@ -45,10 +47,14 @@ fn is_final(code: &str) -> bool {
         .any(|about| code.starts_with(about))
 }
 
-/// What a command ends with: the run of the server's canon, or what was given up here.
+/// How long the copy of a work is waited for after the call it follows is done.
+const COPY_WAIT: Duration = Duration::from_secs(10);
+
+/// What a command ends with: the run of the server's canon, what was given up here, or the copy of a work.
 enum Answer {
     Ran(Run),
     GivenUp(WorkWithdrawReport),
+    Copy(Box<WorkReport>),
 }
 
 /// One command of `works` against a server.
@@ -59,6 +65,8 @@ struct Away<'a> {
     said: Vec<Warning>,
     /// The kept calls this command has sent: each once.
     sent: BTreeSet<std::path::PathBuf>,
+    /// The key of this call, one for all its tries.
+    key: Option<Key>,
 }
 
 /// Answers `call`, and sends what `shelf` keeps.
@@ -70,11 +78,13 @@ pub(crate) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError
         call,
         said: Vec::new(),
         sent: BTreeSet::new(),
+        key: None,
     };
     let answer = match away.call.operation {
         "works.open" | "works.save" => away.keep_and_send(),
         "works.withdraw" => away.withdraw(),
-        _ => away.after_the_kept(),
+        "works.get" => away.get(),
+        _ => away.patiently(),
     };
     let mut said = shelf.told(away.call.who);
     said.append(&mut away.said);
@@ -103,6 +113,16 @@ pub(crate) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError
                     "gave up {}, which this machine alone kept; nothing is recorded",
                     report.id
                 );
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Ok(Answer::Copy(work)) => {
+            say(said);
+            json_out::set_repo_unused();
+            if away.call.output == "json" {
+                json_out::data("works get", &work);
+            } else {
+                crate::works::get::say(&work);
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -140,8 +160,108 @@ impl Away<'_> {
         self.once()
     }
 
+    /// The call of this command, again and again while the server is away for a moment.
+    fn patiently(&mut self) -> Result<Answer, CliError> {
+        let Some(mut patience) = Patience::of(&self.call) else {
+            return self.after_the_kept();
+        };
+        loop {
+            let answer = self.after_the_kept();
+            let why = match &answer {
+                Err(error) if patience::is_passing(error) => error.message().to_string(),
+                Ok(Answer::Ran(run)) if run.exit != 0 => {
+                    let refusal = refusal_of(run, self.call.output);
+                    // the server's records, not those of this folder: it migrates them itself
+                    if refusal.code != "MIGRATION_REQUIRED" {
+                        return answer;
+                    }
+                    format!("the canon server migrates its records: {}", refusal.message)
+                }
+                _ => return answer,
+            };
+            if !patience.wait(&why) {
+                return answer.map_err(|error| {
+                    let waited = patience.waited().unwrap_or_default();
+                    with_message(
+                        &error,
+                        format!("{}. canon tried again for {waited}", error.message()),
+                    )
+                });
+            }
+            // what is kept goes first in each try: a claim does not come before the opening of its work
+            self.sent.clear();
+        }
+    }
+
+    /// `works get`: of a work the caller holds, the copy on this machine while the server is away.
+    fn get(&mut self) -> Result<Answer, CliError> {
+        let answer = self.after_the_kept();
+        let Err(error) = &answer else {
+            return answer;
+        };
+        // a server that says that a repository is on its way is there, and an old copy says nothing of the new repository
+        if !patience::is_passing(error)
+            || error.reason_name() == Some("MOVING_IN")
+            || self.call.document.get("events") == Some(&Value::Bool(true))
+        {
+            return answer;
+        }
+        let who = self.call.who;
+        let given = client::text(&self.call.document, "id").unwrap_or_default();
+        let Some(copy) = self.shelf.copy(who, &given) else {
+            return answer;
+        };
+        let id = &copy.work.work.id;
+        self.said.push(Warning::new(
+            "WORK_COPY",
+            format!(
+                "{}. This is the copy of {id} on this machine, from {}: what others did since is not in it",
+                error.message(),
+                copy.at
+            ),
+        ));
+        let drafts = self.shelf.all();
+        let newer = drafts.iter().filter(|kept| {
+            !kept.call.is_opening() && kept.call.who.is(who) && is_named(id, &kept.call.work)
+        });
+        self.said.extend(newer.map(waiting));
+        Ok(Answer::Copy(Box::new(copy.work)))
+    }
+
+    /// Keeps the work `id` as it is now for `who`, who holds it.
+    fn copy(&self, who: &Who, id: &str) {
+        let files = std::collections::BTreeMap::new();
+        let reading = Sending {
+            address: self.call.address,
+            operation: "works.get",
+            document: Map::from_iter([("id".to_string(), Value::from(id))]),
+            files: &files,
+            who,
+            output: "json",
+            is_hasty: true,
+            wait: COPY_WAIT,
+        };
+        // the call itself is done: without an answer the copy stays the one before
+        let Some(run) = client::post(&reading, None)
+            .ok()
+            .filter(|run| run.exit == 0)
+        else {
+            return;
+        };
+        let work = serde_json::from_str::<Value>(&run.stdout)
+            .ok()
+            .and_then(|mut envelope| serde_json::from_value(envelope["data"].take()).ok());
+        if let Some(work) = work {
+            let at = crate::works::view::time(chrono::Utc::now());
+            self.shelf.keep_copy(who, &Copy { at, work });
+        }
+    }
+
     fn once(&mut self) -> Result<Answer, CliError> {
-        let run = client::once(&self.call).map_err(NoAnswer::into_error)?;
+        if self.key.is_none() {
+            self.key = client::key_of(&self.call);
+        }
+        let run = client::once(&self.call, self.key.as_ref()).map_err(NoAnswer::into_error)?;
         self.learn(self.call.operation, self.call.who, self.call.output, &run);
         Ok(Answer::Ran(run))
     }
@@ -227,6 +347,8 @@ impl Away<'_> {
             files,
             who: &call.who,
             output: &call.output,
+            is_hasty: true,
+            wait: super::http::wait(),
         };
         client::post(&sending, Some(&Key::given(&call.key)))
     }
@@ -270,6 +392,7 @@ impl Away<'_> {
         // it becomes the name of a file
         if let Some(work) = work.filter(|work| WorkId::parse(work).is_ok()) {
             self.shelf.saved(entry, &work);
+            self.copy(&entry.call.who, &work);
         }
     }
 
@@ -307,6 +430,7 @@ impl Away<'_> {
                 // it becomes the name of a file
                 WorkId::parse(&work).ok()?;
                 self.shelf.remember(who, &work, number);
+                self.copy(who, &work);
                 Some(number)
             }
             "works.release" | "works.hand" | "works.close" | "works.withdraw" => {

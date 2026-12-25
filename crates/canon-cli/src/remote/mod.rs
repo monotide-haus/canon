@@ -8,4 +8,5 @@ pub mod client;
 pub mod credentials;
 mod http;
 pub(crate) mod kept;
+mod patience;
 mod pending;

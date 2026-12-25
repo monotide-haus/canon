@@ -643,6 +643,23 @@ impl Server {
         envelope
     }
 
+    /// Starts `canon works <args> --json`, and comes back once it said that it waits for the server, with what it said.
+    fn waiting(&self, agent: Agent, args: &[&str]) -> (Child, String) {
+        let args = [&["works"], args, &["--json"]].concat();
+        let mut child = self
+            .works(agent, &args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut notice = String::new();
+        BufReader::new(child.stderr.take().unwrap())
+            .read_line(&mut notice)
+            .unwrap();
+        assert!(notice.contains("canon tries again for"), "{notice}");
+        (child, notice)
+    }
+
     fn mine(&self, agent: Agent) -> Value {
         self.done(agent, &["list", "--mine"])
     }
@@ -950,6 +967,121 @@ fn a_kept_opening_that_meets_an_open_work_waits_for_its_answer() {
     let work = server.done(ADA, &["get", &id]);
     assert_eq!(work["data"]["draft"]["text"], "begun while away");
     assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+}
+
+/// The end of a call that waited.
+fn ended(child: Child) -> Value {
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "{}", said(&out));
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+#[test]
+fn a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once() {
+    let mut server = Server::with_machines();
+    let id_of = |opened: Value| opened["data"]["id"].as_str().unwrap().to_string();
+    let handed = id_of(server.done(ADA, &["open", ITEM]));
+    let claimed = id_of(server.done(ADA, &["open", "standing#issues"]));
+    server.done(ADA, &["release", &claimed]);
+    let brief = server.draft("brief.md", "go on here");
+    server.stop();
+    let (claim, _) = server.waiting(BO, &["claim", &claimed]);
+    let hand = ["hand", &handed, "--receiver", "bo", "--file", &brief];
+    let (hand, notice) = server.waiting(ADA, &hand);
+    assert!(notice.contains("5 min"), "{notice}");
+    server.start_again();
+    assert_eq!(ended(claim)["data"]["hold"], 2);
+    assert_eq!(ended(hand)["data"]["id"], handed.as_str());
+    let work = server.done(BO, &["get", &handed]);
+    assert_eq!(work["data"]["events"], 2, "{work:#}");
+    assert_eq!(work["data"]["brief"]["text"], "go on here", "{work:#}");
+    let work = server.done(BO, &["get", &claimed]);
+    assert_eq!(work["data"]["holder"]["number"], 2, "{work:#}");
+}
+
+#[test]
+fn a_claim_that_waited_long_enough_fails_and_leaves_nothing() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    server.done(ADA, &["release", &id]);
+    server.stop();
+    let claim = |more: &[&str]| {
+        let out = server
+            .works(BO, &[&["works", "claim", &id, "--json"], more].concat())
+            .env("CANON_TEST_SERVER_PATIENCE_MS", "1500")
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+        said(&out)
+    };
+    let waited = claim(&[]);
+    assert!(
+        waited.contains("REMOTE_UNAVAILABLE") && waited.contains("canon tried again for"),
+        "{waited}"
+    );
+    let hasty = claim(&["--no-wait"]);
+    assert!(
+        hasty.contains("REMOTE_UNAVAILABLE") && !hasty.contains("again for"),
+        "{hasty}"
+    );
+    server.start_again();
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"].get("holder"), None, "{work:#}");
+}
+
+/// What the machine keeps of the work goes first in each try.
+#[test]
+fn a_waiting_call_does_not_come_before_the_opening_of_its_work() {
+    let mut server = Server::with_machines();
+    server.stop();
+    server.refused(ADA, &["open", ITEM], "REMOTE_UNAVAILABLE");
+    let id = kept_opening(&server.refused(ADA, &["list", "--mine"], "REMOTE_UNAVAILABLE"));
+    let (ask, _) = server.waiting(ADA, &["ask", &id, "--whom", "sam", "--note", "which one?"]);
+    server.start_again();
+    ended(ask);
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"]["events"], 2, "{work:#}");
+    assert_eq!(work["data"]["waits"][0]["on"], "sam", "{work:#}");
+}
+
+#[test]
+fn a_work_that_is_held_is_read_without_the_server_as_it_was_saved_last() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    let draft = server.draft("ada.md", "what ada found");
+    let saved = server.done(ADA, &["save", &id, "--file", &draft]);
+    let there = server.done(ADA, &["get", &id]);
+    server.stop();
+    let mut copy = server.done(ADA, &["get", &id]);
+    let told = warned(&copy, "WORK_COPY");
+    let day = &saved["data"]["at"].as_str().unwrap()[..10];
+    assert!(told.len() == 1 && told[0].contains(day), "{copy:#}");
+    // the time of the last call of the holder moves with each of them
+    let mut there = there["data"].clone();
+    for work in [&mut there, &mut copy["data"]] {
+        work["holder"].as_object_mut().unwrap().remove("seen");
+    }
+    assert_eq!(copy["data"], there);
+    let text = server.works(ADA, &["works", "get", &id]).output().unwrap();
+    assert!(
+        text.status.success() && said(&text).contains("what ada found"),
+        "{}",
+        said(&text)
+    );
+    // it is the holder's own, and it has no events
+    server.refused(CY, &["get", &id], "REMOTE_UNAVAILABLE");
+    server.refused(ADA, &["get", &id, "--events"], "REMOTE_UNAVAILABLE");
+    let newer = server.draft("newer.md", "found later");
+    server.refused(ADA, &["save", &id, "--file", &newer], "REMOTE_UNAVAILABLE");
+    let copy = server.done(ADA, &["get", &id]);
+    assert_eq!(warned(&copy, "WORK_KEPT").len(), 1, "{copy:#}");
+
+    server.start_again();
+    server.done(ADA, &["release", &id]);
+    server.stop();
+    server.refused(ADA, &["get", &id], "REMOTE_UNAVAILABLE");
 }
 
 #[test]

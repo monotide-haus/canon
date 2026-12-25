@@ -16,6 +16,9 @@ A team can bring the works of another tool into canon and go on with them (`cano
 - `canon works-index --afresh`, for a canon server: it forgets first what the database has of the repository.
 - `canon works-import`, for a canon server: it brings in a file of works, all of them or none, and names each line that is wrong.
 
+- `canon works claim`, `take-over`, `hand`, `ask` and `close` wait up to 5 minutes for a canon server that is away for a moment, and are recorded once. `--no-wait` fails at once.
+- While the server is away `canon works get` gives the copy your machine has of a work you hold, and says from when it is (`WORK_COPY`). In every answer `rowsLeft` names the rows that are left.
+
 ### Changed
 
 - In the answers of `works get` and `works claim`, `brief.to` is left out when a brief was for nobody in particular, which only a work from another tool can have.
