@@ -94,6 +94,10 @@ with a brief that whoever goes on can start from; `claim` prints it with the dra
 the former holder is told in its next answer. A holder that makes no call for 24 hours (`works.silent_after_hours`) can be replaced by a
 plain `claim`. Without a server a hold is known in this folder alone, and the answer says so.
 
+When the canon server is away, `claim`, `take-over`, `hand`, `ask` and `close` try again for 5 minutes and are recorded once; let them
+run, or say `--no-wait`. `open` and `save` fail at once and lose nothing: your machine keeps them and sends them with a later command.
+`canon works get` then shows a work you hold as it was when you last claimed or saved it.
+
 When the work waits, say for what, and end it when it does not:
 
 ```bash

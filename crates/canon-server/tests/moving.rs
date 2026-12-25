@@ -10,6 +10,7 @@ use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use fixture::{canon_binary, git};
@@ -23,6 +24,7 @@ const OTHER: &str = "acme/other";
 const ELSEWHERE: &str = "acme/elsewhere";
 const ADA: (&str, &str) = ("ada", "session-of-ada");
 const BO: (&str, &str) = ("bo", "session-of-bo");
+const TAKE: [&str; 5] = ["works", "take-over", "w1", "--reason", "bo is away"];
 
 /// The operator's side: settings with two repositories without code, and a folder for each thing.
 struct Place {
@@ -232,6 +234,24 @@ impl Served<'_> {
         answer["data"].clone()
     }
 
+    /// Starts a call, and comes back once it said that it waits, with what it said.
+    fn waiting(&self, repository: &str, who: (&str, &str), args: &[&str]) -> (Child, String) {
+        let mut waiting = self
+            .command(repository, who)
+            .args(args)
+            .arg("--json")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut notice = String::new();
+        BufReader::new(waiting.stderr.take().unwrap())
+            .read_line(&mut notice)
+            .unwrap();
+        assert!(notice.contains("canon tries again for"), "{notice}");
+        (waiting, notice)
+    }
+
     /// The error of a call that is refused with `code`.
     fn no(&self, repository: &str, who: (&str, &str), args: &[&str], code: &str) -> Value {
         let answer = self.say(repository, who, args);
@@ -387,7 +407,7 @@ fn a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on()
     for args in [
         &["works", "list"][..],
         &["works", "get", "w1"],
-        &["works", "claim", "w1"],
+        &["works", "claim", "w1", "--no-wait"],
         &["works", "open", "design#x", "--for-repository", ELSEWHERE],
         &["works", "save", "w1", "--file", &draft],
         &["status"],
@@ -495,19 +515,7 @@ fn a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_
     let place = Place::new();
     place.create_closed(WORK);
     let served = place.serve();
-    let take = ["works", "take-over", "w1", "--reason", "bo is away"];
-    let mut waiting = served
-        .command(WORK, ADA)
-        .args(take)
-        .arg("--json")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut notice = String::new();
-    BufReader::new(waiting.stderr.take().unwrap())
-        .read_line(&mut notice)
-        .unwrap();
+    let (waiting, notice) = served.waiting(WORK, ADA, &TAKE);
     assert!(notice.contains("is being moved in"), "{notice}");
     let (ok, report) = place.import(&[held("w1", 7)], &[]);
     assert!(ok, "{report:#}");
@@ -517,6 +525,31 @@ fn a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_
     assert_eq!(taken["data"]["hold"], 8, "{taken:#}");
     let work = served.ok(WORK, ADA, &["works", "get", "w1"]);
     assert_eq!(work["holder"]["number"], 8, "{work:#}");
+    assert_eq!(work["events"], 2, "{work:#}");
+}
+
+/// The server answers, and cannot write while the git host of the records is away.
+#[test]
+fn a_call_that_waits_for_the_git_host_is_recorded_once() {
+    let place = Place::hosted();
+    let bare = place.folder("records/acme-work.git");
+    place.create_closed(WORK);
+    let (ok, report) = place.import(&[held("w1", 7)], &[]);
+    assert!(ok, "{report:#}");
+    place.done(&["open", "--repository", WORK]);
+    let served = place.serve();
+    served.ok(WORK, ADA, &["works", "get", "w1"]);
+    let commits = || git(&bare, &["rev-list", "--count", "main"]).trim().parse::<u32>().unwrap();
+    let before = commits();
+    let down = &place.host.as_ref().unwrap().manner.down;
+    down.store(true, Ordering::SeqCst);
+    let ask = ["works", "ask", "w1", "--whom", "sam", "--note", "which one?"];
+    let (waiting, _) = served.waiting(WORK, BO, &ask);
+    down.store(false, Ordering::SeqCst);
+    let (ok, asked) = answer(&waiting.wait_with_output().unwrap());
+    assert!(ok, "{asked:#}");
+    assert_eq!(commits(), before + 1);
+    let work = served.ok(WORK, ADA, &["works", "get", "w1"]);
     assert_eq!(work["events"], 2, "{work:#}");
 }
 

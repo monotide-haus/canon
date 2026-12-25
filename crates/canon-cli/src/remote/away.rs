@@ -120,7 +120,7 @@ pub(crate) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError
             say(said);
             json_out::set_repo_unused();
             if away.call.output == "json" {
-                json_out::data("works get", &work);
+                json_out::data("works get", &*work);
             } else {
                 crate::works::get::say(&work);
             }

@@ -1,6 +1,8 @@
 //! The canon client against the server itself: both binaries of this build, a repository moved in, and empty folders that hold
 //! nothing before and after.
 
+#[path = "../../canon-cli/tests/support/before_0631.rs"]
+mod before_0631;
 #[path = "support/fixture.rs"]
 mod fixture;
 
@@ -13,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use canon_server::code::{Code, Source, Sources};
 use canon_server::import::{import, Request};
-use canon_server::run::Repository;
+use canon_server::run::{Records as _, Repository, Writer};
 use canon_server::store::Store;
 use fixture::{canon, canon_binary, git, Fixture, CHANGE, FINDINGS, REPOSITORY};
 use serde_json::{json, Value};
@@ -997,6 +999,48 @@ fn a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once() {
     assert_eq!(work["data"]["brief"]["text"], "go on here", "{work:#}");
     let work = server.done(BO, &["get", &claimed]);
     assert_eq!(work["data"]["holder"]["number"], 2, "{work:#}");
+}
+
+/// The server has a newer canon than its records, until whoever runs it moves them.
+#[test]
+fn a_claim_waits_while_the_server_migrates_its_records() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    server.done(ADA, &["release", &id]);
+    server.stop();
+    {
+        let store = Store::open(&server.folder("data")).unwrap();
+        let writer = Writer {
+            token: "host-a",
+            actor: "rev",
+            session: "rev-1",
+            call: "",
+        };
+        let digest8 = |bytes: &[u8]| {
+            let hash = ring::digest::digest(&ring::digest::SHA256, bytes);
+            let first = &hash.as_ref()[..4];
+            first.iter().map(|byte| format!("{byte:02x}")).collect()
+        };
+        let widget = Repository::parse(REPOSITORY).unwrap();
+        let mut older = |folder: &canon_server::run::Folder<'_>| {
+            before_0631::take_apart(&folder.path.join(".canon"), digest8);
+            true
+        };
+        store
+            .write(&widget, &server.fixture.main, &writer, "findings.create", &[], &mut older)
+            .unwrap();
+    }
+    server.start_again();
+    let (claim, notice) = server.waiting(BO, &["claim", &id]);
+    assert!(notice.contains("migrates its records"), "{notice}");
+    let moved = Command::new(env!("CARGO_BIN_EXE_canon-server"))
+        .args(["migrate", "--repository", REPOSITORY, "--config"])
+        .arg(&server.settings)
+        .output()
+        .unwrap();
+    assert!(moved.status.success(), "{}", said(&moved));
+    assert_eq!(ended(claim)["data"]["hold"], 2);
 }
 
 #[test]
