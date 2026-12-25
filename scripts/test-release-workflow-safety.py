@@ -1620,6 +1620,12 @@ class TestSplitTests(unittest.TestCase):
         self.assertTrue(self.check(swap_steps(text, "corpus", "./target/debug/canon gate check", "name: canon-witness-corpus")))
         self.assertTrue(self.check(mutate(text, "for leg in 1 2 corpus; do", "for leg in 1 2; do")))
 
+    def test_rejects_pull_request_tests_without_the_release_tags(self) -> None:
+        text = workflow(self.NAME)
+        job = CHECKER._job_block(text, "rust-pr-tests")
+        for depth in ("          fetch-depth: 1\n", ""):
+            self.assertTrue(self.check(mutate(text, job, mutate(job, "          fetch-depth: 0\n", depth))), depth)
+
     def test_rejects_a_suite_that_records_a_pass_over_a_job_that_did_not_succeed(self) -> None:
         self.assertTrue(self.check(with_job_field(workflow(self.NAME), "suite", "if", "always()")))
         self.assertTrue(self.check(mutate(workflow(self.NAME), 'all(.[]; .result == "success")', 'all(.[]; .result != "failure")')))

@@ -237,6 +237,11 @@ class ScopeSelectionTests(unittest.TestCase):
         self.assertEqual(got["affected_crates"], ["canon-server"])
         self.assertEqual(got["pkg_filter"], "package(canon-server)")
 
+    def test_a_change_that_can_touch_a_record_kind_runs_the_release_guard(self) -> None:
+        for files in (["crates/canon-model/src/lib.rs"], ["Cargo.lock"], None):
+            self.assertIn("--test kind_stability", str(self.decide(files)["changed_tests"]), files)
+        self.assertNotIn("kind_stability", str(self.decide(["crates/canon-policy/src/eval.rs"])["changed_tests"]))
+
     def test_unknown_diff_fails_closed_to_everything(self) -> None:
         got = self.decide(None)
         self.assertTrue(got["rust_changed"])
