@@ -39,6 +39,8 @@ const DB: &str = "works.db";
 const PRIVATE: &str = "works-private";
 /// How long a run waits in all for the other repositories to be read.
 const READING: Duration = Duration::from_secs(20);
+/// How many repositories are asked at once whether they moved.
+const KEYS_AT_ONCE: usize = 8;
 /// How long a session counts as just seen, and how often what was seen is handed on when no run about works does it.
 const MINUTE: Duration = Duration::from_mins(1);
 /// How many bytes of names one run is handed at most. The system takes 128 KiB for one variable.
@@ -197,8 +199,8 @@ impl Works {
         let deadline = Instant::now() + limit;
         let mut not_ready = HashMap::new();
         let mut asked: Vec<(&Repository, u64)> = Vec::new();
-        for repository in repositories {
-            match self.key(repository) {
+        for (repository, key) in repositories.iter().zip(self.keys(repositories)) {
+            match key {
                 Ok((key, _)) => {
                     let held = self
                         .readings()
@@ -242,6 +244,26 @@ impl Works {
             }
         }
         not_ready
+    }
+
+    /// [`Works::key`] of each of `repositories`. git answers in milliseconds, and an opening waits for all of them.
+    fn keys(&self, repositories: &[&Repository]) -> Vec<Result<(String, String), &'static str>> {
+        let share = repositories.len().div_ceil(KEYS_AT_ONCE).max(1);
+        std::thread::scope(|scope| {
+            let shares: Vec<_> = repositories
+                .chunks(share)
+                .map(|some| {
+                    let keys = move || some.iter().map(|one| self.key(one)).collect::<Vec<_>>();
+                    (some.len(), scope.spawn(keys))
+                })
+                .collect();
+            shares
+                .into_iter()
+                .flat_map(|(count, keys)| {
+                    keys.join().unwrap_or_else(|_| vec![Err(NOT_READ); count])
+                })
+                .collect()
+        })
     }
 
     /// The state of the records and the code the database has to hold of `repository`, and the commit of the code.

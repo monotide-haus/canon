@@ -19,7 +19,8 @@ const PATIENCE: Duration = Duration::from_secs(60);
 /// The least a run is counted with, and the share of the server and git.
 const SHARE: u64 = 256 * 1024 * 1024;
 /// What a run holds in a repository without records, and for each record. Measured: 25 MiB with 760 records, 81 MiB
-/// with 11,000, 165 MiB with 28,700, 467 MiB with 79,000; counted with four tenths as much again or more.
+/// with 11,000, 165 MiB with 28,700, 467 MiB with 79,000; counted with four tenths as much again or more. The events of works
+/// count too: `status` and the gate hold them, 270 MiB with 26,250 of them and 48 MiB without.
 const RUN_BASE: u64 = 64 * 1024 * 1024;
 const RUN_PER_RECORD: u64 = 8 * 1024;
 /// The memory limit of the container the server runs in; `max` without one.
