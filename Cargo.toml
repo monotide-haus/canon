@@ -65,6 +65,7 @@ arrow = "59.1.0"
 base64 = "0.22"
 chrono = "0.4.45"
 jsonschema = { version = "0.47.0", default-features = false }
+parking_lot = "0.12"
 parquet = "59.1.0"
 ring = "0.17"
 schemars = "1.2.1"

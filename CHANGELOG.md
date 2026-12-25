@@ -20,6 +20,10 @@ A team can bring the works of another tool into canon and go on with them (`cano
 
 - In the answers of `works get` and `works claim`, `brief.to` is left out when a brief was for nobody in particular, which only a work from another tool can have.
 
+### Fixed
+
+- A canon server answers reads of a repository while several agents write into it without a gap. Before, a read waited until the writes stopped, and failed after 150 seconds.
+
 ## 0.64.0 (2026-12-25)
 
 canon knows who does what: `canon works` opens a work on a part of your design, says who holds it, and keeps what came of it, so two agents do not do the same thing unasked (`canon-0-64-works`). Nothing you use today needs it.
