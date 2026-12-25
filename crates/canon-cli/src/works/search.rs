@@ -63,7 +63,7 @@ fn trouble(out: &[NotCompared]) -> (bool, Option<String>) {
 }
 
 fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
-    let place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
+    let mut place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
     let mut hits: BTreeMap<i64, Hit> = BTreeMap::new();
     if let Some(given) = &args.item {
         let item = ItemRef::parse(given, &place.here);
@@ -149,11 +149,13 @@ fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
         .take(limit)
         .map(|(key, _)| view::line(&place, &find::load(&place, *key)?))
         .collect::<Result<Vec<_>, _>>()?;
+    let closed_repositories = count(place.covered.iter().filter(|held| !held.readable).count());
+    place.answered()?;
     Ok(WorkSearchReport {
         words,
         works,
         more,
-        closed_repositories: count(place.covered.iter().filter(|held| !held.readable).count()),
+        closed_repositories,
     })
 }
 

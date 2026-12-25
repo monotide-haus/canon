@@ -90,7 +90,7 @@ pub fn refuse_ignored(repo: &Path, work: &str) -> Result<(), Ignored> {
 /// Where the ids of what a call records come from: its key and what it asks for, or chance.
 #[derive(Debug, Clone)]
 pub(crate) struct Ids<'a> {
-    repository: &'a str,
+    repository: String,
     key: Option<&'a str>,
     /// The digest of what the call asks for.
     asked: String,
@@ -98,9 +98,9 @@ pub(crate) struct Ids<'a> {
 
 impl<'a> Ids<'a> {
     /// `asked` is what of the call is the same in a repeat of it.
-    pub(crate) fn of(place: &'a Place, key: Option<&'a str>, asked: &serde_json::Value) -> Ids<'a> {
+    pub(crate) fn of(place: &Place, key: Option<&'a str>, asked: &serde_json::Value) -> Ids<'a> {
         Ids {
-            repository: &place.here,
+            repository: place.here.clone(),
             key,
             asked: format!("{:x}", Sha256::digest(asked.to_string())),
         }
@@ -111,7 +111,7 @@ impl<'a> Ids<'a> {
             return ulid::Ulid::new();
         };
         let mut hash = Sha256::new();
-        for part in [self.repository, key].iter().chain(of) {
+        for part in [self.repository.as_str(), key].iter().chain(of) {
             hash.update((part.len() as u64).to_be_bytes());
             hash.update(part);
         }
@@ -176,12 +176,23 @@ pub(crate) fn is_repeat(place: &Place, ids: &Ids<'_>) -> Result<bool, CliError> 
             return Err(key_conflict(key));
         }
     }
-    conn.prepare_cached(
-        "INSERT OR REPLACE INTO request (repository, key, digest) VALUES (?1, ?2, ?3)",
-    )
-    .and_then(|mut note| note.execute([&*place.here, key, &ids.asked]))
-    .map_err(sql)?;
     Ok(false)
+}
+
+/// Notes what the key of this call is used for.
+pub(crate) fn note_key(place: &Place, ids: &Ids<'_>) -> Result<(), CliError> {
+    let Some(key) = ids.key else {
+        return Ok(());
+    };
+    place
+        .db
+        .conn()
+        .prepare_cached(
+            "INSERT OR REPLACE INTO request (repository, key, digest) VALUES (?1, ?2, ?3)",
+        )
+        .and_then(|mut note| note.execute([&*place.here, key, &ids.asked]))
+        .map(drop)
+        .map_err(|error| super::place::db_error(&error.into()))
 }
 
 /// The work an earlier call with the same key recorded something of.
@@ -244,42 +255,50 @@ impl Recorder {
     }
 }
 
-/// Records `events`, all of them or none. `private` is the state in which they found a private work: the records then hold only a
-/// stand-in for each.
+fn not_kept() -> CliError {
+    refused(
+        "WORK_RECORD_CONFLICT",
+        "the work is private, and nothing here keeps the events of private works",
+    )
+    .hint(atip::Hint::text(
+        "run this on the server of the repository, with a backup folder in its settings",
+    ))
+}
+
+/// Refuses a call whose events could not be recorded, before it writes anything.
+pub(crate) fn require_writable(place: &Place, work: &str, private: bool) -> Result<(), CliError> {
+    refuse_ignored(&place.repo, work).map_err(|ignored| {
+        let why = ignored.to_string();
+        refused("WORK_RECORD_CONFLICT", why).hint(atip::Hint::text(ignored.hint))
+    })?;
+    if private && place.private.is_none() {
+        return Err(not_kept());
+    }
+    crate::write_mode::check_kinds_writable(
+        &place.repo.join("canon.yaml"),
+        &[RecordKind::WorkEvent],
+    )
+}
+
+/// Records `events`, all of them or none, after [`require_writable`]. `private` is the state in which they found a private work:
+/// the records then hold only a stand-in for each.
 pub(crate) fn write(
     place: &Place,
     events: &[WorkEvent],
     private: Option<WorkState>,
 ) -> Result<(), CliError> {
-    let Some(first) = events.first() else {
-        return Ok(());
-    };
-    refuse_ignored(&place.repo, first.work_id.as_str()).map_err(|ignored| {
-        let why = ignored.to_string();
-        refused("WORK_RECORD_CONFLICT", why).hint(atip::Hint::text(ignored.hint))
-    })?;
-    let config = place.repo.join("canon.yaml");
-    crate::write_mode::check_kinds_writable(&config, &[RecordKind::WorkEvent])?;
-    let store = crate::stores::open_store(&config)
+    let store = crate::stores::open_store(&place.repo.join("canon.yaml"))
         .map_err(|error| crate::read_cause::store_cli_error(&error))?;
     let stand_ins;
-    let events = match private {
-        None => events,
-        Some(before) => {
-            let Some(folder) = &place.private else {
-                return Err(refused(
-                    "WORK_RECORD_CONFLICT",
-                    "the work is private, and nothing here keeps the events of private works",
-                )
-                .hint(atip::Hint::text(
-                    "run this on the server of the repository, with a backup folder in its settings",
-                )));
-            };
+    let events = match (private, &place.private) {
+        (Some(before), Some(folder)) => {
             super::private::keep(folder, events)
                 .map_err(|error| crate::write_mode::unwritable(folder, &error))?;
             stand_ins = super::private::stand_ins(events, before);
             &stand_ins
         }
+        (Some(_), None) => return Err(not_kept()),
+        (None, _) => events,
     };
     store.persist_many(events).map(drop).map_err(|error| {
         crate::cli_error::failed(

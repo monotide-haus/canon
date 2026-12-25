@@ -27,7 +27,13 @@ fn look(args: &WorkLookArgs) -> Result<(WorkEventReport, bool), CliError> {
     let asked = serde_json::json!({
         "call": "works look", "id": args.id, "verdict": verdict, "note": args.note,
     });
-    let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/id", Some(&args.id)),
+        asked,
+    )?;
     call.answer(|call| {
         let id = &call.found.id;
         let unread: Vec<&WorkEvent> = unread(&call.found.work).collect();

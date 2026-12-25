@@ -31,13 +31,13 @@ pub(crate) struct Call<'a> {
 }
 
 impl<'a> Call<'a> {
-    /// The call of `author` on the work `given`, or on the one work it holds. `asked` is what of the call is the same in a
+    /// The call of `author` on the work that `argument` names as `given`, or on the one work it holds. `asked` is what of the call is the same in a
     /// repeat of it.
     pub(crate) fn begin(
         repo: &RepoArgs,
         author: &AuthorArgs,
         key: &'a KeyArgs,
-        given: Option<&str>,
+        (argument, given): (&str, Option<&str>),
         asked: Value,
     ) -> Result<Call<'a>, CliError> {
         let (caller, session) = writer(author)?;
@@ -55,7 +55,7 @@ impl<'a> Call<'a> {
             (None, Some(given)) => given.to_string(),
             (None, None) => own::only_one(&place, &caller)?,
         };
-        let found = found::here(&place, &id)?;
+        let found = found::here(&place, argument, &id)?;
         Ok(Call {
             place,
             found,
@@ -96,11 +96,12 @@ impl<'a> Call<'a> {
 
     /// Records what `say` says, unless an earlier call with the same key did. Gives the events, and whether they are new.
     pub(crate) fn record(
-        &self,
+        &mut self,
         say: impl FnOnce(&Self) -> Result<Said, CliError>,
     ) -> Result<(Vec<WorkEvent>, bool), CliError> {
         let earlier = self.earlier()?;
         if !earlier.is_empty() {
+            self.place.answered()?;
             return Ok((earlier, false));
         }
         let (hold, contents) = say(self)?;
@@ -117,6 +118,9 @@ impl<'a> Call<'a> {
             recorded.push(recorder.event(ids.event(at)?, work.clone(), seq, hold, content));
         }
         if !self.repeat {
+            record::require_writable(&self.place, &self.found.id, self.found.private)?;
+            self.place.settle()?;
+            record::note_key(&self.place, &self.ids())?;
             let private = self.found.private.then(|| self.found.state());
             record::write(&self.place, &recorded, private)?;
         }
@@ -133,7 +137,7 @@ impl<'a> Call<'a> {
 
     /// [`Self::record`] for a call that answers with the first of its events alone.
     pub(crate) fn answer(
-        &self,
+        &mut self,
         say: impl FnOnce(&Self) -> Result<Said, CliError>,
     ) -> Result<(WorkEventReport, bool), CliError> {
         let (events, new) = self.record(say)?;

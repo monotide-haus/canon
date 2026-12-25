@@ -12,6 +12,7 @@ use canon_store::code_commit;
 use chrono::Utc;
 
 use super::act::{self, Call};
+use super::arguments::at;
 use super::claim::some;
 use super::find::{self, Found};
 use super::open::pairs;
@@ -23,9 +24,7 @@ use crate::cli_error::{failed, refused, CliError};
 use crate::context::resolve_repo_root;
 
 fn invalid(field: &str, why: String, hint: &str) -> CliError {
-    refused("WORK_RESULT_INVALID", why)
-        .field(field)
-        .hint(atip::Hint::text(hint))
+    at(refused("WORK_RESULT_INVALID", why), field).hint(atip::Hint::text(hint))
 }
 
 /// Whether `path` is a file of the code or of the records, inside the repository.
@@ -135,8 +134,9 @@ fn results(
         .map(|held| held.row)
         .collect();
     if let Some(row) = given.keys().find(|row| !needed.contains(row)) {
+        let passed = pairs(&args.passed).iter().any(|(given, _)| given == row);
         return Err(invalid(
-            "/delivered",
+            if passed { "/passed" } else { "/delivered" },
             format!("the work does not deliver `{}`", row.as_str()),
             "`canon works get` shows what it delivers",
         ));
@@ -154,11 +154,10 @@ fn results(
                 "the branch {branch} was merged as {commit}: `--delivered {first}={commit}`"
             ))
         });
-        return Err(refused(
+        return Err(at(refused(
             "WORK_RESULT_REQUIRED",
             format!("nothing says what came of `{}`", missing.join("`, `")),
-        )
-        .field("/delivered")
+        ), "/delivered")
         .expected(missing.iter().map(ToString::to_string).collect::<Vec<_>>())
         .hint(atip::Hint::text(merged.unwrap_or_else(|| {
             format!(
@@ -206,8 +205,7 @@ fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliErro
     if problems.is_empty() {
         return Ok(());
     }
-    Err(refused("WORK_ROWS_REQUIRED", problems.join("; "))
-        .field("/rows")
+    Err(at(refused("WORK_ROWS_REQUIRED", problems.join("; ")), "/rows")
         .hint(atip::Hint::text(
             "write `<row><TAB><state><TAB><proof>` for every row into a file, with the state `done`, `open` or `not_applicable`, and add `--rows <file>`; what is `done` has a proof there and what is `not_applicable` its ground",
         )))
@@ -224,15 +222,15 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         "call": "works close", "work": args.work, "delivered": args.delivered, "passed": args.passed,
         "rows": given.as_ref().map(|(_, states)| states), "rev": args.rev, "current": args.current, "number": args.number,
     });
-    let call = Call::begin(
+    let mut call = Call::begin(
         &args.repo,
         &args.author,
         &args.key,
-        args.work.as_deref(),
+        ("/work", args.work.as_deref()),
         asked,
     )?;
-    let Call { place, found, .. } = &call;
     let (events, new) = call.record(|call| {
+        let Call { place, found, .. } = call;
         open_state::require_open(found)?;
         let held = own::require(place, found, &call.caller, args.number)?;
         let Some((_, opening)) = found.work.opening() else {
@@ -284,6 +282,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         };
         Ok((Some(held.number), vec![WorkContent::Close(closing)]))
     })?;
+    let found = &call.found;
     let closed = events.first().and_then(|event| match &event.content {
         WorkContent::Close(closing) => Some((event, closing)),
         _ => None,
@@ -297,7 +296,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             id: found.id.clone(),
             event: event.event_id.to_string(),
             results: closing.results.iter().map(view::result).collect(),
-            items: opening.map_or_default(|opening| opening.targets.clone()),
+            about: opening.map_or_default(|opening| opening.targets.clone()),
             rows: view::count(view::list(found), &closing.rows),
             current: closing.current,
         },

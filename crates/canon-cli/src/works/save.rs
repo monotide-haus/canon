@@ -44,8 +44,8 @@ fn save(args: &WorkSaveArgs) -> Result<(WorkSaveReport, bool), CliError> {
         .as_deref()
         .map(|file| lines::states(&repo, file).map(|states| (file, states)))
         .transpose()?;
-    let place = Place::enter(&repo, Some(&caller))?;
-    let found = found::here(&place, &args.id)?;
+    let mut place = Place::enter(&repo, Some(&caller))?;
+    let found = found::here(&place, "/id", &args.id)?;
     open_state::require_open(&found)?;
     let held = own::require(&place, &found, &caller, args.number)?;
     if let Some((file, states)) = &given {
@@ -67,8 +67,12 @@ fn save(args: &WorkSaveArgs) -> Result<(WorkSaveReport, bool), CliError> {
     };
     if let Some((draft, saved)) = last {
         if draft.number == held.number && draft.text == body && saved == states {
+            place.answered()?;
             return Ok((report(draft.at), false));
         }
+    }
+    if place.settle()? {
+        own::require(&place, &found, &caller, Some(held.number))?;
     }
     let at = write(&place, &found.id, &caller, held.number, &body, &states)?;
     Ok((report(at), true))

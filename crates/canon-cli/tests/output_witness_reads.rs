@@ -267,6 +267,21 @@ fn every_batch_leaf_answers_a_one_element_batch_with_its_batch_report() {
                 request["expected"] = canon_cli::brief_approve::sha256_hex(text.as_bytes()).into();
                 request["content"] = format!("{text}\n# saved in a batch\n").into();
             }
+            path if path.starts_with("works ") => {
+                for (example, there) in WORKS_EXAMPLES {
+                    for value in request.as_object_mut().unwrap().values_mut() {
+                        match value {
+                            Value::Array(values) => {
+                                for value in values.iter_mut().filter(|value| **value == example) {
+                                    *value = there.into();
+                                }
+                            }
+                            value if *value == example => *value = there.into(),
+                            _ => {}
+                        }
+                    }
+                }
+            }
             _ => {}
         }
         let batch = vec![request];

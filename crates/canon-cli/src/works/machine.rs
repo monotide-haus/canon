@@ -15,13 +15,13 @@ use crate::context::resolve_repo_root;
 pub(crate) fn run_index(args: &WorksIndexArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
     match Place::indexed(&repo) {
-        Ok((place, indexed)) => {
+        Ok((place, indexed, changed)) => {
             let report = WorksIndexReport {
                 repository: place.here,
                 folders: indexed.folders,
                 items: indexed.items,
             };
-            if indexed.folders == 0 && !indexed.items {
+            if !changed {
                 crate::json_out::mark_unchanged();
             }
             if args.json {
@@ -42,7 +42,14 @@ pub(crate) fn run_index(args: &WorksIndexArgs) -> u8 {
 
 /// Copies the database to `--output`. Without a database there is nothing to copy, and no file is made.
 fn backup(args: &WorksBackupArgs) -> Result<WorksBackupReport, CliError> {
-    let db = database(&resolve_repo_root(&args.repo))?;
+    let repo = resolve_repo_root(&args.repo);
+    if !repo.is_dir() {
+        return Err(
+            crate::read_cause::repo_io_error(format!("`{}` is no folder", repo.display()))
+                .field("/repo"),
+        );
+    }
+    let db = database(&repo)?;
     let output = args.output.display().to_string();
     if !db.is_file() {
         return Ok(WorksBackupReport { output, bytes: 0 });

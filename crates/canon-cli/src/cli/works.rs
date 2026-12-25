@@ -86,7 +86,7 @@ pub struct WorkOpenArgs {
     #[arg(id = "items", value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
     pub items: Vec<String>,
     /// What kind of work it is; a work on one item without a list is a fix when none is given
-    #[arg(long, value_enum)]
+    #[arg(long, value_enum, value_name = "KIND")]
     pub work_kind: Option<KindArg>,
     /// What the work is called (default: the title of its first item)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
@@ -95,25 +95,25 @@ pub struct WorkOpenArgs {
     #[arg(long, value_name = "PATH")]
     pub rows: Option<PathBuf>,
     /// Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need
-    #[arg(long, value_name = "ROW=ACTOR")]
+    #[arg(long, value_name = "TEXT")]
     pub deliver: Vec<String>,
     /// The closest thing there is for a row, `<row>=<place>`
-    #[arg(long, value_name = "ROW=PLACE")]
+    #[arg(long, value_name = "TEXT")]
     pub closest: Vec<String>,
     /// Where nothing was found for a row, `<row>=<place>`; goes with --words
-    #[arg(long, value_name = "ROW=PLACE")]
+    #[arg(long, value_name = "TEXT")]
     pub looked: Vec<String>,
     /// The words used where nothing was found for a row, `<row>=<words>`
-    #[arg(long = "words", value_name = "ROW=WORDS")]
+    #[arg(long = "words", value_name = "TEXT")]
     pub searched: Vec<String>,
     /// What may already do a row, `<row>=<place>`; goes with --tried and --gave
-    #[arg(long, value_name = "ROW=PLACE")]
+    #[arg(long, value_name = "TEXT")]
     pub able: Vec<String>,
     /// The input it was tried with, `<row>=<input>`
-    #[arg(long, value_name = "ROW=INPUT")]
+    #[arg(long, value_name = "TEXT")]
     pub tried: Vec<String>,
     /// What it gave for that input, `<row>=<outcome>`
-    #[arg(long, value_name = "ROW=OUTCOME")]
+    #[arg(long, value_name = "TEXT")]
     pub gave: Vec<String>,
     /// How this work stands to an open or a withdrawn one: `join`, `use`, `rest`, `split` or `separately`, as `<answer>:<work>`
     #[arg(long, value_name = "TEXT")]
@@ -122,13 +122,13 @@ pub struct WorkOpenArgs {
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub reason: Option<String>,
     /// Why a finished result is opened again: `after`, `omitted`, `wrong`, `changed` or `conflicts`, as `<reason>:<work>`
-    #[arg(long, value_name = "REASON:WORK")]
+    #[arg(long, value_name = "TEXT")]
     pub because: Option<String>,
     /// The number of a directive the work answers, never its text
-    #[arg(long, value_name = "NUMBER")]
+    #[arg(long, value_name = "N")]
     pub directive: Vec<String>,
     /// A branch the work is done on
-    #[arg(long, value_name = "BRANCH")]
+    #[arg(long, value_name = "REF")]
     pub branch: Vec<String>,
     /// Keep in the records only the id, the state and the times; on a canon server alone
     #[arg(long)]
@@ -181,11 +181,11 @@ pub struct WorkListArgs {
     #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
     pub item: Option<String>,
     /// Only the works in this state
-    #[arg(long, value_enum)]
+    #[arg(long, value_enum, value_name = "STATE")]
     pub work_state: Option<StateArg>,
-    /// Only the works that answer this directive
-    #[arg(long, value_name = "NUMBER")]
-    pub directive: Option<String>,
+    /// Only the works that answer one of these directives
+    #[arg(long, value_name = "N")]
+    pub directive: Vec<String>,
     /// Only the works done separately that no other agent has looked at
     #[arg(long)]
     pub unread_separate: bool,
@@ -403,10 +403,10 @@ pub struct WorkCloseArgs {
     #[arg(id = "work", value_name = "WORK_ID")]
     pub work: Option<String>,
     /// The result of a deliverable, `<row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or `<row>=decision:<reference>`
-    #[arg(long, value_name = "ROW=RESULT")]
+    #[arg(long, value_name = "TEXT")]
     pub delivered: Vec<String>,
     /// The work that delivers a row instead, `<row>=<work>`
-    #[arg(long, value_name = "ROW=WORK")]
+    #[arg(long, value_name = "TEXT")]
     pub passed: Vec<String>,
     /// Where each row of the list stands (default: as last saved), as `works save` takes them; the states are `done`, `open` and `not_applicable`
     #[arg(long, value_name = "PATH")]

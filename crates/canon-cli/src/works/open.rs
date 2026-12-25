@@ -13,6 +13,7 @@ use canon_model::{WorkContent, WorkId};
 use chrono::Utc;
 use rusqlite::params;
 
+use super::arguments::at;
 use super::compare::{
     compare, forget_opening, note_opening, target, works_with, Asked, Comparison, ItemRef, Overlap,
     Target,
@@ -66,6 +67,8 @@ pub(crate) fn pairs(given: &[String]) -> Vec<(Deliverable, &str)> {
         .collect()
 }
 
+const LARGER_KINDS: &str = "add `--work-kind build`, `documentation`, `research` or `survey`";
+
 /// What of the arguments needs no repository.
 pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
     crate::authors::check_arguments(
@@ -87,9 +90,30 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
         } else {
             "/rows"
         })
-        .hint(atip::Hint::text(
-            "add `--work-kind build`, `documentation`, `research` or `survey`",
-        )));
+        .hint(atip::Hint::text(LARGER_KINDS)));
+    }
+    if small {
+        let given = pairs(&args.deliver);
+        let mut named: BTreeSet<&str> = given
+            .iter()
+            .map(|(_, performer)| *performer)
+            .filter(|performer| !matches!(*performer, "" | "none"))
+            .collect();
+        // whoever opens a fix delivers its code, when nothing else is said of it
+        if !given.iter().any(|(row, _)| *row == Deliverable::Code) {
+            named.extend(args.author.actor.as_deref().map(str::trim));
+        }
+        if named.len() > 1 {
+            return Err(refused(
+                "INPUT_INVALID",
+                format!(
+                    "a fix is done by one, and {} share this one: a work of several names its kind",
+                    named.into_iter().collect::<Vec<_>>().join(" and ")
+                ),
+            )
+            .field("/deliver")
+            .hint(atip::Hint::text(LARGER_KINDS)));
+        }
     }
     Ok(())
 }
@@ -123,15 +147,14 @@ fn assignments(
         .filter(|row| !performers.contains_key(row))
         .collect();
     if let Some(first) = missing.first() {
-        return Err(refused(
+        return Err(at(refused(
             "WORK_DELIVERABLE_REQUIRED",
             format!(
                 "a work of the kind `{}` says of each of its rows who delivers it, and nothing is said of {}",
                 kind.as_str(),
                 names(&missing)
             ),
-        )
-        .field("/deliver")
+        ), "/deliver")
         .expected(missing.iter().map(|row| row.as_str()))
         .hint(atip::Hint::text(format!(
             "add `--deliver {row}=<actor>`, or `--deliver {row}=none` when the work does not need it",
@@ -168,25 +191,6 @@ fn assignments(
         .field("/deliver")
         .hint(atip::Hint::text(
             "one of them delivers it here; open a second work for what the other does",
-        )));
-    }
-    let named: BTreeSet<&str> = performers
-        .values()
-        .flatten()
-        .copied()
-        .filter(|performer| *performer != "none")
-        .collect();
-    if kind == WorkKind::Fix && named.len() > 1 {
-        return Err(refused(
-            "INPUT_INVALID",
-            format!(
-                "a fix is done by one, and {} share this one: a work of several names its kind",
-                named.into_iter().collect::<Vec<_>>().join(" and ")
-            ),
-        )
-        .field("/deliver")
-        .hint(atip::Hint::text(
-            "add `--work-kind build`, `documentation`, `research` or `survey`",
         )));
     }
     Ok(performers
@@ -253,14 +257,13 @@ fn searches(
         return Ok(notes);
     };
     let row = first.as_str();
-    Err(refused(
+    Err(at(refused(
         "WORK_SEARCH_REQUIRED",
         format!(
             "nothing says what there is already for {}: neither the closest thing, nor where and by which words nothing was found",
             names(&missing)
         ),
-    )
-    .field("/closest")
+    ), "/closest")
     .expected(missing.iter().map(|row| row.as_str()))
     .hint(atip::Hint::text(format!(
         "look with `canon works search <word>...`, then add `--closest {row}=<place>`, or `--looked {row}=<place> --words {row}='<words>'`"
@@ -287,11 +290,10 @@ fn trials(args: &WorkOpenArgs) -> Result<Vec<Trial>, CliError> {
                 })
             } else {
                     let row = row.as_str();
-                    Err(refused(
+                    Err(at(refused(
                         "WORK_TRIAL_REQUIRED",
                         format!("`{reference}` may already do `{row}`, and nothing says what it gave when it was tried"),
-                    )
-                    .field("/able")
+                    ), "/able")
                     .hint(atip::Hint::text(format!(
                         "try it on the same input, then add `--tried {row}='<input>' --gave {row}='<outcome>'`"
                     ))))
@@ -373,15 +375,17 @@ fn asks(
         ));
     }
     if let [one] = told.as_slice() {
-        return Ok(refused(code, format!("{what}: {one}")).field(field));
+        return Ok(at(refused(code, format!("{what}: {one}")), field));
     }
     let details = told
         .into_iter()
-        .map(|one| refused(code, one).field(field))
+        .map(|one| at(refused(code, one), field))
         .collect();
-    Ok(refused(code, format!("{} times: {what}", asking.len()))
-        .field(field)
-        .details(details))
+    Ok(at(
+        refused(code, format!("{} times: {what}", asking.len())),
+        field,
+    )
+    .details(details))
 }
 
 /// The finished works that ask why their result is opened again.
@@ -488,9 +492,7 @@ fn require_answers(
 }
 
 fn invalid(field: &str, message: String, hint: String) -> CliError {
-    refused("WORK_ANSWER_INVALID", message)
-        .field(field)
-        .hint(atip::Hint::text(hint))
+    at(refused("WORK_ANSWER_INVALID", message), field).hint(atip::Hint::text(hint))
 }
 
 /// Refuses an answer that names nothing that can be opened, or that does not fit what it names.
@@ -969,8 +971,10 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
         private_overlap_in: comparison.private_overlaps.iter().cloned().collect(),
     };
     if repeat {
+        place.answered()?;
         return Ok((report, false));
     }
+    record::require_writable(&place, id.as_str(), args.private)?;
 
     let recorder = Recorder::new(&repo, &caller, session);
     let mut events = vec![recorder.event(
@@ -1024,6 +1028,8 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
             ),
         );
     }
+    place.settle()?;
+    record::note_key(&place, &ids)?;
     note(&mut place, id.as_str(), &asked, &comparison)?;
     if let Err(error) = record::write(&place, &events, args.private.then_some(WorkState::Open)) {
         let _ = forget_opening(place.db.conn(), &place.here, id.as_str());

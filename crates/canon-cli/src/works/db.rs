@@ -7,6 +7,10 @@
 //! record holds is the exception ([`KEPT`]): the openings on their way, who claimed a work, the drafts, what a session has not
 //! been told yet, and what a key was used for.
 //!
+//! # A copy until there is something to keep
+//! In a repository without a server a run works on a copy of the file in memory ([`Db::copy_of_repository`]), so a read and a
+//! refused call leave no trace. A run that keeps something goes on with the file ([`super::place::Place::settle`]).
+//!
 //! Another version of canon drops the derived tables and builds its own, since it may read what this one could not; the kept
 //! ones stay.
 
@@ -14,7 +18,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use rusqlite::{Connection, OptionalExtension as _, Transaction, TransactionBehavior};
+use rusqlite::backup::{Backup, StepResult};
+use rusqlite::{Connection, OpenFlags, OptionalExtension as _, Transaction, TransactionBehavior};
 
 /// How long a run waits for another one that writes.
 const BUSY: Duration = Duration::from_secs(5);
@@ -93,14 +98,40 @@ impl Db {
     /// The database of the repository at `repo`, which no server keeps and which is called `name` now. All it holds is of that
     /// repository, so what is kept follows it when its `origin` gives it another name.
     pub fn of_repository(repo: &Path, name: &str) -> Result<Db, DbError> {
-        let mut db = Db::open(&repo.join(paths::WORKS_DB_FILE))?;
-        let renamed: bool = db.conn.query_row(
+        Db::open(&repo.join(paths::WORKS_DB_FILE))?.now_called(name)
+    }
+
+    /// [`Self::of_repository`] as a copy in memory, which is gone with the run. A file that is missing is not made.
+    pub fn copy_of_repository(repo: &Path, name: &str) -> Result<Db, DbError> {
+        let path = repo.join(paths::WORKS_DB_FILE);
+        named(&path, Db::copy(&path))?.now_called(name)
+    }
+
+    fn copy(path: &Path) -> Result<Db, DbError> {
+        let mut copy = Connection::open_in_memory()?;
+        if path.exists() {
+            let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+            file.busy_timeout(BUSY)?;
+            let since = Instant::now();
+            let backup = Backup::new(&file, &mut copy)?;
+            while backup.step(-1)? != StepResult::Done {
+                if since.elapsed() > BUSY {
+                    return Err(DbError::Busy);
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        Db::with_tables(copy)
+    }
+
+    fn now_called(mut self, name: &str) -> Result<Db, DbError> {
+        let renamed: bool = self.conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM repository WHERE name <> ?1)",
             [name],
             |row| row.get(0),
         )?;
         if renamed {
-            let tx = db.write()?;
+            let tx = self.write()?;
             for table in ["opening", "hold", "draft", "request"] {
                 tx.execute(
                     &format!(
@@ -114,22 +145,12 @@ impl Db {
             tx.execute("DELETE FROM repository", [])?;
             tx.commit()?;
         }
-        Ok(db)
+        Ok(self)
     }
 
     /// Opens the file at `path` and makes it, for its owner alone, when it is missing.
     pub fn open(path: &Path) -> Result<Db, DbError> {
-        Db::open_file(path).map_err(|error| match error {
-            DbError::Sql(cause)
-                if matches!(
-                    cause.sqlite_error_code(),
-                    Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
-                ) =>
-            {
-                DbError::Damaged(path.to_path_buf())
-            }
-            other => other,
-        })
+        named(path, Db::open_file(path))
     }
 
     fn open_file(path: &Path) -> Result<Db, DbError> {
@@ -141,10 +162,14 @@ impl Db {
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         options.open(path).map_err(DbError::File)?;
-        let mut conn = Connection::open(path)?;
+        let conn = Connection::open(path)?;
         conn.busy_timeout(BUSY)?;
         write_ahead(&conn)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
+        Db::with_tables(conn)
+    }
+
+    fn with_tables(mut conn: Connection) -> Result<Db, DbError> {
         conn.pragma_update(None, "foreign_keys", true)?;
         if !is_ours(held_schema(&conn)?.as_ref()) {
             make_tables(&mut conn)?;
@@ -162,6 +187,21 @@ impl Db {
     pub fn conn(&self) -> &Connection {
         &self.conn
     }
+}
+
+/// What came of using the file at `path`; one that is no database is named.
+fn named(path: &Path, used: Result<Db, DbError>) -> Result<Db, DbError> {
+    used.map_err(|error| match error {
+        DbError::Sql(cause)
+            if matches!(
+                cause.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
+            ) =>
+        {
+            DbError::Damaged(path.to_path_buf())
+        }
+        other => other,
+    })
 }
 
 /// Sets the write-ahead log. SQLite does not wait for another connection that sets it at the same time, so this does.

@@ -110,15 +110,14 @@ pub const META: &[CommandMeta] = &[
     row("files get", Read, &[P, I, R]),
     row("files list", Read, &[P, I, R]),
     row("files put", Write, &[P, I, R]),
-    row("items list", Read, EVERYONE)
-        .note("first brings the database of the works up to date, which git ignores"),
+    row("items list", Read, EVERYONE),
     row("works search", Read, EVERYONE)
-        .note("first brings the database of the works up to date, which git ignores"),
+        .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works open", Write, EVERYONE),
     row("works get", Read, EVERYONE)
-        .note("first brings the database of the works up to date, which git ignores"),
+        .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works list", Read, EVERYONE)
-        .note("first brings the database of the works up to date, which git ignores"),
+        .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works claim", Write, EVERYONE)
         .note("writes the database of the works and no record"),
     row("works take-over", Write, EVERYONE),

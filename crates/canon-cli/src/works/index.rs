@@ -4,6 +4,9 @@
 //! A work has a folder of its own under `kind=work_event/`. The database remembers of each folder the names, sizes and times of
 //! its files, so a run reads the folders that changed and no other. The items are read each time and written when they differ.
 //!
+//! A folder with a young file is read each time, since a rewrite could keep the file's time. It is written only when it says
+//! something else, so an index that is brought up to date twice is the same file.
+//!
 //! # What does not read
 //! A file that is no event, and a source of items that cannot be read, is noted with its reason and hides nothing else.
 //!
@@ -76,7 +79,22 @@ struct ReadFolder {
     broken: Vec<(String, String)>,
 }
 
+/// Begins what is noted of a folder whose files cannot be told by their times: the digest of what they said follows.
+const READ_AGAIN: &str = "?";
+
 impl ReadFolder {
+    /// What is noted of a folder that has to be read again next time.
+    fn said(&self) -> Result<String, IndexError> {
+        let works: Vec<(&String, &Vec<WorkEvent>)> = self
+            .works
+            .iter()
+            .map(|(id, work)| (id, &work.events))
+            .collect();
+        let said = serde_json::to_vec(&(works, &self.private, &self.broken))
+            .map_err(|error| IndexError::Records(error.to_string()))?;
+        Ok(format!("{READ_AGAIN}{}", sha256_hex(&said)))
+    }
+
     /// Whether it went after it was listed.
     fn is_gone(&self) -> bool {
         self.works.is_empty() && self.broken.is_empty()
@@ -99,7 +117,7 @@ pub fn index(
 }
 
 /// [`index`] with the items of the repository, which the caller has read.
-pub(super) fn index_with(
+pub(crate) fn index_with(
     db: &mut Db,
     name: &str,
     repo: &Path,
@@ -171,6 +189,9 @@ fn index_listed(
     indexed.folders += listed.len();
     let tier = GitTier::new(ledger);
     let mut changed = listed.into_iter();
+    let mut writes = indexed.items || !gone.is_empty();
+    // folders that say what they said, and whose files are old enough now to be told by their times
+    let mut settled: Vec<(String, String)> = Vec::new();
     loop {
         let read: Vec<ReadFolder> = changed
             .by_ref()
@@ -180,12 +201,41 @@ fn index_listed(
         if read.is_empty() {
             break;
         }
+        let mut differ = Vec::with_capacity(read.len());
+        for mut folder in read {
+            let before = held.get(&folder.name);
+            if folder.stamp.is_empty() || before.is_some_and(|held| held.starts_with(READ_AGAIN)) {
+                let said = folder.said()?;
+                if before == Some(&said) {
+                    if !folder.stamp.is_empty() {
+                        settled.push((folder.name, folder.stamp));
+                    }
+                    continue;
+                }
+                if folder.stamp.is_empty() {
+                    folder.stamp = said;
+                }
+            }
+            differ.push(folder);
+        }
+        if differ.is_empty() {
+            continue;
+        }
+        writes = true;
         let tx = db.write()?;
-        for folder in &read {
+        for folder in &differ {
             forget(&tx, repository, &folder.name)?;
             if !folder.is_gone() {
                 write_folder(&tx, repository, name, folder)?;
             }
+        }
+        tx.commit()?;
+    }
+    if writes && !settled.is_empty() {
+        let tx = db.write()?;
+        for (folder, stamp) in &settled {
+            tx.prepare_cached("UPDATE folder SET stamp = ?3 WHERE repository = ?1 AND name = ?2")?
+                .execute(params![repository, folder, stamp])?;
         }
         tx.commit()?;
     }

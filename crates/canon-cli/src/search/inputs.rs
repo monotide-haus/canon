@@ -40,7 +40,7 @@ const TRACED_KINDS: [RecordKind; 3] = [
 ];
 
 /// The record kinds in the index: all but the events of works, which `canon works search` finds in a database of their own.
-pub(super) fn indexed_kinds() -> impl Iterator<Item = RecordKind> {
+pub(crate) fn indexed_kinds() -> impl Iterator<Item = RecordKind> {
     RecordKind::ALL
         .into_iter()
         .filter(|kind| *kind != RecordKind::WorkEvent)

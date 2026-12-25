@@ -35,8 +35,9 @@ pub struct WorkLine {
     /// Absent for a private work this caller may not read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// The items it is about.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub items: Vec<String>,
+    pub about: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holder: Option<Holder>,
     /// Why it was withdrawn.
@@ -406,7 +407,7 @@ pub struct WorkCloseReport {
     pub event: String,
     pub results: Vec<String>,
     /// The items the results are attached to.
-    pub items: Vec<String>,
+    pub about: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rows: Option<RowCount>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]

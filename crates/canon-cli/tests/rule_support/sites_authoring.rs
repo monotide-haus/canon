@@ -34,6 +34,7 @@ pub const SITES: &[Site] = &[
     // canon works
     site("works/arguments.rs:malformed:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["answer"] }),
     site("works/open.rs:check:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["items", "work-kind", "rows"] }),
+    site("works/open.rs:check:INPUT_INVALID#2", Kind::Validator { command: "works open", arguments: &["deliver", "work-kind"] }),
     site("works/open.rs:open:INPUT_INVALID#1", Kind::Domain { command: "works open", argument: "work" }),
     site("works/open.rs:open:INPUT_INVALID#2", Kind::Precondition("whether a work has the id that --work gives is read from the records")),
     site("works/list.rs:list:INPUT_INVALID#1", Kind::Precondition("--mine asks who calls: the environment says it, which no catalog example carries")),

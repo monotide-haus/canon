@@ -343,6 +343,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         &["works open", "works save", "works hand", "works close"],
     ),
     ("works/list.rs", &["works list"]),
+    ("works/machine.rs", &["works-backup"]),
     ("works/open.rs", &["works open"]),
     (
         "works/open_state.rs",

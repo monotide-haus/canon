@@ -39,6 +39,7 @@ const BRANCH: &str = "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$";
 const ANSWER_OF_A_WORK: &str =
     "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work.";
 const LARGER_WORK: &str = "a work about several items or with a list is no fix: it names its kind.";
+const ONE_DELIVERS_A_FIX: &str = "a work that several deliver is no fix: it names its kind.";
 const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];
 const OF_ROW_OUTSIDE: &[&str] = &["", "code", "code=", "code= ", "size=1", "=ada", "code=a\nb"];
 
@@ -384,6 +385,7 @@ pub(crate) static TABLES: Tables = Tables {
         ]),
         ("works open", &[
             Validator { arguments: &["items", "work-kind", "rows"], code: "INPUT_INVALID", description: LARGER_WORK, rejects: &["canon works open design#login design#payment --actor ada --session s1", "canon works open design#login --work-kind fix --rows rows.txt --actor ada --session s1"] },
+            Validator { arguments: &["deliver", "work-kind"], code: "INPUT_INVALID", description: ONE_DELIVERS_A_FIX, rejects: &["canon works open design#login --deliver tests=bo --actor ada --session s1"] },
             Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works open design#login --title \"Log\nin\" --actor ada --session s1"] },
             Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works open design#login --answer later:5ad569a6 --actor ada --session s1", "canon works open design#login --answer join --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works open design#login --session s1 --actor \"a b\""] },

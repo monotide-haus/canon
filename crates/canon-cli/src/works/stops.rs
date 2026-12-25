@@ -13,7 +13,13 @@ fn ask(args: &WorkAskArgs) -> Result<(WorkEventReport, bool), CliError> {
     let asked = serde_json::json!({
         "call": "works ask", "id": args.id, "whom": args.whom, "ref": args.reference, "note": args.note,
     });
-    let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/id", Some(&args.id)),
+        asked,
+    )?;
     call.answer(|call| {
         open_state::require_open(&call.found)?;
         let question = WorkQuestion {
@@ -29,7 +35,13 @@ fn stop(name: &str, args: &WorkStopArgs) -> Result<(WorkEventReport, bool), CliE
     let asked = serde_json::json!({
         "call": name, "id": args.id, "on": args.on, "ref": args.reference, "note": args.note,
     });
-    let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/id", Some(&args.id)),
+        asked,
+    )?;
     call.answer(|call| {
         open_state::require_open(&call.found)?;
         // a work is written with its whole id; anything else as it was given

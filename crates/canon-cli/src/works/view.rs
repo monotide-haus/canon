@@ -98,7 +98,7 @@ pub(crate) fn line(place: &Place, found: &Found) -> Result<WorkLine, DbError> {
         state,
         kind: opening.map(|opening| opening.work_kind),
         title: opening.map(|opening| opening.title.clone()),
-        items: opening.map_or_default(|opening| opening.targets.clone()),
+        about: opening.map_or_default(|opening| opening.targets.clone()),
         holder,
         reason,
         results: results(found),
@@ -234,14 +234,17 @@ pub(crate) fn list(found: &Found) -> &[WorkRow] {
 }
 
 /// Where the rows of a list stand: as the last draft says, or as a hand-over after it says. That one names the rows that are left
-/// and no proof, so a row it does not name and the draft did not finish is done without one.
+/// and no proof, so a row it does not name and the draft did not finish is done without one. The number of a draft from a database put back from a
+/// copy can be higher than that of a later hand-over, so the time counts too.
 pub(crate) fn states(
     list: &[WorkRow],
     draft: Option<&(Draft, Vec<RowOutcome>)>,
     handed: Option<&(Brief, u32)>,
 ) -> Vec<RowOutcome> {
     let saved = draft.map_or(&[][..], |(_, states)| states.as_slice());
-    let later = handed.filter(|(_, hold)| draft.is_none_or(|(draft, _)| draft.number <= *hold));
+    let later = handed.filter(|(brief, hold)| {
+        draft.is_none_or(|(draft, _)| draft.number <= *hold || draft.at < brief.at)
+    });
     let Some((brief, _)) = later else {
         return saved.to_vec();
     };

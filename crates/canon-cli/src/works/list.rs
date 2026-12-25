@@ -22,8 +22,10 @@ fn is_in(state: WorkState, wanted: StateArg) -> bool {
 }
 
 fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
+    let page = args.page.page();
+    crate::paging::resume("works list", &page)?;
     let caller = reader();
-    let place = Place::enter(&resolve_repo_root(&args.repo), caller.as_ref())?;
+    let mut place = Place::enter(&resolve_repo_root(&args.repo), caller.as_ref())?;
     let conn = place.db.conn();
     let held =
         match (args.mine, &caller) {
@@ -79,20 +81,19 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
             .is_none_or(|state| is_in(found.state(), state))
             && held.as_ref().is_none_or(|held| held.contains(&found.id))
             && item.as_ref().is_none_or(is_about)
-            && args.directive.as_ref().is_none_or(|directive| {
-                opening.is_some_and(|opening| opening.directives.contains(directive))
-            })
+            && (args.directive.is_empty()
+                || opening.is_some_and(|opening| {
+                    let mut answered = opening.directives.iter();
+                    answered.any(|directive| args.directive.contains(directive))
+                }))
             && (!args.unread_separate || look::unread(&found.work).next().is_some());
         if wanted {
             works.push(view::line(&place, &found)?);
         }
     }
-    let (works, meta) = crate::paging::paginate(
-        "works list",
-        works,
-        |work| work.id.clone(),
-        &args.page.page(),
-    )?;
+    let (works, meta) =
+        crate::paging::paginate("works list", works, |work| work.id.clone(), &page)?;
+    place.answered()?;
     Ok((WorkListReport { works }, meta))
 }
 

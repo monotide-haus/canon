@@ -3,6 +3,16 @@
 use super::open::answer_kind;
 use crate::cli_error::{refused, CliError};
 
+/// `error` about the argument `field`. A pointer names what is in the call, so an argument the call lacks is named by the hint alone.
+pub(crate) fn at(error: CliError, field: &str) -> CliError {
+    let name = field.trim_start_matches('/');
+    if crate::call::get().is_some_and(|call| call.carried.contains_key(name)) {
+        error.field(field)
+    } else {
+        error
+    }
+}
+
 fn malformed(field: &str, message: String, hint: &str) -> CliError {
     refused("INPUT_INVALID", message)
         .field(field)

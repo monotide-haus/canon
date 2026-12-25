@@ -23,7 +23,7 @@ mod merged;
 pub(crate) mod open;
 mod open_state;
 mod own;
-mod place;
+pub(crate) mod place;
 mod private;
 pub mod record;
 pub(crate) mod release;

@@ -13,14 +13,21 @@ use crate::cli_error::{failed, refused, CliError};
 fn take_over(args: &WorkTakeOverArgs) -> Result<(WorkHoldReport, bool), CliError> {
     let asked =
         serde_json::json!({ "call": "works take-over", "id": args.id, "reason": args.reason });
-    let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
-    let Call { place, found, .. } = &call;
-    let held = hold::read(place.db.conn(), &place.here, &found.id)?;
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/id", Some(&args.id)),
+        asked,
+    )?;
+    let held = hold::read(call.place.db.conn(), &call.place.here, &call.found.id)?;
     if let Some(held) = held.as_ref().filter(|held| held.is_of(&call.caller)) {
-        open_state::require_open(found)?;
-        return Ok((claim::report(place, found, held.number)?, false));
+        open_state::require_open(&call.found)?;
+        call.place.answered()?;
+        return Ok((claim::report(&call.place, &call.found, held.number)?, false));
     }
     let (events, new) = call.record(|call| {
+        let Call { place, found, .. } = call;
         open_state::require_open(found)?;
         let holder = held
             .as_ref()
@@ -58,7 +65,7 @@ fn take_over(args: &WorkTakeOverArgs) -> Result<(WorkHoldReport, bool), CliError
     let Some((number, from)) = taken else {
         return Err(failed("INTERNAL", "the call recorded no take-over"));
     };
-    let mut report = claim::report(place, found, number.saturating_add(1))?;
+    let mut report = claim::report(&call.place, &call.found, number.saturating_add(1))?;
     report.taken_from = Some(TakenFrom {
         actor: from.agent_id.clone(),
         session: from.session_id.as_ref().map(ToString::to_string),

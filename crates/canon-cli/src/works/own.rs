@@ -1,5 +1,6 @@
 //! The refusal of a call that only the holder of a work may make.
 
+use super::arguments::at;
 use super::find::Found;
 use super::hold::{self, Caller, Hold};
 use super::place::Place;
@@ -80,8 +81,7 @@ pub(crate) fn only_one(place: &Place, caller: &Caller) -> Result<String, CliErro
     } else {
         format!("you hold {} works: {}", held.len(), held.join(", "))
     };
-    Err(refused("WORK_HOLD_REQUIRED", what)
-        .field("/work")
+    Err(at(refused("WORK_HOLD_REQUIRED", what), "/work")
         .expected(held)
         .hint(atip::Hint::text(
             "name the work; `canon works list --mine` shows what you hold",

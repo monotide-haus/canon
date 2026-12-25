@@ -806,7 +806,7 @@ fn works_open_17_a_work_over_two_repositories_is_one_work() {
     for repository in [REPOSITORY, OTHER] {
         let shown = world.ok("works.get", json!({"id": id}), from(repository));
         assert_eq!(shown["title"], "Tests in both", "{shown:#}");
-        assert_eq!(shown["items"], json!(["standing#tests", there]));
+        assert_eq!(shown["about"], json!(["standing#tests", there]));
         let delivers = shown["deliverables"].to_string();
         assert!(delivers.contains("ada") && delivers.contains("bo"));
         // its part: the work is found by the repository's own section

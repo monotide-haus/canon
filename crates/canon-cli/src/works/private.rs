@@ -69,7 +69,8 @@ pub(crate) fn keep(folder: &Path, events: &[WorkEvent]) -> std::io::Result<()> {
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let mut file = options.open(&part)?;
-        file.write_all(&serde_json::to_vec(event)?)?;
+        let event = serde_json::to_vec(event)?;
+        file.write_all(&event)?;
         file.sync_all()?;
         std::fs::rename(&part, &to)?;
     }

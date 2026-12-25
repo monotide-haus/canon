@@ -120,6 +120,17 @@ pub fn next_page_step(cursor: &str) -> Option<atip::Step> {
     ))
 }
 
+/// The key of the record a cursor of `scope` resumes after; refuses one that was issued for another operation or other arguments. A
+/// listing asks before it judges its filters, since a cursor is refused before they are.
+pub fn resume(scope: &str, page: &Page) -> Result<Option<String>, CliError> {
+    let Some(cursor) = &page.cursor else {
+        return Ok(None);
+    };
+    let operation = crate::spec::op_id(scope);
+    let context = crate::json_out::context_map();
+    atip::cursor::resume(cursor, &operation, &page.arguments, &context, None).map(Some)
+}
+
 /// Cuts one page out of `items`, which must already be in their final, deterministic order. `key` names one record
 /// uniquely (equal keys are told apart by their order of appearance). `scope` is the command (`findings list`), so a cursor
 /// of another operation is refused; `page.arguments` are the request's, so a cursor of this operation issued for other
@@ -146,10 +157,9 @@ pub fn paginate<T>(
         }
     };
 
-    let start = match &page.cursor {
+    let start = match resume(scope, page)? {
         None => 0,
-        Some(cursor) => {
-            let last = atip::cursor::resume(cursor, &operation, &page.arguments, &context, None)?;
+        Some(last) => {
             let mut found = None;
             while found.is_none() && keys.len() < total {
                 let next = keys.len() + 1;

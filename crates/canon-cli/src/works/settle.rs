@@ -4,6 +4,7 @@ use canon_model::work_event::WorkSettlement;
 use canon_model::{WorkContent, WorkEvent};
 
 use super::act::{self, Call};
+use super::arguments::at;
 use super::event::Work;
 use super::report::WorkEventReport;
 use crate::cli::works::WorkSettleArgs;
@@ -34,7 +35,13 @@ fn settle(args: &WorkSettleArgs) -> Result<(WorkEventReport, bool), CliError> {
     let asked = serde_json::json!({
         "call": "works settle", "id": args.id, "event": args.event, "ref": args.reference, "note": args.note,
     });
-    let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/id", Some(&args.id)),
+        asked,
+    )?;
     call.answer(|call| {
         let work = &call.found.work;
         let standing = standing(work);
@@ -65,8 +72,7 @@ fn settle(args: &WorkSettleArgs) -> Result<(WorkEventReport, bool), CliError> {
                     ids.join(", ")
                 ),
             };
-            return Err(refused("WORK_EVENT_NOT_FOUND", why)
-                .field("/event")
+            return Err(at(refused("WORK_EVENT_NOT_FOUND", why), "/event")
                 .expected(ids)
                 .hint(atip::Hint::text(format!(
                     "`canon works get {}` shows what stands; name one with `--event <id>`",

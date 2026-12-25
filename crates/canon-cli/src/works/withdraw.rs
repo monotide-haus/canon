@@ -12,7 +12,13 @@ use crate::cli_error::{refused, CliError};
 fn withdraw(args: &WorkWithdrawArgs) -> Result<(WorkEventReport, bool), CliError> {
     let asked =
         serde_json::json!({ "call": "works withdraw", "id": args.id, "reason": args.reason });
-    let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/id", Some(&args.id)),
+        asked,
+    )?;
     call.answer(|call| {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;

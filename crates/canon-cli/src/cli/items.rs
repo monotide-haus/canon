@@ -22,7 +22,7 @@ pub struct ItemListArgs {
     #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
     pub below: Option<String>,
     /// Only the items in this state, as the works say it: `in_work` when an open work is about it, `built` when a finished one delivered its code or text, `open` for all others
-    #[arg(long, value_enum)]
+    #[arg(long, value_enum, value_name = "STATE")]
     pub item_state: Option<crate::works::items::ItemState>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,

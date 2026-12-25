@@ -89,9 +89,15 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<(u32, bool)
 fn claim(args: &WorkClaimArgs) -> Result<(WorkHoldReport, bool), CliError> {
     let (caller, _) = writer(&args.author)?;
     let mut place = Place::enter(&resolve_repo_root(&args.repo), Some(&caller))?;
-    let found = found::here(&place, &args.id)?;
+    let found = found::here(&place, "/id", &args.id)?;
     open_state::require_open(&found)?;
-    let (number, new) = take(&mut place, &found, &caller)?;
+    let mut taken = take(&mut place, &found, &caller)?;
+    if !taken.1 {
+        place.answered()?;
+    } else if place.settle()? {
+        taken = take(&mut place, &found, &caller)?;
+    }
+    let (number, new) = taken;
     Ok((report(&place, &found, number)?, new))
 }
 

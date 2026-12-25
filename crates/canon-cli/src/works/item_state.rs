@@ -57,8 +57,8 @@ pub(crate) struct States {
     pub(crate) private_not_counted: usize,
 }
 
-/// The states of the items of the repository at `repo`. A repository without a server that has no work gets no database for
-/// this.
+/// The states of the items of the repository at `repo`. In a repository without a server that has no work there is
+/// nothing to look at.
 pub(crate) fn states(repo: &Path, items: &Items, left_out: &[LeftOut]) -> Result<States, CliError> {
     let works = repo
         .join(paths::LEDGER_DIR)

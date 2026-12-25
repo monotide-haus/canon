@@ -199,12 +199,6 @@ const KNOWN_BUGS: &[(&str, &str, &str)] = &[];
 /// Replay-safe, content-keyed or once leaves whose example cannot run to
 /// success in the fixture, and the state they need.
 const IDEMPOTENCY_NEEDS_STATE: &[(&str, &str)] = &[
-    ("works claim", "a work with the id of the example: `works_commands.rs` runs it twice on one it opened"),
-    ("works take-over", "a work with the id of the example: `works_commands.rs` runs it twice on one it opened"),
-    ("works save", "a work with the id of the example: `works_commands.rs` runs it twice on one it opened"),
-    ("works release", "a work with the id of the example: `works_commands.rs` runs it twice on one it opened"),
-    ("works withdraw", "a work with the id of the example: `works_commands.rs` runs it twice on one it opened"),
-    ("works close", "a work this session holds: `works_commands.rs` runs it twice on one it opened"),
     ("workflows retire", "a newer locked version of the workflow: the fixture has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
     ("reviews brief", "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)"),
     ("texts put", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),

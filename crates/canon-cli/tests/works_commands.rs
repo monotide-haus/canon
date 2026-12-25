@@ -552,7 +552,7 @@ fn works_open_15_a_directive_is_a_number_and_not_a_text() {
     let shop = shop();
     let id = shop.opened("ada", &["design#login", "--directive", "41"]);
     shop.opened("ada", &["design#payment"]);
-    let list = shop.ok("bo", &["works", "list", "--directive", "41"]);
+    let list = shop.ok("bo", &["works", "list", "--directive=40", "--directive=41"]);
     let ids: Vec<&Value> = list["works"]
         .as_array()
         .unwrap()
@@ -577,30 +577,42 @@ fn works_open_15_a_directive_is_a_number_and_not_a_text() {
 #[test]
 fn works_open_19_a_repeat_after_a_lost_answer_opens_nothing_new() {
     let shop = shop();
+    let place = served(&shop, true);
     let args = ["works", "open", "design#login", "--idempotency-key", "k1"];
-    let first = shop.answer("ada", &args);
-    let again = shop.answer("ada", &args);
+    let first = shop.on_server(&place, "ada", &args);
     let same = |again: &Value| {
         assert_eq!(again["data"]["id"], first["data"]["id"]);
         assert_eq!(again["data"]["hold"], first["data"]["hold"]);
         assert_eq!(again["data"]["unchanged"], true);
     };
-    same(&again);
+    same(&shop.on_server(&place, "ada", &args));
     assert_eq!(shop.records().len(), 1);
     // the records alone are enough to know it
-    std::fs::remove_file(shop.repo().join(paths::WORKS_DB_FILE)).unwrap();
-    same(&shop.answer("ada", &args));
+    std::fs::remove_file(place["db"].as_str().unwrap()).unwrap();
+    same(&shop.on_server(&place, "ada", &args));
     assert_eq!(shop.records().len(), 1);
-    shop.answer("ada", &args);
     assert!(
         !shop.repo().join(".canon/migrate").exists(),
         "no copy of the answer is kept"
     );
-    shop.refused(
-        "ada",
-        &["works", "open", "design#payment", "--idempotency-key", "k1"],
-        "IDEMPOTENCY_KEY_CONFLICT",
-    );
+    let other = ["works", "open", "design#payment", "--idempotency-key", "k1"];
+    let refused = shop.on_server(&place, "ada", &other);
+    assert_eq!(refused["error"]["code"], "IDEMPOTENCY_KEY_CONFLICT");
+}
+
+/// Without a server a repeat gets the first answer word for word, as every other command gives it.
+#[test]
+fn a_repeat_without_a_server_gets_the_first_answer() {
+    let shop = shop();
+    let args = ["works", "open", "design#login", "--idempotency-key", "k1"];
+    let first = shop.answer("ada", &args);
+    assert_eq!(shop.answer("ada", &args), first);
+    std::fs::remove_file(shop.repo().join(paths::WORKS_DB_FILE)).unwrap();
+    assert_eq!(shop.answer("ada", &args), first);
+    assert_eq!(shop.records().len(), 1);
+    shop.refused("bo", &args, "IDEMPOTENCY_KEY_CONFLICT");
+    let other = ["works", "open", "design#payment", "--idempotency-key", "k1"];
+    shop.refused("ada", &other, "IDEMPOTENCY_KEY_CONFLICT");
 }
 
 #[test]
@@ -720,6 +732,101 @@ fn whoever_lost_a_silent_hold_is_told_once() {
     shop.ok("bo", &["works", "release", &id]);
     shop.ok("cy", &["works", "claim", &id]);
     assert!(!told("bo").contains("holds the work"));
+}
+
+/// Every file below `.canon`, with what is in it.
+fn everything(shop: &Shop) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    let mut found = std::collections::BTreeMap::new();
+    let mut open = vec![shop.repo().join(".canon")];
+    while let Some(folder) = open.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                open.push(path);
+            } else {
+                found.insert(path.clone(), std::fs::read(path).unwrap());
+            }
+        }
+    }
+    found
+}
+
+/// A refused call and a read leave no trace, with a database there and without one.
+#[test]
+fn a_refused_call_and_a_read_change_no_file() {
+    let shop = shop();
+    let id = shop.opened("ada", &["design#login"]);
+    let draft = shop.list("draft", ["half done".to_string()]);
+    let refused: &[(&str, &[&str], &str)] = &[
+        ("ada", &["works", "get", "00000000"], "WORK_NOT_FOUND"),
+        ("ada", &["works", "claim", "00000000"], "WORK_NOT_FOUND"),
+        ("ada", &["works", "release", "00000000"], "WORK_NOT_FOUND"),
+        ("bo", &["works", "claim", &id], "WORK_HOLD_CONFLICT"),
+        ("bo", &["works", "release", &id], "WORK_HOLD_REQUIRED"),
+        (
+            "bo",
+            &["works", "save", &id, "--file", &draft],
+            "WORK_HOLD_REQUIRED",
+        ),
+        (
+            "bo",
+            &["works", "close", &id, "--delivered", "code=docs/design.md"],
+            "WORK_HOLD_REQUIRED",
+        ),
+        (
+            "ada",
+            &["works", "close", &id, "--idempotency-key", "k"],
+            "WORK_RESULT_REQUIRED",
+        ),
+        ("bo", &["works", "open", "design#nothing"], "ITEM_NOT_FOUND"),
+        (
+            "bo",
+            &["works", "open", "design#login", "--idempotency-key", "k"],
+            "WORK_ANSWER_REQUIRED",
+        ),
+        (
+            "bo",
+            &["works", "withdraw", &id, "--reason", "why"],
+            "WORK_STATE_CONFLICT",
+        ),
+        (
+            "bo",
+            &["works", "settle", &id, "--note", "yes"],
+            "WORK_EVENT_NOT_FOUND",
+        ),
+    ];
+    let reads: &[&[&str]] = &[
+        &["works", "get", &id],
+        &["works", "list"],
+        &["works", "search", "login"],
+        &["items", "list"],
+    ];
+    for has_file in [false, true] {
+        if has_file {
+            shop.ok("nobody", &["works-index"]);
+        } else {
+            std::fs::remove_file(shop.repo().join(paths::WORKS_DB_FILE)).unwrap();
+        }
+        let before = everything(&shop);
+        for (who, args, code) in refused {
+            shop.refused(who, args, code);
+            assert!(everything(&shop) == before, "{args:?} left something");
+        }
+        for args in reads {
+            shop.ok("bo", args);
+            assert!(everything(&shop) == before, "{args:?} left something");
+        }
+    }
+}
+
+/// Reading is a sign of life too: whoever reads and holds a work is not silent.
+#[test]
+fn a_holder_that_only_reads_is_not_silent() {
+    let shop = shop();
+    let id = shop.opened("ada", &["design#login"]);
+    shop.silence(25);
+    shop.ok("ada", &["works", "list"]);
+    shop.refused("bo", &["works", "claim", &id], "WORK_HOLD_CONFLICT");
 }
 
 #[test]
@@ -1123,6 +1230,15 @@ fn the_rows_of_a_hand_over_win_over_an_older_draft() {
     let close = ["works", "close", "--delivered", "rows=docs/design.md"];
     let error = shop.refused("cy", &close, "WORK_ROWS_REQUIRED");
     assert_eq!(error["message"], "done without a proof: row-2");
+
+    // a draft of a database put back from a copy has a higher number than the hand-over after it
+    shop.database()
+        .execute(
+            "UPDATE draft SET number = 40, at = '2020-01-01T10:05:00Z' WHERE number = 1",
+            [],
+        )
+        .unwrap();
+    assert_eq!(shop.ok("cy", &["works", "claim", &id])["rows"], left);
 }
 
 #[test]
@@ -1394,7 +1510,7 @@ fn works_close_01_a_deliverable_without_a_result_refuses_the_closing() {
             format!("review: passed to {review}")
         ])
     );
-    assert_eq!(closed["items"], json!(["design#login"]));
+    assert_eq!(closed["about"], json!(["design#login"]));
     shop.refused(
         "ada",
         &[

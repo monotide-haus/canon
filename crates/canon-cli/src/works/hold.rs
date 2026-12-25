@@ -207,27 +207,35 @@ pub fn seen(conn: &Connection, actor: &str, session: &str, at: i64) -> Result<()
     Ok(())
 }
 
+/// What a call of a session changed.
+#[derive(Debug, Default)]
+pub struct Called {
+    /// Whether the time of the call was noted, for a hold it has.
+    pub noted: bool,
+    /// What it had not been told yet, and is told now.
+    pub told: Vec<String>,
+}
+
 /// Notes that the session of `caller` called at `now`, and gives what it has not been told yet.
-pub fn called(
-    conn: &Connection,
-    caller: &Caller,
-    now: DateTime<Utc>,
-) -> Result<Vec<String>, DbError> {
+pub fn called(conn: &Connection, caller: &Caller, now: DateTime<Utc>) -> Result<Called, DbError> {
     let now = now.timestamp();
-    let holds: bool = conn
+    let noted: bool = conn
         .prepare_cached("SELECT EXISTS (SELECT 1 FROM hold WHERE actor = ?1 AND session = ?2 AND ended IS NULL AND seen <= ?3)")?
         .query_row(
             params![caller.actor, caller.session, now - NOTED_EVERY_SECONDS],
             |row| row.get(0),
         )?;
-    if holds {
+    if noted {
         seen(conn, &caller.actor, &caller.session, now)?;
     }
     let waiting: bool = conn
         .prepare_cached("SELECT EXISTS (SELECT 1 FROM notice WHERE actor = ?1 AND session = ?2)")?
         .query_row([&caller.actor, &caller.session], |row| row.get(0))?;
     if !waiting {
-        return Ok(Vec::new());
+        return Ok(Called {
+            noted,
+            told: Vec::new(),
+        });
     }
     let mut told = conn
         .prepare("DELETE FROM notice WHERE actor = ?1 AND session = ?2 RETURNING id, said")?
@@ -236,7 +244,10 @@ pub fn called(
         })?
         .collect::<Result<Vec<_>, _>>()?;
     told.sort_unstable();
-    Ok(told.into_iter().map(|(_, said)| said).collect())
+    Ok(Called {
+        noted,
+        told: told.into_iter().map(|(_, said)| said).collect(),
+    })
 }
 
 /// The works of `repository` that `caller` holds.
@@ -310,7 +321,7 @@ mod tests {
             actor: "ada".into(),
             session: "session-of-ada".into(),
         };
-        (once, called(&tx, &ada, Utc::now()).unwrap())
+        (once, called(&tx, &ada, Utc::now()).unwrap().told)
     }
 
     #[test]

@@ -91,7 +91,7 @@ pub struct Covered {
 
 impl Covered {
     /// Whether the caller may read a work of it, `private` or not, and not only its id and state.
-    pub(super) fn shows(&self, private: bool) -> bool {
+    pub(crate) fn shows(&self, private: bool) -> bool {
         self.readable && (self.writable || !private)
     }
 }
@@ -351,7 +351,7 @@ fn along(
 }
 
 /// What of `repository` was not compared: all of it, or the sources of items and the folders of works that do not read.
-pub(super) fn not_compared(
+pub(crate) fn not_compared(
     conn: &Connection,
     repository: &Covered,
 ) -> Result<Vec<NotCompared>, DbError> {

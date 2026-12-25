@@ -10,16 +10,15 @@ use crate::context::resolve_repo_root;
 
 fn release(args: &WorkReleaseArgs) -> Result<WorkReleaseReport, CliError> {
     let (caller, _) = writer(&args.author)?;
-    let place = Place::enter(&resolve_repo_root(&args.repo), Some(&caller))?;
-    let conn = place.db.conn();
+    let mut place = Place::enter(&resolve_repo_root(&args.repo), Some(&caller))?;
     let (works, how) = match &args.work {
         None => (
-            hold::held_by(conn, &place.here, &caller)?,
+            hold::held_by(place.db.conn(), &place.here, &caller)?,
             "ended with its session".to_string(),
         ),
         Some(given) => {
-            let found = found::here(&place, given)?;
-            let let_go = hold::read(conn, &place.here, &found.id)?.is_some_and(|held| {
+            let found = found::here(&place, "/work", given)?;
+            let let_go = hold::read(place.db.conn(), &place.here, &found.id)?.is_some_and(|held| {
                 held.ended.is_some() && held.actor == caller.actor && held.session == caller.session
             });
             if let_go {
@@ -30,9 +29,16 @@ fn release(args: &WorkReleaseArgs) -> Result<WorkReleaseReport, CliError> {
             }
         }
     };
+    if works.is_empty() {
+        place.answered()?;
+    } else {
+        place.settle()?;
+    }
     let mut released = Vec::new();
     for work in works {
-        let ended = conn
+        let ended = place
+            .db
+            .conn()
             .execute(
                 "UPDATE hold SET ended = ?5 WHERE repository = ?1 AND work = ?2 AND actor = ?3 AND session = ?4 AND ended IS NULL",
                 [&place.here, &work, &caller.actor, &caller.session, &how],

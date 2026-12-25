@@ -762,6 +762,8 @@ impl Items {
 }
 
 fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
+    let page = args.page.page();
+    crate::paging::resume("items list", &page)?;
     let repo = resolve_repo_root(&args.repo);
     let items = Items::read(&repo)?;
     let states = item_state::states(&repo, &items, &[])?;
@@ -778,7 +780,7 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
         "items list",
         items,
         |listed: &ListedItem| listed.item.id.clone(),
-        &args.page.page(),
+        &page,
     )?;
     let report = ItemListReport {
         items,

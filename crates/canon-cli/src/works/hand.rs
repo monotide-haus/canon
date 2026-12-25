@@ -4,6 +4,7 @@ use canon_model::work_event::{HandOver, WorkHandOver};
 use canon_model::WorkContent;
 
 use super::act::{self, Call};
+use super::arguments::at;
 use super::report::WorkEventReport;
 use super::{lines, open_state, own, view};
 use crate::cli::works::WorkHandArgs;
@@ -26,7 +27,13 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         "call": "works hand", "id": args.id, "receiver": args.receiver, "brief": brief,
         "rows": states.as_ref().map(|(_, states)| states), "number": args.number,
     });
-    let call = Call::begin(&args.repo, &args.author, &args.key, Some(&args.id), asked)?;
+    let mut call = Call::begin(
+        &args.repo,
+        &args.author,
+        &args.key,
+        ("/id", Some(&args.id)),
+        asked,
+    )?;
     call.answer(|call| {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;
@@ -43,11 +50,10 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         // a draft of an earlier holder is no brief of this one
         let own_draft = draft.filter(|(draft, _)| draft.number == held.number);
         let Some(brief) = brief.or_else(|| own_draft.map(|(draft, _)| draft.text)) else {
-            return Err(refused(
+            return Err(at(refused(
                 "WORK_BRIEF_REQUIRED",
                 format!("nothing tells {} where the work stands", args.receiver),
-            )
-            .field("/file")
+            ), "/file")
             .hint(atip::Hint::text(
                 "write what is done, what is left and what to look out for into a file, and add `--file <file>`",
             )));

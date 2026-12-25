@@ -158,8 +158,8 @@ fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
 }
 
 fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
-    let place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
-    let found = found::readable(&place, &args.id)?;
+    let mut place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
+    let found = found::readable(&place, "/id", &args.id)?;
     let opening = found.work.opening();
     let line = view::line(&place, &found)?;
     let draft = if found.hidden {
@@ -196,7 +196,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
             .collect(),
         _ => Vec::new(),
     };
-    Ok(WorkReport {
+    let report = WorkReport {
         opened_at: found
             .work
             .events
@@ -231,7 +231,9 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         events: found.work.events.len(),
         record: args.events.then(|| found.work.events.clone()),
         work: line,
-    })
+    };
+    place.answered()?;
+    Ok(report)
 }
 
 fn say(report: &WorkReport) {
@@ -254,7 +256,7 @@ fn say(report: &WorkReport) {
             crate::say!(false, "{name}: {said}");
         }
     };
-    part("about", report.work.items.join(", "));
+    part("about", report.work.about.join(", "));
     part("delivers", report.deliverables.join(", "));
     part("directives", report.directives.join(", "));
     if let Some(rows) = &report.rows {
