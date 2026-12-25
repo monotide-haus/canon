@@ -28,7 +28,7 @@ pub struct TestTree<'n> {
     /// The package names of the tree; a package is its position here.
     packages: Vec<String>,
     names: HashMap<&'n str, Places>,
-    /// Packages that put function names together (`fn [<…>]` of `paste!`).
+    /// Packages that put function names together (`fn [<…>]` of `paste!`, `fn name_~N` of `seq!`).
     composing: HashSet<usize>,
     /// A file could not be read, so what was not found may be in it.
     partial: bool,
@@ -40,6 +40,8 @@ pub struct TestTree<'n> {
 struct Places {
     /// A function of this name under a test attribute: its package, and whether its cases are named after it.
     tests: Vec<(Option<usize>, bool)>,
+    /// The packages with a function of this name under any other attribute, or none.
+    functions: BTreeSet<usize>,
     /// The packages that write the name in any other way.
     written: BTreeSet<usize>,
 }
@@ -61,7 +63,8 @@ impl<'n> TestTree<'n> {
                 .collect(),
             composing: HashSet::new(),
             partial: false,
-            submodules: repo.join(".gitmodules").is_file(),
+            // Asked of the listing: a server's folder holds the records and none of the product's files.
+            submodules: listed.iter().any(|path| path == ".gitmodules"),
         };
         let mut package_at: HashMap<&str, usize> = HashMap::new();
         let manifests_unread = each_file(repo, &manifests, |path, text| {
@@ -107,32 +110,43 @@ impl<'n> TestTree<'n> {
             return Look::Untold;
         };
         let at = self.package(package);
-        let places = self.names.get(leaf);
-        let defined = |places: &Places, generated: bool| {
+        let here = |packages: &BTreeSet<usize>| at.is_some_and(|at| packages.contains(&at));
+        let tested = |places: &Places, generated: bool| {
             at.is_some()
                 && places
                     .tests
                     .iter()
                     .any(|(owner, generator)| *owner == at && (*generator || !generated))
         };
-        if places.is_some_and(|p| defined(p, false))
-            || names.any(|parent| self.names.get(parent).is_some_and(|p| defined(p, true)))
-        {
+        let places = self.names.get(leaf);
+        if places.is_some_and(|p| tested(p, false)) {
             return Look::Found;
         }
-        let written_here = at.is_some_and(|at| {
-            self.composing.contains(&at) || places.is_some_and(|p| p.written.contains(&at))
-        });
-        // A tree with no cargo package at all says nothing: a folder of records without the product's code is one.
-        if written_here
-            || places.is_some_and(|p| !p.tests.is_empty())
+        // Whether the text leaves a way for the test to be there. A tree with no cargo package at all says nothing: a
+        // folder of records without the product's code is one.
+        let mut unsettled = places.is_some_and(|p| {
+            !p.tests.is_empty() || here(&p.written) || here(&p.functions)
+        }) || at.is_some_and(|at| self.composing.contains(&at))
             || self.partial
             || self.packages.is_empty()
-            || (at.is_none() && self.submodules)
-        {
-            return Look::Untold;
+            || (at.is_none() && self.submodules);
+        for parent in names.filter_map(|name| self.names.get(name)) {
+            if tested(parent, true) {
+                return Look::Found;
+            }
+            // A function of this package under an attribute canon does not know may name cases after itself
+            // (`#[apply(…)]`, `#[test_casing]`); a generator in another package may have been moved there.
+            unsettled |= here(&parent.functions)
+                || parent
+                    .tests
+                    .iter()
+                    .any(|(owner, generator)| *generator || (at.is_some() && *owner == at));
         }
-        Look::Gone
+        if unsettled {
+            Look::Untold
+        } else {
+            Look::Gone
+        }
     }
 
     /// Note what one `.rs` file of `package` says of the names asked about.
@@ -140,8 +154,9 @@ impl<'n> TestTree<'n> {
         let mut attribute: Option<Attribute> = None;
         let mut hash = false;
         let (mut test, mut generator) = (false, false);
-        // `fn` was the last word; then `fn [`, which `paste!` follows with `<`.
-        let (mut after_fn, mut after_fn_bracket) = (false, false);
+        // `fn` was the last word; then `fn [`, which `paste!` follows with `<`; or `fn name`, which `seq!` follows
+        // with `~`.
+        let (mut after_fn, mut after_fn_bracket, mut after_name) = (false, false, false);
         scan(text, |token| {
             if let Some(open) = attribute.as_mut() {
                 if let Token::Word(word) = token {
@@ -156,7 +171,9 @@ impl<'n> TestTree<'n> {
                 }
                 return;
             }
-            if std::mem::take(&mut after_fn_bracket) && token == Token::Mark(b'<') {
+            let bracket = std::mem::take(&mut after_fn_bracket) && token == Token::Mark(b'<');
+            let tilde = std::mem::take(&mut after_name) && token == Token::Mark(b'~');
+            if bracket || tilde {
                 self.composing.extend(package);
             }
             if std::mem::take(&mut after_fn) {
@@ -164,10 +181,11 @@ impl<'n> TestTree<'n> {
                     Token::Word(name) => {
                         match self.names.get_mut(name) {
                             Some(places) if test => places.tests.push((package, generator)),
-                            Some(places) => places.written.extend(package),
+                            Some(places) => places.functions.extend(package),
                             None => {}
                         }
                         (test, generator) = (false, false);
+                        after_name = true;
                         return;
                     }
                     Token::Mark(b'[') => after_fn_bracket = true,
@@ -418,6 +436,7 @@ fn list(repo: &Path) -> Option<Vec<String>> {
             "--",
             "*.rs",
             "*Cargo.toml",
+            ".gitmodules",
         ])
         .tree_listing()
         .run()
@@ -440,12 +459,9 @@ fn each_file<'p>(
     paths: &[&'p str],
     mut read: impl FnMut(&'p str, &str),
 ) -> io::Result<()> {
-    if let Some(held) = code_commit::committed_many(repo, paths)? {
-        for (&path, bytes) in paths.iter().zip(held) {
-            if let Some(bytes) = bytes {
-                read(path, &String::from_utf8_lossy(&bytes));
-            }
-        }
+    if code_commit::read_committed(repo, paths, |path, bytes| {
+        read(path, &String::from_utf8_lossy(bytes));
+    })? {
         return Ok(());
     }
     let mut unread = Ok(());
@@ -480,6 +496,14 @@ fn parametrised(#[case] n: u32) {}
 fn under_cfg_attr() {}
 #[cfg(test)]
 fn test_helper() {}
+#[apply(template)]
+fn applied() {}
+#[test_casing(3, CASES)]
+#[test]
+fn cased(n: u32) {}
+#[test]
+fn single() {}
+mod tests {}
 made_by_a_macro!(from_an_argument);
 "##;
 
@@ -513,6 +537,11 @@ made_by_a_macro!(from_an_argument);
             "test_helper",
             "from_an_argument",
             "deleted",
+            "tests",
+            "applied",
+            "cased",
+            "single",
+            "case_1",
         ];
         let tree = tree(&names);
         for found in [
@@ -538,6 +567,10 @@ made_by_a_macro!(from_an_argument);
             "test_helper",
             "from_an_argument",
             "a case of another runner",
+            // Cases an attribute canon does not know may have named after `applied`, `cased` or `single`.
+            "tests::applied::case_1",
+            "cased::case_1",
+            "single::case_1",
         ] {
             assert_eq!(tree.look_up("own", untold), Look::Untold, "{untold}");
         }
@@ -548,14 +581,20 @@ made_by_a_macro!(from_an_argument);
     /// gate.deleted-test.02: a package that puts function names together hides nothing as gone.
     #[test]
     fn gate_deleted_test_02_a_package_that_composes_names_cannot_be_told() {
-        let mut tree = tree(&["composed_name"]);
-        assert_eq!(tree.look_up("own", "composed_name"), Look::Gone);
-        tree.index(
-            Some(0),
+        for composing in [
             "paste! { #[test] fn [<composed_ $x>]() {} }",
-        );
-        assert_eq!(tree.look_up("own", "composed_name"), Look::Untold);
-        assert_eq!(tree.look_up("other", "composed_name"), Look::Gone);
+            "seq!(N in 0..3 { #[test] fn composed_~N() {} });",
+        ] {
+            let mut tree = tree(&["composed_1"]);
+            assert_eq!(tree.look_up("own", "composed_1"), Look::Gone);
+            tree.index(Some(0), composing);
+            assert_eq!(
+                tree.look_up("own", "composed_1"),
+                Look::Untold,
+                "{composing}"
+            );
+            assert_eq!(tree.look_up("other", "composed_1"), Look::Gone);
+        }
     }
 
     #[test]

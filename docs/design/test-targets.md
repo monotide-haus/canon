@@ -29,8 +29,12 @@ A report that names one case for several packages needs it in each of them.
 canon does not expand macros and runs nothing. It says it cannot tell, and counts the record, when:
 
 - the name is written in the package but not as a test function (a macro argument, a string a test harness reads, a
-  function under no test attribute), or the package composes function names (`fn [<…>]` of `paste!`);
-- the test function is in the tree but not in the package the report names, as after a move or a renamed crate;
+  function under no test attribute), or the package composes function names (`fn [<…>]` of `paste!`, `fn case_~N` of
+  `seq!`);
+- an earlier segment of the case is a function of that package that is no known generator, under any attribute or none:
+  an attribute canon does not know (`#[apply(…)]` of `rstest_reuse`, `#[test_casing]`) may name cases after it;
+- the test function is in the tree but not in the package the report names, as after a move or a renamed crate, or the
+  package is not in a tree that has submodules;
 - the report is not one of a cargo package (another runner, a doc test, a name that is no Rust path), or the report
   or the tree cannot be read, or the tree holds no cargo package.
 

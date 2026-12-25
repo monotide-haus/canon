@@ -139,7 +139,22 @@ fn case(classname: &str, name: &str) -> String {
 
 /// Whether `gate check` passed, and its report.
 fn gate(repo: &Path) -> (bool, Value) {
-    let out = run(repo, &["gate", "check", "--json"]);
+    answered(run(repo, &["gate", "check", "--json"]))
+}
+
+/// The report of a `gate check` that judges `commit`, as a server asks for one.
+fn gate_at(repo: &Path, commit: &str) -> Value {
+    let out = hermetic::canon()
+        .args(["gate", "check", "--json"])
+        .env("CANON_CODE_COMMIT", commit)
+        .env("CANON_RECORDS_REF", "refs/heads/main")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary");
+    answered(out).1
+}
+
+fn answered(out: Output) -> (bool, Value) {
     let report: Value = serde_json::from_slice(&out.stdout)
         .unwrap_or_else(|e| panic!("stdout is not JSON ({e}): {}", text(&out)));
     (out.status.success(), report["data"].clone())
@@ -203,6 +218,63 @@ fn gate_deleted_test_01_a_deleted_or_renamed_test_is_listed_and_the_check_passes
         ["demo.one.01 — test `tests::demo_one_01_adds` of package `demo` is nowhere in the tree"],
         "{report}"
     );
+}
+
+fn head(repo: &Path) -> String {
+    let out = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(repo)
+        .output()
+        .expect("spawn git");
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+#[test]
+fn gate_deleted_test_01_the_tree_of_a_named_commit_is_judged_not_the_working_tree() {
+    let dir = repo(WARN, "mod a;\nmod z;\n", &["demo.five.01", "demo.five.02"]);
+    let repo = dir.path();
+    let (first, last) = (
+        "#[test]\nfn demo_five_01_adds() {}\n",
+        "#[test]\nfn demo_five_02_adds() {}\n",
+    );
+    write(repo, "src/a.rs", first);
+    write(repo, "src/z.rs", last);
+    record(repo, "demo.five.01", &case("demo", "demo_five_01_adds"), &[]);
+    record(repo, "demo.five.02", &case("demo", "demo_five_02_adds"), &[]);
+    // Two listed paths that are no file, between the files: a commit the repository does not have, and one it has.
+    // Git answers each in its own shape, and the files after them must still be read as themselves.
+    git(repo, &["add", "src", ".canon"]);
+    for (commit, path) in [
+        ("1111111111111111111111111111111111111111", "src/b_missing.rs"),
+        (head(repo).as_str(), "src/c_commit.rs"),
+    ] {
+        let entry = format!("160000,{commit},{path}");
+        git(repo, &["update-index", "--add", "--cacheinfo", &entry]);
+    }
+    git(repo, &["commit", "-q", "-m", "both tests"]);
+    let with_tests = head(repo);
+    git(repo, &["rm", "-q", "--cached", "src/a.rs", "src/z.rs"]);
+    git(repo, &["commit", "-q", "-m", "neither test"]);
+    let without_tests = head(repo);
+    let both = [
+        "demo.five.01 — test `demo_five_01_adds` of package `demo` is nowhere in the tree",
+        "demo.five.02 — test `demo_five_02_adds` of package `demo` is nowhere in the tree",
+    ];
+
+    // The working tree has the tests, the commit does not.
+    let report = gate_at(repo, &without_tests);
+    assert_eq!(advisory(&report, "missing_tests"), both, "{report}");
+    let (_, report) = gate(repo);
+    assert!(advisory(&report, "missing_tests").is_empty(), "{report}");
+
+    // The commit has them, the working tree does not.
+    std::fs::remove_file(repo.join("src/a.rs")).unwrap();
+    std::fs::remove_file(repo.join("src/z.rs")).unwrap();
+    let report = gate_at(repo, &with_tests);
+    assert!(advisory(&report, "missing_tests").is_empty(), "{report}");
+    assert!(advisory(&report, "untold_tests").is_empty(), "{report}");
+    let (_, report) = gate(repo);
+    assert_eq!(advisory(&report, "missing_tests"), both, "{report}");
 }
 
 #[test]

@@ -926,7 +926,8 @@ A passing record stands for a test, and `canon gate check` asks whether it is st
   is the `missing_tests` advisory, or `stale-evidence` under `test_targets.mode: require`.
 
 What canon cannot tell is the `untold_tests` advisory, which counts the scenarios and never fails: the name is written
-in the package but not as a test function (a macro argument, a string), the package composes names with `paste!`, the
+in the package but not as a test function (a macro argument, a string), the package composes names with `paste!` or
+`seq!`, the case's name starts with a function under an attribute canon does not know (`#[apply]`, `#[test_casing]`), the
 function is in another package now, or the report is not one of a cargo package. A name that a macro of another package
 composes from parts is reported as gone; `--test-file` on a new record judges it by file instead.
 

@@ -158,42 +158,50 @@ fn blob(answer: &[u8]) -> Option<Vec<u8>> {
     answer.get(end + 1..end + 1 + size).map(<[u8]>::to_vec)
 }
 
-/// What the named commit holds at each of `paths`, in their order, read by one git process; `None` at a place where it
-/// holds no file. A link is not followed: the file it points at is listed under its own path. `None` in local mode.
-pub fn committed_many(repo: &Path, paths: &[&str]) -> io::Result<Option<Vec<Option<Vec<u8>>>>> {
+/// Give `read` what the named commit holds at each of `paths` that is a file there, in their order, as a slice of git's
+/// answer. The paths are asked a few hundred at a time, so no more than their bytes are held at once. A link is not
+/// followed: the file it points at is listed under its own path. `false` in local mode, where `read` is not called.
+pub fn read_committed<'p>(
+    repo: &Path,
+    paths: &[&'p str],
+    mut read: impl FnMut(&'p str, &[u8]),
+) -> io::Result<bool> {
     let Some(commit) = named() else {
-        return Ok(None);
+        return Ok(false);
     };
-    let mut asked = String::new();
     let askable = |path: &str| !path.is_empty() && !path.contains(['\n', '\r', '\0']);
-    for path in paths.iter().filter(|path| askable(path)) {
-        asked.push_str(commit);
-        asked.push_str(":./");
-        asked.push_str(path);
-        asked.push('\n');
+    for some in paths.chunks(256) {
+        let mut asked = String::new();
+        for path in some.iter().filter(|path| askable(path)) {
+            asked.push_str(commit);
+            asked.push_str(":./");
+            asked.push_str(path);
+            asked.push('\n');
+        }
+        let answer = GitCall::new(repo)
+            .args(["cat-file", "--batch"])
+            .stdin(asked.as_bytes())
+            .tree_listing()
+            .run()
+            .map_err(io::Error::other)?
+            .stdout;
+        let mut rest = answer.as_slice();
+        for &path in some.iter().filter(|path| askable(path)) {
+            if let Some(bytes) = next_object(&mut rest) {
+                read(path, bytes);
+            }
+        }
     }
-    let answer = GitCall::new(repo)
-        .args(["cat-file", "--batch"])
-        .stdin(asked.as_bytes())
-        .tree_listing()
-        .run()
-        .map_err(io::Error::other)?
-        .stdout;
-    let mut rest = answer.as_slice();
-    Ok(Some(
-        paths
-            .iter()
-            .map(|path| askable(path).then(|| next_object(&mut rest)).flatten())
-            .collect(),
-    ))
+    Ok(true)
 }
 
 /// The first object of an answer of `git cat-file --batch` over several names, taken off `rest`; `None` when it is no
 /// file.
-fn next_object(rest: &mut &[u8]) -> Option<Vec<u8>> {
-    let end = rest.iter().position(|&b| b == b'\n')?;
-    let header = std::str::from_utf8(&rest[..end]).ok()?;
-    let after = &rest[end + 1..];
+fn next_object<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let answer: &'a [u8] = *rest;
+    let end = answer.iter().position(|&b| b == b'\n')?;
+    let header = std::str::from_utf8(&answer[..end]).ok()?;
+    let after = &answer[end + 1..];
     // `<id> <type> <size>`, then the bytes and a line feed; `<name> missing` has neither.
     let Some((head, size)) = header
         .rsplit_once(' ')
@@ -204,7 +212,7 @@ fn next_object(rest: &mut &[u8]) -> Option<Vec<u8>> {
     };
     let bytes = after.get(..size)?;
     *rest = after.get(size + 1..).unwrap_or_default();
-    head.ends_with(" blob").then(|| bytes.to_vec())
+    head.ends_with(" blob").then_some(bytes)
 }
 
 /// Every file of the named commit, relative to `repo` with `/` separators, its `.canon/` left out. `None` in local mode
