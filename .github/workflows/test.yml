@@ -491,6 +491,8 @@ jobs:
       runs-on: '["ubuntu-26.04"]'
       cache: github
       mise: true
+      # the tests alone took 47 of the job's 52 minutes on one runner
+      nextest-partitions: 4
 
   # Full offline suite under canon-only conditions: every test but the ones of
   # `corpus` across two partitions in a network namespace, fresh HOME DuckDB
