@@ -85,7 +85,7 @@ pub struct ItemsSection {
     pub sources: Vec<ItemSource>,
 }
 
-/// One `items.sources` entry: `headings` or `json`, never both. The other keys belong to `json`.
+/// One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ItemSource {
@@ -94,16 +94,48 @@ pub struct ItemSource {
     pub id: String,
     /// A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.
     pub headings: Option<String>,
+    /// Where the name of a heading has to be unique; absent: in the whole source, and the item is `<id>#<name>`.
+    pub ids: Option<HeadingIds>,
     /// A JSON file, relative to the repository, that holds a list.
     pub json: Option<String>,
-    /// The JSON pointer of the list (`/screens`); absent: the document is the list.
+    /// The JSON pointer of the list (`/screens`); absent: the document is the list. One part of it may be `*`
+    /// (`/screens/*/states`): the list inside every row of the list before the `*`.
     pub list: Option<String>,
     /// The member with an entry's id (default `id`).
     pub item: Option<String>,
     /// The member with an entry's title; absent: the id is the title.
     pub title: Option<String>,
-    /// The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`.
+    /// The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`. Not
+    /// with a `*` in `list`.
     pub parent: Option<String>,
+    /// The members that hold retired ids, on a row of the list before the `*` or at the top of the file: a list of ids, a
+    /// list of entries with the member `item` names, or an object by id.
+    pub retired: Option<MemberNames>,
+}
+
+/// `items.sources[].ids`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum HeadingIds {
+    /// The name has to be unique in its file, and the item is `<id>#<path>/<name>`.
+    File,
+}
+
+/// One name of a member, or a list of names.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum MemberNames {
+    One(String),
+    Several(Vec<String>),
+}
+
+impl MemberNames {
+    pub fn as_slice(&self) -> &[String] {
+        match self {
+            MemberNames::One(name) => std::slice::from_ref(name),
+            MemberNames::Several(names) => names,
+        }
+    }
 }
 
 /// `roadmap:` (0.60): verification of the declarative roadmap (`spec/roadmap.json`) and of the status snapshot `status_path` names.

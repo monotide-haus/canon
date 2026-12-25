@@ -2253,3 +2253,51 @@ fn a_database_another_run_holds_is_unavailable_and_one_that_is_damaged_is_named(
     std::fs::remove_file(&file).unwrap();
     shop.ok("bo", &["works", "claim", &id]);
 }
+
+#[test]
+fn an_id_with_the_path_of_its_file_is_taken_like_any_other() {
+    let shop = shop();
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &SETTINGS.replace("\"docs/*.md\"", "\"docs/*.md\", ids: file"),
+    );
+    let item = "design#docs/design.md/login";
+    let rows = shop.list("rows", [item.to_string()]);
+    let first = shop.opened("ada", &[item, "--rows", &rows]);
+    let asked = shop.refused("bo", &["works", "open", item], "WORK_ANSWER_REQUIRED");
+    assert!(
+        asked["message"].as_str().unwrap().contains(&first),
+        "{asked}"
+    );
+    let listed = shop.ok(
+        "ada",
+        &["items", "list", "--below", "design#docs/design.md/shop"],
+    );
+    let login = &listed["items"][0];
+    assert_eq!(
+        (&login["id"], &login["state"]),
+        (&json!(item), &json!("in_work"))
+    );
+    let found = shop.ok("ada", &["works", "list", "--item", item]);
+    assert!(found.to_string().contains(&first), "{found}");
+    // a line about it has a record of its own
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "defer",
+            "design#docs/design.md/payment",
+            "--until",
+            "2099-01-31",
+            "--reason",
+            "later",
+        ],
+    );
+    let deferred = shop.ok("ada", &["items", "list", "--item-state", "deferred"]);
+    assert_eq!(
+        deferred["items"][0]["id"],
+        "design#docs/design.md/payment",
+        "{deferred}"
+    );
+}

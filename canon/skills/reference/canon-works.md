@@ -40,6 +40,28 @@ items:
 `standing#tests`, `standing#branches`, `standing#issues` (`canon items list --source standing` has all ten). Never change or
 reuse the id of a heading.
 
+An item is also an entry of a list in a JSON file:
+
+```yaml
+items:
+  sources:
+    - {id: design, headings: "docs/design/**/*.md", ids: file}
+    - {id: screens, json: docs/screens.json, list: /screens, title: name, retired: retiredScreens}
+    - {id: states, json: docs/screens.json, list: /screens/*/states, retired: [retiredStates, renamed]}
+```
+
+The entry's `id` member is its name (`item:` names another one), and `parent:` the member that names the entry above.
+
+- `ids: file`, for headings: a name has to be unique in its file only, and the item is `design#docs/design/shelf.md/login`.
+  Without it, one name in two files is refused. The path of such a file holds no white space and no `#`.
+- One `*` in `list` reads the list inside every entry of the list before it. When that list is a source too (`screens` above), a
+  state is below its screen. It goes with no `parent`, and a name is still on one item only, whichever entry holds it. An entry
+  without the member is passed over.
+- `retired` names the members that hold retired ids, on the entries of the list before the `*` or at the top of the file. A
+  member holds a list of ids, a list of entries with an `id`, or an object by id. An id that names another one of the source, as
+  its value or under `to`, `movedTo` or `newId`, went there; several, and it is split; none, and it is dropped. Retired ids
+  are no items; `items list` counts them.
+
 ## Open a work in four parts
 
 1. **Items:** what it is about, one or more.
