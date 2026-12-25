@@ -1444,7 +1444,11 @@ fn a_file_sent_for_a_work_is_gone_when_its_run_takes_too_long() {
         "case \"$1\" in works) exec sleep 5 ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac",
         canon_binary().display()
     );
-    let server = start(&moved, script(&moved, "slow", &body), Duration::from_secs(1));
+    let server = start(
+        &moved,
+        script(&moved, "slow", &body),
+        Duration::from_secs(1),
+    );
     let (sha256, _) = server.upload(b"a draft\n");
     let left = || files(&moved.data.join("uploads"), |_| true).len();
     assert_eq!(left(), 1);
