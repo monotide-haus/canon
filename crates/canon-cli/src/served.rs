@@ -29,10 +29,10 @@ pub(crate) fn may_open(repo: &Path, file: &Path) -> bool {
     if !served() {
         return true;
     }
-    files_of_the_call().keys().any(|sent| {
-        repo.join(sent)
+    files_of_the_call().values().any(|lies| {
+        repo.join(lies)
             .canonicalize()
-            .is_ok_and(|sent| sent == file)
+            .is_ok_and(|lies| lies == file)
     })
 }
 

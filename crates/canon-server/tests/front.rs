@@ -1438,6 +1438,30 @@ fn a_file_sent_for_a_work_is_gone_when_the_call_ends_however_it_ends() {
 }
 
 #[test]
+fn a_file_sent_for_a_work_is_gone_when_its_run_takes_too_long() {
+    let moved = moved();
+    let body = format!(
+        "case \"$1\" in works) exec sleep 5 ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac",
+        canon_binary().display()
+    );
+    let server = start(&moved, script(&moved, "slow", &body), Duration::from_secs(1));
+    let (sha256, _) = server.upload(b"a draft\n");
+    let left = || files(&moved.data.join("uploads"), |_| true).len();
+    assert_eq!(left(), 1);
+    let answered = server.request(
+        "POST",
+        "works/w1/save",
+        &json!({"file": "draft.md"}),
+        IMPLEMENTER,
+        Form::Envelope,
+        Some("k"),
+        &[(sha256.as_str(), "draft.md")],
+    );
+    assert_eq!(answered.code(), (504, "CANON_TIMEOUT".to_string()));
+    assert_eq!(left(), 0);
+}
+
+#[test]
 fn server_front_08_no_call_reads_or_places_a_file_of_the_server() {
     let moved = moved();
     let server = serving(&moved);
