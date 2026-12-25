@@ -1,7 +1,6 @@
 {
   "version": 1,
   "canon_version": "0.64.0",
-  "source_commit": "4792907f9af41ce3eec773f461872f7be4a5f9aa",
   "source_hash": "sha256:7768655f8d9286f555f1ec437b65cf7b704bce111bbb3522ff203c40be91f81a",
   "providers": [
     "claude",
