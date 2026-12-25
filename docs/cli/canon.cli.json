@@ -60201,6 +60201,9 @@
       "data": {
         "arguments": [
           {
+            "cli": {
+              "valueName": "PATH"
+            },
             "help": "The works: a text file with one JSON object a line",
             "name": "file",
             "required": true,
@@ -66806,8 +66809,9 @@
             "domain": {
               "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$"
             },
-            "help": "Only the works for this repository, `<owner/name>`, or those for `none`",
+            "help": "Only the works for one of these repositories, `<owner/name>`, or those for `none`",
             "name": "forRepository",
+            "repeatable": true,
             "x-canon": {
               "option": "--for-repository"
             }
@@ -66989,9 +66993,12 @@
                 "type": "array"
               },
               "forRepository": {
-                "description": "Only the works for this repository, `<owner/name>`, or those for `none`",
-                "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$",
-                "type": "string"
+                "description": "Only the works for one of these repositories, `<owner/name>`, or those for `none`",
+                "items": {
+                  "pattern": "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$",
+                  "type": "string"
+                },
+                "type": "array"
               },
               "item": {
                 "description": "Only the works on this item, directive or address",
@@ -67266,6 +67273,12 @@
                 "description": "Named as the current result of its items.",
                 "type": "boolean"
               },
+              "directives": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "forRepositories": {
                 "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
                 "items": {
@@ -67275,6 +67288,13 @@
                   "array",
                   "null"
                 ]
+              },
+              "formerIds": {
+                "description": "The ids it had in the tool it came from.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "holder": {
                 "anyOf": [
@@ -67297,6 +67317,12 @@
                   {
                     "type": "null"
                   }
+                ]
+              },
+              "openedAt": {
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "overdue": {
@@ -76859,7 +76885,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.63.1"
+    "version": "0.64.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",

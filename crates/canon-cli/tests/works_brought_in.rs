@@ -296,6 +296,10 @@ fn a_former_id_names_the_work_and_what_it_waits_for_can_be_settled() {
     assert_eq!(waits[1]["until"], "2026-11-20T00:00:00Z");
     let listed = shop.ok("bo", &["works", "list", "--receiver", "bo"]);
     assert_eq!(listed["works"].as_array().unwrap().len(), 1);
+    for field in ["formerIds", "openedAt", "directives"] {
+        assert!(!work[field].is_null(), "{field} in {work:#}");
+        assert_eq!(listed["works"][0][field], work[field], "{field}");
+    }
     let overdue = listed["works"][0]["overdue"].as_array().unwrap();
     assert_eq!(
         (overdue.len(), &overdue[0]["on"]),
@@ -548,6 +552,8 @@ fn a_repository_without_code_compares_the_works_of_repositories_the_server_does_
     };
     assert_eq!(count(&["--for-repository", ELSEWHERE]), 2);
     assert_eq!(count(&["--for-repository", "none"]), 2);
+    let either = ["--for-repository", ELSEWHERE, "--for-repository", "none"];
+    assert_eq!(count(&either), 4);
     assert_eq!(
         count(&["--for-repository", ELSEWHERE, "--item", "design#login"]),
         1

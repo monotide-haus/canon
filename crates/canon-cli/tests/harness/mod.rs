@@ -961,7 +961,7 @@ pub fn case(name: &str, base: &Path, home: &Path) -> Case {
             ok(&repo, home, &["inventory", "sync"]);
         }
         "strategies promote" => seed_strategy(&repo, STORY_STRATEGY_ID),
-        name if name.starts_with("works ") => {
+        name if name.starts_with("works ") || name == "works-import" => {
             prepare_works(name, &repo, home);
         }
         _ => {}

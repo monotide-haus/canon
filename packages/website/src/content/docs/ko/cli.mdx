@@ -61,7 +61,7 @@ Commands without a group word.
 | `canon status` | none | none | 읽기: Show where this repo stands: subjects by status, their gaps, and the next commands | `canon status --json` |
 | `canon trace` | `<trace-id>` | none | 읽기: Follow a finding's review loop in time order: review, finding, fix, re-review, evidence | `canon trace add-login_1_1 --json` |
 | `canon works-backup` | none | `--output <FILE>` | 쓰기: Copy the database of the works while others use it; for a canon server | `canon works-backup --output works.db --json` |
-| `canon works-import` | none | `--file <FILE>`, `--actor <ACTOR_ID>` | 쓰기: Bring in the works of another tool, all of them or none; for a canon server | `canon works-import --file works.ndjson --dry-run --actor ada --session s-1 --json` |
+| `canon works-import` | none | `--file <PATH>`, `--actor <ACTOR_ID>` | 쓰기: Bring in the works of another tool, all of them or none; for a canon server | `canon works-import --file works.ndjson --dry-run --actor ada --session s-1 --json` |
 | `canon works-index` | none | none | 쓰기: Read the works and the items of this repository into the database of the works; for a canon server | `canon works-index --json` |
 {/* canon:generated cli-top end */}
 

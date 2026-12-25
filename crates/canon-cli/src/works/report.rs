@@ -374,6 +374,13 @@ pub struct WorkListed {
     pub work: WorkLine,
     #[serde(flatten)]
     pub given: Given,
+    /// The ids it had in the tool it came from.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub former_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opened_at: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub directives: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub branches: Vec<String>,
     /// The waits that stand and whose time is over.

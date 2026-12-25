@@ -1171,10 +1171,11 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
                 batch.without_id += 1;
             }
             for id in ids {
-                // an underscored id only leads, so an owned case has it indexed
-                let is_indexed =
-                    request.indexed.contains(&id.as_str()) || (is_owned && !id.contains('.'));
-                if !is_indexed {
+                // an underscored id only leads, and may be the end of one with a hyphen
+                let is_indexed = |known: &&str| {
+                    *known == id || (!id.contains('.') && leads_with(id_text(case), known))
+                };
+                if !request.indexed.iter().any(is_indexed) {
                     unindexed.entry(id).or_insert_with(|| case.name.clone());
                 }
             }
@@ -1309,7 +1310,9 @@ fn ids_right_after(rest: &str) -> impl Iterator<Item = &str> {
         let is_of_id =
             |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-');
         let end = next.bytes().take_while(|b| is_of_id(*b)).count();
-        let (token, after) = next.split_at(end);
+        // a full stop or a dash after an id is the title's
+        let token = next[..end].trim_end_matches(['.', '-']);
+        let after = &next[token.len()..];
         if next.len() == rest.len() || !is_id(token) {
             return None;
         }
@@ -1563,18 +1566,24 @@ fn owns_scenario(case: &ReportCase, id: &str) -> bool {
     if case.tags.iter().any(|t| t == id) {
         return true;
     }
-    let underscored = id.replace(['.', '-'], "_");
     let text = id_text(case);
+    leads_with(text, id)
+        || leading_id_end(text)
+            .is_some_and(|end| ids_right_after(&text[end..]).any(|other| other == id))
+}
+
+/// Whether the first scenario id of `text` is `id`, dotted or underscored.
+fn leads_with(text: &str, id: &str) -> bool {
+    let underscored = id.replace(['.', '-'], "_");
     leading_id_end(text).is_some_and(|end| {
-        let (lead, rest) = text.split_at(end);
         [id, underscored.as_str()].iter().any(|form| {
-            lead.strip_suffix(form).is_some_and(|before| {
+            text[..end].strip_suffix(form).is_some_and(|before| {
                 !before
                     .chars()
                     .next_back()
                     .is_some_and(|c| c.is_ascii_alphanumeric())
             })
-        }) || ids_right_after(rest).any(|other| other == id)
+        })
     })
 }
 
@@ -2563,9 +2572,11 @@ mod tests {
     fn evidence_add_144_a_case_gives_a_record_for_every_id_its_title_starts_with() {
         let junit = r#"<testsuite>
             <testcase classname="src/cart.test.ts" name="cart.add.01 cart.add.02, cart.add.03: a blank title is refused"/>
-            <testcase classname="src/cart.test.ts" name="cart.add.04, cart.add.09: refuses what cart.add.05 takes"/>
+            <testcase classname="src/cart.test.ts" name="cart.add.04, cart.add.09. Refuses what cart.add.05 takes"/>
             <testcase classname="cart.add.06,cart.add.07 &gt; empty" name="cart.add.05 stays"><failure/></testcase>
             <testcase classname="cart" name="tests::cart_add_08_takes_only_10"/>
+            <testcase classname="cart" name="cart_add_13 cart.add.08: takes ten"/>
+            <testcase classname="cart" name="tests::cart_gift_wrap_01_folds"/>
         </testsuite>"#;
         let cucumber = r#"[{"name": "Cart", "elements": [
             {"type": "scenario", "name": "Both", "tags": [{"name": "@cart.add.10"}, {"name": "@cart.add.11"}, {"name": "@cart.add.12"}],
@@ -2591,6 +2602,7 @@ mod tests {
                 "cart.add.08",
                 "cart.add.10",
                 "cart.add.11",
+                "cart.gift-wrap.01",
             ],
             verdict: None,
             max_bytes: 1024 * 1024,
@@ -2615,11 +2627,26 @@ mod tests {
                 ("cart.add.08", passed),
                 ("cart.add.10", passed),
                 ("cart.add.11", passed),
+                ("cart.gift-wrap.01", passed),
             ],
             "cart.add.05 is only mentioned"
         );
-        let unindexed: Vec<&str> = batch.unindexed.iter().map(|(id, _)| id.as_str()).collect();
-        assert_eq!(unindexed, ["cart.add.09", "cart.add.12"]);
+        let unindexed: Vec<(&str, &str)> = batch
+            .unindexed
+            .iter()
+            .map(|(id, case)| (id.as_str(), case.as_str()))
+            .collect();
+        assert_eq!(
+            unindexed,
+            [
+                (
+                    "cart.add.09",
+                    "cart.add.04, cart.add.09. Refuses what cart.add.05 takes"
+                ),
+                ("cart.add.12", "Both"),
+                ("cart_add_13", "cart_add_13 cart.add.08: takes ten"),
+            ]
+        );
         assert_eq!(batch.without_id, 0);
     }
 

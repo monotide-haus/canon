@@ -155,14 +155,8 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
     };
     let report = WorkReport {
         given: view::given(&place, &found)?,
-        former_ids: found
-            .work
-            .import()
-            .map_or_default(|import| import.former_ids.clone()),
-        // of a private work the caller may not read, only the time of its first event is known
-        opened_at: opened_at
-            .or_else(|| Some(found.work.events.first()?.envelope.at))
-            .map(view::time),
+        former_ids: view::former_ids(&found),
+        opened_at: view::opened_at(&found),
         ended_at: found.work.end().map(|end| view::time(end.at)),
         deliverables: opening
             .into_iter()

@@ -17,7 +17,7 @@ members = [
 exclude = ["vendor/tiny_http"]
 
 [workspace.package]
-version = "0.63.1"
+version = "0.64.0"
 edition = "2021"
 rust-version = "1.100.1"
 license = "MIT"
