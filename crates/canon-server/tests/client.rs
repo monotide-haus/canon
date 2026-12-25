@@ -24,6 +24,7 @@ struct Server {
     url: String,
     token: String,
     fixture: Fixture,
+    settings: PathBuf,
     /// What the server wrote to its log.
     log: Arc<Mutex<String>>,
 }
@@ -83,9 +84,22 @@ fn serve(fixture: Fixture) -> Server {
         .unwrap();
     let report: Value = serde_json::from_slice(&made.stdout).unwrap();
     let token = report["data"]["token"].as_str().unwrap().to_string();
-    let mut child = Command::new(binary)
-        .args(["serve", "--listen", "127.0.0.1:0", "--config"])
-        .arg(&settings)
+    let (child, listen, log) = listening(&settings, "127.0.0.1:0");
+    Server {
+        child,
+        url: format!("http://{listen}"),
+        token,
+        fixture,
+        settings,
+        log,
+    }
+}
+
+/// Starts the server at `listen`: its process, its address and what it writes to its log.
+fn listening(settings: &Path, listen: &str) -> (Child, String, Arc<Mutex<String>>) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_canon-server"))
+        .args(["serve", "--listen", listen, "--config"])
+        .arg(settings)
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
@@ -103,13 +117,8 @@ fn serve(fixture: Fixture) -> Server {
             kept.push('\n');
         }
     });
-    Server {
-        child,
-        url: format!("http://{}", started["listen"].as_str().unwrap()),
-        token,
-        fixture,
-        log: kept,
-    }
+    let listen = started["listen"].as_str().unwrap().to_string();
+    (child, listen, kept)
 }
 
 impl Server {
@@ -135,6 +144,17 @@ impl Server {
             .env("CANON_SERVER", &self.url)
             .env("CANON_REPOSITORY", REPOSITORY);
         command
+    }
+
+    fn stop(&mut self) {
+        self.child.kill().unwrap();
+        self.child.wait().unwrap();
+    }
+
+    /// Starts the server again where it was.
+    fn start_again(&mut self) {
+        let listen = self.url.strip_prefix("http://").unwrap();
+        (self.child, _, self.log) = listening(&self.settings, listen);
     }
 
     fn login(&self, dir: &Path) {
@@ -225,8 +245,7 @@ fn server_client_01_a_review_written_in_one_empty_folder_is_read_in_another_by_t
     }
 
     // a stopped server is one clear refusal, and nothing here stands in for it
-    server.child.kill().unwrap();
-    server.child.wait().unwrap();
+    server.stop();
     let gone = server.canon(&there, LEAD, &query);
     assert_eq!(gone.status.code(), Some(2), "{}", said(&gone));
     assert!(
@@ -536,4 +555,377 @@ fn server_client_19_a_delegated_approval_is_judged_on_the_server_as_in_local_mod
         .iter()
         .all(|line| line.contains("\"caller\":\"host-a\"")));
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+}
+
+// ---------------------------------------------------------------- works while the server is away
+
+/// An agent on a machine: the actor, the session, and the home folder that stands for the machine.
+#[derive(Clone, Copy)]
+struct Agent {
+    actor: &'static str,
+    session: &'static str,
+    machine: &'static str,
+}
+
+const ADA: Agent = Agent {
+    actor: "ada",
+    session: "ada-1",
+    machine: "one",
+};
+/// Beside Ada on her machine.
+const CY: Agent = Agent {
+    actor: "cy",
+    session: "cy-1",
+    machine: "one",
+};
+const BO: Agent = Agent {
+    actor: "bo",
+    session: "bo-1",
+    machine: "two",
+};
+const ITEM: &str = "standing#tests";
+
+impl Server {
+    /// The server, with its token on both machines.
+    fn with_machines() -> Server {
+        let server = start();
+        for agent in [ADA, BO] {
+            let mut child = server
+                .works(agent, &["login", "--token-stdin"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let mut pipe = child.stdin.take().unwrap();
+            pipe.write_all(server.token.as_bytes()).unwrap();
+            drop(pipe);
+            assert!(child.wait().unwrap().success());
+        }
+        server
+    }
+
+    fn home(&self, agent: Agent) -> PathBuf {
+        self.fixture.scratch("machines").join(agent.machine)
+    }
+
+    fn works(&self, agent: Agent, args: &[&str]) -> Command {
+        let home = self.home(agent);
+        fs::create_dir_all(&home).unwrap();
+        let mut command = self.command(&home);
+        command
+            .args(args)
+            .env("HOME", &home)
+            .env("CANON_ROLE", "implementer")
+            .env("CANON_ACTOR", agent.actor)
+            .env("CANON_SESSION", agent.session);
+        command
+    }
+
+    /// The exit status and the envelope of `canon works <args> --json`.
+    fn say(&self, agent: Agent, args: &[&str]) -> (Option<i32>, Value) {
+        let args = [&["works"], args, &["--json"]].concat();
+        let out = self.works(agent, &args).output().unwrap();
+        let envelope = serde_json::from_slice(&out.stdout)
+            .unwrap_or_else(|_| panic!("{args:?}: {}", said(&out)));
+        (out.status.code(), envelope)
+    }
+
+    fn done(&self, agent: Agent, args: &[&str]) -> Value {
+        let (code, envelope) = self.say(agent, args);
+        assert_eq!(code, Some(0), "{args:?}: {envelope:#}");
+        envelope
+    }
+
+    fn refused(&self, agent: Agent, args: &[&str], code: &str) -> Value {
+        let (exit, envelope) = self.say(agent, args);
+        assert_eq!(envelope["error"]["code"], code, "{args:?}: {envelope:#}");
+        assert_eq!(exit, Some(2), "{envelope:#}");
+        envelope
+    }
+
+    fn mine(&self, agent: Agent) -> Value {
+        self.done(agent, &["list", "--mine"])
+    }
+
+    fn draft(&self, name: &str, text: &str) -> String {
+        let path = self.folder("drafts").join(name);
+        fs::write(&path, text).unwrap();
+        path.display().to_string()
+    }
+
+    /// The folders of what the machine of `agent` keeps.
+    fn kept(&self, agent: Agent) -> Vec<PathBuf> {
+        let state = self.home(agent).join(".local/state/canon/works");
+        let folders = |dir: PathBuf| -> Vec<PathBuf> {
+            fs::read_dir(dir)
+                .into_iter()
+                .flatten()
+                .map(|entry| entry.unwrap().path())
+                .collect()
+        };
+        folders(state)
+            .into_iter()
+            .flat_map(|shelf| folders(shelf.join("kept")))
+            .filter(|call| call.join("call.json").is_file())
+            .collect()
+    }
+}
+
+/// The messages of the warnings with `code`.
+fn warned<'a>(envelope: &'a Value, code: &str) -> Vec<&'a str> {
+    envelope["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|warning| warning["code"] == code)
+        .map(|warning| warning["message"].as_str().unwrap())
+        .collect()
+}
+
+/// The id of the one opening that `list`, an answer without the server, says is kept.
+fn kept_opening(list: &Value) -> String {
+    let told = warned(list, "WORK_KEPT")[0];
+    let (_, id) = told.split_once("the opening of ").unwrap();
+    id.split(' ').next().unwrap().to_string()
+}
+
+fn ids(works: &Value) -> Vec<&str> {
+    let works = works.as_array().unwrap();
+    works
+        .iter()
+        .map(|work| work["id"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn works_hold_06_a_work_written_down_without_the_server_opens_once() {
+    let mut server = Server::with_machines();
+    server.stop();
+    let open = ["open", ITEM, "--title", "Written down"];
+    let away = server.refused(ADA, &open, "REMOTE_UNAVAILABLE");
+    let message = away["error"]["message"].as_str().unwrap();
+    assert!(message.contains("is not open yet"), "{message}");
+    // it is kept, and seen without the server; the same command keeps it no second time
+    let list = server.refused(ADA, &["list", "--mine"], "REMOTE_UNAVAILABLE");
+    assert_eq!(warned(&list, "WORK_KEPT").len(), 1, "{list:#}");
+    server.refused(ADA, &open, "REMOTE_UNAVAILABLE");
+    let kept = server.kept(ADA);
+    assert_eq!(kept.len(), 1);
+    let copy = server.folder("copies").join("call");
+    let copied = |from: &Path, to: &Path| {
+        let done = Command::new("cp").arg("-a").args([from, to]).status();
+        assert!(done.unwrap().success());
+    };
+    copied(&kept[0], &copy);
+
+    server.start_again();
+    let list = server.mine(ADA);
+    let id = ids(&list["data"]["works"])[0].to_string();
+    assert!(message.contains(&id), "{message}");
+    assert_eq!(warned(&list, "WORK_KEPT_SENT").len(), 1, "{list:#}");
+    assert_eq!(list["data"].get("kept"), None, "{list:#}");
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+
+    // sent, and killed before it was forgotten
+    copied(&copy, &kept[0]);
+    let list = server.mine(ADA);
+    assert_eq!(ids(&list["data"]["works"]), [id.as_str()]);
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+    let all = server.done(BO, &["list"]);
+    assert_eq!(ids(&all["data"]["works"]), [id.as_str()]);
+    let work = server.done(BO, &["get", &id]);
+    assert_eq!(work["data"]["events"], 1, "{work:#}");
+    assert_eq!(work["data"]["holder"]["actor"], "ada");
+}
+
+#[test]
+fn works_hold_07_a_draft_that_comes_too_late_stays_on_the_machine() {
+    let mut server = Server::with_machines();
+    // a person reads the answer: the number of the hold is known from it as well
+    let opened = server
+        .works(ADA, &["works", "open", ITEM])
+        .output()
+        .unwrap();
+    let opened = said(&opened);
+    let id = opened.split_whitespace().nth(1).unwrap().to_string();
+    let mine = server.draft("ada.md", "what ada found");
+    server.stop();
+    let away = server.refused(ADA, &["save", &id, "--file", &mine], "REMOTE_UNAVAILABLE");
+    let message = away["error"]["message"].as_str().unwrap();
+    assert!(message.contains("the draft is kept"), "{message}");
+
+    server.start_again();
+    server.done(BO, &["take-over", &id, "--reason", "ada is away"]);
+    let theirs = server.draft("bo.md", "what bo found");
+    server.done(BO, &["save", &id, "--file", &theirs]);
+    // the caller's own copy may be gone
+    fs::remove_file(&mine).unwrap();
+    let list = server.mine(ADA);
+    let kept = &list["data"]["kept"][0];
+    assert_eq!(kept["refused"]["code"], "WORK_HOLD_STALE", "{list:#}");
+    let again = kept["again"].as_str().unwrap();
+    assert!(again.contains("--number=1"), "{again}");
+    let place = kept["place"].as_str().unwrap();
+    assert_eq!(fs::read_to_string(place).unwrap(), "what ada found");
+    let told = warned(&list, "WORK_KEPT_REFUSED");
+    assert!(told.len() == 1 && told[0].contains(place), "{list:#}");
+    let work = server.done(BO, &["get", &id]);
+    assert_eq!(work["data"]["draft"]["text"], "what bo found", "{work:#}");
+
+    // it is not sent again by itself, is said once, and goes when it is given up
+    let list = server.mine(ADA);
+    assert_eq!(warned(&list, "WORK_KEPT_REFUSED").len(), 0, "{list:#}");
+    let name = list["data"]["kept"][0]["id"].as_str().unwrap();
+    let gone = server.done(ADA, &["withdraw", name, "--reason", "bo has it"]);
+    assert_eq!(gone["data"].get("event"), None, "{gone:#}");
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+    let work = server.done(BO, &["get", &id]);
+    assert_eq!(work["data"]["state"], "open", "{work:#}");
+}
+
+/// A draft that is refused while its holder waits for the answer stays as well.
+#[test]
+fn a_late_draft_that_is_refused_at_once_names_its_place() {
+    let server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap();
+    server.done(BO, &["take-over", id, "--reason", "ada is away"]);
+    let mine = server.draft("ada.md", "what ada found");
+    let refusal = server.refused(ADA, &["save", id, "--file", &mine], "WORK_HOLD_STALE");
+    let told = warned(&refusal, "WORK_KEPT_REFUSED");
+    let kept = server.kept(ADA);
+    assert_eq!(kept.len(), 1);
+    assert!(told[0].contains(kept[0].to_str().unwrap()), "{told:?}");
+    // a mistake in the call is no draft that came too late
+    server.refused(ADA, &["save", "nothing", "--file", &mine], "WORK_NOT_FOUND");
+    assert_eq!(server.kept(ADA), kept);
+}
+
+#[test]
+fn a_client_killed_before_it_sent_a_draft_has_it_and_sends_it_later() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    server.stop();
+    // takes the connection and never answers, so the client gets no further than its first request, the file
+    let silent = std::net::TcpListener::bind(server.url.strip_prefix("http://").unwrap()).unwrap();
+    let draft = server.draft("ada.md", "written before the kill");
+    let mut client = server
+        .works(ADA, &["works", "save", &id, "--file", &draft])
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let (socket, _) = silent.accept().unwrap();
+    client.kill().unwrap();
+    client.wait().unwrap();
+    assert_eq!(server.kept(ADA).len(), 1);
+    fs::remove_file(&draft).unwrap();
+    drop((socket, silent));
+
+    server.start_again();
+    let work = server.done(ADA, &["get", &id]);
+    let text = &work["data"]["draft"]["text"];
+    assert_eq!(text, "written before the kill", "{work:#}");
+    assert_eq!(warned(&work, "WORK_KEPT_SENT").len(), 1, "{work:#}");
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn two_sessions_on_one_machine_each_open_their_own_work_once() {
+    let mut server = Server::with_machines();
+    server.stop();
+    server.refused(ADA, &["open", ITEM], "REMOTE_UNAVAILABLE");
+    server.refused(CY, &["open", "standing#issues"], "REMOTE_UNAVAILABLE");
+    assert_eq!(server.kept(ADA).len(), 2);
+    server.start_again();
+    // both at once: what one of them sends the other leaves alone
+    std::thread::scope(|scope| {
+        for agent in [ADA, CY, ADA, CY] {
+            let server = &server;
+            scope.spawn(move || server.done(agent, &["list"]));
+        }
+    });
+    let all = server.done(BO, &["list"]);
+    assert_eq!(all["data"]["works"].as_array().unwrap().len(), 2, "{all:#}");
+    for (agent, item) in [(ADA, ITEM), (CY, "standing#issues")] {
+        let mine = server.mine(agent);
+        let works = mine["data"]["works"].as_array().unwrap();
+        assert_eq!(works.len(), 1, "{mine:#}");
+        assert_eq!(works[0]["about"], json!([item]));
+        assert_eq!(works[0]["holder"]["session"], agent.session);
+    }
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+}
+
+/// What a call of one session finds out about a kept call of another one is said to that other one.
+#[test]
+fn a_kept_opening_that_meets_an_open_work_waits_for_its_answer() {
+    let mut server = Server::with_machines();
+    let first = server.done(BO, &["open", ITEM]);
+    let first = first["data"]["id"].as_str().unwrap().to_string();
+    server.stop();
+    server.refused(ADA, &["open", ITEM], "REMOTE_UNAVAILABLE");
+    let list = server.refused(ADA, &["list", "--mine"], "REMOTE_UNAVAILABLE");
+    let id = kept_opening(&list);
+    let draft = server.draft("ada.md", "begun while away");
+    server.refused(ADA, &["save", &id, "--file", &draft], "REMOTE_UNAVAILABLE");
+
+    server.start_again();
+    let other = server.done(CY, &["list"]);
+    assert_eq!(warned(&other, "WORK_KEPT_REFUSED").len(), 0, "{other:#}");
+    let list = server.mine(ADA);
+    assert_eq!(warned(&list, "WORK_KEPT_REFUSED").len(), 1, "{list:#}");
+    let kept = &list["data"]["kept"];
+    assert_eq!(kept[0]["id"], id.as_str(), "{list:#}");
+    assert_eq!(kept[0]["refused"]["code"], "WORK_ANSWER_REQUIRED");
+    assert!(kept[0]["again"]
+        .as_str()
+        .unwrap()
+        .contains(&format!("--work={id}")));
+    // the draft waits for the opening, and is no refused one
+    assert_eq!(kept[1]["operation"], "works.save", "{list:#}");
+    assert_eq!(kept[1].get("refused"), None, "{list:#}");
+
+    let answer = format!("separately:{first}");
+    let reason = "bo tests another thing";
+    let opened = server.done(
+        ADA,
+        &[
+            "open", ITEM, "--work", &id, "--answer", &answer, "--reason", reason,
+        ],
+    );
+    assert_eq!(opened["data"]["id"], id.as_str());
+    assert_eq!(warned(&opened, "WORK_KEPT_SENT").len(), 1, "{opened:#}");
+    let work = server.done(ADA, &["get", &id]);
+    assert_eq!(work["data"]["draft"]["text"], "begun while away");
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn a_kept_opening_is_given_up_without_the_server() {
+    let mut server = Server::with_machines();
+    server.stop();
+    server.refused(ADA, &["open", ITEM], "REMOTE_UNAVAILABLE");
+    let list = server.refused(ADA, &["list", "--mine"], "REMOTE_UNAVAILABLE");
+    let id = kept_opening(&list);
+    server.done(ADA, &["withdraw", &id, "--reason", "not needed"]);
+    assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
+    server.start_again();
+    let all = server.done(BO, &["list"]);
+    assert_eq!(all["data"]["works"], json!([]));
+}
+
+#[test]
+fn without_a_server_nothing_is_kept_outside_the_folder() {
+    let server = Server::with_machines();
+    let out = server
+        .works(ADA, &["works", "open", ITEM, "--json"])
+        .current_dir(server.fixture.work())
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env_remove("CANON_SERVER")
+        .env_remove("CANON_REPOSITORY")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", said(&out));
+    assert!(!server.home(ADA).join(".local/state/canon/works").exists());
 }

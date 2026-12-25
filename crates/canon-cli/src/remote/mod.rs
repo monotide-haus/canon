@@ -3,7 +3,9 @@
 //! answered, and [`credentials`] keeps a token per server.
 
 pub mod address;
+mod away;
 pub mod client;
 pub mod credentials;
 mod http;
+pub(crate) mod kept;
 mod pending;

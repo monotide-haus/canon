@@ -88,11 +88,16 @@ fn unanswered(file: &Path) -> Option<String> {
 }
 
 fn directory() -> Option<PathBuf> {
+    state("pending")
+}
+
+/// `canon/<name>` in the user's state directory; `None` when nothing says where that is.
+pub(super) fn state(name: &str) -> Option<PathBuf> {
     let set = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
     let state = set("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| set("HOME").map(|home| PathBuf::from(home).join(".local/state")))?;
-    Some(state.join("canon/pending"))
+    Some(state.join("canon").join(name))
 }
 
 #[cfg(test)]

@@ -174,7 +174,7 @@ pub struct WorkGetArgs {
 
 #[derive(Debug, Args)]
 pub struct WorkListArgs {
-    /// Only what this actor and session hold
+    /// Only what this actor and session hold; on a canon server also what this machine keeps to send later
     #[arg(long)]
     pub mine: bool,
     /// Only the works on this item
@@ -432,7 +432,7 @@ pub struct WorkCloseArgs {
 
 #[derive(Debug, Args)]
 pub struct WorkWithdrawArgs {
-    /// The work: its id, or 8 or more digits of its short number
+    /// The work: its id, or 8 or more digits of its short number; or what this machine keeps, by the id `works list --mine` shows
     #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// Why it is given up

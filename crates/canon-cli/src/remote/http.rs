@@ -77,6 +77,39 @@ pub struct Server<'a> {
     wait: Duration,
 }
 
+/// Why there is no answer to go on with.
+#[derive(Debug)]
+pub enum NoAnswer {
+    /// The server is not there, or could not do its work now. `sent` when it may have recorded a write all the same.
+    Away { error: CliError, sent: bool },
+    /// What answered refused.
+    Refused(CliError),
+}
+
+impl NoAnswer {
+    /// `answer` as the refusal it is; one that says that the server could not do its work leaves open what it did.
+    pub fn of(answer: &Answer, address: &Address, sent: bool) -> NoAnswer {
+        let error = refusal(answer, address);
+        if answer.status >= 500 {
+            NoAnswer::Away { error, sent }
+        } else {
+            NoAnswer::Refused(error)
+        }
+    }
+
+    pub fn into_error(self) -> CliError {
+        match self {
+            NoAnswer::Away { error, .. } | NoAnswer::Refused(error) => error,
+        }
+    }
+}
+
+impl From<CliError> for NoAnswer {
+    fn from(error: CliError) -> NoAnswer {
+        NoAnswer::Refused(error)
+    }
+}
+
 /// Why a request has no answer: `sent` when the server may have worked on it.
 struct Lost {
     why: String,
@@ -114,17 +147,22 @@ impl<'a> Server<'a> {
     /// # Errors
     /// `REMOTE_UNAVAILABLE` without an answer, `REMOTE_SERVER_UNSUPPORTED` when what answered is no canon server of this
     /// surface.
-    pub fn send(&self, request: &Request) -> Result<Answer, CliError> {
+    pub fn send(&self, request: &Request) -> Result<Answer, NoAnswer> {
         let mut sent = false;
         for pause in PAUSES.into_iter().map(Some).chain([None]) {
             let lost = match self.once(request) {
-                Ok(answer) => return answer,
+                Ok(answer) => return answer.map_err(NoAnswer::Refused),
                 Err(lost) => lost,
             };
             sent |= lost.sent;
             match pause.filter(|_| lost.again) {
                 Some(pause) => std::thread::sleep(pause),
-                None => return Err(self.unavailable(&lost.why, sent, request.is_upload())),
+                None => {
+                    return Err(NoAnswer::Away {
+                        error: self.unavailable(&lost.why, sent, request.is_upload()),
+                        sent: sent && !request.is_upload(),
+                    })
+                }
             }
         }
         unreachable!("the last pause is none, which returns")
@@ -376,6 +414,7 @@ mod tests {
                 body: Some(vec![7; 8 << 20]),
             })
             .expect_err("it is not taken")
+            .into_error()
     }
 
     #[test]
@@ -408,7 +447,8 @@ mod tests {
                 headers: Vec::new(),
                 body: None,
             })
-            .expect_err("nobody answers");
+            .expect_err("nobody answers")
+            .into_error();
         assert_eq!(error.code(), "REMOTE_UNAVAILABLE");
         assert!(
             error.message().contains("no answer within 300ms"),

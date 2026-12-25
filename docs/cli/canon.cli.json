@@ -64464,7 +64464,7 @@
       "data": {
         "arguments": [
           {
-            "help": "Only what this actor and session hold",
+            "help": "Only what this actor and session hold; on a canon server also what this machine keeps to send later",
             "name": "mine",
             "valueType": "boolean",
             "x-canon": {
@@ -64698,7 +64698,7 @@
                 "type": "integer"
               },
               "mine": {
-                "description": "Only what this actor and session hold",
+                "description": "Only what this actor and session hold; on a canon server also what this machine keeps to send later",
                 "type": "boolean"
               },
               "repo": {
@@ -64719,6 +64719,87 @@
                 "type": "string"
               }
             },
+            "type": "object"
+          },
+          "KeptCall": {
+            "description": "An opening or a draft that this machine keeps.",
+            "properties": {
+              "actor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "again": {
+                "description": "The command line that says it again. An answer is added to it.",
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "id": {
+                "description": "What `works withdraw` takes to give it up: the id of the work of an opening.",
+                "type": "string"
+              },
+              "operation": {
+                "description": "`works.open` or `works.save`.",
+                "type": "string"
+              },
+              "place": {
+                "description": "Where it lies: the folder of an opening, the file of a draft.",
+                "type": "string"
+              },
+              "refused": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/KeptRefusal"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What canon said to it; absent while it was not sent, or nobody knows whether it arrived."
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "work": {
+                "description": "The work that is opened, or whose draft it is.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "operation",
+              "work",
+              "at",
+              "place",
+              "again"
+            ],
+            "type": "object"
+          },
+          "KeptRefusal": {
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "hint": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
             "type": "object"
           },
           "WorkKind": {
@@ -64812,6 +64893,13 @@
           "WorkListReport": {
             "description": "The `works list` report.",
             "properties": {
+              "kept": {
+                "description": "With `--mine`, on a canon server: what this machine keeps because it was not sent yet or was refused, the oldest first.",
+                "items": {
+                  "$ref": "#/schemas/KeptCall"
+                },
+                "type": "array"
+              },
               "works": {
                 "items": {
                   "$ref": "#/schemas/WorkLine"
@@ -69128,7 +69216,7 @@
             "domain": {
               "pattern": "^[A-Za-z0-9._~:@-]+$"
             },
-            "help": "The work: its id, or 8 or more digits of its short number",
+            "help": "The work: its id, or 8 or more digits of its short number; or what this machine keeps, by the id `works list --mine` shows",
             "name": "id",
             "required": true
           },
@@ -69315,7 +69403,7 @@
               "data": {
                 "anyOf": [
                   {
-                    "$ref": "#/schemas/WorkEventReport"
+                    "$ref": "#/schemas/BatchWorkWithdrawReportWorkWithdrawReport"
                   },
                   {
                     "type": "null"
@@ -69359,6 +69447,29 @@
             "title": "BatchReport",
             "type": "object"
           },
+          "BatchWorkWithdrawReportWorkWithdrawReport": {
+            "description": "The `works withdraw` report.",
+            "properties": {
+              "event": {
+                "description": "The event that was recorded; absent when only this machine kept what was given up.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -69378,7 +69489,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The work: its id, or 8 or more digits of its short number",
+                "description": "The work: its id, or 8 or more digits of its short number; or what this machine keeps, by the id `works list --mine` shows",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
@@ -69434,36 +69545,6 @@
               }
             ]
           },
-          "WorkEventReport": {
-            "description": "The report of an event that says something about a work and gives back nothing more.",
-            "properties": {
-              "event": {
-                "description": "The event that was recorded.",
-                "type": "string"
-              },
-              "hold": {
-                "description": "Of a hand-over: the number the next hold has.",
-                "format": "uint32",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "id": {
-                "type": "string"
-              },
-              "state": {
-                "$ref": "#/schemas/WorkState"
-              }
-            },
-            "required": [
-              "id",
-              "event",
-              "state"
-            ],
-            "type": "object"
-          },
           "WorkState": {
             "enum": [
               "open",
@@ -69473,18 +69554,12 @@
             "type": "string"
           },
           "WorkWithdrawReport": {
-            "description": "The report of an event that says something about a work and gives back nothing more.",
+            "description": "The `works withdraw` report.",
             "properties": {
               "event": {
-                "description": "The event that was recorded.",
-                "type": "string"
-              },
-              "hold": {
-                "description": "Of a hand-over: the number the next hold has.",
-                "format": "uint32",
-                "minimum": 0,
+                "description": "The event that was recorded; absent when only this machine kept what was given up.",
                 "type": [
-                  "integer",
+                  "string",
                   "null"
                 ]
               },
@@ -69514,10 +69589,9 @@
             },
             "required": [
               "id",
-              "event",
               "state"
             ],
-            "title": "WorkEventReport",
+            "title": "WorkWithdrawReport",
             "type": "object"
           }
         }
@@ -74051,6 +74125,21 @@
             "code": "WORKFLOW_WAIVER_LASTING_APPLIES",
             "fix": "Nothing to do when the lasting waiver is meant; else a later pull request is not held to the one-pull-request waiver.",
             "meaning": "`workflows waive --one-pr` was recorded on a change that already has a waiver of the trigger without `--one-pr`: that one still covers the change in every pull request"
+          },
+          {
+            "code": "WORK_KEPT",
+            "fix": "Nothing to do: the next `canon works` command that reaches the server sends it. `canon works list --mine` shows what is kept, and `canon works withdraw <id>` gives it up.",
+            "meaning": "an opening or a draft is on this machine alone: the canon server did not take it yet; the message names it and its place"
+          },
+          {
+            "code": "WORK_KEPT_REFUSED",
+            "fix": "Answer an opening by saying it again with `--work <id>` and what the refusal asks for; give a draft to the holder of the work, or claim the work and save it again. `canon works withdraw <id>` gives it up.",
+            "meaning": "canon refused an opening or a draft that this machine keeps, and it is still kept; the message has the refusal and its place"
+          },
+          {
+            "code": "WORK_KEPT_SENT",
+            "fix": "Nothing to do.",
+            "meaning": "an opening or a draft that this machine kept has been sent, and canon took it; the message names the work"
           },
           {
             "code": "WORK_TAKEN_OVER",
