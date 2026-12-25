@@ -34,6 +34,10 @@ To use works, name the files of your design under `items.sources` in `canon.yaml
 
 - A test that proves several scenarios gives each of them a record (`canon-0-64-title-ids`, #426). A title may start with several dotted ids, with only spaces and commas between them (`cart.add.04, cart.add.05: a blank title is refused`), and a Cucumber scenario may have a tag for each. `canon evidence add-all` read the first id alone and said nothing of the others; now each one that is not indexed is named as skipped too. A failure of such a test counts against every scenario it names. An id later in a title is still only a mention.
 
+### Contributors
+
+- Building canon from source takes Rust 1.100.1.
+
 ## 0.63.1 (2026-12-25)
 
 One run that records evidence, such as `canon evidence add-all`, writes one file, however many scenarios it covers (`canon-0-63-1-evidence-storage`). Before, each scenario had a file of its own, and a large repository collected tens of thousands. In canon's own repository 71,180 evidence files become 377, and `canon status` and `canon gate check` use less CPU and memory. A canon server takes videos and pictures, moves old evidence out of the way, and answers calls that come together one after the other instead of failing them all. A delegated approval looks at more before it approves; a person's own approval waits for none of it.
