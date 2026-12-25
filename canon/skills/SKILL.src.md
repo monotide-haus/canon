@@ -26,6 +26,9 @@ If `canon.yaml` has a `remote:` block, the records are on a canon server and the
 paths under `.canon/` in the guides are no files here: read "On a canon server"
 in `canon skills get canon-storage` first.
 
+Before you start something, look whether it exists or somebody has it: `canon works search <word>`, then
+`canon works open <item>`; close it with `canon works close`. `canon skills get canon-works`
+
 ## The working loop
 
 Follow these steps in order for every request that builds, changes or fixes
@@ -511,6 +514,7 @@ The canonical list of these names is `docs/cli/canon.cli.json`.
 | `brief-align` | Brief pass: scenarios cover the brief's flow and the brief still says what they prove. |
 | `brief-polish` | Brief pass: make the brief readable once (clears `prose.*` advisories). |
 | `canon-subject` | Status, subjects and changes: `canon subjects create|adopt|show|move`, `canon changes create`. |
+| `canon-works` | Find what exists, open, hold, hand over and close a work. |
 | `canon-authoring` | Write or reorganize `.feature` specs; the scaffold. |
 | `canon-context` | `canon context`: fields, enums, policy bindings, context packs and prompts. |
 | `canon-vocab` | Typed authoring vocabulary for task atoms. |

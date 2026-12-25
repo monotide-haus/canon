@@ -1,0 +1,138 @@
+# canon-works
+
+Before you start something, find out whether it exists or somebody has it, then say that you do it. A work is somebody
+doing something about an item: a section of the design, a scenario, or a standing subject of the repository.
+
+## A small fix: one line to open, one to close
+
+```bash
+canon works open "design#login" --actor ada
+canon works close --delivered code=3f2a91bc --actor ada
+```
+
+A work on one item is a fix unless `--work-kind` says otherwise. Whoever opens it holds it. `close` takes the one work your
+session holds; its result is a commit, by 7 or more digits. The session is `--session`, or `CANON_SESSION`, or the variable your harness
+sets; keep it the same from opening to closing.
+
+## Find what exists
+
+```bash
+canon items list
+canon works search login
+canon works search login --item "design#login"
+canon works get 5ad569a6
+```
+
+`items list` shows what a work can be about, each with its state: `in_work`, `built` or `open`. `works search` names, for each
+word, how many works each repository has, then the works and results themselves. Search with the words of the thing and with
+those of its parts, and open what you find: a title alone does not tell whether it is the same.
+
+An item is a `#` heading that ends in an id, in the files `items.sources` of `canon.yaml` names:
+
+```yaml
+items:
+  sources:
+    - {id: design, headings: "docs/design/**/*.md"}
+```
+
+`## Login {#login}` is then `design#login`. A scenario is `scenario#<project>/<scenario>`. When nothing fits, take a standing subject:
+`standing#tests`, `standing#branches`, `standing#issues` (`canon items list --source standing` has all ten). Never change or
+reuse the id of a heading.
+
+## Open a work in four parts
+
+1. **Items:** what it is about, one or more.
+2. **Deliverables:** `--deliver <row>=<actor>`, one performer each, or `<row>=none` for a row the work does not need.
+3. **What you found:** for each row you deliver, the closest thing there is (`--closest <row>=<place>`), or where you looked and
+   with which words (`--looked <row>=<place>` with `--words <row>=<words>`).
+4. **A trial**, only when something may already do it: `--able <row>=<place>`, `--tried <row>=<input>`, `--gave <row>=<outcome>`.
+
+| `--work-kind` | rows |
+| --- | --- |
+| `build` | `text`, `code`, `tests`, `measurement`, `review`, `release` |
+| `documentation` | `text`, `review` |
+| `research` | `table`, `decision` |
+| `survey` | `rows`, `table` |
+| `fix` | `code`; it needs none of the parts after the first |
+
+```bash
+canon works open "design#lockout" --work-kind build --actor ada --deliver text=none --deliver code=ada --deliver tests=ada --deliver measurement=none --deliver review=bo --deliver release=none --closest code=src/session.rs --looked tests=tests/ --words tests=lockout --looked review=works --words review=lockout
+```
+
+## When canon asks
+
+**`WORK_ANSWER_REQUIRED`: an open or a withdrawn work is about the same item.** Open it with `canon works get`. If you do not need a
+work of your own, stop here: claim that one when nobody holds it. Otherwise open yours with one answer for each work named:
+
+| `--answer` | you say |
+| --- | --- |
+| `join:<work>` | we do it together |
+| `use:<work>` | I take its result |
+| `rest:<work>` | I do only what it leaves |
+| `split:<work>` | each does other deliverables |
+| `separately:<work>` with `--reason` | mine is another matter; another agent reads this later (`canon works look`) |
+
+**`WORK_REOPEN_REASON_REQUIRED`: the item has a finished result.** Open the result and use it. Only a new reason opens the matter again:
+`--because after:<work>` (something happened since), `omitted` (it left a part out), `wrong`, `changed` (a decision it stands on)
+or `conflicts` (with another result). Another opinion is no reason. Do only what the reason covers.
+
+An answer is recorded and does not wait for anybody. `see also` lines need no answer.
+
+## Hold it, hand it over
+
+```bash
+canon works save 5ad569a6 --file draft.md --actor ada
+canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada
+canon works claim 5ad569a6 --actor bo
+canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor cy
+canon works release 5ad569a6 --actor cy
+```
+
+One session holds a work at a time. Save a draft of the next brief at each step: what is done, what is left, where it stands. Hand over
+with a brief that whoever goes on can start from; `claim` prints it with the draft. `take-over` is for a live hold and needs a reason;
+the former holder is told in its next answer. A holder that makes no call for 24 hours (`works.silent_after_hours`) can be replaced by a
+plain `claim`. Without a server a hold is known in this folder alone, and the answer says so.
+
+When the work waits, say for what, and end it when it does not:
+
+```bash
+canon works ask 5ad569a6 --whom "the owner" --note "Which of the two texts?" --actor ada
+canon works settle 5ad569a6 --note "The first one" --actor ada
+canon works wait 5ad569a6 --on "the release" --actor ada
+```
+
+`settle` needs `--event` when several stand; `canon works get` lists them. `block --on <what>` says what this work keeps from going on.
+
+## Close it
+
+`works close` asks for each row somebody delivers: `--delivered <row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or
+`<row>=decision:<reference>`; or `--passed <row>=<work>` when another work does it. `HEAD` is no result: give the commit
+(`git rev-parse --short HEAD`). For work that is not needed any more, `canon works withdraw <id> --reason "<why>"`.
+
+Closing a work ends no step of a change: evidence, review and the subject's status go on as `canon status` says.
+
+## A work about many things
+
+Give the list as a file, one row a line, with a tab and a version when you know it (canon tells from the version what changed):
+
+```text
+src/a.rs	3f2a91bc
+src/b.rs	3f2a91bc
+```
+
+```bash
+canon works open "standing#tests" --work-kind survey --rows files.txt --actor ada --deliver rows=ada --deliver table=ada --looked rows=docs/ --words rows=coverage --looked table=docs/ --words table=coverage
+canon works close --rows state.txt --delivered rows=files.txt --delivered table=table.md --actor ada
+```
+
+`state.txt` has every row with its state (`done`, `open` or `not_applicable`) and its proof or ground, separated by tabs:
+
+```text
+src/a.rs	done	3f2a91bc
+src/b.rs	not_applicable	generated
+```
+
+The next work on the same list gets the open rows and those that changed since. Half of a list in common with another work is
+asked about like the same item.
+
+**Done when:** `canon works list --mine` shows nothing you have finished (it reads `CANON_ACTOR` and your session).
