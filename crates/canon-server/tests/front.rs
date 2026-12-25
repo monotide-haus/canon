@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
+use canon_model::works_place::{CoveredRepository, WorksPlace, WORKS_ENV};
 use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::http::Front;
@@ -556,6 +557,7 @@ fn canon_printed(
         .env("CANON_RECORDS_REF", RECORDS_REF)
         .env("CANON_TOKEN_NAME", "agent")
         .env("CANON_SERVED", "1")
+        .env(WORKS_ENV, works_of(folder))
         .env("CANON_ROLE", caller.role.expect("a role"))
         .env("CANON_ACTOR", caller.actor.expect("an actor"))
         .env(
@@ -584,6 +586,25 @@ fn canon_printed(
         String::from_utf8(output.stdout).expect("UTF-8"),
         String::from_utf8(output.stderr).expect("UTF-8"),
     )
+}
+
+/// What a server tells canon of the works, for a server of the repository in `folder` alone. The database is where git and the
+/// server do not look.
+fn works_of(folder: &Path) -> String {
+    let place = WorksPlace {
+        db: folder.join(".git/works.db").display().to_string(),
+        here: REPOSITORY.to_string(),
+        private: None,
+        repositories: vec![CoveredRepository {
+            name: REPOSITORY.to_string(),
+            readable: true,
+            writable: true,
+            not_ready: None,
+        }],
+        repeat: false,
+        seen: Vec::new(),
+    };
+    serde_json::to_string(&place).expect("it serializes")
 }
 
 /// `value` without what differs between two runs of one call: times, and the ids made from them.
@@ -2828,6 +2849,25 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
         "workflows.retire",
         "a newer locked version of the workflow; .23 retires one",
     ),
+    ("works.claim", "the work of its number; the tests of the works claim one"),
+    ("works.get", "the work of its number; the tests of the works show one"),
+    ("works.hand", "the work of its number; the tests of the works hand one over"),
+    ("works.open", "the design section it is about; the tests of the works open one"),
+    ("works.release", "the work of its number; the tests of the works let one go"),
+    ("works.save", "the work of its number; the tests of the works save a draft"),
+];
+
+/// The operations of works that are declared and not built yet: each leaves this list when it answers.
+const NOT_BUILT: &[&str] = &[
+    "works.ask",
+    "works.block",
+    "works.close",
+    "works.look",
+    "works.search",
+    "works.settle",
+    "works.take-over",
+    "works.wait",
+    "works.withdraw",
 ];
 
 /// Every operation that writes, in an order in which each example finds the state it needs.
@@ -2881,6 +2921,19 @@ const WRITES: &[&str] = &[
     "changes.reopen",
     "changes.drop",
     "policy.approve",
+    "works.open",
+    "works.claim",
+    "works.save",
+    "works.hand",
+    "works.take-over",
+    "works.ask",
+    "works.wait",
+    "works.block",
+    "works.settle",
+    "works.look",
+    "works.close",
+    "works.withdraw",
+    "works.release",
 ];
 
 /// The records every schema example speaks of, as canon's own test of the examples makes them: subject `demo`, change
@@ -2988,6 +3041,8 @@ impl Example {
                 "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
             )],
             "files.put" => &[("out/receipt.json", "{}\n")],
+            "works.hand" => &[("brief.md", "Go on.\n")],
+            "works.save" => &[("draft.md", "So far.\n")],
             _ => &[],
         };
         Example {
@@ -3101,6 +3156,10 @@ fn unexpected(operation: &str, answered: &Value) -> Option<String> {
     let needs = REFUSED_IN_THIS_STORY
         .iter()
         .find(|(name, _)| *name == operation);
+    if NOT_BUILT.contains(&operation) {
+        let built = !answered.to_string().contains("not built yet");
+        return built.then(|| format!("{operation} is built: drop it from the list: {answered}"));
+    }
     match (answered["ok"] == true, needs) {
         (true, None) | (false, Some(_)) => None,
         (true, Some((_, state))) => Some(format!(
@@ -3134,7 +3193,7 @@ fn not_on_a_server(id: &str) -> bool {
 }
 
 /// What `call` finds wrong with every operation of `served`, called in an order in which each example finds the state it
-/// needs: the write whose file the reads speak of, all reads at once, then the other writes one by one. An operation that
+/// needs: the write whose file the reads speak of, the reads side by side, then the other writes one by one. An operation that
 /// is neither served nor listed as none of a server's, or a write without a place in the order, fails the test.
 fn in_story(served: &Served, call: impl Fn(&str) -> Vec<String> + Sync) -> Vec<String> {
     let ids = operations();
@@ -3163,16 +3222,19 @@ fn in_story(served: &Served, call: impl Fn(&str) -> Vec<String> + Sync) -> Vec<S
 
     let mut problems = call(WRITES[0]);
     let call = &call;
-    problems.extend(std::thread::scope(|scope| {
-        let calls: Vec<_> = reads
-            .iter()
-            .map(|&operation| scope.spawn(move || call(operation)))
-            .collect();
-        calls
-            .into_iter()
-            .flat_map(|call| call.join().expect("a read"))
-            .collect::<Vec<_>>()
-    }));
+    // the server takes 32 requests at once and tells the others to come again
+    for some in reads.chunks(16) {
+        problems.extend(std::thread::scope(|scope| {
+            let calls: Vec<_> = some
+                .iter()
+                .map(|&operation| scope.spawn(move || call(operation)))
+                .collect();
+            calls
+                .into_iter()
+                .flat_map(|call| call.join().expect("a read"))
+                .collect::<Vec<_>>()
+        }));
+    }
     problems.extend(WRITES[1..].iter().flat_map(|operation| call(operation)));
     problems
 }

@@ -1,87 +1,163 @@
-//! The works on a server: what canon is told, what stays out of the records, and which repositories are read again. A stand-in
-//! takes the commands of the works, so that a test sees what it was told; every other call reaches the real `canon` binary.
+//! The works on a server, with the real `canon` binary: what canon is told, what stays out of the records, which repositories are
+//! read again, and an opening whose server is killed. A test named `works_open_NN_…` proves the scenario `works.open.NN`
+//! (`.canon/specs/kind=feature/area=works/`).
+//!
+//! canon runs behind a script that writes down what it was told and can hold a run at one point. It answers nothing itself.
 
 #[path = "support/fixture.rs"]
 mod fixture;
+#[path = "support/git_host.rs"]
+mod git_host;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::{Read as _, Write as _};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use canon_model::works_place::WorksPlace;
-use canon_server::code::{Code, Source, Sources};
+use canon_server::code::{Code, Credential, Credentials, Source, Sources};
+use canon_server::host::Host as RecordsHost;
 use canon_server::import::{import, Request};
 use canon_server::run::{
-    Acting, Answer, Caller, Invocation, Kind, Operations, Output, Placed, Repositories, Repository,
+    Acting, Caller, Invocation, Kind, Operations, Output, Placed, Repositories, Repository,
     RECORDS_REF,
 };
 use canon_server::store::Store;
 use canon_server::{backup, works};
 use fixture::{canon_binary, finding, git, Fixture, REPOSITORY};
+use git_host::{Host, Push};
 use serde_json::{json, Value};
 
 const OTHER: &str = "acme/gadget";
-/// What no file of the server but the database and the folder of private works may hold.
+/// The title of a private work.
 const TITLE: &str = "the-hidden-title";
+/// Who calls, unless a test says somebody else.
+const ADA: (&str, &str) = ("ada-the-actor", "ada-the-session");
+const BO: (&str, &str) = ("bo-the-actor", "bo-the-session");
 
+#[derive(Debug)]
+struct Signed;
+
+impl Credentials for Signed {
+    fn credential(&self, _owner: &str) -> Result<Credential, String> {
+        Ok(Credential {
+            username: "canon".to_string(),
+            secret: "records".to_string(),
+        })
+    }
+}
+
+/// Two repositories on one server; the records of the first can live on a git host.
 struct World {
     fixture: Fixture,
+    host: Option<Host>,
     store: Arc<Store>,
-    code: Arc<Code>,
     operations: Operations,
-    told: PathBuf,
+    tools: PathBuf,
 }
 
 fn named(name: &str) -> Repository {
     Repository::parse(name).unwrap()
 }
 
-/// The stand-in: it writes down what it was told and does as little as the command needs.
-fn stand_in(place: &Path, told: &Path) {
+/// The real binary behind the script. While the file `<tools>/hold-<command>` is there, a run of that command makes `reached`
+/// and waits: an index before it begins, an opening after it ended and before the server hears of it.
+fn behind_a_script(tools: &Path) -> PathBuf {
     let script = format!(
         r#"#!/bin/sh
-case "$1" in
-works|works-index|works-backup) ;;
-*) exec '{real}' "$@" ;;
-esac
-input=; [ "$1" = works ] && input=$(cat)
-printf '%s\t%s\n' "$1 $2" "$CANON_WORKS" >> '{told}'
-db=$(printf '%s' "$CANON_WORKS" | sed 's/.*"db":"\([^"]*\)".*/\1/')
-case "$1 $2" in
-"works-index "*) case "$CANON_WORKS" in *'"here":"acme/gadget"'*) [ -e '{told}.broken' ] && exit 1 ;; esac ;;
-"works-backup "*) cp "$db" "$3" ;;
-"works open") case "$CANON_WORKS" in *'"repeat":true'*) ;; *)
-  mkdir -p .canon/ledger/kind=work_event/work=w1
-  echo '{{"event":"private"}}' > .canon/ledger/kind=work_event/work=w1/w1_1.json ;; esac ;;
-"works save") [ -e draft.md ] || exit 1; echo "$input" >> "$db" ;;
-"works get") printf '{{"ok":false,"error":{{"message":"`%s` is damaged"}}}}\n' "$db"; exit 2 ;;
-esac
-echo '{{"ok":true,"data":{{"title":"{TITLE}"}}}}'
+cd_tools='{tools}'
+[ -n "$CANON_WORKS" ] && printf '%s\t%s\n' "$1 $2" "$CANON_WORKS" >> "$cd_tools/told"
+if [ "$1" = works-index ] && [ -e "$cd_tools/hold-index" ]; then
+  touch "$cd_tools/reached"
+  while [ -e "$cd_tools/hold-index" ]; do sleep 0.05; done
+fi
+if [ "$1 $2" = "works open" ] && [ -e "$cd_tools/hold-open" ]; then
+  '{real}' "$@"
+  code=$?
+  touch "$cd_tools/reached"
+  while [ -e "$cd_tools/hold-open" ]; do sleep 0.05; done
+  exit $code
+fi
+exec '{real}' "$@"
 "#,
+        tools = tools.display(),
         real = canon_binary().display(),
-        told = told.display(),
     );
-    // `works-backup --output <path>` has its path in the third place
-    fs::write(place, script).unwrap();
+    let place = tools.join("canon");
+    fs::write(&place, script).unwrap();
     let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-    fs::set_permissions(place, runs).unwrap();
+    fs::set_permissions(&place, runs).unwrap();
+    fs::write(tools.join("told"), "").unwrap();
+    place
+}
+
+fn agent() -> Caller {
+    Caller {
+        kind: Kind::Agent,
+        name: "host-a".to_string(),
+        repositories: Repositories::All,
+        may_approve: false,
+        may_write: true,
+    }
+}
+
+fn reader() -> Caller {
+    Caller {
+        may_write: false,
+        ..agent()
+    }
+}
+
+/// One call, by Ada's token and session until it says otherwise.
+struct Call<'a> {
+    repository: &'a str,
+    caller: Caller,
+    who: (&'a str, &'a str),
+    key: Option<&'a str>,
+    file: Option<&'a str>,
+}
+
+impl Default for Call<'_> {
+    fn default() -> Self {
+        Call {
+            repository: REPOSITORY,
+            caller: agent(),
+            who: ADA,
+            key: None,
+            file: None,
+        }
+    }
 }
 
 impl World {
     fn new() -> World {
+        World::with(false, true)
+    }
+
+    /// `hosted`: the records of the first repository live on a git host. `backed_up`: the settings name a backup folder.
+    fn with(hosted: bool, backed_up: bool) -> World {
         let fixture = Fixture::new();
-        let host = |name: &str| fixture.hosts().join(format!("{name}.git"));
-        let (from, to) = (host(REPOSITORY), host(OTHER));
-        let clone = [
-            "clone",
-            "-q",
-            "--mirror",
-            from.to_str().unwrap(),
-            to.to_str().unwrap(),
-        ];
-        git(&fixture.hosts(), &clone);
-        let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+        let of = |name: &str| fixture.hosts().join(format!("{name}.git"));
+        let (from, to) = (of(REPOSITORY), of(OTHER));
+        let (from, to) = (from.to_str().unwrap(), to.to_str().unwrap());
+        git(&fixture.hosts(), &["clone", "-q", "--mirror", from, to]);
+        let host = hosted.then(|| {
+            let root = fixture.scratch("records");
+            let bare = fixture.scratch("records/acme-widget.git");
+            let init = ["init", "-q", "--bare", "--initial-branch=main", "."];
+            git(&bare, &init);
+            Host::start(root, |user, secret| (user, secret) == ("canon", "records"))
+        });
+        let records = host.as_ref().map(|host| {
+            let url = format!("{}/{{owner}}-{{name}}.git", host.url);
+            RecordsHost::new(&url, Some(Arc::new(Signed)), [named(REPOSITORY)])
+        });
+        let data = fixture.scratch("data");
+        let store = Arc::new(Store::open(&data).unwrap().on_host(records));
         let source = Source {
             base: format!("file://{}", fixture.hosts().display()),
             credentials: None,
@@ -96,64 +172,89 @@ impl World {
         for name in [REPOSITORY, OTHER] {
             import(&store, &code, &named(name), &request).unwrap();
         }
+        if hosted {
+            store.tend(&code, &named(REPOSITORY)).unwrap();
+        }
         let tools = fixture.scratch("tools");
-        fs::create_dir_all(&tools).unwrap();
-        let (canon, told) = (tools.join("canon"), tools.join("told"));
-        stand_in(&canon, &told);
-        fs::write(&told, "").unwrap();
+        let backups = backed_up.then(|| fixture.scratch("backups"));
         let operations = Operations::new(
             Arc::<Store>::clone(&store),
             Arc::<Code>::clone(&code),
-            canon,
+            behind_a_script(&tools),
             canon_server::VERSION,
         )
-        .with_works(&fixture.scratch("data"), Some(&fixture.scratch("backups")));
+        .with_works(&data, backups.as_deref());
         World {
             fixture,
+            host,
             store,
-            code,
             operations,
-            told,
+            tools,
         }
     }
 
-    fn call_as(
-        &self,
-        caller: &Caller,
-        operation: &str,
-        input: Value,
-        key: Option<&str>,
-        files: Vec<Placed>,
-    ) -> Result<Answer, atip::Error> {
+    /// canon's answer, a refusal of canon's included, or the server's own refusal.
+    fn asked(&self, operation: &str, input: Value, call: Call<'_>) -> Result<Value, atip::Error> {
         let Value::Object(input) = input else {
             panic!("{input} is no object")
         };
-        self.operations.call(Invocation {
-            repository: &named(REPOSITORY),
+        let files = call.file.map(|text| {
+            let name = ["file", "rows"]
+                .iter()
+                .find_map(|argument| input.get(*argument)?.as_str())
+                .unwrap();
+            let source = self.fixture.scratch("sent").join(format!("{text:p}"));
+            fs::write(&source, text).unwrap();
+            Placed {
+                path: name.to_string(),
+                source,
+            }
+        });
+        let answer = self.operations.call(Invocation {
+            repository: &named(call.repository),
             operation,
             input,
             commit: None,
-            caller,
+            caller: &call.caller,
             acting: Acting::Agent {
-                actor: Some("ada-the-actor"),
-                session: Some("ada-the-session"),
-                role: Some("implementer"),
+                actor: Some(call.who.0),
+                session: Some(call.who.1),
+                role: Some("reviewer"),
             },
-            key,
-            files,
+            key: call.key,
+            files: files.into_iter().collect(),
             output: Output::Json,
-        })
+        })?;
+        Ok(serde_json::from_str(&answer.run.stdout).unwrap())
     }
 
-    fn call(&self, operation: &str, input: Value, key: Option<&str>) -> Answer {
-        self.call_as(&agent(), operation, input, key, Vec::new())
-            .unwrap()
+    /// The data of a call that succeeds.
+    fn ok(&self, operation: &str, input: Value, call: Call<'_>) -> Value {
+        let answer = self.asked(operation, input, call).unwrap();
+        assert_eq!(answer["ok"], true, "{operation}: {answer:#}");
+        answer["data"].clone()
     }
 
-    /// The runs of the stand-in since the last look, each with what it was told.
+    /// The error of a call canon refuses, as text and as its code.
+    fn refused(&self, operation: &str, input: Value, call: Call<'_>, code: &str) -> String {
+        let answer = self.asked(operation, input, call).unwrap();
+        assert_eq!(answer["error"]["code"], code, "{operation}: {answer:#}");
+        answer["error"].to_string()
+    }
+
+    fn open(&self, item: &str, key: &str) -> String {
+        let call = Call {
+            key: Some(key),
+            ..Call::default()
+        };
+        id_of(&self.ok("works.open", json!({"items": [item]}), call))
+    }
+
+    /// The runs about works since the last look, each with what it was told.
     fn told(&self) -> Vec<(String, WorksPlace)> {
-        let text = fs::read_to_string(&self.told).unwrap();
-        fs::write(&self.told, "").unwrap();
+        let place = self.tools.join("told");
+        let text = fs::read_to_string(&place).unwrap();
+        fs::write(&place, "").unwrap();
         text.lines()
             .map(|line| {
                 let (command, place) = line.split_once('\t').unwrap();
@@ -162,216 +263,499 @@ impl World {
             .collect()
     }
 
-    /// The repositories that were read again since the last look.
-    fn read_again(&self) -> Vec<String> {
+    /// Whether the other repository was read again since the last look.
+    fn read_again(&self) -> bool {
         self.told()
-            .into_iter()
-            .filter(|(command, _)| command.starts_with("works-index"))
-            .map(|(_, place)| place.here)
-            .collect()
+            .iter()
+            .any(|(command, place)| command.starts_with("works-index") && place.here == OTHER)
     }
 
-    fn folder(&self) -> PathBuf {
-        self.store.folder(&named(REPOSITORY)).unwrap()
+    fn hold(&self, command: &str, holds: bool) {
+        let place = self.tools.join(format!("hold-{command}"));
+        if holds {
+            fs::write(place, "").unwrap();
+        } else {
+            fs::remove_file(place).unwrap();
+        }
+    }
+
+    fn until_held(&self) {
+        let reached = self.tools.join("reached");
+        until("a run is held", || reached.exists());
+        fs::remove_file(reached).unwrap();
+    }
+
+    fn folder(&self, name: &str) -> PathBuf {
+        self.store.folder(&named(name)).unwrap()
     }
 
     fn tip(&self) -> String {
-        git(&self.folder(), &["rev-parse", RECORDS_REF])
+        git(&self.folder(REPOSITORY), &["rev-parse", RECORDS_REF])
+    }
+
+    fn bare(&self) -> PathBuf {
+        self.fixture.scratch("records/acme-widget.git")
+    }
+
+    /// Every file and every git object of the server, its git host and its backups that holds `text`, but for the database of the
+    /// works and the folder of private ones. A bundle and a pack are read by git, since they are compressed.
+    fn holding(&self, text: &str) -> BTreeSet<String> {
+        let mut found = BTreeSet::new();
+        for root in ["data", "records", "backups", "log"] {
+            search(&self.fixture.scratch(root), text, &mut found);
+        }
+        found
     }
 }
 
-fn agent() -> Caller {
-    Caller {
-        kind: Kind::Agent,
-        name: "host-a".to_string(),
-        repositories: Repositories::All,
-        may_approve: false,
-        may_write: true,
+fn id_of(opened: &Value) -> String {
+    opened["id"].as_str().unwrap().to_string()
+}
+
+fn until(what: &str, mut is: impl FnMut() -> bool) {
+    let since = Instant::now();
+    while !is() {
+        assert!(since.elapsed() < Duration::from_secs(60), "until {what}");
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
-/// Every file below `folder` that holds `text`.
-fn holding(folder: &Path, text: &str) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    for entry in fs::read_dir(folder).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            found.extend(holding(&path, text));
-        } else if String::from_utf8_lossy(&fs::read(&path).unwrap_or_default()).contains(text) {
-            found.push(path);
+fn holds(bytes: &[u8], text: &str) -> bool {
+    String::from_utf8_lossy(bytes).contains(text)
+}
+
+/// Whether an object of the git folder `dir` holds `text`, one that no ref reaches included.
+fn in_an_object(dir: &Path, text: &str) -> bool {
+    let mut git = Command::new("git")
+        .current_dir(dir)
+        .args(["cat-file", "--batch-all-objects", "--batch", "--unordered"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let count = Command::new("grep")
+        .args(["-a", "-c", "-F", "-e", text])
+        .stdin(git.stdout.take().unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        git.wait().unwrap().success(),
+        "git cat-file in {}",
+        dir.display()
+    );
+    String::from_utf8(count.stdout).unwrap().trim() != "0"
+}
+
+fn search(folder: &Path, text: &str, found: &mut BTreeSet<String>) {
+    let grep = Command::new("grep")
+        .args(["-r", "-a", "-l", "-F"])
+        .args(["--exclude=works.db*", "--exclude-dir=works-private"])
+        .args(["-e", text])
+        .arg(folder)
+        .output()
+        .unwrap();
+    let files = String::from_utf8(grep.stdout).unwrap();
+    found.extend(files.lines().map(str::to_string));
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        let is_git = ["objects", "refs"]
+            .iter()
+            .all(|part| folder.join(part).is_dir());
+        if is_git && in_an_object(&folder, text) {
+            found.insert(format!("{} (an object)", folder.display()));
+        }
+        for entry in fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() && !path.is_symlink() && !is_git {
+                folders.push(path);
+            } else if path.extension().is_some_and(|end| end == "bundle") {
+                let unpacked = tempfile::tempdir().unwrap();
+                let (from, to) = (path.to_str().unwrap(), unpacked.path().join("all"));
+                let clone = ["clone", "-q", "--mirror", from, to.to_str().unwrap()];
+                git(unpacked.path(), &clone);
+                if in_an_object(&to, text) {
+                    found.insert(format!("{from} (an object)"));
+                }
+            }
         }
     }
-    found
 }
 
 #[test]
-fn a_write_about_a_work_leaves_no_answer_and_no_name_in_the_records_and_a_repeat_is_answered_again()
-{
+fn a_write_about_a_work_leaves_no_answer_and_no_name_beside_the_records_and_a_repeat_is_answered_again(
+) {
     let world = World::new();
-    let open = |title: &str| {
-        let input = json!({"items": ["standing#tests"], "title": title});
-        world.call_as(&agent(), "works.open", input, Some("k1"), Vec::new())
+    let call = || Call {
+        key: Some("k1"),
+        ..Call::default()
     };
-    let first = open(TITLE).unwrap();
-    assert!(first.run.stdout.contains(TITLE));
-    let message = git(
-        &world.folder(),
-        &["log", "-1", "--format=%an %cn %B", RECORDS_REF],
-    );
+    let input = |title: &str| json!({"items": ["standing#tests"], "title": title});
+    let first = world.ok("works.open", input("Tests"), call());
+    let folder = world.folder(REPOSITORY);
+    let message = git(&folder, &["log", "-1", "--format=%an %cn %B", RECORDS_REF]);
     assert!(message.contains("works.open"), "{message}");
-    for hidden in ["ada-the-actor", "ada-the-session", TITLE] {
+    let changed = git(&folder, &["show", "--name-only", "--format=", RECORDS_REF]);
+    let (records, receipts): (Vec<&str>, Vec<&str>) = changed
+        .lines()
+        .partition(|path| path.contains("/kind=work_event/"));
+    assert_eq!((records.len(), receipts.len()), (1, 1), "{changed}");
+    let receipt = fs::read_to_string(folder.join(receipts[0])).unwrap();
+    for hidden in [ADA.0, ADA.1, "Tests", id_of(&first).as_str()] {
         assert!(!message.contains(hidden), "{message}");
-        assert_eq!(holding(&world.folder(), hidden), Vec::<PathBuf>::new());
+        assert!(!receipt.contains(hidden), "{receipt}");
     }
 
     world.told();
     let tip = world.tip();
-    let again = open(TITLE).unwrap();
-    assert_eq!(again.run, first.run);
+    let again = world.ok("works.open", input("Tests"), call());
+    assert_eq!(
+        (&again["id"], &again["hold"]),
+        (&first["id"], &first["hold"])
+    );
     assert_eq!(world.tip(), tip, "a repeat records nothing");
-    let opened = |told: Vec<(String, WorksPlace)>| -> Vec<bool> {
-        told.into_iter()
-            .filter(|(command, _)| command == "works open")
-            .map(|(_, place)| place.repeat)
-            .collect()
-    };
-    assert_eq!(opened(world.told()), [true]);
-    let refused = open("another").unwrap_err();
-    assert_eq!(refused.code(), "IDEMPOTENCY_KEY_CONFLICT");
-    assert_eq!(opened(world.told()), Vec::<bool>::new());
+    let told = world.told();
+    let (_, place) = told
+        .iter()
+        .find(|(command, _)| command == "works open")
+        .unwrap();
+    assert!(place.repeat);
+    let refused = world.asked("works.open", input("another"), call());
+    assert_eq!(refused.unwrap_err().code(), "IDEMPOTENCY_KEY_CONFLICT");
 }
 
 #[test]
-fn works_hold_11_who_holds_a_work_makes_no_commit_and_takes_the_right_to_write() {
+fn works_hold_01_of_two_claims_at_once_one_holds() {
     let world = World::new();
-    let tip = world.tip();
-    let draft = world.fixture.scratch("sent").join("draft");
-    fs::write(&draft, TITLE).unwrap();
-    let save = |caller: &Caller| {
-        let file = Placed {
-            path: "draft.md".to_string(),
-            source: draft.clone(),
+    let input = json!({"items": ["standing#tests"], "noClaim": true});
+    let call = Call {
+        key: Some("k1"),
+        ..Call::default()
+    };
+    let id = id_of(&world.ok("works.open", input, call));
+    let claim = |who| {
+        let call = Call {
+            who,
+            ..Call::default()
         };
-        let input = json!({"id": "w1", "file": "draft.md"});
-        world.call_as(caller, "works.save", input, Some("k"), vec![file])
+        world.asked("works.claim", json!({"id": id}), call).unwrap()
     };
-    for _ in 0..3 {
-        assert_eq!(save(&agent()).unwrap().run.exit, 0);
-        assert_eq!(
-            world
-                .call("works.claim", json!({"id": "w1"}), Some("k"))
-                .run
-                .exit,
-            0
-        );
-        assert_eq!(world.call("works.release", json!({}), None).run.exit, 0);
+    let answers = std::thread::scope(|scope| {
+        let both = [ADA, BO].map(|who| scope.spawn(move || (who, claim(who))));
+        both.map(|one| one.join().unwrap())
+    });
+    let (won, lost): (Vec<_>, Vec<_>) = answers
+        .into_iter()
+        .partition(|(_, answer)| answer["ok"] == true);
+    assert_eq!((won.len(), lost.len()), (1, 1), "{won:?} {lost:?}");
+    let error = &lost[0].1["error"];
+    assert_eq!(error["code"], "WORK_HOLD_CONFLICT", "{error:#}");
+    assert!(error.to_string().contains(won[0].0 .0), "{error:#}");
+}
+
+#[test]
+fn works_hold_11_claims_and_drafts_make_no_record_and_take_the_right_to_write() {
+    let world = World::new();
+    let input = json!({"items": ["standing#tests"], "noClaim": true});
+    let call = Call {
+        key: Some("k1"),
+        ..Call::default()
+    };
+    let id = id_of(&world.ok("works.open", input, call));
+    let tip = world.tip();
+    world.ok("works.claim", json!({"id": id}), Call::default());
+    let save = |caller: Caller, text: &str| {
+        let call = Call {
+            caller,
+            file: Some(text),
+            key: Some("a key of a client"),
+            ..Call::default()
+        };
+        world.asked("works.save", json!({"id": id, "file": "draft.md"}), call)
+    };
+    for number in 1..=10 {
+        let saved = save(agent(), &format!("draft {number}")).unwrap();
+        assert_eq!(saved["ok"], true, "{saved:#}");
     }
+    let held = world.ok("works.get", json!({"id": id}), Call::default());
+    assert_eq!(held["draft"]["text"], "draft 10");
+    assert_eq!(save(reader(), "no").unwrap_err().code(), "OWNER_DENIED");
+    world.ok("works.release", json!({"work": id}), Call::default());
     assert_eq!(world.tip(), tip);
-    assert!(!world.folder().join("draft.md").exists());
-    let reader = Caller {
-        may_write: false,
-        ..agent()
+    assert!(!world.folder(REPOSITORY).join("draft.md").exists());
+}
+
+#[test]
+fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
+    let world = World::new();
+    let id = world.open("standing#tests", "k1");
+    let hand = Call {
+        key: Some("k2"),
+        file: Some("go on with the slow ones"),
+        ..Call::default()
     };
-    assert_eq!(save(&reader).unwrap_err().code(), "OWNER_DENIED");
+    let to_bo = json!({"id": id, "to": BO.0, "file": "brief.md"});
+    let handed = world.ok("works.hand", to_bo, hand);
+    let shown = |world: &World| {
+        let input = json!({"id": id, "events": true});
+        world.ok("works.get", input, Call::default())
+    };
+    let before = shown(&world);
+    for name in ["works.db", "works.db-wal", "works.db-shm"] {
+        drop(fs::remove_file(world.fixture.scratch("data").join(name)));
+    }
+    let after = shown(&world);
+    for member in ["id", "title", "state", "brief", "record"] {
+        assert_eq!(after[member], before[member], "{member}");
+    }
+    let bo = Call {
+        who: BO,
+        ..Call::default()
+    };
+    let claimed = world.ok("works.claim", json!({"id": id}), bo);
+    assert_eq!(
+        claimed["hold"], handed["hold"],
+        "one more than in the records"
+    );
 }
 
 #[test]
 fn another_repository_is_read_again_when_its_works_or_items_moved_and_not_for_a_review() {
     let world = World::new();
-    let search = || world.call("works.search", json!({"words": ["login"]}), None);
-    search();
-    assert_eq!(world.read_again(), [OTHER]);
-    search();
-    assert_eq!(world.read_again(), Vec::<String>::new());
+    // each opening is about another item, so none asks for an answer
+    world.open("standing#branches", "k1");
+    assert!(world.read_again());
+    world.open("standing#issues", "k2");
+    assert!(!world.read_again());
 
-    let write = |operation: &str, role: &str, input: Value| {
-        let Value::Object(input) = input else {
-            panic!("no object")
+    let write = |operation: &str, input: Value| {
+        let call = Call {
+            repository: OTHER,
+            key: Some(operation),
+            ..Call::default()
         };
-        let answer = world
-            .operations
-            .call(Invocation {
-                repository: &named(OTHER),
-                operation,
-                input,
-                commit: None,
-                caller: &agent(),
-                acting: Acting::Agent {
-                    actor: Some("rev"),
-                    session: Some("rev-1"),
-                    role: Some(role),
-                },
-                key: None,
-                files: Vec::new(),
-                output: Output::Json,
-            })
-            .unwrap();
-        assert_eq!(answer.run.exit, 0, "{answer:?}");
+        world.ok(operation, input, call);
     };
     let noted = finding(2, 1, &world.fixture.reviewed);
-    write("findings.create", "reviewer", noted);
-    search();
-    assert_eq!(
-        world.read_again(),
-        Vec::<String>::new(),
-        "no work and no item"
-    );
+    write("findings.create", noted);
+    world.open("standing#tests", "k3");
+    assert!(!world.read_again(), "no work and no item");
 
     write(
         "subjects.create",
-        "planner",
         json!({"id": "sign-out", "domain": "auth", "title": "Sign out"}),
     );
     write(
         "changes.create",
-        "planner",
-        json!({"id": "sign-out-page", "subject": "sign-out", "title": "Sign out", "actor": "rev"}),
+        json!({"id": "sign-out-page", "subject": "sign-out", "title": "Sign out"}),
     );
-    search();
+    world.open("standing#releases", "k4");
+    assert!(world.read_again(), "a new change may link sections");
+}
+
+#[test]
+fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_private_work() {
+    let world = World::new();
+    let call = |key| Call {
+        key: Some(key),
+        ..Call::default()
+    };
+    let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true, "directive": ["private-directive-7"]});
+    let id = id_of(&world.ok("works.open", input, call("k1")));
+    let brief = "the private brief";
+    let hand = Call {
+        file: Some(brief),
+        ..call("k2")
+    };
+    let to = json!({"id": id, "to": "cy-the-receiver", "file": "brief.md"});
+    world.ok("works.hand", to, hand);
+    let private = works::private_below(&world.fixture.scratch("backups"));
+    let canon = world.tools.join("canon");
+    let backups = world.fixture.scratch("backups");
+    let report = backup::backup(&world.store, &canon, Some(&private), &backups).unwrap();
+    assert_eq!(report["works"], true);
+
+    for hidden in [
+        TITLE,
+        brief,
+        "cy-the-receiver",
+        "private-directive-7",
+        ADA.0,
+        ADA.1,
+    ] {
+        assert_eq!(world.holding(hidden), BTreeSet::new(), "{hidden}");
+    }
+    assert!(
+        !world.holding(&id).is_empty(),
+        "the search finds what is there"
+    );
+    let events = world
+        .folder(REPOSITORY)
+        .join(format!(".canon/ledger/kind=work_event/work={id}"));
+    let mut states = Vec::new();
+    for file in fs::read_dir(events).unwrap() {
+        let event: Value =
+            serde_json::from_slice(&fs::read(file.unwrap().path()).unwrap()).unwrap();
+        states.push((event["actor"]["agent_id"].clone(), event["state"].clone()));
+    }
+    assert_eq!(states, vec![(json!("private"), json!("open")); 2]);
+
+    // the backup alone brings it back, to a server that has another folder for private works
+    let empty = Store::open(&world.fixture.scratch("after")).unwrap();
+    let anew = world.fixture.scratch("after-private");
+    assert!(works::restore(&empty, Some(&anew), &backups).unwrap());
+    let db = world.fixture.scratch("after").join("works.db");
+    assert!(holds(&fs::read(&db).unwrap(), TITLE));
+    assert_eq!(fs::read_dir(&anew).unwrap().count(), 2);
+    fs::write(&db, "newer").unwrap();
+    assert!(!works::restore(&empty, Some(&anew), &backups).unwrap());
+    assert_eq!(fs::read(&db).unwrap(), b"newer", "nothing is replaced");
+}
+
+#[test]
+fn works_open_17_a_work_over_two_repositories_is_one_work() {
+    let world = World::new();
+    let there = format!("{OTHER}:standing#tests");
+    let input = json!({
+        "items": ["standing#tests", there], "workKind": "documentation", "title": "Tests in both",
+        "deliver": ["text=ada", "review=bo"], "closest": ["text=README.md", "review=README.md"],
+    });
+    let call = Call {
+        key: Some("k1"),
+        ..Call::default()
+    };
+    let id = id_of(&world.ok("works.open", input, call));
+    let from = |repository| Call {
+        repository,
+        key: Some("k2"),
+        ..Call::default()
+    };
+    // the other repository's runs take the work from the database
+    until("the work is read", || {
+        let answer = world.asked("works.get", json!({"id": id}), from(OTHER));
+        answer.unwrap()["ok"] == true
+    });
+    for repository in [REPOSITORY, OTHER] {
+        let shown = world.ok("works.get", json!({"id": id}), from(repository));
+        assert_eq!(shown["title"], "Tests in both", "{shown:#}");
+        let own = json!({"items": ["standing#tests"]});
+        let refusal = world.refused("works.open", own, from(repository), "WORK_ANSWER_REQUIRED");
+        assert!(refusal.contains(&id), "{refusal}");
+    }
+}
+
+#[test]
+fn works_open_18_two_openings_at_once_on_one_item_do_not_both_pass_unasked() {
+    let world = World::new();
+    let there = || {
+        let input = json!({"items": [format!("{REPOSITORY}:standing#tests")]});
+        let call = Call {
+            repository: OTHER,
+            who: BO,
+            key: Some("k2"),
+            ..Call::default()
+        };
+        (input, call)
+    };
+    let first = std::thread::scope(|scope| {
+        world.hold("open", true);
+        let first = scope.spawn(|| world.open("standing#tests", "k1"));
+        world.until_held();
+        world.hold("open", false);
+        world.hold("index", true);
+        // whether or not the first is recorded by now, nobody has read it
+        let (input, call) = there();
+        let refusal = world.refused("works.open", input, call, "WORK_OPEN_CONFLICT");
+        assert!(refusal.contains("again"), "{refusal}");
+        world.hold("index", false);
+        first.join().unwrap()
+    });
+    let (input, call) = there();
+    let refusal = world.refused("works.open", input, call, "WORK_ANSWER_REQUIRED");
+    assert!(refusal.contains(&first), "{refusal}");
+}
+
+#[test]
+fn works_open_20_a_server_without_a_backup_folder_refuses_a_private_work() {
+    let world = World::with(false, false);
+    let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true});
+    let call = Call {
+        key: Some("k1"),
+        ..Call::default()
+    };
+    world.refused("works.open", input, call, "WORK_PRIVATE_DENIED");
+    assert_eq!(world.holding(TITLE), BTreeSet::new());
+    for entry in fs::read_dir(world.fixture.scratch("data")).unwrap() {
+        let path = entry.unwrap().path();
+        assert!(!path.is_file() || !holds(&fs::read(&path).unwrap(), TITLE));
+    }
+}
+
+#[test]
+fn works_open_21_a_private_work_outlives_the_database() {
+    let world = World::new();
+    let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true});
+    let call = Call {
+        key: Some("k1"),
+        ..Call::default()
+    };
+    let id = id_of(&world.ok("works.open", input, call));
+    for name in ["works.db", "works.db-wal", "works.db-shm"] {
+        drop(fs::remove_file(world.fixture.scratch("data").join(name)));
+    }
+    let shown = world.ok("works.get", json!({"id": id}), Call::default());
     assert_eq!(
-        world.read_again(),
-        [OTHER],
-        "a new change may link sections"
+        (&shown["title"], &shown["state"]),
+        (&json!(TITLE), &json!("open"))
     );
+    let only_reads = Call {
+        caller: reader(),
+        ..Call::default()
+    };
+    let shown = world.ok("works.get", json!({"id": id, "events": true}), only_reads);
+    assert_eq!(shown["state"], "open");
+    assert!(!shown.to_string().contains(TITLE), "{shown:#}");
 }
 
 #[test]
-fn works_search_02_a_repository_that_cannot_be_read_is_named_and_the_others_are_not() {
+fn works_open_22_an_opening_says_which_repositories_were_not_compared() {
     let world = World::new();
-    fs::write(format!("{}.broken", world.told.display()), "").unwrap();
-    world.call("works.search", json!({"words": ["login"]}), None);
-    let told = world.told();
-    let (_, place) = told
-        .iter()
-        .find(|(command, _)| command == "works search")
-        .unwrap();
-    let states: Vec<(&str, bool)> = place
-        .repositories
-        .iter()
-        .map(|held| (held.name.as_str(), held.not_ready.is_some()))
-        .collect();
-    assert_eq!(states, [(OTHER, true), (REPOSITORY, false)]);
+    git(&world.folder(OTHER), &["update-ref", "-d", RECORDS_REF]);
+    let call = |repository| Call {
+        repository,
+        key: Some("k1"),
+        ..Call::default()
+    };
+    let input = || json!({"items": ["standing#tests"]});
+    let opened = world.ok("works.open", input(), call(REPOSITORY));
+    assert_eq!(opened["notCompared"][0]["repository"], OTHER, "{opened:#}");
+    let shown = json!({"id": opened["id"], "events": true});
+    let shown = world.ok("works.get", shown, Call::default());
+    let recorded = shown["record"].to_string();
+    assert!(recorded.contains(OTHER), "{recorded}");
+
+    let refused = world.asked("works.open", input(), call(OTHER)).unwrap_err();
+    assert_eq!(refused.code(), "UPSTREAM_UNAVAILABLE");
+    let told = serde_json::to_value(&refused).unwrap();
+    assert!(told.to_string().contains("retry"), "{told:#}");
 }
 
 #[test]
-fn works_search_04_a_run_is_told_which_repositories_the_token_covers_and_may_write() {
+fn a_run_is_told_which_repositories_the_token_covers_and_may_write() {
     let world = World::new();
-    let covered = |caller: &Caller| {
-        world
-            .call_as(caller, "works.list", json!({}), None, Vec::new())
-            .unwrap();
+    let covered = |caller: Caller| {
+        let call = Call {
+            caller,
+            ..Call::default()
+        };
+        world.ok("works.list", json!({}), call);
         let (_, place) = world.told().pop().unwrap();
         assert_eq!(place.here, REPOSITORY);
-        assert!(place
-            .private
-            .is_some_and(|path| path.ends_with("/works-private")));
         place
             .repositories
             .into_iter()
             .map(|held| (held.name, held.readable, held.writable))
             .collect::<Vec<_>>()
     };
-    let widget_alone = Caller {
+    let widget_alone = || Caller {
         repositories: Repositories::Named(vec![REPOSITORY.to_string()]),
         ..agent()
     };
@@ -381,72 +765,266 @@ fn works_search_04_a_run_is_told_which_repositories_the_token_covers_and_may_wri
             (REPOSITORY.to_string(), own.0, own.1),
         ]
     };
-    assert_eq!(covered(&widget_alone), of((false, false), (true, true)));
-    let reader = Caller {
-        may_write: false,
-        ..agent()
+    assert_eq!(covered(widget_alone()), of((false, false), (true, true)));
+    assert_eq!(covered(reader()), of((true, false), (true, false)));
+
+    // of a repository the token does not cover an opening says that there is one
+    let call = Call {
+        caller: widget_alone(),
+        key: Some("k1"),
+        ..Call::default()
     };
-    assert_eq!(covered(&reader), of((true, false), (true, false)));
+    let opened = world.ok("works.open", json!({"items": ["standing#tests"]}), call);
+    assert_eq!(opened["closedRepositories"], 1, "{opened:#}");
+    assert!(!opened.to_string().contains(OTHER), "{opened:#}");
 }
 
 #[test]
 fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     let world = World::new();
-    world.call("status", json!({}), None);
+    world.ok("status", json!({}), Call::default());
     assert!(
         world.told().is_empty(),
         "no other operation is told of the works"
     );
     let seen = || {
-        world.call("works.list", json!({}), None);
+        world.ok("works.list", json!({}), Call::default());
         let (_, place) = world.told().pop().unwrap();
         place.seen
     };
     let first = seen();
     assert_eq!(first.len(), 1);
-    assert_eq!(
-        (first[0].actor.as_str(), first[0].session.as_str()),
-        ("ada-the-actor", "ada-the-session")
-    );
+    assert_eq!((first[0].actor.as_str(), first[0].session.as_str()), ADA);
     assert!(seen().is_empty(), "at most once a minute");
 }
 
 #[test]
 fn no_answer_says_where_the_server_keeps_the_works() {
     let world = World::new();
-    let answer = world.call("works.get", json!({"id": "w1"}), None);
-    assert!(
-        answer.run.stdout.contains("`works.db` is damaged"),
-        "{answer:?}"
+    let data = world.fixture.scratch("data");
+    fs::write(data.join("works.db"), "no database\n".repeat(400)).unwrap();
+    let refusal = world.refused("works.list", json!({}), Call::default(), "WORKS_DB_CORRUPT");
+    assert!(refusal.contains("works.db"), "{refusal}");
+    assert!(!refusal.contains(data.to_str().unwrap()), "{refusal}");
+}
+
+/// The real server in a process of its own, killed when this is dropped.
+struct Served {
+    child: Child,
+    address: String,
+    token: String,
+}
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        // it may have been killed already
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl World {
+    /// Starts the server and waits until it has read every repository.
+    fn serve(&self) -> Served {
+        let scratch = self.fixture.scratch("settings");
+        let write = |name: &str, text: &str| {
+            let path = scratch.join(name);
+            fs::write(&path, text).unwrap();
+            path.display().to_string()
+        };
+        let (user, secret) = (write("user", "canon"), write("secret", "records"));
+        let settings = format!(
+            "url: http://127.0.0.1:1\ndata: {data}\ncanon: {canon}\nbackup: {{dir: {backups}}}\n\
+             owners: [{{name: acme, code: mirror}}]\n\
+             mirror: {{url: \"http://127.0.0.1:9\", usernameFile: {user}, tokenFile: {secret}}}\n\
+             records: {{url: \"{host}/{{owner}}-{{name}}.git\", usernameFile: {user}, tokenFile: {secret}, repositories: [{REPOSITORY}]}}\n",
+            data = self.fixture.scratch("data").display(),
+            canon = self.tools.join("canon").display(),
+            backups = self.fixture.scratch("backups").display(),
+            host = self.host.as_ref().unwrap().url,
+        );
+        let settings = write("server.yaml", &settings);
+        let server = || Command::new(env!("CARGO_BIN_EXE_canon-server"));
+        let name = format!("host-{}", Instant::now().elapsed().as_nanos());
+        let made = server()
+            .args(["tokens", "create", "--repositories", "*", "--name", &name])
+            .args(["--config", &settings])
+            .output()
+            .unwrap();
+        let made: Value = serde_json::from_slice(&made.stdout).unwrap();
+        let token = made["data"]["token"].as_str().unwrap().to_string();
+        let logs = self.fixture.scratch("log");
+        let log = logs.join(fs::read_dir(&logs).unwrap().count().to_string());
+        let child = server()
+            .args(["serve", "--listen", "127.0.0.1:0", "--config", &settings])
+            .stdout(Stdio::null())
+            .stderr(fs::File::create(&log).unwrap())
+            .spawn()
+            .unwrap();
+        let said = |event: &str| -> Option<Value> {
+            let text = fs::read_to_string(&log).unwrap();
+            text.lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .find(|line| line["event"] == event)
+        };
+        until("the server has read the works", || said("works").is_some());
+        assert_eq!(said("works").unwrap()["notRead"], 0);
+        let address = said("serve").unwrap()["listen"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        Served {
+            child,
+            address,
+            token,
+        }
+    }
+
+    /// The events of works the git host holds, by their paths.
+    fn on_the_host(&self) -> Vec<String> {
+        let below = ".canon/ledger/kind=work_event/";
+        let args = ["ls-tree", "-r", "--name-only", "refs/heads/main", below];
+        git(&self.bare(), &args)
+            .lines()
+            .map(str::to_string)
+            .collect()
+    }
+}
+
+impl Served {
+    /// One call: the status and the answer, `None` when the server went away.
+    fn post(
+        &self,
+        repository: &str,
+        route: &str,
+        input: &Value,
+        key: &str,
+    ) -> Option<(u16, Value)> {
+        let mut socket = TcpStream::connect(&self.address).ok()?;
+        let body = input.to_string();
+        let request = format!(
+            "POST /repos/{repository}/v2/{route} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nAuthorization: Bearer {}\r\n\
+             Canon-Role: implementer\r\nCanon-Actor: {}\r\nCanon-Session: {}\r\nIdempotency-Key: \"{key}\"\r\n\
+             Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            self.address,
+            self.token,
+            ADA.0,
+            ADA.1,
+            body.len()
+        );
+        socket.write_all(request.as_bytes()).ok()?;
+        let mut answer = String::new();
+        socket.read_to_string(&mut answer).ok()?;
+        let (head, body) = answer.split_once("\r\n\r\n")?;
+        let status = head.split(' ').nth(1)?.parse().ok()?;
+        Some((status, serde_json::from_str(body).ok()?))
+    }
+
+    /// [`Served::post`], again while the server says that it cannot tell yet.
+    fn settled(&self, repository: &str, route: &str, input: &Value, key: &str) -> (u16, Value) {
+        let mut last = None;
+        until("the server can tell", || {
+            last = self.post(repository, route, input, key);
+            last.as_ref().is_some_and(|(status, _)| *status < 500)
+        });
+        last.unwrap()
+    }
+}
+
+/// What has not happened yet when the server is killed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Killed {
+    Commit,
+    Index,
+    Answer,
+}
+
+/// An opening of a private work whose server is killed at one point, and what is there after the next start.
+fn an_opening_killed(point: Killed) {
+    let world = World::with(true, true);
+    let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true});
+    let server = world.serve();
+    let host = world.host.as_ref().unwrap();
+    match point {
+        Killed::Commit => world.hold("open", true),
+        Killed::Index => world.hold("index", true),
+        Killed::Answer => {
+            let mut next = host.manner.next.lock().unwrap();
+            next.push_back(Push::AnswerSlow(4000));
+        }
+    }
+    let answered = std::thread::scope(|scope| {
+        let call = scope.spawn(|| server.post(REPOSITORY, "works/open", &input, "k1"));
+        match point {
+            Killed::Answer => {
+                until("the host has it", || !world.on_the_host().is_empty());
+            }
+            _ => world.until_held(),
+        }
+        let pid = server.child.id().to_string();
+        assert!(Command::new("kill")
+            .args(["-9", &pid])
+            .status()
+            .unwrap()
+            .success());
+        call.join().unwrap()
+    });
+    drop(server);
+    match point {
+        Killed::Commit => {
+            assert_eq!(answered, None);
+            assert_eq!(world.on_the_host(), Vec::<String>::new());
+            world.hold("open", false);
+        }
+        Killed::Index => world.hold("index", false),
+        Killed::Answer => assert_eq!(answered, None),
+    }
+
+    let server = world.serve();
+    let (status, first) = server.settled(REPOSITORY, "works/open", &input, "k1");
+    assert_eq!(status, 200, "{point:?}: {first:#}");
+    let (_, again) = server.settled(REPOSITORY, "works/open", &input, "k1");
+    for member in ["id", "title", "hold"] {
+        assert_eq!(first["data"][member], again["data"][member], "{point:?}");
+    }
+    if let Some((status, answer)) = answered {
+        assert_eq!((status, &answer["data"]["id"]), (200, &first["data"]["id"]));
+    }
+    assert_eq!(world.on_the_host().len(), 1, "{point:?}: one event");
+    let id = id_of(&first["data"]);
+    assert!(world.on_the_host()[0].contains(&id), "{point:?}");
+    // the other repository's openings know of it
+    let there = json!({"items": [format!("{REPOSITORY}:standing#tests")]});
+    let (_, refusal) = server.settled(OTHER, "works/open", &there, "k2");
+    assert_eq!(
+        refusal["error"]["code"], "WORK_ANSWER_REQUIRED",
+        "{point:?}: {refusal:#}"
     );
+    assert!(refusal.to_string().contains(&id), "{point:?}: {refusal:#}");
+
+    let bundle = "acme/widget/repository.bundle";
+    let bundle = world.fixture.scratch("backups").join(bundle);
+    until("the server made a backup", || bundle.is_file());
+    drop(server);
+    let list = world.ok("works.list", json!({}), Call::default());
+    let works = list["works"].as_array().unwrap();
+    assert_eq!(works.len(), 1, "{point:?}: {list:#}");
+    assert_eq!(works[0]["title"], TITLE, "{point:?}");
+    assert_eq!(works[0]["holder"]["actor"], ADA.0, "{point:?}");
+    assert_eq!(world.holding(TITLE), BTreeSet::new(), "{point:?}");
 }
 
 #[test]
-fn a_backup_copies_the_works_and_a_restore_replaces_none() {
-    let world = World::new();
-    let data = world.fixture.scratch("data");
-    let private = works::private_below(&world.fixture.scratch("backups"));
-    fs::write(data.join("works.db"), "the works").unwrap();
-    fs::write(private.join("e1.json"), TITLE).unwrap();
-    let out = world.fixture.scratch("elsewhere");
-    let canon = world.told.with_file_name("canon");
-    let report = backup::backup(&world.store, &canon, Some(&private), &out).unwrap();
-    assert_eq!(report["works"], true);
-    assert_eq!(fs::read(out.join("works.db")).unwrap(), b"the works");
-    assert_eq!(
-        holding(&out, TITLE),
-        [out.join("works-private/e1.json")],
-        "no bundle holds a private work"
-    );
+fn works_open_19_an_opening_killed_before_its_commit_opens_once() {
+    an_opening_killed(Killed::Commit);
+}
 
-    let empty = Store::open(&world.fixture.scratch("after")).unwrap();
-    let anew = world.fixture.scratch("after-private");
-    assert!(works::restore(&empty, Some(&anew), &out).unwrap());
-    let db = world.fixture.scratch("after").join("works.db");
-    assert_eq!(fs::read(&db).unwrap(), b"the works");
-    assert_eq!(fs::read_to_string(anew.join("e1.json")).unwrap(), TITLE);
-    fs::write(&db, "newer").unwrap();
-    assert!(!works::restore(&empty, Some(&anew), &out).unwrap());
-    assert_eq!(fs::read(&db).unwrap(), b"newer");
-    drop(world.code);
+#[test]
+fn works_open_19_an_opening_killed_before_the_index_opens_once() {
+    an_opening_killed(Killed::Index);
+}
+
+#[test]
+fn works_open_19_an_opening_the_host_took_before_the_kill_opens_once() {
+    an_opening_killed(Killed::Answer);
 }

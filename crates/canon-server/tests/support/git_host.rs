@@ -24,6 +24,8 @@ pub enum Push {
     RefusedThenDown,
     /// Taken, and the answer is lost. `true`: the host answers nothing from then on.
     AnswerLost(bool),
+    /// Taken at once, and the answer comes after so many milliseconds.
+    AnswerSlow(u64),
     /// Never applied, and there is no answer.
     Lost(bool),
 }
@@ -193,6 +195,9 @@ impl Host {
         let out = child.wait_with_output().unwrap().stdout;
         if refuses {
             std::fs::remove_file(&hook).unwrap();
+        }
+        if let Some(Push::AnswerSlow(millis)) = push {
+            std::thread::sleep(Duration::from_millis(millis));
         }
         if push == Some(Push::RefusedThenDown) {
             manner.down.store(true, Ordering::SeqCst);
