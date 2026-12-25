@@ -125,7 +125,7 @@ fn atip_claim20_14_skills_list_names_every_retrievable_guide_and_paginates() {
     let mut expected = vec!["canon".to_string()];
     expected.extend(reference_stems());
     assert_eq!(listed, expected);
-    assert_eq!(listed.len(), 27);
+    assert_eq!(listed.len(), 28);
     let page = json(&canon(
         empty.path(),
         &["skills", "list", "--limit", "1", "--json"],

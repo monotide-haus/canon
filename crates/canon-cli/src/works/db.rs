@@ -3,8 +3,13 @@
 //!
 //! # The records win
 //! What [`super::index`] writes ([`DERIVED`]) is read from the records and the code and from nothing else, so a file that is
-//! gone is built again and says the same. A run that records an event never writes the event here. The openings on their way
-//! ([`KEPT`]) are the exception: no record holds them.
+//! gone is built again and says the same. A run that records an event never writes the event here. What no
+//! record holds is the exception ([`KEPT`]): the openings on their way, who claimed a work, the drafts, what a session has not
+//! been told yet, and what a key was used for.
+//!
+//! # A copy until there is something to keep
+//! In a repository without a server a run works on a copy of the file in memory ([`Db::copy_of_repository`]), so a read and a
+//! refused call leave no trace. A run that keeps something goes on with the file ([`super::place::Place::settle`]).
 //!
 //! Another version of canon drops the derived tables and builds its own, since it may read what this one could not; the kept
 //! ones stay.
@@ -13,7 +18,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use rusqlite::{Connection, OptionalExtension as _, Transaction, TransactionBehavior};
+use rusqlite::backup::{Backup, StepResult};
+use rusqlite::{Connection, OpenFlags, OptionalExtension as _, Transaction, TransactionBehavior};
 
 /// How long a run waits for another one that writes.
 const BUSY: Duration = Duration::from_secs(5);
@@ -28,7 +34,7 @@ CREATE INDEX above_up ON above (repository, above);
 CREATE TABLE folder (id INTEGER PRIMARY KEY, repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, name TEXT NOT NULL, stamp TEXT NOT NULL, UNIQUE (repository, name));
 CREATE TABLE broken (folder INTEGER NOT NULL REFERENCES folder ON DELETE CASCADE, path TEXT NOT NULL, reason TEXT NOT NULL);
 CREATE INDEX broken_folder ON broken (folder);
-CREATE TABLE work (key INTEGER PRIMARY KEY, folder INTEGER NOT NULL REFERENCES folder ON DELETE CASCADE, repository INTEGER NOT NULL, id TEXT NOT NULL, state TEXT NOT NULL, kind TEXT, title TEXT, opened_at TEXT, ended_at TEXT, highest_hold INTEGER NOT NULL, listed INTEGER NOT NULL);
+CREATE TABLE work (key INTEGER PRIMARY KEY, folder INTEGER NOT NULL REFERENCES folder ON DELETE CASCADE, repository INTEGER NOT NULL, id TEXT NOT NULL, state TEXT NOT NULL, kind TEXT, title TEXT, opened_at TEXT, ended_at TEXT, highest_hold INTEGER NOT NULL, listed INTEGER NOT NULL, private INTEGER NOT NULL);
 CREATE INDEX work_id ON work (repository, id);
 CREATE INDEX work_folder ON work (folder);
 CREATE TABLE event (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, place INTEGER NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (work, place)) WITHOUT ROWID;
@@ -43,9 +49,16 @@ CREATE INDEX result_work ON result (work);
 CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize='trigram');
 ";
 
-/// The tables no record can bring back.
+/// The tables no record can bring back whole. An opening and a hand-over say who holds a work, so a hold comes back as far as
+/// they do ([`super::hold::read_from_records`]).
 const KEPT: &str = "
 CREATE TABLE IF NOT EXISTS opening (repository TEXT NOT NULL, work TEXT NOT NULL, at INTEGER NOT NULL, targets TEXT NOT NULL, list TEXT NOT NULL, PRIMARY KEY (repository, work)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS hold (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, since TEXT NOT NULL, seen INTEGER NOT NULL, ended TEXT, PRIMARY KEY (repository, work)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS hold_session ON hold (actor, session);
+CREATE TABLE IF NOT EXISTS draft (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, at TEXT NOT NULL, body TEXT NOT NULL, states TEXT NOT NULL, PRIMARY KEY (repository, work, number)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS notice (id INTEGER PRIMARY KEY, actor TEXT NOT NULL, session TEXT NOT NULL, said TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS notice_session ON notice (actor, session);
+CREATE TABLE IF NOT EXISTS request (repository TEXT NOT NULL, key TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (repository, key)) WITHOUT ROWID;
 ";
 
 /// What a file has to say of itself for its derived tables to be read: this version of canon made these.
@@ -82,24 +95,62 @@ pub struct Db {
 }
 
 impl Db {
-    /// The database of the repository at `repo`, which no server keeps.
-    pub fn of_repository(repo: &Path) -> Result<Db, DbError> {
-        Db::open(&repo.join(paths::WORKS_DB_FILE))
+    /// The database of the repository at `repo`, which no server keeps and which is called `name` now. All it holds is of that
+    /// repository, so what is kept follows it when its `origin` gives it another name.
+    pub fn of_repository(repo: &Path, name: &str) -> Result<Db, DbError> {
+        Db::open(&repo.join(paths::WORKS_DB_FILE))?.now_called(name)
+    }
+
+    /// [`Self::of_repository`] as a copy in memory, which is gone with the run. A file that is missing is not made.
+    pub fn copy_of_repository(repo: &Path, name: &str) -> Result<Db, DbError> {
+        let path = repo.join(paths::WORKS_DB_FILE);
+        named(&path, Db::copy(&path))?.now_called(name)
+    }
+
+    fn copy(path: &Path) -> Result<Db, DbError> {
+        let mut copy = Connection::open_in_memory()?;
+        if path.exists() {
+            let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+            file.busy_timeout(BUSY)?;
+            let since = Instant::now();
+            let backup = Backup::new(&file, &mut copy)?;
+            while backup.step(-1)? != StepResult::Done {
+                if since.elapsed() > BUSY {
+                    return Err(DbError::Busy);
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        Db::with_tables(copy)
+    }
+
+    fn now_called(mut self, name: &str) -> Result<Db, DbError> {
+        let renamed: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM repository WHERE name <> ?1)",
+            [name],
+            |row| row.get(0),
+        )?;
+        if renamed {
+            let tx = self.write()?;
+            for table in ["opening", "hold", "draft", "request"] {
+                tx.execute(
+                    &format!(
+                        "UPDATE OR REPLACE {table} SET repository = ?1 WHERE repository <> ?1"
+                    ),
+                    [name],
+                )?;
+            }
+            // what was read from the records is read again under the new name
+            tx.execute("DELETE FROM fts", [])?;
+            tx.execute("DELETE FROM repository", [])?;
+            tx.commit()?;
+        }
+        Ok(self)
     }
 
     /// Opens the file at `path` and makes it, for its owner alone, when it is missing.
     pub fn open(path: &Path) -> Result<Db, DbError> {
-        Db::open_file(path).map_err(|error| match error {
-            DbError::Sql(cause)
-                if matches!(
-                    cause.sqlite_error_code(),
-                    Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
-                ) =>
-            {
-                DbError::Damaged(path.to_path_buf())
-            }
-            other => other,
-        })
+        named(path, Db::open_file(path))
     }
 
     fn open_file(path: &Path) -> Result<Db, DbError> {
@@ -111,10 +162,14 @@ impl Db {
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         options.open(path).map_err(DbError::File)?;
-        let mut conn = Connection::open(path)?;
+        let conn = Connection::open(path)?;
         conn.busy_timeout(BUSY)?;
         write_ahead(&conn)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
+        Db::with_tables(conn)
+    }
+
+    fn with_tables(mut conn: Connection) -> Result<Db, DbError> {
         conn.pragma_update(None, "foreign_keys", true)?;
         if !is_ours(held_schema(&conn)?.as_ref()) {
             make_tables(&mut conn)?;
@@ -132,6 +187,21 @@ impl Db {
     pub fn conn(&self) -> &Connection {
         &self.conn
     }
+}
+
+/// What came of using the file at `path`; one that is no database is named.
+fn named(path: &Path, used: Result<Db, DbError>) -> Result<Db, DbError> {
+    used.map_err(|error| match error {
+        DbError::Sql(cause)
+            if matches!(
+                cause.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
+            ) =>
+        {
+            DbError::Damaged(path.to_path_buf())
+        }
+        other => other,
+    })
 }
 
 /// Sets the write-ahead log. SQLite does not wait for another connection that sets it at the same time, so this does.

@@ -24,7 +24,7 @@ use crate::cli::scenario::ScenarioCommand;
 use crate::cli::text::TextCommand;
 use crate::cli::workflow::WorkflowCommand;
 use crate::cli::DivergenceCliCommand;
-use crate::cli::{Cli, Command};
+use crate::cli::{AuthorArgs, Cli, Command, WorkCommand};
 use crate::cli_error::{CliError, CliErrorExt as _};
 
 /// The first parse of `args`: on the relaxed tree (built), which requires nothing and reads a value with a domain as text
@@ -136,6 +136,28 @@ fn check_decision_relay(command: &str, args: &crate::cli::DecisionArgs) -> Resul
             relay_ref: args.relay_ref.as_deref(),
         },
     )
+}
+
+/// Who writes in a call of `canon works` but `open`, which has a check of its own; none in one that reads.
+fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
+    Some(match action {
+        WorkCommand::Claim(args) => ("canon works claim", &args.author),
+        WorkCommand::TakeOver(args) => ("canon works take-over", &args.author),
+        WorkCommand::Save(args) => ("canon works save", &args.author),
+        WorkCommand::Release(args) => ("canon works release", &args.author),
+        WorkCommand::Hand(args) => ("canon works hand", &args.author),
+        WorkCommand::Ask(args) => ("canon works ask", &args.author),
+        WorkCommand::Wait(args) => ("canon works wait", &args.author),
+        WorkCommand::Block(args) => ("canon works block", &args.author),
+        WorkCommand::Settle(args) => ("canon works settle", &args.author),
+        WorkCommand::Look(args) => ("canon works look", &args.author),
+        WorkCommand::Close(args) => ("canon works close", &args.author),
+        WorkCommand::Withdraw(args) => ("canon works withdraw", &args.author),
+        WorkCommand::Open(_)
+        | WorkCommand::Search(_)
+        | WorkCommand::Get(_)
+        | WorkCommand::List(_) => return None,
+    })
 }
 
 /// The refusal of the first validator the request breaks, with the label of its command, in the order of the command's
@@ -395,6 +417,19 @@ pub fn refusal(
             )
             .map_err(|error| error.to_cli_error()),
         ),
+        Command::Work {
+            action: WorkCommand::Open(args),
+        } => ("canon works open", crate::works::open::check(args)),
+        Command::Work { action } => {
+            let (label, author) = author_of(action)?;
+            (
+                label,
+                crate::authors::check_arguments(
+                    author.actor.as_deref(),
+                    author.session_id.as_ref(),
+                ),
+            )
+        }
         Command::Export(args) => ("canon export", crate::retention::check_window(args)),
         _ => return None,
     };

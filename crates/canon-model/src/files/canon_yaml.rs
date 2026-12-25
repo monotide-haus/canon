@@ -49,6 +49,31 @@ pub struct CanonYaml {
     pub roadmap: Option<RoadmapSection>,
     /// Where the items a work can be about are read from.
     pub items: Option<ItemsSection>,
+    /// How canon keeps who holds a work.
+    pub works: Option<WorksSection>,
+}
+
+/// `works:`: how canon keeps who holds a work.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorksSection {
+    /// After how many hours without a call from its session a hold is free for another (default `24`, minimum `1`).
+    #[serde(default = "default_silent_after_hours")]
+    #[schemars(range(min = 1, max = 87600))]
+    pub silent_after_hours: u32,
+}
+
+impl Default for WorksSection {
+    fn default() -> Self {
+        Self {
+            silent_after_hours: default_silent_after_hours(),
+        }
+    }
+}
+
+/// The default of `works.silent_after_hours`: a day.
+pub fn default_silent_after_hours() -> u32 {
+    24
 }
 
 /// `items:`: the files that hold the items of the repository. Scenarios and the standing subjects are items without

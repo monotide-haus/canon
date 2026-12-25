@@ -1,0 +1,173 @@
+---
+title: Works
+description: Find out whether something exists or somebody has it before you start, say that you do it, hand it over, and close it with its result.
+---
+
+A **work** is somebody doing something about an **item**. What came of it is its **result**. canon compares each new work with those
+there are, so two agents do not build the same thing, and nobody does again what is finished.
+
+| | What it is | Where it comes from |
+|---|---|---|
+| Item | A section of a design, a scenario, or a standing subject such as the tests of the repository | canon reads it from the files that hold it |
+| Work | Who does what about which items, and who holds it now | Whoever starts opens it |
+| Result | A commit, a file, evidence or a decision for each thing delivered | Whoever finishes closes the work with it |
+
+## Say what a work can be about
+
+`canon.yaml` names the files that hold your design. A heading that ends in an id is an item:
+
+```yaml
+items:
+  sources:
+    - {id: design, headings: "docs/design/**/*.md"}
+```
+
+```md
+# Shop {#shop}
+
+## Login {#login}
+
+### Lockout {#lockout}
+```
+
+```bash
+canon items list --source design
+```
+
+```text
+design#shop  Shop  open  (docs/design/shop.md:1)
+design#login  Login  open  (docs/design/shop.md:3)
+design#lockout  Lockout  open  (docs/design/shop.md:5)
+a state is what the works say: an item built before canon knew works reads as open
+```
+
+Works point at the id, so never change one or give it to another heading. Scenarios and ten standing subjects are items without an entry
+in `canon.yaml`.
+
+## One work from search to close
+
+Ada and Bo work in one folder. Each has a name and a session in the environment, for example `CANON_ACTOR=ada` and `CANON_SESSION=ada-1`.
+Your numbers and commits will differ.
+
+### 1. Search
+
+Ada wants to lock an account after five wrong passwords. She looks first:
+
+```bash
+canon works search lockout
+```
+
+```text
+lockout:
+  this repository: none
+no work was found
+```
+
+### 2. Open
+
+She says what she delivers, what is closest to it, and where she looked for the rest:
+
+```bash
+canon works open "design#lockout" --work-kind build --deliver code=ada --deliver tests=ada --deliver text=none --deliver measurement=none --deliver review=none --deliver release=none --closest code=src/session.rs --looked tests=tests/ --words tests=lockout
+```
+
+```text
+opened a1986c21  Lockout (build). You hold it (number 1); no server keeps it, so it is known in this folder alone
+```
+
+A small fix needs none of that: `canon works open "design#lockout"` is enough.
+
+### 3. Meet somebody
+
+Bo is about to start the same thing:
+
+```bash
+canon works open "design#lockout"
+```
+
+```text
+canon: WORK_ANSWER_REQUIRED: a work about the same thing needs an answer: a1986c21  Lockout  open, ada holds it. Shared: the item design#lockout; the deliverable code for that item. Open it: `canon works get a1986c21`
+  expected: join:a1986c21, use:a1986c21, rest:a1986c21, split:a1986c21, separately:a1986c21
+```
+
+Nothing was recorded. Bo reads the work with `canon works get a1986c21` and leaves it to Ada. If he had a reason to open one too, he would say how the
+two stand to each other: `join`, `use`, `rest`, `split`, or `separately` with a reason.
+
+### 4. Hand over
+
+Ada stops for the day. She writes down where it stands, and hands the work to Bo:
+
+```bash
+canon works hand a1986c21 --receiver bo --file brief.md
+```
+
+```text
+handed a1986c21 to bo, who takes it with `canon works claim a1986c21`
+```
+
+Bo takes it and gets her brief:
+
+```bash
+canon works claim a1986c21
+```
+
+```text
+you hold a1986c21  Lockout (number 3). No server keeps it: it is known in this folder alone
+
+brief of ada to bo, 2026-12-25T07:10:32Z:
+Done: five wrong passwords lock the account.
+Left: the test that ten minutes open it again.
+```
+
+### 5. Close
+
+Bo names the result of each thing the work delivers:
+
+```bash
+canon works close --delivered code=13947b48 --delivered tests=tests/lockout.rs
+```
+
+```text
+closed a1986c21: code: commit 13947b48; tests: file tests/lockout.rs
+```
+
+### 6. Find it again
+
+Weeks later Cy starts on the lockout, and gets the result in place of an empty page:
+
+```bash
+canon works open "design#lockout"
+```
+
+```text
+canon: WORK_REOPEN_REASON_REQUIRED: a finished result is about the same thing: a1986c21  Lockout  closed; code: commit 13947b48; tests: file tests/lockout.rs. Shared: the item design#lockout; the deliverable code for that item. Open it: `canon works get a1986c21`
+  expected: after:a1986c21, omitted:a1986c21, wrong:a1986c21, changed:a1986c21, conflicts:a1986c21
+```
+
+A finished result opens again only for a new reason: something happened after it, it left a part out, it is wrong, a decision it stands on
+changed, or it conflicts with another result. Cy adds that reason:
+
+```bash
+canon works open "design#lockout" --because after:a1986c21
+```
+
+## Who holds a work
+
+One session holds a work at a time. A holder that makes no call for 24 hours can be replaced with `canon works claim`; `works.silent_after_hours`
+in `canon.yaml` changes the time. `canon works take-over` takes a live hold, with a reason the former holder is told.
+
+Without a server a hold is known in one folder. On a canon server everybody who works in the repository sees it, and the comparison covers
+all repositories the caller may read.
+
+## Where works are kept
+
+Openings, answers, hand-overs and results are records in `.canon/ledger`: commit them with the code. Who holds a work, and its draft, stay in
+`.canon/works.db`, which git ignores.
+
+Closing a work ends no step of a change. Evidence, review and `canon gate check` stay as they are.
+
+## Next
+
+- `canon skills get canon-works`: every step for an agent, with lists of many things and open questions
+- [CLI reference](/cli/): all commands of `canon works`
+- [Trust spine](/concepts/trust-spine/): how a result is proved

@@ -18,7 +18,8 @@ use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use canon_model::server::{Run, BYTES_ALONE, UPLOAD_MAX_MIB};
+use canon_model::server::{keeps_no_record, Run, BYTES_ALONE, UPLOAD_MAX_MIB};
+use canon_model::works_place::{WorksPlace, WORKS_ENV};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -27,6 +28,7 @@ use crate::catalog::{self, Operation, Served, DROPPED_ARGUMENTS};
 use crate::errors::error;
 use crate::line::Line;
 use crate::store::{at, records_held};
+use crate::works::{Running, Works};
 
 /// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
 pub const RECORDS_REF: &str = "refs/canon/records";
@@ -38,12 +40,13 @@ pub const RUN_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) const ARCHIVE_DIR: &str = ".canon/archive";
 
 /// The arguments whose value names a file canon reads the bytes of: a client uploads it.
-const UPLOAD_ARGUMENTS: [&str; 6] = [
+const UPLOAD_ARGUMENTS: [&str; 7] = [
     "approval",
     "artifact",
     "evaluation",
     "file",
     "report",
+    "rows",
     "signatureFile",
 ];
 
@@ -239,6 +242,15 @@ pub trait Records: Send + Sync {
     /// Whether the records of `repository` live on a git host, which then has to take each write.
     fn on_host(&self, _repository: &Repository) -> bool {
         false
+    }
+
+    /// What the last commit of `repository` holds of its works, its scenarios and its settings, as one text that changes when they
+    /// do. A review or evidence does not change it. It is read without the repository's lock.
+    ///
+    /// # Errors
+    /// When the repository is not there or cannot be read.
+    fn works_key(&self, _repository: &Repository) -> Result<String, StoreError> {
+        Err(StoreError::Unavailable("it keeps no works".to_string()))
     }
 
     /// What everybody who works in `repository` has to know of its records.
@@ -463,7 +475,10 @@ impl Answer {
 #[derive(Debug, Serialize, Deserialize)]
 struct Receipt {
     fingerprint: String,
-    run: Run,
+    /// Absent for a write about works: whoever reads the records must not read a private work here. canon gives the answer
+    /// again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    run: Option<Run>,
 }
 
 /// Where the receipts of a folder are. Under canon's own receipts, which no check of canon reads.
@@ -877,6 +892,11 @@ fn pull_request_of(text: &str, repository: &str) -> Option<u64> {
     }
 }
 
+/// Whether the operation is about works, which canon keeps in the database of all repositories.
+pub(crate) fn is_about_works(operation: &str) -> bool {
+    operation.starts_with("works.")
+}
+
 fn is_full_sha(text: &str) -> bool {
     text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -890,6 +910,20 @@ fn without_folder(mut text: String, folder: &Path) -> String {
         };
         if text.contains(path) {
             text = text.replace(&format!("{path}/"), "").replace(path, ".");
+        }
+    }
+    text
+}
+
+/// `text` without the paths `works` tells canon.
+fn without_places(mut text: String, works: &WorksPlace) -> String {
+    let places = [
+        Some((&works.db, "works.db")),
+        works.private.as_ref().map(|path| (path, "works-private")),
+    ];
+    for (path, name) in places.into_iter().flatten() {
+        if text.contains(path.as_str()) {
+            text = text.replace(path.as_str(), name);
         }
     }
     text
@@ -1037,10 +1071,11 @@ pub struct Operations {
     file_max_mib: u64,
     /// What a run of canon takes from the server's own environment.
     environment: Vec<(&'static str, OsString)>,
-    line: Line,
+    line: Arc<Line>,
     written: Option<Arc<dyn Written>>,
     /// Where the originals of moved evidence come from, when the settings name a lake.
     originals: Option<Originals>,
+    works: Option<Arc<Works>>,
 }
 
 impl fmt::Debug for Operations {
@@ -1071,9 +1106,10 @@ impl Operations {
             timeout: RUN_TIMEOUT,
             file_max_mib: UPLOAD_MAX_MIB,
             environment: own_environment(),
-            line: Line::of_this_machine(),
+            line: Arc::new(Line::of_this_machine()),
             written: None,
             originals: None,
+            works: None,
         }
     }
 
@@ -1089,6 +1125,44 @@ impl Operations {
     pub fn with_originals(mut self, originals: Originals) -> Operations {
         self.originals = Some(originals);
         self
+    }
+
+    /// The same, with the works of all repositories in the data folder `data`, and private ones when the settings name the backup
+    /// folder `backup`. It takes over how the operations run, so it is called last.
+    #[must_use]
+    pub fn with_works(mut self, data: &Path, backup: Option<&Path>) -> Operations {
+        let running = Running {
+            records: Arc::clone(&self.records),
+            code: Arc::clone(&self.code),
+            canon: self.canon.clone(),
+            timeout: self.timeout,
+            line: Arc::clone(&self.line),
+        };
+        self.works = Some(Arc::new(Works::new(running, data, backup)));
+        self
+    }
+
+    /// The works of [`Operations::with_works`].
+    pub fn works(&self) -> Option<&Arc<Works>> {
+        self.works.as_ref()
+    }
+
+    /// What `call` is told of the works; `None` for one that reads nothing of them. The other repositories are read for it here,
+    /// before the lock of its own is taken.
+    fn works_place(&self, call: &Invocation<'_>) -> Result<Option<WorksPlace>, atip::Error> {
+        // the list of items says of each whether a work is about it
+        if !is_about_works(call.operation) && call.operation != "items.list" {
+            return Ok(None);
+        }
+        let works = self
+            .works
+            .as_ref()
+            .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
+        let compares = matches!(call.operation, "works.open" | "works.search");
+        works
+            .place(call.repository, call.caller, compares)
+            .map(Some)
+            .map_err(|problem| store_refusal(&problem))
     }
 
     /// The originals of moved evidence `call` shows; `None` when it shows none. It is fetched before the repository's lock is
@@ -1212,7 +1286,7 @@ impl Operations {
     /// The same with another line for its runs, for tests.
     #[must_use]
     pub fn with_line(mut self, line: Line) -> Operations {
-        self.line = line;
+        self.line = Arc::new(line);
         self
     }
 
@@ -1364,6 +1438,9 @@ impl Operations {
         }
         permit(&call, facts)?;
         check_paths(&call, facts)?;
+        if let (Some(works), Acting::Agent { actor, session, .. }) = (&self.works, call.acting) {
+            works.saw(actor, session);
+        }
         if PULL_REQUEST_OPERATIONS.contains(&call.operation) {
             name_pull_request(call.repository, &mut call.input)?;
         }
@@ -1375,21 +1452,33 @@ impl Operations {
                 .insert("idempotencyKey".to_string(), Value::from(key));
         }
         let dry = call.input.get("dryRun") == Some(&Value::Bool(true));
-        let writes = facts.writes && !dry;
+        // who holds a work is in the database: such a call is made like a read, by whoever may write
+        let writes = facts.writes && !dry && !keeps_no_record(call.operation);
         let originals = self.originals(&call, &commit)?;
+        let place = self.works_place(&call)?;
         let mut ran: Option<Ran> = None;
         // a read with files takes the writer's lock too: the files are placed for it alone
-        let revision = if writes || !call.files.is_empty() {
-            self.write(&call, &commit, writes, &mut ran)
+        let done = if writes || !call.files.is_empty() {
+            self.write(&call, &commit, writes, place.as_ref(), &mut ran)
         } else {
             self.records.read(call.repository, &commit, &mut |folder| {
                 ran = Some(
-                    check_unread(folder.path, &call.input, &call.files)
-                        .and_then(|()| self.spawn(folder, &call, false, originals.as_ref())),
+                    check_unread(folder.path, &call.input, &call.files).and_then(|()| {
+                        self.spawn(folder, &call, false, originals.as_ref(), place.as_ref())
+                    }),
                 );
             })
+        };
+        if let (Some(works), Some(place)) = (&self.works, &place) {
+            if matches!(&ran, Some(Ok(run)) if run.exit == 0) {
+                works.noted(&place.seen);
+            }
+            // the run read its own repository, perhaps with records that are not kept or at a commit of the call's choice
+            if writes || call.commit.is_some() || call.input.contains_key("rev") {
+                works.moved(call.repository);
+            }
         }
-        .map_err(|problem| store_refusal(&problem))?;
+        let revision = done.map_err(|problem| store_refusal(&problem))?;
         let mut run = ran.unwrap_or_else(|| Err(error("INTERNAL", "canon did not run")))?;
         if writes && run.exit != 0 {
             if let Some(code) = incomplete_code(&run) {
@@ -1418,6 +1507,7 @@ impl Operations {
         call: &Invocation<'_>,
         commit: &str,
         keep: bool,
+        place: Option<&WorksPlace>,
         ran: &mut Option<Ran>,
     ) -> Result<u64, StoreError> {
         let (actor, session, role) = match call.acting {
@@ -1454,6 +1544,11 @@ impl Operations {
                 return Ok(0);
             }
         };
+        // the history names nobody for a work, which may be private
+        let (actor, session) = match place {
+            Some(_) => (None, None),
+            None => (actor, session),
+        };
         let writer = Writer {
             token: &call.caller.name,
             actor: actor.unwrap_or_default(),
@@ -1465,14 +1560,20 @@ impl Operations {
                 match Receipt::read(folder.path, key) {
                     Ok(None) => {}
                     Ok(Some(held)) => {
-                        *ran = Some(if held.fingerprint == *fingerprint {
-                            Ok(held.run)
-                        } else {
+                        *ran = Some(if held.fingerprint != *fingerprint {
                             Err(error(
                                 "IDEMPOTENCY_KEY_CONFLICT",
                                 "this key was used for another request, or for this one answered in another form",
                             )
                             .field("/idempotencyKey"))
+                        } else if let Some(run) = held.run {
+                            Ok(run)
+                        } else {
+                            let place = place.map(|place| WorksPlace {
+                                repeat: true,
+                                ..place.clone()
+                            });
+                            self.spawn(folder, call, false, None, place.as_ref())
                         });
                         return false;
                     }
@@ -1483,7 +1584,7 @@ impl Operations {
                 }
             }
             let mut answered = check_unread(folder.path, &call.input, &call.files)
-                .and_then(|()| self.spawn(folder, call, keep, None));
+                .and_then(|()| self.spawn(folder, call, keep, None, place));
             if let Ok(run) = &mut answered {
                 if run.exit == 0 && left_to_the_tip(call) {
                     name_the_tip(run, folder.commit, call.output);
@@ -1493,7 +1594,7 @@ impl Operations {
             if let (true, Some((key, fingerprint)), Ok(run)) = (commit, &receipt, &answered) {
                 let held = Receipt {
                     fingerprint: fingerprint.clone(),
-                    run: run.clone(),
+                    run: place.is_none().then(|| run.clone()),
                 };
                 if let Err(problem) = held.write(folder.path, key) {
                     log_problem("a receipt cannot be written", &problem);
@@ -1524,13 +1625,15 @@ impl Operations {
 
     /// Runs `canon <operation words> <options> --repo . --input -` in the folder, when its turn comes. The time of the run
     /// counts from its start. `writes`: the call takes the lock to commit what it writes. `originals`: the file with the
-    /// originals of moved evidence, for a query that shows them; the wait for them counts as waiting for the turn.
+    /// originals of moved evidence, for a query that shows them; the wait for them counts as waiting for the turn. `works`: what
+    /// a call about works is told.
     fn spawn(
         &self,
         folder: &Folder<'_>,
         call: &Invocation<'_>,
         writes: bool,
         originals: Option<&Fetched>,
+        works: Option<&WorksPlace>,
     ) -> Ran {
         let broken = |what: &str, problem: &dyn fmt::Display| {
             log_problem(what, problem);
@@ -1569,6 +1672,11 @@ impl Operations {
             .stdin(Stdio::piped());
         if let Some(originals) = originals {
             command.env("CANON_MOVED_EVIDENCE", originals.path());
+        }
+        if let Some(works) = works {
+            let told = serde_json::to_string(works)
+                .map_err(|problem| broken("the works do not serialize", &problem))?;
+            command.env(WORKS_ENV, told);
         }
         if call.output == Output::Json {
             command.arg("--json");
@@ -1650,7 +1758,11 @@ impl Operations {
             }
         }
         let printed = |bytes: Vec<u8>| {
-            without_folder(String::from_utf8_lossy(&bytes).into_owned(), folder.path)
+            let text = without_folder(String::from_utf8_lossy(&bytes).into_owned(), folder.path);
+            match works {
+                Some(works) => without_places(text, works),
+                None => text,
+            }
         };
         Ok(Run {
             exit,

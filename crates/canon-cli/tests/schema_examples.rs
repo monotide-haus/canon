@@ -41,6 +41,20 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("reviews.change", "a chore change: the scratch repo's add-login is a feature, and a feature is reviewed per scenario"),
     ("workflows.retire", "a newer locked version of the workflow: the scratch repo has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
     ("scenarios.supersede", "an existing active replacement scenario: the scratch repo leaves `auth.login.02` free for `scenarios create`, so superseding with `--by auth.login.02` is refused (SCENARIO_NOT_FOUND)"),
+    ("works.open", "an item: the scratch repo names no source of items"),
+    ("works.close", "a work this session holds"),
+    ("works.get", "a work with the id of the example"),
+    ("works.claim", "a work with the id of the example"),
+    ("works.take-over", "a work with the id of the example"),
+    ("works.save", "a work with the id of the example"),
+    ("works.release", "a work with the id of the example"),
+    ("works.hand", "a work with the id of the example"),
+    ("works.ask", "a work with the id of the example"),
+    ("works.wait", "a work with the id of the example"),
+    ("works.block", "a work with the id of the example"),
+    ("works.settle", "a work with the id of the example"),
+    ("works.look", "a work with the id of the example"),
+    ("works.withdraw", "a work with the id of the example"),
 ];
 
 /// Examples that are not run at all.

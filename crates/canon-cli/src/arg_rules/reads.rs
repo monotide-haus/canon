@@ -211,6 +211,12 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["items list"], "below"), Domain::matching(ITEM_ID))
             .inside(&["design#login", "scenario#root/auth.login.01", "standing#tests"])
             .outside(&["", "login", "#login", "design#", "a b#c", "a#b#c"]),
+        DomainRow::new(Scope::Arguments(&["works list", "works search"], "item"), Domain::matching(ITEM_ID))
+            .inside(&["design#login", "acme/widget:design#login"])
+            .outside(&["", "login", "design#", "a b#c", "a#b#c"]),
+        DomainRow::new(Scope::Arguments(&["works open"], "items"), Domain::matching(ITEM_ID))
+            .inside(&["design#login", "acme/widget:design#login"])
+            .outside(&["", "login", "design#", "a b#c", "a#b#c"]),
         // The text is not blank once trimmed; the handler refuses it before it opens the index.
         DomainRow::new(Scope::Arguments(&["search"], "text"), Domain::matching(NOT_BLANK)).inside(&["timeout", " a "]).outside(&["", "   "]),
         DomainRow::new(Scope::Arguments(&["login", "logout"], "server"), Domain::matching(SERVER_URL))

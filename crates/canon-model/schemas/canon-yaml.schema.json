@@ -178,6 +178,17 @@
         }
       ]
     },
+    "works": {
+      "description": "How canon keeps who holds a work.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WorksSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "write": {
       "description": "Whether a staged write promotes in the same run.",
       "anyOf": [
@@ -945,6 +956,21 @@
           "items": {
             "$ref": "#/$defs/WorkflowTrigger"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorksSection": {
+      "description": "`works:`: how canon keeps who holds a work.",
+      "type": "object",
+      "properties": {
+        "silent_after_hours": {
+          "description": "After how many hours without a call from its session a hold is free for another (default `24`, minimum `1`).",
+          "type": "integer",
+          "format": "uint32",
+          "default": 24,
+          "maximum": 87600,
+          "minimum": 1
         }
       },
       "additionalProperties": false

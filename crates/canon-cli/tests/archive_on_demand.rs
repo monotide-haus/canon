@@ -652,6 +652,94 @@ fn ledger_unread_08_damage_in_a_record_that_is_not_held_fails_the_check_naming_i
     assert_not_held(r, &context);
 }
 
+const WORK_EVENTS: &str = ".canon/ledger/kind=work_event";
+
+/// Records the opening of `count` works and gives the files, in path order.
+fn open_works(repo: &Path, count: usize) -> Vec<PathBuf> {
+    let ledger = GitTier::new(repo.join(".canon/ledger"));
+    for n in 0..count {
+        let event: canon_model::WorkEvent = serde_json::from_value(serde_json::json!({
+            "schema": 1, "kind": "work_event", "at": "2026-12-25T10:00:00Z", "actor": {"agent_id": "ada"},
+            "authority": "unapproved-policy", "event_id": ulid::Ulid::new().to_string(), "work_id": format!("w{n}"),
+            "seq": 1, "event": "open", "work_kind": "fix", "title": format!("Zebra crossing {n}"),
+            "targets": ["standing#tests"], "deliverables": [{"row": "code", "performer": "ada"}]
+        }))
+        .unwrap();
+        ledger.write(&event).unwrap();
+    }
+    records::record_files(&repo.join(WORK_EVENTS))
+}
+
+/// A command that says nothing of works opens no event of one, however many there are. The gate opens each once and holds none.
+#[test]
+fn the_events_of_works_are_opened_by_the_gate_alone_and_not_held() {
+    let dir = repo();
+    let r = dir.path();
+    write_brief(r);
+    let events = open_works(r, 3);
+    assert_eq!(events.len(), 3);
+    for args in [
+        &["status"][..],
+        &["briefs", "get", CHANGE],
+        &["search", "zebra"],
+        &["search", "cart"],
+    ] {
+        let (code, reads) = reads_of(r, WORK_EVENTS, args);
+        assert_eq!((code, reads), (ExitCode::SUCCESS, 0), "canon {args:?}");
+    }
+    let (_, reads) = reads_of(r, WORK_EVENTS, &["gate", "check"]);
+    assert_eq!(reads, events.len(), "the gate judges each event once");
+
+    settle(r);
+    let (context, _) = judge(r);
+    let again = opened(r, WORK_EVENTS, || {
+        context.records().ledger(RecordKind::WorkEvent).unwrap();
+    });
+    assert_eq!(again, events.len(), "no event of a work is held");
+}
+
+#[test]
+fn a_damaged_or_misplaced_event_of_a_work_is_named_by_the_gate_and_changes_no_other_answer() {
+    let dir = repo();
+    let r = dir.path();
+    let events = open_works(r, 3);
+    let hits = || {
+        let found = canon(r, &["search", "cart"]);
+        serde_json::from_slice::<Value>(&found.stdout).unwrap()["data"]["hits"].clone()
+    };
+    let before = hits();
+    assert!(!before.as_array().unwrap().is_empty());
+
+    let text = std::fs::read_to_string(&events[0]).unwrap();
+    std::fs::write(&events[0], text.replace("Zebra", "Horse")).unwrap();
+    let misplaced = events[2].with_file_name(events[1].file_name().unwrap());
+    std::fs::rename(&events[1], &misplaced).unwrap();
+
+    let status = canon(r, &["status"]);
+    let said = String::from_utf8_lossy(&status.stdout);
+    assert!(status.status.success(), "{said}");
+    assert!(!said.contains("LEDGER_"), "{said}");
+    assert_eq!(hits(), before);
+
+    let gate = canon(r, &["gate", "check"]);
+    let said = String::from_utf8_lossy(&gate.stdout);
+    for file in [&events[0], &misplaced] {
+        let below = file.strip_prefix(r.join(".canon/ledger")).unwrap();
+        assert!(said.contains(below.to_str().unwrap()), "{said}");
+    }
+
+    #[cfg(unix)]
+    {
+        std::fs::remove_file(&misplaced).unwrap();
+        std::os::unix::fs::symlink(r.join("canon.yaml"), &misplaced).unwrap();
+        assert!(canon(r, &["status"]).status.success());
+        let gate = canon(r, &["gate", "check"]);
+        let said = String::from_utf8_lossy(&gate.stdout);
+        assert!(!gate.status.success(), "{said}");
+        assert!(said.contains("symlink"), "{said}");
+    }
+}
+
 /// Two scenarios of one surface whose ids begin alike, and one of another surface.
 const ONE: &str = "cart.save.10";
 const LONGER: &str = "cart.save.100";

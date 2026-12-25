@@ -187,7 +187,11 @@
     {"operation": "workflows.lock", "arguments": {"repo": "workflow-seed"}},
     {"operation": "subjects.create", "arguments": {"repo": "workflow-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
     {"operation": "changes.create", "arguments": {"repo": "workflow-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
-    {"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}
+    {"operation": "workflows.done", "arguments": {"repo": "workflow-seed", "change": "add-login", "workflow": "fixture@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
+    {"operation": "works.open", "arguments": {"items": ["standing#tests"], "work": "fixture-held", "actor": "fixture-worker", "session": "fixture-worker-session"}},
+    {"operation": "works.open", "arguments": {"items": ["standing#issues"], "work": "fixture-free", "noClaim": true, "actor": "fixture-worker", "session": "fixture-worker-session"}},
+    {"operation": "works.open", "arguments": {"items": ["standing#tests"], "work": "fixture-separate", "answer": ["separately:fixture-held"], "reason": "Another part of the tests", "actor": "fixture-other", "session": "fixture-other-session"}},
+    {"operation": "works.ask", "arguments": {"id": "fixture-held", "whom": "fixture-owner", "note": "Which of the two?", "actor": "fixture-worker", "session": "fixture-worker-session"}}
   ],
   "timeoutSeconds": 120,
   "probe": {
@@ -329,6 +333,66 @@
     "evidence.audit": {
       "batchFailsAt": [{"input":[{"scenario":"fixture.probe.01","auditResult":"confirmed","evaluator":"fixture","evaluatorVersion":"1.0","evaluatorDigest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","ref":"fixture audit","role":"implementer"},{"scenario":"fixture.probe.01","auditResult":"confirmed","evaluator":"fixture","evaluatorVersion":"1.0","evaluatorDigest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","ref":"fixture audit","role":"implementer","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "evidence.audit", "arguments": {"scenario": "fixture.probe.01", "auditResult": "confirmed", "evaluator": "fixture", "evaluatorVersion": "1.0", "evaluatorDigest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "ref": "fixture audit", "role": "implementer"}}]
+    },
+    "works.open": {
+      "batchFailsAt": [{"input":[{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session"},{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.open", "arguments": {"items": ["standing#records"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.claim": {
+      "batchFailsAt": [{"input":[{"id":"fixture-free","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-free","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.claim", "arguments": {"id": "fixture-free", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.take-over": {
+      "batchFailsAt": [{"input":[{"id":"fixture-separate","reason":"Its holder is away","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-separate","reason":"Its holder is away","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.take-over", "arguments": {"id": "fixture-separate", "reason": "Its holder is away", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.save": {
+      "batchFailsAt": [{"input":[{"id":"fixture-held","file":"fixture-doc.md","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","file":"fixture-doc.md","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.save", "arguments": {"id": "fixture-held", "file": "fixture-doc.md", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.release": {
+      "batchFailsAt": [{"input":[{"work":"fixture-held","actor":"fixture-worker","session":"fixture-worker-session"},{"work":"fixture-held","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.release", "arguments": {"work": "fixture-held", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.hand": {
+      "batchFailsAt": [{"input":[{"id":"fixture-held","receiver":"fixture-other","file":"fixture-doc.md","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","receiver":"fixture-other","file":"fixture-doc.md","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.hand", "arguments": {"id": "fixture-held", "receiver": "fixture-other", "file": "fixture-doc.md", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.ask": {
+      "batchFailsAt": [{"input":[{"id":"fixture-held","whom":"fixture-owner","note":"Is it finished?","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","whom":"fixture-owner","note":"Is it finished?","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.ask", "arguments": {"id": "fixture-held", "whom": "fixture-owner", "note": "Is it finished?", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.wait": {
+      "batchFailsAt": [{"input":[{"id":"fixture-held","on":"the release","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","on":"the release","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.wait", "arguments": {"id": "fixture-held", "on": "the release", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.block": {
+      "batchFailsAt": [{"input":[{"id":"fixture-held","on":"fixture-separate","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","on":"fixture-separate","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.block", "arguments": {"id": "fixture-held", "on": "fixture-separate", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.settle": {
+      "batchFailsAt": [{"input":[{"id":"fixture-held","note":"The first one","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","note":"The first one","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.settle", "arguments": {"id": "fixture-held", "note": "The first one", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.look": {
+      "batchFailsAt": [{"input":[{"id":"fixture-separate","verdict":"separate","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-separate","verdict":"separate","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.look", "arguments": {"id": "fixture-separate", "verdict": "separate", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.close": {
+      "batchFailsAt": [{"input":[{"work":"fixture-held","delivered":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session"},{"work":"fixture-held","delivered":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.close", "arguments": {"work": "fixture-held", "delivered": ["code=fixture-doc.md"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.withdraw": {
+      "batchFailsAt": [{"input":[{"id":"fixture-free","reason":"Nobody needs it","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-free","reason":"Nobody needs it","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works.withdraw", "arguments": {"id": "fixture-free", "reason": "Nobody needs it", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works-index": {
+      "batchFailsAt": [{"input":[{},{"repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works-index", "arguments": {}}]
+    },
+    "works-backup": {
+      "batchFailsAt": [{"input":[{"output":"works-copy.db"},{"output":"works-copy.db","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "works-backup", "arguments": {"output": "works-copy.db"}}]
     },
     "demo-init": {
       "batchFailsAt": [{"input":[{"repo":"fixture-demo"},{"repo":"fixture-doc.md"}],"index":1}],

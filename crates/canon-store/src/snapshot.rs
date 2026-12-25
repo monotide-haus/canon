@@ -31,7 +31,8 @@ const KINDS: usize = RecordKind::ALL.len();
 struct Side {
     tier: GitTier,
     kinds: [OnceLock<SharedRead>; KINDS],
-    /// Of a kind [`Snapshot::archive_each`] passed through without keeping it: the files that did not read.
+    /// Of a kind that was passed through without keeping it ([`Snapshot::archive_each`], [`Snapshot::ledger_unreadable`]):
+    /// the files that did not read.
     passed: [OnceLock<Vec<EvidenceViolation>>; KINDS],
 }
 
@@ -114,6 +115,24 @@ impl Snapshot {
             violations: violations.clone(),
         };
         Ok(slot.get_or_init(|| read))
+    }
+
+    /// The files of `kind` in the ledger that do not read. Of a kind this snapshot does not hold, each file is read, judged and
+    /// dropped, so a caller that wants no record of a large kind holds none.
+    pub fn ledger_unreadable(&self, kind: RecordKind) -> Result<&[EvidenceViolation], StoreError> {
+        let at = Side::at(kind);
+        if let Some(read) = self.ledger.kinds[at].get() {
+            return Ok(&read.violations);
+        }
+        if self.is_divided(kind) {
+            return Ok(&self.evidence()?.1);
+        }
+        let passed = &self.ledger.passed[at];
+        if let Some(unreadable) = passed.get() {
+            return Ok(unreadable);
+        }
+        let unreadable = self.ledger.tier.unreadable_of(kind)?;
+        Ok(passed.get_or_init(|| unreadable))
     }
 
     /// Whether a file of `kind` can hold records of both sides: evidence beside an archive.

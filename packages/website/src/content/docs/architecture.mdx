@@ -36,7 +36,7 @@ toolchain required.
   `Task.depends_on` holds **declared** plan intent extracted from the plan
   corpus — canon records the dependency, never schedules or executes from
   it. Dispatch also records an immutable, content-addressed ContextPack
-  lineage; see [`context-pack`](/cli/#setup).
+  lineage; see [`context-pack`](/cli/#canon-context-packs).
 - **canon-store** — one `Store` that sends each record kind to the
   git-backed ledger or the sqlite progress database.
 - **canon-ingest** — the adapter registry that turns artifact evidence
@@ -62,7 +62,7 @@ toolchain required.
 - **canon-report** — the generated-never-edited markdown status report over
   canon-store's DuckDB view layer, plus the `canon report snapshot` Parquet export the
   dashboard reads. The report contains 9 marts; the dashboard intentionally
-  renders 6 panels. See [CLI surface](/cli/#surface).
+  renders 6 panels. See [CLI surface](/cli/#command-reference).
 
 ## Storage
 
@@ -97,7 +97,7 @@ deployment RBAC remains an external prerequisite.
 
 Retention is bounded by `canon purge`, which removes only allowlisted
 operational records; Git history remains outside that lifecycle. See
-[the CLI reference](/cli/#surface).
+[the CLI reference](/cli/#command-reference).
 
 ## The flywheel
 

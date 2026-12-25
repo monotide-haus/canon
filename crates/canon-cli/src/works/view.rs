@@ -1,0 +1,297 @@
+//! What an answer says of a work.
+
+use std::collections::{HashMap, HashSet};
+
+use canon_model::work_event::{HandOver, RowOutcome, RowState, WorkResult, WorkRow, WorkState};
+use canon_model::WorkContent;
+use chrono::{DateTime, SecondsFormat, Utc};
+use rusqlite::{params, OptionalExtension as _};
+
+use super::compare::{ItemRef, Overlap, Shared};
+use super::db::DbError;
+use super::find::{self, Found};
+use super::hold;
+use super::place::Place;
+use super::report::{Brief, Draft, Overlapping, RowCount, WorkLine};
+
+/// A time as an answer shows it: UTC, in whole seconds.
+pub(crate) fn time(at: DateTime<Utc>) -> String {
+    at.to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+/// `item` as it is written in the repository `here`.
+pub(crate) fn item(item: &ItemRef, here: &str) -> String {
+    if item.repository == here {
+        item.item.clone()
+    } else {
+        format!("{}:{}", item.repository, item.item)
+    }
+}
+
+/// The results of a work, as `<row>: <place>`, each with what opens it.
+pub(crate) fn results(found: &Found) -> Vec<String> {
+    found
+        .work
+        .closings()
+        .flat_map(|(_, closing)| &closing.results)
+        .map(result)
+        .collect()
+}
+
+pub(crate) fn result(result: &WorkResult) -> String {
+    let (place, value) = result.is.name_and_value();
+    let place = match place {
+        "passed_to" => "passed to",
+        place => place,
+    };
+    format!("{}: {place} {value}", result.row.as_str())
+}
+
+/// Whether the work is the last one named as the current result of one of its items, of those the caller may read: another one
+/// that takes its place would else be seen by what is missing.
+pub(crate) fn is_current(place: &Place, key: i64) -> Result<bool, DbError> {
+    let mut named = place.db.conn().prepare_cached(
+        "SELECT mine.repository, mine.item, work.key, repository.name, work.private FROM target AS mine
+           JOIN target AS theirs ON theirs.repository = mine.repository AND theirs.item = mine.item
+           JOIN work ON work.key = theirs.work JOIN repository ON repository.id = work.repository
+         WHERE mine.work = ?1 AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.current)
+         ORDER BY mine.repository, mine.item, work.ended_at DESC, work.key DESC",
+    )?;
+    let named = named.query_map([key], |row| {
+        Ok((
+            (row.get::<_, String>(0)?, row.get::<_, String>(1)?),
+            row.get::<_, i64>(2)?,
+            row.get::<_, String>(3)?,
+            row.get::<_, bool>(4)?,
+        ))
+    })?;
+    let mut last = None;
+    for row in named {
+        let (item, work, repository, private) = row?;
+        if last.as_ref() == Some(&item) || !place.shows(&repository, private) {
+            continue;
+        }
+        if work == key {
+            return Ok(true);
+        }
+        last = Some(item);
+    }
+    Ok(false)
+}
+
+pub(crate) fn line(place: &Place, found: &Found) -> Result<WorkLine, DbError> {
+    let opening = found.work.opening().map(|(_, opening)| opening);
+    let state = found.state();
+    let holder = if state == WorkState::Open && !found.hidden {
+        hold::read(place.db.conn(), &found.repository, &found.id)?
+            .and_then(|held| held.holder(Utc::now(), place.silent_after))
+    } else {
+        None
+    };
+    let reason = found.work.end().and_then(|event| match &event.content {
+        WorkContent::Withdraw { reason } => Some(reason.clone()),
+        _ => None,
+    });
+    Ok(WorkLine {
+        id: found.id.clone(),
+        repository: (found.repository != place.here).then(|| found.repository.clone()),
+        state,
+        kind: opening.map(|opening| opening.work_kind),
+        title: opening.map(|opening| opening.title.clone()),
+        about: opening.map_or_default(|opening| opening.targets.clone()),
+        holder,
+        reason,
+        results: results(found),
+        current: state == WorkState::Closed && !found.hidden && is_current(place, found.key)?,
+        private: found.private,
+    })
+}
+
+/// One thing two works share, in words.
+pub(crate) fn shared(shared: &Shared, here: &str) -> String {
+    match shared {
+        Shared::Item(same) => format!("the item {}", item(same, here)),
+        Shared::Rows { rows, of } => format!("{rows} rows of the {of} in the shorter list"),
+        Shared::Deliverable(row) => format!("the deliverable {row} for that item"),
+        Shared::Above(above) => format!("it is about {}, which lies above", item(above, here)),
+        Shared::Below(below) => format!("it is about {}, which lies below", item(below, here)),
+    }
+}
+
+pub(crate) fn overlapping(place: &Place, overlap: &Overlap) -> Result<Overlapping, DbError> {
+    let key: Option<i64> = place
+        .db
+        .conn()
+        .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND work.id = ?2")?
+        .query_row(params![overlap.repository, overlap.work], |row| row.get(0))
+        .optional()?;
+    let Some(key) = key else {
+        return Err(DbError::Busy);
+    };
+    let found = find::load(place, key)?;
+    let shared = overlap
+        .shared
+        .iter()
+        .map(|one| shared(one, &place.here))
+        .collect();
+    Ok(Overlapping {
+        work: line(place, &found)?,
+        shared,
+    })
+}
+
+/// A work in one line of text.
+pub(crate) fn text(work: &WorkLine) -> String {
+    let mut text = work.id.clone();
+    if let Some(repository) = &work.repository {
+        text = format!("{text} in {repository}");
+    }
+    match &work.title {
+        Some(title) => text.push_str(&format!(
+            "  {title}{}",
+            if work.private { " (private)" } else { "" }
+        )),
+        None if work.private => text.push_str("  (private)"),
+        None => text.push_str("  (its opening does not read)"),
+    }
+    text.push_str(&format!("  {}", work.state.as_str()));
+    if let Some(holder) = &work.holder {
+        text.push_str(&format!(
+            ", {} holds it{}",
+            holder.actor,
+            if holder.silent { " and is silent" } else { "" }
+        ));
+    } else if work.state == WorkState::Open && work.title.is_some() {
+        text.push_str(", nobody holds it");
+    }
+    if let Some(reason) = &work.reason {
+        text.push_str(&format!(": {reason}"));
+    }
+    if work.current {
+        text.push_str(", the current result");
+    }
+    if !work.results.is_empty() {
+        text.push_str(&format!("; {}", work.results.join("; ")));
+    }
+    text
+}
+
+/// The last draft of a work, and where it said the rows stand.
+pub(crate) fn last_draft(
+    place: &Place,
+    repository: &str,
+    work: &str,
+) -> Result<Option<(Draft, Vec<RowOutcome>)>, DbError> {
+    let held: Option<(Draft, String)> = place
+        .db
+        .conn()
+        .prepare_cached("SELECT actor, number, at, body, states FROM draft WHERE repository = ?1 AND work = ?2 ORDER BY number DESC LIMIT 1")?
+        .query_row([repository, work], |row| {
+            Ok((
+                Draft {
+                    by: row.get(0)?,
+                    number: row.get(1)?,
+                    at: row.get(2)?,
+                    text: row.get(3)?,
+                },
+                row.get(4)?,
+            ))
+        })
+        .optional()?;
+    Ok(held.map(|(draft, states)| (draft, serde_json::from_str(&states).unwrap_or_default())))
+}
+
+/// The brief of the last hand-over that has one, and the number of the hold it ended.
+pub(crate) fn last_brief(found: &Found) -> Option<(Brief, u32)> {
+    found
+        .work
+        .events
+        .iter()
+        .rev()
+        .find_map(|event| match &event.content {
+            WorkContent::HandOver(hand_over) => match &hand_over.how {
+                HandOver::Given { brief, rows } => Some((
+                    Brief {
+                        from: event.envelope.actor.agent_id.clone(),
+                        to: hand_over.to.clone(),
+                        at: time(event.envelope.at),
+                        text: brief.clone(),
+                        rows: rows.clone(),
+                    },
+                    event.hold.unwrap_or_default(),
+                )),
+                HandOver::Taken { .. } => None,
+            },
+            _ => None,
+        })
+}
+
+pub(crate) fn list(found: &Found) -> &[WorkRow] {
+    found
+        .work
+        .opening()
+        .map_or(&[], |(_, opening)| opening.list.as_slice())
+}
+
+/// Where the rows of a list stand: as the last draft says, or as a hand-over after it says. That one names the rows that are left
+/// and no proof, so a row it does not name and the draft did not finish is done without one. The number of a draft from a database put back from a
+/// copy can be higher than that of a later hand-over, so the time counts too.
+pub(crate) fn states(
+    list: &[WorkRow],
+    draft: Option<&(Draft, Vec<RowOutcome>)>,
+    handed: Option<&(Brief, u32)>,
+) -> Vec<RowOutcome> {
+    let saved = draft.map_or(&[][..], |(_, states)| states.as_slice());
+    let later = handed.filter(|(brief, hold)| {
+        draft.is_none_or(|(draft, _)| draft.number <= *hold || draft.at < brief.at)
+    });
+    let Some((brief, _)) = later else {
+        return saved.to_vec();
+    };
+    let left: HashSet<&str> = brief.rows.iter().map(String::as_str).collect();
+    let saved: HashMap<&str, &RowOutcome> =
+        saved.iter().map(|row| (row.id.as_str(), row)).collect();
+    list.iter()
+        .map(|row| {
+            let is_left = left.contains(row.id.as_str());
+            saved
+                .get(row.id.as_str())
+                .filter(|saved| (saved.state == RowState::Open) == is_left)
+                .map_or_else(
+                    || RowOutcome {
+                        id: row.id.clone(),
+                        state: if is_left {
+                            RowState::Open
+                        } else {
+                            RowState::Done
+                        },
+                        proof: None,
+                    },
+                    |saved| (*saved).clone(),
+                )
+        })
+        .collect()
+}
+
+/// The rows of `list` that `states` does not call done or not applicable.
+pub(crate) fn left(list: &[WorkRow], states: &[RowOutcome]) -> Vec<String> {
+    let states: HashMap<&str, RowState> = states
+        .iter()
+        .map(|row| (row.id.as_str(), row.state))
+        .collect();
+    list.iter()
+        .filter(|row| matches!(states.get(row.id.as_str()), None | Some(RowState::Open)))
+        .map(|row| row.id.clone())
+        .collect()
+}
+
+pub(crate) fn count(list: &[WorkRow], states: &[RowOutcome]) -> Option<RowCount> {
+    let of = |state: RowState| states.iter().filter(|row| row.state == state).count();
+    let (done, not_applicable) = (of(RowState::Done), of(RowState::NotApplicable));
+    (!list.is_empty()).then(|| RowCount {
+        all: list.len(),
+        done,
+        not_applicable,
+        open: list.len().saturating_sub(done + not_applicable),
+    })
+}

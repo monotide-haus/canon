@@ -6,8 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use canon_cli::works::compare::{
-    compare, note_opening, target, works_with, Asked, Comparison, Covered, Hits, ItemRef, Shared,
-    Target,
+    compare, note_opening, target, works_with, Asked, Comparison, Covered, ItemRef, Shared, Target,
 };
 use canon_cli::works::db::Db;
 use canon_cli::works::index::{index, Indexed};
@@ -82,7 +81,7 @@ fn rows(from: usize, to: usize) -> Vec<String> {
 }
 
 fn database(repo: &Path) -> Db {
-    Db::of_repository(repo).unwrap()
+    Db::open(&repo.join(canon_model::paths::WORKS_DB_FILE)).unwrap()
 }
 
 fn about(items: &[&str], list: &[String]) -> Asked {
@@ -100,6 +99,7 @@ fn covered(name: &str, readable: bool) -> Covered {
     Covered {
         name: name.to_string(),
         readable,
+        writable: readable,
         not_ready: None,
     }
 }
@@ -154,11 +154,11 @@ fn a_database_that_is_gone_is_built_again_and_says_the_same() {
         1,
         &opening("Sign in", &["design#login"], &rows(1, 4)),
     );
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     record(repo, "w2", 1, &opening("Pay", &["design#payment"], &[]));
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     record(repo, "w1", 2, &closing("3f2a91bc"));
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     let before = said(&db);
     assert!(
         before.iter().any(|line| line.contains("closed")),
@@ -170,7 +170,7 @@ fn a_database_that_is_gone_is_built_again_and_says_the_same() {
         let _ = std::fs::remove_file(repo.join(format!("{}{file}", paths::WORKS_DB_FILE)));
     }
     let mut db = database(repo);
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     assert_eq!(said(&db), before);
 }
 
@@ -194,13 +194,13 @@ fn only_the_work_that_changed_is_read_again() {
     }
     let mut db = database(repo);
     let read = |folders, items| Indexed { folders, items };
-    assert_eq!(index(&mut db, SHOP, repo).unwrap(), read(2, true));
-    assert_eq!(index(&mut db, SHOP, repo).unwrap(), read(0, false));
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(2, true));
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(0, false));
     record(repo, "w2", 2, &closing("3f2a91bc"));
-    assert_eq!(index(&mut db, SHOP, repo).unwrap(), read(1, false));
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(1, false));
     std::fs::remove_dir_all(repo.join(".canon/ledger/kind=work_event/work=w1")).unwrap();
     // the young file of `w2` once more, and `w1`, which is gone
-    assert_eq!(index(&mut db, SHOP, repo).unwrap(), read(2, false));
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(2, false));
     let found = compared(&db, &about(&["design#login"], &[]));
     assert_eq!(found.overlaps.len(), 1, "{found:?}");
 }
@@ -232,7 +232,7 @@ fn two_clones_that_both_wrote_merge_and_read_alike() {
     let read = |clone: &Path| {
         git(clone, &["merge", "-q", "--no-edit", "theirs"]);
         let mut db = database(clone);
-        index(&mut db, SHOP, clone).unwrap();
+        index(&mut db, SHOP, clone, None).unwrap();
         said(&db)
     };
     let merged = read(&a);
@@ -274,7 +274,7 @@ fn a_record_that_does_not_read_hides_no_other() {
     );
     write(repo, ".canon/ledger/kind=work_event/stray.json", "{}");
     let mut db = database(repo);
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     let found = compared(&db, &about(&["design#login"], &[]));
     let works: Vec<&str> = found
         .overlaps
@@ -332,7 +332,7 @@ fn half_of_the_shorter_list_asks_and_one_row_less_does_not() {
         &opening("Branches", &["standing#branches"], &rows(0, 150)),
     );
     let mut db = database(repo);
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     for (first, shared, asks) in [(75, 75, true), (76, 74, false)] {
         let found = compared(&db, &about(&["standing#issues"], &rows(first, first + 150)));
         assert_eq!(
@@ -370,8 +370,8 @@ fn a_row_is_the_same_in_its_repository_and_everywhere_when_it_names_it() {
         let said = opening("t", &["standing#records"], &[theirs.to_string()]);
         record(site.path(), &work, 1, &said);
         let mut db = Db::open(&shop.path().join(".canon/rows.db")).unwrap();
-        index(&mut db, SHOP, shop.path()).unwrap();
-        index(&mut db, SITE, site.path()).unwrap();
+        index(&mut db, SHOP, shop.path(), None).unwrap();
+        index(&mut db, SITE, site.path(), None).unwrap();
         let asked = about(&["standing#issues"], &[ours.to_string()]);
         let found = compare(db.conn(), &asked, &both).unwrap();
         assert_eq!(
@@ -421,7 +421,7 @@ fn the_same_item_asks_and_one_above_or_below_is_only_shown() {
         &opening("Pay", &["design#payment"], &[]),
     );
     let mut db = database(repo);
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     let found = compared(&db, &about(&["design#login"], &[]));
     let item = |name: &str| ItemRef::parse(name, SHOP);
     let shown: Vec<_> = found
@@ -471,7 +471,7 @@ fn a_source_that_does_not_read_is_named_and_the_others_are_compared() {
     write(repo, "docs/screens.json", "{");
     record(repo, "w1", 1, &opening("Sign in", &["design#login"], &[]));
     let mut db = database(repo);
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     let kind = |item: &str| target(db.conn(), &ItemRef::parse(item, SHOP)).unwrap();
     assert_eq!(
         kind("design#login"),
@@ -490,7 +490,7 @@ fn a_source_that_does_not_read_is_named_and_the_others_are_compared() {
     assert_eq!(found.not_compared[0].source.as_deref(), Some("screens"));
 
     write(repo, "docs/screens.json", r#"[{"id": "home"}]"#);
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     assert!(compared(&db, &about(&["design#login"], &[]))
         .not_compared
         .is_empty());
@@ -532,8 +532,8 @@ fn a_repository_the_caller_may_not_read_is_counted_and_never_named() {
         &opening("Theirs", &["acme/shop:design#login"], &[]),
     );
     let mut db = database(shop.path());
-    index(&mut db, SHOP, shop.path()).unwrap();
-    index(&mut db, SITE, site.path()).unwrap();
+    index(&mut db, SHOP, shop.path(), None).unwrap();
+    index(&mut db, SITE, site.path(), None).unwrap();
     let asked = about(&["design#login"], &[]);
     let found = compare(
         db.conn(),
@@ -594,7 +594,7 @@ fn an_opening_on_its_way_keeps_a_rival_waiting_for_five_minutes_or_until_its_rec
 
     // the run was killed after its commit: the next one reads the record, and the note is gone
     record(repo, "w1", 1, &opening("Sign in", &["design#login"], &[]));
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     assert!(compared(&db, &asked).overlaps[0].asks());
     assert_eq!(note(&mut db, SITE, "w2", &asked, now), None);
 
@@ -700,11 +700,10 @@ fn a_word_is_found_whatever_its_length_and_script() {
     );
     record(repo, "w2", 2, &json!({"event": "wait", "what": "the bank"}));
     let mut db = database(repo);
-    index(&mut db, SHOP, repo).unwrap();
+    index(&mut db, SHOP, repo, None).unwrap();
     let found = |word: &str| -> Vec<String> {
-        let Hits { works, count } = works_with(db.conn(), SHOP, word, 10).unwrap();
-        assert_eq!(works.len(), count as usize);
-        works.into_iter().map(|(id, _)| id).collect()
+        let works = works_with(db.conn(), &[(SHOP, true)], &[word]).unwrap();
+        works.into_iter().map(|work| work.id).collect()
     };
     assert_eq!(found("화면"), ["w1"]);
     assert_eq!(found("BANK"), ["w2"]);

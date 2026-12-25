@@ -187,7 +187,7 @@ pub struct QueryArgs {
 
 #[derive(Debug, Args)]
 pub struct SearchArgs {
-    /// The text to find in records, brief sections and scenario text: read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order
+    /// The text to find in records, brief sections and scenario text (works are found by `canon works search`): read as it is typed, so quotes and words such as AND are not syntax. Korean and any other text is found from three characters; a shorter text is found as a part of a node's text, in id order
     #[arg(value_name = "TEXT")]
     pub text: String,
     /// Keep only nodes of this kind among the hits (repeatable): a record kind, or `brief` for a brief section or flow step; the neighbors of the hits are of any kind

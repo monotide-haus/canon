@@ -16,6 +16,8 @@ procedure: `canon skills get role-planner`). You never run them without that
 answer, and never remove or unset your role (`env -u CANON_ROLE`, dropping
 `--as`) to get past the refusal.
 
+Before you start something, look whether it exists or somebody has it (`canon works search <word>`), then open it (`canon works open <item>`): `canon skills get canon-works`.
+
 ## Commands
 
 Every operation of this role is below with its full syntax line (every argument the
@@ -219,7 +221,7 @@ canon inventory sync --json
 ```
 ```text
 # List what a work can be about
-usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <open|in_work|built>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon items list --json
@@ -282,7 +284,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json
@@ -377,6 +379,118 @@ usage: canon workflows status <CHANGE_ID>
 ```
 ```bash
 canon workflows status add-login --json
+```
+```text
+# Record a question to a person
+usage: canon works ask <ID> --whom <NAME> --actor <ACTOR_ID> (--ref <TEXT> | --note <TEXT>) [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works ask 5ad569a6 --whom "the owner" --note "which of the two?" --actor ada --session s-1 --json
+```
+```text
+# Record what a work keeps from going on
+usage: canon works block <ID> --on <NAME> --actor <ACTOR_ID> [--ref <TEXT>] [--note <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json
+```
+```text
+# Hold a work nobody holds; the answer has its brief, its draft and the rows left
+usage: canon works claim <ID> --actor <ACTOR_ID> [--session <SESSION_ID>]
+```
+```bash
+canon works claim 5ad569a6 --actor ada --session s-1 --json
+```
+```text
+# Close a work you hold with the result of each deliverable
+usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json
+```
+```text
+# Show one work: its state, who holds it, its draft and brief, what it waits for, its results
+usage: canon works get <ID> [--events]
+```
+```bash
+canon works get 5ad569a6 --json
+```
+```text
+# Hand a work you hold to somebody else, with a brief
+usage: canon works hand <ID> --receiver <NAME> --actor <ACTOR_ID> [--file <PATH>] [--rows <PATH>] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-1 --json
+```
+```text
+# List the works of the repository, the last opened first
+usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--unread-separate] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon works list --work-state open --json
+```
+```text
+# Say of a work done separately whether that is right; for another agent than its author
+usage: canon works look <ID> --verdict <separate|same> --actor <ACTOR_ID> [--note <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works look 5ad569a6 --verdict separate --actor ada --session s-1 --json
+```
+```text
+# Open a work on one or more items; whoever opens it holds it
+usage: canon works open <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--able <TEXT>]* [--tried <TEXT>]* [--gave <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--private] [--no-claim] [--work <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works open "design#login" --actor ada --session s-1 --json
+```
+```text
+# Let go of a work, or of every work this session holds when none is named
+usage: canon works release [<WORK_ID>] --actor <ACTOR_ID> [--session <SESSION_ID>]
+```
+```bash
+canon works release 5ad569a6 --actor ada --session s-1 --json
+```
+```text
+# Save the draft of the next brief of a work you hold
+usage: canon works save <ID> --file <PATH> --actor <ACTOR_ID> [--rows <PATH>] [--number <N>] [--session <SESSION_ID>]
+```
+```bash
+canon works save 5ad569a6 --file draft.md --actor ada --session s-1 --json
+```
+```text
+# Look for what exists: for each word one line per repository, then the works and results that have it
+usage: canon works search [<WORD>]* (--item <ITEM_ID>) [--limit <LIMIT>]
+```
+```bash
+canon works search login --json
+```
+```text
+# End a question, a wait or a block
+usage: canon works settle <ID> --actor <ACTOR_ID> (--ref <TEXT> | --note <TEXT>) [--event <NAME>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works settle 5ad569a6 --note "the first one" --actor ada --session s-1 --json
+```
+```text
+# Hold a work somebody else holds, with a reason that is recorded
+usage: canon works take-over <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor ada --session s-1 --json
+```
+```text
+# Record what a work waits for
+usage: canon works wait <ID> --on <NAME> --actor <ACTOR_ID> [--ref <TEXT>] [--note <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works wait 5ad569a6 --on "the release" --actor ada --session s-1 --json
+```
+```text
+# Withdraw an open work; the reason is shown to the next who opens one on the same items
+usage: canon works withdraw <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works withdraw 5ad569a6 --reason "the screen is gone" --actor ada --session s-1 --json
 ```
 <!-- canon:generated commands-implementer end -->
 

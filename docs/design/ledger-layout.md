@@ -2,7 +2,7 @@
 status: Accepted
 ---
 
-# Ledger file naming
+# Ledger file naming {#record-files}
 
 - **Scope:** the name every stored record gets, in every store: the ledger
   (`.canon/ledger`, `.canon/archive`, `.canon/ledger/_staging`), plugin
@@ -48,7 +48,7 @@ See the per-kind pre-0.30 paths in [Today](ledger-layout.gen.md#today-change) (`
    `kind = 'evidence_record'`; archive scoping parses stems; overlay keys are
    split on `__`; the conformance normalizer matches `__<12 hex>.json`.
 
-## Rule
+## Rule {#record-names}
 
 ```
 kind=<kind>/<component>_<component>…_<digest8>.json
