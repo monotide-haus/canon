@@ -221,7 +221,9 @@ impl GateCheck for TestTargetCheck {
                 } => Some(Violation::new(
                     FailureClass::UncoveredCell,
                     "test_targets",
-                    format!("`test_targets` is present but invalid ({detail}); fix it or remove it"),
+                    format!(
+                        "`test_targets` is present but invalid ({detail}); fix it or remove it"
+                    ),
                 )),
                 _ => None,
             })
@@ -409,7 +411,8 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
             if let Some(rel_path) = attachment.test_file.as_deref() {
                 // A function renamed by adding to its name: the old name is still in the file, inside the new one.
                 let Some(symbol) = attachment.test_symbol.as_deref().filter(|symbol| {
-                    rel_path.ends_with(".rs") && case.trim_end_matches("()").rsplit("::").next() == Some(*symbol)
+                    rel_path.ends_with(".rs")
+                        && case.trim_end_matches("()").rsplit("::").next() == Some(*symbol)
                 }) else {
                     continue;
                 };
@@ -420,14 +423,18 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
                     .as_deref()
                     .is_some_and(|text| text.contains(symbol) && !has_word(text, symbol))
                 {
-                    found.missing.entry(subject.clone()).or_default().insert(format!(
+                    found
+                        .missing
+                        .entry(subject.clone())
+                        .or_default()
+                        .insert(format!(
                         "bound test target `{symbol}` is only part of a longer word in `{rel_path}`"
                     ));
                 }
             } else if format == ReportFormat::Junit {
-                reports
-                    .entry(&attachment.sha256)
-                    .or_insert_with(|| report_bytes(repo, attachment).and_then(|b| read_report(&b)));
+                reports.entry(&attachment.sha256).or_insert_with(|| {
+                    report_bytes(repo, attachment).and_then(|b| read_report(&b))
+                });
                 by_name.push((subject, case, &attachment.sha256));
             } else {
                 found.untold.insert(subject.clone());
@@ -439,7 +446,9 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
     }
     let tree = TestTree::read(
         repo,
-        by_name.iter().flat_map(|&(_, case, _)| TestTree::names_of(case)),
+        by_name
+            .iter()
+            .flat_map(|&(_, case, _)| TestTree::names_of(case)),
     );
     for (subject, case, sha256) in by_name {
         let report = reports.get(sha256).and_then(Option::as_ref);
@@ -449,9 +458,13 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
                 found.untold.insert(subject.to_string());
             }
             (Look::Gone, package) => {
-                found.missing.entry(subject.to_string()).or_default().insert(format!(
-                    "test `{case}` of package `{package}` is nowhere in the tree"
-                ));
+                found
+                    .missing
+                    .entry(subject.to_string())
+                    .or_default()
+                    .insert(format!(
+                        "test `{case}` of package `{package}` is nowhere in the tree"
+                    ));
             }
         }
     }
@@ -550,7 +563,9 @@ fn report_bytes(repo: &Path, attachment: &EvidenceAttachment) -> Option<Vec<u8>>
 fn target_text(repo: &Path, canonical_repo: Option<&Path>, rel_path: &str) -> Option<String> {
     match code_commit::committed(repo, rel_path).ok().flatten() {
         Some(bytes) => String::from_utf8(bytes).ok(),
-        None => std::fs::read_to_string(resolve_safe_repo_file(repo, canonical_repo, rel_path)?).ok(),
+        None => {
+            std::fs::read_to_string(resolve_safe_repo_file(repo, canonical_repo, rel_path)?).ok()
+        }
     }
 }
 

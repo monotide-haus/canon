@@ -400,7 +400,7 @@ mod tests {
                 }),
                 evidence_binding: None,
                 reviews: None,
-                test_targets: Default::default(),
+                test_targets: crate::policy::TestTargetsMode::default(),
                 diagnostics: Vec::new(),
             },
             evidence,

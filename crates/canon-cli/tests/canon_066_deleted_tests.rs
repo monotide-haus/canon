@@ -111,7 +111,11 @@ fn repo(policy: &str, lib: &str, ids: &[&str]) -> TempDir {
 fn record(repo: &Path, scenario: &str, suites: &str, more: &[&str]) {
     let reports = TempDir::new().unwrap();
     let junit = reports.path().join("junit.xml");
-    std::fs::write(&junit, format!("<testsuites name=\"nextest-run\">{suites}</testsuites>")).unwrap();
+    std::fs::write(
+        &junit,
+        format!("<testsuites name=\"nextest-run\">{suites}</testsuites>"),
+    )
+    .unwrap();
     let report = format!("junit:{}", junit.display());
     let mut args = vec![
         "evidence",
@@ -177,7 +181,12 @@ fn violations(report: &Value) -> Vec<String> {
         .as_array()
         .expect("a gate report lists its violations")
         .iter()
-        .map(|v| v["line"].as_str().expect("a violation has a line").to_string())
+        .map(|v| {
+            v["line"]
+                .as_str()
+                .expect("a violation has a line")
+                .to_string()
+        })
         .collect()
 }
 
@@ -202,7 +211,10 @@ fn gate_deleted_test_01_a_deleted_or_renamed_test_is_listed_and_the_check_passes
     write(repo, "src/lib.rs", "mod moved;\n");
     write(repo, "src/moved.rs", "#[test]\nfn demo_one_01_adds() {}\n");
     let (passed, report) = gate(repo);
-    assert!(passed && advisory(&report, "missing_tests").is_empty(), "{report}");
+    assert!(
+        passed && advisory(&report, "missing_tests").is_empty(),
+        "{report}"
+    );
     std::fs::remove_file(repo.join("src/moved.rs")).unwrap();
 
     // Renamed by adding to its name, with the old name left in a comment.
@@ -239,13 +251,26 @@ fn gate_deleted_test_01_the_tree_of_a_named_commit_is_judged_not_the_working_tre
     );
     write(repo, "src/a.rs", first);
     write(repo, "src/z.rs", last);
-    record(repo, "demo.five.01", &case("demo", "demo_five_01_adds"), &[]);
-    record(repo, "demo.five.02", &case("demo", "demo_five_02_adds"), &[]);
+    record(
+        repo,
+        "demo.five.01",
+        &case("demo", "demo_five_01_adds"),
+        &[],
+    );
+    record(
+        repo,
+        "demo.five.02",
+        &case("demo", "demo_five_02_adds"),
+        &[],
+    );
     // Two listed paths that are no file, between the files: a commit the repository does not have, and one it has.
     // Git answers each in its own shape, and the files after them must still be read as themselves.
     git(repo, &["add", "src", ".canon"]);
     for (commit, path) in [
-        ("1111111111111111111111111111111111111111", "src/b_missing.rs"),
+        (
+            "1111111111111111111111111111111111111111",
+            "src/b_missing.rs",
+        ),
         (head(repo).as_str(), "src/c_commit.rs"),
     ] {
         let entry = format!("160000,{commit},{path}");
@@ -280,11 +305,7 @@ fn gate_deleted_test_01_the_tree_of_a_named_commit_is_judged_not_the_working_tre
 #[test]
 fn gate_deleted_test_02_what_cannot_be_looked_up_is_counted_and_never_fails() {
     let lib = "#[test]\nfn demo_two_02_moves() {}\nmade_by_a_macro!(demo_two_03_from_a_macro);\n";
-    let dir = repo(
-        REQUIRE,
-        lib,
-        &["demo.two.01", "demo.two.02", "demo.two.03"],
-    );
+    let dir = repo(REQUIRE, lib, &["demo.two.01", "demo.two.02", "demo.two.03"]);
     let repo = dir.path();
     // Another runner's report: its `classname` is no package of the tree.
     let reports = TempDir::new().unwrap();
@@ -321,9 +342,17 @@ fn gate_deleted_test_02_what_cannot_be_looked_up_is_counted_and_never_fails() {
         &[],
     );
     // The function of `demo.two.02` leaves `demo` for another package.
-    write(repo, "src/lib.rs", "made_by_a_macro!(demo_two_03_from_a_macro);\n");
+    write(
+        repo,
+        "src/lib.rs",
+        "made_by_a_macro!(demo_two_03_from_a_macro);\n",
+    );
     write(repo, "other/Cargo.toml", "[package]\nname = \"other\"\n");
-    write(repo, "other/src/lib.rs", "#[test]\nfn demo_two_02_moves() {}\n");
+    write(
+        repo,
+        "other/src/lib.rs",
+        "#[test]\nfn demo_two_02_moves() {}\n",
+    );
 
     let (passed, report) = gate(repo);
     assert!(passed, "{report}");
@@ -336,7 +365,8 @@ fn gate_deleted_test_02_what_cannot_be_looked_up_is_counted_and_never_fails() {
 }
 
 #[test]
-fn gate_deleted_test_03_a_rust_name_inside_a_longer_one_is_listed_for_a_record_that_names_its_file() {
+fn gate_deleted_test_03_a_rust_name_inside_a_longer_one_is_listed_for_a_record_that_names_its_file()
+{
     for (policy, fails) in [(WARN, false), (REQUIRE, true)] {
         let dir = repo(
             policy,
@@ -351,9 +381,16 @@ fn gate_deleted_test_03_a_rust_name_inside_a_longer_one_is_listed_for_a_record_t
             &["--test-file", "src/lib.rs"],
         );
         let (passed, report) = gate(repo);
-        assert!(passed && advisory(&report, "missing_tests").is_empty(), "{report}");
+        assert!(
+            passed && advisory(&report, "missing_tests").is_empty(),
+            "{report}"
+        );
 
-        write(repo, "src/lib.rs", "#[test]\nfn demo_three_01_adds_twice() {}\n");
+        write(
+            repo,
+            "src/lib.rs",
+            "#[test]\nfn demo_three_01_adds_twice() {}\n",
+        );
         let (passed, report) = gate(repo);
         assert_eq!(passed, !fails, "{report}");
         let said = if fails {
@@ -362,8 +399,8 @@ fn gate_deleted_test_03_a_rust_name_inside_a_longer_one_is_listed_for_a_record_t
             advisory(&report, "missing_tests")
         };
         assert!(
-            said.iter()
-                .any(|line| line.contains("`demo_three_01_adds` is only part of a longer word in `src/lib.rs`")),
+            said.iter().any(|line| line
+                .contains("`demo_three_01_adds` is only part of a longer word in `src/lib.rs`")),
             "{report}"
         );
     }
@@ -403,7 +440,11 @@ fn gate_deleted_test_05_a_value_canon_does_not_know_fails_the_check() {
     for section in ["test_targets:\n  mode: block\n", "test_targets:\n"] {
         // Written after the approval: `policy approve` refuses such a file itself.
         let dir = repo(WARN, "", &[]);
-        write(dir.path(), ".canon/policy.yaml", &format!("{WARN}{section}"));
+        write(
+            dir.path(),
+            ".canon/policy.yaml",
+            &format!("{WARN}{section}"),
+        );
         let (passed, report) = gate(dir.path());
         assert!(!passed, "{section}: {report}");
         assert!(

@@ -198,7 +198,7 @@ pub fn read_committed<'p>(
 /// The first object of an answer of `git cat-file --batch` over several names, taken off `rest`; `None` when it is no
 /// file.
 fn next_object<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
-    let answer: &'a [u8] = *rest;
+    let answer = std::mem::take(rest);
     let end = answer.iter().position(|&b| b == b'\n')?;
     let header = std::str::from_utf8(&answer[..end]).ok()?;
     let after = &answer[end + 1..];

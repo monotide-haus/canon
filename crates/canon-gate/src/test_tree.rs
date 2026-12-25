@@ -124,9 +124,9 @@ impl<'n> TestTree<'n> {
         }
         // Whether the text leaves a way for the test to be there. A tree with no cargo package at all says nothing: a
         // folder of records without the product's code is one.
-        let mut unsettled = places.is_some_and(|p| {
-            !p.tests.is_empty() || here(&p.written) || here(&p.functions)
-        }) || at.is_some_and(|at| self.composing.contains(&at))
+        let mut unsettled = places
+            .is_some_and(|p| !p.tests.is_empty() || here(&p.written) || here(&p.functions))
+            || at.is_some_and(|at| self.composing.contains(&at))
             || self.partial
             || self.packages.is_empty()
             || (at.is_none() && self.submodules);
@@ -369,9 +369,7 @@ fn bare(name: &str) -> &str {
 }
 
 fn is_identifier(name: &str) -> bool {
-    name.chars()
-        .next()
-        .is_some_and(|first| !first.is_numeric())
+    name.chars().next().is_some_and(|first| !first.is_numeric())
         && name.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
