@@ -202,6 +202,14 @@ impl Db {
             .transaction_with_behavior(TransactionBehavior::Immediate)?)
     }
 
+    /// [`Self::write`] for a run that asks its questions through [`Self::conn`]: what they say stays true until it commits.
+    pub fn write_as_read(&self) -> Result<Transaction<'_>, DbError> {
+        Ok(Transaction::new_unchecked(
+            &self.conn,
+            TransactionBehavior::Immediate,
+        )?)
+    }
+
     pub fn conn(&self) -> &Connection {
         &self.conn
     }
