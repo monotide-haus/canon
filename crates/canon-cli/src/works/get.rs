@@ -168,6 +168,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         view::last_draft(&place, &found.repository, &found.id)?
     };
     let list = view::list(&found);
+    let brief = view::last_brief(&found);
     let closing = found.work.closings().last().map(|(_, closing)| closing);
     let states: Vec<_> = if found.state() == WorkState::Closed {
         found
@@ -176,7 +177,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
             .next()
             .map_or_default(|(_, closing)| closing.rows.clone())
     } else {
-        draft.as_ref().map_or_default(|(_, states)| states.clone())
+        view::states(list, draft.as_ref(), brief.as_ref())
     };
     let hold_ended = if found.state() == WorkState::Open && !found.hidden {
         hold::read(place.db.conn(), &found.repository, &found.id)?
@@ -217,7 +218,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
             })
             .collect(),
         hold_ended,
-        brief: view::last_brief(&found),
+        brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
         rows: view::count(list, &states),
         as_of: closing.and_then(|closing| closing.as_of.clone()),

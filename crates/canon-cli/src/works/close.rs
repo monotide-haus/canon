@@ -5,7 +5,7 @@ use std::path::{Component, Path};
 
 use canon_model::work_event::{
     AsOf, Deliverable, ResultPlace, RowOutcome, RowState, WorkClosing, WorkOpening, WorkResult,
-    WorkRow,
+    WorkRow, WorkState,
 };
 use canon_model::{WorkContent, WorkId};
 use canon_store::code_commit;
@@ -110,6 +110,18 @@ fn results(
                     "`canon works list` shows the works; open the one that delivers it first",
                 )
             })?;
+        if to.state() != WorkState::Open {
+            return Err(invalid(
+                "/passed",
+                format!(
+                    "the work {} is {}, so nobody delivers `{}` there any more",
+                    to.id,
+                    to.state().as_str(),
+                    row.as_str()
+                ),
+                "name an open work; when the other one delivered the row already, give its result with `--delivered`",
+            ));
+        }
         let to = WorkId::parse(&to.id).map_err(|error| failed("INTERNAL", error.to_string()))?;
         given
             .entry(row)
@@ -160,18 +172,21 @@ fn results(
         .collect())
 }
 
-/// Refuses a list in which a row has no state, or is done without a proof.
+/// Refuses a list in which a row has no state, or is done or not applicable without what shows it.
 fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliError> {
     let known: HashMap<&str, &RowOutcome> =
         states.iter().map(|row| (row.id.as_str(), row)).collect();
     let mut without_state = Vec::new();
     let mut without_proof = Vec::new();
+    let mut without_ground = Vec::new();
     for row in list {
         match known.get(row.id.as_str()) {
             None => without_state.push(row.id.clone()),
-            Some(state) if state.state == RowState::Done && state.proof.is_none() => {
-                without_proof.push(row.id.clone());
-            }
+            Some(state) if state.proof.is_none() => match state.state {
+                RowState::Done => without_proof.push(row.id.clone()),
+                RowState::NotApplicable => without_ground.push(row.id.clone()),
+                RowState::Open => {}
+            },
             Some(_) => {}
         }
     }
@@ -182,13 +197,19 @@ fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliErro
     if !without_proof.is_empty() {
         problems.push(format!("done without a proof: {}", some(&without_proof)));
     }
+    if !without_ground.is_empty() {
+        problems.push(format!(
+            "not applicable without a ground: {}",
+            some(&without_ground)
+        ));
+    }
     if problems.is_empty() {
         return Ok(());
     }
     Err(refused("WORK_ROWS_REQUIRED", problems.join("; "))
         .field("/rows")
         .hint(atip::Hint::text(
-            "write `<row><TAB><state><TAB><proof>` for every row into a file, with the state `done`, `open` or `not_applicable`, and add `--rows <file>`",
+            "write `<row><TAB><state><TAB><proof>` for every row into a file, with the state `done`, `open` or `not_applicable`, and add `--rows <file>`; what is `done` has a proof there and what is `not_applicable` its ground",
         )))
 }
 
@@ -233,8 +254,11 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
                 states
             }
             None if opening.list.is_empty() => Vec::new(),
-            None => view::last_draft(place, &place.here, &found.id)?
-                .map_or_default(|(_, states)| states),
+            None => view::states(
+                &opening.list,
+                view::last_draft(place, &place.here, &found.id)?.as_ref(),
+                view::last_brief(found).as_ref(),
+            ),
         };
         require_states(&opening.list, &rows)?;
         let as_of = if opening.list.is_empty() {

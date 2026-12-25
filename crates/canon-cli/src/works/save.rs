@@ -52,10 +52,13 @@ fn save(args: &WorkSaveArgs) -> Result<(WorkSaveReport, bool), CliError> {
         lines::of_list(view::list(&found), states, file)?;
     }
     let last = view::last_draft(&place, &place.here, &found.id)?;
-    let states = match (given, &last) {
-        (Some((_, states)), _) => states,
-        (None, Some((_, states))) => states.clone(),
-        (None, None) => Vec::new(),
+    let states = match given {
+        Some((_, states)) => states,
+        None => view::states(
+            view::list(&found),
+            last.as_ref(),
+            view::last_brief(&found).as_ref(),
+        ),
     };
     let report = |at: String| WorkSaveReport {
         id: found.id.clone(),

@@ -36,10 +36,9 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
             lines::of_list(list, states, file)?;
         }
         let draft = view::last_draft(place, &place.here, &found.id)?;
-        let states = match (states, &draft) {
-            (Some((_, states)), _) => states,
-            (None, Some((_, states))) => states.clone(),
-            (None, None) => Vec::new(),
+        let states = match states {
+            Some((_, states)) => states,
+            None => view::states(list, draft.as_ref(), view::last_brief(found).as_ref()),
         };
         // a draft of an earlier holder is no brief of this one
         let own_draft = draft.filter(|(draft, _)| draft.number == held.number);

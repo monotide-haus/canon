@@ -94,6 +94,19 @@ pub fn index(
     repo: &Path,
     private: Option<&Path>,
 ) -> Result<Indexed, IndexError> {
+    let (items, left_out) = Items::read_apart(repo).map_err(IndexError::Items)?;
+    index_with(db, name, repo, private, &items, &left_out)
+}
+
+/// [`index`] with the items of the repository, which the caller has read.
+pub(super) fn index_with(
+    db: &mut Db,
+    name: &str,
+    repo: &Path,
+    private: Option<&Path>,
+    items: &Items,
+    left_out: &[LeftOut],
+) -> Result<Indexed, IndexError> {
     let mut listed = folders(&repo.join(paths::LEDGER_DIR))?;
     if private.is_some() {
         // what was read without the folder is read again with it
@@ -101,7 +114,7 @@ pub fn index(
             folder.stamp.push_str(" private");
         }
     }
-    index_listed(db, name, repo, private, listed)
+    index_listed(db, name, repo, private, listed, (items, left_out))
 }
 
 /// [`index`] from the folders `listed` a moment ago. Other runs may have written and indexed since.
@@ -111,8 +124,8 @@ fn index_listed(
     repo: &Path,
     private: Option<&Path>,
     mut listed: BTreeMap<String, Folder>,
+    (items, left_out): (&Items, &[LeftOut]),
 ) -> Result<Indexed, IndexError> {
-    let (items, left_out) = Items::read_apart(repo).map_err(IndexError::Items)?;
     let ledger = repo.join(paths::LEDGER_DIR);
     let tx = db.write()?;
     tx.execute(
@@ -140,13 +153,13 @@ fn index_listed(
     for folder in &gone {
         forget(&tx, repository, folder)?;
     }
-    let digest = digest_of(&items, &left_out);
+    let digest = digest_of(items, left_out);
     let mut indexed = Indexed {
         folders: gone.len(),
         items: held_items.as_ref() != Some(&digest),
     };
     if indexed.items {
-        write_items(&tx, repository, &items, &left_out)?;
+        write_items(&tx, repository, items, left_out)?;
         tx.execute(
             "UPDATE repository SET items = ?2 WHERE id = ?1",
             params![repository, digest],
@@ -567,25 +580,26 @@ mod tests {
         let mut db = Db::open(&repo.join(paths::WORKS_DB_FILE)).unwrap();
         let is_open = |work: &str| (work.to_string(), WorkState::Open.as_str().to_string());
 
+        let (items, none) = (Items::default(), Vec::new());
         // this run lists, another one opens a work and indexes it, and this run goes on
         open(repo, "w1");
         let before = folders(&ledger).unwrap();
         open(repo, "w2");
         index(&mut db, REPOSITORY, repo, None).unwrap();
-        index_listed(&mut db, REPOSITORY, repo, None, before).unwrap();
+        index_listed(&mut db, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         assert_eq!(held(&db), [is_open("w1"), is_open("w2")]);
 
         // the other order: the folder goes after it was listed, and is not read
         let before = folders(&ledger).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w2")).unwrap();
-        index_listed(&mut db, REPOSITORY, repo, None, before).unwrap();
+        index_listed(&mut db, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         index(&mut db, REPOSITORY, repo, None).unwrap();
         assert_eq!(held(&db), [is_open("w1")]);
 
         let mut new = Db::open(&repo.join("new.db")).unwrap();
         let before = folders(&ledger).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w1")).unwrap();
-        index_listed(&mut new, REPOSITORY, repo, None, before).unwrap();
+        index_listed(&mut new, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         assert!(held(&new).is_empty(), "{:?}", held(&new));
     }
 }

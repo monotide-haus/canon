@@ -6,6 +6,7 @@
 //! | items | the same item | an item above or below, at any depth |
 //! | lists | half or more of the shorter list is shared | fewer rows are shared |
 //! | deliverables | never alone | the same one for the same item, as the reason |
+//! | words | never | a work in another repository that has all of them ([`works_with`]) |
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -461,46 +462,67 @@ pub fn forget_opening(conn: &Connection, repository: &str, work: &str) -> Result
     Ok(())
 }
 
-/// What [`works_with`] found.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Hits {
-    /// The id and the title of each work, the last opened first.
-    pub works: Vec<(String, Option<String>)>,
-    /// How many there are, whatever `works` holds of them.
-    pub count: u32,
+/// A work [`works_with`] found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    /// The key of its row.
+    pub key: i64,
+    pub repository: String,
+    pub id: String,
+    pub opened_at: Option<String>,
 }
 
-/// The works of `repository` whose title or events hold `word`, at most `limit` of them.
+/// The works of `repositories` whose title or events hold every one of `words`, the last opened first. Beside the name of each
+/// repository stands whether its private works count.
 /// A word of three or more characters is looked up; a shorter one, as many Korean words are, is searched for in every text.
 pub fn works_with(
     conn: &Connection,
-    repository: &str,
-    word: &str,
-    limit: u32,
-) -> Result<Hits, DbError> {
-    let (condition, wanted) = if word.chars().count() >= 3 {
-        ("fts MATCH ?2", format!("\"{}\"", word.replace('"', "\"\"")))
-    } else {
-        let literal = word
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
-        (
-            "(fts.title LIKE ?2 ESCAPE '\\' OR fts.body LIKE ?2 ESCAPE '\\')",
-            format!("%{literal}%"),
-        )
-    };
-    let from = format!("FROM fts JOIN work ON work.key = fts.rowid JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND {condition}");
-    let count = conn
-        .prepare_cached(&format!("SELECT count(*) {from}"))?
-        .query_row(params![repository, wanted], |row| row.get(0))?;
-    let works = conn
-        .prepare_cached(&format!(
-            "SELECT work.id, work.title {from} ORDER BY work.opened_at DESC, work.id LIMIT ?3"
-        ))?
-        .query_map(params![repository, wanted, limit], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })?
-        .collect::<Result<_, _>>()?;
-    Ok(Hits { works, count })
+    repositories: &[(&str, bool)],
+    words: &[&str],
+) -> Result<Vec<Hit>, DbError> {
+    let (long, short): (Vec<&str>, Vec<&str>) =
+        words.iter().partition(|word| word.chars().count() >= 3);
+    let mut conditions = Vec::new();
+    let mut wanted: Vec<String> = Vec::new();
+    if !long.is_empty() {
+        conditions.push("fts MATCH ?".to_string());
+        let quoted: Vec<String> = long
+            .iter()
+            .map(|word| format!("\"{}\"", word.replace('"', "\"\"")))
+            .collect();
+        wanted.push(quoted.join(" AND "));
+    }
+    for word in short {
+        conditions.push("instr(lower(fts.title || char(10) || fts.body), ?) > 0".to_string());
+        wanted.push(word.to_lowercase());
+    }
+    if conditions.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut found = conn.prepare_cached(&format!(
+        "SELECT work.key, repository.name, work.id, work.opened_at, work.private FROM fts JOIN work ON work.key = fts.rowid JOIN repository ON repository.id = work.repository WHERE {} ORDER BY work.opened_at DESC, work.key DESC",
+        conditions.join(" AND ")
+    ))?;
+    let found = found.query_map(rusqlite::params_from_iter(wanted), |row| {
+        Ok((
+            Hit {
+                key: row.get(0)?,
+                repository: row.get(1)?,
+                id: row.get(2)?,
+                opened_at: row.get(3)?,
+            },
+            row.get::<_, bool>(4)?,
+        ))
+    })?;
+    let mut hits = Vec::new();
+    for row in found {
+        let (hit, private) = row?;
+        let counts = repositories
+            .iter()
+            .any(|(name, with_private)| *name == hit.repository && (*with_private || !private));
+        if counts {
+            hits.push(hit);
+        }
+    }
+    Ok(hits)
 }

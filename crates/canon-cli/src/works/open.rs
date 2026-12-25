@@ -14,12 +14,13 @@ use chrono::Utc;
 use rusqlite::params;
 
 use super::compare::{
-    compare, forget_opening, note_opening, target, Asked, Comparison, ItemRef, Overlap, Target,
+    compare, forget_opening, note_opening, target, works_with, Asked, Comparison, ItemRef, Overlap,
+    Target,
 };
 use super::find::{self, Found};
 use super::place::{db_error, writer, Place};
 use super::record::{self, Ids, Recorder};
-use super::report::{rows_of, RowsLeft, WorkOpenReport};
+use super::report::{rows_of, RowsLeft, SameWords, WorkOpenReport};
 use super::{lines, view};
 use crate::cli::works::{KindArg, WorkOpenArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
@@ -167,6 +168,25 @@ fn assignments(
         .field("/deliver")
         .hint(atip::Hint::text(
             "one of them delivers it here; open a second work for what the other does",
+        )));
+    }
+    let named: BTreeSet<&str> = performers
+        .values()
+        .flatten()
+        .copied()
+        .filter(|performer| *performer != "none")
+        .collect();
+    if kind == WorkKind::Fix && named.len() > 1 {
+        return Err(refused(
+            "INPUT_INVALID",
+            format!(
+                "a fix is done by one, and {} share this one: a work of several names its kind",
+                named.into_iter().collect::<Vec<_>>().join(" and ")
+            ),
+        )
+        .field("/deliver")
+        .hint(atip::Hint::text(
+            "add `--work-kind build`, `documentation`, `research` or `survey`",
         )));
     }
     Ok(performers
@@ -326,6 +346,9 @@ fn answers<'a>(place: &Place, args: &'a WorkOpenArgs) -> Result<Vec<Answer<'a>>,
     Ok(answers)
 }
 
+/// `--because`: the reason, the work as it was given, and the work when there is one.
+type Because<'a> = (ReopenReason, &'a str, Option<Found>);
+
 fn is_same(found: &Found, overlap: &Overlap) -> bool {
     found.repository == overlap.repository && found.id == overlap.work
 }
@@ -361,20 +384,34 @@ fn asks(
         .details(details))
 }
 
-/// Refuses while a finished result asks why it is opened again.
-fn require_reason(
-    place: &Place,
-    comparison: &Comparison,
-    because: Option<&Found>,
-) -> Result<(), CliError> {
-    let mut finished: Vec<&Overlap> = comparison
+/// The finished works that ask why their result is opened again.
+fn finished(comparison: &Comparison) -> Vec<&Overlap> {
+    comparison
         .overlaps
         .iter()
         .filter(|held| held.asks() && held.state == WorkState::Closed.as_str())
-        .collect();
-    if finished.is_empty() || because.is_some_and(|found| found.state() == WorkState::Closed) {
+        .collect()
+}
+
+/// Refuses while a finished result asks why it is opened again. The reason names one of those that ask.
+fn require_reason(
+    place: &Place,
+    comparison: &Comparison,
+    because: Option<&Because<'_>>,
+) -> Result<(), CliError> {
+    let mut finished = finished(comparison);
+    let named = because.and_then(|(_, _, work)| work.as_ref());
+    if finished.is_empty()
+        || named.is_some_and(|named| finished.iter().any(|held| is_same(named, held)))
+    {
         return Ok(());
     }
+    let what = match because {
+        None => "a finished result is about the same thing".to_string(),
+        Some((_, given, _)) => {
+            format!("a finished result is about the same thing, and `{given}` is not that one")
+        }
+    };
     // the current result first, then the last one
     let mut order = HashMap::new();
     for overlap in &finished {
@@ -390,7 +427,7 @@ fn require_reason(
         place,
         "WORK_REOPEN_REASON_REQUIRED",
         "/because",
-        "a finished result is about the same thing",
+        &what,
         &finished,
     )?
     .expected(["after", "omitted", "wrong", "changed", "conflicts"].map(|why| format!("{why}:{first}")))
@@ -460,7 +497,8 @@ fn invalid(field: &str, message: String, hint: String) -> CliError {
 fn check_answers(
     args: &WorkOpenArgs,
     answers: &[Answer<'_>],
-    because: Option<&(ReopenReason, &str, Option<Found>)>,
+    because: Option<&Because<'_>>,
+    comparison: &Comparison,
 ) -> Result<(), CliError> {
     let mut seen = BTreeSet::new();
     for answer in answers {
@@ -513,6 +551,16 @@ fn check_answers(
                     work.state().as_str()
                 )
             }
+            Some(work) if finished(comparison).is_empty() => {
+                return Err(invalid(
+                    "/because",
+                    format!(
+                        "the work {} is not about the same thing, and no finished one is",
+                        work.id
+                    ),
+                    "leave out `--because`: nothing asks for a reason".to_string(),
+                ))
+            }
             Some(_) => return Ok(()),
         };
         return Err(invalid(
@@ -524,85 +572,217 @@ fn check_answers(
     Ok(())
 }
 
-/// What is left of `list` when the finished work `of` did a part of it.
+/// A work that has rows of the list already.
+struct Earlier {
+    key: i64,
+    id: String,
+    is_open: bool,
+}
+
+/// The works a list is taken on from, those that count for a row first: the open ones the new work does the rest of, then the
+/// finished ones that share something with it, the last closed first. None for a work that takes nothing on.
+fn taken_on(
+    place: &Place,
+    comparison: &Comparison,
+    because: Option<&Because<'_>>,
+    answers: &[Answer<'_>],
+) -> Result<Vec<Earlier>, CliError> {
+    let rest: Vec<&Found> = answers
+        .iter()
+        .filter(|answer| answer.kind == AnswerKind::Rest)
+        .filter_map(|answer| answer.work.as_ref())
+        .filter(|work| work.state() == WorkState::Open && !work.hidden)
+        .collect();
+    let mut earlier: Vec<Earlier> = rest
+        .iter()
+        .map(|work| Earlier {
+            key: work.key,
+            id: work.id.clone(),
+            is_open: true,
+        })
+        .collect();
+    let takes = match because {
+        // a result that is wrong or in conflict is done again as far as the list of the new work goes
+        Some((reason, ..)) => !matches!(reason, ReopenReason::Wrong | ReopenReason::Conflicts),
+        None => !rest.is_empty(),
+    };
+    if !takes {
+        return Ok(earlier);
+    }
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let mut closed = place
+        .db
+        .conn()
+        .prepare_cached("SELECT work.key, work.private, work.ended_at FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND work.id = ?2")
+        .map_err(sql)?;
+    let mut finished: Vec<(Option<String>, Earlier)> = Vec::new();
+    for overlap in &comparison.overlaps {
+        if overlap.state != WorkState::Closed.as_str() {
+            continue;
+        }
+        let (key, private, ended_at): (i64, bool, Option<String>) = closed
+            .query_row(params![overlap.repository, overlap.work], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(sql)?;
+        if !private || place.may_write(&overlap.repository) {
+            finished.push((
+                ended_at,
+                Earlier {
+                    key,
+                    id: overlap.work.clone(),
+                    is_open: false,
+                },
+            ));
+        }
+    }
+    finished.sort_by(|(a, one), (b, two)| (b, two.key).cmp(&(a, one.key)));
+    earlier.extend(finished.into_iter().map(|(_, work)| work));
+    Ok(earlier)
+}
+
+/// What the first of the works that have a row says of it.
+struct Known {
+    /// Its place among those works.
+    by: usize,
+    version: Option<String>,
+    is_done: bool,
+}
+
+/// What is left of `list` after the works `earlier`; `None` when they have none of its rows. `named` is the work the reason
+/// names.
 fn rest_of(
     place: &Place,
-    list: Vec<WorkRow>,
-    of: &Found,
-) -> Result<(Vec<WorkRow>, RowsLeft), CliError> {
-    let mut held: HashMap<ItemRef, (Option<String>, Option<String>)> = HashMap::new();
+    list: &[WorkRow],
+    earlier: &[Earlier],
+    named: Option<&str>,
+) -> Result<Option<(Vec<WorkRow>, RowsLeft)>, CliError> {
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let mut known: HashMap<ItemRef, Known> = HashMap::new();
     let mut rows = place
         .db
         .conn()
         .prepare_cached("SELECT repository, id, version, state FROM row WHERE work = ?1")
-        .map_err(|error| db_error(&error.into()))?;
-    let found = rows
-        .query_map([of.key], |row| {
-            Ok((
-                ItemRef {
-                    repository: row.get(0)?,
-                    item: row.get(1)?,
-                },
-                (row.get(2)?, row.get(3)?),
-            ))
-        })
-        .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-        .map_err(|error| db_error(&error.into()))?;
-    held.extend(found);
-    let is_open = of.state() == WorkState::Open;
-    let mut left = RowsLeft {
-        of: of.id.clone(),
-        open: 0,
-        changed: 0,
-        cannot_be_told: 0,
+        .map_err(sql)?;
+    for (by, work) in earlier.iter().enumerate() {
+        let found = rows
+            .query_map([work.key], |row| {
+                Ok((
+                    ItemRef {
+                        repository: row.get(0)?,
+                        item: row.get(1)?,
+                    },
+                    row.get(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
+            })
+            .map_err(sql)?;
+        for row in found {
+            let (id, version, state) = row.map_err(sql)?;
+            known.entry(id).or_insert(Known {
+                by,
+                version,
+                is_done: matches!(state.as_deref(), Some("done" | "not_applicable")),
+            });
+        }
+    }
+    let mut counted = BTreeSet::new();
+    let (mut open, mut changed, mut cannot_be_told) = (0, 0, 0);
+    let mut kept = Vec::new();
+    for row in list {
+        let Some(known) = known.get(&ItemRef::of_row(&row.id, &place.here)) else {
+            open += 1;
+            kept.push(row.clone());
+            continue;
+        };
+        counted.insert(known.by);
+        // what an open work has on its list it does itself
+        if earlier[known.by].is_open {
+            continue;
+        }
+        if !known.is_done {
+            open += 1;
+            kept.push(row.clone());
+            continue;
+        }
+        match (&known.version, &row.version) {
+            (Some(before), Some(now)) if before == now => {}
+            (Some(_), Some(_)) => {
+                changed += 1;
+                kept.push(row.clone());
+            }
+            _ => cannot_be_told += 1,
+        }
+    }
+    let mut also: Vec<String> = counted.iter().map(|by| earlier[*by].id.clone()).collect();
+    if also.is_empty() {
+        return Ok(None);
+    }
+    let of = also.iter().position(|id| Some(id.as_str()) == named);
+    let of = also.remove(of.unwrap_or(0));
+    let left = RowsLeft {
+        of,
+        also,
+        open,
+        changed,
+        cannot_be_told,
     };
-    let kept = list
-        .into_iter()
-        .filter(|row| {
-            let Some((version, state)) = held.get(&ItemRef::of_row(&row.id, &place.here)) else {
-                left.open += 1;
-                return true;
-            };
-            // what an open work has on its list it does itself
-            if is_open {
-                return false;
-            }
-            if !matches!(state.as_deref(), Some("done" | "not_applicable")) {
-                left.open += 1;
-                return true;
-            }
-            match (version, &row.version) {
-                (Some(before), Some(now)) if before == now => false,
-                (Some(_), Some(_)) => {
-                    left.changed += 1;
-                    true
-                }
-                _ => {
-                    left.cannot_be_told += 1;
-                    false
-                }
-            }
-        })
-        .collect();
-    Ok((kept, left))
+    Ok(Some((kept, left)))
 }
 
-/// The work a list is taken on from: the finished one it is opened again after, or the one it does the rest of.
-fn taken_on<'a>(
-    because: Option<&'a (ReopenReason, &str, Option<Found>)>,
-    answers: &'a [Answer<'_>],
-) -> Option<&'a Found> {
-    match because {
-        // a result that is wrong or in conflict is done again as far as the list of the new work goes
-        Some((ReopenReason::After | ReopenReason::Omitted | ReopenReason::Changed, _, work)) => {
-            work.as_ref()
+/// The words a work is looked for by in other repositories: those of the search, and without one those of the title.
+fn words_of<'a>(searched: &'a [String], title: &'a str) -> Vec<&'a str> {
+    let said: Vec<&str> = pairs(searched)
+        .into_iter()
+        .map(|(_, words)| words)
+        .collect();
+    let said = if said.is_empty() { vec![title] } else { said };
+    let mut words: Vec<&str> = Vec::new();
+    for word in said.into_iter().flat_map(str::split_whitespace) {
+        let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+        if !word.is_empty() && !words.contains(&word) {
+            words.push(word);
         }
-        Some(_) => None,
-        None => answers
-            .iter()
-            .find(|answer| answer.kind == AnswerKind::Rest)
-            .and_then(|answer| answer.work.as_ref()),
     }
+    words
+}
+
+/// The works in other repositories the caller may read that have all of `words`, but for those the comparison names already.
+fn same_words(
+    place: &Place,
+    comparison: &Comparison,
+    words: &[&str],
+) -> Result<Option<SameWords>, CliError> {
+    const SHOWN: usize = 3;
+    let others: Vec<(&str, bool)> = place
+        .covered
+        .iter()
+        .filter(|held| held.readable && held.name != place.here)
+        .map(|held| (held.name.as_str(), place.may_write(&held.name)))
+        .collect();
+    if others.is_empty() {
+        return Ok(None);
+    }
+    let mut found = works_with(place.db.conn(), &others, words)?;
+    found.retain(|hit| {
+        !comparison
+            .overlaps
+            .iter()
+            .any(|held| held.repository == hit.repository && held.work == hit.id)
+    });
+    if found.is_empty() {
+        return Ok(None);
+    }
+    let works = found
+        .iter()
+        .take(SHOWN)
+        .map(|hit| view::line(place, &find::load(place, hit.key)?))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Some(SameWords {
+        words: words.iter().map(ToString::to_string).collect(),
+        works,
+        more: found.len().checked_sub(SHOWN).filter(|more| *more > 0),
+    }))
 }
 
 fn targets(place: &Place, items: &[String]) -> Result<Vec<(ItemRef, String)>, CliError> {
@@ -720,25 +900,29 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
                 refused("INPUT_INVALID", format!("there is a work {id} already")).field("/work"),
             );
         }
-        require_reason(
-            &place,
-            &comparison,
-            because.as_ref().and_then(|(_, _, work)| work.as_ref()),
-        )?;
+        require_reason(&place, &comparison, because.as_ref())?;
         require_answers(&place, &comparison, &answers)?;
-        check_answers(args, &answers, because.as_ref())?;
+        check_answers(args, &answers, because.as_ref(), &comparison)?;
     }
-    let (list, rows) = match taken_on(because.as_ref(), &answers) {
-        Some(of) if !list.is_empty() && !view::list(of).is_empty() => {
-            let (list, rows) = rest_of(&place, list, of)?;
-            (list, Some(rows))
-        }
-        _ => (list, None),
+    let earlier = if list.is_empty() {
+        Vec::new()
+    } else {
+        taken_on(&place, &comparison, because.as_ref(), &answers)?
+    };
+    let named = because
+        .as_ref()
+        .and_then(|(_, _, work)| Some(work.as_ref()?.id.as_str()));
+    let (list, rows) = match rest_of(&place, &list, &earlier, named)? {
+        Some((left, rows)) => (left, Some(rows)),
+        None => (list, None),
     };
     if let (true, false, Some(rows)) = (list.is_empty(), repeat, &rows) {
         return Err(invalid(
             "/rows",
-            format!("nothing of the list is left: the work {} has every row, and none is known to have changed", rows.of),
+            format!(
+                "nothing of the list is left: {} has every row, and none is known to have changed",
+                rows.names()
+            ),
             "give the rows that are to be done again, or a version with each row so that canon sees which changed".to_string(),
         ));
     }
@@ -769,6 +953,7 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
         .filter(|held| !held.asks())
         .map(|held| view::overlapping(&place, held))
         .collect::<Result<Vec<_>, _>>()?;
+    let same_words = same_words(&place, &comparison, &words_of(&args.searched, &title))?;
     let count = |count: usize| (count > 0).then_some(count);
     let report = WorkOpenReport {
         id: id.to_string(),
@@ -778,6 +963,7 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
         this_folder_alone: hold.is_some() && !place.served,
         rows,
         shown,
+        same_words,
         not_compared: comparison.not_compared.clone(),
         not_compared_there: count(comparison.not_compared_there),
         closed_repositories: count(comparison.closed_repositories),
@@ -895,7 +1081,7 @@ fn say(report: &WorkOpenReport) {
         crate::say!(
             false,
             "rows after {}: {} open, {} changed{}",
-            rows.of,
+            rows.names(),
             rows.open,
             rows.changed,
             match rows.cannot_be_told {
@@ -911,6 +1097,22 @@ fn say(report: &WorkOpenReport) {
             view::text(&held.work),
             held.shared.join("; ")
         );
+    }
+    if let Some(same) = &report.same_words {
+        for work in &same.works {
+            crate::say!(
+                false,
+                "see also {}. The same words: {}",
+                view::text(work),
+                same.words.join(" ")
+            );
+        }
+        if let Some(more) = same.more {
+            crate::say!(
+                false,
+                "{more} more with these words: `canon works search` shows them"
+            );
+        }
     }
     for out in &report.not_compared {
         crate::say!(

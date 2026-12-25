@@ -28563,6 +28563,19 @@
               "option": "--below"
             }
           },
+          {
+            "help": "Only the items in this state, as the works say it: `in_work` when an open work is about it, `built` when a finished one delivered its code or text, `open` for all others",
+            "name": "itemState",
+            "possibleValues": [
+              "open",
+              "in_work",
+              "built"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--item-state"
+            }
+          },
           "repo",
           {
             "default": 100,
@@ -28603,6 +28616,7 @@
           }
         ],
         "effect": "read",
+        "effectNote": "first brings the database of the works up to date, which git ignores",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -28632,6 +28646,8 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
@@ -28689,6 +28705,15 @@
                 "description": "Resume after the last record of the previous page (the `nextCursor` it reported)",
                 "type": "string"
               },
+              "itemState": {
+                "description": "Only the items in this state, as the works say it: `in_work` when an open work is about it, `built` when a finished one delivered its code or text, `open` for all others",
+                "enum": [
+                  "open",
+                  "in_work",
+                  "built"
+                ],
+                "type": "string"
+              },
               "limit": {
                 "default": 100,
                 "description": "Return at most this many records per page",
@@ -28707,8 +28732,52 @@
             },
             "type": "object"
           },
-          "Item": {
-            "description": "One item.",
+          "ItemListReport": {
+            "description": "The `items list` report.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/ListedItem"
+                },
+                "type": "array"
+              },
+              "notCompared": {
+                "description": "The repositories, and in them the works, that were not read: no state says anything of them.",
+                "items": {
+                  "$ref": "#/schemas/NotCompared"
+                },
+                "type": "array"
+              },
+              "note": {
+                "description": "What the states stand on.",
+                "type": "string"
+              },
+              "sources": {
+                "items": {
+                  "$ref": "#/schemas/Source"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items",
+              "sources",
+              "note"
+            ],
+            "title": "ItemListReport",
+            "type": "object"
+          },
+          "ItemState": {
+            "description": "The state of an item.",
+            "enum": [
+              "open",
+              "in_work",
+              "built"
+            ],
+            "type": "string"
+          },
+          "ListedItem": {
+            "description": "One item of an `items list` report.",
             "properties": {
               "above": {
                 "description": "The items right above it.",
@@ -28747,6 +28816,10 @@
               "source": {
                 "type": "string"
               },
+              "state": {
+                "$ref": "#/schemas/ItemState",
+                "description": "What the works about it say: `in_work`, `built`, or `open` for neither."
+              },
               "title": {
                 "type": "string"
               }
@@ -28755,31 +28828,38 @@
               "id",
               "source",
               "title",
-              "above"
+              "above",
+              "state"
             ],
             "type": "object"
           },
-          "ItemListReport": {
-            "description": "The `items list` report.",
+          "NotCompared": {
+            "description": "A repository, or in it one source of items or the records of one work, that could not be read when the work was compared.",
             "properties": {
-              "items": {
-                "items": {
-                  "$ref": "#/schemas/Item"
-                },
-                "type": "array"
+              "reason": {
+                "type": "string"
               },
-              "sources": {
-                "items": {
-                  "$ref": "#/schemas/Source"
-                },
-                "type": "array"
+              "repository": {
+                "type": "string"
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "work": {
+                "description": "The name of the folder of the work's records.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
-              "items",
-              "sources"
+              "repository",
+              "reason"
             ],
-            "title": "ItemListReport",
             "type": "object"
           },
           "Source": {
@@ -63925,6 +64005,7 @@
             },
             "help": "Who goes on with it",
             "name": "receiver",
+            "required": true,
             "x-canon": {
               "option": "--receiver"
             }
@@ -64245,6 +64326,7 @@
             },
             "required": [
               "id",
+              "receiver",
               "actor"
             ],
             "type": "object"
@@ -65776,6 +65858,17 @@
                 ],
                 "description": "The rows the work got of a list that another work had."
               },
+              "sameWords": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SameWords"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The works in other repositories that have the same words. They ask for no answer either."
+              },
               "shown": {
                 "description": "The works that have something in common with this one and ask for no answer.",
                 "items": {
@@ -66137,26 +66230,33 @@
             "type": "object"
           },
           "RowsLeft": {
-            "description": "What a work got of the list of an earlier one.",
+            "description": "What a work got of the list of earlier ones.",
             "properties": {
+              "also": {
+                "description": "The other works that have a row of the list, the last closed first. Of a row in several, the last one counts.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "cannotBeTold": {
-                "description": "The rows it finished without a version on both sides: canon cannot tell whether they changed, and leaves them out.",
+                "description": "The rows they finished without a version on both sides: canon cannot tell whether they changed, and leaves them out.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "changed": {
-                "description": "The rows it finished that have another version now.",
+                "description": "The rows they finished that have another version now.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "of": {
-                "description": "The earlier work.",
+                "description": "The earlier work: the one the reason names, or the last that has a row of the list.",
                 "type": "string"
               },
               "open": {
-                "description": "The rows it left open, and those it did not have.",
+                "description": "The rows they left open, and those none of them has.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -66170,6 +66270,38 @@
             ],
             "type": "object"
           },
+          "SameWords": {
+            "description": "The works in other repositories that have all the words of a search, or of a title when nothing was searched for.",
+            "properties": {
+              "more": {
+                "description": "How many more there are.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "words": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "works": {
+                "description": "At most three, the last opened first.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "words",
+              "works"
+            ],
+            "type": "object"
+          },
           "WorkKind": {
             "enum": [
               "build",
@@ -66179,6 +66311,83 @@
               "fix"
             ],
             "type": "string"
+          },
+          "WorkLine": {
+            "description": "One work in a list.",
+            "properties": {
+              "current": {
+                "description": "Named as the current result of its items.",
+                "type": "boolean"
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Holder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "private": {
+                "type": "boolean"
+              },
+              "reason": {
+                "description": "Why it was withdrawn.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "results": {
+                "description": "The results, as `<row>: <place>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "description": "Absent for a private work this caller may not read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
           },
           "WorkOpenReport": {
             "description": "The `works open` report.",
@@ -66241,6 +66450,17 @@
                   }
                 ],
                 "description": "The rows the work got of a list that another work had."
+              },
+              "sameWords": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SameWords"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The works in other repositories that have the same words. They ask for no answer either."
               },
               "shown": {
                 "description": "The works that have something in common with this one and ask for no answer.",

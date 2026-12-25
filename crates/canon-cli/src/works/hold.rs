@@ -185,15 +185,18 @@ pub fn read_from_records(
             _ => None,
         });
         if let Some((by, reason)) = taken {
-            tx.prepare_cached("INSERT INTO notice (actor, session, said) VALUES (?1, ?2, ?3)")?
-                .execute(params![
-                    former.actor,
-                    former.session,
-                    format!("{by} took over the work {id}, which you held: {reason}")
-                ])?;
+            let said = format!("{by} took over the work {id}, which you held: {reason}");
+            tell(tx, &former, &said)?;
         }
     }
     write(tx, repository, id, &left)?;
+    Ok(())
+}
+
+/// Keeps `said` for the session that had the hold `former`, which is told with its next answer ([`called`]).
+pub fn tell(conn: &Connection, former: &Hold, said: &str) -> Result<(), DbError> {
+    conn.prepare_cached("INSERT INTO notice (actor, session, said) VALUES (?1, ?2, ?3)")?
+        .execute(params![former.actor, former.session, said])?;
     Ok(())
 }
 

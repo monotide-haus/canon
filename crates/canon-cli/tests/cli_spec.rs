@@ -208,6 +208,29 @@ fn an_operation_document_says_everything_an_agent_needs() {
     );
 }
 
+/// A row that names an argument by a name it no longer has would leave the argument optional without a word. An argument that
+/// several operations share is listed by its name alone.
+#[test]
+fn every_required_argument_is_one_its_command_has() {
+    let doc = spec::generate();
+    for (path, names) in spec::REQUIRED {
+        let id = spec::op_id(path);
+        let operation = spec::operation(&doc, &id).unwrap_or_else(|| panic!("no `{id}`"));
+        for name in *names {
+            let held = operation["arguments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|argument| argument["name"] == *name || *argument == name)
+                .unwrap_or_else(|| panic!("`{path}` has no argument `{name}`"));
+            assert!(
+                held.is_string() || held["required"] == true,
+                "`{path}` {name}"
+            );
+        }
+    }
+}
+
 #[test]
 fn every_leaf_has_one_facts_row_and_every_row_a_leaf() {
     let problems = canon_cli::spec_facts::check_facts(&cli::command());

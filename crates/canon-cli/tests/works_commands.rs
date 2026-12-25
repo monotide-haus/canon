@@ -322,6 +322,18 @@ fn works_open_05_a_work_on_an_item_above_or_below_is_only_shown() {
     let above = shop.opened("ada", &["design#login"]);
     let report = shop.ok("bo", &["works", "open", "design#lockout"]);
     assert_eq!(report["shown"][0]["id"], json!(above));
+    let report = shop.ok("cy", &["works", "open", "design#shop"]);
+    let shown: Vec<&str> = report["shown"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|held| held["shared"][0].as_str().unwrap())
+        .collect();
+    assert_eq!(shown.len(), 2, "{report}");
+    assert!(
+        shown.iter().all(|shared| shared.contains("lies below")),
+        "{shown:?}"
+    );
 }
 
 #[test]
@@ -448,6 +460,40 @@ fn works_open_11_a_reason_and_the_result_are_the_whole_answer() {
         // out of the way of the next one
         shop.record(&id, 2, &json!({"event": "close", "results": [{"row": "code", "commit": format!("{n}aaaaaaa")}]}));
     }
+
+    // the reason is about a result that asks, and about no other
+    shop.record(
+        "other",
+        1,
+        &json!({"event": "open", "work_kind": "fix", "title": "Pay", "targets": ["design#payment"]}),
+    );
+    shop.record("other", 2, &closing("3f2a91bc"));
+    let unrelated = ["works", "open", "design#login", "--because", "wrong:other"];
+    let error = shop.refused("ada", &unrelated, "WORK_REOPEN_REASON_REQUIRED");
+    assert_eq!(error["details"].as_array().unwrap().len(), 6, "{error}");
+    let listed = error["details"].to_string();
+    assert!(
+        listed.contains("canon works get done") && !listed.contains("canon works get other"),
+        "{listed}"
+    );
+    let nothing_asks = ["works", "open", "design#shop", "--because", "wrong:other"];
+    shop.refused("ada", &nothing_asks, "WORK_ANSWER_INVALID");
+}
+
+#[test]
+fn a_fix_that_two_deliver_is_none_and_names_its_kind() {
+    let shop = shop();
+    let two = ["works", "open", "design#login", "--deliver", "tests=bo"];
+    let error = shop.refused("ada", &two, "INPUT_INVALID");
+    assert_eq!(error["field"], "/deliver");
+    let hint = error["hint"]["text"].as_str().unwrap();
+    assert!(hint.contains("--work-kind"), "{hint}");
+    let one = [
+        "design#login",
+        "--deliver=tests=ada",
+        "--deliver=review=none",
+    ];
+    shop.opened("ada", &one);
 }
 
 #[test]
@@ -654,6 +700,26 @@ fn works_hold_05_a_silent_hold_is_free_for_another_and_its_holder_goes_on_when_b
         error["message"].as_str().unwrap().contains("bo holds it"),
         "{error}"
     );
+}
+
+#[test]
+fn whoever_lost_a_silent_hold_is_told_once() {
+    let shop = shop();
+    let id = shop.opened("ada", &["design#login"]);
+    shop.silence(25);
+    shop.ok("bo", &["works", "claim", &id]);
+    let told = |who: &str| shop.answer(who, &["works", "list"])["meta"]["warnings"].to_string();
+    assert!(!told("bo").contains("holds the work"));
+    let first = told("ada");
+    assert!(
+        first.contains(&format!("bo holds the work {id} now")) && first.contains("24 hours"),
+        "{first}"
+    );
+    assert!(!told("ada").contains("holds the work"));
+    // a hold that was let go of is nobody's loss
+    shop.ok("bo", &["works", "release", &id]);
+    shop.ok("cy", &["works", "claim", &id]);
+    assert!(!told("bo").contains("holds the work"));
 }
 
 #[test]
@@ -1027,6 +1093,38 @@ fn works_hold_02_and_03_the_receiver_goes_on_and_the_former_holder_cannot_save()
     );
 }
 
+/// The rows of the last hand-over count, and not those of a draft before it, for whoever goes on, saves and closes.
+#[test]
+fn the_rows_of_a_hand_over_win_over_an_older_draft() {
+    let shop = shop();
+    let rows = shop.list("rows", numbered(1, 4));
+    let args = ["design#login", "--rows", &rows];
+    let id = shop.opened("ada", &[&args[..], &LISTED[..]].concat());
+    shop.ok("ada", &["works", "claim", &id]);
+    let draft = shop.list("draft", ["one is done".to_string()]);
+    let saved = shop.list("saved", ["row-1\tdone\tseen".to_string()]);
+    let save = ["works", "save", &id, "--file", &draft];
+    shop.ok("ada", &[&save[..], &["--rows", &saved]].concat());
+    // since then row 2 is done, and row 1 is open again
+    let later = shop.list("later", ["row-2\tdone\tseen".to_string()]);
+    let hand = ["works", "hand", &id, "--receiver", "bo", "--rows", &later];
+    shop.ok("ada", &hand);
+    let left = json!(["row-1", "row-3"]);
+    assert_eq!(shop.ok("bo", &["works", "claim", &id])["rows"], left);
+    shop.ok("bo", &save);
+    let work = shop.ok("cy", &["works", "get", &id]);
+    assert_eq!(
+        work["rows"],
+        json!({"all": 3, "done": 1, "notApplicable": 0, "open": 2})
+    );
+    shop.ok("bo", &["works", "hand", &id, "--receiver", "cy"]);
+    assert_eq!(shop.ok("cy", &["works", "claim", &id])["rows"], left);
+    // of the row the hand-over calls done nobody recorded what shows it
+    let close = ["works", "close", "--delivered", "rows=docs/design.md"];
+    let error = shop.refused("cy", &close, "WORK_ROWS_REQUIRED");
+    assert_eq!(error["message"], "done without a proof: row-2");
+}
+
 #[test]
 fn a_repository_that_gets_an_origin_keeps_its_holds_and_drafts() {
     let shop = shop();
@@ -1278,6 +1376,15 @@ fn works_close_01_a_deliverable_without_a_result_refuses_the_closing() {
         );
     }
     let review = shop.opened("bo", &["design#payment"]);
+    let ended = shop.opened("cy", &["design#shop"]);
+    shop.ok("cy", &["works", "withdraw", &ended, "--reason", "not now"]);
+    let ended = format!("review={ended}");
+    let to_ended = [&text[..], &["--passed", &ended]].concat();
+    let error = shop.refused("ada", &to_ended, "WORK_RESULT_INVALID");
+    assert!(
+        error["message"].as_str().unwrap().contains("withdrawn"),
+        "{error}"
+    );
     let passed = format!("review={review}");
     let closed = shop.ok("ada", &[&text[..], &["--passed", &passed]].concat());
     assert_eq!(
@@ -1438,6 +1545,76 @@ fn works_close_03_the_next_work_gets_the_open_and_the_changed_rows() {
     );
 }
 
+/// The rows done are those of every finished work on the list, and of a row in two the later one counts.
+#[test]
+fn the_rows_two_works_did_are_done_for_the_third() {
+    let shop = shop();
+    let rows: Vec<String> = (0..151).map(|n| format!("branch-{n}\tv1")).collect();
+    let first = surveyed(&shop, &rows, 3);
+    let open = |rows: &[String], because: &str| {
+        let list = shop.list("now", rows.iter().cloned());
+        let because = format!("after:{because}");
+        let args = ["works", "open", "design#login", "--rows", &list];
+        shop.run(
+            "ada",
+            &[&args[..], &["--because", &because, "--json"], &LISTED[..]].concat(),
+        )
+    };
+    let answer = |out: Output| serde_json::from_slice::<Value>(&out.stdout).unwrap();
+    let second = answer(open(&rows, &first));
+    let second = second["data"]["id"].as_str().unwrap().to_string();
+    shop.ok("ada", &["works", "claim", &second]);
+    let states = shop.list("rest", (0..3).map(|n| format!("branch-{n}\tdone\tseen")));
+    let close = ["works", "close", &second, "--rows", &states];
+    shop.ok(
+        "ada",
+        &[&close[..], &["--delivered", "rows=docs/design.md"]].concat(),
+    );
+
+    for because in [&first, &second] {
+        let nothing = answer(open(&rows, because));
+        assert_eq!(nothing["error"]["code"], "WORK_ANSWER_INVALID", "{nothing}");
+        assert_eq!(nothing["error"]["field"], "/rows");
+    }
+    let mut now = rows;
+    now[1] = "branch-1\tv2".to_string();
+    let third = answer(open(&now, &first))["data"].clone();
+    assert_eq!(
+        third["rows"],
+        json!({"of": first, "also": [second], "open": 0, "changed": 1, "cannotBeTold": 0})
+    );
+    let id = third["id"].as_str().unwrap();
+    assert_eq!(
+        shop.event(id, "open")["list"],
+        json!([{"id": "branch-1", "version": "v2"}])
+    );
+}
+
+/// What an open work has on its list it does itself, and the finished ones beside it count too.
+#[test]
+fn the_rest_of_an_open_work_leaves_out_its_rows() {
+    let shop = shop();
+    let list = shop.list("some", numbered(0, 4));
+    let args = ["design#login", "--rows", &list];
+    let running = shop.opened("ada", &[&args[..], &LISTED[..]].concat());
+    let list = shop.list("all", numbered(0, 6));
+    let rest = format!("rest:{running}");
+    let args = [
+        "works",
+        "open",
+        "design#login",
+        "--rows",
+        &list,
+        "--answer",
+        &rest,
+    ];
+    let report = shop.ok("bo", &[&args[..], &LISTED[..]].concat());
+    assert_eq!(
+        report["rows"],
+        json!({"of": running, "open": 2, "changed": 0, "cannotBeTold": 0})
+    );
+}
+
 #[test]
 fn works_close_07_without_versions_only_the_open_rows_come_back() {
     let shop = shop();
@@ -1474,7 +1651,7 @@ fn works_close_04_and_09_every_row_has_a_state_and_the_list_says_when_it_was_tru
     );
     shop.ok("ada", &["works", "claim", &id]);
     let states = |rows: &[&str]| shop.list("states", rows.iter().map(ToString::to_string));
-    let file = states(&["row-1\tdone", "row-3\tnot_applicable"]);
+    let file = states(&["row-1\tdone", "row-3\tnot_applicable\tno branch"]);
     let close = [
         "works",
         "close",
@@ -1490,6 +1667,17 @@ fn works_close_04_and_09_every_row_has_a_state_and_the_list_says_when_it_was_tru
         "{message}"
     );
     states(&["row-1\tdone\tseen", "row-2\topen", "row-3\tnot_applicable"]);
+    let error = shop.refused("ada", &close, "WORK_ROWS_REQUIRED");
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("not applicable without a ground: row-3") && !message.contains("row-1"),
+        "{message}"
+    );
+    states(&[
+        "row-1\tdone\tseen",
+        "row-2\topen",
+        "row-3\tnot_applicable\tno branch",
+    ]);
     shop.ok("ada", &close);
     let work = shop.ok("bo", &["works", "get", &id, "--events"]);
     assert_eq!(
@@ -1541,6 +1729,51 @@ fn works_close_05_and_08_a_merged_branch_offers_its_commit_and_another_says_it_h
         error["hint"]["text"].as_str().unwrap().contains(&merge),
         "{error}"
     );
+}
+
+/// Commits `text` as `path` on the branch that is checked out.
+fn commit(repo: &Path, path: &str, text: &str) {
+    write(repo, path, text);
+    git(repo, &["add", path]);
+    git(repo, &["commit", "-qm", path]);
+}
+
+#[test]
+fn a_squashed_branch_offers_the_commit_that_has_its_whole_change() {
+    let shop = shop();
+    let repo = shop.repo();
+    let work = ["design#login", "--branch", "login-code", "--branch", "bare"];
+    let id = shop.opened("ada", &work);
+    let branches = || shop.ok("ada", &["works", "get", &id])["branches"].clone();
+    git(repo, &["checkout", "-q", "-b", "login-code"]);
+    let old = "fn session() {}\n";
+    commit(repo, "src/lock.rs", "fn lock() {}\n");
+    commit(repo, "src/session.rs", &format!("{old}fn end() {{}}\n"));
+    git(repo, &["mv", "docs/design.md", "docs/shop.md"]);
+    git(repo, &["commit", "-qm", "moved"]);
+    git(repo, &["checkout", "-q", "main"]);
+    // a commit of the default branch that has a part of it, and one that has the same files and another change
+    commit(repo, "src/other.rs", "fn other() {}\n");
+    git(repo, &["branch", "bare"]);
+    git(repo, &["merge", "-q", "--squash", "login-code"]);
+    write(repo, "src/lock.rs", "fn lock() { todo() }\n");
+    git(repo, &["add", "src/lock.rs"]);
+    git(repo, &["commit", "-qm", "another change of the same files"]);
+    let none = json!([{"name": "login-code"}, {"name": "bare"}]);
+    assert_eq!(branches(), none, "no commit has the whole change");
+
+    git(repo, &["reset", "-q", "--hard", "HEAD^"]);
+    git(repo, &["merge", "-q", "--squash", "login-code"]);
+    git(repo, &["commit", "-qm", "Login (#7)"]);
+    let squash = git(repo, &["rev-parse", "HEAD"]);
+    let found = json!([{"name": "login-code", "mergedAs": squash}, {"name": "bare"}]);
+    assert_eq!(branches(), found);
+    // main goes on, in one of the files too
+    commit(repo, "src/lock.rs", "fn lock() { wait() }\n");
+    commit(repo, "src/more.rs", "fn more() {}\n");
+    assert_eq!(branches(), found);
+    let error = shop.refused("ada", &["works", "close"], "WORK_RESULT_REQUIRED");
+    assert!(error["hint"]["text"].as_str().unwrap().contains(&squash));
 }
 
 #[test]
@@ -1793,6 +2026,159 @@ fn works_open_17_and_22_a_work_over_two_repositories_is_compared_in_both() {
         server.shop("acme/two").event(id, "open")["not_compared"],
         out
     );
+}
+
+/// Works in other repositories with the same words are shown, three at most, and ask for nothing.
+#[test]
+fn the_same_words_in_another_repository_are_only_shown() {
+    let mut server = Server::of(["acme/one", "acme/two", "acme/secret"].map(str::to_string));
+    let mut opened = Vec::new();
+    for (name, item, title) in [
+        ("acme/two", "design#login", "Lock the door at night"),
+        ("acme/two", "design#payment", "A door that has a lock"),
+        ("acme/two", "design#shop", "The lock of a door"),
+        ("acme/two", "standing#tests", "Tests of the door lock"),
+        ("acme/two", "standing#issues", "A door"),
+        ("acme/secret", "design#login", "Hidden door lock"),
+        ("acme/one", "design#payment", "Door lock at home"),
+    ] {
+        let work = server.run(name, "ada", &["works", "open", item, "--title", title]);
+        opened.push(work["data"]["id"].as_str().unwrap().to_string());
+    }
+    server.closed = Some("acme/secret");
+    let args = ["works", "open", "design#login", "--title", "Door: lock"];
+    let answer = server.run("acme/one", "bo", &args);
+    let same = &answer["data"]["sameWords"];
+    let ids: Vec<&str> = same["works"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{answer}"))
+        .iter()
+        .map(|work| work["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, [&opened[3], &opened[2], &opened[1]]);
+    assert_eq!(
+        (&same["words"], &same["more"]),
+        (&json!(["Door", "lock"]), &json!(1))
+    );
+    assert!(!answer.to_string().contains("Hidden"));
+
+    // the words of the search take the place of those of the title
+    let args = [&["works", "open", "standing#records"], &PAGE[..6]].concat();
+    let args = [&args[..], &["--words=review=night door"]].concat();
+    let answer = server.run("acme/one", "bo", &args);
+    let same = &answer["data"]["sameWords"];
+    assert_eq!(same["works"].as_array().unwrap().len(), 1, "{answer}");
+    assert_eq!(same["works"][0]["id"], json!(opened[0]));
+}
+
+fn states(items: &Value) -> Vec<(&str, &str)> {
+    items["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["state"] != "open")
+        .map(|item| {
+            (
+                item["id"].as_str().unwrap(),
+                item["state"].as_str().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_state_of_an_item_is_what_the_works_about_it_say() {
+    let shop = shop();
+    let list = |args: &[&str]| shop.ok("bo", &[&["items", "list"], args].concat());
+    let nothing = list(&[]);
+    assert_eq!(states(&nothing), []);
+    assert!(nothing["note"].as_str().unwrap().contains("reads as open"));
+    assert!(
+        !shop.repo().join(paths::WORKS_DB_FILE).exists(),
+        "a repository without works gets no database"
+    );
+
+    let finished = |id: &str, kind: &str, item: &str, result: Value| {
+        let open = json!({"event": "open", "work_kind": kind, "title": "t", "targets": [item]});
+        shop.record(id, 1, &open);
+        shop.record(id, 2, &json!({"event": "close", "results": [result]}));
+    };
+    finished(
+        "w1",
+        "fix",
+        "design#login",
+        json!({"row": "code", "commit": "3f2a91bc"}),
+    );
+    finished(
+        "w2",
+        "research",
+        "design#payment",
+        json!({"row": "table", "file": "t.md"}),
+    );
+    finished(
+        "w3",
+        "build",
+        "design#lockout",
+        json!({"row": "code", "passed_to": "w9"}),
+    );
+    let gone = shop.opened("ada", &["design#shop"]);
+    assert_eq!(
+        states(&list(&[])),
+        [("design#shop", "in_work"), ("design#login", "built")]
+    );
+    shop.ok("ada", &["works", "withdraw", &gone, "--reason", "not now"]);
+    assert_eq!(states(&list(&[])), [("design#login", "built")]);
+    // a finished item that is worked on again
+    shop.opened("ada", &["design#login", "--because", "after:w1"]);
+    assert_eq!(states(&list(&[])), [("design#login", "in_work")]);
+    let wanted = list(&["--item-state", "in_work"]);
+    assert_eq!(wanted["items"].as_array().unwrap().len(), 1);
+    let open = list(&["--item-state", "open", "--source", "design"]);
+    assert_eq!(open["items"].as_array().unwrap().len(), 3);
+    let text = String::from_utf8(shop.run("bo", &["items", "list"]).stdout).unwrap();
+    assert!(text.contains("design#login  Login  in_work"), "{text}");
+    assert_eq!(text.matches("reads as open").count(), 1, "{text}");
+}
+
+#[test]
+fn a_work_in_another_repository_and_a_private_one_count_for_the_state_of_an_item() {
+    let mut server = Server::of(["acme/one", "acme/two"].map(str::to_string));
+    server.run("acme/one", "ada", &["works", "list"]);
+    let open = [
+        "works",
+        "open",
+        "acme/one:design#login",
+        "--title",
+        "Hidden",
+    ];
+    let opened = server.run("acme/two", "ada", &open);
+    assert_eq!(opened["ok"], true, "{opened}");
+    let list = server.run("acme/one", "bo", &["items", "list"]);
+    assert_eq!(states(&list["data"]), [("design#login", "in_work")]);
+    assert!(list["data"].get("notCompared").is_none(), "{list}");
+    server.broken = Some("acme/two");
+    let list = server.run("acme/one", "bo", &["items", "list"]);
+    let out = json!([{"repository": "acme/two", "reason": "its host did not answer"}]);
+    assert_eq!(list["data"]["notCompared"], out);
+    server.closed = Some("acme/two");
+    let list = server.run("acme/one", "bo", &["items", "list"]);
+    assert_eq!(states(&list["data"]), []);
+
+    let shop = shop();
+    let place = served(&shop, true);
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--private",
+        "--title",
+        "Hidden",
+    ];
+    let opened = shop.on_server(&place, "ada", &open);
+    assert_eq!(opened["ok"], true, "{opened}");
+    let list = shop.on_server(&served(&shop, false), "bo", &["items", "list"]);
+    assert_eq!(states(&list["data"]), [("design#login", "in_work")]);
+    assert!(!list.to_string().contains("Hidden") && !list.to_string().contains("private"));
 }
 
 impl Shop {

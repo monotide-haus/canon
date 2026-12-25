@@ -1,6 +1,6 @@
 //! What an answer says of a work.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use canon_model::work_event::{HandOver, RowOutcome, RowState, WorkResult, WorkRow, WorkState};
 use canon_model::WorkContent;
@@ -192,8 +192,8 @@ pub(crate) fn last_draft(
     Ok(held.map(|(draft, states)| (draft, serde_json::from_str(&states).unwrap_or_default())))
 }
 
-/// The brief of the last hand-over that has one.
-pub(crate) fn last_brief(found: &Found) -> Option<Brief> {
+/// The brief of the last hand-over that has one, and the number of the hold it ended.
+pub(crate) fn last_brief(found: &Found) -> Option<(Brief, u32)> {
     found
         .work
         .events
@@ -201,13 +201,16 @@ pub(crate) fn last_brief(found: &Found) -> Option<Brief> {
         .rev()
         .find_map(|event| match &event.content {
             WorkContent::HandOver(hand_over) => match &hand_over.how {
-                HandOver::Given { brief, rows } => Some(Brief {
-                    from: event.envelope.actor.agent_id.clone(),
-                    to: hand_over.to.clone(),
-                    at: time(event.envelope.at),
-                    text: brief.clone(),
-                    rows: rows.clone(),
-                }),
+                HandOver::Given { brief, rows } => Some((
+                    Brief {
+                        from: event.envelope.actor.agent_id.clone(),
+                        to: hand_over.to.clone(),
+                        at: time(event.envelope.at),
+                        text: brief.clone(),
+                        rows: rows.clone(),
+                    },
+                    event.hold.unwrap_or_default(),
+                )),
                 HandOver::Taken { .. } => None,
             },
             _ => None,
@@ -219,6 +222,43 @@ pub(crate) fn list(found: &Found) -> &[WorkRow] {
         .work
         .opening()
         .map_or(&[], |(_, opening)| opening.list.as_slice())
+}
+
+/// Where the rows of a list stand: as the last draft says, or as a hand-over after it says. That one names the rows that are left
+/// and no proof, so a row it does not name and the draft did not finish is done without one.
+pub(crate) fn states(
+    list: &[WorkRow],
+    draft: Option<&(Draft, Vec<RowOutcome>)>,
+    handed: Option<&(Brief, u32)>,
+) -> Vec<RowOutcome> {
+    let saved = draft.map_or(&[][..], |(_, states)| states.as_slice());
+    let later = handed.filter(|(_, hold)| draft.is_none_or(|(draft, _)| draft.number <= *hold));
+    let Some((brief, _)) = later else {
+        return saved.to_vec();
+    };
+    let left: HashSet<&str> = brief.rows.iter().map(String::as_str).collect();
+    let saved: HashMap<&str, &RowOutcome> =
+        saved.iter().map(|row| (row.id.as_str(), row)).collect();
+    list.iter()
+        .map(|row| {
+            let is_left = left.contains(row.id.as_str());
+            saved
+                .get(row.id.as_str())
+                .filter(|saved| (saved.state == RowState::Open) == is_left)
+                .map_or_else(
+                    || RowOutcome {
+                        id: row.id.clone(),
+                        state: if is_left {
+                            RowState::Open
+                        } else {
+                            RowState::Done
+                        },
+                        proof: None,
+                    },
+                    |saved| (*saved).clone(),
+                )
+        })
+        .collect()
 }
 
 /// The rows of `list` that `states` does not call done or not applicable.

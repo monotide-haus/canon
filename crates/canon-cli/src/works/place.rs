@@ -14,7 +14,8 @@ use chrono::Utc;
 use super::compare::Covered;
 use super::db::{Db, DbError};
 use super::hold::{self, Caller};
-use super::index::{index, IndexError, Indexed};
+use super::index::{index, index_with, IndexError, Indexed};
+use super::items::{Items, LeftOut};
 use crate::cli::AuthorArgs;
 use crate::cli_error::{refused, CliError};
 
@@ -73,6 +74,11 @@ fn index_error(error: IndexError) -> CliError {
         IndexError::Records(message) => crate::read_cause::repo_error(message),
         IndexError::Items(error) => error,
     }
+}
+
+/// Whether a server says where the works are.
+pub(super) fn is_told() -> bool {
+    std::env::var_os(WORKS_ENV).is_some()
 }
 
 /// What the server said, when there is one.
@@ -203,6 +209,25 @@ impl Place {
                 crate::json_out::warn("WORK_TAKEN_OVER", said);
             }
         }
+        Ok(place)
+    }
+
+    /// The place, with the records of this repository read and its `items`, which the caller has read.
+    pub(crate) fn with_items(
+        repo: &Path,
+        items: &Items,
+        left_out: &[LeftOut],
+    ) -> Result<Place, CliError> {
+        let mut place = Place::open(repo)?;
+        index_with(
+            &mut place.db,
+            &place.here,
+            repo,
+            place.private.as_deref(),
+            items,
+            left_out,
+        )
+        .map_err(index_error)?;
         Ok(place)
     }
 

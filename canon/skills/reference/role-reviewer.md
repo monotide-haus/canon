@@ -157,7 +157,7 @@ canon gate check --json
 ```
 ```text
 # List what a work can be about
-usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <open|in_work|built>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon items list --json
@@ -374,7 +374,7 @@ canon works get 5ad569a6 --json
 ```
 ```text
 # Hand a work you hold to somebody else, with a brief
-usage: canon works hand <ID> --actor <ACTOR_ID> [--receiver <NAME>] [--file <PATH>] [--rows <PATH>] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works hand <ID> --receiver <NAME> --actor <ACTOR_ID> [--file <PATH>] [--rows <PATH>] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-1 --json

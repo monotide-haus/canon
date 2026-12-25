@@ -6,8 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use canon_cli::works::compare::{
-    compare, note_opening, target, works_with, Asked, Comparison, Covered, Hits, ItemRef, Shared,
-    Target,
+    compare, note_opening, target, works_with, Asked, Comparison, Covered, ItemRef, Shared, Target,
 };
 use canon_cli::works::db::Db;
 use canon_cli::works::index::{index, Indexed};
@@ -702,9 +701,8 @@ fn a_word_is_found_whatever_its_length_and_script() {
     let mut db = database(repo);
     index(&mut db, SHOP, repo, None).unwrap();
     let found = |word: &str| -> Vec<String> {
-        let Hits { works, count } = works_with(db.conn(), SHOP, word, 10).unwrap();
-        assert_eq!(works.len(), count as usize);
-        works.into_iter().map(|(id, _)| id).collect()
+        let works = works_with(db.conn(), &[(SHOP, true)], &[word]).unwrap();
+        works.into_iter().map(|work| work.id).collect()
     };
     assert_eq!(found("화면"), ["w1"]);
     assert_eq!(found("BANK"), ["w2"]);

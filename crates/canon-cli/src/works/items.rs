@@ -15,12 +15,15 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use canon_model::files::canon_yaml::{ItemSource, ItemsSection};
+use canon_model::work_event::NotCompared;
 use canon_model::{path_glob, paths};
 use canon_store::code_commit;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::item_state;
+pub use super::item_state::ItemState;
 use crate::brief_refs::{
     anchors_of, glob_matches, headings_of, id_at_end, linked_parts, normalize,
 };
@@ -28,6 +31,7 @@ use crate::cli::items::ItemListArgs;
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
+use crate::paging::PageMeta;
 
 /// The source of the scenarios.
 const SCENARIOS: &str = "scenario";
@@ -103,12 +107,27 @@ pub struct Source {
     pub headings_without_id: Option<usize>,
 }
 
+/// One item of an `items list` report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedItem {
+    #[serde(flatten)]
+    pub item: Item,
+    /// What the works about it say: `in_work`, `built`, or `open` for neither.
+    pub state: ItemState,
+}
+
 /// The `items list` report.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemListReport {
-    pub items: Vec<Item>,
+    pub items: Vec<ListedItem>,
     pub sources: Vec<Source>,
+    /// What the states stand on.
+    pub note: String,
+    /// The repositories, and in them the works, that were not read: no state says anything of them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_compared: Vec<NotCompared>,
 }
 
 impl Report for ItemListReport {}
@@ -707,11 +726,7 @@ impl Items {
     }
 
     /// The items of `source`, and of them those below the item `below`; the sources they come from.
-    fn select(
-        mut self,
-        source: Option<&str>,
-        below: Option<&str>,
-    ) -> Result<ItemListReport, CliError> {
+    fn select(mut self, source: Option<&str>, below: Option<&str>) -> Result<Items, CliError> {
         if let Some(id) = source {
             if !self.sources.iter().any(|held| held.id == id) {
                 return Err(
@@ -738,37 +753,51 @@ impl Items {
             self.items.retain(|item| item.source == id);
             self.sources.retain(|held| held.id == id);
         }
-        Ok(ItemListReport {
-            items: self.items,
-            sources: self.sources,
-        })
+        Ok(self)
     }
 }
 
-pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
+fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     let repo = resolve_repo_root(&args.repo);
-    let listed = Items::read(&repo)
-        .and_then(|items| items.select(args.source.as_deref(), args.below.as_deref()))
-        .and_then(|report| {
-            let (items, meta) = crate::paging::paginate(
-                "items list",
-                report.items,
-                |item| item.id.clone(),
-                &args.page.page(),
-            )?;
-            Ok((ItemListReport { items, ..report }, meta))
-        });
-    match listed {
+    let items = Items::read(&repo)?;
+    let states = item_state::states(&repo, &items, &[])?;
+    let Items { items, sources } = items.select(args.source.as_deref(), args.below.as_deref())?;
+    let items = items
+        .into_iter()
+        .map(|item| ListedItem {
+            state: states.by_item.get(&item.id).copied().unwrap_or_default(),
+            item,
+        })
+        .filter(|listed| args.item_state.is_none_or(|wanted| wanted == listed.state))
+        .collect();
+    let (items, meta) = crate::paging::paginate(
+        "items list",
+        items,
+        |listed: &ListedItem| listed.item.id.clone(),
+        &args.page.page(),
+    )?;
+    let report = ItemListReport {
+        items,
+        sources,
+        note: item_state::SAID.to_string(),
+        not_compared: states.not_compared,
+    };
+    Ok((report, meta))
+}
+
+pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
+    match list(args) {
         Ok((report, meta)) => {
             if args.json {
                 crate::json_out::data_with_meta("items list", &report, meta.to_json());
                 return 0;
             }
-            for item in &report.items {
-                match &item.path {
-                    Some(_) => println!("{}  {}  ({})", item.id, item.title, item.place()),
-                    None => println!("{}  {}", item.id, item.title),
-                }
+            for ListedItem { item, state } in &report.items {
+                let place = item
+                    .path
+                    .as_ref()
+                    .map_or_default(|_| format!("  ({})", item.place()));
+                println!("{}  {}  {}{place}", item.id, item.title, state.as_str());
             }
             if let Some(line) = meta.human_line() {
                 println!("{line}");
@@ -777,6 +806,11 @@ pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
                 if let Some(without @ 1..) = source.headings_without_id {
                     println!("{without} heading(s) of `{}` have no id and are no items: `## Title {{#name}}` makes one", source.id);
                 }
+            }
+            println!("{}", report.note);
+            for out in &report.not_compared {
+                let work = out.work.as_ref().map_or_default(|work| format!(", {work}"));
+                println!("not read: {}{work}: {}", out.repository, out.reason);
             }
             0
         }

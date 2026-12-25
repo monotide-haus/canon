@@ -119,6 +119,9 @@ pub struct WorkOpenReport {
     /// The works that have something in common with this one and ask for no answer.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub shown: Vec<Overlapping>,
+    /// The works in other repositories that have the same words. They ask for no answer either.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub same_words: Option<SameWords>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_compared: Vec<NotCompared>,
     /// How many of the repositories the caller may not read, their sources of items and their works were not compared.
@@ -134,18 +137,44 @@ pub struct WorkOpenReport {
 
 impl Report for WorkOpenReport {}
 
-/// What a work got of the list of an earlier one.
+/// The works in other repositories that have all the words of a search, or of a title when nothing was searched for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SameWords {
+    pub words: Vec<String>,
+    /// At most three, the last opened first.
+    pub works: Vec<WorkLine>,
+    /// How many more there are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub more: Option<usize>,
+}
+
+/// What a work got of the list of earlier ones.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RowsLeft {
-    /// The earlier work.
+    /// The earlier work: the one the reason names, or the last that has a row of the list.
     pub of: String,
-    /// The rows it left open, and those it did not have.
+    /// The other works that have a row of the list, the last closed first. Of a row in several, the last one counts.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+    /// The rows they left open, and those none of them has.
     pub open: usize,
-    /// The rows it finished that have another version now.
+    /// The rows they finished that have another version now.
     pub changed: usize,
-    /// The rows it finished without a version on both sides: canon cannot tell whether they changed, and leaves them out.
+    /// The rows they finished without a version on both sides: canon cannot tell whether they changed, and leaves them out.
     pub cannot_be_told: usize,
+}
+
+impl RowsLeft {
+    /// The works, as a sentence names them.
+    pub(crate) fn names(&self) -> String {
+        std::iter::once(&self.of)
+            .chain(&self.also)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
 }
 
 /// The `works get` report.

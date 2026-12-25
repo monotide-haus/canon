@@ -110,7 +110,8 @@ pub const META: &[CommandMeta] = &[
     row("files get", Read, &[P, I, R]),
     row("files list", Read, &[P, I, R]),
     row("files put", Write, &[P, I, R]),
-    row("items list", Read, EVERYONE),
+    row("items list", Read, EVERYONE)
+        .note("first brings the database of the works up to date, which git ignores"),
     row("works search", Read, EVERYONE)
         .note("first brings the database of the works up to date, which git ignores"),
     row("works open", Write, EVERYONE),

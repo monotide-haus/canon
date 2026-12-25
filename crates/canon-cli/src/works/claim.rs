@@ -20,11 +20,7 @@ pub(crate) fn report(
     let draft = view::last_draft(place, &place.here, &found.id)?;
     let brief = view::last_brief(found);
     let list = view::list(found);
-    let rows = match (&draft, &brief) {
-        (Some((_, states)), _) if !states.is_empty() => view::left(list, states),
-        (_, Some(brief)) if !brief.rows.is_empty() => brief.rows.clone(),
-        _ => view::left(list, &[]),
-    };
+    let rows = view::left(list, &view::states(list, draft.as_ref(), brief.as_ref()));
     Ok(WorkHoldReport {
         id: found.id.clone(),
         title: found
@@ -34,7 +30,7 @@ pub(crate) fn report(
         hold: number,
         this_folder_alone: !place.served,
         taken_from: None,
-        brief,
+        brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
         rows,
     })
@@ -52,11 +48,9 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<(u32, bool)
         if held.is_of(caller) {
             return Ok((held.number, false));
         }
-        if let Some(holder) = held
-            .holder(now, silent_after)
-            .filter(|holder| !holder.silent)
-        {
-            let id = &found.id;
+        let id = &found.id;
+        let holder = held.holder(now, silent_after);
+        if let Some(holder) = holder.as_ref().filter(|holder| !holder.silent) {
             return Err(refused(
                 "WORK_HOLD_CONFLICT",
                 format!(
@@ -68,6 +62,14 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<(u32, bool)
                 "take other work, ask {} to hand it over, or take it with a reason: `canon works take-over {id} --reason <why>`",
                 holder.actor
             ))));
+        }
+        if holder.is_some() {
+            let by = &caller.actor;
+            hold::tell(
+                &tx,
+                held,
+                &format!("{by} holds the work {id} now, which you held: no call had come from your session for {} hours", silent_after / 3600),
+            )?;
         }
     }
     let number = hold::next_number(held.as_ref(), found.work.highest_hold());

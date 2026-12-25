@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use canon_model::work_event::NotCompared;
 use rusqlite::params;
 
-use super::compare::{not_compared, target, ItemRef, Target};
+use super::compare::{not_compared, target, works_with, ItemRef, Target};
 use super::db::DbError;
 use super::find;
 use super::place::{reader, Place};
@@ -51,18 +51,6 @@ fn works(place: &Place, sql: &str, values: impl rusqlite::Params) -> Result<Vec<
                 && (!private || place.may_write(repository))
         })
         .collect())
-}
-
-/// The works that have `word`.
-fn with_word(place: &Place, word: &str) -> Result<Vec<Row>, DbError> {
-    // the index holds three characters and more
-    if word.chars().count() >= 3 {
-        let quoted = format!("\"{}\"", word.replace('"', "\"\""));
-        let sql = format!("{FOUND} JOIN fts ON fts.rowid = work.key WHERE fts MATCH ?1");
-        return works(place, &sql, [quoted]);
-    }
-    let sql = format!("{FOUND} JOIN fts ON fts.rowid = work.key WHERE instr(lower(fts.title || char(10) || fts.body), ?1) > 0");
-    works(place, &sql, [word.to_lowercase()])
 }
 
 /// What is wrong with a repository: why it was not read at all, or how much of it does not read.
@@ -117,14 +105,20 @@ fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
             asked.push(word);
         }
     }
+    let readable: Vec<(&str, bool)> = place
+        .covered
+        .iter()
+        .filter(|held| held.readable)
+        .map(|held| (held.name.as_str(), place.may_write(&held.name)))
+        .collect();
     let mut words = Vec::with_capacity(asked.len());
     for word in asked {
         let mut counts: BTreeMap<String, u32> = BTreeMap::new();
-        for (key, repository, _, opened_at) in with_word(&place, word)? {
-            *counts.entry(repository).or_default() += 1;
-            let hit = hits.entry(key).or_default();
+        for found in works_with(place.db.conn(), &readable, &[word])? {
+            *counts.entry(found.repository).or_default() += 1;
+            let hit = hits.entry(found.key).or_default();
             hit.words += 1;
-            hit.opened_at = opened_at;
+            hit.opened_at = found.opened_at;
         }
         let repositories = troubles
             .iter()
