@@ -48,7 +48,8 @@ fn longest() -> Duration {
 
 /// The wait of one call.
 pub(crate) struct Patience {
-    since: Instant,
+    /// When the first try failed: however long that one took, there is a second.
+    since: Option<Instant>,
     longest: Duration,
     tries: usize,
 }
@@ -57,7 +58,7 @@ impl Patience {
     /// The wait of `call`; `None` when it does not wait.
     pub(crate) fn of(call: &client::Sending<'_>) -> Option<Patience> {
         (WAITING.contains(&call.operation) && !call.is_hasty).then(|| Patience {
-            since: Instant::now(),
+            since: None,
             longest: longest(),
             tries: 0,
         })
@@ -65,7 +66,8 @@ impl Patience {
 
     /// Waits before the next try, and says once why. `false` when the time is over.
     pub(crate) fn wait(&mut self, why: &str) -> bool {
-        let left = self.longest.saturating_sub(self.since.elapsed());
+        let since = *self.since.get_or_insert_with(Instant::now);
+        let left = self.longest.saturating_sub(since.elapsed());
         if left.is_zero() {
             return false;
         }
@@ -84,7 +86,7 @@ impl Patience {
 
     /// How long it was waited, for the error a call ends with; `None` when it was not.
     pub(crate) fn waited(&self) -> Option<String> {
-        (self.tries > 0).then(|| said(self.since.elapsed()))
+        self.since.map(|since| said(since.elapsed()))
     }
 }
 
