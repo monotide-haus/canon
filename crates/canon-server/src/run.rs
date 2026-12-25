@@ -1147,10 +1147,11 @@ impl Operations {
         self.works.as_ref()
     }
 
-    /// What `call` is told of the works; `None` for one that is not about them. The other repositories are read for it here,
+    /// What `call` is told of the works; `None` for one that reads nothing of them. The other repositories are read for it here,
     /// before the lock of its own is taken.
     fn works_place(&self, call: &Invocation<'_>) -> Result<Option<WorksPlace>, atip::Error> {
-        if !is_about_works(call.operation) {
+        // the list of items says of each whether a work is about it
+        if !is_about_works(call.operation) && call.operation != "items.list" {
             return Ok(None);
         }
         let works = self

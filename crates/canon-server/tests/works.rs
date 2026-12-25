@@ -1213,6 +1213,21 @@ fn a_run_is_told_which_repositories_the_token_covers_and_may_write() {
 }
 
 #[test]
+fn a_list_of_items_is_told_of_the_works_and_waits_for_no_other_repository() {
+    let world = World::new();
+    let from_other = Call {
+        repository: OTHER,
+        ..Call::default()
+    };
+    world.ok("items.list", json!({}), from_other);
+    let told = world.told();
+    let runs: Vec<&str> = told.iter().map(|(command, _)| command.as_str()).collect();
+    assert_eq!(runs, ["items list"]);
+    assert_eq!(told[0].1.here, OTHER);
+    assert_eq!(told[0].1.repositories.len(), 2);
+}
+
+#[test]
 fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     let world = World::new();
     world.ok("status", json!({}), Call::default());
