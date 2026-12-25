@@ -301,7 +301,7 @@ fn problems(answer: &Value) -> Vec<(u64, &str)> {
 }
 
 #[test]
-fn a_repository_without_code_is_made_and_comes_back_from_a_backup() {
+fn works_movein_09_a_repository_without_code_is_made_and_comes_back_from_a_backup() {
     let place = Place::new();
     let made = place.done(&["create", "--repository", WORK]);
     assert_eq!(made["closed"], false);
@@ -343,8 +343,20 @@ fn a_repository_without_code_is_made_and_comes_back_from_a_backup() {
             "x",
         ];
         let review = [&review[..], rev].concat();
-        let error = served.no(WORK, ADA, &review, "COMMIT_NOT_FOUND");
-        assert!(error.to_string().contains("has no code"), "{error}");
+        let evidence = [
+            "evidence",
+            "add",
+            "--scenario",
+            "auth.login.01",
+            "--class",
+            "test-run",
+            "--ref",
+            "ci:1",
+        ];
+        for call in [review, [&evidence[..], rev].concat()] {
+            let error = served.no(WORK, ADA, &call, "COMMIT_NOT_FOUND");
+            assert!(error.to_string().contains("has no code"), "{error}");
+        }
     }
     served.ok(WORK, ADA, &["status"]);
 
@@ -380,13 +392,30 @@ fn a_repository_without_code_is_made_and_comes_back_from_a_backup() {
 }
 
 #[test]
-fn a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on() {
+fn works_movein_10_a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on() {
     let place = Place::new();
     place.create_closed(WORK);
     place.done(&["create", "--repository", OTHER]);
     let served = place.serve();
     let lines = [held("w1", 7), held("w2", 3)];
 
+    let draft = place.write("draft", "further");
+    let all_are_refused = || {
+        for args in [
+            &["works", "list"][..],
+            &["works", "get", "w1"],
+            &["works", "claim", "w1", "--no-wait"],
+            &["works", "open", "design#x", "--for-repository", ELSEWHERE],
+            &["works", "save", "w1", "--file", &draft],
+            &["status"],
+        ] {
+            let error = served.no(WORK, BO, args, "UPSTREAM_UNAVAILABLE");
+            assert_eq!(error["reason"], "MOVING_IN", "{args:?}: {error:#}");
+        }
+    };
+    let records = place.records(WORK);
+    all_are_refused();
+    assert_eq!(place.records(WORK), records);
     let (ok, preview) = place.import(&lines, &["--dry-run"]);
     assert!(ok && preview["data"]["added"] == 2, "{preview:#}");
     let (ok, report) = place.import(&lines, &[]);
@@ -403,18 +432,7 @@ fn a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on()
     let records = place.records(WORK);
 
     // everything is there, and nobody is told so or that something is missing
-    let draft = place.write("draft", "further");
-    for args in [
-        &["works", "list"][..],
-        &["works", "get", "w1"],
-        &["works", "claim", "w1", "--no-wait"],
-        &["works", "open", "design#x", "--for-repository", ELSEWHERE],
-        &["works", "save", "w1", "--file", &draft],
-        &["status"],
-    ] {
-        let error = served.no(WORK, BO, args, "UPSTREAM_UNAVAILABLE");
-        assert_eq!(error["reason"], "MOVING_IN", "{args:?}: {error:#}");
-    }
+    all_are_refused();
     let elsewhere = ["works", "open", "directive:9", "--for-repository", "none"];
     let opened = served.ok(OTHER, ADA, &elsewhere);
     assert!(
@@ -461,7 +479,7 @@ fn a_closed_repository_answers_nobody_until_it_is_opened_and_its_holders_go_on()
 
 /// The works that ended come first and the open ones later: each file is counted and compared by its own lines.
 #[test]
-fn a_second_file_comes_in_beside_the_first_and_each_is_compared_alone() {
+fn works_movein_11_a_second_file_comes_in_beside_the_first_and_each_is_compared_alone() {
     let place = Place::new();
     place.create_closed(WORK);
     let ended = |id: &str| {
@@ -511,7 +529,7 @@ fn a_second_file_comes_in_beside_the_first_and_each_is_compared_alone() {
 }
 
 #[test]
-fn a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened() {
+fn works_movein_21_a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened() {
     let place = Place::new();
     place.create_closed(WORK);
     let served = place.serve();
@@ -530,7 +548,7 @@ fn a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_
 
 /// The server answers, and cannot write while the git host of the records is away.
 #[test]
-fn a_call_that_waits_for_the_git_host_is_recorded_once() {
+fn works_movein_22_a_call_that_waits_for_the_git_host_is_recorded_once() {
     let place = Place::hosted();
     let bare = place.folder("records/acme-work.git");
     place.create_closed(WORK);
@@ -567,7 +585,7 @@ fn a_call_that_waits_for_the_git_host_is_recorded_once() {
 }
 
 #[test]
-fn a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed() {
+fn works_movein_12_a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed() {
     let place = Place::new();
     place.create_closed(WORK);
     let records = place.records(WORK);
@@ -594,12 +612,16 @@ fn a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repositor
     place.aside(WORK, "work");
     let restored = place.done(&["restore", "--repository", WORK, "--from", &out]);
     assert_eq!(restored["closed"], true);
+    let (ok, preview) = place.import(&[held("w1", 7), held("w2", 3)], &["--dry-run"]);
+    assert!(ok, "{preview:#}");
+    let counts = (&preview["data"]["added"], &preview["data"]["same"]);
+    assert_eq!(counts, (&json!(2), &json!(0)), "nothing of the file is there");
     let served = place.serve();
     served.no(WORK, ADA, &["works", "list"], "UPSTREAM_UNAVAILABLE");
 }
 
 #[test]
-fn a_repository_set_aside_and_made_anew_has_nothing_of_the_one_before() {
+fn works_movein_13_a_repository_set_aside_and_made_anew_has_nothing_of_the_one_before() {
     let place = Place::new();
     place.create_closed(WORK);
     place.done(&["create", "--repository", OTHER]);
@@ -618,6 +640,7 @@ fn a_repository_set_aside_and_made_anew_has_nothing_of_the_one_before() {
         &["works", "take-over", "w2", "--reason", "bo is away"],
     );
 
+    let before = place.records(WORK);
     place.aside(WORK, "work");
     place.create_closed(WORK);
     // the other tool went on: the second work has another holder, a third one came
@@ -644,7 +667,9 @@ fn a_repository_set_aside_and_made_anew_has_nothing_of_the_one_before() {
     let kept = served.ok(OTHER, ADA, &["works", "get", other]);
     assert_eq!(kept["draft"]["text"], "of another repository");
     assert_eq!(kept["holder"]["actor"], ADA.0);
-    assert!(place.folder("aside").join("work/.git").is_dir());
+    let aside = place.folder("aside").join("work");
+    let kept = git(&aside, &["rev-parse", "refs/canon/records"]);
+    assert_eq!(kept, before, "the folder that was set aside is as it was");
 }
 
 /// canon behind a script that stops an import after canon wrote its records and before the server hears of it.
@@ -664,7 +689,7 @@ fn held_after_the_records(place: &mut Place) -> PathBuf {
 }
 
 #[test]
-fn an_import_that_is_killed_leaves_nothing_and_the_next_one_brings_all() {
+fn works_movein_14_an_import_that_is_killed_leaves_nothing_and_the_next_one_brings_all() {
     let mut place = Place::new();
     let tools = held_after_the_records(&mut place);
     place.create_closed(WORK);
@@ -701,7 +726,7 @@ fn an_import_that_is_killed_leaves_nothing_and_the_next_one_brings_all() {
 
 /// With the records on a git host the repository goes there when it is made, and a file of works is one commit there.
 #[test]
-fn a_repository_without_code_lives_on_a_git_host_and_comes_back_from_it() {
+fn works_movein_15_a_repository_without_code_lives_on_a_git_host_and_comes_back_from_it() {
     let place = Place::hosted();
     let bare = place.folder("records/acme-work.git");
     let commits = |bare: &Path| git(bare, &["rev-list", "--count", "main"]);
@@ -716,6 +741,8 @@ fn a_repository_without_code_lives_on_a_git_host_and_comes_back_from_it() {
     let refusal = place.refused(&["create", "--repository", WORK, "--closed"]);
     assert!(refusal.to_string().contains("git host"), "{refusal}");
 
+    // the whole volume, with the database that knows who holds what
+    fs::remove_dir_all(place.folder("data")).unwrap();
     let served = place.serve();
     let since = Instant::now();
     let work = loop {
@@ -732,7 +759,15 @@ fn a_repository_without_code_lives_on_a_git_host_and_comes_back_from_it() {
         assert!(since.elapsed() < Duration::from_secs(60), "{answer:#}");
         std::thread::sleep(Duration::from_millis(100));
     };
-    assert_eq!(work["holder"]["number"], 7);
+    let second = served.ok(WORK, ADA, &["works", "get", "w2"]);
+    for (work, number) in [(work, 7), (second, 3)] {
+        let holder = &work["holder"];
+        assert_eq!(
+            (&holder["actor"], &holder["session"], &holder["number"]),
+            (&json!(BO.0), &json!(BO.1), &json!(number)),
+            "{work:#}"
+        );
+    }
     let open = [
         "works",
         "open",

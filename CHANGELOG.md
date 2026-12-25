@@ -15,7 +15,6 @@ A team can bring the works of another tool into canon and go on with them (`cano
 - A canon server can hold [a repository without code](docs/remote/without-code.md): `repositories: [{name: acme/work, code: none}]` in its settings, made with `canon-server create`. With `--closed` every call on it is refused with the reason `MOVING_IN` until `canon-server open`. Meanwhile `canon-server import-works --input <file>` brings in the works of another tool, all of them or none, and with `--dry-run` compares the file with what is there.
 - `canon works-index --afresh`, for a canon server: it forgets first what the database has of the repository.
 - `canon works-import`, for a canon server: it brings in a file of works, all of them or none, and names each line that is wrong.
-
 - `canon works claim`, `take-over`, `hand`, `ask` and `close` wait up to 5 minutes for a canon server that is away for a moment, and are recorded once. `--no-wait` fails at once.
 - While the server is away `canon works get` gives the copy your machine has of a work you hold, and says from when it is (`WORK_COPY`). In every answer `rowsLeft` names the rows that are left.
 

@@ -8,7 +8,7 @@ mod fixture;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{BufRead as _, BufReader, Write as _};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -682,7 +682,7 @@ impl Server {
     }
 
     /// Starts `canon works <args> --json`, and comes back once it said that it waits for the server, with what it said.
-    fn waiting(&self, agent: Agent, args: &[&str]) -> (Child, String) {
+    fn waiting(&self, agent: Agent, args: &[&str]) -> (Waiting, String) {
         let args = [&["works"], args, &["--json"]].concat();
         let mut child = self
             .works(agent, &args)
@@ -690,12 +690,11 @@ impl Server {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
+        let mut says = BufReader::new(child.stderr.take().unwrap());
         let mut notice = String::new();
-        BufReader::new(child.stderr.take().unwrap())
-            .read_line(&mut notice)
-            .unwrap();
+        says.read_line(&mut notice).unwrap();
         assert!(notice.contains("canon tries again for"), "{notice}");
-        (child, notice)
+        (Waiting { child, says }, notice)
     }
 
     fn mine(&self, agent: Agent) -> Value {
@@ -1007,15 +1006,24 @@ fn a_kept_opening_that_meets_an_open_work_waits_for_its_answer() {
     assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
 }
 
-/// The end of a call that waited.
-fn ended(child: Child) -> Value {
-    let out = child.wait_with_output().unwrap();
-    assert!(out.status.success(), "{}", said(&out));
+/// A call that waits for the server, and what it says further.
+struct Waiting {
+    child: Child,
+    says: BufReader<std::process::ChildStderr>,
+}
+
+/// The end of a call that waited; it said so once.
+fn ended(mut waiting: Waiting) -> Value {
+    let mut further = String::new();
+    waiting.says.read_to_string(&mut further).unwrap();
+    assert!(!further.contains("tries again"), "{further}");
+    let out = waiting.child.wait_with_output().unwrap();
+    assert!(out.status.success(), "{further}{}", said(&out));
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
 #[test]
-fn a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once() {
+fn works_movein_16_a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once() {
     let mut server = Server::with_machines();
     let id_of = |opened: Value| opened["data"]["id"].as_str().unwrap().to_string();
     let handed = id_of(server.done(ADA, &["open", ITEM]));
@@ -1023,10 +1031,12 @@ fn a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once() {
     server.done(ADA, &["release", &claimed]);
     let brief = server.draft("brief.md", "go on here");
     server.stop();
-    let (claim, _) = server.waiting(BO, &["claim", &claimed]);
+    let (claim, first) = server.waiting(BO, &["claim", &claimed]);
     let hand = ["hand", &handed, "--receiver", "bo", "--file", &brief];
     let (hand, notice) = server.waiting(ADA, &hand);
-    assert!(notice.contains("5 min"), "{notice}");
+    for notice in [first, notice] {
+        assert!(notice.contains("5 min"), "{notice}");
+    }
     server.start_again();
     assert_eq!(ended(claim)["data"]["hold"], 2);
     assert_eq!(ended(hand)["data"]["id"], handed.as_str());
@@ -1039,7 +1049,7 @@ fn a_claim_and_a_hand_over_wait_for_the_server_and_are_recorded_once() {
 
 /// The server has a newer canon than its records, until whoever runs it moves them.
 #[test]
-fn a_claim_waits_while_the_server_migrates_its_records() {
+fn works_movein_17_a_claim_waits_while_the_server_migrates_its_records() {
     let mut server = Server::with_machines();
     let opened = server.done(ADA, &["open", ITEM]);
     let id = opened["data"]["id"].as_str().unwrap().to_string();
@@ -1086,7 +1096,7 @@ fn a_claim_waits_while_the_server_migrates_its_records() {
 }
 
 #[test]
-fn a_claim_that_waited_long_enough_fails_and_leaves_nothing() {
+fn works_movein_18_a_claim_that_waited_long_enough_fails_and_leaves_nothing() {
     let mut server = Server::with_machines();
     let opened = server.done(ADA, &["open", ITEM]);
     let id = opened["data"]["id"].as_str().unwrap().to_string();
@@ -1103,7 +1113,9 @@ fn a_claim_that_waited_long_enough_fails_and_leaves_nothing() {
     };
     let waited = claim(&[]);
     assert!(
-        waited.contains("REMOTE_UNAVAILABLE") && waited.contains("canon tried again for"),
+        waited.contains("REMOTE_UNAVAILABLE")
+            && waited.contains("canon tries again for")
+            && waited.contains("canon tried again for"),
         "{waited}"
     );
     let hasty = claim(&["--no-wait"]);
@@ -1118,7 +1130,7 @@ fn a_claim_that_waited_long_enough_fails_and_leaves_nothing() {
 
 /// What the machine keeps of the work goes first in each try.
 #[test]
-fn a_waiting_call_does_not_come_before_the_opening_of_its_work() {
+fn works_movein_19_a_waiting_call_does_not_come_before_the_opening_of_its_work() {
     let mut server = Server::with_machines();
     server.stop();
     server.refused(ADA, &["open", ITEM], "REMOTE_UNAVAILABLE");
@@ -1132,7 +1144,7 @@ fn a_waiting_call_does_not_come_before_the_opening_of_its_work() {
 }
 
 #[test]
-fn a_work_that_is_held_is_read_without_the_server_as_it_was_saved_last() {
+fn works_movein_20_a_work_that_is_held_is_read_without_the_server_as_it_was_saved_last() {
     let mut server = Server::with_machines();
     let opened = server.done(ADA, &["open", ITEM]);
     let id = opened["data"]["id"].as_str().unwrap().to_string();
@@ -1142,8 +1154,12 @@ fn a_work_that_is_held_is_read_without_the_server_as_it_was_saved_last() {
     server.stop();
     let mut copy = server.done(ADA, &["get", &id]);
     let told = warned(&copy, "WORK_COPY");
-    let day = &saved["data"]["at"].as_str().unwrap()[..10];
-    assert!(told.len() == 1 && told[0].contains(day), "{copy:#}");
+    assert_eq!(told.len(), 1, "{copy:#}");
+    let (_, since) = told[0].split_once(", from ").unwrap();
+    let since = since.split(": ").next().unwrap();
+    // both are written alike, so the later one is the greater text
+    let saved = saved["data"]["at"].as_str().unwrap();
+    assert!(since.len() == saved.len() && since >= saved, "{since} {saved}");
     // the time of the last call of the holder moves with each of them
     let mut there = there["data"].clone();
     for work in [&mut there, &mut copy["data"]] {
