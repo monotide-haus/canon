@@ -182,6 +182,23 @@ fn the_same_file_again_adds_nothing_and_another_content_names_what_differs() {
     );
     let wrong = problems(&shop, &[], &[other, released("w9")]);
     assert_eq!(wrong, [(1, "title".to_string()), (1, "shifts".to_string())]);
+    let mut other = held("w1");
+    other["holder"]["number"] = json!(8);
+    other["draft"]["text"] = json!("done");
+    let wrong = problems(&shop, &[], &[other]);
+    assert_eq!(
+        wrong,
+        [
+            (1, "holder.number".to_string()),
+            (1, "draft.text".to_string())
+        ]
+    );
+    let wrong = problems(&shop, &[], &[without(held("w1"), "holder")]);
+    assert_eq!(
+        wrong,
+        [(1, "lastNumber".to_string())],
+        "a line that is wrong in itself says that first"
+    );
     let taken = with(released("w9"), "formerIds", json!(["w1-old", "w3"]));
     let wrong = problems(&shop, &[], &[taken]);
     assert_eq!(
@@ -537,7 +554,11 @@ fn a_repository_without_code_compares_the_works_of_repositories_the_server_does_
     );
     assert_eq!(count(&["--item", "directive:41"]), 1);
     let found = run("ada", &["works", "search", "--item", "directive:41"]);
-    assert_eq!(found["data"]["works"].as_array().unwrap().len(), 1, "{found:#}");
+    assert_eq!(
+        found["data"]["works"].as_array().unwrap().len(),
+        1,
+        "{found:#}"
+    );
 }
 
 #[test]

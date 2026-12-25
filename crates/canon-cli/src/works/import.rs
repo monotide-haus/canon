@@ -417,20 +417,34 @@ fn line(
         .collect()))
 }
 
-/// The fields in which two imports differ, as the file names them.
-fn differing(there: &WorkImport, now: &WorkImport) -> Result<Vec<&'static str>, CliError> {
+/// The fields in which two imports differ, as the file names them: `holder.number`, and of a list its name alone.
+fn differing(there: &WorkImport, now: &WorkImport) -> Result<Vec<String>, CliError> {
     let members = |import: &WorkImport| {
         serde_json::to_value(import).map_err(|error| failed("INTERNAL", error.to_string()))
     };
-    let (there, now) = (members(there)?, members(now)?);
-    Ok(LINE
-        .iter()
-        .map(|field| field.name)
-        .filter(|name| {
-            let recorded = recorded_name(name);
-            there.get(&recorded) != now.get(&recorded)
-        })
-        .collect())
+    let mut names = Vec::new();
+    differing_in(LINE, &members(there)?, &members(now)?, "", &mut names);
+    Ok(names)
+}
+
+fn differing_in(
+    fields: &'static [Field],
+    there: &Value,
+    now: &Value,
+    path: &str,
+    names: &mut Vec<String>,
+) {
+    for field in fields {
+        let recorded = recorded_name(field.name);
+        let path = inside(path, field.name);
+        match (field.is, there.get(&recorded), now.get(&recorded)) {
+            (_, there, now) if there == now => {}
+            (Is::One(fields), Some(there), Some(now)) => {
+                differing_in(fields, there, now, &path, names);
+            }
+            _ => names.push(path),
+        }
+    }
 }
 
 /// What becomes of a line beside the works there are.
@@ -457,7 +471,7 @@ fn beside(place: &Place, line: &Line) -> Result<Beside, CliError> {
             Some(there) => {
                 for field in differing(there, &line.import)? {
                     wrong.push((
-                        field.to_string(),
+                        field,
                         "the work is here already, and this says something else".to_string(),
                     ));
                 }
