@@ -1383,6 +1383,7 @@ fn server_front_27_a_served_strategy_call_reads_only_the_files_it_brought() {
         "--approval-at", at, "--json",
     ];
     let served = |args: &[&str], brought: &[&str]| {
+        let brought: BTreeMap<_, _> = brought.iter().map(|name| (name, name)).collect();
         let out = hermetic::canon()
             .args(args)
             .current_dir(repo)
