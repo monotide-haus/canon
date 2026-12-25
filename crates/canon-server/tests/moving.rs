@@ -529,7 +529,8 @@ fn works_movein_11_a_second_file_comes_in_beside_the_first_and_each_is_compared_
 }
 
 #[test]
-fn works_movein_21_a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened() {
+fn works_movein_21_a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened(
+) {
     let place = Place::new();
     place.create_closed(WORK);
     let served = place.serve();
@@ -585,7 +586,8 @@ fn works_movein_22_a_call_that_waits_for_the_git_host_is_recorded_once() {
 }
 
 #[test]
-fn works_movein_12_a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed() {
+fn works_movein_12_a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed(
+) {
     let place = Place::new();
     place.create_closed(WORK);
     let records = place.records(WORK);
@@ -615,7 +617,11 @@ fn works_movein_12_a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_kee
     let (ok, preview) = place.import(&[held("w1", 7), held("w2", 3)], &["--dry-run"]);
     assert!(ok, "{preview:#}");
     let counts = (&preview["data"]["added"], &preview["data"]["same"]);
-    assert_eq!(counts, (&json!(2), &json!(0)), "nothing of the file is there");
+    assert_eq!(
+        counts,
+        (&json!(2), &json!(0)),
+        "nothing of the file is there"
+    );
     let served = place.serve();
     served.no(WORK, ADA, &["works", "list"], "UPSTREAM_UNAVAILABLE");
 }

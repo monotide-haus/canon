@@ -1159,7 +1159,10 @@ fn works_movein_20_a_work_that_is_held_is_read_without_the_server_as_it_was_save
     let since = since.split(": ").next().unwrap();
     // both are written alike, so the later one is the greater text
     let saved = saved["data"]["at"].as_str().unwrap();
-    assert!(since.len() == saved.len() && since >= saved, "{since} {saved}");
+    assert!(
+        since.len() == saved.len() && since >= saved,
+        "{since} {saved}"
+    );
     // the time of the last call of the holder moves with each of them
     let mut there = there["data"].clone();
     for work in [&mut there, &mut copy["data"]] {
