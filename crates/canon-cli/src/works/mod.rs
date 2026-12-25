@@ -5,3 +5,4 @@ pub mod db;
 pub mod event;
 pub mod index;
 pub mod items;
+pub mod record;

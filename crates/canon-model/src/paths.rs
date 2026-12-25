@@ -208,6 +208,12 @@ pub const WORKS_DB_FILE: &str = ".canon/works.db";
 /// The `.gitignore` line covering [`WORKS_DB_FILE`] and the files SQLite keeps beside it.
 pub const WORKS_DB_GITIGNORE: &str = ".canon/works.db*";
 
+/// The `.gitignore` line that brings the events of the works back into git where [`LEDGER_IGNORED`] leaves the whole ledger out.
+pub const WORK_EVENTS_KEPT: &str = "!.canon/ledger/kind=work_event/";
+
+/// The `.gitignore` line of a repository that names each kind it keeps in git.
+pub const LEDGER_IGNORED: &str = ".canon/ledger/*";
+
 /// The directory of the derived search index (`canon search`, `canon trace`): rebuilt from the records,
 /// the briefs and the `.feature` files whenever one of them changed, so it is never committed. The first
 /// build also writes a `.gitignore` of `*` in it, so the index stays out of git before `canon init` has

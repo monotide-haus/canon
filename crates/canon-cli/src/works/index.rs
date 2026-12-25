@@ -74,15 +74,31 @@ struct ReadFolder {
     broken: Vec<(String, String)>,
 }
 
+impl ReadFolder {
+    /// Whether it went after it was listed.
+    fn is_gone(&self) -> bool {
+        self.works.is_empty() && self.broken.is_empty()
+    }
+}
+
 /// Brings what `db` holds of the repository `name`, whose folder is `repo`, up to date.
 ///
 /// # Errors
 /// The records or the settings cannot be read, or the database cannot be used.
 pub fn index(db: &mut Db, name: &str, repo: &Path) -> Result<Indexed, IndexError> {
+    let listed = folders(&repo.join(paths::LEDGER_DIR))?;
+    index_listed(db, name, repo, listed)
+}
+
+/// [`index`] from the folders `listed` a moment ago. Other runs may have written and indexed since.
+fn index_listed(
+    db: &mut Db,
+    name: &str,
+    repo: &Path,
+    mut listed: BTreeMap<String, Folder>,
+) -> Result<Indexed, IndexError> {
     let (items, left_out) = Items::read_apart(repo).map_err(IndexError::Items)?;
     let ledger = repo.join(paths::LEDGER_DIR);
-    let mut folders = folders(&ledger)?;
-
     let tx = db.write()?;
     tx.execute(
         "INSERT INTO repository (name) VALUES (?1) ON CONFLICT DO NOTHING",
@@ -97,10 +113,15 @@ pub fn index(db: &mut Db, name: &str, repo: &Path) -> Result<Indexed, IndexError
         .prepare("SELECT name, stamp FROM folder WHERE repository = ?1")?
         .query_map([repository], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<Result<_, _>>()?;
-    let gone: Vec<&String> = held
+    let mut gone: Vec<&String> = held
         .keys()
-        .filter(|folder| !folders.contains_key(*folder))
+        .filter(|folder| !listed.contains_key(*folder))
         .collect();
+    if !gone.is_empty() {
+        // one that is there now came after the listing, and the run that indexed it took its opening away
+        let there = folders(&ledger)?;
+        gone.retain(|folder| !there.contains_key(*folder));
+    }
     for folder in &gone {
         forget(&tx, repository, folder)?;
     }
@@ -118,10 +139,10 @@ pub fn index(db: &mut Db, name: &str, repo: &Path) -> Result<Indexed, IndexError
     }
     tx.commit()?;
 
-    folders.retain(|name, folder| folder.stamp.is_empty() || held.get(name) != Some(&folder.stamp));
-    indexed.folders += folders.len();
+    listed.retain(|name, folder| folder.stamp.is_empty() || held.get(name) != Some(&folder.stamp));
+    indexed.folders += listed.len();
     let tier = GitTier::new(ledger);
-    let mut changed = folders.into_iter();
+    let mut changed = listed.into_iter();
     loop {
         let read: Vec<ReadFolder> = changed
             .by_ref()
@@ -134,7 +155,9 @@ pub fn index(db: &mut Db, name: &str, repo: &Path) -> Result<Indexed, IndexError
         let tx = db.write()?;
         for folder in &read {
             forget(&tx, repository, &folder.name)?;
-            write_folder(&tx, repository, name, folder)?;
+            if !folder.is_gone() {
+                write_folder(&tx, repository, name, folder)?;
+            }
         }
         tx.commit()?;
     }
@@ -157,9 +180,8 @@ fn folders(ledger: &Path) -> Result<BTreeMap<String, Folder>, IndexError> {
     while let Some((name, below)) = open.pop() {
         let entries = match canon_store::eio::read_dir(ledger.join(&below)) {
             Ok(entries) => entries,
-            Err(error) if name.is_empty() && error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(found)
-            }
+            // no work yet, or a folder that went since it was listed
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => return Err(unlisted(&below, &error)),
         };
         let mut entries = entries
@@ -169,7 +191,11 @@ fn folders(ledger: &Path) -> Result<BTreeMap<String, Folder>, IndexError> {
         for entry in entries {
             let path = below.join(entry.file_name());
             // of a symbolic link, the link itself: the reader refuses it
-            let metadata = entry.metadata().map_err(|error| unlisted(&path, &error))?;
+            let metadata = match entry.metadata() {
+                Ok(metadata) => metadata,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(unlisted(&path, &error)),
+            };
             if metadata.is_dir() && name.is_empty() {
                 open.push((entry.file_name().to_string_lossy().into_owned(), path));
                 continue;
@@ -205,9 +231,14 @@ fn folders(ledger: &Path) -> Result<BTreeMap<String, Folder>, IndexError> {
 fn read_folder(tier: &GitTier, name: String, folder: Folder) -> ReadFolder {
     let mut events: Vec<WorkEvent> = Vec::with_capacity(folder.files.len());
     let mut broken = Vec::new();
+    let mut stamp = folder.stamp;
     for file in folder.files {
         let read = match tier.read_at(RecordKind::WorkEvent, &file) {
             Ok(read) => read,
+            Err(_) if is_gone(&tier.root().join(&file)) => {
+                stamp.clear();
+                continue;
+            }
             Err(error) => {
                 broken.push((shown(&file), error.to_string()));
                 continue;
@@ -227,10 +258,14 @@ fn read_folder(tier: &GitTier, name: String, folder: Folder) -> ReadFolder {
     }
     ReadFolder {
         name,
-        stamp: folder.stamp,
+        stamp,
         works: works(events),
         broken,
     }
+}
+
+fn is_gone(file: &Path) -> bool {
+    std::fs::symlink_metadata(file).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
 }
 
 fn shown(file: &Path) -> String {
@@ -436,4 +471,67 @@ fn write_work(
             .execute(params![key, title.unwrap_or_default(), text])?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use canon_model::work_event::WorkState;
+    use serde_json::json;
+
+    use super::*;
+
+    const REPOSITORY: &str = "acme/shop";
+
+    fn open(repo: &Path, work: &str) {
+        let event: WorkEvent = serde_json::from_value(json!({
+            "schema": 1, "kind": "work_event", "at": "2026-12-25T10:00:00Z", "actor": {"agent_id": "ada"}, "authority": "unapproved-policy",
+            "event_id": "01M9ZZN98KG7C8RR2WP9J5VPK8", "work_id": work, "seq": 1,
+            "event": "open", "work_kind": "fix", "title": "t", "targets": ["standing#tests"]
+        }))
+        .unwrap();
+        canon_store::store::Store::new(repo, false)
+            .persist(&event)
+            .unwrap();
+    }
+
+    fn held(db: &Db) -> Vec<(String, String)> {
+        db.conn()
+            .prepare("SELECT id, state FROM work ORDER BY id")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_work_another_run_indexed_after_the_listing_stays_and_one_that_went_is_forgotten() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        std::fs::write(repo.join("canon.yaml"), "storage: { mode: local }\n").unwrap();
+        let ledger = repo.join(paths::LEDGER_DIR);
+        let mut db = Db::of_repository(repo).unwrap();
+        let is_open = |work: &str| (work.to_string(), WorkState::Open.as_str().to_string());
+
+        // this run lists, another one opens a work and indexes it, and this run goes on
+        open(repo, "w1");
+        let before = folders(&ledger).unwrap();
+        open(repo, "w2");
+        index(&mut db, REPOSITORY, repo).unwrap();
+        index_listed(&mut db, REPOSITORY, repo, before).unwrap();
+        assert_eq!(held(&db), [is_open("w1"), is_open("w2")]);
+
+        // the other order: the folder goes after it was listed, and is not read
+        let before = folders(&ledger).unwrap();
+        std::fs::remove_dir_all(ledger.join("kind=work_event/work=w2")).unwrap();
+        index_listed(&mut db, REPOSITORY, repo, before).unwrap();
+        index(&mut db, REPOSITORY, repo).unwrap();
+        assert_eq!(held(&db), [is_open("w1")]);
+
+        let mut new = Db::open(&repo.join("new.db")).unwrap();
+        let before = folders(&ledger).unwrap();
+        std::fs::remove_dir_all(ledger.join("kind=work_event/work=w1")).unwrap();
+        index_listed(&mut new, REPOSITORY, repo, before).unwrap();
+        assert!(held(&new).is_empty(), "{:?}", held(&new));
+    }
 }

@@ -153,16 +153,22 @@ fn skeleton_yaml() -> String {
 
 /// The [`GITIGNORE_LINES`] entries `<repo>/.gitignore` lacks, as
 /// `(comment, line)`, in order. A missing or unreadable file lacks all. A repository on a canon server lacks none: canon writes
-/// no record there.
+/// no record there. Where the file leaves the whole ledger out and names the kinds it keeps, the kind of the works is one more.
 pub(crate) fn missing_gitignore_lines(repo: &Path) -> Vec<(&'static str, &'static str)> {
     if crate::remote::address::points(repo) {
         return Vec::new();
     }
     let existing = fs::read_to_string(repo.join(".gitignore")).unwrap_or_default();
+    let has = |line: &str| existing.lines().any(|have| have.trim() == line);
+    let kept = has(paths::LEDGER_IGNORED).then_some((
+        "# the events of the works -- records, always committed.",
+        paths::WORK_EVENTS_KEPT,
+    ));
     GITIGNORE_LINES
         .iter()
         .copied()
-        .filter(|(_, line)| !existing.lines().any(|have| have.trim() == *line))
+        .chain(kept)
+        .filter(|(_, line)| !has(line))
         .collect()
 }
 
@@ -175,14 +181,26 @@ pub(crate) fn gitignore_gap(repo: &Path) -> Option<String> {
     if !repo.join(".git").exists() && !repo.join(".gitignore").exists() {
         return None;
     }
-    let missing: Vec<&str> = missing_gitignore_lines(repo)
+    let (kept, local): (Vec<&str>, Vec<&str>) = missing_gitignore_lines(repo)
         .into_iter()
         .map(|(_, line)| line)
-        .collect();
-    if missing.is_empty() {
-        return None;
+        .partition(|line| *line == paths::WORK_EVENTS_KEPT);
+    let mut gaps = Vec::new();
+    if !local.is_empty() {
+        gaps.push(format!(
+            "{}, which canon writes and git would show as untracked",
+            local.join(", ")
+        ));
     }
-    Some(format!("`.gitignore` lacks {}, which canon writes and git would show as untracked; fix: `canon migrate`", missing.join(", ")))
+    if !kept.is_empty() {
+        gaps.push(format!("{}, so git ignores the works", kept.join(", ")));
+    }
+    (!gaps.is_empty()).then(|| {
+        format!(
+            "`.gitignore` lacks {}; fix: `canon migrate`",
+            gaps.join("; and ")
+        )
+    })
 }
 
 /// What `canon search` and `canon trace` warn when `<repo>/.gitignore` lacks the line of the search index

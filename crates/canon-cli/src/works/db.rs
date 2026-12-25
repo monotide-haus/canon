@@ -6,9 +6,10 @@
 //! gone is built again and says the same. A run that records an event never writes the event here. The openings on their way
 //! ([`KEPT`]) are the exception: no record holds them.
 //!
-//! A canon that reads other derived tables drops them and builds its own; the kept ones stay.
+//! Another version of canon drops the derived tables and builds its own, since it may read what this one could not; the kept
+//! ones stay.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
@@ -47,6 +48,9 @@ const KEPT: &str = "
 CREATE TABLE IF NOT EXISTS opening (repository TEXT NOT NULL, work TEXT NOT NULL, at INTEGER NOT NULL, targets TEXT NOT NULL, list TEXT NOT NULL, PRIMARY KEY (repository, work)) WITHOUT ROWID;
 ";
 
+/// What a file has to say of itself for its derived tables to be read: this version of canon made these.
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"));
+
 /// Why the database could not be used.
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
@@ -56,6 +60,8 @@ pub enum DbError {
     Sql(rusqlite::Error),
     #[error("the file of the works database cannot be made: {0}")]
     File(std::io::Error),
+    #[error("`{}` is damaged or no database. Delete it: the records bring back every work. Openings on their way, who holds a work and the drafts saved in it are lost with it", .0.display())]
+    Damaged(PathBuf),
 }
 
 impl From<rusqlite::Error> for DbError {
@@ -83,6 +89,20 @@ impl Db {
 
     /// Opens the file at `path` and makes it, for its owner alone, when it is missing.
     pub fn open(path: &Path) -> Result<Db, DbError> {
+        Db::open_file(path).map_err(|error| match error {
+            DbError::Sql(cause)
+                if matches!(
+                    cause.sqlite_error_code(),
+                    Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
+                ) =>
+            {
+                DbError::Damaged(path.to_path_buf())
+            }
+            other => other,
+        })
+    }
+
+    fn open_file(path: &Path) -> Result<Db, DbError> {
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder).map_err(DbError::File)?;
         }
@@ -96,7 +116,7 @@ impl Db {
         write_ahead(&conn)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
-        if held_schema(&conn)?.as_deref() != Some(DERIVED) {
+        if !is_ours(held_schema(&conn)?.as_ref()) {
             make_tables(&mut conn)?;
         }
         Ok(Db { conn })
@@ -128,8 +148,18 @@ fn write_ahead(conn: &Connection) -> Result<(), DbError> {
     }
 }
 
-/// The derived tables the file holds, as the text that made them; none in a new file.
-fn held_schema(conn: &Connection) -> Result<Option<String>, DbError> {
+/// The canon that made the derived tables a file holds, and the text that made them.
+struct HeldSchema {
+    made_by: String,
+    derived: String,
+}
+
+fn is_ours(held: Option<&HeldSchema>) -> bool {
+    held.is_some_and(|held| held.made_by == MADE_BY && held.derived == DERIVED)
+}
+
+/// None in a new file.
+fn held_schema(conn: &Connection) -> Result<Option<HeldSchema>, DbError> {
     let made: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'schema')",
         [],
@@ -139,7 +169,12 @@ fn held_schema(conn: &Connection) -> Result<Option<String>, DbError> {
         return Ok(None);
     }
     Ok(conn
-        .query_row("SELECT derived FROM schema", [], |row| row.get(0))
+        .query_row("SELECT made_by, derived FROM schema", [], |row| {
+            Ok(HeldSchema {
+                made_by: row.get(0)?,
+                derived: row.get(1)?,
+            })
+        })
         .optional()?)
 }
 
@@ -148,22 +183,32 @@ fn make_tables(conn: &mut Connection) -> Result<(), DbError> {
     conn.pragma_update(None, "foreign_keys", false)?;
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     // another run may have made them since they were looked for
-    if held_schema(&tx)?.as_deref() != Some(DERIVED) {
-        let old: Vec<String> = tx
-            .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT IN ('opening') AND name NOT LIKE 'fts\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'")?
-            .query_map([], |row| row.get(0))?
-            .collect::<Result<_, _>>()?;
-        for table in old {
-            tx.execute_batch(&format!("DROP TABLE \"{table}\""))?;
+    let held = held_schema(&tx)?;
+    if !is_ours(held.as_ref()) {
+        // only what its maker derived: a table this canon does not know may be one of those no record brings back
+        let old = held.as_ref().map_or("", |held| &held.derived);
+        for table in old.lines().filter_map(table_made_by) {
+            tx.execute_batch(&format!("DROP TABLE IF EXISTS \"{table}\""))?;
         }
         tx.execute_batch(DERIVED)?;
         tx.execute_batch(KEPT)?;
-        tx.execute_batch("CREATE TABLE schema (derived TEXT NOT NULL)")?;
-        tx.execute("INSERT INTO schema (derived) VALUES (?1)", [DERIVED])?;
+        tx.execute_batch("DROP TABLE IF EXISTS schema; CREATE TABLE schema (made_by TEXT NOT NULL, derived TEXT NOT NULL);")?;
+        tx.execute(
+            "INSERT INTO schema (made_by, derived) VALUES (?1, ?2)",
+            [MADE_BY, DERIVED],
+        )?;
     }
     tx.commit()?;
     conn.pragma_update(None, "foreign_keys", true)?;
     Ok(())
+}
+
+/// The table that a line of the text of a schema makes.
+fn table_made_by(line: &str) -> Option<&str> {
+    line.strip_prefix("CREATE TABLE ")
+        .or_else(|| line.strip_prefix("CREATE VIRTUAL TABLE "))?
+        .split(' ')
+        .next()
 }
 
 #[cfg(test)]
@@ -171,7 +216,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_file_with_other_derived_tables_gets_new_ones_and_keeps_the_openings() {
+    fn another_version_of_canon_reads_everything_again_and_keeps_what_no_record_holds() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("works.db");
         let db = Db::open(&path).unwrap();
@@ -179,7 +224,9 @@ mod tests {
             .execute_batch(
                 "INSERT INTO repository (name) VALUES ('a/b');
                  INSERT INTO opening VALUES ('a/b', 'w1', 1, '[]', '[]');
-                 UPDATE schema SET derived = 'an older canon wrote other tables';",
+                 CREATE TABLE later (held TEXT);
+                 CREATE TABLE shape (old TEXT);
+                 UPDATE schema SET made_by = 'canon 0.0.1', derived = derived || 'CREATE TABLE shape (old TEXT);';",
             )
             .unwrap();
         drop(db);
@@ -192,6 +239,22 @@ mod tests {
                 .unwrap()
         };
         assert_eq!((count("repository"), count("opening")), (0, 1));
+        assert_eq!(count("later"), 0, "a table it does not know stays");
+        db.conn().prepare("SELECT * FROM shape").unwrap_err();
+    }
+
+    #[test]
+    fn a_file_that_is_no_database_is_named_with_what_deleting_it_costs() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("works.db");
+        std::fs::write(&path, "no database, whatever its name says\n".repeat(200)).unwrap();
+        let error = Db::open(&path).unwrap_err().to_string();
+        assert!(
+            error.contains(&path.display().to_string())
+                && error.contains("Delete it")
+                && error.contains("lost"),
+            "{error}"
+        );
     }
 
     #[cfg(unix)]

@@ -362,7 +362,12 @@ pub fn folder(kind: RecordKind, json: &Value) -> Result<Option<String>, Evidence
 
 /// The folder of the events of one work. An id whose escaped form would make too long a name is written as [`shortened`].
 pub fn work_folder(work_id: &str) -> String {
-    let escaped = escape(work_id);
+    let mut escaped = escape(work_id);
+    // Windows drops a dot at the end of a folder's name
+    if escaped.ends_with('.') {
+        escaped.pop();
+        escaped.push_str("+2e");
+    }
     if escaped.len() > MAX_STEM_BYTES {
         format!("work={}", shortened(work_id))
     } else {
@@ -492,6 +497,8 @@ mod tests {
             "{long} {stem}"
         );
         assert_ne!(of("a").0, of("A").0);
+        assert_eq!(of("a.").0, "work=a+2e", "Windows drops a dot at the end");
+        assert_eq!(of("a.b").0, "work=a.b");
     }
 
     #[test]

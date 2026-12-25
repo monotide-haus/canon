@@ -628,21 +628,19 @@ impl Items {
                 reading.leave_out(&source.id, error, &mut left_out);
             }
         }
-        while let Err((source, error)) = reading.found.check() {
-            reading.leave_out(&source, error, &mut left_out);
-        }
-        let read = reading
-            .scenarios()
-            .and_then(|()| reading.found.check().map_err(|(_, error)| error));
-        if let Err(error) = read {
+        if let Err(error) = reading.scenarios() {
             reading.leave_out(SCENARIOS, error, &mut left_out);
         }
         reading.standing();
+        while let Err((source, error)) = reading.found.check(&left_out) {
+            reading.leave_out(&source, error, &mut left_out);
+        }
         Ok((reading.found, left_out))
     }
 
     /// Refuses an id on two items, an item above that is none, and an item above itself; with the source that holds it.
-    fn check(&self) -> Result<(), (String, CliError)> {
+    /// An item above that is of a source left out may be there, so it is no reason to leave out another.
+    fn check(&self, left_out: &[LeftOut]) -> Result<(), (String, CliError)> {
         let mut by_id: HashMap<&str, &Item> = HashMap::with_capacity(self.items.len());
         for item in &self.items {
             if let Some(first) = by_id.insert(&item.id, item) {
@@ -663,12 +661,17 @@ impl Items {
             let mut on_the_way = HashSet::from([item.id.as_str()]);
             let mut at = item;
             while let Some(above) = at.above.first() {
-                at = by_id.get(above.as_str()).ok_or_else(|| {
-                    (
+                let Some(up) = by_id.get(above.as_str()) else {
+                    let source = above.split('#').next().unwrap_or_default();
+                    if left_out.iter().any(|held| held.source == source) {
+                        break;
+                    }
+                    return Err((
                         at.source.clone(),
                         invalid(&at.place(), format!("its parent `{above}` is no item")),
-                    )
-                })?;
+                    ));
+                };
+                at = up;
                 if !on_the_way.insert(&at.id) {
                     return Err((
                         item.source.clone(),

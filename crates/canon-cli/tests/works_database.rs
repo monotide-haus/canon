@@ -11,6 +11,8 @@ use canon_cli::works::compare::{
 };
 use canon_cli::works::db::Db;
 use canon_cli::works::index::{index, Indexed};
+use canon_cli::works::items::Items;
+use canon_cli::works::record::refuse_ignored;
 use canon_model::work_event::Deliverable;
 use canon_model::{paths, WorkEvent};
 use chrono::{DateTime, Duration, Utc};
@@ -495,6 +497,32 @@ fn a_source_that_does_not_read_is_named_and_the_others_are_compared() {
 }
 
 #[test]
+fn a_parent_may_be_a_standing_subject_or_an_item_of_a_source_left_out() {
+    let dir = repository();
+    let repo = dir.path();
+    let sources = format!("{SOURCES}    - {{id: parts, json: docs/parts.json, parent: above}}\n");
+    write(repo, "canon.yaml", &sources);
+    write(
+        repo,
+        "docs/parts.json",
+        r#"[{"id": "a", "above": "standing#tests"}, {"id": "b", "above": "screens#home"}]"#,
+    );
+    let (items, left_out) = Items::read_apart(repo).unwrap();
+    assert!(left_out.is_empty(), "{:?}", left_out[0].error.to_string());
+    assert!(items.below("standing#tests").contains("parts#a"));
+
+    write(repo, "docs/screens.json", "{");
+    let (items, left_out) = Items::read_apart(repo).unwrap();
+    let sources: Vec<&str> = left_out.iter().map(|held| held.source.as_str()).collect();
+    assert_eq!(sources, ["screens"], "its parts can be read");
+    assert!(items.items.iter().any(|item| item.id == "parts#b"));
+
+    write(repo, "docs/screens.json", "[]");
+    let (_, left_out) = Items::read_apart(repo).unwrap();
+    assert_eq!(left_out[0].source, "parts", "`screens#home` is no item now");
+}
+
+#[test]
 fn a_repository_the_caller_may_not_read_is_counted_and_never_named() {
     let (shop, site) = (repository(), repository());
     record(
@@ -619,6 +647,39 @@ fn of_processes_that_open_one_new_database_at_once_one_notes_its_opening() {
         noted += usize::from(said.contains("NOTED"));
     }
     assert_eq!(noted, 1);
+}
+
+#[test]
+fn a_work_whose_events_git_ignores_is_refused_with_the_line_to_add() {
+    let dir = repository();
+    let repo = dir.path();
+    refuse_ignored(repo, "w1").unwrap();
+    write(
+        repo,
+        ".gitignore",
+        "target/\n.canon/ledger/*\n!.canon/ledger/kind=review/\n",
+    );
+    let refusal = refuse_ignored(repo, "w1").unwrap_err();
+    let said = format!("{refusal:?}");
+    assert!(
+        said.contains("!.canon/ledger/kind=work_event/") && said.contains("canon migrate"),
+        "{said}"
+    );
+    write(
+        repo,
+        ".gitignore",
+        ".canon/ledger/*\n!.canon/ledger/kind=work_event/\n",
+    );
+    refuse_ignored(repo, "w1").unwrap();
+
+    // git is asked, not the text of one file
+    write(repo, ".canon/.gitignore", "work=w1/\n");
+    let said = format!("{:?}", refuse_ignored(repo, "w1").unwrap_err());
+    assert!(said.contains(".canon/.gitignore"), "{said}");
+    refuse_ignored(repo, "w2").unwrap();
+
+    let no_git = tempfile::tempdir().unwrap();
+    refuse_ignored(no_git.path(), "w1").unwrap();
 }
 
 #[test]
