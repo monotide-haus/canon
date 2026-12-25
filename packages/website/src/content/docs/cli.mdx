@@ -57,6 +57,7 @@ Commands without a group word.
 | `canon status` | none | none | read: Show where this repo stands: subjects by status, their gaps, and the next commands | `canon status --json` |
 | `canon trace` | `<trace-id>` | none | read: Follow a finding's review loop in time order: review, finding, fix, re-review, evidence | `canon trace add-login_1_1 --json` |
 | `canon works-backup` | none | `--output <FILE>` | write: Copy the database of the works while others use it; for a canon server | `canon works-backup --output works.db --json` |
+| `canon works-import` | none | `--file <FILE>`, `--actor <ACTOR_ID>` | write: Bring in the works of another tool, all of them or none; for a canon server | `canon works-import --file works.ndjson --dry-run --actor ada --session s-1 --json` |
 | `canon works-index` | none | none | write: Read the works and the items of this repository into the database of the works; for a canon server | `canon works-index --json` |
 {/* canon:generated cli-top end */}
 
@@ -390,6 +391,7 @@ Who does what about which item, what came of it, and who holds it now.
 | `canon works block` | `<id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | write: Record what a work keeps from going on | `canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json` |
 | `canon works claim` | `<id>` | `--actor <ACTOR_ID>` | write: Hold a work nobody holds; the answer has its brief, its draft and the rows left | `canon works claim 5ad569a6 --actor ada --session s-1 --json` |
 | `canon works close` | `<work-id>` (optional) | `--actor <ACTOR_ID>` | write: Close a work you hold with the result of each deliverable | `canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json` |
+| `canon works describe` | `<id>`, `<item-id>` (repeatable) | `--actor <ACTOR_ID>` | write: Say what a work that came from another tool is about and delivers, and compare it with the others | `canon works describe 5ad569a6 "design#login" --actor ada --session s-1 --json` |
 | `canon works get` | `<id>` | none | read: Show one work: its state, who holds it, its draft and brief, what it waits for, its results | `canon works get 5ad569a6 --json` |
 | `canon works hand` | `<id>` | `--receiver <NAME>`, `--actor <ACTOR_ID>` | write: Hand a work you hold to somebody else, with a brief | `canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-1 --json` |
 | `canon works list` | none | none | read: List the works of the repository, the last opened first | `canon works list --work-state open --json` |

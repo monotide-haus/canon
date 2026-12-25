@@ -93,6 +93,34 @@
       ]
     },
     {
+      "description": "A work that was begun in another tool: everything that tool knew of it.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "import"
+        }
+      },
+      "$ref": "#/$defs/WorkImport",
+      "required": [
+        "event"
+      ]
+    },
+    {
+      "description": "What a work that was brought in is about and delivers, which its import cannot say.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "describe"
+        }
+      },
+      "$ref": "#/$defs/WorkOpening",
+      "required": [
+        "event"
+      ]
+    },
+    {
       "type": "object",
       "properties": {
         "event": {
@@ -366,6 +394,209 @@
         "table",
         "decision",
         "rows"
+      ]
+    },
+    "ImportedAsk": {
+      "description": "A question to a person.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "id": {
+          "description": "What a `settle` names; made by canon.",
+          "$ref": "#/$defs/WorkEventId"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "whom": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "whom"
+      ]
+    },
+    "ImportedBrief": {
+      "description": "The brief of the last hand-over.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "from": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "description": "Absent when it was for nobody in particular.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "at",
+        "text"
+      ]
+    },
+    "ImportedDraft": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "at",
+        "text"
+      ]
+    },
+    "ImportedEnd": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "how": {
+          "$ref": "#/$defs/ImportedHow"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "results": {
+          "description": "Each `<owner>/<name>#<number>`, a commit or an address.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "at",
+        "how"
+      ]
+    },
+    "ImportedHold": {
+      "type": "object",
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "seen_at": {
+          "description": "The last sign of life of the session.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "session",
+        "number",
+        "seen_at"
+      ]
+    },
+    "ImportedHow": {
+      "type": "string",
+      "enum": [
+        "closed",
+        "withdrawn"
+      ]
+    },
+    "ImportedRelease": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at"
+      ]
+    },
+    "ImportedWait": {
+      "description": "`wait` and `block`.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "What a `settle` names; made by canon.",
+          "$ref": "#/$defs/WorkEventId"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "until": {
+          "description": "When the wait ends at the latest.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "what": {
+          "description": "What the work waits for, or the work it blocks.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "what"
       ]
     },
     "LookVerdict": {
@@ -752,6 +983,138 @@
       "description": "1 to 128 characters of `A-Za-z0-9._~:@-`: a ULID in lowercase when canon makes it, else the id its maker gave — joins: work ↔ its events ↔ the works that answer it",
       "type": "string"
     },
+    "WorkImport": {
+      "description": "`import`: one work as another tool kept it. Who holds it, its draft and its brief are those of that tool.",
+      "type": "object",
+      "properties": {
+        "asks": {
+          "description": "The questions without an answer.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImportedAsk"
+          }
+        },
+        "branches": {
+          "description": "As `<owner>/<name>:<branch>`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "brief": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportedBrief"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "directives": {
+          "description": "The numbers of the directives the work answers, never their text.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "draft": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportedDraft"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ended": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportedEnd"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "for_repositories": {
+          "description": "The repositories the work is for, as `<owner>/<name>`; empty for a work of none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "former_ids": {
+          "description": "The other ids the work is found by.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "holder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportedHold"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_number": {
+          "description": "The highest number a hold had, when nobody holds the work.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "opened_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "receiver": {
+          "description": "Who the work is meant for.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "released": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportedRelease"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shifts": {
+          "description": "How often another session took the work.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
+        },
+        "title": {
+          "type": "string"
+        },
+        "waits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImportedWait"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "opened_at",
+        "for_repositories"
+      ]
+    },
     "WorkKind": {
       "type": "string",
       "enum": [
@@ -786,7 +1149,7 @@
       ]
     },
     "WorkOpening": {
-      "description": "`open`: what the work is about, what it delivers, and what its author looked for first.",
+      "description": "`open` and `describe`: what the work is about, what it delivers, and what its author looked for first.",
       "type": "object",
       "properties": {
         "branches": {
@@ -804,6 +1167,16 @@
         "directives": {
           "description": "The numbers of the directives the work answers, never their text.",
           "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "for_repositories": {
+          "description": "The repositories the work is for, as `<owner>/<name>`, when it is not the one it is recorded in; empty for a work of none.",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           }
@@ -838,7 +1211,7 @@
           }
         },
         "targets": {
-          "description": "Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another.",
+          "description": "Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another. A work of no repository has\n`directive:<id>` or an address.",
           "type": "array",
           "items": {
             "type": "string"
@@ -941,6 +1314,18 @@
           ]
         },
         {
+          "description": "Something outside the repository, which has no code: a pull request, a commit or an address, as it was given.",
+          "type": "object",
+          "properties": {
+            "reference": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reference"
+          ]
+        },
+        {
           "description": "Another work delivers the row.",
           "type": "object",
           "properties": {
@@ -1023,6 +1408,14 @@
             "string",
             "null"
           ]
+        },
+        "until": {
+          "description": "When the wait ends at the latest.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
         },
         "what": {
           "description": "What the work waits for, or the work it blocks.",
