@@ -35,7 +35,7 @@ items:
 - Scenarios are items without being named here. A scenario is below the design sections that the brief of its flow step links.
 - Each repository has standing subjects: `branches`, `issues`, `design-docs`, `features`, `tests`, `releases`, `records`, `search`, `budget`, `capacity`. A survey or a cleanup is about one of these.
 - An id is `<repository>:<source>#<id>`. It is never moved to another item and never used again. Two items with one id are refused. An id that is gone is remembered from stage 3 on; until then canon cannot tell that it is used again.
-- The state of an item is computed: built, in work, deferred with a reason and a date, dropped with a decision and a replacement, a note with nothing to build, or **open**, which is none of these.
+- The state of an item is computed: built, in work, deferred with a reason and a date, dropped with a decision and a replacement, a note with nothing to build, or **open**, which is none of these. Until stage 3 there are three: `in_work` when an open work is about it, `built` when a finished building, documentation or fix about it delivered its code or text, and `open` for all others. An item built before canon knew works reads as open, and the list says so.
 
 ## Opening a work
 
@@ -62,17 +62,20 @@ For an open or a withdrawn work the answer is one of five, with a reference that
 
 A finished result is closed. It opens again for one of five reasons: something happened **after** it, a part was **omitted**, it is **wrong**, a decision it stands on **changed**, or it **conflicts** with another result. A question, or another opinion on the same facts, is not a reason. The new work covers that reason only. The reason and the result it is about are the whole answer.
 
+The same words are those of the search record, or of the title without one. A work in another repository counts when it has all of them; the last three are shown, and how many more there are.
+
 The comparison covers the repositories the caller may read. In the others it says how many there are, and that an overlap exists, not with what. When one of them cannot be read at that moment, the work opens and records what was not compared. When its own repository cannot be read, it waits.
 
-A work about a list has a state for each row, done, open or not applicable, with its proof. Closing stamps the time and the commit it was true for. The next work on that list gets the open rows and the rows that changed since. canon sees a change by the version a row may carry, for example its commit. Without versions it gives the open rows and says so.
+A work about a list has a state for each row, done, open or not applicable, with its proof. Closing stamps the time and the commit it was true for. The next work on that list gets the open rows and the rows that changed since, whichever finished work did the others; of a row in several, the last one counts. canon sees a change by the version a row may carry, for example its commit. Without versions it gives the open rows and says so.
 
 ## Holding and handing over
 
 - One holder at a time. A hold does not run out while its holder is at work. The server ends it when the session has ended or has gone silent, and says so. A session has ended when its client says so. It is silent when no call came from it for a time that is a setting, 24 hours by default. A silent hold is free for another; a holder who comes back first goes on.
 - Another agent may take over a live hold with a reason. The reason is recorded, and the former holder is told in the next answer it gets.
+- Which of two events is later is told by their times, so between two clones whose clocks differ it can be told wrongly.
 - Each hold has a number that only grows. A late save with an older number is refused.
 - The draft of the next brief is saved while the work is held. A client keeps a copy on its machine.
-- Handing over is an event with a brief. Closing names the result of each deliverable, or says who took it over. For a merged branch canon offers the commit, or says that it found none.
+- Handing over is an event with a brief. Closing names the result of each deliverable, or says who took it over. For a merged branch canon offers the commit, or says that it found none. It asks no code host: it looks for the merge, and for a squash compares the whole change of the branch with the commits of the default branch. A branch that came in by a fast-forward looks like one without a commit of its own, and nothing is offered.
 - Asking a person, waiting for something and blocking another work are events too, and so is what ends them.
 
 ## Replacing a design
@@ -100,7 +103,7 @@ Comparison runs over all repositories of a server. A work over several repositor
 
 canon does not start or wake sessions, and knows no tool of its users by name. A client may keep its own ids: an imported id stays as it is.
 
-A private work is read with a token that may write in its repository. Everybody else sees its id and state. Its events reach the backup folder before the answer. A server without a backup folder refuses private works, and so does a repository without a server.
+A private work is read with a token that may write in its repository. Everybody else sees its id and state, and in the comparison that an overlap exists in its repository; a list of items does not count it for him and says how many private works it did not count. Who opens on a single item can learn that a private work is about it, and nothing else of that work. Its events reach the backup folder before the answer. A server without a backup folder refuses private works, and so does a repository without a server.
 
 ## When the server does not answer
 
@@ -115,7 +118,7 @@ A private work is read with a token that may write in its repository. Everybody 
 
 ### One database, one implementation
 
-The child `canon` that runs an operation also opens the database: `works.db` in the server's data folder, or `.canon/works.db` in a repository without a server, where git ignores it. So the comparison is written once, in the command line. The server gives the child the path, the name of its own repository, and the list of repositories with whether the caller may read each.
+The child `canon` that runs an operation also opens the database: `works.db` in the server's data folder, or `.canon/works.db` in a repository without a server, where git ignores it. Without a server a run works on a copy of that file in memory and goes on with the file only when it writes, so a refused call leaves nothing behind. A read writes one note alone: that a session which holds a work called, or that one which lost it was told. So the comparison is written once, in the command line. The server gives the child the path, the name of its own repository, and the list of repositories with whether the caller may read each.
 
 | considered | why not |
 |---|---|

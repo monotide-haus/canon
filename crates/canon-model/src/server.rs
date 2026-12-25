@@ -20,7 +20,7 @@ pub const MIB: u64 = 1024 * 1024;
 
 /// The arguments that name a file for its bytes alone: no record keeps the name. A repeat may give another one, such as that
 /// of a new temporary file, and is the same request.
-pub const BYTES_ALONE: [&str; 2] = ["file", "signatureFile"];
+pub const BYTES_ALONE: [&str; 3] = ["file", "rows", "signatureFile"];
 
 /// The media type of a [`Run`].
 pub const RUN_JSON: &str = "application/vnd.canon.run+json";
@@ -49,6 +49,15 @@ pub struct Run {
     pub stderr: String,
 }
 
+/// The operations that change who holds a work and no record: a server makes no commit for them.
+const KEEPS_NO_RECORD: [&str; 3] = ["works.claim", "works.release", "works.save"];
+
+/// Whether the operation `id` writes, and what it writes is no record.
+#[must_use]
+pub fn keeps_no_record(id: &str) -> bool {
+    KEEPS_NO_RECORD.contains(&id)
+}
+
 /// The operations of the caller's own machine and of a folder's layout.
 const NOT_SERVED: &[&str] = &[
     "adapter-authorize",
@@ -73,6 +82,8 @@ const NOT_SERVED: &[&str] = &[
     "skills-check",
     "skills-doctor",
     "skills-install",
+    "works-backup",
+    "works-index",
 ];
 
 /// The collections of the caller's own machine and of the removed remote mode.

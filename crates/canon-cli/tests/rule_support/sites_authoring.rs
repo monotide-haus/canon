@@ -31,6 +31,13 @@ pub const SITES: &[Site] = &[
     // `workflows done|skip|judge|verify` (0.58): the writer is `--actor`, else `CANON_ACTOR`, in one word.
     site("workflow/write.rs:writer:INPUT_INVALID#1", Kind::Precondition("the actor is --actor or else the CANON_ACTOR environment variable, which no catalog example carries; a verification compares it with the doer's")),
     site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
+    // canon works
+    site("works/arguments.rs:malformed:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["answer"] }),
+    site("works/open.rs:check:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["items", "work-kind", "rows"] }),
+    site("works/open.rs:check:INPUT_INVALID#2", Kind::Validator { command: "works open", arguments: &["deliver", "work-kind"] }),
+    site("works/open.rs:open:INPUT_INVALID#1", Kind::Domain { command: "works open", argument: "work" }),
+    site("works/open.rs:open:INPUT_INVALID#2", Kind::Precondition("whether a work has the id that --work gives is read from the records")),
+    site("works/list.rs:list:INPUT_INVALID#1", Kind::Precondition("--mine asks who calls: the environment says it, which no catalog example carries")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),
     site("change.rs:run_new:CHANGE_ARGUMENT_INVALID#1", Kind::Unreachable("the staged brief is canon's own template and no --title (blank, several lines, a markdown heading, a colon, a tab) was found to make the plan adapter reject it; what is left is a failure of the staging directory, not an argument")),

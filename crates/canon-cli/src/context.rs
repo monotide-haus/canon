@@ -509,6 +509,7 @@ pub const CONFIG_EXEMPT: &[(&str, &str)] = &[
     ("migrate", "carries its own CONFIG_REQUIRED refusal, worded for the layout it moves"),
     ("demo-init", "scaffolds a new repo, canon.yaml included"),
     ("demo-review", "refuses with DEMO_REQUIRED when `demo-init` has not run"),
+    ("works-backup", "copies the database of the works, which a canon server keeps outside every repository"),
     ("context", "a capability query that never fails: without a canon.yaml it describes the built-in surface"),
     ("regime-show", "reads no repo: it only builds a key from its arguments"),
     ("adapter-validate", "reads one response file; the context-pack join runs only when a canon.yaml is found"),

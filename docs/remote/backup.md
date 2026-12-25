@@ -13,7 +13,13 @@ With `backup.dir` set (the chart does it), the server writes a backup at its sta
   backup.json         when it was made, the revision, the default branch
 <backup.dir>/acme/widget@files/
                       the attached files that lie in git LFS, each once, under its hash
+<backup.dir>/works.db
+                      the works of all repositories: who holds one, and the drafts saved in it
+<backup.dir>/works-private/
+                      the events of private works
 ```
+
+`works.db` and `works-private` hold what private works say. The bundles hold only their ids and states. Let nobody read these two who may not read private works.
 
 A backup replaces the one before, and the history inside goes back to the import. If you import a repository anew, the last backup of the old history stays beside it as `widget@<commit>`.
 
@@ -72,6 +78,26 @@ EOF
 The answer names `madeAt` and the number of files. Records written after `madeAt` are only in the damaged folder: keep it until you have looked.
 
 If the whole volume is lost, install the server on an empty one, run the `restore` line for each repository, and [make the tokens again](clients.md).
+
+## The database of the works is lost
+
+`works.db` in the data folder is read from the records again, so no work is lost with it. Only the database knows the claims, the drafts and which openings are on their way.
+
+**When it is missing at a start,** the server takes the last hourly copy back by itself, on an empty volume too. The log says `{"event":"works-restored","madeAt":"…"}`. You lose the claims and drafts since `madeAt`, up to an hour of them. Where the records are newer than the copy, they win: a work that was handed over, taken over or closed since is not held by the one before.
+
+**When the copy does not open,** the log has a `problem` that says so. The copy is kept beside the backups as `works.db.unread-<time>`, and the server starts without it. Then all claims without a record and all drafts are lost.
+
+**When canon says that `works.db` is damaged and to delete it,** do not only delete it: the running server makes an empty one at once, and the next hourly backup puts that in the place of the good copy. No backup replaces the copy while the database is damaged. Put it in the place of the damaged file, and restart the server so that it reads every repository again:
+
+```sh
+kubectl -n canon exec -i deploy/canon-server -- sh -eu <<'EOF'
+cd /var/lib/canon
+cp /var/backup/canon/works.db works.db.new
+rm -f works.db-wal works.db-shm
+mv works.db.new works.db
+EOF
+kubectl -n canon rollout restart deploy/canon-server
+```
 
 ## The lake is lost
 

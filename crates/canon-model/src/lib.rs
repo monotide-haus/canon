@@ -38,6 +38,7 @@ pub mod server;
 pub mod timestamp;
 pub mod trust;
 pub mod work_event;
+pub mod works_place;
 
 pub use approval::{
     build_dsse_envelope, decode_ed25519_signature, decode_spki_base64, dsse_pae,

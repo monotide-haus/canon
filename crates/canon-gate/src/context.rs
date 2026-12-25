@@ -232,10 +232,11 @@ impl GateContext {
         Self::read(ctx, records, registry, now, false)
     }
 
-    /// [`Self::load`] with the migration records (`preservation_event`) too, for what judges every record of the ledger:
-    /// `canon gate check` and `canon artifacts prune`. No other command's answer depends on one, and they can be the
-    /// largest records a repository holds, so no other load opens one: [`GateContext::promoted_operations`] is then empty
-    /// and nothing is said of a damaged one (#374). A context so loaded also holds the archived evidence in one form, the
+    /// [`Self::load`] with the migration records (`preservation_event`) and the events of works (`work_event`) too, for what
+    /// judges every record of the ledger: `canon gate check` and `canon artifacts prune`. No other command's answer depends
+    /// on one; the first can be the largest records a repository holds and the second the most. So no other load opens one:
+    /// [`GateContext::promoted_operations`] is then empty and nothing is said of a damaged one (#374). Here each is read,
+    /// judged and dropped. A context so loaded also holds the archived evidence in one form, the
     /// typed records, and none of its files as read ([`crate::history`]).
     pub fn load_to_judge(
         ctx: GateCtx,
@@ -309,27 +310,33 @@ impl GateContext {
 
         // 0.58a F1: also verify the remaining closed-kind dirs of the ledger. The archive and the overlays wait for
         // a reader ([`GateContext::deferred_violations`]).
-        for extra_kind in [
+        let extra = [
             RecordKind::Task,
             RecordKind::Run,
-            RecordKind::WorkEvent,
             RecordKind::Trajectory,
             RecordKind::WorkflowEvent,
             RecordKind::FindingSettlement,
-        ] {
-            if let Ok(extra_read) = records.ledger(extra_kind) {
-                for v in &extra_read.violations {
-                    if matches!(
+        ]
+        .into_iter()
+        .filter_map(|kind| records.ledger(kind).ok())
+        .map(|read| read.violations.as_slice());
+        let work_events = judged
+            .then(|| records.ledger_unreadable(RecordKind::WorkEvent))
+            .transpose()?;
+        violations.extend(
+            extra
+                .chain(work_events)
+                .flatten()
+                .filter(|v| {
+                    matches!(
                         v.class,
                         canon_model::FailureClass::RecordDigestMismatch
                             | canon_model::FailureClass::RecordMalformed
                             | canon_model::FailureClass::OldLayout
-                    ) {
-                        violations.push(v.clone());
-                    }
-                }
-            }
-        }
+                    )
+                })
+                .cloned(),
+        );
         Ok(Self {
             ctx,
             policy,

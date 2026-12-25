@@ -174,6 +174,22 @@ const REFUSALS: &[Row] = &[
     lit("workflows waive", &["workflows", "waive", "add-login", "--trigger", "no-such-trigger", "--workflow-role", "reviewer", "--rationale", "copy edit", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_NOT_FOUND"),
     lit("workflows retire", &["workflows", "retire", "add-login", "--workflow", "delivery@1.0.0", "--successor", "delivery@9.9.9"], "WORKFLOW_NOT_FOUND"),
     lit("findings settle", &["findings", "settle", "--change", "no-such-change"], "FINDING_NOT_FOUND"),
+    // canon works (0.64): a work that is not there; `open` has no item to be about, and what a server runs beside the calls meets a broken configuration and a folder that is missing.
+    lit("works open", &["works", "open", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    lit("works claim", &["works", "claim", "5ad569a6", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works take-over", &["works", "take-over", "5ad569a6", "--reason", "gone", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works save", &["works", "save", "5ad569a6", "--file", "canon.yaml", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works release", &["works", "release", "5ad569a6", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works hand", &["works", "hand", "5ad569a6", "--receiver", "bo", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works ask", &["works", "ask", "5ad569a6", "--whom", "bo", "--note", "which?", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works wait", &["works", "wait", "5ad569a6", "--on", "it", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works block", &["works", "block", "5ad569a6", "--on", "it", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works settle", &["works", "settle", "5ad569a6", "--note", "done", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works look", &["works", "look", "5ad569a6", "--verdict", "same", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works close", &["works", "close", "5ad569a6", "--delivered", "code=3f2a91bc", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works withdraw", &["works", "withdraw", "5ad569a6", "--reason", "gone", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works-index", &["works-index"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
+    lit("works-backup", &["works-backup", "--output", "@missing/works.db"], "WRITE_INVALID"),
 ];
 
 /// Cases the checks catch that are not fixed: (leaf, check, what is wrong).
@@ -219,6 +235,7 @@ fn has_option(node: &Value, name: &str) -> bool {
 fn synced_fixture(home: &Path) -> TempDir {
     let base = fixture(home);
     ok(base.path(), home, &["inventory", "sync"]);
+    ok(base.path(), home, &["works-index"]);
     base
 }
 

@@ -205,7 +205,7 @@ fn helper_answers(line: &str, code: &str) -> bool {
             .any(|(marker, codes, _)| line.contains(marker.as_str()) && codes.contains(&code))
 }
 
-/// Codes registered ahead of the commands that emit them (none: every code is emitted).
+/// Codes registered ahead of the commands that emit them.
 const AWAITING_WIRING: &[&str] = &[];
 
 /// For each source file, the command prefixes that get a code the file builds
@@ -293,6 +293,94 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
     ("works/items.rs", &["items list"]),
+    (
+        "works/act.rs",
+        &[
+            "works take-over",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works settle",
+            "works look",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    ("works/arguments.rs", &["works open"]),
+    ("works/claim.rs", &["works claim"]),
+    ("works/close.rs", &["works close"]),
+    ("works/hand.rs", &["works hand"]),
+    ("works/look.rs", &["works look"]),
+    ("works/search.rs", &["works search"]),
+    ("works/settle.rs", &["works settle"]),
+    (
+        "works/stops.rs",
+        &["works ask", "works wait", "works block"],
+    ),
+    ("works/take_over.rs", &["works take-over"]),
+    ("works/withdraw.rs", &["works withdraw"]),
+    (
+        "works/found.rs",
+        &[
+            "works get",
+            "works claim",
+            "works take-over",
+            "works save",
+            "works release",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works settle",
+            "works look",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    (
+        "works/lines.rs",
+        &["works open", "works save", "works hand", "works close"],
+    ),
+    ("works/list.rs", &["works list"]),
+    ("works/machine.rs", &["works-backup"]),
+    ("works/open.rs", &["works open"]),
+    (
+        "works/open_state.rs",
+        &[
+            "works claim",
+            "works take-over",
+            "works save",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    (
+        "works/own.rs",
+        &["works save", "works release", "works hand", "works close"],
+    ),
+    (
+        "works/record.rs",
+        &[
+            "works open",
+            "works take-over",
+            "works hand",
+            "works ask",
+            "works wait",
+            "works block",
+            "works settle",
+            "works look",
+            "works close",
+            "works withdraw",
+        ],
+    ),
+    ("works/place.rs", &["works", "works-index", "works-backup"]),
+    // the command writes the draft of its own hold; a bug is all it can meet besides
+    ("works/save.rs", &["works save"]),
     // The layout stage's own refusals; `refusal` is the admission check's, which `derive` gives to every leaf it can stop.
     ("migrate_layout.rs", &["migrate"]),
     ("write_log.rs", &["changes link", "changes unlink"]),
