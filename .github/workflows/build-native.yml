@@ -24,44 +24,52 @@ name: Build Native
 # alone: it builds jemalloc for 64K pages. Each row reads its binary
 # with scripts/check-release-binary.py (static, jemalloc, minos 15.0, no VC
 # runtime DLL), and the smokes that run those binaries in containers belong to
-# publish.yml only. The artifacts are kept 14 days: a release PR and its tag
-# are days apart at most, and an expired one is rebuilt with
+# publish.yml only. The artifacts are kept 14 days: a release branch's build and its
+# tag are days apart at most, and an expired one is rebuilt with
 # `gh workflow run build-native.yml --ref <ref>`.
 #
-# What a run builds: native release binaries are built only for release runs
-# (`release/` pull requests and manual `workflow_dispatch` runs), never on
-# ordinary pull requests, and once per code. The `scope` job (`scripts/build-scope.py`)
-# writes the output `mode`:
+# What a run builds: native release binaries are built by a push to a `release/`
+# branch and by manual `workflow_dispatch` runs, once per code, and by a push to
+# main that lacks a cache. No pull request runs this workflow: a release build takes
+# 9 to 18 minutes (one codegen unit and full LTO; longer after a toolchain change),
+# and a pull request's verdict waits for none of it. The `scope` job
+# (`scripts/build-scope.py`) writes the output `mode`:
 #
 #   mode      when                                              rows    man pages, manifest
-#   release   a manual run; a `release/` head branch (or an     four    yes
-#             empty head ref) whose code no green run built;
-#             a push to main when main lacks a cache
+#   release   a manual run; a push to a `release/` branch       four    yes
+#             whose code no green run built; a push to main
+#             when main lacks a cache
 #   skip      everything else (`skip` is `true`)                none    no
+#
+# Before the tag: the release pull request does not say whether macOS or Windows
+# compiles. This workflow's run on the release branch does (its checks show on the
+# branch's head commit). publish.yml publishes only what such a run built, so a tag on
+# code that does not compile publishes nothing, but the tag is then spent: read the run
+# first. At the commit to be tagged, `python3 scripts/release-build.py find --repo <owner>/<repo>`
+# waits for a build that is still going and exits non-zero when there is none.
 #
 # "Whose code no green run built": the build key (scripts/ci_reuse.py) leaves out what no binary is made from (`.canon/`, the
 # changelog, `docs/`, `evals/`, the root's prose), so a push of records or release notes builds nothing. That these files are not
 # read is checked here: cargo's own list of each binary's sources (`Check nothing left out of the key is compiled in`), and the
 # access times around the dashboard and man-page builds. A push while the same code is still building follows that run and builds nothing; a
-# push of other code cancels the older run job by job (each job's `concurrency`), which is why the workflow's own group does not
-# cancel a `release/` run.
+# push of other code cancels the older run job by job (each job's `concurrency`), and only when that job runs, so the
+# workflow has no `concurrency` of its own.
 #
 # `pr-guard.yml` checks the man-page generator and this workflow's safety check
 # on every pull request; `test.yml` builds the dashboard app on pull requests
-# touching `packages/dashboard/`.
+# touching `packages/dashboard/`, and refuses a `release/` pull request whose branch
+# is behind its base: what was built must be what main becomes.
 #
 # Caches: `build` and `man` restore their cache on every run, by `canon-cli-<target>-cargo-<toolchain>-<hash of the external dependencies>` (`ci_reuse.py deps-key`:
-# without the workspace's own version, which every release changes), else the newest of the same toolchain. A pull request's cache is visible to that pull request alone, so
-# a push to main builds when main lacks one. A `release/` pull request run, a push to main and a manual run save one, only when the restore was no exact match, and after the artifacts are uploaded: `scripts/ci-strip-workspace-build.sh` first takes the
+# without the workspace's own version, which every release changes), else the newest of the same toolchain. A release branch's cache is visible to that branch alone, so
+# a push to main builds when main lacks one. Every run saves one when the restore was no exact match, after the artifacts are uploaded: `scripts/ci-strip-workspace-build.sh` first takes the
 # workspace crates' own build out (the host's build scripts and the target's, `--target`), and a cache is saved only when that succeeded. Both steps may fail
-# without failing the run: cache hygiene does not stop a release. A cache is saved per ref, so an ordinary pull request that saved one would pile up a copy
-# of it per pull request (11 GB against a 10 GB quota); its `quick` row builds from the start.
+# without failing the run: cache hygiene does not stop a release.
 
 on:
   workflow_dispatch:
-  pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -72,15 +80,9 @@ env:
 permissions:
   contents: read
 
-# A new push to a pull request cancels the run before it (other runs are their own group, the commit is in the name). A `release/`
-# branch and main are the exception: each job cancels its own predecessor, and only when it runs, so a push of records leaves the build going.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') && github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  # Whether and how much the builds below run. A `paths:` filter on `pull_request` cannot say: GitHub reads only the first 3,000
-  # changed files, and a release PR that changes 4,000 skips the workflow when none of them is in the filter
+  # Whether and how much the builds below run. A `paths:` filter cannot say: GitHub reads only the first 3,000
+  # changed files, and a release that changes 4,000 skips the workflow when none of them is in the filter
   # (0.42's did). `scripts/build-scope.py` decides by the event, the branch and the content key of the whole tree (`mode`: see
   # the top of this file); what it cannot read, it builds. Only an explicit `skip == 'true'` skips the builds (their `if:` below);
   # a skipped run is green. `safety` does not wait for it.
@@ -90,7 +92,7 @@ jobs:
     timeout-minutes: 5
     # Of two pushes at once the newer decides: the older would start its own build over the newer's.
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-scope
+      group: ${{ github.workflow }}-${{ github.ref }}-scope
       cancel-in-progress: true
     permissions:
       actions: read
@@ -101,18 +103,15 @@ jobs:
       exclude: ${{ steps.scope.outputs.exclude }}
       key: ${{ steps.scope.outputs.key }}
     steps:
-      # The merge commit and its first parent (the base): `git diff` between them is the pull request's change.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
 
       - name: Decide from the event and the earlier builds
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: python3 scripts/build-scope.py --event "$EVENT" --head-ref "$HEAD_REF" --base-repo "$GITHUB_REPOSITORY" --own-run "$GITHUB_RUN_ID"
+          BRANCH: ${{ github.ref_name }}
+        run: python3 scripts/build-scope.py --event "$EVENT" --branch "$BRANCH" --base-repo "$GITHUB_REPOSITORY" --own-run "$GITHUB_RUN_ID"
 
   safety:
     name: Release workflow safety check
@@ -138,7 +137,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-dashboard
+      group: ${{ github.workflow }}-${{ github.ref }}-dashboard
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -273,17 +272,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # A release, main or manual run, no exact cache restored: the dependencies' build alone is saved (see the top of this file).
+      # No exact cache restored: the dependencies' build alone is saved (see the top of this file).
       - name: Keep only the dependency build
         id: strip
-        if: ${{ steps.cache.outputs.cache-hit != 'true' && (startsWith(github.head_ref, 'release/') || github.event_name != 'pull_request') }}
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         env:
           CACHE_KEY: canon-cli-man-cargo-${{ steps.deps.outputs.key }}
         run: scripts/ci-strip-workspace-build.sh --release
 
       - name: Save cargo cache
-        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' && (startsWith(github.head_ref, 'release/') || github.event_name != 'pull_request') }}
+        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -301,7 +300,7 @@ jobs:
     if: needs.scope.outputs.skip != 'true'
     timeout-minutes: 45
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ matrix.settings.target }}
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.settings.target }}
       cancel-in-progress: true
     strategy:
       fail-fast: false
@@ -525,12 +524,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # A release, main or manual run, no exact cache restored: the dependencies' build alone is saved (see the top of this file). The workspace crates' output is taken
+      # No exact cache restored: the dependencies' build alone is saved (see the top of this file). The workspace crates' output is taken
       # out of both halves of the build, the host's and `--target`'s; the aarch64 musl row has no cargo on the host, so it runs the clean in its image (`bash` and `jq`
       # are not in it) and hands the files back.
       - name: Keep only the dependency build
         id: strip
-        if: ${{ steps.cache.outputs.cache-hit != 'true' && (startsWith(github.head_ref, 'release/') || github.event_name != 'pull_request') }}
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         shell: bash
         env:
@@ -558,7 +557,7 @@ jobs:
           fi
 
       - name: Save cargo cache
-        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' && (startsWith(github.head_ref, 'release/') || github.event_name != 'pull_request') }}
+        if: ${{ steps.cache.outputs.cache-hit != 'true' && steps.strip.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -569,8 +568,8 @@ jobs:
             target/
           key: canon-cli-${{ matrix.settings.target }}-cargo-${{ steps.deps.outputs.key }}
 
-  # What this run built, written down: the build key of the checked-out ref (equal to the one of the pull request branch's own
-  # commit, or `scope` had refused the run), the sha256 of the four binaries, of the two canon-server binaries, of the server's web pages and of every man page,
+  # What this run built, written down: the build key of the checked-out commit,
+  # the sha256 of the four binaries, of the two canon-server binaries, of the server's web pages and of every man page,
   # attested by this workflow. publish.yml `fetch-build` finds the run of the code it publishes by this artifact's
   # name, and computes the key again from the commit the run names (scripts/release-build.py). It runs only when `build` and `man` all succeeded.
   manifest:
@@ -622,9 +621,7 @@ jobs:
           python3 scripts/release-build.py record --key "$KEY" --commit "$COMMIT" --event "$EVENT"
           --run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT" --artifacts built --man man-pages --out build-manifest.json
 
-      # A pull request from a fork has no id-token: its manifest carries no attestation and publish.yml refuses it.
       - name: Attest the manifest
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: build-manifest.json

@@ -1166,30 +1166,45 @@ SCOPE_SCENARIOS = (
 )
 
 
+def _triggers(text: str) -> dict[str, str]:
+    """The keys under `on:`, each with what is written after it and below it."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.rstrip() == "on:"), None)
+    triggers: dict[str, str] = {}
+    if start is None:
+        return triggers
+    name = ""
+    for line in lines[start + 1 :]:
+        if line and not line.startswith((" ", "#")):
+            break
+        found = re.match(r"^  ([\w-]+):(.*)$", line)
+        if found:
+            name = found.group(1)
+            triggers[name] = found.group(2)
+        elif name and line.startswith("    "):
+            triggers[name] += "\n" + line
+    return triggers
+
+
 def scope_errors(text: str, workflow: str) -> list[str]:
-    """build-native.yml builds when its `scope` job says so, never by a `paths:` filter (GitHub reads the first 3,000
-    changed files only: 0.42's 4,043-file release PR skipped the build). Every job but `scope` and `safety` waits for
+    """build-native.yml runs on a push to main or to a `release/` branch and by hand, for no pull request (a release build takes
+    longer than a pull request's verdict may), and builds when its `scope` job says so, never by a `paths:` filter (GitHub reads
+    the first 3,000 changed files only: 0.42's 4,043-file release skipped the build). Every job but `scope` and `safety` waits for
     `scope` and runs unless its `skip` output is exactly `true`, so a missing output, a wrong name or an empty value builds,
     and a job that needs a positive value to run is refused."""
     errors: list[str] = []
-    lines = text.splitlines()
-    start = next((i for i, line in enumerate(lines) if line.rstrip() == "on:"), None)
-    if start is not None:
-        block: list[str] = []
-        for line in lines[start + 1 :]:
-            if line and not line.startswith((" ", "#")):
-                break
-            block.append(line)
-        trigger = next((i for i, line in enumerate(block) if re.match(r"^  pull_request:", line)), None)
-        if trigger is not None:
-            inline = block[trigger].split(":", 1)[1]
-            body = []
-            for line in block[trigger + 1 :]:
-                if line.strip() and not line.startswith("    "):
-                    break
-                body.append(line)
-            if re.search(r"\bpaths(?:-ignore)?\b", "\n".join([inline, *body])):
-                errors.append(f"{workflow}: `pull_request` has a `paths` or `paths-ignore` filter; the `scope` job decides what builds")
+    triggers = _triggers(text)
+    for name in ("pull_request", "pull_request_target"):
+        if name in triggers:
+            errors.append(f"{workflow}: `{name}` must not run this workflow: no pull request waits for a release build; a release branch's pushes build it")
+    push = triggers.get("push", "")
+    branches = re.search(r"^    branches:[ \t]*\[(.*)\][ \t]*$", push, re.MULTILINE)
+    if not branches or {branch.strip().strip("\"'") for branch in branches.group(1).split(",")} != {"main", "release/**"}:
+        errors.append(f'{workflow}: `push` must name `branches: [main, "release/**"]`: a release branch builds what publish.yml fetches, main saves the caches')
+    if re.search(r"\bpaths(?:-ignore)?\b", push):
+        errors.append(f"{workflow}: `push` has a `paths` or `paths-ignore` filter; the `scope` job decides what builds")
+    if "workflow_dispatch" not in triggers:
+        errors.append(f"{workflow}: `workflow_dispatch` must run this workflow (an expired or missing build is made by hand)")
     scope = _job_block(text, "scope")
     if not scope:
         errors.append(f"{workflow}: no `scope` job to decide whether the builds run")
@@ -1523,8 +1538,8 @@ def retention_errors(text: str, workflow: str, rules: tuple[tuple[str, int], ...
 
 
 def manifest_job_errors(text: str, workflow: str) -> list[str]:
-    """build-native.yml's `manifest` job waits for `build` and `man`, records and attests the manifest (skipped for a
-    pull request from a fork), uploads it under `build-manifest-<key>`; the attestation permissions are its alone."""
+    """build-native.yml's `manifest` job waits for `build` and `man`, records and attests the manifest, uploads it under
+    `build-manifest-<key>`; the attestation permissions are its alone."""
     errors: list[str] = []
     job = _job_block(text, MANIFEST_JOB)
     if not job:
@@ -1544,8 +1559,8 @@ def manifest_job_errors(text: str, workflow: str) -> list[str]:
     attest = [step for step in _steps(job) if ATTEST_ACTION in step]
     if not attest:
         errors.append(f"{workflow}: the `{MANIFEST_JOB}` job must attest the manifest with `{ATTEST_ACTION}`")
-    elif any(not re.search(r"^\s+if:", step, re.MULTILINE) for step in attest):
-        errors.append(f"{workflow}: the attest step must skip a pull request from a fork (an `if:`): a fork has no id-token")
+    elif any(re.search(r"^\s+if:", step, re.MULTILINE) for step in attest):
+        errors.append(f"{workflow}: the attest step has no `if:`: publish.yml refuses a manifest without its attestation")
     if "release-build.py record" not in job:
         errors.append(f"{workflow}: the `{MANIFEST_JOB}` job must write the manifest with scripts/release-build.py record")
     if not any((_with_value(step, "name") or "").startswith(MANIFEST_ARTIFACT) for step in _uses_steps(job, "upload-artifact")):
@@ -1645,16 +1660,15 @@ RELEASE_ONLY_JOBS = ("man", "manifest")
 EVERY_MODE_JOBS = ("dashboard", "build")
 MODE_SCENARIOS = (("release", "release"), ("native", "native"), ("quick", "quick"), ("an unknown mode", "no-such-mode"), ("an empty mode", ""), ("no mode output", None))
 SAVE_SCENARIOS = (
-    # (label, head_ref, event, cache-hit, outcome of the clean step, saves)
-    ("an ordinary pull request", "feat/x", "pull_request", "false", "success", False),
-    ("a release pull request", "release/0.44.0", "pull_request", "false", "success", True),
-    ("a manual run", "", "workflow_dispatch", "false", "success", True),
-    ("a push to main", "", "push", "false", "success", True),
-    ("a release pull request that restored the exact cache", "release/0.44.0", "pull_request", "true", "success", False),
-    ("a manual run that restored the exact cache", "", "workflow_dispatch", "true", "success", False),
-    ("a release pull request whose clean step failed", "release/0.44.0", "pull_request", "false", "failure", False),
-    ("a manual run whose clean step was skipped", "", "workflow_dispatch", "false", "skipped", False),
-    ("a branch that only looks like a release", "feat/release/0.44.0", "pull_request", "false", "success", False),
+    # (label, branch, event, cache-hit, outcome of the clean step, saves)
+    ("a push of a release branch", "release/0.44.0", "push", "false", "success", True),
+    ("a push of a release branch that found no cache", "release/0.44.0", "push", "", "success", True),
+    ("a manual run", "feat/x", "workflow_dispatch", "false", "success", True),
+    ("a push to main", "main", "push", "false", "success", True),
+    ("a push of a release branch that restored the exact cache", "release/0.44.0", "push", "true", "success", False),
+    ("a manual run that restored the exact cache", "feat/x", "workflow_dispatch", "true", "success", False),
+    ("a push of a release branch whose clean step failed", "release/0.44.0", "push", "false", "failure", False),
+    ("a manual run whose clean step was skipped", "feat/x", "workflow_dispatch", "false", "skipped", False),
 )
 CACHE_JOBS = ("build", "man")
 CACHE_RESTORE = "actions/cache/restore@"
@@ -1718,8 +1732,8 @@ def matrix_mode_errors(text: str, workflow: str, exclude_for) -> list[str]:
 
 
 def cache_save_errors(text: str, workflow: str) -> list[str]:
-    """`build` and `man` restore their cache in every run and save it only in a `release/` pull request run, a push to main or a manual run, when the restore was no exact
-    match, after the artifacts are uploaded and after a clean step (`id: strip`) that succeeded; both steps may fail without failing the job."""
+    """`build` and `man` restore their cache in every run and save it in every run whose restore was no exact match, after the
+    artifacts are uploaded and after a clean step (`id: strip`) that succeeded; both steps may fail without failing the job."""
     errors: list[str] = []
     for name in CACHE_JOBS:
         job = _job_block(text, name)
@@ -1752,9 +1766,9 @@ def cache_save_errors(text: str, workflow: str) -> list[str]:
         if condition is None:
             errors.append(f"{workflow}: the save step of `{name}` has no `if:`; it would save in every run")
             continue
-        for label, head, event, hit, outcome, want in SAVE_SCENARIOS:
+        for label, branch, event, hit, outcome, want in SAVE_SCENARIOS:
             context = {
-                "github.head_ref": head,
+                "github.ref_name": branch,
                 "github.event_name": event,
                 "steps.cache.outputs.cache-hit": hit,
                 "steps.strip.outcome": outcome,
