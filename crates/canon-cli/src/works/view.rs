@@ -47,19 +47,36 @@ pub(crate) fn result(result: &WorkResult) -> String {
     format!("{}: {place} {value}", result.row.as_str())
 }
 
-/// Whether the work is the last one named as the current result of one of its items.
+/// Whether the work is the last one named as the current result of one of its items, of those the caller may read: another one
+/// that takes its place would else be seen by what is missing.
 pub(crate) fn is_current(place: &Place, key: i64) -> Result<bool, DbError> {
-    Ok(place
-        .db
-        .conn()
-        .prepare_cached(
-            "SELECT EXISTS (SELECT 1 FROM target AS mine WHERE mine.work = ?1 AND ?1 = (
-               SELECT work.key FROM target JOIN work ON work.key = target.work
-               WHERE target.repository = mine.repository AND target.item = mine.item
-                 AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.current)
-               ORDER BY work.ended_at DESC, work.key DESC LIMIT 1))",
-        )?
-        .query_row([key], |row| row.get(0))?)
+    let mut named = place.db.conn().prepare_cached(
+        "SELECT mine.repository, mine.item, work.key, repository.name, work.private FROM target AS mine
+           JOIN target AS theirs ON theirs.repository = mine.repository AND theirs.item = mine.item
+           JOIN work ON work.key = theirs.work JOIN repository ON repository.id = work.repository
+         WHERE mine.work = ?1 AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.current)
+         ORDER BY mine.repository, mine.item, work.ended_at DESC, work.key DESC",
+    )?;
+    let named = named.query_map([key], |row| {
+        Ok((
+            (row.get::<_, String>(0)?, row.get::<_, String>(1)?),
+            row.get::<_, i64>(2)?,
+            row.get::<_, String>(3)?,
+            row.get::<_, bool>(4)?,
+        ))
+    })?;
+    let mut last = None;
+    for row in named {
+        let (item, work, repository, private) = row?;
+        if last.as_ref() == Some(&item) || !place.shows(&repository, private) {
+            continue;
+        }
+        if work == key {
+            return Ok(true);
+        }
+        last = Some(item);
+    }
+    Ok(false)
 }
 
 pub(crate) fn line(place: &Place, found: &Found) -> Result<WorkLine, DbError> {
@@ -112,19 +129,11 @@ pub(crate) fn overlapping(place: &Place, overlap: &Overlap) -> Result<Overlappin
         return Err(DbError::Busy);
     };
     let found = find::load(place, key)?;
-    let shared = if found.hidden {
-        // what it is about is a part of what the caller may not read
-        vec![format!(
-            "it is private; whoever may write in {} can say what",
-            found.repository
-        )]
-    } else {
-        overlap
-            .shared
-            .iter()
-            .map(|one| shared(one, &place.here))
-            .collect()
-    };
+    let shared = overlap
+        .shared
+        .iter()
+        .map(|one| shared(one, &place.here))
+        .collect();
     Ok(Overlapping {
         work: line(place, &found)?,
         shared,

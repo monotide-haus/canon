@@ -558,7 +558,7 @@ fn check_answers(
                         "the work {} is not about the same thing, and no finished one is",
                         work.id
                     ),
-                    "leave out `--because`: nothing asks for a reason".to_string(),
+                    "leave out `--because`".to_string(),
                 ))
             }
             Some(_) => return Ok(()),
@@ -613,28 +613,26 @@ fn taken_on(
     let mut closed = place
         .db
         .conn()
-        .prepare_cached("SELECT work.key, work.private, work.ended_at FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND work.id = ?2")
+        .prepare_cached("SELECT work.key, work.ended_at FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND work.id = ?2")
         .map_err(sql)?;
     let mut finished: Vec<(Option<String>, Earlier)> = Vec::new();
     for overlap in &comparison.overlaps {
         if overlap.state != WorkState::Closed.as_str() {
             continue;
         }
-        let (key, private, ended_at): (i64, bool, Option<String>) = closed
+        let (key, ended_at) = closed
             .query_row(params![overlap.repository, overlap.work], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                Ok((row.get(0)?, row.get(1)?))
             })
             .map_err(sql)?;
-        if !private || place.may_write(&overlap.repository) {
-            finished.push((
-                ended_at,
-                Earlier {
-                    key,
-                    id: overlap.work.clone(),
-                    is_open: false,
-                },
-            ));
-        }
+        finished.push((
+            ended_at,
+            Earlier {
+                key,
+                id: overlap.work.clone(),
+                is_open: false,
+            },
+        ));
     }
     finished.sort_by(|(a, one), (b, two)| (b, two.key).cmp(&(a, one.key)));
     earlier.extend(finished.into_iter().map(|(_, work)| work));
@@ -968,6 +966,7 @@ fn open(args: &WorkOpenArgs) -> Result<(WorkOpenReport, bool), CliError> {
         not_compared_there: count(comparison.not_compared_there),
         closed_repositories: count(comparison.closed_repositories),
         overlap_there: comparison.overlap_there,
+        private_overlap_in: comparison.private_overlaps.iter().cloned().collect(),
     };
     if repeat {
         return Ok((report, false));
@@ -1124,6 +1123,12 @@ fn say(report: &WorkOpenReport) {
                 .or(out.work.as_ref())
                 .map_or_default(|part| format!(", {part}")),
             out.reason
+        );
+    }
+    for repository in &report.private_overlap_in {
+        crate::say!(
+            false,
+            "{repository} has a private work about the same thing; whoever may write there can say more"
         );
     }
     if let Some(closed) = report.closed_repositories {

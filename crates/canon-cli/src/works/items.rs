@@ -128,6 +128,10 @@ pub struct ItemListReport {
     /// The repositories, and in them the works, that were not read: no state says anything of them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_compared: Vec<NotCompared>,
+    /// How many private works there are that the caller may not read. No state counts them. The number is that of all of them,
+    /// whatever this answer lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub private_not_counted: Option<usize>,
 }
 
 impl Report for ItemListReport {}
@@ -781,6 +785,7 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
         sources,
         note: item_state::SAID.to_string(),
         not_compared: states.not_compared,
+        private_not_counted: Some(states.private_not_counted).filter(|count| *count > 0),
     };
     Ok((report, meta))
 }
@@ -808,6 +813,9 @@ pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
                 }
             }
             println!("{}", report.note);
+            if let Some(count) = report.private_not_counted {
+                println!("{count} private work(s) you may not read are not counted");
+            }
             for out in &report.not_compared {
                 let work = out.work.as_ref().map_or_default(|work| format!(", {work}"));
                 println!("not read: {}{work}: {}", out.repository, out.reason);

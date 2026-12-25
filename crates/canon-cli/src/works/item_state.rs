@@ -53,6 +53,8 @@ pub(crate) struct States {
     /// The repositories the caller may read, and in them the folders of works, that were not read, so that no state says
     /// anything of them.
     pub(crate) not_compared: Vec<NotCompared>,
+    /// How many private works there are whose content cannot be read here. No state counts them.
+    pub(crate) private_not_counted: usize,
 }
 
 /// The states of the items of the repository at `repo`. A repository without a server that has no work gets no database for
@@ -71,16 +73,20 @@ pub(crate) fn states(repo: &Path, items: &Items, left_out: &[LeftOut]) -> Result
         // a source of items that does not read is no work
         not_compared.extend(out.into_iter().filter(|part| part.source.is_none()));
     }
+    let (by_item, private_not_counted) = by_item(&place)?;
     Ok(States {
-        by_item: by_item(&place)?,
+        by_item,
         not_compared,
+        private_not_counted,
     })
 }
 
-/// The works of every repository the caller may read count, private ones too.
-fn by_item(place: &Place) -> Result<HashMap<String, ItemState>, DbError> {
-    let mut found = place.db.conn().prepare_cached(
-        "SELECT target.item, repository.name, work.state = 'open' FROM target JOIN work ON work.key = target.work JOIN repository ON repository.id = work.repository
+/// The states of the items that are not open, and how many private works were not counted. A private work counts for whoever may
+/// write in its repository: for another one the state would say what the work is about.
+fn by_item(place: &Place) -> Result<(HashMap<String, ItemState>, usize), DbError> {
+    let conn = place.db.conn();
+    let mut found = conn.prepare_cached(
+        "SELECT target.item, repository.name, work.private, work.state = 'open' FROM target JOIN work ON work.key = target.work JOIN repository ON repository.id = work.repository
          WHERE target.repository = ?1 AND (work.state = 'open' OR (work.state = 'closed' AND work.kind IN ('build', 'fix', 'documentation')
            AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row IN ('code', 'text') AND result.place <> 'passed_to')))",
     )?;
@@ -89,16 +95,13 @@ fn by_item(place: &Place) -> Result<HashMap<String, ItemState>, DbError> {
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
             row.get::<_, bool>(2)?,
+            row.get::<_, bool>(3)?,
         ))
     })?;
     let mut states = HashMap::new();
     for row in found {
-        let (item, repository, is_open) = row?;
-        let is_readable = place
-            .covered
-            .iter()
-            .any(|held| held.readable && held.name == repository);
-        if !is_readable {
+        let (item, repository, private, is_open) = row?;
+        if !place.shows(&repository, private) {
             continue;
         }
         let state = states.entry(item).or_insert(ItemState::Built);
@@ -106,5 +109,20 @@ fn by_item(place: &Place) -> Result<HashMap<String, ItemState>, DbError> {
             *state = ItemState::InWork;
         }
     }
-    Ok(states)
+
+    // without the folder of the private works nobody can read what one is about
+    let mut private = conn.prepare_cached(
+        "SELECT repository.name, work.kind IS NULL FROM work JOIN repository ON repository.id = work.repository WHERE work.private",
+    )?;
+    let private = private.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?))
+    })?;
+    let mut not_counted = 0;
+    for row in private {
+        let (repository, is_unread) = row?;
+        if place.shows(&repository, false) && (is_unread || !place.shows(&repository, true)) {
+            not_counted += 1;
+        }
+    }
+    Ok((states, not_counted))
 }

@@ -133,6 +133,9 @@ pub struct WorkOpenReport {
     /// One of those has a work that overlaps.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub overlap_there: bool,
+    /// The repositories the caller may read and not write in that have a private work which overlaps.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub private_overlap_in: Vec<String>,
 }
 
 impl Report for WorkOpenReport {}

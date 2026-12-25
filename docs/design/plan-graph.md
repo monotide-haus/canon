@@ -103,7 +103,7 @@ Comparison runs over all repositories of a server. A work over several repositor
 
 canon does not start or wake sessions, and knows no tool of its users by name. A client may keep its own ids: an imported id stays as it is.
 
-A private work is read with a token that may write in its repository. Everybody else sees its id and state. Its events reach the backup folder before the answer. A server without a backup folder refuses private works, and so does a repository without a server.
+A private work is read with a token that may write in its repository. Everybody else sees its id and state, and in the comparison that an overlap exists in its repository; a list of items does not count it for him and says how many private works it did not count. Its events reach the backup folder before the answer. A server without a backup folder refuses private works, and so does a repository without a server.
 
 ## When the server does not answer
 

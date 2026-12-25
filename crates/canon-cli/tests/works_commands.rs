@@ -1824,6 +1824,10 @@ struct Server {
     db: TempDir,
     closed: Option<&'static str>,
     broken: Option<&'static str>,
+    /// A repository `bo` and `cy` may read and not write in.
+    read_only: Option<&'static str>,
+    /// Whether it has a folder for private works.
+    private: bool,
 }
 
 impl Server {
@@ -1833,6 +1837,8 @@ impl Server {
             db: tempfile::tempdir().unwrap(),
             closed: None,
             broken: None,
+            read_only: None,
+            private: false,
         }
     }
 
@@ -1843,26 +1849,30 @@ impl Server {
     /// Runs a call in `name`, after the server read every repository.
     fn run(&self, name: &str, who: &str, args: &[&str]) -> Value {
         for (here, shop) in &self.shops {
-            let indexed = shop.on_server(&self.place(here), who, &["works-index"]);
+            let indexed = shop.on_server(&self.place(here, who), who, &["works-index"]);
             assert_eq!(indexed["ok"], true, "{indexed}");
         }
-        self.shop(name).on_server(&self.place(name), who, args)
+        self.shop(name).on_server(&self.place(name, who), who, args)
     }
 
-    fn place(&self, here: &str) -> Value {
+    fn place(&self, here: &str, who: &str) -> Value {
         let repositories: Vec<Value> = self
             .shops
             .iter()
             .map(|(name, _)| {
                 let open = self.closed != Some(name);
-                let mut held = json!({"name": name, "readable": open, "writable": open});
+                let mut held = json!({"name": name, "readable": open, "writable": open && (who == "ada" || self.read_only != Some(name))});
                 if self.broken == Some(name) {
                     held["notReady"] = json!("its host did not answer");
                 }
                 held
             })
             .collect();
-        json!({"db": self.db.path().join("works.db"), "here": here, "repositories": repositories})
+        let mut place = json!({"db": self.db.path().join("works.db"), "here": here, "repositories": repositories});
+        if self.private {
+            place["private"] = json!(self.db.path().join("private"));
+        }
+        place
     }
 }
 
@@ -1871,7 +1881,7 @@ fn works_search_01_and_02_every_repository_answers_each_word_with_a_line() {
     let mut server = Server::of((0..20).map(|n| format!("acme/shop-{n}")));
     for name in ["acme/shop-3", "acme/shop-7", "acme/shop-12"] {
         let opened = server.shop(name).on_server(
-            &server.place(name),
+            &server.place(name, "ada"),
             "ada",
             &["works", "open", "design#login"],
         );
@@ -2064,7 +2074,7 @@ fn the_same_words_in_another_repository_are_only_shown() {
 
     // the words of the search take the place of those of the title
     let args = [&["works", "open", "standing#records"], &PAGE[..6]].concat();
-    let args = [&args[..], &["--words=review=night door"]].concat();
+    let args = [&*args, &["--words=review=night door"]].concat();
     let answer = server.run("acme/one", "bo", &args);
     let same = &answer["data"]["sameWords"];
     assert_eq!(same["works"].as_array().unwrap().len(), 1, "{answer}");
@@ -2176,9 +2186,105 @@ fn a_work_in_another_repository_and_a_private_one_count_for_the_state_of_an_item
     ];
     let opened = shop.on_server(&place, "ada", &open);
     assert_eq!(opened["ok"], true, "{opened}");
-    let list = shop.on_server(&served(&shop, false), "bo", &["items", "list"]);
+    let list = shop.on_server(&place, "bo", &["items", "list"]);
     assert_eq!(states(&list["data"]), [("design#login", "in_work")]);
-    assert!(!list.to_string().contains("Hidden") && !list.to_string().contains("private"));
+    assert!(list["data"].get("privateNotCounted").is_none(), "{list}");
+    // whoever may not write there learns how many there are, whatever he asks for, and not where they lie
+    for filter in [
+        &[][..],
+        &["--below", "design#shop"],
+        &["--below", "design#payment"],
+        &["--source", "standing"],
+        &["--item-state", "in_work"],
+    ] {
+        let args = [&["items", "list"], filter].concat();
+        let list = shop.on_server(&served(&shop, false), "bo", &args);
+        assert_eq!(states(&list["data"]), [], "{filter:?}");
+        assert_eq!(list["data"]["privateNotCounted"], 1, "{filter:?}: {list}");
+    }
+}
+
+/// Whoever may read a repository and not write in it learns that a private work there overlaps, and not which one or on what.
+#[test]
+fn an_overlap_with_a_private_work_of_another_repository_names_the_repository_alone() {
+    let mut server = Server::of(["acme/one", "acme/two"].map(str::to_string));
+    server.read_only = Some("acme/two");
+    server.private = true;
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--private",
+        "--title",
+        "Hidden",
+    ];
+    let opened = server.run("acme/two", "ada", &open);
+    let id = opened["data"]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{opened}"));
+    let targets = ["acme/two:design#login", "acme/two:design#payment"];
+    let args = [&["works", "open"], &targets[..], &PAGE[..]].concat();
+    let answer = server.run("acme/one", "bo", &args);
+    assert_eq!(answer["ok"], true, "{answer}");
+    assert_eq!(answer["data"]["privateOverlapIn"], json!(["acme/two"]));
+    let said = answer["data"].to_string();
+    for word in [id, "Hidden", "ada"] {
+        assert!(!said.contains(word), "`{word}` in {said}");
+    }
+    assert!(answer["data"].get("shown").is_none(), "{answer}");
+
+    let item = ["works", "search", "--item", "acme/two:design#login"];
+    let found = server.run("acme/one", "cy", &item);
+    assert!(!found.to_string().contains(id), "{found}");
+    // one above or below is no overlap that asks, so nothing is said of it
+    let above = ["works", "open", "acme/two:design#lockout"];
+    let answer = server.run("acme/one", "bo", &above);
+    assert!(answer["data"].get("privateOverlapIn").is_none(), "{answer}");
+    assert!(!answer.to_string().contains(id), "{answer}");
+
+    server.read_only = None;
+    let refused = server.run(
+        "acme/one",
+        "cy",
+        &["works", "open", targets[0], "--title", "x"],
+    );
+    assert_eq!(refused["error"]["code"], "WORK_ANSWER_REQUIRED");
+    assert!(refused.to_string().contains(id), "{refused}");
+}
+
+/// A public result stays the current one for a reader who may not read the private one that took its place.
+#[test]
+fn a_private_result_does_not_show_by_the_mark_a_public_one_loses() {
+    let shop = shop();
+    let place = served(&shop, true);
+    let close = [
+        "works",
+        "close",
+        "--delivered",
+        "code=docs/design.md",
+        "--current",
+    ];
+    let public = shop.on_server(&place, "ada", &["works", "open", "design#login"]);
+    let public = public["data"]["id"].as_str().unwrap();
+    assert_eq!(shop.on_server(&place, "ada", &close)["ok"], true);
+    let because = format!("after:{public}");
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--private",
+        "--because",
+        &because,
+    ];
+    assert_eq!(shop.on_server(&place, "ada", &open)["ok"], true);
+    // the times of the two closings have to differ
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    assert_eq!(shop.on_server(&place, "ada", &close)["ok"], true);
+    let current = |place: &Value| {
+        shop.on_server(place, "cy", &["works", "get", public])["data"]["current"].clone()
+    };
+    assert_eq!(current(&served(&shop, false)), true);
+    assert_eq!(current(&place), Value::Null);
 }
 
 impl Shop {

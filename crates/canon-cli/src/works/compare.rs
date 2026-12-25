@@ -83,8 +83,17 @@ pub struct Covered {
     pub name: String,
     /// Whether the caller may read it. Of the others an answer says only that there are some.
     pub readable: bool,
+    /// Whether the caller may write in it, and so read its private works.
+    pub writable: bool,
     /// Why it was not brought up to date for this comparison.
     pub not_ready: Option<String>,
+}
+
+impl Covered {
+    /// Whether the caller may read a work of it, `private` or not, and not only its id and state.
+    pub(super) fn shows(&self, private: bool) -> bool {
+        self.readable && (self.writable || !private)
+    }
 }
 
 /// The part of an opening that is compared.
@@ -181,8 +190,11 @@ impl Overlap {
 /// The answer of [`compare`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Comparison {
-    /// The works in the repositories the caller may read: first those that ask, then by repository and id.
+    /// The works the caller may read: first those that ask, then by repository and id.
     pub overlaps: Vec<Overlap>,
+    /// The repositories the caller may read that hold a private work which would ask, and which he may not read. The work is not
+    /// named, since beside its id it would say what it is about.
+    pub private_overlaps: BTreeSet<String>,
     /// The repositories the caller may read, and in them the sources of items and the folders of works that do not read, none
     /// of which was compared.
     pub not_compared: Vec<NotCompared>,
@@ -253,19 +265,25 @@ pub fn compare(
             comparison.not_compared_there += out.len();
         }
     }
-    let mut work = conn.prepare_cached("SELECT repository.name, work.id, work.state, work.title FROM work JOIN repository ON repository.id = work.repository WHERE work.key = ?1")?;
+    let mut work = conn.prepare_cached("SELECT repository.name, work.id, work.state, work.title, work.private FROM work JOIN repository ON repository.id = work.repository WHERE work.key = ?1")?;
     for (key, shared) in shared {
-        let overlap = work.query_row([key], |row| {
-            Ok(Overlap {
+        let (overlap, private) = work.query_row([key], |row| {
+            let overlap = Overlap {
                 repository: row.get(0)?,
                 work: row.get(1)?,
                 state: row.get(2)?,
                 title: row.get(3)?,
                 shared: shared.into_iter().collect(),
-            })
+            };
+            Ok((overlap, row.get(4)?))
         })?;
         match covering.get(overlap.repository.as_str()) {
-            Some(held) if held.readable => comparison.overlaps.push(overlap),
+            Some(held) if held.shows(private) => comparison.overlaps.push(overlap),
+            Some(held) if held.readable => {
+                if overlap.asks() {
+                    comparison.private_overlaps.insert(overlap.repository);
+                }
+            }
             Some(_) => comparison.overlap_there |= overlap.asks(),
             None => {}
         }

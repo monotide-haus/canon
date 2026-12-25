@@ -99,6 +99,7 @@ fn covered(name: &str, readable: bool) -> Covered {
     Covered {
         name: name.to_string(),
         readable,
+        writable: readable,
         not_ready: None,
     }
 }

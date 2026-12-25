@@ -28,8 +28,6 @@ pub(crate) struct Place {
     pub(crate) here: String,
     /// Every repository there is, `here` among them.
     pub(crate) covered: Vec<Covered>,
-    /// The repositories the caller may write in, which is what the content of a private work takes.
-    writable: Vec<String>,
     /// Whether a server keeps the holds for all.
     pub(crate) served: bool,
     /// The folder of the events of private works.
@@ -156,18 +154,13 @@ impl Place {
                 repo: repo.to_path_buf(),
                 db: Db::open(Path::new(&told.db))?,
                 here: told.here,
-                writable: told
-                    .repositories
-                    .iter()
-                    .filter(|repository| repository.writable)
-                    .map(|repository| repository.name.clone())
-                    .collect(),
                 covered: told
                     .repositories
                     .into_iter()
                     .map(|repository| Covered {
                         name: repository.name,
                         readable: repository.readable,
+                        writable: repository.writable,
                         not_ready: repository.not_ready,
                     })
                     .collect(),
@@ -185,9 +178,9 @@ impl Place {
                 covered: vec![Covered {
                     name: here.clone(),
                     readable: true,
+                    writable: true,
                     not_ready: None,
                 }],
-                writable: vec![here.clone()],
                 here,
                 served: false,
                 private: None,
@@ -252,7 +245,16 @@ impl Place {
 
     /// Whether the caller may write in `repository`, and so read its private works.
     pub(crate) fn may_write(&self, repository: &str) -> bool {
-        self.writable.iter().any(|name| name == repository)
+        self.covered
+            .iter()
+            .any(|held| held.writable && held.name == repository)
+    }
+
+    /// Whether the caller may read a work of `repository`, `private` or not, and not only its id and state.
+    pub(crate) fn shows(&self, repository: &str, private: bool) -> bool {
+        self.covered
+            .iter()
+            .any(|held| held.name == repository && held.shows(private))
     }
 
     /// The place, and what reading the records of this repository changed.

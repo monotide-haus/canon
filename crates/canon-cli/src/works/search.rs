@@ -43,13 +43,7 @@ fn works(place: &Place, sql: &str, values: impl rusqlite::Params) -> Result<Vec<
         .collect::<Result<Vec<Row>, _>>()?;
     Ok(rows
         .into_iter()
-        .filter(|(_, repository, private, _)| {
-            place
-                .covered
-                .iter()
-                .any(|held| held.readable && held.name == *repository)
-                && (!private || place.may_write(repository))
-        })
+        .filter(|(_, repository, private, _)| place.shows(repository, *private))
         .collect())
 }
 
