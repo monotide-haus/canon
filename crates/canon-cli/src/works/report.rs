@@ -16,7 +16,7 @@ pub struct Holder {
     pub session: String,
     pub number: u32,
     pub since: String,
-    /// No call came from this session for longer than `works.silent_after`: anybody may claim the work.
+    /// No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub silent: bool,
 }

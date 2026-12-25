@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use crate::cli::works::{WorksBackupArgs, WorksIndexArgs};
 use crate::cli::WorkCommand;
 use crate::cli_error::CliErrorExt as _;
+use crate::works::{claim, get, hand, list, machine, open, release, save};
 
 /// The commands are declared before they are built, so that the server can be written against them.
 fn not_built(command: &'static str, json: bool) -> ExitCode {
@@ -19,15 +20,15 @@ fn not_built(command: &'static str, json: bool) -> ExitCode {
 
 pub fn run(cmd: WorkCommand) -> ExitCode {
     let (command, json) = match cmd {
+        WorkCommand::Open(args) => return ExitCode::from(open::run(&args)),
+        WorkCommand::Get(args) => return ExitCode::from(get::run(&args)),
+        WorkCommand::List(args) => return ExitCode::from(list::run(&args)),
+        WorkCommand::Claim(args) => return ExitCode::from(claim::run(&args)),
+        WorkCommand::Save(args) => return ExitCode::from(save::run(&args)),
+        WorkCommand::Release(args) => return ExitCode::from(release::run(&args)),
+        WorkCommand::Hand(args) => return ExitCode::from(hand::run(&args)),
         WorkCommand::Search(args) => ("canon works search", args.json),
-        WorkCommand::Open(args) => ("canon works open", args.json),
-        WorkCommand::Get(args) => ("canon works get", args.json),
-        WorkCommand::List(args) => ("canon works list", args.json),
-        WorkCommand::Claim(args) => ("canon works claim", args.json),
         WorkCommand::TakeOver(args) => ("canon works take-over", args.json),
-        WorkCommand::Save(args) => ("canon works save", args.json),
-        WorkCommand::Release(args) => ("canon works release", args.json),
-        WorkCommand::Hand(args) => ("canon works hand", args.json),
         WorkCommand::Ask(args) => ("canon works ask", args.json),
         WorkCommand::Wait(args) => ("canon works wait", args.json),
         WorkCommand::Block(args) => ("canon works block", args.json),
@@ -40,9 +41,9 @@ pub fn run(cmd: WorkCommand) -> ExitCode {
 }
 
 pub fn run_index(args: &WorksIndexArgs) -> ExitCode {
-    not_built("canon works-index", args.json)
+    ExitCode::from(machine::run_index(args))
 }
 
 pub fn run_backup(args: &WorksBackupArgs) -> ExitCode {
-    not_built("canon works-backup", args.json)
+    ExitCode::from(machine::run_backup(args))
 }

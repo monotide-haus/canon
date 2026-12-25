@@ -1,0 +1,247 @@
+//! Where a run finds the works: the database, the repositories it covers, and who calls.
+//!
+//! A server says it in [`WORKS_ENV`]. Without one the place is the repository alone, with a database of its own that git
+//! ignores. Either way the run reads the records of its own repository first, so an answer knows every event in the folder.
+
+use std::path::{Path, PathBuf};
+
+use canon_model::files::canon_yaml::WorksSection;
+use canon_model::works_place::{SeenSession, WorksPlace, WORKS_ENV};
+use canon_model::SessionId;
+use canon_store::git::GitCall;
+use chrono::Utc;
+
+use super::compare::Covered;
+use super::db::{Db, DbError};
+use super::hold::{self, Caller};
+use super::index::{index, IndexError, Indexed};
+use crate::cli::AuthorArgs;
+use crate::cli_error::{refused, CliError};
+
+/// What a run knows of the works.
+#[derive(Debug)]
+pub(crate) struct Place {
+    pub(crate) repo: PathBuf,
+    pub(crate) db: Db,
+    /// The name of the repository in `repo`.
+    pub(crate) here: String,
+    /// Every repository there is, `here` among them.
+    pub(crate) covered: Vec<Covered>,
+    /// The repositories the caller may write in, which is what the content of a private work takes.
+    writable: Vec<String>,
+    /// Whether a server keeps the holds for all.
+    pub(crate) served: bool,
+    /// The folder of the events of private works.
+    pub(crate) private: Option<PathBuf>,
+    /// After how many seconds without a call a hold is silent.
+    pub(crate) silent_after: i64,
+    /// Whether the server knows that an earlier call with the same key was recorded.
+    pub(crate) repeat: bool,
+    /// The sessions that called the server lately.
+    seen: Vec<SeenSession>,
+}
+
+/// The refusal of a database that cannot be used.
+pub(crate) fn db_error(error: &DbError) -> CliError {
+    match error {
+        DbError::Damaged(_) => refused("WORKS_DB_CORRUPT", error.to_string()),
+        DbError::Busy | DbError::Sql(_) | DbError::File(_) => {
+            refused("WORKS_DB_UNAVAILABLE", error.to_string())
+        }
+    }
+}
+
+impl From<DbError> for CliError {
+    fn from(error: DbError) -> Self {
+        db_error(&error)
+    }
+}
+
+fn index_error(error: IndexError) -> CliError {
+    match error {
+        IndexError::Db(error) => db_error(&error),
+        IndexError::Records(message) => crate::read_cause::repo_error(message),
+        IndexError::Items(error) => error,
+    }
+}
+
+/// What the server said, when there is one.
+fn told() -> Result<Option<WorksPlace>, CliError> {
+    let Ok(text) = std::env::var(WORKS_ENV) else {
+        return Ok(None);
+    };
+    serde_json::from_str(&text).map(Some).map_err(|error| {
+        refused(
+            "WORKS_DB_UNAVAILABLE",
+            format!("the server of this repository says where the works are in a form this canon does not read: {error}"),
+        )
+    })
+}
+
+/// `works:` of the `canon.yaml` in `repo`.
+fn settings(repo: &Path) -> Result<WorksSection, CliError> {
+    let text = canon_store::eio::read_to_string(repo.join("canon.yaml")).map_err(|e| {
+        crate::read_cause::config_error(format!("canon.yaml could not be read: {e}"))
+    })?;
+    let document = crate::one_answer::parse_config(&text)
+        .map_err(|e| crate::read_cause::config_error(format!("canon.yaml is not YAML: {e}")))?;
+    let section: Option<WorksSection> = document
+        .get("works")
+        .map(|section| serde_yaml::from_value(section.clone()))
+        .transpose()
+        .map_err(|e| {
+            crate::read_cause::config_error(format!("canon.yaml `works:` is malformed: {e}"))
+        })?
+        .flatten();
+    let section = section.unwrap_or_default();
+    if !(1..=87_600).contains(&section.silent_after_hours) {
+        return Err(crate::read_cause::config_error(
+            "canon.yaml `works.silent_after_hours` is malformed: it is a number from 1 to 87600",
+        ));
+    }
+    Ok(section)
+}
+
+/// The name of a repository that no server names and that came from nowhere. Its folder may be moved.
+const UNNAMED: &str = "this repository";
+
+/// The name of the repository in `repo` that no server names: `<owner>/<name>` of its `origin`, else [`UNNAMED`].
+fn local_name(repo: &Path) -> String {
+    let origin = GitCall::new(repo)
+        .args(["config", "--get", "remote.origin.url"])
+        .run()
+        .map_or_default(|out| out.stdout_trimmed());
+    let mut parts = origin
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .rsplit(['/', ':']);
+    match (parts.next(), parts.next()) {
+        (Some(name), Some(owner)) if !name.is_empty() && !owner.is_empty() => {
+            format!("{owner}/{name}")
+        }
+        _ => UNNAMED.to_string(),
+    }
+}
+
+/// The path of the database without reading or making one.
+pub(crate) fn database(repo: &Path) -> Result<PathBuf, CliError> {
+    Ok(told()?.map_or_else(
+        || repo.join(canon_model::paths::WORKS_DB_FILE),
+        |told| PathBuf::from(told.db),
+    ))
+}
+
+impl Place {
+    /// The place without reading a record.
+    fn open(repo: &Path) -> Result<Place, CliError> {
+        let silent_after = i64::from(settings(repo)?.silent_after_hours) * 3600;
+        let place = if let Some(told) = told()? {
+            Place {
+                repo: repo.to_path_buf(),
+                db: Db::open(Path::new(&told.db))?,
+                here: told.here,
+                writable: told
+                    .repositories
+                    .iter()
+                    .filter(|repository| repository.writable)
+                    .map(|repository| repository.name.clone())
+                    .collect(),
+                covered: told
+                    .repositories
+                    .into_iter()
+                    .map(|repository| Covered {
+                        name: repository.name,
+                        readable: repository.readable,
+                        not_ready: repository.not_ready,
+                    })
+                    .collect(),
+                served: true,
+                private: told.private.map(PathBuf::from),
+                silent_after,
+                repeat: told.repeat,
+                seen: told.seen,
+            }
+        } else {
+            let here = local_name(repo);
+            Place {
+                repo: repo.to_path_buf(),
+                db: Db::of_repository(repo, &here)?,
+                covered: vec![Covered {
+                    name: here.clone(),
+                    readable: true,
+                    not_ready: None,
+                }],
+                writable: vec![here.clone()],
+                here,
+                served: false,
+                private: None,
+                silent_after,
+                repeat: false,
+                seen: Vec::new(),
+            }
+        };
+        Ok(place)
+    }
+
+    /// The place, with the records of this repository read and the call of `caller` noted. What `caller` has not been told yet
+    /// is said as a warning.
+    pub(crate) fn enter(repo: &Path, caller: Option<&Caller>) -> Result<Place, CliError> {
+        let mut place = Place::open(repo)?;
+        place.read_records()?;
+        if let Some(caller) = caller {
+            for said in hold::called(place.db.conn(), caller, Utc::now())? {
+                crate::json_out::warn("WORK_TAKEN_OVER", said);
+            }
+        }
+        Ok(place)
+    }
+
+    fn read_records(&mut self) -> Result<Indexed, CliError> {
+        let indexed = index(
+            &mut self.db,
+            &self.here,
+            &self.repo,
+            self.private.as_deref(),
+        )
+        .map_err(index_error)?;
+        for seen in &self.seen {
+            hold::seen(
+                self.db.conn(),
+                &seen.actor,
+                &seen.session,
+                seen.at.timestamp(),
+            )?;
+        }
+        Ok(indexed)
+    }
+
+    /// Whether the caller may write in `repository`, and so read its private works.
+    pub(crate) fn may_write(&self, repository: &str) -> bool {
+        self.writable.iter().any(|name| name == repository)
+    }
+
+    /// The place, and what reading the records of this repository changed.
+    pub(crate) fn indexed(repo: &Path) -> Result<(Place, Indexed), CliError> {
+        let mut place = Place::open(repo)?;
+        let indexed = place.read_records()?;
+        Ok((place, indexed))
+    }
+}
+
+/// Who writes: the actor, one word, and the session.
+pub(crate) fn writer(author: &AuthorArgs) -> Result<(Caller, SessionId), CliError> {
+    let writer =
+        crate::workflow::write::writer(author.actor.as_deref(), author.session_id.as_ref())?;
+    let caller = Caller {
+        actor: writer.actor,
+        session: writer.session.to_string(),
+    };
+    Ok((caller, writer.session))
+}
+
+/// Who reads, when the environment names an actor and a session.
+pub(crate) fn reader() -> Option<Caller> {
+    let actor = std::env::var("CANON_ACTOR").ok()?.trim().to_string();
+    let session = crate::authors::session_of_environment()?;
+    (!actor.is_empty()).then_some(Caller { actor, session })
+}

@@ -59890,6 +59890,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -60484,6 +60485,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -60517,6 +60519,23 @@
           }
         ],
         "summary": "Record a question to a person",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -60530,6 +60549,25 @@
       "data": {
         "kind": "schemas",
         "operation": "works.ask",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "note": "why",
+              "session": "s1",
+              "whom": "bo"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "note": "why",
+              "whom": "bo"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -60888,6 +60926,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -60920,6 +60959,23 @@
           }
         ],
         "summary": "Record what a work keeps from going on",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -60933,6 +60989,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.block",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "on": "it",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "on": "it"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -61274,6 +61347,23 @@
           }
         ],
         "summary": "Hold a work nobody holds; the answer has its brief, its draft and the rows left",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -61287,6 +61377,21 @@
       "data": {
         "kind": "schemas",
         "operation": "works.claim",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -61410,7 +61515,7 @@
                 "type": "string"
               },
               "silent": {
-                "description": "No call came from this session for longer than `works.silent_after`: anybody may claim the work.",
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
                 "type": "boolean"
               },
               "since": {
@@ -61674,6 +61779,9 @@
             "cli": {
               "valueName": "ROW=WORK"
             },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
             "help": "The work that delivers a row instead, `<row>=<work>`",
             "name": "passed",
             "repeatable": true,
@@ -61813,6 +61921,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -61846,6 +61955,30 @@
           }
         ],
         "summary": "Close a work you hold with the result of each deliverable",
+        "validators": [
+          {
+            "arguments": [
+              "result"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "a result is a deliverable canon knows, an equals sign and a place that is not blank."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -61859,6 +61992,41 @@
       "data": {
         "kind": "schemas",
         "operation": "works.close",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "result": [
+                "size=1"
+              ],
+              "session": "s1"
+            },
+            {
+              "actor": "ada",
+              "result": [
+                "code="
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "result": [
+                "code=3f2a91bc"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "result": [
+                "code=3f2a91bc"
+              ]
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -61990,6 +62158,7 @@
               "passed": {
                 "description": "The work that delivers a row instead, `<row>=<work>`",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -62489,7 +62658,7 @@
                 "type": "string"
               },
               "silent": {
-                "description": "No call came from this session for longer than `works.silent_after`: anybody may claim the work.",
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
                 "type": "boolean"
               },
               "since": {
@@ -63908,6 +64077,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -63941,6 +64111,23 @@
           }
         ],
         "summary": "Hand a work you hold to somebody else, with a brief",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -63954,6 +64141,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.hand",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "session": "s1",
+              "to": "bo"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "to": "bo"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -64226,6 +64430,9 @@
             "cli": {
               "valueName": "NUMBER"
             },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
             "help": "Only the works that answer this directive",
             "name": "directive",
             "x-canon": {
@@ -64359,7 +64566,7 @@
                 "type": "string"
               },
               "silent": {
-                "description": "No call came from this session for longer than `works.silent_after`: anybody may claim the work.",
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
                 "type": "boolean"
               },
               "since": {
@@ -64397,6 +64604,7 @@
               },
               "directive": {
                 "description": "Only the works that answer this directive",
+                "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
                 "type": "string"
               },
               "item": {
@@ -64673,6 +64881,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -64705,6 +64914,23 @@
           }
         ],
         "summary": "Say of a work done separately whether that is right; for another agent than its author",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -64718,6 +64944,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.look",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "session": "s1",
+              "verdict": "same"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "verdict": "same"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -65002,6 +65245,9 @@
             "cli": {
               "valueName": "ROW=ACTOR"
             },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*$"
+            },
             "help": "Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need",
             "name": "deliver",
             "repeatable": true,
@@ -65012,6 +65258,9 @@
           {
             "cli": {
               "valueName": "ROW=PLACE"
+            },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
             },
             "help": "The closest thing there is for a row, `<row>=<place>`",
             "name": "closest",
@@ -65024,6 +65273,9 @@
             "cli": {
               "valueName": "ROW=PLACE"
             },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
             "help": "Where nothing was found for a row, `<row>=<place>`; goes with --words",
             "name": "looked",
             "repeatable": true,
@@ -65034,6 +65286,9 @@
           {
             "cli": {
               "valueName": "ROW=WORDS"
+            },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
             },
             "help": "The words used where nothing was found for a row, `<row>=<words>`",
             "name": "words",
@@ -65046,6 +65301,9 @@
             "cli": {
               "valueName": "ROW=PLACE"
             },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
             "help": "What may already do a row, `<row>=<place>`; goes with --tried and --gave",
             "name": "able",
             "repeatable": true,
@@ -65057,6 +65315,9 @@
             "cli": {
               "valueName": "ROW=INPUT"
             },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
             "help": "The input it was tried with, `<row>=<input>`",
             "name": "tried",
             "repeatable": true,
@@ -65067,6 +65328,9 @@
           {
             "cli": {
               "valueName": "ROW=OUTCOME"
+            },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
             },
             "help": "What it gave for that input, `<row>=<outcome>`",
             "name": "gave",
@@ -65103,6 +65367,9 @@
             "cli": {
               "valueName": "REASON:WORK"
             },
+            "domain": {
+              "pattern": "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$"
+            },
             "help": "Why a finished result is opened again: `after`, `omitted`, `wrong`, `changed` or `conflicts`, as `<reason>:<work>`",
             "name": "because",
             "x-canon": {
@@ -65113,6 +65380,9 @@
             "cli": {
               "valueName": "NUMBER"
             },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
             "help": "The number of a directive the work answers, never its text",
             "name": "directive",
             "repeatable": true,
@@ -65121,6 +65391,9 @@
             }
           },
           {
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$"
+            },
             "help": "A branch the work is done on",
             "name": "branch",
             "repeatable": true,
@@ -65149,6 +65422,9 @@
               "valueName": "WORK_ID"
             },
             "defaultNote": "canon makes one",
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]{1,128}$"
+            },
             "help": "The id of the new work (default: canon makes one)",
             "name": "work",
             "x-canon": {
@@ -65259,6 +65535,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -65292,6 +65569,46 @@
           }
         ],
         "summary": "Open a work on one or more items; whoever opens it holds it",
+        "validators": [
+          {
+            "arguments": [
+              "items",
+              "workKind",
+              "rows"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "a work about several items or with a list is no fix: it names its kind."
+          },
+          {
+            "arguments": [
+              "title"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the title is one line: it holds no line break."
+          },
+          {
+            "arguments": [
+              "answer"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -65305,6 +65622,76 @@
       "data": {
         "kind": "schemas",
         "operation": "works.open",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "items": [
+                "design#login",
+                "design#payment"
+              ],
+              "session": "s1"
+            },
+            {
+              "actor": "ada",
+              "items": [
+                "design#login"
+              ],
+              "rows": "rows.txt",
+              "session": "s1",
+              "workKind": "fix"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1",
+              "title": "Log\nin"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "answer": [
+                "later:5ad569a6"
+              ],
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            },
+            {
+              "actor": "ada",
+              "answer": [
+                "join"
+              ],
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "items": [
+                "design#login"
+              ]
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -65450,7 +65837,7 @@
                 "type": "string"
               },
               "silent": {
-                "description": "No call came from this session for longer than `works.silent_after`: anybody may claim the work.",
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
                 "type": "boolean"
               },
               "since": {
@@ -65471,6 +65858,7 @@
               "able": {
                 "description": "What may already do a row, `<row>=<place>`; goes with --tried and --gave",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65499,11 +65887,13 @@
               },
               "because": {
                 "description": "Why a finished result is opened again: `after`, `omitted`, `wrong`, `changed` or `conflicts`, as `<reason>:<work>`",
+                "pattern": "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$",
                 "type": "string"
               },
               "branch": {
                 "description": "A branch the work is done on",
                 "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65511,6 +65901,7 @@
               "closest": {
                 "description": "The closest thing there is for a row, `<row>=<place>`",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65518,6 +65909,7 @@
               "deliver": {
                 "description": "Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65525,6 +65917,7 @@
               "directive": {
                 "description": "The number of a directive the work answers, never its text",
                 "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65532,6 +65925,7 @@
               "gave": {
                 "description": "What it gave for that input, `<row>=<outcome>`",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65553,6 +65947,7 @@
               "looked": {
                 "description": "Where nothing was found for a row, `<row>=<place>`; goes with --words",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65590,6 +65985,7 @@
               "tried": {
                 "description": "The input it was tried with, `<row>=<input>`",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
@@ -65597,12 +65993,14 @@
               "words": {
                 "description": "The words used where nothing was found for a row, `<row>=<words>`",
                 "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
                   "type": "string"
                 },
                 "type": "array"
               },
               "work": {
                 "description": "The id of the new work (default: canon makes one)",
+                "pattern": "^[A-Za-z0-9._~:@-]{1,128}$",
                 "type": "string"
               },
               "workKind": {
@@ -65993,6 +66391,7 @@
           "UPSTREAM_UNAVAILABLE",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
+          "WORK_HOLD_REQUIRED",
           "WORK_HOLD_STALE",
           "WORK_NOT_FOUND",
           "WRITE_CONFIRMATION_TIMEOUT",
@@ -66027,6 +66426,23 @@
           }
         ],
         "summary": "Let go of a work, or of every work this session holds when none is named",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -66040,6 +66456,21 @@
       "data": {
         "kind": "schemas",
         "operation": "works.release",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "session": "s1",
+              "work": "5ad569a6"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "work": "5ad569a6"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -66365,6 +66796,23 @@
           }
         ],
         "summary": "Save the draft of the next brief of a work you hold",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -66378,6 +66826,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.save",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "file": "draft.md",
+              "id": "5ad569a6",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "file": "draft.md",
+              "id": "5ad569a6"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -66709,7 +67174,7 @@
                 "type": "string"
               },
               "silent": {
-                "description": "No call came from this session for longer than `works.silent_after`: anybody may claim the work.",
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
                 "type": "boolean"
               },
               "since": {
@@ -67089,6 +67554,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -67121,6 +67587,23 @@
           }
         ],
         "summary": "End a question, a wait or a block",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -67134,6 +67617,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.settle",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "note": "done",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "note": "done"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -67470,6 +67970,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -67502,6 +68003,23 @@
           }
         ],
         "summary": "Hold a work somebody else holds, with a reason that is recorded",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -67515,6 +68033,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.take-over",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "reason": "later",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "reason": "later"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -67638,7 +68173,7 @@
                 "type": "string"
               },
               "silent": {
-                "description": "No call came from this session for longer than `works.silent_after`: anybody may claim the work.",
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
                 "type": "boolean"
               },
               "since": {
@@ -68017,6 +68552,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -68049,6 +68585,23 @@
           }
         ],
         "summary": "Record what a work waits for",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -68062,6 +68615,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.wait",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "on": "it",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "on": "it"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -68400,6 +68970,7 @@
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
           "WRITE_FAILED",
+          "WRITE_INVALID",
           "WRITE_UNAVAILABLE"
         ],
         "examples": [
@@ -68432,6 +69003,23 @@
           }
         ],
         "summary": "Withdraw an open work; the reason is shown to the next who opens one on the same items",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -68445,6 +69033,23 @@
       "data": {
         "kind": "schemas",
         "operation": "works.withdraw",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "reason": "gone",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "reason": "gone"
+            }
+          ]
+        ],
         "schemas": {
           "BatchItem": {
             "description": "One element of a batch, in input order.",
@@ -73188,6 +73793,11 @@
             "code": "WORKFLOW_WAIVER_LASTING_APPLIES",
             "fix": "Nothing to do when the lasting waiver is meant; else a later pull request is not held to the one-pull-request waiver.",
             "meaning": "`workflows waive --one-pr` was recorded on a change that already has a waiver of the trigger without `--one-pr`: that one still covers the change in every pull request"
+          },
+          {
+            "code": "WORK_TAKEN_OVER",
+            "fix": "Stop working on it and give what you have to its new holder (`canon works get <id>`).",
+            "meaning": "another agent took over a work this session held; the message names the work, who took it and why. It is said once, with the next `canon works` answer"
           }
         ]
       }

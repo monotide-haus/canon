@@ -1069,6 +1069,7 @@ const WARNINGS: &[WarningInfo] = &[
     WarningInfo { code: "WORKFLOW_WAIVER_COVERS_PULL_REQUEST", meaning: "a waiver answers its trigger for the whole pull request that records it, every change in it included, except one whose brief lists a file the trigger covers", fix: "Nothing to do when the waiver is meant for the whole pull request." },
     WarningInfo { code: "WORKFLOW_WAIVER_KEEPS_STEPS", meaning: "a waiver was recorded on a change that already has recorded steps of a workflow the trigger requires: a waiver discards no record, so that workflow stays asked in full", fix: "Finish the steps of the workflow the change started." },
     WarningInfo { code: "WORKFLOW_WAIVER_LASTING_APPLIES", meaning: "`workflows waive --one-pr` was recorded on a change that already has a waiver of the trigger without `--one-pr`: that one still covers the change in every pull request", fix: "Nothing to do when the lasting waiver is meant; else a later pull request is not held to the one-pull-request waiver." },
+    WarningInfo { code: "WORK_TAKEN_OVER", meaning: "another agent took over a work this session held; the message names the work, who took it and why. It is said once, with the next `canon works` answer", fix: "Stop working on it and give what you have to its new holder (`canon works get <id>`)." },
 ];
 
 /// Extract the 0.58a `RECORD_CORRUPT` reason token from a `RecordMalformed` violation detail.
