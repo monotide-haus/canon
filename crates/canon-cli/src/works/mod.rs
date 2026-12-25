@@ -1,6 +1,6 @@
 //! The works of a repository and the items they are about (`docs/design/plan-graph.md`).
 
-mod act;
+pub(crate) mod act;
 pub(crate) mod arguments;
 pub(crate) mod claim;
 pub(crate) mod close;
@@ -9,14 +9,14 @@ pub mod db;
 pub(crate) mod describe;
 mod described;
 pub mod event;
-mod find;
-mod found;
+pub(crate) mod find;
+pub(crate) mod found;
 pub(crate) mod get;
 pub(crate) mod hand;
 pub mod hold;
 pub(crate) mod import;
 pub mod index;
-mod item_state;
+pub mod item_state;
 pub mod items;
 mod lines;
 pub(crate) mod list;

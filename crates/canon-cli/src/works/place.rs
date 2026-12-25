@@ -283,6 +283,20 @@ impl Place {
         Ok(place)
     }
 
+    /// [`Self::enter`] with the `items` of the repository, which the caller has read.
+    pub(crate) fn enter_with(
+        repo: &Path,
+        items: &Items,
+        left_out: &[LeftOut],
+        caller: &Caller,
+    ) -> Result<Place, CliError> {
+        let mut place = Place::with_items(repo, items, left_out)?;
+        place.note_seen()?;
+        place.caller = Some(caller.clone());
+        place.note_call()?;
+        Ok(place)
+    }
+
     fn read_records(&mut self) -> Result<Indexed, CliError> {
         let indexed = index(
             &mut self.db,
@@ -291,6 +305,12 @@ impl Place {
             self.private.as_deref(),
         )
         .map_err(index_error)?;
+        self.note_seen()?;
+        Ok(indexed)
+    }
+
+    /// Notes the sessions that called the server lately.
+    fn note_seen(&self) -> Result<(), CliError> {
         for seen in &self.seen {
             hold::seen(
                 self.db.conn(),
@@ -299,7 +319,7 @@ impl Place {
                 seen.at.timestamp(),
             )?;
         }
-        Ok(indexed)
+        Ok(())
     }
 
     /// Whether this repository has no code, so that its works are for others.

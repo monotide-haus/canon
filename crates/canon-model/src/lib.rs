@@ -4,7 +4,8 @@
 //! (`{schema, kind, at, actor}`, never a bare `by` string); the nine
 //! join-spine keys ([`ids`]) tie every kind together; [`evidence`]
 //! implements "malformed evidence is no evidence" (skip + violation,
-//! never panic); [`work_event`] holds the events of a work.
+//! never panic); [`work_event`] holds the events of a work, and
+//! [`item_event`] the lines about an item.
 //!
 //! JSON-schema export ([`schema_export`]) and the generated join-spine
 //! doc ([`join_spine_doc`]) are both driven by [`gen`], which the
@@ -24,6 +25,7 @@ pub mod files;
 pub mod fold;
 pub mod gen;
 pub mod ids;
+pub mod item_event;
 pub mod jcs;
 pub mod join_spine_doc;
 pub mod kind_registry;
@@ -56,10 +58,11 @@ pub use evidence::{
 };
 pub use fold::{fold_to_current_state, BindingSnapshot, FoldedState};
 pub use ids::{
-    regime_key, ChangeId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId,
-    ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkEventId, WorkId,
-    WorkflowEventId,
+    regime_key, ChangeId, ItemEventId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId,
+    RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder,
+    WorkEventId, WorkId, WorkflowEventId,
 };
+pub use item_event::{ItemContent, ItemEvent};
 pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
 pub use provenance::{
     decision_authority, delegation_authority, is_ticket_reference, is_valid_authority,

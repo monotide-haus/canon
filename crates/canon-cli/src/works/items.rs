@@ -18,12 +18,13 @@ use canon_model::files::canon_yaml::{ItemSource, ItemsSection};
 use canon_model::work_event::NotCompared;
 use canon_model::{path_glob, paths};
 use canon_store::code_commit;
+use canon_store::git::GitCall;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::item_state;
 pub use super::item_state::ItemState;
+use super::item_state::{self, Ground, Judged, Ref, States};
 use crate::brief_refs::{
     anchors_of, glob_matches, headings_of, id_at_end, linked_parts, normalize,
 };
@@ -34,7 +35,7 @@ use crate::json_out::Report;
 use crate::paging::PageMeta;
 
 /// The source of the scenarios.
-const SCENARIOS: &str = "scenario";
+pub(crate) const SCENARIOS: &str = "scenario";
 /// The source of the standing subjects.
 const STANDING: &str = "standing";
 
@@ -113,8 +114,25 @@ pub struct Source {
 pub struct ListedItem {
     #[serde(flatten)]
     pub item: Item,
-    /// What the works about it say: `in_work`, `built`, or `open` for neither.
+    /// The first that fits: `dropped`, `note` (nothing to build), `in_work`, `built`, `deferred`, else `open`.
     pub state: ItemState,
+    /// What the state stands on: works, scenarios, rows of surveys and lines about the item.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub grounds: Vec<Ground>,
+    /// The works about it and the scenarios below it that nobody has looked at since its meaning changed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_looked_at_since: Vec<Ref>,
+}
+
+impl ListedItem {
+    fn new(item: Item, judged: Judged) -> ListedItem {
+        ListedItem {
+            item,
+            state: judged.state,
+            grounds: judged.grounds,
+            not_looked_at_since: judged.not_looked_at_since,
+        }
+    }
 }
 
 /// The `items list` report.
@@ -125,7 +143,7 @@ pub struct ItemListReport {
     pub sources: Vec<Source>,
     /// What the states stand on.
     pub note: String,
-    /// The repositories, and in them the works, that were not read: no state says anything of them.
+    /// The repositories, in them the works, and the lines about items that were not read: no state says anything of them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_compared: Vec<NotCompared>,
     /// How many private works there are that the caller may not read. No state counts them. The number is that of all of them,
@@ -141,6 +159,8 @@ impl Report for ItemListReport {}
 pub struct Items {
     pub items: Vec<Item>,
     pub sources: Vec<Source>,
+    /// The changes the flow tags of a scenario name, by the id of its item.
+    pub(crate) changes: HashMap<String, Vec<String>>,
 }
 
 /// A source that could not be read.
@@ -184,9 +204,15 @@ pub(crate) fn parse_target(text: &str) -> Result<String, String> {
     parse_item_id(text)
 }
 
-/// `items.sources` of the `canon.yaml` in `repo`.
-fn configured(repo: &Path) -> Result<Vec<ItemSource>, CliError> {
-    let text = match canon_store::eio::read_to_string(repo.join("canon.yaml")) {
+/// `items.sources` of the `canon.yaml` in `repo`, or of the one `commit` has.
+fn configured(repo: &Path, commit: Option<&str>) -> Result<Vec<ItemSource>, CliError> {
+    let committed = commit.and_then(|commit| blob(repo, commit, "canon.yaml").ok());
+    let read = match committed {
+        Some(text) => Ok(text),
+        // on a server the settings are no file of the code
+        None => canon_store::eio::read_to_string(repo.join("canon.yaml")),
+    };
+    let text = match read {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => {
@@ -208,6 +234,23 @@ fn configured(repo: &Path) -> Result<Vec<ItemSource>, CliError> {
     Ok(section.unwrap_or_default().sources)
 }
 
+/// The text of the file at `path` in `commit`.
+fn blob(repo: &Path, commit: &str, path: &str) -> std::io::Result<String> {
+    use std::io::{Error, ErrorKind};
+    let file = GitCall::new(repo)
+        .args(["cat-file", "blob", &format!("{commit}:./{path}")])
+        .run()
+        .map_err(|error| {
+            let kind = if error.is_exit() {
+                ErrorKind::NotFound
+            } else {
+                ErrorKind::Other
+            };
+            Error::new(kind, error)
+        })?;
+    String::from_utf8(file.stdout).map_err(|error| Error::new(ErrorKind::InvalidData, error))
+}
+
 /// Whether a glob can match a file below the folder `folder`.
 fn enters(glob: &str, folder: &str) -> bool {
     let mut parts = folder.split('/');
@@ -224,14 +267,52 @@ fn enters(glob: &str, folder: &str) -> bool {
     false
 }
 
-/// The files the sources are read from: the working tree's, or on a server those of the commit that is judged.
+/// The files the sources are read from: the working tree's, or on a server those of the commit that is judged; or those of
+/// any commit.
 struct Files<'r> {
     repo: &'r Path,
+    /// The commit that was asked for, and its files.
+    at: Option<(&'r str, Vec<String>)>,
     /// The symbolic links of the commit; `None` for a working tree, where the file system says it.
     links: Option<HashSet<String>>,
 }
 
 impl<'r> Files<'r> {
+    /// The files of `commit`.
+    fn of_commit(repo: &'r Path, commit: &'r str) -> Result<Files<'r>, CliError> {
+        let listed = GitCall::new(repo)
+            .args(["ls-tree", "-r", "-z", commit])
+            .tree_listing()
+            .run()
+            .map_err(|error| {
+                crate::git_rev::no_commit(format!(
+                    "git cannot list the files of the commit {commit}: {error}"
+                ))
+            })?;
+        let (mut files, mut links) = (Vec::new(), HashSet::new());
+        for entry in String::from_utf8_lossy(&listed.stdout).split('\0') {
+            let Some((entry, path)) = entry.split_once('\t') else {
+                continue;
+            };
+            if entry.starts_with("120000 ") {
+                links.insert(path.to_string());
+            }
+            files.push(path.to_string());
+        }
+        Ok(Files {
+            repo,
+            at: Some((commit, files)),
+            links: Some(links),
+        })
+    }
+
+    fn text(&self, path: &str) -> std::io::Result<String> {
+        match &self.at {
+            Some((commit, _)) => blob(self.repo, commit, path),
+            None => crate::git_rev::read_text(self.repo, path),
+        }
+    }
+
     fn new(repo: &'r Path) -> Result<Files<'r>, CliError> {
         let links = match (code_commit::named(), code_commit::links(repo)) {
             (None, _) => None,
@@ -242,12 +323,20 @@ impl<'r> Files<'r> {
                 )))
             }
         };
-        Ok(Files { repo, links })
+        Ok(Files {
+            repo,
+            at: None,
+            links,
+        })
     }
 
     /// The files `glob` matches, sorted. The records under `.canon/` hold no items of this kind.
     fn matching(&self, glob: &str, place: &str) -> Result<Vec<String>, CliError> {
-        let Some(files) = crate::git_rev::worktree_files(self.repo) else {
+        let files = match &self.at {
+            Some((_, files)) => Some(files.clone()),
+            None => crate::git_rev::worktree_files(self.repo),
+        };
+        let Some(files) = files else {
             return Err(invalid(
                 place,
                 "git cannot list the files of the repository, so nothing can match",
@@ -300,7 +389,7 @@ impl<'r> Files<'r> {
         if self.links.is_none() {
             return self.repo.join(link).is_dir();
         }
-        let Ok(target) = crate::git_rev::read_text(self.repo, link) else {
+        let Ok(target) = self.text(link) else {
             return true;
         };
         let beside = link.rsplit_once('/').map_or("", |(folder, _)| folder);
@@ -322,7 +411,7 @@ impl<'r> Files<'r> {
                 format!("`{path}` is not a plain path to a file of the repository: it leaves it, or a symbolic link is on the way"),
             ));
         }
-        crate::git_rev::read_text(self.repo, path).map_err(|e| match e.kind() {
+        self.text(path).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => invalid(place, format!("`{path}` does not exist")),
             std::io::ErrorKind::InvalidData => {
                 invalid(place, format!("`{path}` is not UTF-8 text"))
@@ -559,8 +648,18 @@ impl Reading<'_> {
                             }
                         }
                     }
+                    let id = format!("{SCENARIOS}#{}/{}", root.id, scenario.scenario_id);
+                    let mut changes: Vec<String> = Vec::new();
+                    for flow in &scenario.flow_tags {
+                        if let Some((change, _)) = flow.split_once('.') {
+                            if !changes.iter().any(|held| held == change) {
+                                changes.push(change.to_string());
+                            }
+                        }
+                    }
+                    self.found.changes.insert(id.clone(), changes);
                     self.found.items.push(Item {
-                        id: format!("{SCENARIOS}#{}/{}", root.id, scenario.scenario_id),
+                        id,
                         source: SCENARIOS.to_string(),
                         title: scenario.title.clone(),
                         above,
@@ -644,9 +743,25 @@ impl Items {
     /// # Errors
     /// The settings or the list of files cannot be read, so no source can.
     pub fn read_apart(repo: &Path) -> Result<(Items, Vec<LeftOut>), CliError> {
-        let configured = configured(repo)?;
+        Items::read_files(repo, None)
+    }
+
+    /// [`Self::read_apart`] with the settings and the files as `commit` has them. The scenarios and their briefs are those of
+    /// now, so an item of the commit has below it the scenarios whose briefs still link it.
+    ///
+    /// # Errors
+    /// As [`Self::read_apart`], and when git does not know the commit.
+    pub fn read_apart_at(repo: &Path, commit: &str) -> Result<(Items, Vec<LeftOut>), CliError> {
+        Items::read_files(repo, Some(commit))
+    }
+
+    fn read_files(repo: &Path, commit: Option<&str>) -> Result<(Items, Vec<LeftOut>), CliError> {
+        let configured = configured(repo, commit)?;
         let mut reading = Reading {
-            files: Files::new(repo)?,
+            files: match commit {
+                Some(commit) => Files::of_commit(repo, commit)?,
+                None => Files::new(repo)?,
+            },
             found: Items::default(),
             sections: Sections::new(),
         };
@@ -781,13 +896,14 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     crate::paging::resume("items list", &page)?;
     let repo = resolve_repo_root(&args.repo);
     let items = Items::read(&repo)?;
-    let states = item_state::states(&repo, &items, &[])?;
-    let Items { items, sources } = items.select(args.source.as_deref(), args.below.as_deref())?;
+    let states = States::read(&repo, &items, &[])?;
+    let Items { items, sources, .. } =
+        items.select(args.source.as_deref(), args.below.as_deref())?;
     let items = items
         .into_iter()
-        .map(|item| ListedItem {
-            state: states.by_item.get(&item.id).copied().unwrap_or_default(),
-            item,
+        .map(|item| {
+            let judged = states.judged(&item.id);
+            ListedItem::new(item, judged)
         })
         .filter(|listed| args.item_state.is_none_or(|wanted| wanted == listed.state))
         .collect();
@@ -814,12 +930,18 @@ pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
                 crate::json_out::data_with_meta("items list", &report, meta.to_json());
                 return 0;
             }
-            for ListedItem { item, state } in &report.items {
+            for listed in &report.items {
+                let item = &listed.item;
                 let place = item
                     .path
                     .as_ref()
                     .map_or_default(|_| format!("  ({})", item.place()));
-                println!("{}  {}  {}{place}", item.id, item.title, state.as_str());
+                let state = listed.state.as_str();
+                let looked = match listed.not_looked_at_since.len() {
+                    0 => String::new(),
+                    count => format!("  not looked at since it changed: {count}"),
+                };
+                println!("{}  {}  {state}{place}{looked}", item.id, item.title);
             }
             if let Some(line) = meta.human_line() {
                 println!("{line}");
