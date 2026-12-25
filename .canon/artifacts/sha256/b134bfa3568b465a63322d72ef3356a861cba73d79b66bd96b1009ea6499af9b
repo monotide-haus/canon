@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::record_format_058a" tests="1" failures="0" errors="0"><testcase name="format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds" classname="canon-cli::record_format_058a" timestamp="2026-12-25T01:06:29.397+00:00" time="0.013" />
+        </testsuite><testsuite name="canon-model" tests="1" failures="0" errors="0"><testcase name="kind_registry::tests::compatible_changes_pass_stability_check" classname="canon-model" timestamp="2026-12-25T01:05:45.210+00:00" time="0.013" />
+        </testsuite></testsuites>
