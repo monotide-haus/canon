@@ -1,0 +1,51 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli" tests="2" failures="0" errors="0"><testcase name="evidence_attach::tests::a_case_binds_to_its_leading_scenario_id_never_to_one_it_mentions" classname="canon-cli" timestamp="2026-12-25T09:33:11.646+00:00" time="0.019" />
+        <testcase name="evidence_attach::tests::evidence_add_144_a_case_gives_a_record_for_every_id_its_title_starts_with" classname="canon-cli" timestamp="2026-12-25T09:33:11.666+00:00" time="0.015" />
+        </testsuite><testsuite name="canon-cli::works_commands" tests="33" failures="0" errors="0"><testcase name="works_close_01_a_deliverable_without_a_result_refuses_the_closing" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:56.952+00:00" time="3.166" />
+        <testcase name="works_close_02_the_result_is_shown_to_the_next_who_opens" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:57.271+00:00" time="1.124" />
+        <testcase name="works_close_03_the_next_work_gets_the_open_and_the_changed_rows" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:58.103+00:00" time="1.490" />
+        <testcase name="works_close_04_and_09_every_row_has_a_state_and_the_list_says_when_it_was_true" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:58.281+00:00" time="1.528" />
+        <testcase name="works_close_05_and_08_a_merged_branch_offers_its_commit_and_another_says_it_has_none" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:58.396+00:00" time="1.675" />
+        <testcase name="works_close_06_two_clones_that_close_one_work_keep_both_results" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:58.867+00:00" time="2.524" />
+        <testcase name="works_close_07_without_versions_only_the_open_rows_come_back" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:59.035+00:00" time="1.516" />
+        <testcase name="works_hold_01_of_two_claims_at_once_one_holds" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:59.594+00:00" time="3.577" />
+        <testcase name="works_hold_02_and_03_the_receiver_goes_on_and_the_former_holder_cannot_save" classname="canon-cli::works_commands" timestamp="2026-12-25T09:31:59.809+00:00" time="2.672" />
+        <testcase name="works_hold_04_the_end_of_a_session_frees_what_it_holds" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:00.073+00:00" time="2.685" />
+        <testcase name="works_hold_05_a_silent_hold_is_free_for_another_and_its_holder_goes_on_when_back_first" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:00.119+00:00" time="2.408" />
+        <testcase name="works_hold_08_without_a_server_a_hold_is_known_in_this_folder_alone" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:00.553+00:00" time="1.163" />
+        <testcase name="works_hold_09_a_lost_database_is_read_again_from_the_records" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:01.393+00:00" time="2.912" />
+        <testcase name="works_hold_10_a_question_a_wait_and_a_block_end_with_what_ended_them" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:01.436+00:00" time="3.758" />
+        <testcase name="works_hold_11_claims_and_drafts_make_no_record" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:01.717+00:00" time="3.962" />
+        <testcase name="works_hold_12_and_13_a_live_hold_is_taken_over_with_a_reason_alone" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:02.483+00:00" time="2.112" />
+        <testcase name="works_open_01_a_small_fix_opens_with_its_target_alone" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:02.528+00:00" time="0.764" />
+        <testcase name="works_open_02_an_open_work_on_the_same_item_asks_for_an_answer" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:02.761+00:00" time="1.305" />
+        <testcase name="works_open_03_and_04_half_of_the_shorter_list_asks_and_one_row_less_is_shown" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:03.172+00:00" time="1.088" />
+        <testcase name="works_open_05_a_work_on_an_item_above_or_below_is_only_shown" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:03.294+00:00" time="1.362" />
+        <testcase name="works_open_06_to_10_and_23_each_refusal_comes_in_its_order_and_alone" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:04.052+00:00" time="2.640" />
+        <testcase name="works_open_09_a_work_that_found_nothing_of_the_kind_is_not_asked_for_a_trial" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:04.067+00:00" time="0.655" />
+        <testcase name="works_open_11_a_reason_and_the_result_are_the_whole_answer" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:04.262+00:00" time="3.083" />
+        <testcase name="works_open_12_a_separate_work_goes_on_and_is_read_later_by_another" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:04.306+00:00" time="2.084" />
+        <testcase name="works_open_13_an_answer_needs_a_reference_that_can_be_opened" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:04.596+00:00" time="0.807" />
+        <testcase name="works_open_14_a_withdrawn_work_is_shown_with_its_reason" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:04.661+00:00" time="0.425" />
+        <testcase name="works_open_15_a_directive_is_a_number_and_not_a_text" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:04.723+00:00" time="1.261" />
+        <testcase name="works_open_17_and_22_a_work_over_two_repositories_is_compared_in_both" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:05.087+00:00" time="3.809" />
+        <testcase name="works_open_19_a_repeat_after_a_lost_answer_opens_nothing_new" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:05.195+00:00" time="1.324" />
+        <testcase name="works_search_01_and_02_every_repository_answers_each_word_with_a_line" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:05.409+00:00" time="7.025" />
+    <testcase name="works_search_03_the_result_named_as_current_is_shown_first" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:05.685+00:00" time="1.787" />
+        <testcase name="works_search_04_a_repository_the_caller_may_not_read_is_counted_and_not_shown" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:05.988+00:00" time="2.500" />
+        <testcase name="works_search_05_a_word_of_two_characters_is_found" classname="canon-cli::works_commands" timestamp="2026-12-25T09:32:06.392+00:00" time="0.954" />
+        </testsuite><testsuite name="canon-server::client" tests="2" failures="0" errors="0"><testcase name="works_hold_06_a_work_written_down_without_the_server_opens_once" classname="canon-server::client" timestamp="2026-12-25T09:34:01.598+00:00" time="27.822" />
+    <testcase name="works_hold_07_a_draft_that_comes_too_late_stays_on_the_machine" classname="canon-server::client" timestamp="2026-12-25T09:34:01.886+00:00" time="26.140" />
+        </testsuite><testsuite name="canon-server::works" tests="12" failures="0" errors="0"><testcase name="works_hold_11_claims_and_drafts_make_no_record_and_take_the_right_to_write" classname="canon-server::works" timestamp="2026-12-25T09:34:55.922+00:00" time="26.496" />
+        <testcase name="works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_private_work" classname="canon-server::works" timestamp="2026-12-25T09:35:07.797+00:00" time="31.109" />
+        <testcase name="works_open_17_a_work_over_two_repositories_is_one_work" classname="canon-server::works" timestamp="2026-12-25T09:35:08.669+00:00" time="24.006" />
+        <testcase name="works_open_18_two_openings_at_once_on_one_item_do_not_both_pass_unasked" classname="canon-server::works" timestamp="2026-12-25T09:35:08.909+00:00" time="43.459" />
+        <testcase name="works_open_19_an_opening_killed_before_its_commit_opens_once" classname="canon-server::works" timestamp="2026-12-25T09:35:12.999+00:00" time="29.053" />
+        <testcase name="works_open_19_an_opening_killed_before_the_index_opens_once" classname="canon-server::works" timestamp="2026-12-25T09:35:17.457+00:00" time="29.254" />
+        <testcase name="works_open_19_an_opening_the_host_took_before_the_kill_opens_once" classname="canon-server::works" timestamp="2026-12-25T09:35:22.420+00:00" time="32.018" />
+        <testcase name="works_open_20_a_server_without_a_backup_folder_refuses_a_private_work" classname="canon-server::works" timestamp="2026-12-25T09:35:23.515+00:00" time="22.205" />
+        <testcase name="works_open_21_a_private_work_outlives_the_database" classname="canon-server::works" timestamp="2026-12-25T09:35:29.873+00:00" time="26.757" />
+        <testcase name="works_open_22_an_opening_says_which_repositories_were_not_compared" classname="canon-server::works" timestamp="2026-12-25T09:35:32.676+00:00" time="25.688" />
+        <testcase name="works_search_02_a_repository_that_cannot_be_read_has_a_line_that_says_so" classname="canon-server::works" timestamp="2026-12-25T09:35:38.907+00:00" time="24.557" />
+        <testcase name="works_search_04_a_repository_the_token_does_not_cover_is_counted_and_not_shown" classname="canon-server::works" timestamp="2026-12-25T09:35:42.055+00:00" time="23.947" />
+    </testsuite></testsuites>

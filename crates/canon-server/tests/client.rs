@@ -9,6 +9,7 @@ use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use canon_server::code::{Code, Source, Sources};
@@ -84,7 +85,7 @@ fn serve(fixture: Fixture) -> Server {
         .unwrap();
     let report: Value = serde_json::from_slice(&made.stdout).unwrap();
     let token = report["data"]["token"].as_str().unwrap().to_string();
-    let (child, listen, log) = listening(&settings, "127.0.0.1:0");
+    let (child, listen, log) = listening(&settings, &own_address());
     Server {
         child,
         url: format!("http://{listen}"),
@@ -93,6 +94,18 @@ fn serve(fixture: Fixture) -> Server {
         settings,
         log,
     }
+}
+
+/// A free port on an address of this server alone, so that nobody takes the port while the server is away.
+fn own_address() -> String {
+    static STARTED: AtomicU8 = AtomicU8::new(0);
+    // only Linux answers on all of 127.0.0.0/8 without being told
+    if !cfg!(target_os = "linux") {
+        return "127.0.0.1:0".to_string();
+    }
+    let [.., high, low] = std::process::id().to_be_bytes();
+    let nth = STARTED.fetch_add(1, Ordering::Relaxed);
+    format!("127.{}.{high}.{low}:0", 1 + nth)
 }
 
 /// Starts the server at `listen`: its process, its address and what it writes to its log.

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-064",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T08:30:50.140771576Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-64-title-ids",
+  "code_tree": "e03091fa959f5a91d3f7b587feaf10340aa4a899",
+  "digest": "sha256:f4caa4668fa90048ef29c7806999af8a4959d36566040e87dabf73f57a833368",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "        let is_of_id =\n            |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-');\n        let end = next.bytes().take_while(|b| is_of_id(*b)).count();\n        let (token, after) = next.split_at(end);\n        if next.len() == rest.len() || !is_id(token) {\n            return None;",
+    "prefix": "trim_start_matches([' ', ',']);\n",
+    "suffix": "\n        }\n        rest = after;"
+  },
+  "file_ref": "crates/canon-cli/src/evidence_attach.rs:1309-1314",
+  "introduced_by": "fd4b4e16e796985cf63fcb7b8d1a3c58a4f319f8",
+  "kind": "finding",
+  "review_id": "01MAP55WMRQW94BPFY4YMZCQRW",
+  "reviewed_sha": "30bdfd0f608b17b9325b38b19a8506e5c139af25",
+  "reviewer": "plan-reviewer-064",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A later id followed by a full stop or a hyphen (a.b.01, a.b.02. text) is not read as an id: it gets no record and is not named as skipped, and the ids after it are lost with it.",
+  "worktree_dirty": false
+}

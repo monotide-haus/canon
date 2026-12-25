@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-064",
+    "role": "reviewer",
+    "session_id": "01a2a5ca-f6c9-73e3-893d-b85712b594ac"
+  },
+  "at": "2026-12-25T09:41:30.270684281Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "0c89fcd11eaf744969705d0d33f52c6da784d91a",
+  "digest": "sha256:cf3d6a43e783c70d4ffe6a77d7f877a77aca2d88ac726d1b105a4d4bcadd4453",
+  "kind": "review",
+  "pin": "c93e61dfeab2a39b310c66373630e05d3ae3f6d5",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:evidence_attach::tests::a_case_binds_to_its_leading_scenario_id_never_to_one_it_mentions",
+          "junit:evidence_attach::tests::evidence_add_144_a_case_gives_a_record_for_every_id_its_title_starts_with"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b598681c874ffa0900fafdfc63d4984c433dde983260b641c7a801d7b995f0aa",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "c93e61dfeab2a39b310c66373630e05d3ae3f6d5"
+  },
+  "review_id": "01MAP97CGZGVC8PW8ZY64QN53F",
+  "reviewer": "scenario-reviewer-064",
+  "reviewer_harness": "omp",
+  "scenario_id": "evidence.add.146",
+  "schema": 3,
+  "worktree_dirty": false
+}
