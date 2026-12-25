@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:53.220101498Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:e74992c6a81deb76eaf925c0e5c8df5bd22299d73cbd37d5a8a09cdf7ce3a651",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `links.items`는 항목의 번호 목록이다. 절이나 화면을 적으면 그 아래의 절과 줄까지 함께 센다. 그 아래의 시나리오는 따로 세지 않고, 절이 지어졌는지의 근거로만 쓴다. 시나리오를 직접 적으면 그것을 센다.",
+    "prefix": " 자리를 적어 거절한다.\n\n### F2 마일스톤의 상태\n\n",
+    "suffix": "\n- `links.works`는 일의 번호 목록이다. 옛 "
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:79",
+  "kind": "finding",
+  "review_id": "01MAQJ54KKKMEDY1K3BS02JEB7",
+  "reviewed_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "reviewer": "plan-reviewer-066",
+  "round": 2,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "State gaps left: a scenario named directly has no ground from its own evidence and review; say who records --looked on a closed or unheld work (the design says 'until somebody looks'); say whether a nothing-to-build item counts as ended for in_progress.",
+  "worktree_dirty": false
+}

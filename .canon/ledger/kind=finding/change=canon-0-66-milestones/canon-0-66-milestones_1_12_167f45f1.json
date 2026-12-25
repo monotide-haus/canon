@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:50.930956522Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:1abe4f80839bca27bf9107cff7310964ce61a8077deab3f282af28844c9431ff",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "| \"canon lists every item of the old one. Its author says of each: same, changed, split into others, or dropped\" (Replacing a design) | F3에서 그대로 짓는다 | 저절로 적는 것 하나를 더한다. 파일만 옮겨 간 절은 canon이 「같음」으로 적을 줄을 만들어 준다. 장 하나를 옮기면 수십 줄이 되기 때문이다 |",
+    "prefix": " 명령이 없다. 상태는 부를 때마다 계산한다 | 없음 |\n",
+    "suffix": "\n| \"A merge that makes an item d"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:19",
+  "kind": "finding",
+  "reason": "The Materials table now states the narrowing to vanished ids, the retired mark and reuse refusal, the optional replacement of a drop and F5 with where it comes from.",
+  "resolution_code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "resolution_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 12,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "State in the Materials table where the brief reads the design narrowly: only vanished ids are listed and a kept id counts as same, a retired mark stands for a line without destination or decision, reuse is refused besides the merge rule, dropped takes no replacement although the Items section names one, and F5 is added beyond stage 3 (its works hand line has no source).",
+  "worktree_dirty": false
+}

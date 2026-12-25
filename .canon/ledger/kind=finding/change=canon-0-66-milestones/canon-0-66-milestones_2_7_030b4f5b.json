@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:53.499824612Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:ea41b1242e367871fc56b7597a36df20f8a37497b66c8178f8b1eecd803675ab",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 전체: 새 칸과 새 설정을 쓰지 않는 저장소에서 0.65와 달라지는 것은 셋뿐이다. 항목의 자리를 적은 저장소에 F3의 거절이 생긴다. 항목의 상태에 새 근거 둘이 더해진다. F5의 알림이 나온다. 항목의 자리가 없는 저장소에서는 F5의 알림뿐이다.",
+    "prefix": "도 승인은 되고, 승인 기록에 그 줄을 보였다고 남는다.\n",
+    "suffix": "\n\n## Questions and assumptions\n\n"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:159",
+  "kind": "finding",
+  "review_id": "01MAQJ54KKKMEDY1K3BS02JEB7",
+  "reviewed_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "reviewer": "plan-reviewer-066",
+  "round": 2,
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Small leftovers: the survey-row ground also reaches scenario and standing items in a repository without item sources, so 'only the F5 notices' is slightly too strong; works look is still among the user names (line 61); line 19 promises a count of kept ids that F3 does not mention.",
+  "worktree_dirty": false
+}
