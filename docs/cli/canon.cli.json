@@ -61012,6 +61012,14 @@
             }
           },
           {
+            "help": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+            "name": "noWait",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--no-wait"
+            }
+          },
+          {
             "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
@@ -61250,6 +61258,10 @@
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
+              },
+              "noWait": {
+                "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+                "type": "boolean"
               },
               "note": {
                 "description": "The question in one line",
@@ -61854,6 +61866,14 @@
             "required": true
           },
           {
+            "help": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+            "name": "noWait",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--no-wait"
+            }
+          },
+          {
             "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
@@ -62130,6 +62150,10 @@
                 "description": "The work: its id, or 8 or more digits of its short number",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
+              },
+              "noWait": {
+                "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+                "type": "boolean"
               },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
@@ -62494,6 +62518,14 @@
             }
           },
           {
+            "help": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+            "name": "noWait",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--no-wait"
+            }
+          },
+          {
             "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
@@ -62781,6 +62813,10 @@
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
+              },
+              "noWait": {
+                "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+                "type": "boolean"
               },
               "number": {
                 "description": "The number of your hold (default: the hold this actor and session have)",
@@ -65713,6 +65749,13 @@
                 ],
                 "description": "The list, counted by state."
               },
+              "rowsLeft": {
+                "description": "The rows of the list that are left, while the work is open.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "saidTwice": {
                 "description": "What two clones both did, where the first counts.",
                 "items": {
@@ -66349,6 +66392,14 @@
             }
           },
           {
+            "help": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+            "name": "noWait",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--no-wait"
+            }
+          },
+          {
             "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
@@ -66585,6 +66636,10 @@
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
+              },
+              "noWait": {
+                "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+                "type": "boolean"
               },
               "number": {
                 "description": "The number of your hold (default: the hold this actor and session have)",
@@ -70866,6 +70921,14 @@
             }
           },
           {
+            "help": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+            "name": "noWait",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--no-wait"
+            }
+          },
+          {
             "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
@@ -71152,6 +71215,10 @@
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
+              },
+              "noWait": {
+                "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+                "type": "boolean"
               },
               "reason": {
                 "description": "Why it is taken from its holder, who is told",
@@ -76852,6 +76919,11 @@
             "code": "WORKFLOW_WAIVER_LASTING_APPLIES",
             "fix": "Nothing to do when the lasting waiver is meant; else a later pull request is not held to the one-pull-request waiver.",
             "meaning": "`workflows waive --one-pr` was recorded on a change that already has a waiver of the trigger without `--one-pr`: that one still covers the change in every pull request"
+          },
+          {
+            "code": "WORK_COPY",
+            "fix": "Go on with the work. `canon works get <id>` gives the work as it is once the server answers.",
+            "meaning": "the canon server is away, and the answer is the copy this machine has of a work the caller holds; the message says from when it is, and what others did since is not in it"
           },
           {
             "code": "WORK_KEPT",

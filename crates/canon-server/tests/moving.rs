@@ -539,11 +539,24 @@ fn a_call_that_waits_for_the_git_host_is_recorded_once() {
     place.done(&["open", "--repository", WORK]);
     let served = place.serve();
     served.ok(WORK, ADA, &["works", "get", "w1"]);
-    let commits = || git(&bare, &["rev-list", "--count", "main"]).trim().parse::<u32>().unwrap();
+    let commits = || {
+        git(&bare, &["rev-list", "--count", "main"])
+            .trim()
+            .parse::<u32>()
+            .unwrap()
+    };
     let before = commits();
     let down = &place.host.as_ref().unwrap().manner.down;
     down.store(true, Ordering::SeqCst);
-    let ask = ["works", "ask", "w1", "--whom", "sam", "--note", "which one?"];
+    let ask = [
+        "works",
+        "ask",
+        "w1",
+        "--whom",
+        "sam",
+        "--note",
+        "which one?",
+    ];
     let (waiting, _) = served.waiting(WORK, BO, &ask);
     down.store(false, Ordering::SeqCst);
     let (ok, asked) = answer(&waiting.wait_with_output().unwrap());

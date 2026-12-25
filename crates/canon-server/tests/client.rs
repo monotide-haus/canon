@@ -1040,7 +1040,14 @@ fn a_claim_waits_while_the_server_migrates_its_records() {
         true
     };
     store
-        .write(&widget, &server.fixture.main, &writer, "findings.create", &[], &mut older)
+        .write(
+            &widget,
+            &server.fixture.main,
+            &writer,
+            "findings.create",
+            &[],
+            &mut older,
+        )
         .unwrap();
     drop(store);
     server.start_again();

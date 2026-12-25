@@ -382,7 +382,7 @@ canon workflows status add-login --json
 ```
 ```text
 # Record a question to a person
-usage: canon works ask <ID> --whom <NAME> --actor <ACTOR_ID> (--ref <TEXT> | --note <TEXT>) [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works ask <ID> --whom <NAME> --actor <ACTOR_ID> (--ref <TEXT> | --note <TEXT>) [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
 canon works ask 5ad569a6 --whom "the owner" --note "which of the two?" --actor ada --session s-1 --json
@@ -396,14 +396,14 @@ canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json
 ```
 ```text
 # Hold a work nobody holds; the answer has its brief, its draft and the rows left
-usage: canon works claim <ID> --actor <ACTOR_ID> [--session <SESSION_ID>]
+usage: canon works claim <ID> --actor <ACTOR_ID> [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
 canon works claim 5ad569a6 --actor ada --session s-1 --json
 ```
 ```text
 # Close a work you hold with the result of each deliverable
-usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--number <N>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
 canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json
@@ -424,7 +424,7 @@ canon works get 5ad569a6 --json
 ```
 ```text
 # Hand a work you hold to somebody else, with a brief
-usage: canon works hand <ID> --receiver <NAME> --actor <ACTOR_ID> [--file <PATH>] [--rows <PATH>] [--number <N>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works hand <ID> --receiver <NAME> --actor <ACTOR_ID> [--file <PATH>] [--rows <PATH>] [--number <N>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
 canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-1 --json
@@ -480,7 +480,7 @@ canon works settle 5ad569a6 --note "the first one" --actor ada --session s-1 --j
 ```
 ```text
 # Hold a work somebody else holds, with a reason that is recorded
-usage: canon works take-over <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works take-over <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
 canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor ada --session s-1 --json
