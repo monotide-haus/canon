@@ -125,6 +125,8 @@ pub(crate) struct Call<'a> {
     asked: Value,
     /// Whether the call only says what it would write (`--dry-run`): it is refused as the call that writes is.
     pub(crate) dry_run: bool,
+    /// The commit that is judged, set once a line may be written: both are found out once for all the lines of a call.
+    ready: OnceCell<Option<Sha>>,
     /// The commit where the range of `--diff` begins.
     base: Option<String>,
     /// [`Self::before`], read at most once.
@@ -152,6 +154,7 @@ impl<'a> Call<'a> {
             key: key.idempotency_key.as_deref(),
             asked,
             dry_run: false,
+            ready: OnceCell::new(),
             base: None,
             before: OnceCell::new(),
         })
@@ -225,15 +228,19 @@ impl<'a> Call<'a> {
             Some(item) => self.lines.next(item),
             None => self.lines.next_of_source(content.source()),
         };
-        let commit = crate::git_rev::resolve_rev(self.repo(), code_commit::head())
-            .ok()
-            .and_then(|commit| Sha::parse(&commit).ok());
+        let commit = if let Some(commit) = self.ready.get() {
+            commit.clone()
+        } else {
+            record::check_line(&self.place)?;
+            let commit = crate::git_rev::resolve_rev(self.repo(), code_commit::head())
+                .ok()
+                .and_then(|commit| Sha::parse(&commit).ok());
+            self.ready.get_or_init(|| commit).clone()
+        };
         let recorder = Recorder::new(self.repo(), &self.caller, self.session.clone());
         let id = Ids::of(&self.place, self.key, &self.asked).item_event()?;
         let event = recorder.item_event(id, seq, commit, content);
-        if self.dry_run {
-            record::check_line(&self.place)?;
-        } else {
+        if !self.dry_run {
             record::write_line(&self.place, &event)?;
             self.place.answered()?;
         }
