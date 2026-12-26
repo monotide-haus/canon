@@ -126,7 +126,7 @@ fn directives_works_01_a_work_on_one_part_moves_that_part_alone() {
 fn directives_works_02_a_work_on_the_whole_finishes_no_part_and_is_shown_beside_it() {
     let shop = shop();
     let gone = open(&shop, "design#payment", "41/2");
-    let work = shop.opened("ada", &["directive:41"]);
+    let work = open(&shop, "design#login", "41");
     shop.ok("ada", &["works", "withdraw", &gone, "--reason", "not now"]);
     assert_eq!(
         state(&shop, "41/2"),
@@ -145,7 +145,7 @@ fn directives_works_02_a_work_on_the_whole_finishes_no_part_and_is_shown_beside_
         json!([{"directive": "41/2", "state": "open"}])
     );
     // a directive whose parts nobody named is done by the work on it
-    let other = shop.opened("ada", &["directive:42"]);
+    let other = open(&shop, "design#lockout", "42");
     close(&shop, &other);
     assert_eq!(state(&shop, "42"), "done");
 }
@@ -220,6 +220,27 @@ fn directives_works_04_the_last_thing_that_happened_decides_and_open_forgets_wha
     let part = get(&shop, "41/1");
     assert_eq!(part["state"], "open", "{part:#}");
     assert_eq!(part["line"]["directive"], "41");
+}
+
+#[test]
+fn directives_works_06_a_work_of_no_repository_whose_target_is_the_number_counts() {
+    let shop = shop();
+    let targets = ["directive:41/2"];
+    shop.record(
+        "w1",
+        1,
+        &json!({"event": "open", "at": "2026-12-09T10:00:00Z", "work_kind": "fix", "title": "t", "for_repositories": [], "targets": targets}),
+    );
+    let part = get(&shop, "41/2");
+    assert_eq!(part["state"], "in_work", "{part:#}");
+    assert_eq!(ids(&part["works"]), ["w1"]);
+    shop.record(
+        "w1",
+        2,
+        &json!({"event": "close", "at": "2026-12-10T10:00:00Z", "results": [{"row": "code", "commit": "3f2a91bc"}]}),
+    );
+    assert_eq!(state(&shop, "41/2"), "done");
+    assert_eq!(state(&shop, "41/1"), "open");
 }
 
 #[test]
@@ -806,10 +827,12 @@ fn directives_server_02_a_work_of_another_repository_builds_the_item_and_names_t
         state_in(&server, "acme/shop", "42")["works"][0]["repository"],
         "acme/api"
     );
+    let commit = git(server.shop("acme/api").repo(), &["rev-parse", "HEAD"]);
+    let code = format!("code={commit}");
     on(
         &server,
         "acme/api",
-        &["works", "close", work, "--delivered", "code=3f2a91bc"],
+        &["works", "close", work, "--delivered", &code],
     );
     for number in ["41", "42"] {
         assert_eq!(

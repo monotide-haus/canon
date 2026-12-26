@@ -50,3 +50,13 @@ Feature: directives state
     Given a part with a finished build, a study and a withdrawn work, and a finished work on the whole
     When the part is judged
     Then the build decides and the others are beside it, each with the number it names
+
+  # canon: {"schema":1,"at":"2026-12-26T08:37:37Z","actor":{"agent_id":"canon-directives-067"}}
+  @subject:directives
+  @case:edge
+  @flow:canon-0-67-directives.F2
+  @directives.state.06
+  Scenario: Of two lines of one moment the one with the later record id counts
+    Given two repositories that said different things of one directive at the same moment
+    When the directive is asked for
+    Then the line with the later record id decides, whichever repository is read first

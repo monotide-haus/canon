@@ -627,7 +627,8 @@
         "preservation_event",
         "scenario_state",
         "finding_settlement",
-        "item_event"
+        "item_event",
+        "directive_event"
       ]
     },
     "ReviewArtifact": {

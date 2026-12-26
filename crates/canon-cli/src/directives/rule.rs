@@ -1121,6 +1121,36 @@ mod tests {
     }
 
     #[test]
+    fn directives_state_06_of_two_lines_of_one_moment_the_one_with_the_later_record_id_counts() {
+        let line = |repository: &str, id: &str, said: serde_json::Value| {
+            let mut event = json!({
+                "schema": 1, "kind": "directive_event", "at": "2026-12-26T10:00:00Z", "actor": {"agent_id": "ada"},
+                "event_id": id, "directive": "41"
+            });
+            let said = said.as_object().unwrap().clone();
+            event.as_object_mut().unwrap().extend(said);
+            Line {
+                repository: repository.into(),
+                event: serde_json::from_value(event).unwrap(),
+            }
+        };
+        let answered = json!({"event": "answered", "decision": "#12"});
+        let nothing = json!({"event": "nothing", "reason": "it is so"});
+        let (first, second) = ("01KDC7J3000000000000000001", "01KDC7J3000000000000000002");
+        for (app, api, wanted) in [(first, second, Nothing), (second, first, Answered)] {
+            let mut lines = vec![
+                line("app", app, answered.clone()),
+                line("api", api, nothing.clone()),
+            ];
+            for _ in 0..2 {
+                let known = Known::of(Vec::new(), lines.clone());
+                assert_eq!(known.judge("41").state, wanted);
+                lines.reverse();
+            }
+        }
+    }
+
+    #[test]
     fn directives_state_04_an_item_with_another_name_is_the_same_item_when_it_is_settled_again() {
         play(&[
             Item("app:d#old", ItemState::Open),

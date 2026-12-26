@@ -50,3 +50,13 @@ Feature: directives works
     Given a record of an earlier version with directive: before the number
     When the number is asked for, and calls give one with the prefix
     Then the record counts, and each call is refused with the number to write
+
+  # canon: {"schema":1,"at":"2026-12-26T08:36:01Z","actor":{"agent_id":"canon-directives-067"}}
+  @subject:directives
+  @case:happy
+  @flow:canon-0-67-directives.F1
+  @directives.works.06
+  Scenario: A work of no repository that has the directive as its target counts
+    Given an open work for no repository with directive: and the number of a part as its target
+    When it ends with a result
+    Then the part goes from in work to done, and the other part stays open

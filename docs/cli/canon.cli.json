@@ -467,6 +467,10 @@
             "summary": "What a work can be about, read from the files that hold it, and what became of each"
           },
           {
+            "collection": "directives",
+            "summary": "What became of the directives a team was given: in work, done, settled into an item, answered, nothing to do, or open"
+          },
+          {
             "collection": "works",
             "summary": "Who does what about which item, what came of it, and who holds it now"
           },
@@ -683,6 +687,22 @@
             "effect": "write",
             "operation": "demo-review",
             "summary": "Record the demo repo's missing reviewer evidence (gate turns GREEN)"
+          },
+          {
+            "effect": "read",
+            "operation": "directives.get",
+            "summary": "Show one directive with everything its state stands on: works, line, items, and the things it asks for"
+          },
+          {
+            "effect": "read",
+            "operation": "directives.list",
+            "summary": "Say of each directive you name what became of it: its state, the works and the line it stands on, and when it last moved"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "directives.mark",
+            "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that there is nothing to do, or that it is open again"
           },
           {
             "effect": "write",
@@ -13615,6 +13635,1768 @@
     },
     {
       "arguments": {
+        "operation": "directives.get"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The number of the directive with `/` written `~`, as `directives list` prints it under `id`: `41~2` for `41/2`",
+            "name": "id",
+            "required": true
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "ITEM_SOURCE_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "id": "41"
+          }
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "operation": "directives.get",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DirectiveGetReport"
+          }
+        ],
+        "summary": "Show one directive with everything its state stands on: works, line, items, and the things it asks for",
+        "validators": [
+          {
+            "arguments": [
+              "id"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "directives.get",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "directives.get",
+        "rejects": [
+          [
+            {
+              "id": "directive:41"
+            }
+          ]
+        ],
+        "schemas": {
+          "DirectiveGetReport": {
+            "description": "The `directives get` report.",
+            "properties": {
+              "directive": {
+                "$ref": "#/schemas/DirectiveLine"
+              },
+              "onlyRepository": {
+                "description": "The one repository that was read, where no server knows the others.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "privateNotCounted": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "directive"
+            ],
+            "title": "DirectiveReport",
+            "type": "object"
+          },
+          "DirectiveInto": {
+            "description": "An item a directive is settled into.",
+            "properties": {
+              "builtSince": {
+                "description": "Whether it, or something below it, was built since then.",
+                "type": "boolean"
+              },
+              "counted": {
+                "description": "It and all below it, one by one; `directives get` alone shows them.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveItem"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "instead": {
+                "description": "The items that take the place of what is dropped of it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "type": "string"
+              },
+              "repository": {
+                "description": "The repository of the item; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "since": {
+                "description": "What is built after this counts for the directive.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "since",
+              "builtSince"
+            ],
+            "type": "object"
+          },
+          "DirectiveItem": {
+            "description": "What a settled item counts: itself, or one below it.",
+            "properties": {
+              "builtAt": {
+                "description": "Absent for one that is not built, or that only a survey says is done.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/ItemState"
+              },
+              "works": {
+                "description": "The works its state stands on; `<owner/name>:<id>` in another repository.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveLine": {
+            "description": "One directive, its state and what that stands on.",
+            "properties": {
+              "beside": {
+                "description": "The other works that name it, or the whole of it: they finish nothing here.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveWork"
+                },
+                "type": "array"
+              },
+              "closedRepositories": {
+                "description": "How many repositories that the caller may not read name it. The state is then `unknown` as well.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "directive": {
+                "type": "string"
+              },
+              "id": {
+                "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that holds a character an id cannot hold.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "into": {
+                "description": "The items it is settled into.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveInto"
+                },
+                "type": "array"
+              },
+              "line": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveSaid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The line that decides."
+              },
+              "movedAt": {
+                "description": "When something last happened to it; absent when nothing did.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notRead": {
+                "description": "What could not be read; with one or more every state but `in_work` is `unknown`.",
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
+              "parts": {
+                "description": "The things it asks for that a work or a line names. Whether there are more is in its ledger.",
+                "items": {
+                  "$ref": "#/schemas/DirectivePart"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/DirectiveState"
+              },
+              "works": {
+                "description": "The works that decide.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveWork"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "directive",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectivePart": {
+            "description": "One of the things a directive asks for.",
+            "properties": {
+              "directive": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/DirectiveState"
+              }
+            },
+            "required": [
+              "directive",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveSaid": {
+            "description": "The line a state stands on.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "directive": {
+                "description": "The number it is about, when that is the whole of the one asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "description": "`settled`, `answered`, `nothing` or `open`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of its record.",
+                "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was written in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "actor",
+              "at"
+            ],
+            "type": "object"
+          },
+          "DirectiveState": {
+            "description": "The state of a directive or of one of the things it asks for.",
+            "enum": [
+              "in_work",
+              "settled",
+              "answered",
+              "nothing",
+              "done",
+              "open",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "DirectiveWork": {
+            "description": "A work that names a directive.",
+            "properties": {
+              "directive": {
+                "description": "The number it names, when that is the whole of the one asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endedAt": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "Absent for one that came from another tool and that nobody described.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "id": {
+                "description": "The number of the directive with `/` written `~`, as `directives list` prints it under `id`: `41~2` for `41/2`",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "ItemState": {
+            "description": "The state of an item, in the order in which one wins over another.",
+            "enum": [
+              "dropped",
+              "note",
+              "in_work",
+              "built",
+              "deferred",
+              "open"
+            ],
+            "type": "string"
+          },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "directives.list"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "N",
+              "variadic": true
+            },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
+            "help": "The numbers of the directives as their ledger has them, `<number>/<n>` for the nth thing one asks for",
+            "name": "directives",
+            "repeatable": true,
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "STATE"
+            },
+            "help": "Only those in this state: `in_work` when an open work names it, `done` when the work ended with a result or everything it is settled into was built, `settled` while that is not so, `answered` and `nothing` as a line says, `unknown` when something could not be read, `open` for all others",
+            "name": "directiveState",
+            "possibleValues": [
+              "in_work",
+              "settled",
+              "answered",
+              "nothing",
+              "done",
+              "open",
+              "unknown"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--directive-state"
+            }
+          },
+          {
+            "help": "Only what is left: those that are `open`, `settled` or `unknown`",
+            "name": "left",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--left"
+            }
+          },
+          "repo",
+          {
+            "default": 100,
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Return at most this many records per page",
+            "name": "limit",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--limit"
+            }
+          },
+          {
+            "help": "Resume after the last record of the previous page (the `nextCursor` it reported)",
+            "name": "cursor",
+            "x-canon": {
+              "option": "--cursor"
+            }
+          },
+          {
+            "help": "Return every record from the cursor on, not one page",
+            "name": "all",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--all"
+            }
+          },
+          "as"
+        ],
+        "constraints": [
+          {
+            "names": [
+              "limit",
+              "all"
+            ],
+            "rule": "atMostOne"
+          },
+          {
+            "names": [
+              "directiveState",
+              "left"
+            ],
+            "rule": "atMostOne"
+          }
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "ITEM_SOURCE_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "directives": [
+              "41",
+              "42/1"
+            ],
+            "left": true
+          }
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "operation": "directives.list",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DirectiveListReport"
+          }
+        ],
+        "summary": "Say of each directive you name what became of it: its state, the works and the line it stands on, and when it last moved",
+        "validators": [
+          {
+            "arguments": [
+              "directives"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "directives.list",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "directives.list",
+        "rejects": [
+          [
+            {
+              "directives": [
+                "41",
+                "directive:42"
+              ]
+            }
+          ]
+        ],
+        "schemas": {
+          "DirectiveInto": {
+            "description": "An item a directive is settled into.",
+            "properties": {
+              "builtSince": {
+                "description": "Whether it, or something below it, was built since then.",
+                "type": "boolean"
+              },
+              "counted": {
+                "description": "It and all below it, one by one; `directives get` alone shows them.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveItem"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "instead": {
+                "description": "The items that take the place of what is dropped of it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "type": "string"
+              },
+              "repository": {
+                "description": "The repository of the item; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "since": {
+                "description": "What is built after this counts for the directive.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "since",
+              "builtSince"
+            ],
+            "type": "object"
+          },
+          "DirectiveItem": {
+            "description": "What a settled item counts: itself, or one below it.",
+            "properties": {
+              "builtAt": {
+                "description": "Absent for one that is not built, or that only a survey says is done.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/ItemState"
+              },
+              "works": {
+                "description": "The works its state stands on; `<owner/name>:<id>` in another repository.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveLine": {
+            "description": "One directive, its state and what that stands on.",
+            "properties": {
+              "beside": {
+                "description": "The other works that name it, or the whole of it: they finish nothing here.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveWork"
+                },
+                "type": "array"
+              },
+              "closedRepositories": {
+                "description": "How many repositories that the caller may not read name it. The state is then `unknown` as well.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "directive": {
+                "type": "string"
+              },
+              "id": {
+                "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that holds a character an id cannot hold.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "into": {
+                "description": "The items it is settled into.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveInto"
+                },
+                "type": "array"
+              },
+              "line": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveSaid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The line that decides."
+              },
+              "movedAt": {
+                "description": "When something last happened to it; absent when nothing did.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notRead": {
+                "description": "What could not be read; with one or more every state but `in_work` is `unknown`.",
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
+              "parts": {
+                "description": "The things it asks for that a work or a line names. Whether there are more is in its ledger.",
+                "items": {
+                  "$ref": "#/schemas/DirectivePart"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/DirectiveState"
+              },
+              "works": {
+                "description": "The works that decide.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveWork"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "directive",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveListReport": {
+            "description": "The `directives list` report.",
+            "properties": {
+              "directives": {
+                "description": "In the order they were asked for, each once.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveLine"
+                },
+                "type": "array"
+              },
+              "onlyRepository": {
+                "description": "The one repository that was read, where no server knows the others.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "privateNotCounted": {
+                "description": "How many private works there are that the caller may not read; no state counts them.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "directives"
+            ],
+            "title": "DirectiveListReport",
+            "type": "object"
+          },
+          "DirectivePart": {
+            "description": "One of the things a directive asks for.",
+            "properties": {
+              "directive": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/DirectiveState"
+              }
+            },
+            "required": [
+              "directive",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveSaid": {
+            "description": "The line a state stands on.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "directive": {
+                "description": "The number it is about, when that is the whole of the one asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "description": "`settled`, `answered`, `nothing` or `open`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of its record.",
+                "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was written in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "actor",
+              "at"
+            ],
+            "type": "object"
+          },
+          "DirectiveState": {
+            "description": "The state of a directive or of one of the things it asks for.",
+            "enum": [
+              "in_work",
+              "settled",
+              "answered",
+              "nothing",
+              "done",
+              "open",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "DirectiveWork": {
+            "description": "A work that names a directive.",
+            "properties": {
+              "directive": {
+                "description": "The number it names, when that is the whole of the one asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endedAt": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "Absent for one that came from another tool and that nobody described.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "description": "Return every record from the cursor on, not one page",
+                "type": "boolean"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "cursor": {
+                "description": "Resume after the last record of the previous page (the `nextCursor` it reported)",
+                "type": "string"
+              },
+              "directiveState": {
+                "description": "Only those in this state: `in_work` when an open work names it, `done` when the work ended with a result or everything it is settled into was built, `settled` while that is not so, `answered` and `nothing` as a line says, `unknown` when something could not be read, `open` for all others",
+                "enum": [
+                  "in_work",
+                  "settled",
+                  "answered",
+                  "nothing",
+                  "done",
+                  "open",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "directives": {
+                "description": "The numbers of the directives as their ledger has them, `<number>/<n>` for the nth thing one asks for",
+                "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "left": {
+                "description": "Only what is left: those that are `open`, `settled` or `unknown`",
+                "type": "boolean"
+              },
+              "limit": {
+                "default": 100,
+                "description": "Return at most this many records per page",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "directives"
+            ],
+            "type": "object"
+          },
+          "ItemState": {
+            "description": "The state of an item, in the order in which one wins over another.",
+            "enum": [
+              "dropped",
+              "note",
+              "in_work",
+              "built",
+              "deferred",
+              "open"
+            ],
+            "type": "string"
+          },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "directives.mark"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "N"
+            },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
+            "help": "The number of the directive as its ledger has it, `<number>/<n>` for the nth thing it asks for",
+            "name": "number",
+            "required": true
+          },
+          {
+            "cli": {
+              "position": 1
+            },
+            "help": "`settled`: items of this repository are what it asks for, with --into; `answered`: an answer ended it, or what there is will do, with --decision; `nothing`: there is nothing to do, with --reason; `open`: it is open again, with --reason, and no earlier line and no finished work counts any more",
+            "name": "mark",
+            "possibleValues": [
+              "settled",
+              "answered",
+              "nothing",
+              "open"
+            ],
+            "required": true,
+            "valueType": "enum"
+          },
+          {
+            "cli": {
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "An item of this repository it is settled into, as `<source>#<item>`; once for each",
+            "name": "into",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--into"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$"
+            },
+            "help": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
+            "name": "decision",
+            "x-canon": {
+              "option": "--decision"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Why, in one line and your own words. It stays in the records for good, so it is no place for what somebody said",
+            "name": "reason",
+            "x-canon": {
+              "option": "--reason"
+            }
+          },
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--dry-run"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "constraints": [
+          {
+            "if": {
+              "in": [
+                "settled"
+              ],
+              "name": "mark"
+            },
+            "require": [
+              "into"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "in": [
+                "answered"
+              ],
+              "name": "mark"
+            },
+            "require": [
+              "decision"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "in": [
+                "nothing",
+                "open"
+              ],
+              "name": "mark"
+            },
+            "require": [
+              "reason"
+            ],
+            "rule": "requires"
+          },
+          {
+            "forbid": [
+              "into"
+            ],
+            "if": {
+              "in": [
+                "answered",
+                "nothing",
+                "open"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "decision"
+            ],
+            "if": {
+              "in": [
+                "settled",
+                "nothing",
+                "open"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "reason"
+            ],
+            "if": {
+              "in": [
+                "settled",
+                "answered"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          }
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "DIRECTIVE_CONFLICT",
+          "ITEM_LINE_CONFLICT",
+          "ITEM_NOT_FOUND",
+          "ITEM_SOURCE_INVALID",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_RECORD_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "decision": "#412",
+            "mark": "answered",
+            "number": "41",
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "directives.mark",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DirectiveMarkReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchDirectiveMarkReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that there is nothing to do, or that it is open again",
+        "validators": [
+          {
+            "arguments": [
+              "number"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          },
+          {
+            "arguments": [
+              "decision"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the decision itself stands there, never the empty place of a printed form, such as `decision:reference`."
+          },
+          {
+            "arguments": [
+              "reason"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the reason itself stands there, never the empty place of a printed form, such as `<TEXT>`."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "directives.mark",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "directives.mark",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "mark": "nothing",
+              "number": "directive:41",
+              "reason": "it is so",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "decision": "decision:reference",
+              "mark": "answered",
+              "number": "41",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "mark": "nothing",
+              "number": "41",
+              "reason": "<TEXT>",
+              "session": "s1"
+            },
+            {
+              "actor": "ada",
+              "mark": "open",
+              "number": "41",
+              "reason": "why",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "decision": "#412",
+              "mark": "answered",
+              "number": "41",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "decision": "#412",
+              "mark": "answered",
+              "number": "41"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchDirectiveMarkReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "BatchDirectiveMarkReportDirectiveMarkReport": {
+            "description": "What a `directives mark` recorded.",
+            "properties": {
+              "builtBefore": {
+                "description": "Those of them that were built before this line. They do not make the directive `done`: only what is built after it does.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "directive": {
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
+              "event": {
+                "description": "What it says: `settled`, `answered`, `nothing` or `open`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ifEnough": {
+                "description": "The call to make instead when what was built before is enough.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "into": {
+                "description": "The items it is settled into.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "directive",
+              "event"
+            ],
+            "type": "object"
+          },
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BatchDirectiveMarkReportDirectiveMarkReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "DirectiveMarkReport": {
+            "description": "What a `directives mark` recorded.",
+            "properties": {
+              "builtBefore": {
+                "description": "Those of them that were built before this line. They do not make the directive `done`: only what is built after it does.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "directive": {
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
+              "event": {
+                "description": "What it says: `settled`, `answered`, `nothing` or `open`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ifEnough": {
+                "description": "The call to make instead when what was built before is enough.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "into": {
+                "description": "The items it is settled into.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "directive",
+              "event"
+            ],
+            "title": "DirectiveMarkReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "decision": {
+                "description": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
+                "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$",
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
+                "type": "boolean"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "into": {
+                "description": "An item of this repository it is settled into, as `<source>#<item>`; once for each",
+                "items": {
+                  "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "mark": {
+                "description": "`settled`: items of this repository are what it asks for, with --into; `answered`: an answer ended it, or what there is will do, with --decision; `nothing`: there is nothing to do, with --reason; `open`: it is open again, with --reason, and no earlier line and no finished work counts any more",
+                "enum": [
+                  "settled",
+                  "answered",
+                  "nothing",
+                  "open"
+                ],
+                "type": "string"
+              },
+              "number": {
+                "description": "The number of the directive as its ledger has it, `<number>/<n>` for the nth thing it asks for",
+                "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why, in one line and your own words. It stays in the records for good, so it is no place for what somebody said",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "number",
+              "mark",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "divergences.accept"
       },
       "data": {
@@ -20100,7 +21882,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "required": true,
             "valueType": "enum",
@@ -20836,7 +22619,8 @@
                   "preservation_event",
                   "scenario_state",
                   "finding_settlement",
-                  "item_event"
+                  "item_event",
+                  "directive_event"
                 ],
                 "type": "string"
               },
@@ -24711,7 +26495,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -27094,7 +28879,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -36511,7 +38297,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "required": true,
             "valueType": "enum",
@@ -36656,7 +38443,8 @@
                 "subject",
                 "finding",
                 "finding_settlement",
-                "item_event"
+                "item_event",
+                "directive_event"
               ],
               "name": "kind"
             },
@@ -36680,7 +38468,8 @@
                 "evidence",
                 "finding",
                 "finding_settlement",
-                "item_event"
+                "item_event",
+                "directive_event"
               ],
               "name": "kind"
             },
@@ -36708,7 +38497,8 @@
                 "finding",
                 "finding_settlement",
                 "change_state",
-                "item_event"
+                "item_event",
+                "directive_event"
               ],
               "name": "kind"
             },
@@ -36795,6 +38585,7 @@
                 "description",
                 "detail",
                 "digest",
+                "directive",
                 "disposition",
                 "domain",
                 "ended_at",
@@ -37084,7 +38875,8 @@
                   "preservation_event",
                   "scenario_state",
                   "finding_settlement",
-                  "item_event"
+                  "item_event",
+                  "directive_event"
                 ],
                 "type": "string"
               },
@@ -37182,13 +38974,13 @@
             "description": "A ledger record of the kind `--kind` names, verbatim: it keeps its own snake_case members (`crates/canon-model/schemas/<kind>.schema.json`), minus anything redacted. `properties` lists the members of every kind; a record has the ones its kind declares",
             "properties": {
               "activity": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
               },
               "actor": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
               },
               "advisory": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
               },
               "answers": {
                 "description": "a member of the records of: workflow_event"
@@ -37206,7 +38998,7 @@
                 "description": "a member of the records of: review"
               },
               "at": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
               },
               "attachments": {
                 "description": "a member of the records of: evidence"
@@ -37215,7 +39007,7 @@
                 "description": "a member of the records of: evidence"
               },
               "authority": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
               },
               "brief_digest": {
                 "description": "a member of the records of: change_state"
@@ -37239,7 +39031,7 @@
                 "description": "a member of the records of: evidence"
               },
               "code_commit": {
-                "description": "a member of the records of: item_event"
+                "description": "a member of the records of: item_event, directive_event"
               },
               "code_tree": {
                 "description": "a member of the records of: review, divergence, evidence, finding, change_state"
@@ -37263,7 +39055,10 @@
                 "description": "a member of the records of: divergence, preservation_event"
               },
               "digest": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+              },
+              "directive": {
+                "description": "a member of the records of: directive_event"
               },
               "disposition": {
                 "description": "a member of the records of: finding"
@@ -37284,7 +39079,7 @@
                 "description": "a member of the records of: workflow_event"
               },
               "event_id": {
-                "description": "a member of the records of: work_event, workflow_event, item_event"
+                "description": "a member of the records of: work_event, workflow_event, item_event, directive_event"
               },
               "event_type": {
                 "description": "a member of the records of: preservation_event"
@@ -37335,7 +39130,7 @@
                 "description": "a member of the records of: finding"
               },
               "kind": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
               },
               "lane": {
                 "description": "a member of the records of: scenario"
@@ -37506,7 +39301,7 @@
                 "description": "a member of the records of: task"
               },
               "schema": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
               },
               "seq": {
                 "description": "a member of the records of: work_event, finding, workflow_event, finding_settlement, item_event"
@@ -44588,6 +46383,7 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
+              "directive_event",
               "brief"
             ],
             "repeatable": true,
@@ -44776,6 +46572,7 @@
                     "scenario_state",
                     "finding_settlement",
                     "item_event",
+                    "directive_event",
                     "brief"
                   ],
                   "type": "string"
@@ -49695,7 +51492,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -50725,7 +52523,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -51553,7 +53352,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -52595,7 +54395,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -53250,7 +55051,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -56056,7 +57858,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -57818,7 +59621,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -59309,7 +61113,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -60245,7 +62050,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -61157,7 +62963,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -62296,7 +64103,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -63378,7 +65186,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -67249,6 +69058,13 @@
         "validators": [
           {
             "arguments": [
+              "directive"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          },
+          {
+            "arguments": [
               "items",
               "workKind",
               "rows"
@@ -67315,6 +69131,19 @@
         "kind": "schemas",
         "operation": "works.describe",
         "rejects": [
+          [
+            {
+              "actor": "ada",
+              "directive": [
+                "directive:41"
+              ],
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
           [
             {
               "actor": "ada",
@@ -68885,7 +70714,8 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
-              "item_event"
+              "item_event",
+              "directive_event"
             ],
             "type": "string"
           },
@@ -70941,6 +72771,15 @@
           }
         ],
         "summary": "List the works of the repository, the last opened first",
+        "validators": [
+          {
+            "arguments": [
+              "directive"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -70954,6 +72793,15 @@
       "data": {
         "kind": "schemas",
         "operation": "works.list",
+        "rejects": [
+          [
+            {
+              "directive": [
+                "directive:41"
+              ]
+            }
+          ]
+        ],
         "schemas": {
           "Holder": {
             "description": "Who holds a work.",
@@ -72279,6 +74127,13 @@
         "validators": [
           {
             "arguments": [
+              "directive"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          },
+          {
+            "arguments": [
               "items",
               "workKind",
               "rows"
@@ -72345,6 +74200,18 @@
         "kind": "schemas",
         "operation": "works.open",
         "rejects": [
+          [
+            {
+              "actor": "ada",
+              "directive": [
+                "directive:41"
+              ],
+              "items": [
+                "design#login"
+              ],
+              "session": "s1"
+            }
+          ],
           [
             {
               "actor": "ada",
@@ -76494,6 +78361,34 @@
     },
     {
       "arguments": {
+        "collection": "directives"
+      },
+      "data": {
+        "collection": "directives",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "operation": "directives.get",
+            "summary": "Show one directive with everything its state stands on: works, line, items, and the things it asks for"
+          },
+          {
+            "effect": "read",
+            "operation": "directives.list",
+            "summary": "Say of each directive you name what became of it: its state, the works and the line it stands on, and when it last moved"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "directives.mark",
+            "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that there is nothing to do, or that it is open again"
+          }
+        ],
+        "summary": "What became of the directives a team was given: in work, done, settled into an item, answered, nothing to do, or open"
+      }
+    },
+    {
+      "arguments": {
         "collection": "divergences"
       },
       "data": {
@@ -78027,6 +79922,20 @@
             "code": "DEMO_REQUIRED",
             "fix": "Run `canon demo-init` before `canon demo-review`.",
             "meaning": "`demo-review` ran before `demo-init`",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "DIRECTIVE_CONFLICT",
+            "fix": "Read the hint: it has the call to make, and the repository to make it in.",
+            "meaning": "the line cannot be written in this repository; the reason says why; nothing was recorded",
+            "reasons": [
+              {
+                "fix": "Run the call of the hint in the repository of the item; what is settled in several repositories counts together.",
+                "meaning": "an item of `--into` is of another repository, and a line settles a directive only into items of the repository it is written in",
+                "reason": "NOT_SETTLED_HERE"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -81212,6 +83121,12 @@
         "kind": "item_event",
         "partition": "kind=item_event/{source}_{item|-}_{event_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/item_event.schema.json",
+        "schemaVersion": 1
+      },
+      {
+        "kind": "directive_event",
+        "partition": "kind=directive_event/{directive}_{event}_{event_id}_{digest8}.json",
+        "schema": "crates/canon-model/schemas/directive_event.schema.json",
         "schemaVersion": 1
       }
     ]
