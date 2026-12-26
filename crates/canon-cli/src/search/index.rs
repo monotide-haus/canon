@@ -221,9 +221,15 @@ fn in_memory(
     Ok(Index { conn, info })
 }
 
-/// Create `dir` and its self-ignoring `.gitignore` (a `*` and nothing else).
+/// Create `dir` and its self-ignoring `.gitignore` (a `*` and nothing else), and remove what a killed call left of a write
+/// there.
 pub(crate) fn prepare_dir(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    for left in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if (left.file_name().to_str()).is_some_and(canon_store::atomic::is_unfinished) {
+            let _gone = std::fs::remove_file(left.path());
+        }
+    }
     let ignore = dir.join(".gitignore");
     if std::fs::read_to_string(&ignore).ok().as_deref() != Some("*\n") {
         std::fs::write(&ignore, "*\n").map_err(|e| e.to_string())?;

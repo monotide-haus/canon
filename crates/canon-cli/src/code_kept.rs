@@ -521,15 +521,18 @@ impl CodeTrees {
 
     /// The code tree of the working tree as it is now; `None` when it cannot be computed.
     pub(crate) fn worktree(&mut self) -> Option<String> {
+        // `commit` asks whether there is a `place`, so it keeps its own while the named commit is looked up
+        if code_commit::named().is_some() {
+            if let Some(head) = self.place.as_ref().map(|place| place.head.clone()) {
+                return self.commit(&head);
+            }
+        }
         let Some(place) = self.place.take() else {
             return computed(&self.repo, None);
         };
-        let tree = if code_commit::named().is_some() {
-            self.commit(&place.head)
-        } else {
-            self.over_head(&place)
-                .or_else(|| computed(&self.repo, None))
-        };
+        let tree = self
+            .over_head(&place)
+            .or_else(|| computed(&self.repo, None));
         self.place = Some(place);
         tree
     }
@@ -541,11 +544,11 @@ impl CodeTrees {
         let config = place.config(repo)?;
         let listed = place.status(repo)?;
         let changes = place.changes(&listed)?;
-        // what an attributes file or a submodule changes reaches files `status` does not name
-        if changes
-            .iter()
-            .any(|change| change.submodule || is_attributes(change.path))
-        {
+        // what an attributes file or a submodule changes reaches files `status` does not name, and so does a commit in a
+        // repository inside the work tree, which `status` names as a directory whatever it holds
+        if changes.iter().any(|change| {
+            change.submodule || change.path.ends_with('/') || is_attributes(change.path)
+        }) {
             return None;
         }
         let Held { base, dirty, .. } = &mut self.held;
@@ -1104,5 +1107,29 @@ mod tests {
             CodeTrees::open(&app).commit(&head),
             computed(&app, Some(&head))
         );
+    }
+
+    /// `status` says of a repository inside the work tree only that it is there, and its directory keeps its times.
+    #[cfg(unix)]
+    #[test]
+    fn a_commit_inside_a_nested_repository() {
+        let (_dir, app) = repo();
+        let nested = app.join("vendor/lib");
+        write(&nested, "x.rs", "1\n");
+        git(&nested, &["init", "-q", "-b", "main"]);
+        commit(&nested);
+        // the directory as one left alone, which is what lets a dirty state be kept
+        std::fs::File::open(&nested)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(3600))
+            .unwrap();
+        let before = computed(&app, None).unwrap();
+        assert_eq!(ask(&app).0, before);
+        assert_eq!(ask(&app).0, before);
+        write(&nested, "x.rs", "22\n");
+        commit(&nested);
+        let after = computed(&app, None).unwrap();
+        assert_ne!(after, before, "the tree links the nested commit");
+        assert_eq!(ask(&app).0, after);
     }
 }

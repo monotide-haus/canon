@@ -302,3 +302,32 @@ fn a_warm_read_of_one_change_builds_no_tree() {
         "{calls}"
     );
 }
+
+/// With a commit named for the code, as a server names one, that commit's tree is kept like any other.
+#[test]
+fn a_named_commits_tree_is_kept() {
+    let dir = repo();
+    let r = dir.path();
+    // a commit no record names, so that only the code's own tree can put it among the kept ones
+    let done = Command::new("git")
+        .args(["commit", "-q", "--allow-empty", "-m", "y"])
+        .current_dir(r)
+        .status();
+    assert!(done.expect("spawn git").success());
+    let head = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(r)
+        .output()
+        .expect("spawn git");
+    let head = String::from_utf8(head.stdout).unwrap().trim().to_string();
+    let out = hermetic::canon()
+        .args(["changes", "get", SAVE, "--json"])
+        .env("CANON_CODE_COMMIT", &head)
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    assert!(out.status.success());
+    let kept: Value =
+        serde_json::from_slice(&std::fs::read(r.join(".canon/index/code.json")).unwrap()).unwrap();
+    assert!(kept["commits"][&head].is_string(), "{kept}");
+}
