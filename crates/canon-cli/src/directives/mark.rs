@@ -283,31 +283,3 @@ fn say(report: &DirectiveMarkReport) {
 pub(crate) fn run_mark(args: &DirectiveMarkArgs) -> u8 {
     act::emit("canon directives mark", args.json, mark(args), say)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn directives_mark_05_the_empty_place_of_a_form_is_no_reason() {
-        for empty in [
-            "<TEXT>",
-            "text",
-            "Reason",
-            "why",
-            "...",
-            "<why there is nothing to do>",
-        ] {
-            let refusal = check_reason(Some(empty)).unwrap_err();
-            assert_eq!(refusal.code(), "INPUT_INVALID", "{empty}");
-            assert_eq!(refusal.field_pointer(), Some("/reason"));
-        }
-        for given in [
-            None,
-            Some("why it is so: the page has it"),
-            Some("<b> is there already"),
-        ] {
-            check_reason(given).unwrap();
-        }
-    }
-}

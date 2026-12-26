@@ -4013,32 +4013,32 @@ fn gate_review_holds_03_a_setting_that_does_not_fit_is_refused_and_a_new_one_is_
         assert_eq!(invalid_positions(&status), vec![0], "{status}");
     }
 
-    let dir = repo_with(None);
+    // added after a person approved the policy without it
+    let dir = repo_with(Some(ENTRY));
     let r = dir.path();
+    put(r, "a", &untouching(&[]));
+    clean(r, "a");
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    refused_for(r, &approve_as_read(r), "NO_REVIEW", &state(r));
+    let approved = policy_approval(r);
+    assert!(!approved.is_empty());
     write_policy(r, &scoped(LATER));
-    let before = std::fs::read(r.join(".canon/policy.approval.json")).ok();
-    let human = json(&ok(
-        r,
-        &[
-            "briefs",
-            "approve",
-            "a",
-            "--approver",
-            "Ana",
-            "--note",
-            "Go.",
-            "--json",
-        ],
-    ));
+    let approve = ["briefs", "approve", "b", "--approver", "Ana", "--note"];
+    let human = json(&ok(r, &[&approve[..], &["Go.", "--json"]].concat()));
     assert_eq!(
         human["data"]["policyHeld"],
         serde_json::json!(["delegation"]),
         "{human}"
     );
-    assert_eq!(
-        std::fs::read(r.join(".canon/policy.approval.json")).ok(),
-        before
+    assert_eq!(policy_approval(r), approved);
+    refused_for(r, &approve_as_read(r), "POLICY_UNAPPROVED", &state(r));
+
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
     );
+    let out = approve_as_read(r);
+    assert!(out.status.success(), "{}", text(&out));
 }
 
 /// Whether `briefs get a --body` warns that `section` changed since the review.

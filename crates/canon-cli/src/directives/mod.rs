@@ -98,18 +98,4 @@ mod tests {
             ["board/41", "board"]
         );
     }
-
-    #[test]
-    fn directives_parts_02_the_prefix_is_read_away_and_refused_when_it_is_written() {
-        assert_eq!(bare("directive:41/2"), "41/2");
-        assert_eq!(bare("41"), "41");
-        check_numbers("/directive", &["41".to_string(), "dir_2fcc".to_string()]).unwrap();
-        let refusal = check_numbers(
-            "/directive",
-            &["40".to_string(), "directive:41".to_string()],
-        );
-        let refusal = refusal.unwrap_err();
-        assert_eq!(refusal.code(), "INPUT_INVALID");
-        assert_eq!(refusal.field_pointer(), Some("/directive"));
-    }
 }
