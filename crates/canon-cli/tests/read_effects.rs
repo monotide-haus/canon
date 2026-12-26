@@ -63,6 +63,11 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
         "briefs check",
         &[".canon/index/records.json", ".canon/index/.gitignore"],
     ),
+    // A change's workflow standing is read off its records, found through the index (#374).
+    (
+        "workflows status",
+        &[".canon/index/records.json", ".canon/index/.gitignore"],
+    ),
 ];
 
 /// Invocations beyond each leaf's schema example that reach a different read

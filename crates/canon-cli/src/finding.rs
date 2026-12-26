@@ -297,6 +297,7 @@ use canon_store::tier::{RawWrite, Tier, TierQuery};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
+use std::cell::LazyCell;
 use std::path::Path;
 
 use crate::advisory::Tolerance;
@@ -762,18 +763,15 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         }
     };
     let mut tolerance = Tolerance::of(&repo);
-    // what the change turns on (#374)
-    let scope = Scope::of(
+    // what the change turns on (#374), picked when first asked for: a call refused before leaves no index
+    let under = GateCtx::from_repo(&repo).ledger_root;
+    let scope = LazyCell::new(|| Scope::of(&repo, &under, &args.change_id));
+    let tag = match check_tag_of(
         &repo,
-        &GateCtx::from_repo(&repo).ledger_root,
-        &args.change_id,
-    );
-    let tag = match crate::workflow::commands::check_tag_over(
-        &repo,
-        &scope.records,
+        &scope,
         args.workflow.as_deref(),
         args.step.as_deref(),
-        std::slice::from_ref(&args.change_id),
+        &args.change_id,
         &mut tolerance,
     ) {
         Ok(tag) => tag,
@@ -1299,18 +1297,15 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         _ => None,
     };
     let mut tolerance = Tolerance::of(&repo);
-    // what the change turns on (#374)
-    let scope = Scope::of(
+    // what the change turns on (#374), picked when first asked for: a call refused before leaves no index
+    let under = GateCtx::from_repo(&repo).ledger_root;
+    let scope = LazyCell::new(|| Scope::of(&repo, &under, &args.change_id));
+    let tag = match check_tag_of(
         &repo,
-        &GateCtx::from_repo(&repo).ledger_root,
-        &args.change_id,
-    );
-    let tag = match crate::workflow::commands::check_tag_over(
-        &repo,
-        &scope.records,
+        &scope,
         args.workflow.as_deref(),
         args.step.as_deref(),
-        std::slice::from_ref(&args.change_id),
+        &args.change_id,
         &mut tolerance,
     ) {
         Ok(tag) => tag,
@@ -1956,6 +1951,33 @@ fn highest_seq(
         .map(|finding| finding.seq)
         .max();
     Ok(highest.unwrap_or(0))
+}
+
+/// The workflow tag of a write on `change`, checked against the records `scope` picks. A call that names no tag, or half
+/// of one, is judged without them, so neither picks them.
+fn check_tag_of<F: FnOnce() -> Scope>(
+    repo: &Path,
+    scope: &LazyCell<Scope, F>,
+    workflow: Option<&str>,
+    step: Option<&str>,
+    change: &ChangeId,
+    tolerance: &mut Tolerance<'_>,
+) -> Result<Option<(String, String)>, CliError> {
+    let unread;
+    let records = if workflow.is_some() && step.is_some() {
+        &scope.records
+    } else {
+        unread = Snapshot::new(&GateCtx::from_repo(repo).ledger_root);
+        &unread
+    };
+    crate::workflow::commands::check_tag_over(
+        repo,
+        records,
+        workflow,
+        step,
+        std::slice::from_ref(change),
+        tolerance,
+    )
 }
 
 /// The committed findings `records` holds.

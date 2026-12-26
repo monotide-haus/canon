@@ -170,7 +170,7 @@ pub const META: &[CommandMeta] = &[
     row("workflows check", Read, EVERYONE),
     row("workflows lock", Write, &[P, O]),
     row("workflows get", Read, EVERYONE),
-    row("workflows status", Read, EVERYONE),
+    row("workflows status", Read, EVERYONE).note("keeps the derived index of the record files and `.feature` files so that it opens only the change's own records: writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing; a current file is not written, and one that cannot be written changes no answer"),
     row("workflows done", Write, EVERYONE),
     row("workflows skip", Write, EVERYONE),
     row("workflows judge", Write, &[P, O]),

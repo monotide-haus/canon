@@ -643,3 +643,99 @@ fn a_damaged_finding_of_another_change_still_refuses_a_close() {
     );
     assert_eq!(records::files_below(&ledger), held);
 }
+
+/// The records of the other change a workflow standing would open: its tagged finding and its event.
+#[test]
+fn a_workflows_standing_opens_no_other_changes_tagged_record_or_event() {
+    let dir = repo();
+    let r = dir.path();
+    let config = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    let config = format!("{}\nworkflows:\n  root: workflows\n", config.trim_end());
+    std::fs::write(r.join("canon.yaml"), config).unwrap();
+    std::fs::create_dir_all(r.join("workflows/delivery")).unwrap();
+    std::fs::write(r.join("workflows/delivery/1.0.0.yaml"), DELIVERY).unwrap();
+    canon(r, &["workflows", "lock"]);
+    let tag = ["--workflow", "delivery@1.0.0", "--step", "plan"];
+    for change in [SAVE, PAY] {
+        canon(r, &[&["workflows", "done", change][..], &tag].concat());
+        let finding = [
+            "findings",
+            "create",
+            "--change",
+            change,
+            "--round",
+            "1",
+            "--seq",
+            "2",
+            "--severity",
+            "note",
+            "--summary",
+            "a note",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--promote",
+        ];
+        canon(r, &[&finding[..], &tag].concat());
+    }
+    settle(r);
+    let status = canon(r, &["workflows", "status", SAVE]);
+    assert_eq!(
+        status["data"]["events"].as_array().unwrap().len(),
+        1,
+        "{status}"
+    );
+    assert_eq!(
+        status["data"]["tags"].as_array().unwrap().len(),
+        1,
+        "{status}"
+    );
+
+    here(r, &["workflows", "status", SAVE]);
+    let ledger = r.join(".canon/ledger");
+    assert_eq!(
+        reads_under(&ledger.join("kind=finding/change=cart-pay")).files,
+        0
+    );
+    for event in records::record_files(&ledger.join("kind=workflow_event")) {
+        let name = event.file_name().unwrap().to_str().unwrap();
+        if name.starts_with(PAY) {
+            assert_eq!(reads_under(&event).files, 0, "{name}");
+        }
+    }
+
+    // another change's damaged event leaves the answer as it was; one canon refuses to open still refuses
+    let theirs = records::record_files(&ledger.join("kind=workflow_event"))
+        .into_iter()
+        .find(|event| event.to_string_lossy().contains(PAY))
+        .unwrap();
+    std::fs::write(&theirs, "{}\n").unwrap();
+    assert_eq!(
+        canon(r, &["workflows", "status", SAVE])["data"],
+        status["data"]
+    );
+    #[cfg(unix)]
+    {
+        let link = theirs.with_file_name(format!("{PAY}_9_00000000.json"));
+        std::os::unix::fs::symlink(r.join("canon.yaml"), link).unwrap();
+        let out = hermetic::canon()
+            .args(["workflows", "status", SAVE, "--json"])
+            .current_dir(r)
+            .output()
+            .expect("spawn canon binary");
+        let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(answer["error"]["code"], "REPO_INVALID", "{answer}");
+    }
+}
+
+const DELIVERY: &str = "schema: workflow/1
+id: delivery
+version: 1.0.0
+title: Delivery
+steps:
+  - id: plan
+    title: Plan
+    evidence: {required: false, kind: path}
+    next: []
+";

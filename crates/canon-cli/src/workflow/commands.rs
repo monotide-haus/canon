@@ -629,7 +629,8 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
 pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
     const CMD: &str = "canon workflows status";
     let repo = resolve_repo_root(repo);
-    let records = Snapshot::new(&repo.join(LEDGER_ROOT));
+    // the records of the change alone (#374)
+    let records = crate::record_scope::Scope::of(&repo, &repo.join(LEDGER_ROOT), change).records;
     let flows = FlowChangesIndex::lazy();
     let ctx = match Context::load(&repo, &records, &flows) {
         Ok(ctx) => ctx,
