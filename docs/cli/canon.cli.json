@@ -29749,6 +29749,15 @@
               },
               "kind": {
                 "$ref": "#/schemas/SourceKind"
+              },
+              "retired": {
+                "description": "How many ids it has retired, which are no items; for a source with `retired`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [

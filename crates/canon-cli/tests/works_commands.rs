@@ -2264,12 +2264,23 @@ fn an_id_with_the_path_of_its_file_is_taken_like_any_other() {
     );
     let item = "design#docs/design.md/login";
     let rows = shop.list("rows", [item.to_string()]);
-    let first = shop.opened("ada", &[item, "--rows", &rows]);
-    let asked = shop.refused("bo", &["works", "open", item], "WORK_ANSWER_REQUIRED");
-    assert!(
-        asked["message"].as_str().unwrap().contains(&first),
-        "{asked}"
-    );
+    let with_rows: &[&str] = &["--rows", &rows];
+    let first = shop.opened("ada", &[&[item], with_rows, &PAGE[..]].concat());
+    // the same item as a target, and as a row of the list of another target
+    let same_target: &[&str] = &["works", "open", item];
+    let same_row = [
+        &["works", "open", "design#docs/design.md/payment"],
+        with_rows,
+        &PAGE[..],
+    ]
+    .concat();
+    for args in [same_target, &same_row] {
+        let asked = shop.refused("bo", args, "WORK_ANSWER_REQUIRED");
+        assert!(
+            asked["message"].as_str().unwrap().contains(&first),
+            "{asked}"
+        );
+    }
     let listed = shop.ok(
         "ada",
         &["items", "list", "--below", "design#docs/design.md/shop"],
@@ -2296,8 +2307,7 @@ fn an_id_with_the_path_of_its_file_is_taken_like_any_other() {
     );
     let deferred = shop.ok("ada", &["items", "list", "--item-state", "deferred"]);
     assert_eq!(
-        deferred["items"][0]["id"],
-        "design#docs/design.md/payment",
+        deferred["items"][0]["id"], "design#docs/design.md/payment",
         "{deferred}"
     );
 }

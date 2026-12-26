@@ -576,9 +576,8 @@ fn a_star_reads_the_list_inside_every_entry_and_puts_it_below_its_row() {
 
 #[test]
 fn a_list_with_a_star_that_cannot_be_read_is_refused_with_the_place() {
-    let source = |keys: &str| {
-        format!("items: {{sources: [{{id: s, json: docs/screens.json, {keys}}}]}}\n")
-    };
+    let source =
+        |keys: &str| format!("items: {{sources: [{{id: s, json: docs/screens.json, {keys}}}]}}\n");
     let inner = "list: /screens/*/states";
     let cases: [(&str, &str, &[&str]); 6] = [
         (
@@ -692,10 +691,7 @@ fn retired_ids_are_counted_and_say_where_they_went() {
         "docs/screens.json",
         r#"{"screens": [{"key": "a", "old": ["ignored"]}], "old": [{"key": "b", "to": "a"}]}"#,
     );
-    assert_eq!(
-        Items::read(repo).unwrap().retired,
-        marks(&[("b", &["a"])])
-    );
+    assert_eq!(Items::read(repo).unwrap().retired, marks(&[("b", &["a"])]));
 }
 
 #[test]
@@ -709,10 +705,7 @@ fn retired_ids_that_cannot_be_read_are_refused_with_the_place() {
             r#"{"screens": [], "old": 4}"#,
             &["docs/screens.json, `old`"],
         ),
-        (
-            r#"{"screens": [], "old": ["a", true]}"#,
-            &["`old` entry 1"],
-        ),
+        (r#"{"screens": [], "old": ["a", true]}"#, &["`old` entry 1"]),
         (
             r#"{"screens": [], "old": [{"to": "a"}]}"#,
             &["`old` entry 0", "`id`"],
@@ -793,10 +786,7 @@ fn the_items_of_a_commit_are_read_with_its_own_settings() {
             "states#empty",
         ]
     );
-    assert_eq!(
-        then.retired.keys().collect::<Vec<_>>(),
-        ["states#blank"]
-    );
+    assert_eq!(then.retired.keys().collect::<Vec<_>>(), ["states#blank"]);
     let (now, _) = Items::read_apart_at(repo, "HEAD").unwrap();
     assert_eq!(own(&now), own(&then));
     assert_eq!(

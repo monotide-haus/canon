@@ -224,7 +224,9 @@ fn configured(repo: &Path, commit: Option<&str>) -> Result<Vec<ItemSource>, CliE
         None => now(),
         Some(commit) => match blob(repo, commit, "canon.yaml") {
             // on a server the settings are no file of the code
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound && code_commit::named().is_some() => {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::NotFound && code_commit::named().is_some() =>
+            {
                 now()
             }
             read => read,
@@ -760,9 +762,7 @@ impl Reading<'_> {
         if let Some((_, inner)) = star {
             // the source that reads the rows themselves, whose items are above those inside them
             let of_rows = all.iter().find(|of| {
-                of.json
-                    .as_deref()
-                    .is_some_and(|json| same_file(json, path))
+                of.json.as_deref().is_some_and(|json| same_file(json, path))
                     && of.list.as_deref().unwrap_or_default() == outer
             });
             let mut is_held = rows.is_empty();
@@ -790,7 +790,9 @@ impl Reading<'_> {
             if !is_held {
                 return Err(invalid(
                     &format!("{place}.list"),
-                    format!("no entry of the list at `{outer}` in `{path}` holds a list at `{inner}`"),
+                    format!(
+                        "no entry of the list at `{outer}` in `{path}` holds a list at `{inner}`"
+                    ),
                 ));
             }
         } else {
@@ -1249,7 +1251,10 @@ pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
                     println!("{without} heading(s) of `{}` have no id and are no items: `## Title {{#name}}` makes one", source.id);
                 }
                 if let Some(retired @ 1..) = source.retired {
-                    println!("`{}` has {retired} retired id(s), which are no items", source.id);
+                    println!(
+                        "`{}` has {retired} retired id(s), which are no items",
+                        source.id
+                    );
                 }
             }
             println!("{}", report.note);
