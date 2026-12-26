@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067-b",
+    "role": "reviewer",
+    "session_id": "732768a9-8672-45dc-84fa-d762eef04d5a"
+  },
+  "at": "2026-12-26T13:51:51.399968577Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-approvals",
+  "code_tree": "8c66c837044528dc37ec726b6a4b91c923d9c958",
+  "digest": "sha256:3e87a74105e5ed4abfca630503d6e168bbb9649dc7a168012973ddb783371e7a",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"`touches`, a list of `deletion`, `contact`, `hands`, `money`\" (정책 안내서) | F3. 심사 뒤에 이 값이 늘면 새 심사가 필요하다 | 더한다. 심사자가 읽지 않은 위험이다. `hands`도 같이 다룬다. 넷을 나누어 다룰 까닭이 없다 |",
+    "prefix": "하는 이가 바뀐 절의 이름을 먼저 보게 하려는 것이다 |\n",
+    "suffix": "\n| 지우거나 연락하는 말이 든 줄은 `untouched`"
+  },
+  "file_ref": ".canon/changes/canon-0-67-approvals/brief.md:25",
+  "kind": "finding",
+  "review_id": "01MAS8FK62GHMG2CGW7YK37RYF",
+  "reviewed_sha": "ca53c2bba446865cfc1831b8ef9a91fa98220282",
+  "reviewer": "plan-reviewer-067-b",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "25, 26, 34, 48, 89, 91, 93, 116, 117: These lines do not newly delete or end a person's data or credential, because none of them makes canon remove a record, a file or a sign-in: eight only say which edits canon must notice and then refuse or keep blocked, and line 34 tells of the overwrite of a person's Approved line that this change stops. Lines 25, 26, 48, 89, 91 and 93 are the rule for finding a risk added after a review, lines 116 and 117 are its acceptance checks, and line 34 is the account of the present behaviour.",
+  "worktree_dirty": false
+}
