@@ -357,7 +357,6 @@ pub(crate) fn write(
 
 /// Records one line about an item.
 pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError> {
-    check_line(place)?;
     let config = place.repo.join("canon.yaml");
     let store = crate::stores::open_store(&config)
         .map_err(|error| crate::read_cause::store_cli_error(&error))?;
@@ -376,7 +375,7 @@ pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError
     Ok(())
 }
 
-/// What the write of a line about an item is refused for before anything is written.
+/// What [`write_line`] is refused for before anything is written; a run asks once, before its first line.
 pub(crate) fn check_line(place: &Place) -> Result<(), CliError> {
     let file = format!(
         "{}/kind={}/event.json",
