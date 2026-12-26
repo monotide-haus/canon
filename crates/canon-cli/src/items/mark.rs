@@ -63,10 +63,9 @@ fn mark(args: &ItemMarkArgs) -> Result<(ItemLineReport, bool), CliError> {
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     let (event, new) = call.record(|call| {
-        call.require_known(&args.item)?;
+        call.require_here(&args.item)?;
         let item = args.item.clone();
         if args.note {
-            call.require_not_dropped(&item)?;
             return Ok(ItemContent::Note {
                 item,
                 reason: args.reason.clone().unwrap_or_default(),

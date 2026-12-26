@@ -639,7 +639,7 @@ fn an_id_a_source_has_retired_hands_its_results_on_until_a_line_says_otherwise()
         "--reason",
         "later",
     ];
-    refused(&shop, &later, "ITEM_NOT_FOUND");
+    refused(&shop, &later, "ITEM_LINE_CONFLICT");
     shop.ok(
         "ada",
         &[
@@ -713,35 +713,32 @@ fn envelope(kind: RecordKind, at: &str, who: &str, role: &str) -> Envelope {
     Envelope::current(kind, at.parse().unwrap(), actor)
 }
 
-#[test]
-fn a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_shipped() {
+/// The scenarios of the change `add-login`, whose brief links the login of the design: `count` of them, each with evidence, and
+/// the change approved. None is reviewed yet and nothing shipped.
+fn with_scenarios(count: u32) -> Shop {
     let shop = shop();
     let repo = shop.repo();
-    let change = ChangeId::parse("add-login").unwrap();
     write(
         repo,
         ".canon/changes/add-login/brief.md",
         "# Add login\n\nSource: [Login](docs/design.md#login)\n\n## Intent\n\nLogin.\n",
     );
     let made = r#"  # canon: {"schema":1,"at":"2026-12-01T00:00:00Z","actor":{"agent_id":"plan"}}"#;
-    let scenario = |n: u32| {
-        format!(
-            "{made}\n  @subject:shop\n  @case:happy\n  @flow:add-login.F1\n  @auth.login.0{n}\n  Scenario: Sign-in {n}\n    Given a visitor\n    When they sign in\n    Then a session opens\n\n"
-        )
-    };
+    let scenarios: String = (1..=count)
+        .map(|n| {
+            format!(
+                "{made}\n  @subject:shop\n  @case:happy\n  @flow:add-login.F1\n  @auth.login.0{n}\n  Scenario: Sign-in {n}\n    Given a visitor\n    When they sign in\n    Then a session opens\n\n"
+            )
+        })
+        .collect();
     write(
         repo,
         ".canon/specs/kind=feature/area=auth/login.feature",
-        &format!(
-            "Feature: auth login\n{made}\n\n{}{}",
-            scenario(1),
-            scenario(2)
-        ),
+        &format!("Feature: auth login\n{made}\n\n{scenarios}"),
     );
     shop.ok("ada", &["inventory", "sync"]);
     let store = Store::new(repo, false);
-    let ids = ["auth.login.01", "auth.login.02"];
-    for id in ids {
+    for n in 1..=count {
         let record = EvidenceRecord::new(
             envelope(
                 RecordKind::Evidence,
@@ -750,33 +747,55 @@ fn a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_
                 "implementer",
             ),
             None,
-            Some(ScenarioId::parse(id).unwrap()),
+            Some(ScenarioId::parse(format!("auth.login.0{n}")).unwrap()),
             None,
             EvidenceVerdict::Faithful,
         )
         .with_project_id(ProjectId::parse("root").unwrap());
         store.persist(&record).unwrap();
     }
-    let review = |id: &str| {
-        shop.ok(
+    let approved = ChangeState::new(
+        envelope(
+            RecordKind::ChangeState,
+            "2026-12-02T00:00:00Z",
+            "journey",
+            "planner",
+        ),
+        ChangeId::parse("add-login").unwrap(),
+        ChangeDecision::Approved,
+        "go",
+        Vec::new(),
+        "Journey",
+    );
+    store.persist(&approved).unwrap();
+    shop
+}
+
+fn review(shop: &Shop, id: &str) {
+    shop.ok(
+        "rev",
+        &[
+            "reviews",
+            "scenario",
+            id,
+            "--actor",
             "rev",
-            &[
-                "reviews",
-                "scenario",
-                id,
-                "--actor",
-                "rev",
-                "--project",
-                "root",
-                "--original-spec-ref",
-                "docs/design.md",
-                "--role",
-                "reviewer",
-            ],
-        );
-    };
-    review(ids[0]);
-    let subject = |status: SubjectStatus, at: &str| {
+            "--project",
+            "root",
+            "--original-spec-ref",
+            "docs/design.md",
+            "--role",
+            "reviewer",
+        ],
+    );
+}
+
+/// Ships the change `add-login`.
+fn ship(shop: &Shop) {
+    for (status, at) in [
+        (SubjectStatus::Building, "2026-12-01T00:00:00Z"),
+        (SubjectStatus::Shipped, "2026-12-04T00:00:00Z"),
+    ] {
         let subject = Subject::new(
             envelope(RecordKind::Subject, at, "canon", "implementer"),
             SubjectId::parse("shop").unwrap(),
@@ -786,27 +805,18 @@ fn a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_
             status,
             RoleId::parse("implementer").unwrap(),
         );
-        let subject = subject.with_change_ids(vec![change.clone()]);
-        store.persist(&subject).unwrap();
-    };
-    subject(SubjectStatus::Building, "2026-12-01T00:00:00Z");
-    let approved = ChangeState::new(
-        envelope(
-            RecordKind::ChangeState,
-            "2026-12-02T00:00:00Z",
-            "journey",
-            "planner",
-        ),
-        change.clone(),
-        ChangeDecision::Approved,
-        "go",
-        Vec::new(),
-        "Journey",
-    );
-    store.persist(&approved).unwrap();
+        let subject = subject.with_change_ids(vec![ChangeId::parse("add-login").unwrap()]);
+        Store::new(shop.repo(), false).persist(&subject).unwrap();
+    }
+}
+
+#[test]
+fn a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_shipped() {
+    let shop = with_scenarios(2);
+    review(&shop, "auth.login.01");
     // proven and reviewed, and not shipped
     assert_eq!(state(&shop, "scenario#root/auth.login.01"), "open");
-    subject(SubjectStatus::Shipped, "2026-12-04T00:00:00Z");
+    ship(&shop);
     let built = item(&shop, "scenario#root/auth.login.01");
     assert_eq!(built["state"], "built");
     assert_eq!(built["grounds"][0]["kind"], "scenario");
@@ -817,12 +827,266 @@ fn a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_
     // one of the two is not reviewed
     assert_eq!(state(&shop, "scenario#root/auth.login.02"), "open");
     assert_eq!(state(&shop, "design#login"), "open");
-    review(ids[1]);
+    review(&shop, "auth.login.02");
     let section = item(&shop, "design#login");
     assert_eq!(section["state"], "built");
     assert_eq!(section["grounds"].as_array().unwrap().len(), 2, "{section}");
     // only what lies right below it counts
     assert_eq!(state(&shop, "design#shop"), "open");
+}
+
+#[test]
+fn a_section_that_moved_keeps_the_scenarios_whose_brief_links_its_old_place() {
+    let shop = with_scenarios(1);
+    let repo = shop.repo();
+    review(&shop, "auth.login.01");
+    ship(&shop);
+    let scenario = "scenario#root/auth.login.01";
+    let is_built = |id: &str| {
+        let section = item(&shop, id);
+        assert_eq!(section["state"], "built", "{section}");
+        assert_eq!(section["grounds"][0]["id"], scenario, "{section}");
+    };
+    is_built("design#login");
+    // into another file, under the same id
+    write(repo, "docs/design.md", "# Shop {#shop}\n");
+    write(repo, "docs/more.md", "## Login {#login}\n");
+    is_built("design#login");
+    // under another name, which a line says
+    line(
+        &shop,
+        1,
+        &json!({"event": "same", "item": "design#login", "to": "design#sign-in"}),
+    );
+    write(repo, "docs/more.md", "## Sign in {#sign-in}\n");
+    is_built("design#sign-in");
+    // out of the folder the settings name
+    write(
+        repo,
+        "canon.yaml",
+        "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"design/*.md\"}\n",
+    );
+    write(repo, "design/more.md", "## Sign in {#sign-in}\n");
+    std::fs::remove_file(repo.join("docs/design.md")).unwrap();
+    is_built("design#sign-in");
+    // and is named when the item means something else
+    let changed = shop.ok(
+        "ada",
+        &[
+            "items",
+            "mark",
+            "design#sign-in",
+            "--changed",
+            "--decision",
+            "#7",
+        ],
+    );
+    assert_eq!(changed["scenarios"], json!([scenario]));
+    assert_eq!(
+        item(&shop, "design#sign-in")["notLookedAtSince"],
+        json!([{"kind": "scenario", "id": scenario}])
+    );
+}
+
+#[test]
+fn a_word_about_an_id_that_went_elsewhere_is_refused_with_the_id_it_has_now() {
+    let shop = shop();
+    write(
+        shop.repo(),
+        "docs/more.md",
+        "## Sign in {#sign-in}\n\n## Code {#code}\n\n## Link {#link}\n",
+    );
+    let went = |item: &str, more: &[&str]| {
+        shop.ok("ada", &[&["items", "replace", item], more].concat());
+    };
+    let refusals = |item: &str| -> Vec<String> {
+        let later = ["--until", "2099-01-31", "--reason", "later"];
+        [
+            [&["items", "defer", item][..], &later].concat(),
+            vec!["items", "mark", item, "--note", "--reason", "why"],
+            vec!["items", "mark", item, "--changed", "--decision", "#1"],
+            vec!["items", "mark", item, "--looked", "--for", "w1"],
+        ]
+        .iter()
+        .map(|args| {
+            let error = refused(&shop, args, "ITEM_LINE_CONFLICT");
+            assert_eq!(error["field"], "/item");
+            error["message"].as_str().unwrap().to_string()
+        })
+        .collect()
+    };
+    went("design#login", &["--same", "design#sign-in"]);
+    // a later word about the new id was lost under one about the old
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "mark",
+            "design#sign-in",
+            "--note",
+            "--reason",
+            "why",
+        ],
+    );
+    for said in refusals("design#login") {
+        assert!(said.contains("`design#sign-in`"), "{said}");
+    }
+    assert_eq!(state(&shop, "design#sign-in"), "note");
+    went("design#payment", &["--changed", "design#link"]);
+    for said in refusals("design#payment") {
+        assert!(said.contains("`design#link`"), "{said}");
+    }
+    went(
+        "design#lockout",
+        &["--split", "design#code", "--split", "design#link"],
+    );
+    for said in refusals("design#lockout") {
+        assert!(
+            said.contains("`design#code`") && said.contains("`design#link`"),
+            "{said}"
+        );
+    }
+    went("design#shop", &["--dropped", "--decision", "#2"]);
+    for said in refusals("design#shop") {
+        assert!(said.contains("dropped"), "{said}");
+    }
+}
+
+#[test]
+fn the_last_row_counts_under_whichever_name_a_survey_had_the_item() {
+    let shop = shop();
+    write(shop.repo(), "docs/more.md", "## Sign in {#sign-in}\n");
+    let survey = |id: &str, day: u32, item: &str, state: &str| {
+        let row = match state {
+            "open" => json!({"id": item, "state": state}),
+            _ => json!({"id": item, "state": state, "proof": "docs/found.md"}),
+        };
+        shop.record(id, 1, &json!({"event": "open", "work_kind": "survey", "title": "t", "targets": ["standing#features"], "list": [{"id": item}]}));
+        shop.record(
+            id,
+            2,
+            &json!({"event": "close", "at": format!("2026-12-{day}T10:00:00Z"), "results": [], "rows": [row]}),
+        );
+    };
+    line(
+        &shop,
+        1,
+        &json!({"event": "same", "item": "design#login", "to": "design#sign-in"}),
+    );
+    survey("w1", 10, "design#login", "open");
+    survey("w2", 11, "design#login", "done");
+    assert_eq!(state(&shop, "design#sign-in"), "built");
+    survey("w3", 12, "design#sign-in", "open");
+    assert_eq!(state(&shop, "design#sign-in"), "open");
+}
+
+#[test]
+fn a_dropped_source_drops_what_is_gone_and_nothing_that_stands_in_the_design() {
+    let shop = shop();
+    let settings = std::fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
+    let drop = [
+        "items",
+        "replace",
+        "--source",
+        "design",
+        "--dropped",
+        "--decision",
+        "#1",
+    ];
+    let error = refused(&shop, &drop, "ITEM_LINE_CONFLICT");
+    assert_eq!(error["field"], "/source");
+    write(shop.repo(), "canon.yaml", "storage: { mode: local }\n");
+    shop.ok("ada", &drop);
+    // the source comes back with another design
+    write(shop.repo(), "canon.yaml", &settings);
+    write(shop.repo(), "docs/design.md", "# Kiosk {#kiosk}\n");
+    assert_eq!(state(&shop, "design#kiosk"), "open");
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "defer",
+            "design#kiosk",
+            "--until",
+            "2099-01-31",
+            "--reason",
+            "later",
+        ],
+    );
+    assert_eq!(state(&shop, "design#kiosk"), "deferred");
+    // what is gone stays dropped
+    let gone = ["items", "mark", "design#login", "--note", "--reason", "why"];
+    let error = refused(&shop, &gone, "ITEM_LINE_CONFLICT");
+    assert!(
+        error["message"].as_str().unwrap().contains("dropped"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_item_that_left_the_default_branch_is_found_where_the_range_begins() {
+    let shop = shop();
+    let repo = shop.repo();
+    write(repo, "docs/design.md", REWRITTEN);
+    git(repo, &["add", "docs"]);
+    git(repo, &["commit", "-qm", "rewrite on the default branch"]);
+    let replace = [
+        "items",
+        "replace",
+        "design#login",
+        "--same",
+        "design#sign-in",
+    ];
+    let error = refused(&shop, &replace, "ITEM_NOT_FOUND");
+    let hint = error["hint"]["text"].as_str().unwrap();
+    assert!(hint.contains("--diff <base>..<head>"), "{hint}");
+    let within = |range: &'static str| [&replace[..], &["--diff", range]].concat();
+    let error = refused(&shop, &within("no-such..HEAD"), "GATE_DIFF_INVALID");
+    assert_eq!(error["field"], "/diff");
+    refused(&shop, &within("HEAD..HEAD"), "ITEM_NOT_FOUND");
+    let said = shop.ok("ada", &within("HEAD~1..HEAD"));
+    assert_eq!(
+        (&said["event"], &said["item"]),
+        (&json!("same"), &json!("design#login"))
+    );
+}
+
+#[test]
+fn a_part_that_keeps_the_id_of_what_was_split_is_looked_at_again_too() {
+    let shop = shop();
+    write(shop.repo(), "docs/more.md", "## Link {#link}\n");
+    shop.record(
+        "w1",
+        1,
+        &json!({"event": "open", "work_kind": "fix", "title": "t", "targets": ["design#login"]}),
+    );
+    shop.record(
+        "w1",
+        2,
+        &json!({"event": "close", "results": [{"row": "code", "commit": "3f2a91bc"}]}),
+    );
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "replace",
+            "design#login",
+            "--split",
+            "design#login",
+            "--split",
+            "design#link",
+        ],
+    );
+    let work = json!([{"kind": "work", "id": "w1"}]);
+    for part in ["design#login", "design#link"] {
+        assert_eq!(item(&shop, part)["notLookedAtSince"], work, "{part}");
+    }
+    // it has no other name, so a word about it is taken
+    shop.ok(
+        "ada",
+        &["items", "mark", "design#login", "--looked", "--for", "w1"],
+    );
+    assert_eq!(item(&shop, "design#login")["notLookedAtSince"], Value::Null);
 }
 
 #[test]

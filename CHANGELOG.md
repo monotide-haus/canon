@@ -16,7 +16,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 ### Added
 
-- `canon items replace` says where an item went: `--same` when only its name or place changed, `--changed`, `--split` or `--dropped` with a decision. `--source` drops a whole source. `canon items defer` puts an item off until a day is over. `canon items mark` says that there is nothing to build, that an item means something else now, or that somebody looked at it since. Each is one record of the new kind `item_event`.
+- `canon items replace` says where an item went: `--same` when only its name or place changed, `--changed`, `--split` or `--dropped` with a decision. `--source` drops a whole source that is gone. `--diff <base>..<head>` names the range an item left in when the default branch has that change already. `canon items defer` puts an item off until a day is over. `canon items mark` says that there is nothing to build, that an item means something else now, or that somebody looked at it since. Each is one record of the new kind `item_event`.
 - `canon items list` knows six states instead of three: `dropped`, `note` and `deferred` are new, for the option `--item-state` too. `grounds` names what a state stands on, and `notLookedAtSince` the works and scenarios nobody looked at since the item changed.
 - A test of a `cargo nextest` report, which names no file, is looked up by name among the `.rs` files of the package the report names. Until now such evidence was never checked.
 - The `untold_tests` advisory counts the scenarios whose test canon could not look up (another runner's report that names no file, a name only a macro writes, a test that moved to another package). It never fails the check.

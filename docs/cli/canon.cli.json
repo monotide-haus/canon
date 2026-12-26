@@ -30663,6 +30663,16 @@
           },
           {
             "cli": {
+              "valueName": "REF"
+            },
+            "help": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
+            "name": "diff",
+            "x-canon": {
+              "option": "--diff"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -30779,6 +30789,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "GATE_DIFF_INVALID",
           "ITEM_LINE_CONFLICT",
           "ITEM_NOT_FOUND",
           "ITEM_SOURCE_INVALID",
@@ -31040,6 +31051,10 @@
               "decision": {
                 "description": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
                 "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$",
+                "type": "string"
+              },
+              "diff": {
+                "description": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
                 "type": "string"
               },
               "dropped": {
@@ -76950,7 +76965,7 @@
           {
             "code": "GATE_DIFF_INVALID",
             "fix": "Pass a valid git revision range (such as `origin/main..HEAD` or `<base>..<head>`) inside a git repository.",
-            "meaning": "`gate check --diff` received an invalid git revision range or could not run `git diff` in this repository; nothing was checked",
+            "meaning": "`--diff` of `gate check` or `items replace` received an invalid git revision range, or git could not read it in this repository; nothing was checked or written",
             "refused": true,
             "retryable": false
           },

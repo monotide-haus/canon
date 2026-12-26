@@ -37,8 +37,8 @@ fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemConte
             call.require_read("/item", item)?;
             return Err(not_found(
                 "/item",
-                format!("there is no item `{item}`, there was none where this branch left the default one, and no line speaks of one"),
-                "`canon items list` shows the items there are; write the old id as it was there",
+                format!("there is no item `{item}`, there was none {}, and no line speaks of one", call.before_is()),
+                "`canon items list` shows the items there are; for one that left in a commit the default branch has already, give the range it left in, `--diff <base>..<head>`, and the old id as it was at its base",
             ));
         }
     }
@@ -105,7 +105,17 @@ fn source_went(
     source: &str,
     args: &ItemReplaceArgs,
 ) -> Result<ItemContent, CliError> {
+    let left = call.items.items.iter();
+    let left = left.filter(|item| item.source == source).count();
+    if left > 0 {
+        return Err(conflict(
+            "/source",
+            format!("the source `{source}` is not gone: {left} of its items are in the design"),
+            "take the source out of `items.sources` in canon.yaml first; for one item that is not built use `canon items replace <item> --dropped --decision <decision>`",
+        ));
+    }
     let is_of = |items: &Items| items.sources.iter().any(|held| held.id == source);
+    // one whose files are gone is still in the settings, and does not read
     let is_known = is_of(&call.items)
         || call.left_out.iter().any(|left| left.source == source)
         || call.lines.knows_source(source)
@@ -113,8 +123,8 @@ fn source_went(
     if !is_known {
         return Err(not_found(
             "/source",
-            format!("there is no source `{source}`, and there was none where this branch left the default one"),
-            "`canon items list` shows the sources there are",
+            format!("there is no source `{source}`, and there was none {}", call.before_is()),
+            "`canon items list` shows the sources there are; for one that left in a commit the default branch has already, give the range it left in, `--diff <base>..<head>`",
         ));
     }
     Ok(ItemContent::SourceDropped {
@@ -126,9 +136,12 @@ fn source_went(
 fn replace(args: &ItemReplaceArgs) -> Result<(ItemLineReport, bool), CliError> {
     let asked = serde_json::json!({
         "call": "items replace", "item": args.item, "source": args.source, "same": args.same, "changed": args.changed,
-        "split": args.split, "dropped": args.dropped, "decision": args.decision, "by": args.by,
+        "split": args.split, "dropped": args.dropped, "decision": args.decision, "by": args.by, "diff": args.diff,
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
+    if let Some(range) = &args.diff {
+        call.compare_with(range)?;
+    }
     let (event, new) = call.record(|call| match (&args.item, &args.source) {
         (Some(item), _) => went(call, args, item),
         (None, source) => source_went(call, source.as_deref().unwrap_or_default(), args),
