@@ -5,7 +5,8 @@
 //! its files, so a run reads the folders that changed and no other. The items are read each time and written when they differ.
 //!
 //! A folder with a young file is read each time, since a rewrite could keep the file's time. It is written only when it says
-//! something else, so an index that is brought up to date twice is the same file.
+//! something else, and once more when its files are old enough to be told by their times, so an index that is brought up to
+//! date twice in a row is the same file.
 //!
 //! # What does not read
 //! A file that is no event, and a source of items that cannot be read, is noted with its reason and hides nothing else.
@@ -154,10 +155,10 @@ fn index_listed(
         "INSERT INTO repository (name) VALUES (?1) ON CONFLICT DO NOTHING",
         [name],
     )?;
-    let (repository, held_items): (i64, Option<String>) = tx.query_row(
-        "SELECT id, items FROM repository WHERE name = ?1",
+    let (repository, held_items, was_indexed): (i64, Option<String>, bool) = tx.query_row(
+        "SELECT id, items, indexed FROM repository WHERE name = ?1",
         [name],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
     )?;
     let held: HashMap<String, String> = tx
         .prepare("SELECT name, stamp FROM folder WHERE repository = ?1")?
@@ -235,20 +236,44 @@ fn index_listed(
         }
         tx.commit()?;
     }
-    if writes && !settled.is_empty() {
-        let tx = db.write()?;
-        for (folder, stamp) in &settled {
-            tx.prepare_cached("UPDATE folder SET stamp = ?3 WHERE repository = ?1 AND name = ?2")?
-                .execute(params![repository, folder, stamp])?;
+    // noted also when the run writes nothing else: else a volume that was just filled, all of it young, is read whole each
+    // time until somebody writes
+    if !settled.is_empty() {
+        if writes {
+            note_times(db.write()?, repository, &settled)?;
+        } else {
+            note_times_if_free(db, repository, &settled);
         }
-        tx.commit()?;
     }
     crate::directives::lines::index(db, repository, &tier)?;
-    db.conn().execute(
-        "UPDATE repository SET indexed = 1 WHERE id = ?1 AND indexed = 0",
-        [repository],
-    )?;
+    if !was_indexed {
+        db.conn().execute(
+            "UPDATE repository SET indexed = 1 WHERE id = ?1",
+            [repository],
+        )?;
+    }
     Ok(indexed)
+}
+
+/// Notes the names, sizes and times of folders that say what they said, by which a later run leaves them unread.
+fn note_times(
+    tx: Transaction<'_>,
+    repository: i64,
+    settled: &[(String, String)],
+) -> rusqlite::Result<()> {
+    for (folder, stamp) in settled {
+        tx.prepare_cached("UPDATE folder SET stamp = ?3 WHERE repository = ?1 AND name = ?2")?
+            .execute(params![repository, folder, stamp])?;
+    }
+    tx.commit()
+}
+
+/// [`note_times`] for a run that writes nothing else: a favour to the runs after it, which it neither waits for nor fails
+/// by. One of those notes what could not be noted now.
+fn note_times_if_free(db: &Db, repository: i64, settled: &[(String, String)]) {
+    if let Ok(tx) = db.write_if_free() {
+        drop(note_times(tx, repository, settled));
+    }
 }
 
 /// The files of a kind that has no folders.
@@ -698,5 +723,51 @@ mod tests {
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w1")).unwrap();
         index_listed(&mut new, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         assert!(held(&new).is_empty(), "{:?}", held(&new));
+    }
+
+    #[test]
+    fn noting_the_times_of_a_folder_neither_waits_for_the_write_lock_nor_fails_by_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        std::fs::write(repo.join("canon.yaml"), "storage: { mode: local }\n").unwrap();
+        open(repo, "w1");
+        let path = repo.join(paths::WORKS_DB_FILE);
+        let mut db = Db::open(&path).unwrap();
+        // the file is young, so the folder is noted by what it says
+        index(&mut db, REPOSITORY, repo, None).unwrap();
+        let (repository, name): (i64, String) = db
+            .conn()
+            .query_row("SELECT repository, name FROM folder", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap();
+        let stamp = |db: &Db| -> String {
+            db.conn()
+                .query_row("SELECT stamp FROM folder", [], |row| row.get(0))
+                .unwrap()
+        };
+        let waits = |db: &Db| -> i64 {
+            db.conn()
+                .query_row("PRAGMA busy_timeout", [], |row| row.get(0))
+                .unwrap()
+        };
+        let (said, waited) = (stamp(&db), waits(&db));
+        let times = [(name, "the times".to_string())];
+
+        let other = rusqlite::Connection::open(&path).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let asked = std::time::Instant::now();
+        note_times_if_free(&db, repository, &times);
+        assert!(asked.elapsed().as_secs() < 2, "{:?}", asked.elapsed());
+        assert_eq!(stamp(&db), said);
+        assert_eq!(
+            waits(&db),
+            waited,
+            "what writes after it waits as it did before"
+        );
+        other.execute_batch("ROLLBACK").unwrap();
+
+        note_times_if_free(&db, repository, &times);
+        assert_eq!(stamp(&db), "the times");
     }
 }

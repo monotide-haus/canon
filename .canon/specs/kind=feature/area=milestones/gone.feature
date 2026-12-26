@@ -47,9 +47,9 @@ Feature: milestones gone
   @flow:canon-0-66-milestones.F3
   @milestones.gone.05
   Scenario: Lost sentences and unnamed milestone items are told and refuse nothing
-    Given a section that loses a sentence and a table and a milestone that stops naming an item
+    Given a section that loses a sentence and a table, sections that lose one sentence of ten and one of nine, and a milestone that stops naming an item
     When gate check --diff is run
-    Then it passes, and tells the sentences and rows that no item file has and the item the milestone names no more
+    Then it passes, lists what a section that lost more than a tenth of its sentences and rows lost, counts what a section that lost a tenth or less lost without listing it, and tells the item the milestone names no more
 
   # canon: {"schema":1,"at":"2026-12-26T03:13:06Z","actor":{"agent_id":"canon-gone-066"}}
   @subject:milestones

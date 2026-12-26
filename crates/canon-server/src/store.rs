@@ -11,7 +11,7 @@
 //! - A write leaves [`MARK`] while it runs. A folder that has the mark when the lock is taken, or when the server starts, is
 //!   put back to the last commit first ([`settle`]), so a write counts from the moment its commit is made and not before.
 //!
-//! A repository is made in `<data>/new/` and moved into place whole ([`Store::create`]).
+//! A repository is made in `<data>/new/` and moved into place whole ([`Store::create`]), by one process at a time.
 //!
 //! Records that live on a git host are written through [`crate::host`]: there the history moves when the host has the commit.
 
@@ -190,6 +190,15 @@ impl Store {
             .join(repository.name())
     }
 
+    /// The file of one repository's making. [`Store::create`] holds its lock, so that no other process puts the repository in
+    /// place meanwhile: the serving one fetches what a making has sent to the git host, and would put it there open. From
+    /// the records of a closed repository going out until it has its place the file says so, for who makes it after a making
+    /// that was cut off.
+    pub(crate) fn making(&self, repository: &Repository) -> PathBuf {
+        let owner = self.data.join("making").join(repository.owner());
+        owner.join(repository.name())
+    }
+
     /// Remove what an import or restore that was cut off left. One that still runs in another process is younger than a day.
     fn sweep_unfinished(&self) -> Result<(), StoreError> {
         let dir = self.unfinished();
@@ -304,6 +313,15 @@ impl Store {
         repository: &Repository,
         build: impl FnOnce(&Path) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
+        let making = self.making(repository);
+        if let Some(owner) = making.parent() {
+            at("make", owner, fs::create_dir_all(owner))?;
+        }
+        let mut options = OpenOptions::new();
+        options.create(true).truncate(false).write(true);
+        let note = at("open", &making, options.open(&making))?;
+        // one that was killed holds nothing
+        at("lock", &making, note.lock())?;
         let place = self.path(repository);
         if at("read", &place, place.try_exists())? {
             return Err(StoreError::Exists);
@@ -326,6 +344,10 @@ impl Store {
                 Err(cause) => return at("make", &place, Err(cause)),
             }
             sync(&owner)?;
+            // the folder says it from here on
+            if let Err(failure) = at("empty", &making, note.set_len(0)) {
+                log_problem("the note of a making stays", &failure);
+            }
             Ok(made)
         });
         if made.is_err() {

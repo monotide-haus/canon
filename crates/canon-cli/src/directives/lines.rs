@@ -80,7 +80,15 @@ pub(crate) fn index(db: &mut Db, repository: i64, tier: &GitTier) -> Result<(), 
     if is_known && listed.stamp.is_none() {
         return Ok(());
     }
-    let tx = db.write()?;
+    let tx = if is_known {
+        // only the times are new: a later run can note them as well, so this one does not wait for the lock
+        let Ok(tx) = db.write_if_free() else {
+            return Ok(());
+        };
+        tx
+    } else {
+        db.write()?
+    };
     if !is_known {
         tx.execute(
             "DELETE FROM directive_line WHERE repository = ?1",
