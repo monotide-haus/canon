@@ -192,7 +192,8 @@
     {"operation": "works.open", "arguments": {"items": ["standing#issues"], "work": "fixture-free", "noClaim": true, "actor": "fixture-worker", "session": "fixture-worker-session"}},
     {"operation": "works.open", "arguments": {"items": ["standing#tests"], "work": "fixture-separate", "answer": ["separately:fixture-held"], "reason": "Another part of the tests", "actor": "fixture-other", "session": "fixture-other-session"}},
     {"operation": "works-import", "arguments": {"file": "fixture-moved.ndjson", "actor": "fixture-worker", "session": "fixture-worker-session"}},
-    {"operation": "works.ask", "arguments": {"id": "fixture-held", "whom": "fixture-owner", "note": "Which of the two?", "actor": "fixture-worker", "session": "fixture-worker-session"}}
+    {"operation": "works.ask", "arguments": {"id": "fixture-held", "whom": "fixture-owner", "note": "Which of the two?", "actor": "fixture-worker", "session": "fixture-worker-session"}},
+    {"operation": "changes.get", "arguments": {"id": "add-login"}}
   ],
   "timeoutSeconds": 120,
   "probe": {

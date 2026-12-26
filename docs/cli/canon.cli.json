@@ -4497,6 +4497,7 @@
           "as"
         ],
         "effect": "read",
+        "effectNote": "keeps the derived index of the record files and `.feature` files so that it opens only the change's own records: writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing; a current file is not written, and one that cannot be written changes no answer",
         "errors": [
           "ACTOR_DENIED",
           "BRIEF_CHECK_FAILED",
@@ -4850,7 +4851,7 @@
           "as"
         ],
         "effect": "read",
-        "effectNote": "`--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing in the work tree changes, and a refused call writes nothing",
+        "effectNote": "keeps the derived index of the record files and `.feature` files (writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing) so that it opens only the change's own records; `--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing else in the work tree changes, and a refused call writes no record",
         "errors": [
           "ACTOR_DENIED",
           "BRIEF_DENIED",
@@ -7406,6 +7407,7 @@
           "as"
         ],
         "effect": "read",
+        "effectNote": "keeps a derived index of the record files and `.feature` files so that it opens only the change's own, and the code trees it computed so that git is not asked for them again: writes the gitignored .canon/index/records.json, .canon/index/code.json, .canon/index/code.git-index and .canon/index/.gitignore when what one says changed or it is missing; a current file is not written, and one that cannot be written changes no answer",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -62808,6 +62810,7 @@
           "as"
         ],
         "effect": "read",
+        "effectNote": "keeps the derived index of the record files and `.feature` files so that it opens only the change's own records: writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing; a current file is not written, and one that cannot be written changes no answer",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -69143,6 +69146,16 @@
           },
           {
             "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
+            "name": "offRoadmap",
+            "x-canon": {
+              "option": "--off-roadmap"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -69236,6 +69249,7 @@
           "WORK_DELIVERABLE_REQUIRED",
           "WORK_FILE_INVALID",
           "WORK_HOLD_CONFLICT",
+          "WORK_MILESTONE_REQUIRED",
           "WORK_NOT_FOUND",
           "WORK_OPEN_CONFLICT",
           "WORK_PERFORMER_CONFLICT",
@@ -69326,6 +69340,13 @@
             ],
             "code": "INPUT_INVALID",
             "description": "`none` stands alone: a work of no repository is for no other either."
+          },
+          {
+            "arguments": [
+              "offRoadmap"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the reason is one line that says something."
           },
           {
             "arguments": [
@@ -69439,6 +69460,17 @@
               "items": [
                 "design#login"
               ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "items": [
+                "design#login"
+              ],
+              "offRoadmap": " ",
               "session": "s1"
             }
           ],
@@ -69628,6 +69660,10 @@
                 },
                 "minItems": 1,
                 "type": "array"
+              },
+              "offRoadmap": {
+                "description": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
+                "type": "string"
               },
               "reason": {
                 "description": "Why the work is done separately",
@@ -70313,7 +70349,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkGetReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           }
         ],
         "summary": "Show one work: its state, who holds it, its draft and brief, what it waits for, its results",
@@ -70848,6 +70884,27 @@
               }
             ]
           },
+          "MilestonesUnknown": {
+            "description": "What was not read, so that there may be more milestones than are named.",
+            "properties": {
+              "closedRepositories": {
+                "description": "How many repositories the caller may not read, or that the server does not keep. Nothing else is said of them.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "notRead": {
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "NotCompared": {
             "description": "A repository, or in it one source of items or the records of one work, that could not be read when the work was compared.",
             "properties": {
@@ -71178,9 +71235,32 @@
             ],
             "type": "object"
           },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          },
           "Wait": {
             "description": "A question, a wait or a block.",
             "properties": {
+              "at": {
+                "description": "When it was asked or began. Absent for one of another tool that said no time: its file can say one of a question, and\nnone of a wait.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "type": "string"
               },
@@ -71699,12 +71779,36 @@
                   }
                 ]
               },
+              "milestones": {
+                "items": {
+                  "$ref": "#/schemas/WorkMilestone"
+                },
+                "type": "array"
+              },
+              "milestonesUnknown": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestonesUnknown"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Present when not everything that could name a milestone was read."
+              },
               "notLookedAtSince": {
                 "description": "The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> looked\n--for <work>` says so. Those of the repository the command runs in.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "offRoadmap": {
+                "description": "Why it was opened or described although no milestone applied, as `--off-roadmap` said it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "openedAt": {
                 "type": [
@@ -72053,6 +72157,27 @@
             ],
             "type": "object"
           },
+          "WorkMilestone": {
+            "description": "A milestone a work belongs to.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "repository": {
+                "description": "The repository whose roadmap has it.",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "repository",
+              "id",
+              "title"
+            ],
+            "type": "object"
+          },
           "WorkOpening": {
             "description": "`open` and `describe`: what the work is about, what it delivers, and what its author looked for first.",
             "properties": {
@@ -72097,6 +72222,13 @@
                   "$ref": "#/schemas/NotCompared"
                 },
                 "type": "array"
+              },
+              "off_roadmap": {
+                "description": "Why it was opened although no milestone applied (0.67).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "reopens": {
                 "anyOf": [
@@ -72906,6 +73038,16 @@
               "option": "--unread-separate"
             }
           },
+          {
+            "cli": {
+              "valueName": "MILESTONE_ID"
+            },
+            "help": "Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of",
+            "name": "milestone",
+            "x-canon": {
+              "option": "--milestone"
+            }
+          },
           "repo",
           {
             "default": 100,
@@ -72960,6 +73102,7 @@
           "ITEM_NOT_FOUND",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
+          "MILESTONE_NOT_FOUND",
           "OWNER_DENIED",
           "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
@@ -72973,6 +73116,7 @@
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_UNAVAILABLE",
+          "ROADMAP_UNAVAILABLE",
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
@@ -72993,7 +73137,8 @@
         "operation": "works.list",
         "outputs": [
           {
-            "schemaRef": "#/schemas/WorkListReport"
+            "schemaRef": "#/schemas/WorkListReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "List the works of the repository, the last opened first",
@@ -73113,6 +73258,10 @@
                 "minimum": 1,
                 "type": "integer"
               },
+              "milestone": {
+                "description": "Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of",
+                "type": "string"
+              },
               "mine": {
                 "description": "Only what this actor and session hold; on a canon server also what this machine keeps to send later",
                 "type": "boolean"
@@ -73223,6 +73372,27 @@
             ],
             "type": "object"
           },
+          "MilestonesUnknown": {
+            "description": "What was not read, so that there may be more milestones than are named.",
+            "properties": {
+              "closedRepositories": {
+                "description": "How many repositories the caller may not read, or that the server does not keep. Nothing else is said of them.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "notRead": {
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "Released": {
             "description": "The end of a hold.",
             "properties": {
@@ -73269,9 +73439,32 @@
             ],
             "type": "object"
           },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          },
           "Wait": {
             "description": "A question, a wait or a block.",
             "properties": {
+              "at": {
+                "description": "When it was asked or began. Absent for one of another tool that said no time: its file can say one of a question, and\nnone of a wait.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "event": {
                 "type": "string"
               },
@@ -73420,6 +73613,30 @@
                   }
                 ]
               },
+              "milestones": {
+                "items": {
+                  "$ref": "#/schemas/WorkMilestone"
+                },
+                "type": "array"
+              },
+              "milestonesUnknown": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestonesUnknown"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Present when not everything that could name a milestone was read."
+              },
+              "movedAt": {
+                "description": "When something was last said of it: the time of its last event. Of an imported work that nothing was said of since, when\nit ended there, else when its brief was written or it was opened. A saved draft is no event and does not move it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "openedAt": {
                 "type": [
                   "string",
@@ -73497,11 +73714,39 @@
               "undescribed": {
                 "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
                 "type": "boolean"
+              },
+              "waits": {
+                "description": "The questions, waits and blocks that stand, as `works get` shows them.",
+                "items": {
+                  "$ref": "#/schemas/Wait"
+                },
+                "type": "array"
               }
             },
             "required": [
               "id",
               "state"
+            ],
+            "type": "object"
+          },
+          "WorkMilestone": {
+            "description": "A milestone a work belongs to.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "repository": {
+                "description": "The repository whose roadmap has it.",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "repository",
+              "id",
+              "title"
             ],
             "type": "object"
           },
@@ -74181,6 +74426,16 @@
             }
           },
           {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
+            "name": "offRoadmap",
+            "x-canon": {
+              "option": "--off-roadmap"
+            }
+          },
+          {
             "help": "Keep in the records only the id, the state and the times; on a canon server alone",
             "name": "private",
             "valueType": "boolean",
@@ -74304,6 +74559,7 @@
           "WORK_ANSWER_REQUIRED",
           "WORK_DELIVERABLE_REQUIRED",
           "WORK_FILE_INVALID",
+          "WORK_MILESTONE_REQUIRED",
           "WORK_OPEN_CONFLICT",
           "WORK_PERFORMER_CONFLICT",
           "WORK_PERFORMER_REQUIRED",
@@ -74395,6 +74651,13 @@
             ],
             "code": "INPUT_INVALID",
             "description": "`none` stands alone: a work of no repository is for no other either."
+          },
+          {
+            "arguments": [
+              "offRoadmap"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the reason is one line that says something."
           },
           {
             "arguments": [
@@ -74511,6 +74774,16 @@
               "items": [
                 "design#login"
               ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "items": [
+                "design#login"
+              ],
+              "offRoadmap": " ",
               "session": "s1"
             }
           ],
@@ -74833,6 +75106,10 @@
               "noClaim": {
                 "description": "Open it for somebody else to claim",
                 "type": "boolean"
+              },
+              "offRoadmap": {
+                "description": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
+                "type": "string"
               },
               "private": {
                 "description": "Keep in the records only the id, the state and the times; on a canon server alone",
@@ -81629,6 +81906,13 @@
             "retryable": false
           },
           {
+            "code": "ROADMAP_UNAVAILABLE",
+            "fix": "Run the command again once the roadmap can be read; `canon works list --milestone unknown` shows the works nobody can say it of.",
+            "meaning": "`works list --milestone` names a milestone of a roadmap that was not read, so nobody can say which works are its; the message names the repository and why",
+            "refused": true,
+            "retryable": true
+          },
+          {
             "code": "ROLE_INVALID",
             "fix": "Set CANON_ROLE to planner, implementer, reviewer or orchestrator, or unset it.",
             "meaning": "`CANON_ROLE` holds a value that is not a role (planner, implementer, reviewer, orchestrator)",
@@ -82561,6 +82845,13 @@
             "retryable": false
           },
           {
+            "code": "WORK_MILESTONE_REQUIRED",
+            "fix": "Name an item that a milestone counts, or add `--off-roadmap <why>`.",
+            "meaning": "a repository whose items the work is about has `roadmap.works: require`, and no milestone of a roadmap names the work or counts one of its items; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "WORK_NOT_FOUND",
             "fix": "`canon works list` shows the works; pass one of those ids.",
             "meaning": "no work has the id that was given",
@@ -83177,6 +83468,11 @@
             "meaning": "an opening or a draft that this machine kept has been sent, and canon took it; the message names the work"
           },
           {
+            "code": "WORK_OFF_ROADMAP_UNUSED",
+            "fix": "Nothing to do; leave `--off-roadmap` out for such a work.",
+            "meaning": "`works open` or `works describe` was given `--off-roadmap` for a work that a milestone has, so the reason is not recorded; the message names the milestone. The work is opened"
+          },
+          {
             "code": "WORK_TAKEN_OVER",
             "fix": "Stop working on it and give what you have to its new holder (`canon works get <id>`).",
             "meaning": "another agent took over a work this session held; the message names the work, who took it and why. It is said once, with the next `canon works` answer"
@@ -83188,7 +83484,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.65.0-rc.2"
+    "version": "0.66.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",

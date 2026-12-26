@@ -799,13 +799,13 @@ fn json_of(output: &Output) -> serde_json::Value {
         .unwrap_or_else(|e| panic!("stdout is not JSON ({e}): {}", stdout(output)))
 }
 
-/// Every file under `root`, with its bytes, so a repeat can be shown to write nothing.
+/// Every file under `root` but the derived record index, with its bytes, so a repeat can be shown to write nothing.
 fn tree(root: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
     fn walk(dir: &Path, out: &mut std::collections::BTreeMap<PathBuf, Vec<u8>>) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
             // git refreshes its own index when canon reads the work tree; that is not a canon write
-            if entry.file_name() == ".git" {
+            if entry.file_name() == ".git" || records::is_derived_index(&path) {
                 continue;
             }
             if path.is_dir() {

@@ -55,6 +55,7 @@ CREATE TABLE directive (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE,
 CREATE TABLE directive_line (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, id TEXT NOT NULL, event TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (repository, id)) WITHOUT ROWID;
 CREATE TABLE directive_broken (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, path TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (repository, path)) WITHOUT ROWID;
 CREATE TABLE settled (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, item TEXT NOT NULL, noted TEXT NOT NULL, PRIMARY KEY (repository, item)) WITHOUT ROWID;
+CREATE TABLE roadmap (repository INTEGER PRIMARY KEY REFERENCES repository ON DELETE CASCADE, noted TEXT NOT NULL);
 CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize='trigram');
 ";
 
@@ -247,6 +248,16 @@ fn named(path: &Path, used: Result<Db, DbError>) -> Result<Db, DbError> {
         }
         other => other,
     })
+}
+
+/// Holds the database at one moment for what `conn` reads until the answer is dropped: a write about a work gives its row
+/// another key, so a key that was read is of no use after it. Within a transaction that moment is held already.
+pub(crate) fn one_moment(conn: &Connection) -> Result<Option<Transaction<'_>>, DbError> {
+    if !conn.is_autocommit() {
+        return Ok(None);
+    }
+    let held = Transaction::new_unchecked(conn, TransactionBehavior::Deferred)?;
+    Ok(Some(held))
 }
 
 /// Sets the write-ahead log. SQLite does not wait for another connection that sets it at the same time, so this does.

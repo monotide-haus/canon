@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-067-r4"
+  },
+  "at": "2026-12-26T12:25:34.385692539Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "3866f7d65c563e2780d796adcb410d7197931cf4",
+  "digest": "sha256:329ced78bbf63e6fb960c2e5f92cabdfdf94338357ea5aea31a0c67d20219969",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:146,164",
+  "introduced_by": "73677350db209bc4aa46ccd352b41939f0be4140",
+  "kind": "finding",
+  "review_id": "01MAS4ZY13HX5BR9R98XM7DN2T",
+  "reviewed_sha": "73677350db209bc4aa46ccd352b41939f0be4140",
+  "reviewer": "plan-reviewer-067",
+  "round": 5,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "The time a work last moved and its standing questions, waits and blocks in works list serve a screen that reads often, while the Materials row on line 32 says what the product board reads is not built here; say that these come early. Line 164 also puts them under 'when there is a roadmap', which line 146 does not.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:49.047572191Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:9e4f526ac9cd9943ef224b6a950da61f2437a78991f1c095d6aba88288ab3d98",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    );",
+    "prefix": "cord before the cutoff is gone\"\n",
+    "suffix": "\n}\n\n/// Previews that run at onc"
+  },
+  "file_ref": "crates/canon-cli/tests/storage_and_gate_scenarios.rs:894",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "tier.storage.16"
+  ],
+  "schema": 3,
+  "seq": 17,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "After the committed purge only the count of runs is checked (1), not which run is left, so a purge that removes the record after the cutoff would pass.",
+  "worktree_dirty": false
+}

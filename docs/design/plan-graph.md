@@ -57,6 +57,17 @@ items:
 
 `works search` prepares the third part. For the given words it answers one line per repository the server knows, and the matching works and results. It answers with places to open, not with a verdict: in a trial, words alone found mostly noise, and a reader who opened the places found what was there.
 
+### The milestone of a work {#work-milestone}
+
+A work belongs to a milestone when the milestone names it, in `links.works` or `links.chains`, former ids included, or counts an item it is about. A work never names its milestone: that would write one fact in two places. A milestone counts, for this, the items it names and everything below them, scenarios included, though its state leaves scenarios out; renames and splits are followed. Of an item of another repository it counts the named one alone. The roadmaps asked are those of the repositories of the work's items and of the repository that records the work, for names and for items alike. A work of several milestones says them all. `works list` and `works get` name each with its repository, id and title, and `works list --milestone <id|none|unknown>` picks: an id is one of this repository's roadmap, `<owner/name>:<id>` one of another's. An id the roadmap does not have is refused, and so is one of a roadmap that was not read.
+
+- The answer is `unknown`, never `none`, when a server does not have the repository, the roadmap `canon.yaml` speaks of is missing or does not read, a source of items or a line about an item does not read, or the caller may not read the repository. A milestone found in what was read is still told. A repository the caller may not read is a count and is named nowhere.
+- With `roadmap.works: require` in a repository, `works open` on its items is refused with `WORK_MILESTONE_REQUIRED` when the answer is `none`. The refusal names both ways on: an item a milestone counts, or `--off-roadmap <reason>`, which opens it. The reason is kept in the opening and `works get` shows it, also once a milestone counts the item.
+- Nothing is asked when the answer is `unknown`, of a work of no repository, or without the setting. `works describe` of a brought-in work asks what an opening asks. A claim, a save, a hand-over, a closing and a withdrawal never ask.
+- A reason given for a work that a milestone has is not recorded, and the answer says so.
+- `works get` and `works list` wait for no other repository and run no git for one: what the server has not read as it is now answers `unknown`, and is read for a later call. An opening and a description wait, for a bounded time, since their refusal depends on it.
+- Turn the setting on once the milestones are linked to their items. A canon older than 0.67 refuses it.
+
 ## What the server compares {#comparison}
 
 | compared | asks for an answer | is only shown |
@@ -92,7 +103,7 @@ A work about a list has a state for each row, done, open or not applicable, with
 
 When an edition of a design is replaced, or something is built anew, canon lists every item of the old one. Its author says of each: same, changed, split into others, or dropped. "Same" keeps its result and is not done again. "Dropped" names the decision. A merge that makes an item disappear without a line is refused.
 
-A decision that changes an item lists the places that name the item, and their holders are told. So are they when an item is dropped. A session is told once of each such line, in the answer of its next command; `works open` and `works list` say nothing of it and read no line about items, however many there are. `works get` names the changed items that nobody looked at for the work. For a work recorded in another repository of the server, which reads no line of this one, what there is to say is kept when the line is written, and whoever holds the work then or later is told with his next call, if he may still read the repository of the item. A `retired` mark there is told to nobody.
+A decision that changes an item lists the places that name the item, and their holders are told. So are they when an item is dropped. A session is told once of each such line, in the answer of its next command; `works open` and `works list` say nothing of it, and read lines about items only to judge which milestones a work belongs to. `works get` names the changed items that nobody looked at for the work. For a work recorded in another repository of the server, which reads no line of this one, what there is to say is kept when the line is written, and whoever holds the work then or later is told with his next call, if he may still read the repository of the item. A `retired` mark there is told to nobody.
 
 A brief lists the decisions it replaces under `Decisions this replaces`, one a line, as `<record>: <the answer then>`, the record as `items replace --decision` takes it. A line without a record or an answer is shown to whoever reviews and approves, and the record of the approval keeps it. It blocks nothing.
 
@@ -232,7 +243,7 @@ A write normally keeps what it printed next to the records, for a repeat after a
 
 ### Comparing over all repositories {#works-across}
 
-Each repository has a key: the state of its works, of its lines about directives, of its scenarios and settings, and the commit of its default branch. Before a search, an opening or a question about directives the server compares the keys and indexes the repositories that moved. This happens before the lock of a repository is taken. A repository that is not ready in time counts as not read. A source of items that cannot be read is left out with its reason: the answer names it, a target in it is refused, and the works of the other sources are compared. The records of a work that cannot be read are named in the same way, since that work could be the one that overlaps.
+Each repository has a key: the state of its works, of its lines about directives and about items, of its scenarios and settings, and the commit of its default branch. Before a search, an opening or a question about directives the server compares the keys and indexes the repositories that moved. This happens before the lock of a repository is taken. A repository that is not ready in time counts as not read. `works get` and `works list` compare no key and wait for none: a write has its repository read again, and once a minute the server reads those that moved without a write, as by a fetch of their code. A source of items that cannot be read is left out with its reason: the answer names it, a target in it is refused, and the works of the other sources are compared. The records of a work that cannot be read are named in the same way, since that work could be the one that overlaps.
 
 - Lists are compared as sets of rows. Half counts as half: 75 shared rows of 150 ask, 74 do not. A row that names its repository (`<owner/name>:…`, `<owner/name>#…`) or is an address with `://` is the same everywhere; any other row is the same only in the repository where the work was opened. A row that is an item is written as the id of the item.
 - Words are looked for one by one, also those of two characters.
@@ -312,4 +323,4 @@ One pair was missed by all of them: the finished table was there, and the search
 2. **Moving in:** import of hand-over chains with their ids, holders and drafts, in one step after a rehearsal.
 3. **Replacement and open items:** the line for each old item, and the closing condition of a milestone.
 4. **Directives:** their states, and the daily list of those that are open.
-5. **Reading:** what a product board needs, in one answer.
+5. **Reading:** what a product board needs, in one answer. Ahead of it, each row of `works list` says when the work moved and which questions, waits and blocks stand.

@@ -4,7 +4,7 @@ use canon_model::work_event::{AnswerKind, LookVerdict, ReopenReason, WorkState};
 use canon_model::WorkContent;
 use rusqlite::params;
 
-use super::db::DbError;
+use super::db::{one_moment, DbError};
 use super::find::{self, Found};
 use super::place::{reader, Place};
 use super::report::{Answered, Branch, WorkReport};
@@ -12,6 +12,7 @@ use super::{claim, found, hold, merged, notices, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
+use crate::roadmap::membership::Roadmaps;
 
 fn reason_name(reason: ReopenReason) -> &'static str {
     match reason {
@@ -113,8 +114,9 @@ fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
     Ok(unanswered)
 }
 
-fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
+fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
     let mut place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
+    let moment = one_moment(place.db.conn())?;
     let found = found::readable(&place, "/id", &args.id)?;
     let opening = found.work.opening();
     let line = view::line(&place, &found)?;
@@ -153,7 +155,11 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
     } else {
         Vec::new()
     };
+    let membership = Roadmaps::new(&place).of(&found)?;
+    let off_roadmap = opening.and_then(|(_, opening)| opening.off_roadmap.clone());
     let report = WorkReport {
+        membership,
+        off_roadmap,
         given: view::given(&place, &found)?,
         former_ids: view::former_ids(&found),
         opened_at: view::opened_at(&found),
@@ -194,12 +200,15 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         record: args.events.then(|| found.work.events.clone()),
         work: line,
     };
+    drop(moment);
+    let here = place.here.clone();
     place.answered()?;
-    Ok(report)
+    Ok((report, here))
 }
 
 /// Says the work `report`.
-pub(crate) fn say(report: &WorkReport) {
+/// `here` is the repository the command runs in.
+pub(crate) fn say(report: &WorkReport, here: &str) {
     crate::say!(false, "{}", view::text(&report.work));
     if let Some(holder) = &report.work.holder {
         crate::say!(
@@ -220,6 +229,14 @@ pub(crate) fn say(report: &WorkReport) {
         }
     };
     part("about", report.work.about.join(", "));
+    part(
+        "milestones",
+        report.membership.text(here).unwrap_or_default(),
+    );
+    part(
+        "off the roadmap",
+        report.off_roadmap.clone().unwrap_or_default(),
+    );
     part("delivers", report.deliverables.join(", "));
     part("directives", report.directives.join(", "));
     part("for", report.given.receiver.clone().unwrap_or_default());
@@ -331,11 +348,11 @@ pub(crate) fn say(report: &WorkReport) {
 
 pub(crate) fn run(args: &WorkGetArgs) -> u8 {
     match get(args) {
-        Ok(report) => {
+        Ok((report, here)) => {
             if args.json {
                 crate::json_out::data("works get", &report);
             } else {
-                say(&report);
+                say(&report, &here);
             }
             0
         }

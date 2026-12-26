@@ -48,3 +48,9 @@ pub fn records_below(dir: &Path) -> Vec<Value> {
         .flat_map(|file| records_in(file))
         .collect()
 }
+
+/// Whether `path` belongs to the derived record index, which a refused call may leave: git ignores it, it holds no record
+/// and the next call that needs it builds it again.
+pub fn is_derived_index(path: &Path) -> bool {
+    path.ancestors().any(|at| at.ends_with(".canon/index"))
+}

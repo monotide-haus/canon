@@ -181,6 +181,11 @@ canon works wait 5ad569a6 --on "the release" --actor ada
 Add `--until 2027-01-15` when the wait has an end: from then on `canon works list` says that it is over. `settle` needs `--event`
 when several stand; `canon works get` lists them. `block --on <what>` says what this work keeps from going on.
 
+Each row of `canon works list --json` has `movedAt`, when something was last said of the work, and `waits`, the questions,
+waits and blocks that stand, each with `at`, when it was asked or began. Whoever keeps a board reads again only the works whose
+`movedAt` changed. A saved draft moves nothing. A work brought in from another tool has `at` on a question when its file said
+one, and none on a wait, whose time no file says.
+
 ## Close it
 
 `works close` asks for each row somebody delivers: `--delivered <row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or
@@ -242,6 +247,48 @@ canon directives get 41~2 --json
 
 A number that holds a character no id can hold, such as `#41`, has no `id`. The list then shows everything about it: run
 `canon directives list '#41'`.
+
+## Which milestone a work belongs to
+
+`works get` and `works list` name the milestones of a work, each with its repository, id and title. Nobody writes it down: a
+milestone of the roadmap names the work in `links.works` or `links.chains`, or it counts an item the work is about, which is
+an item it names or anything below it, scenarios included, under the names it has and had. Of an item of another repository
+(`<owner/name>:<source>#<item>`) it counts the named one alone. The roadmaps asked are those of the repositories of the work's
+items and of the repository that records the work.
+
+```bash
+canon works list --milestone first-release
+canon works list --milestone acme/shop:first-release
+canon works list --milestone none
+canon works list --milestone unknown
+```
+
+An id alone is a milestone of this repository's roadmap; one of another is named with it. An id the roadmap does not have is
+refused (`MILESTONE_NOT_FOUND`), and so is one of a roadmap that was not read (`ROADMAP_UNAVAILABLE`).
+
+`unknown` says that not everything that could name a milestone was read: the roadmap, a source of items or a line about an item
+does not read, the server has not read a repository or is reading it, or you may not read it (then only a count is said). What
+was found is still named, and `none` means that everything was read and nothing applies. `works get` and `works list` wait for
+no other repository; run them again in a moment.
+
+A repository can ask for a reason where no milestone applies:
+
+```yaml
+roadmap:
+  works: require
+```
+
+`works open` on its items, and `works describe` of a brought-in work, are then refused with `WORK_MILESTONE_REQUIRED` when the
+work is of no milestone. Name an item a milestone counts, or say why in one line; `works get` shows it:
+
+```bash
+canon works open "design#payment" --off-roadmap "a customer waits for it" --actor ada
+```
+
+A reason given for a work that a milestone has is not recorded, and the answer warns so (`WORK_OFF_ROADMAP_UNUSED`). When
+something was not read, nothing is asked. A work that is open already is not stopped, and claiming, saving, handing over,
+closing and withdrawing never ask. Link the milestones to their items before you turn it on, or nearly every work needs a
+reason. A canon older than 0.67 refuses a `canon.yaml` with `roadmap.works`: upgrade every checkout and CI first.
 
 ## A repository without code
 

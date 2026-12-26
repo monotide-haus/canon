@@ -119,10 +119,12 @@ Feature: remote release051
   @flow:canon-0-62-remote-any-worktree.F1
   @flow:canon-0-62-remote-any-worktree.F4
   @remote.release051.12
-  Scenario: Writes are refused on the default branch, offline, detached and without access
-    Given a repository in remote mode
-    When a write runs on main, with Forgejo down, as an unsupported operation such as ingest-records --watch, on a detached HEAD at a commit the default branch has, with a deleted token, with a read-only token and with no credential, and login, logout, remote check and exchange run without what they need
-    Then they are REMOTE_BRANCH_DENIED DEFAULT_BRANCH with no request, REMOTE_UNAVAILABLE with the copy unchanged (the gate refused and the pre-commit hook passing only when advisory), REMOTE_OPERATION_UNSUPPORTED, REMOTE_BRANCH_REQUIRED, REMOTE_DENIED, REMOTE_PUSH_FAILED DENIED after one push, and REMOTE_CREDENTIAL_REQUIRED; a canon.yaml whose remote.git is not the server's git URL is CONFIG_INVALID STORAGE naming neither URL before any request to that host, remote check with the read-only token fails only its push check, login without a token or a server URL and logout without a server URL are INPUT_INVALID, and exchange outside a CI job is REMOTE_CREDENTIAL_REQUIRED
+  Scenario: A write is refused without a credential, write access or a reachable server, and so is a command the server does not run
+    Given an empty folder that names a server and a repository
+    When a write runs with no credential and with a read-only token, ingest-records --watch runs, and then a write and the gate run with the server down
+    Then they are refused with AUTHENTICATION_REQUIRED, OWNER_DENIED, REMOTE_OPERATION_UNSUPPORTED and REMOTE_UNAVAILABLE
+    And nothing is recorded on the server and nothing is written in the folder
+    And with the server down the pre-commit hook passes when it is advisory and fails when it is not
 
   # canon: {"schema":1,"at":"2026-12-06T07:23:58Z","actor":{"agent_id":"Impl051","role":"implementer","session_id":"s-0-51-impl"}}
   @subject:remote-mode
@@ -291,10 +293,11 @@ Feature: remote release051
   @case:happy
   @flow:canon-0-51-remote-mode.F9
   @remote.release051.29
-  Scenario: In remote mode migrate moves only the progress database and touches no gitignore
-    Given a work folder in remote mode with an old hot.db
-    When migrate runs, then migrate again and migrate-revert
-    Then the move is the only step, exit 0, progress.db is reached and .gitignore is byte for byte the same, then both are REMOTE_OPERATION_UNSUPPORTED
+  Scenario: A folder that names a server refuses migrate and migrate-revert and touches no file
+    Given a folder that names a server and holds a .gitignore and an old progress database
+    When migrate and migrate-revert run
+    Then each is refused with REMOTE_OPERATION_UNSUPPORTED
+    And every file of the folder is byte for byte as before
 
   # canon: {"schema":1,"at":"2026-12-06T07:27:54Z","actor":{"agent_id":"Impl051","role":"implementer","session_id":"s-0-51-impl"}}
   @subject:remote-mode

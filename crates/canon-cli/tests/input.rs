@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -281,8 +283,12 @@ fn tree(root: &Path) -> BTreeMap<String, String> {
                 .unwrap()
                 .to_string_lossy()
                 .replace('\\', "/");
-            // the git directory and the progress store's SQLite files (page-level state, never records)
-            if rel == ".git" || rel.starts_with(".canon/progress.db") {
+            // the git directory, the progress store's SQLite files (page-level state, never records) and the derived index of
+            // the records, which holds the times of their files
+            if rel == ".git"
+                || rel.starts_with(".canon/progress.db")
+                || records::is_derived_index(&path)
+            {
                 continue;
             }
             if path.is_dir() {

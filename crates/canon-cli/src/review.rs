@@ -1011,11 +1011,14 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         return error.emit(COMMAND, args.json);
     }
     let mut tolerance = Tolerance::of(&repo);
-    let checked = match crate::brief_check::check_for(&repo, Some(&args.change), &mut tolerance) {
-        Ok(checked) => checked,
-        Err(error) => return error.emit(COMMAND, args.json),
-    };
-    let states = crate::change_state::local_states(&repo);
+    // judged on the records the change turns on (#374)
+    let (checked, scope_of_change) =
+        match crate::brief_check::check_change_for(&repo, &args.change, &mut tolerance) {
+            Ok(checked) => checked,
+            Err(error) => return error.emit(COMMAND, args.json),
+        };
+    let records = &scope_of_change.records;
+    let states = crate::change_state::states_in(records);
     if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return error.emit(COMMAND, args.json);
     }
@@ -1077,8 +1080,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(sha) => sha,
         Err(error) => return error.emit(COMMAND, args.json),
     };
-    let tag = match crate::workflow::commands::check_tag(
+    let tag = match crate::workflow::commands::check_tag_over(
         &repo,
+        records,
         args.workflow.as_deref(),
         args.step.as_deref(),
         std::slice::from_ref(&checked.change),
@@ -1103,7 +1107,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         &args.actor_id,
         "REVIEW_ARGUMENT_INVALID",
         |cap| {
-            crate::round_cap::RoundState::read(&gate_ctx.ledger_root, &checked.change, cap, false)
+            let ledger_root = &gate_ctx.ledger_root;
+            crate::round_cap::RoundState::read(ledger_root, records, &checked.change, cap, false)
         },
     ) {
         Ok(escalation) => escalation,
@@ -1156,20 +1161,20 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
 
     let ledger_root = &gate_ctx.ledger_root;
     let body = serde_json::to_value(&review).expect("a Review always serializes");
-    let repeat = crate::retry::repeats_latest(
-        ledger_root,
-        None,
-        RecordKind::Review,
-        &body,
-        |stored| {
-            ["project_id", "scenario_id", "change_id", "reviewer"]
-                .iter()
-                .all(|key| stored.get(key) == body.get(key))
-                && same_review_kind(stored, &body)
-        },
-        None,
-    );
-    let scope = crate::next::Scope::Change(checked.change.as_str().to_string());
+    let same_subject = |stored: &serde_json::Value| {
+        ["project_id", "scenario_id", "change_id", "reviewer"]
+            .iter()
+            .all(|key| stored.get(key) == body.get(key))
+            && same_review_kind(stored, &body)
+    };
+    let kind = RecordKind::Review;
+    let repeat = match &scope_of_change.reviews {
+        Some(files) => {
+            crate::retry::repeats_latest_in(files, ledger_root, None, kind, &body, same_subject)
+        }
+        None => crate::retry::repeats_latest(ledger_root, None, kind, &body, same_subject, None),
+    };
+    let scope = crate::next::Scope::ChangeAlone(checked.change.as_str().to_string());
     let title = crate::brief_approve::brief_title(&text);
     let report = |entry: ReviewEntry, review_id: Option<String>| ReviewBriefReport {
         report: ReviewReport {
@@ -1233,7 +1238,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let state = match cap {
         // No finding promote follows a plan review, so a staged finding that does not read refuses it.
         Some(cap) => {
-            match crate::round_cap::RoundState::read(ledger_root, ask.change, cap, false) {
+            match crate::round_cap::RoundState::read(ledger_root, records, ask.change, cap, false) {
                 Ok(state) => Some(state),
                 Err(error) => return error.emit(COMMAND, args.json),
             }
@@ -1603,9 +1608,9 @@ mod tests {
     }
 
     /// review.add.20 (0.15 D1, 0.23 D5): the pins are computed from the
-    /// corpus: the scenario's digest, and an empty list of checks when it
-    /// has no evidence, then the latest evidence's verdict (and the identity
-    /// of its checks) once it does.
+    /// corpus: the scenario's own digest, and an empty list of checks when it
+    /// has no evidence, then per role the latest evidence's verdict and the
+    /// identity of its checks once it does.
     #[test]
     fn pins_the_scenario_digest_and_what_its_latest_evidence_says() {
         let dir = repo_with_scenario();
@@ -1615,6 +1620,11 @@ mod tests {
             .clone()
             .expect("review add always pins");
         assert_eq!(pins.scenario_digest, indexed_digest(&dir));
+        assert_eq!(
+            pins.scenario_digest_scope,
+            PinnedSpec::Scenario,
+            "the record's own digest, not the file's"
+        );
         assert_eq!(
             pins.checks,
             Some(Vec::new()),
@@ -1626,21 +1636,43 @@ mod tests {
         );
 
         let a = args();
-        let envelope = Envelope::new(
-            1,
-            RecordKind::Evidence,
-            Utc::now(),
-            Actor::new("impl", RoleId::parse("implementer").unwrap()),
-        );
-        let record = EvidenceRecord::new(
-            envelope,
-            None,
-            Some(a.scenario_ids[0].clone()),
-            None,
+        let attest = |role: &str, seconds: i64, verdict: EvidenceVerdict, cases: &[&str]| {
+            let envelope = Envelope::new(
+                1,
+                RecordKind::Evidence,
+                Utc::now() + chrono::Duration::seconds(seconds),
+                Actor::new(role, RoleId::parse(role).unwrap()),
+            );
+            let mut record = EvidenceRecord::new(
+                envelope,
+                None,
+                Some(a.scenario_ids[0].clone()),
+                None,
+                verdict,
+            )
+            .with_project_id(a.project_id.clone());
+            record.attachments = cases
+                .iter()
+                .map(|case| canon_model::EvidenceAttachment {
+                    path: "reports/junit.xml".into(),
+                    sha256: "a".repeat(64),
+                    format: Some(canon_model::ReportFormat::Junit),
+                    case: Some((*case).to_string()),
+                    outcome: Some(canon_model::ReportOutcome::Passed),
+                    test_file: None,
+                    test_symbol: None,
+                })
+                .collect();
+            ledger(&dir).write(&record).unwrap();
+        };
+        attest("implementer", -60, EvidenceVerdict::Divergent, &["before"]);
+        attest(
+            "implementer",
+            0,
             EvidenceVerdict::Faithful,
-        )
-        .with_project_id(a.project_id.clone());
-        ledger(&dir).write(&record).unwrap();
+            &["opens", "closes"],
+        );
+        attest("reviewer", 0, EvidenceVerdict::Divergent, &["looked"]);
         assert_eq!(
             run_add(
                 dir.path(),
@@ -1655,12 +1687,26 @@ mod tests {
             .into_iter()
             .find(|r| r.reviewer == "reviewer-2")
             .unwrap();
-        let checks = second.pins.unwrap().checks.unwrap();
-        assert_eq!(checks.len(), 1);
+        let pins = second.pins.unwrap();
+        let check = |role: &str, verdict, cases: &[&str]| {
+            canon_model::CheckPin::for_verification(
+                Some(role.to_string()),
+                verdict,
+                cases.iter().map(|case| format!("junit:{case}")).collect(),
+            )
+        };
         assert_eq!(
-            (checks[0].role.as_deref(), checks[0].verification),
-            (Some("implementer"), Some(EvidenceVerdict::Faithful))
+            pins.checks,
+            Some(vec![
+                check(
+                    "implementer",
+                    EvidenceVerdict::Faithful,
+                    &["closes", "opens"]
+                ),
+                check("reviewer", EvidenceVerdict::Divergent, &["looked"]),
+            ])
         );
+        assert!(pins.evidence.is_empty(), "no record id is pinned");
     }
 
     /// review.add.26 (0.15 D4): the outcome and reviewer runtime land on the record.

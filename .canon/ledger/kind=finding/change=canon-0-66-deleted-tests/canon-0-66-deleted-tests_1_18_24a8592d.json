@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:49.452193618Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:62c71a0d23a0911986e4378d7291f18cfc3de5261434041787b9113e18fd6283",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "fn works_open_09_a_work_that_found_nothing_of_the_kind_is_not_asked_for_a_trial() {",
+    "prefix": ": \"review\"}])\n    );\n}\n\n#[test]\n",
+    "suffix": "\n    let shop = shop();\n    let "
+  },
+  "file_ref": "crates/canon-cli/tests/works_commands.rs:234",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "works.open.09"
+  ],
+  "schema": 3,
+  "seq": 18,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "The named test covers only the work that found nothing. The refusal of a work whose search names something that may already do it is not shown; works_open_06_to_10_and_23 asserts it but the evidence no longer names it.",
+  "worktree_dirty": false
+}

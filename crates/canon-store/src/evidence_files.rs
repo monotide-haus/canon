@@ -33,7 +33,7 @@ use canon_model::evidence_file::{is_as_named, is_summary, place};
 use canon_model::{paths, EvidenceRecord, FailureClass};
 use chrono::{DateTime, Utc};
 use serde::de::IgnoredAny;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::git_tier::FileStamp;
@@ -306,6 +306,29 @@ fn names_a_subject(json: &Value) -> bool {
         .any(|field| json[*field].is_string())
 }
 
+/// What the fold is offered of one line: its head, and whether the line did not read as one. `None` for a line that names
+/// nothing, which stays whatever the other lines say. `text` is the line when it is UTF-8, `value` the room for a line that
+/// does not read as a head.
+fn head_of<'a>(
+    text: Option<&'a str>,
+    line: &'a [u8],
+    value: &'a mut Option<Value>,
+) -> Option<(Head<'a>, bool)> {
+    let head = match text {
+        Some(text) => serde_json::from_str(text),
+        None => serde_json::from_slice(line),
+    };
+    if let Ok(head) = head {
+        Some((head, false))
+    } else {
+        // The whole check says what is wrong with it. While it says what it is of, it is the newest of that: nobody can
+        // tell that an older verdict still holds.
+        *value = serde_json::from_slice(line).ok();
+        let json = value.as_ref().filter(|json| names_a_subject(json))?;
+        Some((unread_head(json), true))
+    }
+}
+
 /// The head of a line that does not read as one, such as a line without a time: the newest of what it names.
 fn unread_head(json: &Value) -> Head<'_> {
     Head {
@@ -531,12 +554,10 @@ fn read_files(
         // checked once for the whole file, not once for each text in it
         let text = std::str::from_utf8(&bytes).ok();
         for (place, line) in lines(index, &bytes) {
-            let head = match text {
-                Some(text) => serde_json::from_str(&text[place.start as usize..place.end as usize]),
-                None => serde_json::from_slice(line),
-            };
-            match head {
-                Ok(head) => fold.add(&head, place, &mut |at| {
+            let text = text.map(|text| &text[place.start as usize..place.end as usize]);
+            let mut value = None;
+            match head_of(text, line, &mut value) {
+                Some((head, false)) => fold.add(&head, place, &mut |at| {
                     let other;
                     let held = if at.file == index {
                         &bytes
@@ -546,14 +567,8 @@ fn read_files(
                     };
                     Ok(typed_digest(&serde_json::from_slice(at_place(held, at))?))
                 })?,
-                // The whole check says what is wrong with it. While it says what it is of, it is the newest of that: nobody can
-                // tell that an older verdict still holds.
-                Err(_) => match serde_json::from_slice::<Value>(line) {
-                    Ok(json) if names_a_subject(&json) => {
-                        fold.add(&unread_head(&json), place, &mut |_| Ok(String::new()))?;
-                    }
-                    _ => fold.pinned.push(place),
-                },
+                Some((head, true)) => fold.add(&head, place, &mut |_| Ok(String::new()))?,
+                None => fold.pinned.push(place),
             }
         }
         broken.extend(refused);
@@ -754,6 +769,248 @@ pub(crate) fn each_archived(
         }
     }
     Ok(violations)
+}
+
+/// What one ledger evidence file says on its own: all that answering which lines of all files are in force takes of it. A caller
+/// that keeps this between calls opens the file again only for a record it wants.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileFacts {
+    /// What is said of the file when it is not the one its name says.
+    refusals: Vec<EvidenceViolation>,
+    lines: Vec<LineFacts>,
+}
+
+/// One line of an evidence file.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LineFacts {
+    start: u32,
+    end: u32,
+    /// Changed in a file that is not as named: folded like any line, never in force.
+    refused: bool,
+    /// What the fold is offered; `None` for a line that names nothing.
+    offer: Option<Offer>,
+    /// What the whole check says: the record's [`identity`], or why it does not read.
+    checked: Result<String, EvidenceViolation>,
+}
+
+/// A [`Head`] held, with the digest a tie of two is broken by.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Offer {
+    /// Seconds and nanoseconds of `at`; `None` for a line that did not read as a head, which is newer than every time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    at: Option<(i64, u32)>,
+    schema: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    activity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    project_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    task_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    scenario_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    run_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    evidence_sha: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    run_seq: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lifecycle: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    flagged: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    validation: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    audit: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    brief_override: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    approval: bool,
+    digest: String,
+}
+
+impl Offer {
+    fn of(head: &Head<'_>, unread: bool, digest: String) -> Self {
+        let owned = |text: Option<&str>| text.map(str::to_string);
+        Self {
+            at: (!unread).then(|| (head.at.timestamp(), head.at.timestamp_subsec_nanos())),
+            schema: head.schema,
+            role: owned(head.actor.role),
+            activity: owned(head.activity),
+            project_id: owned(head.project_id),
+            task_id: owned(head.task_id),
+            scenario_id: owned(head.scenario_id),
+            run_id: owned(head.run_id),
+            evidence_sha: owned(head.evidence_sha),
+            run_seq: head.run_seq,
+            lifecycle: owned(head.lifecycle),
+            flagged: head.flagged.as_ref().is_some_and(|flag| flag.flagged),
+            validation: head.validation.is_some(),
+            audit: head.audit.is_some(),
+            brief_override: head.brief_override.is_some(),
+            approval: head.approval.is_some(),
+            digest,
+        }
+    }
+
+    fn head(&self) -> Head<'_> {
+        let present = |there: bool| there.then_some(IgnoredAny);
+        Head {
+            at: self
+                .at
+                .and_then(|(seconds, nanos)| DateTime::from_timestamp(seconds, nanos))
+                .unwrap_or(DateTime::<Utc>::MAX_UTC),
+            schema: self.schema,
+            actor: HeadActor {
+                role: self.role.as_deref(),
+            },
+            activity: self.activity.as_deref(),
+            project_id: self.project_id.as_deref(),
+            task_id: self.task_id.as_deref(),
+            scenario_id: self.scenario_id.as_deref(),
+            run_id: self.run_id.as_deref(),
+            evidence_sha: self.evidence_sha.as_deref(),
+            run_seq: self.run_seq,
+            lifecycle: self.lifecycle.as_deref(),
+            flagged: Some(HeadFlag {
+                flagged: self.flagged,
+            }),
+            validation: present(self.validation),
+            audit: present(self.audit),
+            brief_override: present(self.brief_override),
+            approval: present(self.approval),
+        }
+    }
+}
+
+impl LineFacts {
+    /// The task and the scenario the line names.
+    pub fn subjects(&self) -> (Option<&str>, Option<&str>) {
+        self.offer.as_ref().map_or((None, None), |offer| {
+            (offer.task_id.as_deref(), offer.scenario_id.as_deref())
+        })
+    }
+}
+
+impl FileFacts {
+    /// Whether the file and every line of it read: nothing of it is refused.
+    pub fn is_sound(&self) -> bool {
+        self.refusals.is_empty()
+            && self
+                .lines
+                .iter()
+                .all(|line| !line.refused && line.checked.is_ok())
+    }
+}
+
+/// The [`FileFacts`] of the file at `relative` holding `bytes`. Every line is checked whole, those another file may
+/// supersede included: which these are is not for one file to say.
+pub(crate) fn file_facts(relative: &Path, bytes: &[u8]) -> FileFacts {
+    let mut refusals = Vec::new();
+    let refused = if is_as_named(relative, bytes) {
+        HashSet::new()
+    } else {
+        refuse_changed(relative, 0, bytes, &mut refusals)
+    };
+    let text = std::str::from_utf8(bytes).ok();
+    let lines = lines(0, bytes)
+        .map(|(place, line)| {
+            let text = text.map(|text| &text[place.start as usize..place.end as usize]);
+            let mut value = None;
+            let offer = head_of(text, line, &mut value).map(|(head, unread)| {
+                let digest = if unread {
+                    String::new()
+                } else {
+                    serde_json::from_slice(line)
+                        .map_or_else(|_| String::new(), |json| typed_digest(&json))
+                };
+                Offer::of(&head, unread, digest)
+            });
+            LineFacts {
+                start: place.start,
+                end: place.end,
+                refused: refused.contains(&place),
+                offer,
+                checked: check_line(relative, bytes, line).map(|raw| identity(&raw.0)),
+            }
+        })
+        .collect();
+    FileFacts { refusals, lines }
+}
+
+/// What a read of the ledger's evidence says, told by the facts of its files.
+#[derive(Debug)]
+pub struct InForce<'a> {
+    /// The lines in force in path order, each with the place of its file in the list given.
+    pub lines: Vec<(usize, &'a LineFacts)>,
+    /// What does not read, in the order a read of the files reports it.
+    pub violations: Vec<EvidenceViolation>,
+}
+
+/// [`read_ledger`]'s answer over `files`, the facts of the ledger's evidence files in path order, without opening one.
+pub fn in_force_of<'a>(files: &[&'a FileFacts]) -> Result<InForce<'a>, StoreError> {
+    let mut fold = EvidenceFold::default();
+    let mut violations = Vec::new();
+    let mut at: HashMap<Place, &'a LineFacts> = HashMap::new();
+    for (index, file) in files.iter().enumerate() {
+        let index = u32::try_from(index).expect("fewer files than u32::MAX");
+        violations.extend(file.refusals.iter().cloned());
+        for line in &file.lines {
+            let place = Place {
+                file: index,
+                start: line.start,
+                end: line.end,
+            };
+            at.insert(place, line);
+            match &line.offer {
+                Some(offer) => fold.add(&offer.head(), place, &mut |place| {
+                    Ok(at
+                        .get(&place)
+                        .and_then(|line| line.offer.as_ref())
+                        .map_or_else(String::new, |offer| offer.digest.clone()))
+                })?,
+                None => fold.pinned.push(place),
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut lines = Vec::new();
+    for place in fold.in_force() {
+        let line = at[&place];
+        if line.refused {
+            continue;
+        }
+        match &line.checked {
+            Ok(identity) => {
+                if seen.insert(identity) {
+                    lines.push((place.file as usize, line));
+                }
+            }
+            Err(violation) => violations.push(violation.clone()),
+        }
+    }
+    Ok(InForce { lines, violations })
+}
+
+/// The records of `wanted`, lines of the file at `relative` holding `bytes`. A line the file no longer holds is one that does
+/// not read.
+pub(crate) fn lines_of<'a>(
+    relative: &'a Path,
+    bytes: &'a [u8],
+    wanted: &'a [&LineFacts],
+) -> impl Iterator<Item = Result<RawRecord, EvidenceViolation>> + 'a {
+    wanted.iter().map(
+        move |line| match bytes.get(line.start as usize..line.end as usize) {
+            Some(text) => check_line(relative, bytes, text),
+            None => Err(EvidenceViolation::new(
+                FailureClass::Malformed,
+                relative.display().to_string(),
+                "the file changed while it was being read",
+            )),
+        },
+    )
 }
 
 /// What a read of one record's canonical line would refuse.

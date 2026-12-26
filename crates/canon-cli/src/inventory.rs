@@ -33,7 +33,7 @@
 //! foreign-namespace overlay record), never a core sync-populated
 //! field.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use canon_fmt::Violation;
@@ -598,6 +598,81 @@ fn corpus_ids(
             .extend(scanned.iter().map(|s| s.scenario_id.clone()));
     }
     ids
+}
+
+/// What a scenario record and the scan of its scenario are compared by to tell a stale index ([`stale_roots_against`]),
+/// as one digest.
+fn shape(source: &SpecDigest, scenario: Option<&SpecDigest>, steps: &[ScenarioStep]) -> String {
+    canon_store::partition::content_digest(&serde_json::json!([source, scenario, steps]))
+}
+
+/// [`shape`] of an index record.
+pub(crate) fn record_shape(record: &Scenario) -> String {
+    shape(
+        &record.source_digest,
+        record.scenario_digest.as_ref(),
+        &record.steps,
+    )
+}
+
+/// Each scenario of the `.feature` file at `path` with its [`shape`]; none when the file holds no scenario.
+pub(crate) fn file_shapes(path: &Path) -> Vec<(String, String)> {
+    let Some(file) = feature_file_scan(path) else {
+        return Vec::new();
+    };
+    file.scan
+        .scenarios
+        .iter()
+        .filter(|candidate| ScenarioId::parse(&candidate.scenario_id).is_ok())
+        .map(|candidate| {
+            let id = &candidate.scenario_id;
+            let steps = file.steps.as_ref().ok().and_then(|steps| steps.get(id));
+            let shape = shape(
+                &file.source_digest,
+                file.scenario_digests.get(id),
+                steps.map_or(&[], Vec::as_slice),
+            );
+            (id.clone(), shape)
+        })
+        .collect()
+}
+
+/// Whether the scenario index holds what the `.feature` files say: then [`overlay_stale_index`] adds nothing to a ledger
+/// and [`unrefreshable_roots`] refuses no root. `live` is the [`shape`] of each indexed scenario whose latest record is no
+/// removal, by `(project, scenario)`; `files` what [`file_shapes`] gave of each `.feature` file.
+pub(crate) fn index_is_current(
+    repo: &Path,
+    live: &BTreeMap<(&str, &str), &str>,
+    files: &HashMap<PathBuf, &[(String, String)]>,
+) -> bool {
+    let Ok(sync) = SyncCtx::from_repo(repo) else {
+        return true;
+    };
+    let Ok(roots) = sync.spec_roots(None) else {
+        return true;
+    };
+    let (old, roots) = split_pre_0_17(&sync.repo, roots);
+    if !old.is_empty() {
+        return false;
+    }
+    let mut corpus: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for root in &roots {
+        let id = root.id.as_str();
+        let ids = corpus.entry(id).or_default();
+        for path in canon_fmt::util::feature_files(&root.root) {
+            let Some(shapes) = files.get(&path) else {
+                return false;
+            };
+            for (scenario, shape) in *shapes {
+                if live.get(&(id, scenario.as_str())) != Some(&shape.as_str()) {
+                    return false;
+                }
+                ids.insert(scenario);
+            }
+        }
+    }
+    live.keys()
+        .all(|(project, scenario)| corpus.get(project).is_none_or(|ids| ids.contains(scenario)))
 }
 
 /// The latest generation of every indexed scenario, per `(project_id,

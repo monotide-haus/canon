@@ -19,7 +19,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use canon_model::work_event::WorkState;
 use canon_model::SubjectStatus;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::document::{Links, Release};
 use crate::items::{Fate, Ground, ItemState, Judged, Lines, Ref};
@@ -82,7 +82,7 @@ pub enum Counted {
 }
 
 /// Something a milestone names that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Unread {
     pub name: String,

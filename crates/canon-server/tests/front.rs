@@ -42,6 +42,11 @@ steps:
     title: Design
     requires: []
     evidence: { required: false, kind: path }
+    next: [build]
+  - id: build
+    title: Build
+    requires: []
+    evidence: { required: false, kind: path }
     next: []
 ";
 
@@ -3002,6 +3007,7 @@ const WRITES: &[&str] = &[
     "items.replace",
     "items.defer",
     "items.mark",
+    "directives.mark",
     "works.open",
     "works.describe",
     "works.claim",
@@ -3810,4 +3816,169 @@ fn server_front_26_the_operator_sets_how_large_one_file_may_be() {
     assert_eq!(stopped.status.code(), Some(2));
     let said = String::from_utf8_lossy(&stopped.stdout).into_owned();
     assert!(said.contains("uploads.maxMib"), "{said}");
+}
+
+/// The answers of two writes that set out at the same moment.
+fn at_once(server: &Server, writes: [(&str, &Value, As); 2]) -> [Answered; 2] {
+    let start = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        writes
+            .map(|(route, input, caller)| {
+                let start = &start;
+                scope.spawn(move || {
+                    start.wait();
+                    server.write(route, input, caller)
+                })
+            })
+            .map(|write| write.join().expect("the write"))
+    })
+}
+
+/// The records of `kind` the repository holds of the second change.
+fn records_of(moved: &Moved, kind: &str) -> Vec<Value> {
+    let folder = format!("kind={kind}/");
+    moved
+        .state()
+        .0
+        .iter()
+        .filter(|(name, _)| name.contains(&folder))
+        .flat_map(|(_, bytes)| serde_json::Deserializer::from_slice(bytes).into_iter::<Value>())
+        .map(|record| record.expect("a record"))
+        .filter(|record| record["change_id"] == SECOND)
+        .collect()
+}
+
+/// An agent passes on `sam`'s approval of the second change's brief, as said at `reference`.
+fn approval_of_second(digest: &str, note: &str, reference: &str) -> Value {
+    json!({"changes": [SECOND], "approver": "sam", "note": note, "relayedVia": "chat", "relayRef": reference,
+        "digest": [digest]})
+}
+
+#[test]
+fn remote_any_worktree_09_two_steps_of_one_change_at_once_are_both_kept_under_their_own_numbers() {
+    let moved = moved();
+    let server = serving(&moved);
+    let done = |step: &str, actor: &str| json!({"change": SECOND, "workflow": "smoke@1.0.0", "step": step, "actor": actor});
+    let (design, build) = (done("design", "plan"), done("build", "lead"));
+    let answers = at_once(
+        &server,
+        [
+            ("workflows/done", &design, PLANNER),
+            ("workflows/done", &build, LEAD),
+        ],
+    );
+    let mut answered: Vec<(u64, String)> = answers
+        .iter()
+        .zip(["design", "build"])
+        .map(|(answer, step)| {
+            assert_eq!(answer.status, 200, "{step}: {}", answer.json());
+            let seq = answer.json()["data"]["event"]["seq"].as_u64();
+            (seq.expect("a number"), step.to_string())
+        })
+        .collect();
+    answered.sort();
+    assert_eq!(
+        answered.iter().map(|(seq, _)| *seq).collect::<Vec<_>>(),
+        [1, 2]
+    );
+    let mut kept: Vec<(u64, String)> = records_of(&moved, "workflow_event")
+        .iter()
+        .map(|event| {
+            (
+                event["seq"].as_u64().expect("a number"),
+                event["step"].as_str().expect("a step").to_string(),
+            )
+        })
+        .collect();
+    kept.sort();
+    assert_eq!(kept, answered);
+}
+
+#[test]
+fn remote_any_worktree_14_two_approvals_at_once_leave_one_line_of_history() {
+    let moved = moved();
+    let server = serving(&moved);
+    assert!(records_of(&moved, "change_state").is_empty());
+    let digest = second_digest(&server);
+    let first = approval_of_second(&digest, "yes", "chat:4");
+    let second = approval_of_second(&digest, "go ahead", "chat:5");
+    let answers = at_once(
+        &server,
+        [
+            ("briefs/approve", &first, LEAD),
+            ("briefs/approve", &second, LEAD),
+        ],
+    );
+    for answer in &answers {
+        assert_eq!(answer.status, 200, "{}", answer.json());
+    }
+    let states = records_of(&moved, "change_state");
+    assert_eq!(states.len(), 2, "{states:?}");
+    let (starts, follows): (Vec<&Value>, Vec<&Value>) = states
+        .iter()
+        .partition(|state| state["supersedes"].is_null());
+    assert_eq!((starts.len(), follows.len()), (1, 1), "{states:?}");
+    assert!(starts[0]["digest"].is_string(), "{states:?}");
+    assert_eq!(follows[0]["supersedes"], starts[0]["digest"], "{states:?}");
+}
+
+#[test]
+fn remote_any_worktree_30_a_write_killed_before_it_is_kept_leaves_nothing_and_runs_once() {
+    let moved = moved();
+    let marks = moved.fixture.scratch("once");
+    let (killed, wrote) = (marks.join("killed"), marks.join("wrote"));
+    // canon is killed once, when it has written the approval and its own note of the key
+    let body = format!(
+        "if [ \"$1 $2\" = 'briefs approve' ] && [ ! -e '{killed}' ]; then : > '{killed}'; '{canon}' \"$@\" > '{wrote}'; kill -9 $$; fi\nexec '{canon}' \"$@\"",
+        killed = killed.display(),
+        wrote = wrote.display(),
+        canon = canon_binary().display(),
+    );
+    let server = start(
+        &moved,
+        script(&moved, "dies-once", &body),
+        Duration::from_secs(60),
+    );
+    let approval = approval_of_second(&second_digest(&server), "yes", "chat:4");
+    let send = || {
+        server.request(
+            "POST",
+            "briefs/approve",
+            &approval,
+            LEAD,
+            Form::Envelope,
+            Some("approval-1"),
+            &[],
+        )
+    };
+    // the lock files that are never in the history stay where a run made them
+    let held = || {
+        files(&moved.folder(), |path| {
+            !canon_server::store::is_left_out(path)
+        })
+    };
+    let before = (moved.state(), held());
+
+    let lost = send();
+    assert_eq!(lost.code(), (500, "INTERNAL".to_string()));
+    let said_it = fs::read_to_string(&wrote).expect("canon ran");
+    assert!(
+        said_it.contains("\"ok\":true"),
+        "canon had written: {said_it}"
+    );
+    assert_eq!(
+        (moved.state(), held()),
+        before,
+        "something of the write was kept"
+    );
+
+    let again = send();
+    assert_eq!(again.status, 200, "{}", again.json());
+    assert_eq!(records_of(&moved, "change_state").len(), 1);
+    let kept = moved.state();
+
+    let replayed = send();
+    assert_eq!(replayed.status, 200, "{}", replayed.json());
+    assert_eq!(said(&replayed.json()), said(&again.json()));
+    assert_eq!(moved.state(), kept, "a repeat recorded something");
 }

@@ -597,14 +597,37 @@ jobs:
             scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
           fi
 
+      # `canon evidence add-all --report` reads it: the evidence of a release is the run that let it out.
+      - name: Hand over the test report (JUnit)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-junit-${{ matrix.partition }}
+          path: target/nextest/default/junit.xml
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
       - name: the tests that run DuckDB with a fresh HOME
         if: matrix.partition == 2
         env:
           CANON_WITNESS_DIR: ${{ runner.temp }}/canon-witness
         run: >-
-          cargo test -p canon-cli --locked --offline --test write_refusal_idempotency --test output_witness_reads --test ledger_naming --test schema_examples --
-          --exact a_declared_idempotent_write_leaf_is_a_no_op_the_second_time every_batch_leaf_answers_a_one_element_batch_with_its_batch_report
-          ledger_naming_14_a_file_name_that_disagrees_with_its_body_changes_no_count every_leaf_has_an_example_and_it_runs_in_a_scratch_repo
+          cargo nextest run -p canon-cli --locked --offline --profile fresh-home
+          --test write_refusal_idempotency --test output_witness_reads --test ledger_naming --test schema_examples
+          -E 'test(=a_declared_idempotent_write_leaf_is_a_no_op_the_second_time)
+          | test(=every_batch_leaf_answers_a_one_element_batch_with_its_batch_report)
+          | test(=ledger_naming_14_a_file_name_that_disagrees_with_its_body_changes_no_count)
+          | test(=every_leaf_has_an_example_and_it_runs_in_a_scratch_repo)'
+
+      - name: Hand over the test report of the tests with a fresh HOME (JUnit)
+        if: matrix.partition == 2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-junit-fresh-home
+          path: target/nextest/fresh-home/junit.xml
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
 
       - name: unit tests under three callers
         if: matrix.partition == 2
@@ -708,6 +731,16 @@ jobs:
           mkdir -p "$CANON_WITNESS_DIR"
           read -r -a tests <<< "$(python3 scripts/ci_reuse.py corpus-tests args)"
           scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast "${tests[@]}"
+
+      # `canon evidence add-all --report` reads it: the evidence of a release is the run that let it out.
+      - name: Hand over the test report (JUnit)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-junit-corpus
+          path: target/nextest/default/junit.xml
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
 
       - name: Gather what this leg recorded
         env:

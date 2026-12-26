@@ -18,6 +18,7 @@ use super::arguments::at;
 use super::compare::{
     compare, forget_opening, note_opening, works_with, Asked, Comparison, ItemRef, Overlap,
 };
+use super::db::one_moment;
 use super::find::{self, Found};
 use super::place::{db_error, writer, Place};
 use super::record::{self, Ids, Recorder};
@@ -27,6 +28,7 @@ use super::{describe, found, hold, lines, view};
 use crate::cli::works::{KindArg, WorkOpenArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
+use crate::roadmap::membership::{Membership, Roadmaps};
 
 impl From<KindArg> for WorkKind {
     fn from(kind: KindArg) -> Self {
@@ -126,6 +128,16 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
             )
             .field("/deliver")
             .hint(atip::Hint::text(LARGER_KINDS)));
+        }
+    }
+    if let Some(reason) = &args.off_roadmap {
+        crate::scaffold::one_line("offRoadmap", reason)?;
+        if reason.is_empty() {
+            return Err(refused("INPUT_INVALID", "`--off-roadmap` says no reason")
+                .field("/offRoadmap")
+                .hint(atip::Hint::text(
+                    "say in one line why the work is on no milestone",
+                )));
         }
     }
     Ok(())
@@ -801,13 +813,66 @@ fn same_words(
 
 /// What of the call is the same in a repeat of it.
 fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> serde_json::Value {
-    serde_json::json!({
+    let mut asked = serde_json::json!({
         "call": if describes.is_some() { "works describe" } else { "works open" }, "id": describes, "items": args.items, "kind": args.work_kind.map(|kind| WorkKind::from(kind).as_str()),
         "title": args.title, "list": list, "deliver": args.deliver, "closest": args.closest, "looked": args.looked,
         "words": args.searched, "able": args.able, "tried": args.tried, "gave": args.gave, "answer": args.answer,
         "reason": args.reason, "because": args.because, "directive": args.directive, "branch": args.branch,
         "private": args.private, "noClaim": args.no_claim, "work": args.work, "forRepository": args.for_repository,
-    })
+    });
+    if let Some(reason) = &args.off_roadmap {
+        asked["offRoadmap"] = reason.as_str().into();
+    }
+    asked
+}
+
+/// The reason of `--off-roadmap` as far as the opening keeps it: for a work that no milestone is known to have. A work that one
+/// has keeps none, and the answer says so.
+///
+/// # Errors
+/// A work on items of a repository that asks which milestone it belongs to is refused when none applies and no reason is
+/// said. When not everything that could name one was read, nothing is asked.
+fn kept_reason(
+    place: &Place,
+    args: &WorkOpenArgs,
+    there: Option<&Found>,
+    id: &str,
+    targets: &[ItemRef],
+) -> Result<Option<String>, CliError> {
+    let mut roadmaps = Roadmaps::new(place);
+    let membership = roadmaps.judge(&place.here, there.map(|there| there.key), id, targets)?;
+    if args.off_roadmap.is_some() {
+        if membership.milestones.is_empty() {
+            return Ok(args.off_roadmap.clone());
+        }
+        crate::json_out::warn_at(
+            "WORK_OFF_ROADMAP_UNUSED",
+            Some("/offRoadmap"),
+            format!(
+                "`--off-roadmap` is not recorded: the work {id} is of a milestone, {}",
+                membership.text(&place.here).unwrap_or_default()
+            ),
+        );
+        return Ok(None);
+    }
+    if membership != Membership::default() {
+        return Ok(None);
+    }
+    let requiring = roadmaps.requiring(targets);
+    if requiring.is_empty() {
+        return Ok(None);
+    }
+    let requiring = requiring.into_iter().collect::<Vec<_>>().join(", ");
+    Err(at(
+        refused(
+            "WORK_MILESTONE_REQUIRED",
+            format!("{requiring} asks which milestone a work belongs to, and none applies to this one"),
+        ),
+        "/items",
+    )
+    .hint(atip::Hint::text(
+        "name an item that a milestone counts (`canon milestones list` shows the milestones), or add `--off-roadmap '<why>'`",
+    )))
 }
 
 /// `came` and then `given`, each once.
@@ -834,6 +899,7 @@ pub(crate) fn open(
     };
     let asked_for = asked_for(args, describes, &list);
     let mut place = Place::enter_without_items(&repo, Some(&caller))?;
+    let moment = one_moment(place.db.conn())?;
     let ids = Ids::of(&place, args.key.idempotency_key.as_deref(), &asked_for);
     let repeat = record::is_repeat(&place, &ids)?;
     let there = describes
@@ -909,6 +975,12 @@ pub(crate) fn open(
         require_answers(&place, &comparison, &answers)?;
         check_answers(args, &answers, because.as_ref(), &comparison)?;
     }
+    // of a repeat without a reason nothing is left to judge; one with a reason says again what became of it
+    let off_roadmap = if !repeat || args.off_roadmap.is_some() {
+        kept_reason(&place, args, there.as_ref(), id.as_str(), &asked.targets)?
+    } else {
+        None
+    };
     let earlier = if list.is_empty() {
         Vec::new()
     } else {
@@ -999,6 +1071,7 @@ pub(crate) fn open(
         overlap_there: comparison.overlap_there,
         private_overlap_in: comparison.private_overlaps.iter().cloned().collect(),
     };
+    drop(moment);
     if repeat {
         place.answered()?;
         return Ok((report, false));
@@ -1032,6 +1105,7 @@ pub(crate) fn open(
             Some(Reopening { result, reason })
         }),
         not_compared: comparison.not_compared.clone(),
+        off_roadmap,
     });
     let content = if there.is_some() {
         WorkContent::Describe(opening)

@@ -812,9 +812,28 @@
           "items": {
             "type": "string"
           }
+        },
+        "works": {
+          "description": "`require`: `works open` on items of this repository asks which milestone of the roadmap the work belongs to, and takes a\nreason with `--off-roadmap` when none applies (0.67). Absent: nothing is asked.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoadmapWorks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "additionalProperties": false
+    },
+    "RoadmapWorks": {
+      "description": "`roadmap.works`.",
+      "type": "string",
+      "enum": [
+        "require"
+      ]
     },
     "SkillsSection": {
       "description": "`skills:`, strict once present (0.17 D5).",

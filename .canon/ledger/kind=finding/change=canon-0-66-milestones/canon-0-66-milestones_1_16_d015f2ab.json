@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T09:08:32.612806753Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "3c64a6a30398b033588fd7c24391f87379fa2994",
+  "digest": "sha256:053466392e3fc5458f363d1d86a2fb615139b2d86e73181f309ea0847fcf74da",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/item_gone.rs",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "98894ace7350ac2533160c6da3261bf0c7f17887",
+  "resolution_sha": "cc9ac953b20684ee7ed24b624a9d8c5ef05115bd",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "6d530d139aaf80568cc7c934b989fb5dd50b0003",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "milestones.gone.04"
+  ],
+  "schema": 3,
+  "seq": 16,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "milestones.gone.04: the test never asserts that the lines items replace --moved writes (or would write) are same lines, nor the item each leads to, so a changed line or a wrong target would still pass.",
+  "worktree_dirty": false
+}

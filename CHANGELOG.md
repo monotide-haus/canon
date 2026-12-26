@@ -4,7 +4,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.67.0 (unreleased)
 
-canon says what became of the directives a team was given, from the works and items about them, and counts a list of recommendations as built by evidence alone (`canon-0-67-directives`).
+canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).
 
 A repository can let a plan review that approved count for later edits of the brief, and a delegated approval no longer replaces a person's own (`canon-0-67-approvals`, #431, #416).
 
@@ -13,6 +13,8 @@ A repository can let a plan review that approved count for later edits of the br
 - **Upgrade every checkout and every CI before you write the new settings.** A canon older than 0.67 refuses a `canon.yaml` whose `items.sources` has `built_by`, `scenarios` or `open_while`. It does not know the new kind of record either, so upgrade before the first `canon directives mark` too.
 - `--directive directive:41` is refused: the number stands alone, `--directive 41`. Records that have the prefix are read without it.
 - A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=directive_event/` before it can use `canon directives mark`, which refuses and names the line until it is there. A repository that uses no such line is told nothing.
+- The same holds for `roadmap.works`.
+- With a roadmap, the answers of `works list` and `works get` have the milestones of each work. With or without one, a row of `works list` also has when the work moved and what stands.
 - Upgrade every checkout and every CI before you write `review_holds` in a `delegation:` entry too. A canon older than 0.67 reads the entry as invalid: it gives no authority, `canon status` names the unknown key, and `canon policy approve` refuses the policy. A person approves the changed policy.
 - `canon briefs approve --delegated` on a brief a person approved is refused with `PERSON_APPROVED` (exit 2) while that approval holds. A script that ran it anyway can take the refusal as "already approved".
 
@@ -23,13 +25,16 @@ A repository can let a plan review that approved count for later edits of the br
 - `canon directives mark` says what no work can say: `settled --into <item>`, `answered --decision <reference>`, `nothing --reason <why>`, and `open --reason <why>` to open it again. A settled directive is done by itself once each item is built after that line. Each is one record of the new kind `directive_event`.
 - On a canon server the works, lines and items of all repositories count. Where something could not be read the state is `unknown`: each line says how many things that are, and the answer names each once; of one the caller may not read it says only that there is one, and only when that repository names the number.
 - A `json` source of `items.sources` can say what its entries are built by. `scenarios: <member>` lists the scenarios of an entry, and a brief that names `<source>#<id>` puts its scenarios below it. `built_by: scenarios` builds an entry by the evidence of its scenarios alone: finished works and survey rows are shown and are no ground, evidence the gate refuses as stale is none, and a test the gate only says is missing counts. `open_while: <member>` keeps an entry open while that member says what is still missing. `canon items list` names what holds such an entry back as `rowEvidence`, and `canon gate check` tells, without failing, of an id that is no scenario (`unknown_scenarios`).
+- `canon works list` and `works get` name the milestones of a work: those whose roadmap names it or counts an item it is about, scenarios below a named item included. `milestonesUnknown` says when not everything was read; neither command waits for another repository to be read. `canon works list --milestone <id|none|unknown>` picks, `<owner/name>:<id>` for a milestone of another repository; an id no roadmap has is refused.
+- `roadmap.works: require` in `canon.yaml`: `canon works open` and `works describe` refuse a work of no milestone with `WORK_MILESTONE_REQUIRED` until `--off-roadmap <reason>` says why; `works get` shows the reason.
+- Each row of `canon works list` has `movedAt` and the `waits` that stand, and a question, wait or block says `at`, when it was asked or began. They belong to the work on a board of works, which this release does not build: they come ahead of it, for a screen that reads the list often.
 - `review_holds: later-edits` in a `delegation:` entry with `requires: clean-plan-review` (#431): a plan review that approved counts for every later edit of the brief until its change ends. `canon briefs approve --delegated` is refused with `EDITS_UNSHOWN` until the call names the digest of the text read, and tells the sections changed since the review; `canon briefs get` lists them, and `canon briefs get --body` warns with `BRIEF_EDITED_SINCE_REVIEW`. The approval record keeps the digest reviewed, the digest approved and the sections changed. An edit that adds a value to `touches`, leaves the brief without `touches`, or adds a line about deleting or contacting needs a new review (`EDITS_NEED_REVIEW`); canon does not search the text for spending or for a person's hands. A blocker a later approving review settled stays settled for `canon gate check` through the edits that need no new review. Without the line, or with `this-text`, reviews count as before.
 
 ### Fixed
 
 - A delegated approval replaced a person's own approval of the same brief and said nothing of it (#416). It is refused with `PERSON_APPROVED`, which names the person and the time, and nothing is written for any brief of the call. A person still replaces their own answer or a delegated one with `--approver`.
 
-## 0.66.0 (unreleased)
+## 0.66.0 (2026-12-28)
 
 canon knows where an item of a design went when the design changes (`canon-0-66-milestones`).
 
@@ -59,6 +64,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 ### Changed
 
+- A command about one change (`changes get`, `briefs get`, `briefs check`, `findings create`, `findings close`, `workflows status`, `reviews brief`) opens the records of that change, and a write also those of the subjects the change belongs to, instead of every record in the repository (#374). What canon answers is as before. To know which files to open, canon keeps derived files in `.canon/index/`, which git ignores: never commit them. The first call after a clone or an upgrade opens every record once, and so does the next call after the files are deleted.
 - An item is `built` also when every scenario right below it has evidence and a review and its change shipped, or when the last survey says it is done and gives a proof. Before, only a finished work counted.
 
 ### Fixed
@@ -68,12 +74,11 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 - With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
 - `canon-server create --closed`, and `canon-server restore` of a closed repository, no longer leave it open when the server that runs finds its records on the git host while it is being made.
 - Reads of works on a volume that was just filled from the git host no longer stay about four times slower until somebody writes there. There is nothing to do: the server's first read after the upgrade puts an older volume right.
+- `canon briefs approve` refuses a read-only `.canon/ledger/kind=change_state/` before anything is written, with `WRITE_DENIED` (exit 2), as it does a read-only `brief.md`. Before, the write itself failed with `BRIEF_WRITE_FAILED` (exit 1).
 
-## 0.65.0 (unreleased)
+## 0.65.0 (2026-12-27)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
-
-`0.65.0-rc.2` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.2`, and `0.65.0-rc.2` as the version of the image and the chart. `latest` stays on the stable release.
 
 ### Before you upgrade
 
@@ -100,6 +105,7 @@ A team can bring the works of another tool into canon and go on with them (`cano
 
 - A canon server answers reads of a repository while several agents write into it without a gap. Before, a read waited until the writes stopped, and failed after 150 seconds.
 - A read waits for one or two writes of its repository, however many stand in the queue. With 33 works taken over at once a `canon works get` took half a minute.
+- On a server a `canon works` call no longer fails with `WORKS_DB_UNAVAILABLE` because another agent wrote to a work while the call was reading it. In a busy minute about one list in 24 failed so.
 - `canon works save` on a server no longer keeps the other calls of its repository waiting. The server takes 128 calls at once, 32 before, so sessions that end together and each save and release many works are not told to come again.
 
 ## 0.64.0 (2026-12-25)

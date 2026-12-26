@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-067-r4"
+  },
+  "at": "2026-12-26T11:08:17.714364325Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "3866f7d65c563e2780d796adcb410d7197931cf4",
+  "digest": "sha256:0d90a6ee4b9ee559601d028b012b34a17fd4a1978784c8e309b75a58a4512e15",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| `directives mark <번호> open --reason <까닭>` | 다시 연다. 앞의 줄과 앞서 끝난 일은 더 세지 않는다 |\n\n- 줄은 `directive_event`라는 한 종류의 기록으로, 명령을 부른 저장소에 남는다. 저장소가 여럿이면 적은 시각으로, 같으면 기록의 번호로 앞뒤를 가린다. 줄은 고치지 않고 더하기만 한다. 기록을 git에서 빼 둔 저장소는 `.gitignore`에 한 줄을 더해야 하고, 그러지 않으면 0.66의 항목의 줄처럼 거절하고 그 줄을 보인다.\n- `--into`의 항목은 명령을 부른 저장소의 것이어야 한다. 아니면 `DIRECTIVE_CONFLICT`(reason `NOT_SETTLED_HERE`)로 거절하고 어느 저장소에서 부를지 적는다. 같은 저장소에서 다시 담으면 앞의 담은 줄을 바꾼다. 여러 저장소에서 담은 항목은 함께 센다. 그 뒤에 `answered`, `nothing`, `open`을 적으면 앞의 담은 줄은 어느 저장소의 것이든 더 세지 않는다.",
+    "prefix": "hing --reason <까닭>` | 할 것이 없다 |\n",
+    "suffix": "\n- 담은 항목은 마일스톤과 똑같이 그 아래의 절과 줄까지"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:84-87",
+  "kind": "finding",
+  "review_id": "01MAS0JKJ3935YVHRNRVXGAYQD",
+  "reviewed_sha": "975ab9fe19117b2ce5aa30657952f92f7ce0fe27",
+  "reviewer": "plan-reviewer-067",
+  "round": 4,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Lines 84 and 87: This line does not newly delete or end a person's data or credential, because a directive mark only changes which lines and finished works the computed state counts, line 86 has every line appended and none edited, so the replaced or no longer counted records stay where they were; and the new step's refusal (line 141) stops only an opening, while line 143 leaves open works, withdrawing and closing untouched.",
+  "worktree_dirty": false
+}

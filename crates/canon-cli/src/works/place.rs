@@ -53,10 +53,10 @@ pub(crate) struct Place {
     told: Vec<String>,
     /// The items of `here`, as the run that entered read them ([`Place::enter`]).
     pub(crate) items: Items,
-    /// The lines about the items of `here`, once a notice asked for them.
+    /// The lines about the items of `here`, once a notice or a roadmap asked for them.
     pub(crate) lines: OnceCell<Option<Lines>>,
     /// Whether this run says what became of the items of the works its caller holds. `works open` and `works list` say
-    /// nothing of it: they read no line about an item, however many there are.
+    /// nothing of it.
     tells_items: bool,
     /// Whether the call of `caller` has to be noted in the file.
     is_due: bool,
@@ -404,6 +404,7 @@ impl Place {
         let (items, left_out) = Items::read_apart(repo)?;
         let indexed = place.read_records_with(&items, &left_out)?;
         crate::directives::note::bring(&mut place, &items, &left_out)?;
+        crate::roadmap::membership::bring(&place, &items)?;
         let changed = place.db.conn().total_changes() > before;
         Ok((place, indexed, changed))
     }

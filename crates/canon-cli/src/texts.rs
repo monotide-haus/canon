@@ -506,7 +506,7 @@ fn problems(
                 (brief_change(path), std::fs::read_to_string(repo.join(path)))
             {
                 let file = repo.join(path);
-                match crate::brief_check::check_text(repo, change, &file, &text, None)
+                match crate::brief_check::check_text(repo, change, &file, &text, None, None)
                     .and_then(|checked| crate::brief_bind::bind(repo, &text).map(|_| checked))
                 {
                     // The save records its writer as the author after this check, so a text nobody is yet named as

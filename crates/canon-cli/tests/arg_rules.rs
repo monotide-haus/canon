@@ -327,7 +327,7 @@ fn boundaries(
 }
 
 /// One argument's domain held to the parser: a value just inside is not refused for it, one just outside is, with the
-/// code its row names. A clap-level domain (`USAGE`) is asked of clap in process; a handler's, of the binary.
+/// code its row names. Every value is asked of the binary, one that clap's own parser refuses too.
 pub fn drive_domain(doc: &Value, argument: &Value) -> Vec<String> {
     let path = doc["command"].as_str().unwrap_or_default();
     let name = argument["name"].as_str().unwrap_or_default();
@@ -359,7 +359,8 @@ pub fn drive_domain(doc: &Value, argument: &Value) -> Vec<String> {
         }
         let words = words_of(doc, &example, &assignment);
         if code == "INPUT_INVALID" {
-            // clap's value parser first, in process; a value it accepts is then asked of the binary (a handler's own USAGE).
+            // clap's value parser first, in process, for a call refused for something else; a value it refuses is asked of
+            // the binary all the same, for the envelope the caller gets.
             match (inside, rule_support::clap_refusal(&words)) {
                 (false, Some((blamed, message))) if !blames(&blamed, name, value_name) => {
                     problems.push(format!("{tag}: refused for something else: {message}"));
@@ -378,8 +379,7 @@ pub fn drive_domain(doc: &Value, argument: &Value) -> Vec<String> {
                     ));
                     continue;
                 }
-                (false, Some(_)) => continue,
-                (_, None) => {}
+                (false, Some(_)) | (_, None) => {}
             }
         }
         let outcome = rule_support::run_empty(&words, declared_role(path, &assignment));

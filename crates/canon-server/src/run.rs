@@ -28,7 +28,7 @@ use crate::catalog::{self, Operation, Served, DROPPED_ARGUMENTS};
 use crate::errors::error;
 use crate::line::Line;
 use crate::store::{at, records_held};
-use crate::works::{Running, Works};
+use crate::works::{Others, Running, Works};
 
 /// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
 pub const RECORDS_REF: &str = "refs/canon/records";
@@ -1188,13 +1188,16 @@ impl Operations {
             .works
             .as_ref()
             .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
-        // a state of a directive is judged from the works and the lines of every repository
-        let compares = matches!(
-            call.operation,
-            "works.open" | "works.search" | "directives.list" | "directives.get"
-        );
+        // what is judged from the works, the lines and the roadmaps of other repositories too. A refusal depends on it for some,
+        // so they are waited for; `works get` and `works list` are read too often to be held up
+        let others = match call.operation {
+            "works.open" | "works.describe" | "works.search" | "directives.list"
+            | "directives.get" => Others::Awaited,
+            "works.get" | "works.list" => Others::AsHeld,
+            _ => Others::Unasked,
+        };
         works
-            .place(call.repository, call.caller, compares)
+            .place(call.repository, call.caller, others)
             .map(Some)
             .map_err(|problem| store_refusal(&problem))
     }
@@ -1542,6 +1545,10 @@ impl Operations {
         }
         if let (true, 0, Some(written)) = (writes, run.exit, &self.written) {
             written.wrote(call.repository, call.operation, &call.input);
+        }
+        // a write that said nothing of works may still have moved an item a milestone counts, or a line about one
+        if let (true, 0, Some(works), None) = (writes, run.exit, &self.works, &place) {
+            works.wrote(call.repository);
         }
         if let Some(notice) = self.records.notice(call.repository) {
             add_notice(&mut run, &notice, call.output);

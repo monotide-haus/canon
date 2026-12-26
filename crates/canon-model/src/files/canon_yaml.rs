@@ -166,6 +166,17 @@ pub struct RoadmapSection {
     /// Repository-relative paths considered status-collector outputs for status-only commit freshness.
     #[serde(default = "default_status_self_files")]
     pub status_self_files: Vec<String>,
+    /// `require`: `works open` on items of this repository asks which milestone of the roadmap the work belongs to, and takes a
+    /// reason with `--off-roadmap` when none applies (0.67). Absent: nothing is asked.
+    #[serde(default)]
+    pub works: Option<RoadmapWorks>,
+}
+
+/// `roadmap.works`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoadmapWorks {
+    Require,
 }
 
 impl Default for RoadmapSection {
@@ -176,6 +187,7 @@ impl Default for RoadmapSection {
             max_status_age_hours: default_max_status_age_hours(),
             require_present: false,
             status_self_files: default_status_self_files(),
+            works: None,
         }
     }
 }

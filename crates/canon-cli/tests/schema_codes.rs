@@ -811,6 +811,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "roadmap/milestones.rs",
         &["milestones list", "milestones get"],
     ),
+    ("roadmap/membership.rs", &["works list"]),
 ];
 
 /// An `emit(&format!("canon <prefix> {verb}"), …)` shared by several commands:

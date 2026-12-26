@@ -67,6 +67,9 @@ const NOT_OF_WORKS: [&str; 4] = [
     paths::MIGRATE_DIR,
 ];
 
+/// The kinds of records that decide which milestone counts a work: where an item went, and which scenarios still stand.
+const OF_MILESTONES: [&str; 2] = ["kind=item_event", "kind=scenario_state"];
+
 /// The kinds of records no state of an item rests on.
 const NOT_OF_ITEMS: [&str; 6] = [
     "kind=preservation_event",
@@ -496,6 +499,7 @@ impl Records for Store {
                 let into = match beside.map(|kind| kind.to_str().unwrap_or_default()) {
                     None if path == paths::CANON_DIR || NOT_OF_WORKS.contains(&path) => continue,
                     None => &mut key,
+                    Some(kind) if OF_MILESTONES.contains(&kind) => &mut key,
                     Some(kind) if kind.is_empty() || NOT_OF_ITEMS.contains(&kind) => continue,
                     Some(_) => &mut of_items,
                 };

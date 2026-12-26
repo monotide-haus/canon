@@ -20,7 +20,7 @@
 //! is written, so the ledger keeps every change of state and drops only the
 //! repeat of the current one.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use canon_model::{RawRecord, RecordKind};
@@ -201,6 +201,28 @@ pub(crate) fn repeats_latest(
     corpus.repeats(body, subject, followed_by.map(|(_, matches)| matches))
 }
 
+/// [`repeats_latest`] with no following kind, over the committed record files `committed` alone: those the question can
+/// be about, told apart by the caller (#374).
+pub(crate) fn repeats_latest_in(
+    committed: &[PathBuf],
+    ledger_root: &Path,
+    staging: Option<&Path>,
+    kind: RecordKind,
+    body: &Value,
+    subject: impl Fn(&Value) -> bool,
+) -> Option<Existing> {
+    let tier = GitTier::new(ledger_root);
+    let found = committed
+        .iter()
+        .filter_map(|file| {
+            let relative = file.strip_prefix(tier.root()).ok()?;
+            let record = tier.read_body(kind, relative)?;
+            Some((relative.display().to_string(), record))
+        })
+        .collect();
+    RepeatCorpus::of(found, staging, kind, None).repeats(body, subject, None)
+}
+
 /// What [`repeats_latest`] reads, read once: every record of one kind in
 /// the ledger and in staging, and, the first time a stored record equals
 /// the body asked about, every record of the kind that can follow it. A
@@ -225,7 +247,18 @@ impl RepeatCorpus {
         kind: RecordKind,
         later_kind: Option<RecordKind>,
     ) -> Self {
-        let mut stored: Vec<(Existing, Arc<RawRecord>)> = records_under(ledger_root, kind)
+        let later = later_kind.map(|later| (ledger_root.to_path_buf(), later));
+        Self::of(records_under(ledger_root, kind), staging, kind, later)
+    }
+
+    /// [`Self::read`] with the committed records at hand.
+    fn of(
+        committed: Vec<(String, Arc<RawRecord>)>,
+        staging: Option<&Path>,
+        kind: RecordKind,
+        later_source: Option<(PathBuf, RecordKind)>,
+    ) -> Self {
+        let mut stored: Vec<(Existing, Arc<RawRecord>)> = committed
             .into_iter()
             .map(|(path, record)| {
                 (
@@ -255,7 +288,7 @@ impl RepeatCorpus {
         Self {
             stored,
             stamped: stamped_keys(kind),
-            later_source: later_kind.map(|later| (ledger_root.to_path_buf(), later)),
+            later_source,
             later: std::sync::OnceLock::new(),
         }
     }

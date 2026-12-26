@@ -831,18 +831,29 @@ pub fn run_check(
         crate::say_raw!(json, "\nrequirements met by a waiver:\n{lines}");
     }
     // Of the whole repository, as the sources of items are.
-    let unlisted = match &scope {
+    let (unlisted, unread) = match &scope {
         None => crate::works::items::unlisted_scenarios(&repo),
-        Some(_) => Vec::new(),
+        Some(_) => Default::default(),
     };
-    if !unlisted.is_empty() {
-        let message = format!(
-            "{} entry(s) of `items.sources` list a scenario there is none of, and are not built — not failing the gate",
-            unlisted.len()
-        );
-        let lines: String = unlisted.iter().map(|line| format!("  {line}\n")).collect();
+    if !unlisted.is_empty() || !unread.is_empty() {
+        let entries = (!unlisted.is_empty()).then(|| {
+            format!(
+                "{} entry(s) of `items.sources` list a scenario there is none of, and are not built",
+                unlisted.len()
+            )
+        });
+        let sources = (!unread.is_empty()).then(|| {
+            format!(
+                "{} source(s) of items cannot be read, so what entries list was not all checked",
+                unread.len()
+            )
+        });
+        let said: Vec<String> = entries.into_iter().chain(sources).collect();
+        let message = format!("{} — not failing the gate", said.join("; "));
+        let named: Vec<String> = unlisted.into_iter().chain(unread).collect();
+        let lines: String = named.iter().map(|line| format!("  {line}\n")).collect();
         crate::say_raw!(json, "\nadvisory: {message}:\n{lines}");
-        advisories.push(advisory("unknown_scenarios", message, unlisted));
+        advisories.push(advisory("unknown_scenarios", message, named));
     }
     if let crate::advisory::Mode::Off { why } = &mode {
         let message = format!("advisory mode is off: {why}");

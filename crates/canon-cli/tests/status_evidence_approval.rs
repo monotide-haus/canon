@@ -347,9 +347,8 @@ fn atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_lin
     use std::os::unix::fs::PermissionsExt;
     let dir = repo();
     let repo = dir.path();
-    // 0.58b F4: relayed approvals are stored in `.canon/ledger/kind=change_state/` (not
-    // `approval-relay.json`). Making `kind=change_state/` read-only must fail before the
-    // `Approved:` display line is written to `brief.md`.
+    // 0.58b F4: a relayed approval is a `change_state` record (not `approval-relay.json`). A read-only
+    // `kind=change_state/` is known before anything is written, to the record or to `brief.md`.
     let cs_dir = repo.join(".canon/ledger/kind=change_state");
     std::fs::create_dir_all(&cs_dir).unwrap();
     std::fs::set_permissions(&cs_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
@@ -359,8 +358,13 @@ fn atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_lin
     let body = json(&out);
     assert_eq!(
         (out.status.code(), body["error"]["code"].as_str()),
-        (Some(1), Some("BRIEF_WRITE_FAILED")),
+        (Some(2), Some("WRITE_DENIED")),
         "{body}"
+    );
+    assert_eq!(
+        std::fs::read_dir(&cs_dir).unwrap().count(),
+        0,
+        "no record was written"
     );
     assert_eq!(
         std::fs::read(brief_path(repo)).unwrap(),

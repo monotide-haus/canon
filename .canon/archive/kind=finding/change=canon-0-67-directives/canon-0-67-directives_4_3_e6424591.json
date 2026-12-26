@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-067-r4"
+  },
+  "at": "2026-12-26T11:08:30.036520395Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "3866f7d65c563e2780d796adcb410d7197931cf4",
+  "digest": "sha256:f0cb3f4ce269b93ea0b0738c6aed8bf9b4579d777190204094bd33adf5f1d6f6",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 일이 어느 마일스톤에 드는지는 두 길로 정한다. 마일스톤이 그 일을 이름으로 부르거나(`works`, `chains`), 마일스톤이 세는 항목 가운데 하나에 대한 일이다. 세는 항목은 마일스톤의 상태를 셀 때와 같다. 적힌 항목과 그 아래이고, 이름이 바뀌거나 나뉜 것은 따라간다. 여럿에 들면 모두 적는다.\n- `works list`와 `works get`이 일마다 마일스톤의 저장소, 번호, 제목을 답한다. `works list --milestone <번호>`는 그 마일스톤의 일만, `--milestone none`은 드는 곳이 없는 일만, `--milestone unknown`은 알 수 없는 일만 고른다.\n- 로드맵은 항목이 있는 저장소의 것을 읽는다. 일의 기록이 다른 저장소에 있어도 같다.\n- 로드맵을 읽지 못했으면 드는 곳이 없다고 하지 않고 `unknown`이라고 답한다. 서버가 그 저장소를 모르거나, 파일이 읽히지 않거나, 부르는 이가 볼 수 없는 저장소일 때다. 볼 수 없는 저장소는 이름을 적지 않고 수만 말한다.\n- `works: require`를 적은 저장소의 항목에 대한 일은, 드는 마일스톤이 하나도 없으면 `works open`이 `WORK_MILESTONE_REQUIRED`로 거절한다. 거절은 두 길을 보인다. 마일스톤이 부르는 항목을 고르거나, `--off-roadmap <까닭>`을 적는다. 까닭을 적으면 열린다.\n- 읽지 못했으면 묻지 않고 연다. 저장소가 없는 일도 묻지 않는다. 로드맵이 없기 때문이다.",
+    "prefix": "\nroadmap:\n  works: require\n```\n\n",
+    "suffix": "\n- 다른 도구에서 옮겨 온 일은 `works descri"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:137-142",
+  "introduced_by": "975ab9fe19117b2ce5aa30657952f92f7ce0fe27",
+  "kind": "finding",
+  "review_id": "01MAS0JKJ3935YVHRNRVXGAYQD",
+  "reviewed_sha": "975ab9fe19117b2ce5aa30657952f92f7ce0fe27",
+  "reviewer": "plan-reviewer-067",
+  "round": 4,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "The by-name route (a milestone naming a work in works or chains) and 'the roadmap read is that of the repository of the items' do not meet: a roadmap of another repository, or one naming a work that has no repository, can name a work, and the brief does not say whether that roadmap is read; say which roadmaps are searched for names.",
+  "worktree_dirty": false
+}

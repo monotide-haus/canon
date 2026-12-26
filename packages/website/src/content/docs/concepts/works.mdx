@@ -258,6 +258,52 @@ everything, and shows the work beside it. For a long list, pass a file: `--input
 
 In a repository whose `.gitignore` leaves out `.canon/ledger/*`, add the line `!.canon/ledger/kind=directive_event/` before the first `canon directives mark`. Without it the command refuses and names the line.
 
+## Which milestone a work belongs to
+
+`canon works get` and `canon works list` name the milestones of each work. Nobody writes it down. A milestone of
+`spec/roadmap.json` names the work in `links.works` or `links.chains`, or counts an item the work is about: an item it names, or
+anything below one, scenarios included, under the names it has and had. Of an item of another repository it counts the named one
+alone. canon asks the roadmaps of the repositories of the work's items, and that of the repository that records the work.
+
+```bash
+canon works list --milestone first-release
+canon works list --milestone acme/shop:first-release
+canon works list --milestone none
+canon works list --milestone unknown
+```
+
+An id alone is a milestone of this repository; name one of another with its repository. An id the roadmap does not have is
+refused. So is one of a roadmap that was not read, and the refusal does not say whether that milestone exists.
+
+`none` means that everything was read and no milestone applies. `unknown` means that something that could name one was not read:
+the roadmap, a source of items, a line about an item, or a repository that the server has not read yet or that you may not read.
+Neither command waits for another repository; run it again in a moment.
+
+To have every work on an item belong to a milestone, or say why not, add:
+
+```yaml
+roadmap:
+  works: require
+```
+
+`canon works open`, and `canon works describe` of a brought-in work, then refuse a work of no milestone with
+`WORK_MILESTONE_REQUIRED`. Name an item that a milestone counts, or give the reason:
+
+```bash
+canon works open "design#payment" --off-roadmap "a customer waits for it"
+```
+
+The reason is kept with the work. One given for a work that a milestone has is not recorded, and the answer says so. Nothing is
+asked while something cannot be read, and a work that is open already is not stopped. Link the milestones to their items before
+you turn the setting on. A canon older than 0.67 refuses a `canon.yaml` with it, so upgrade every checkout and CI first.
+
+## A board of works
+
+Each row of `canon works list --json` says when the work last moved (`movedAt`) and which questions, waits and blocks stand
+(`waits`), each with when it began (`at`). A screen that reads the list often can read again only the works that moved. A saved
+draft moves nothing. Of a work brought in from another tool a question has `at` when its file gave a time, and a wait has none.
+These members are there with or without a roadmap.
+
 ## Where works are kept
 
 Openings, answers, hand-overs and results are records in `.canon/ledger`: commit them with the code. Who holds a work, and its draft, stay in
