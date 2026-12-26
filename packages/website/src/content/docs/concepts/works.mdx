@@ -44,6 +44,35 @@ a state is what the works say: an item built before canon knew works reads as op
 Works point at the id, so never change one or give it to another heading. Scenarios and ten standing subjects are items without an entry
 in `canon.yaml`.
 
+## Entries built by evidence alone
+
+A list in a JSON file is a source too. Where its entries are things that only a test can show, such as recommendations, say that
+they are built by their scenarios:
+
+```yaml
+items:
+  sources:
+    - {id: research, json: research.json, list: /items, item: id, title: title,
+       built_by: scenarios, scenarios: scenarios, open_while: lacks}
+```
+
+```json
+{"items": [{"id": 12, "title": "Retry a failed upload", "scenarios": ["upload.retry.01"], "lacks": "resuming after a restart"}]}
+```
+
+- `scenarios` names the member that lists the scenarios of an entry: ids as `canon items list` shows them, or the short id where
+  there is one root of specs. A brief that names `research#12` in its `Source:` line or its materials puts its scenarios below the
+  entry too.
+- With `built_by: scenarios` the entry is built when there is one or more scenario below it and every one has evidence, a review
+  and a shipped change. A finished work and the row of a survey are shown beside it and do not count. Evidence that
+  `canon gate check` refuses as stale does not count; a test the check only says is missing does, and the list says so.
+- A retired scenario is left out, and the one that superseded another counts in its place. An id that is no scenario leaves the
+  entry open: the list names it, and `canon gate check` tells without failing.
+- While the member `open_while` names holds a text, a list or an object that is not empty, the entry is not built.
+
+The three settings go on a `json` source. A canon older than 0.67 refuses a `canon.yaml` that has one of them, so upgrade every
+checkout and CI first.
+
 ## When the design changes
 
 Give CI the range of the change. `canon gate check` then compares the items of both commits, and fails on an item that is gone with nothing

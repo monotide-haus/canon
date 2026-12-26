@@ -670,21 +670,31 @@ pub fn shipped_among(
         .collect()
 }
 
-/// [`shipped_among`] for many changes. An approval that the ledger or the brief itself shows is no earlier than the first one, so
-/// where it is no later than the ship, the history of the brief is not read: that takes git a while for each change.
+/// When a change shipped, as far as telling that it did took.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ShipTime {
+    pub(crate) at: DateTime<Utc>,
+    /// Whether no earlier move counts. An approval that the ledger or the brief shows may be later than the first one, and
+    /// then an earlier ship counts too: [`first_ship`] reads the history that says so.
+    pub(crate) is_first: bool,
+}
+
+/// [`shipped_among`] for many changes, each with a time it shipped. An approval that the ledger or the brief itself shows is no
+/// earlier than the first one, so where it is no later than a ship, the history of the brief is not read: that takes git a while
+/// for each change.
 pub(crate) fn shipped_of_many(
     repo: &Path,
     ctx: &GateContext,
     candidates: &BTreeSet<ChangeId>,
-) -> BTreeSet<ChangeId> {
+) -> BTreeMap<ChangeId, ShipTime> {
     let versions = subject_versions(ctx);
     let Ok(moves) = &*versions else {
-        return BTreeSet::new();
+        return BTreeMap::new();
     };
-    let is_shipped = |change: &&ChangeId| {
+    let shipped_at = |change: &ChangeId| {
         let shown = || {
             let recorded = ctx.change_states.iter().filter(|state| {
-                &state.change_id == *change && state.state == ChangeDecision::Approved
+                &state.change_id == change && state.state == ChangeDecision::Approved
             });
             let in_brief = crate::brief::canon_brief(repo, change)
                 .and_then(|path| std::fs::read_to_string(path).ok())
@@ -696,16 +706,32 @@ pub(crate) fn shipped_of_many(
                 .map_or(FirstApproval::Never, FirstApproval::AtMost)
         };
         let decisions = || change_decisions(ctx, change);
-        !ship_moves(moves, change).is_empty()
-            && (matches!(
-                shipped(moves, change, decisions, shown),
-                Shipped::Yes { .. }
-            ) || matches!(
-                ship_state(repo, ctx, &versions, change),
-                Shipped::Yes { .. }
-            ))
+        let first = ship_moves(moves, change).first()?.1;
+        if let Shipped::Yes { at, .. } = shipped(moves, change, decisions, shown) {
+            let is_first = at == first;
+            return Some(ShipTime { at, is_first });
+        }
+        match ship_state(repo, ctx, &versions, change) {
+            Shipped::Yes { at, .. } => Some(ShipTime { at, is_first: true }),
+            Shipped::No | Shipped::Unknown(_) => None,
+        }
     };
-    candidates.iter().filter(is_shipped).cloned().collect()
+    candidates
+        .iter()
+        .filter_map(|change| Some((change.clone(), shipped_at(change)?)))
+        .collect()
+}
+
+/// The first time `change` shipped, by the repository's own history.
+pub(crate) fn first_ship(
+    repo: &Path,
+    ctx: &GateContext,
+    change: &ChangeId,
+) -> Option<DateTime<Utc>> {
+    match ship_state(repo, ctx, &subject_versions(ctx), change) {
+        Shipped::Yes { at, .. } => Some(at),
+        Shipped::No | Shipped::Unknown(_) => None,
+    }
 }
 
 /// Whether the history proves that a change shipped.

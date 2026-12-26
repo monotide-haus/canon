@@ -22,17 +22,18 @@ use std::rc::Rc;
 
 use canon_model::files::canon_yaml::{HeadingIds, ItemSource, ItemsSection};
 use canon_model::work_event::NotCompared;
-use canon_model::{path_glob, paths};
+use canon_model::{path_glob, paths, ProjectId, RecordKind, ScenarioId, ScenarioState};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
+use canon_store::snapshot::Snapshot;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize as _, Serialize};
 use serde_json::Value;
 
 pub use super::item_state::ItemState;
-use super::item_state::{self, Ground, Judged, Ref, States};
+use super::item_state::{self, Ground, Judged, Ref, RowEvidence, States};
 use crate::brief_refs::{
-    anchors_of, glob_matches, headings_of, id_at_end, linked_parts, normalize,
+    anchors_of, cited_words, glob_matches, headings_of, id_at_end, linked_parts, normalize,
 };
 use crate::cat_file::CatFile;
 use crate::cli::items::ItemListArgs;
@@ -132,6 +133,9 @@ pub struct ListedItem {
     /// The works about it and the scenarios below it that nobody has looked at since its meaning changed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_looked_at_since: Vec<Ref>,
+    /// What an entry of a source with `built_by`, `scenarios` or `open_while` has to add to its state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row_evidence: Option<RowEvidence>,
 }
 
 impl ListedItem {
@@ -141,6 +145,7 @@ impl ListedItem {
             state: judged.state,
             grounds: judged.grounds,
             not_looked_at_since: judged.not_looked_at_since,
+            row_evidence: judged.row_evidence.map(|evidence| *evidence),
         }
     }
 }
@@ -179,6 +184,27 @@ pub struct Items {
     pub(crate) changes: HashMap<String, Vec<String>>,
     /// The places the brief of a change links where nothing is now, by the change.
     pub(crate) old_places: HashMap<String, Vec<OldPlace>>,
+    /// What the entries of the sources with `built_by`, `scenarios` or `open_while` say of themselves, by the id of the item.
+    pub(crate) rows: HashMap<String, SourceRow>,
+    /// The scenarios a person retired or superseded, each with what replaced it; read where there are such entries.
+    pub(crate) closed: HashMap<String, Vec<String>>,
+}
+
+/// What an entry says of what it is built by.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SourceRow {
+    /// `built_by: scenarios`.
+    pub(crate) is_by_scenarios: bool,
+    /// Whether a brief that names it puts its scenarios below it: the source has `built_by` or `scenarios`.
+    takes_briefs: bool,
+    /// The scenarios its `scenarios` member lists, as they are written.
+    listed: Vec<String>,
+    /// The member `open_while` names, when it holds something.
+    pub(crate) still_open: Option<String>,
+    /// The ids it lists that are no scenario.
+    pub(crate) unknown: Vec<String>,
+    /// The scenarios it lists that a person retired or superseded, by the ids of their items.
+    pub(crate) closed_listed: Vec<String>,
 }
 
 /// A section a brief links that is not there any more: it moved, was renamed or is gone. Only a line, or the same id at another
@@ -232,6 +258,29 @@ pub(crate) fn parse_target(text: &str) -> Result<String, String> {
         return Ok(text.to_string());
     }
     parse_item_id(text)
+}
+
+/// The scenarios a person retired or superseded, by the id of the item, each with what replaced it.
+fn closed_scenarios(repo: &Path) -> Result<HashMap<String, Vec<String>>, CliError> {
+    let records = Snapshot::new(&repo.join(paths::LEDGER_DIR));
+    let read = records
+        .ledger(RecordKind::ScenarioState)
+        .map_err(|error| crate::read_cause::repo_error(error.to_string()))?;
+    // one that does not read is the gate's to report
+    let states = read
+        .records
+        .iter()
+        .filter_map(|raw| ScenarioState::deserialize(&raw.0).ok());
+    let id = |root: &ProjectId, scenario: &ScenarioId| {
+        format!("{SCENARIOS}#{}/{}", root.as_str(), scenario.as_str())
+    };
+    Ok(states
+        .map(|state| {
+            let by = state.superseded_by.iter();
+            let by = by.map(|by| id(&state.project_id, by)).collect();
+            (id(&state.project_id, &state.scenario_id), by)
+        })
+        .collect())
 }
 
 /// `items.sources` of the `canon.yaml` in `repo`, or of the one `commit` has; a commit without one names no source.
@@ -494,6 +543,49 @@ fn member(entry: &Value, name: &str, at: &str) -> Result<Option<String>, CliErro
     }
 }
 
+/// The particles that Korean and Japanese write against a word: after an id, some of them alone are no part of it.
+const PARTICLES: [&str; 61] = [
+    "을", "를", "이", "가", "은", "는", "의", "에", "도", "만", "와", "과", "로", "으로", "에서",
+    "에게", "께", "께서", "한테", "부터", "까지", "처럼", "보다", "마다", "조차", "마저", "뿐",
+    "랑", "이랑", "나", "이나", "든", "이든", "라", "이라", "고", "이고", "며", "이며", "야",
+    "이야", "란", "이란", "인", "임", "이다", "서", "の", "を", "は", "が", "に", "で", "と", "も",
+    "へ", "や", "から", "まで", "より", "など",
+];
+
+/// Whether `text` is particles and nothing else.
+fn is_particles(text: &str) -> bool {
+    text.is_empty()
+        || PARTICLES
+            .iter()
+            .any(|particle| text.strip_prefix(particle).is_some_and(is_particles))
+}
+
+/// The scenario ids the member `name` of the entry at `at` lists; none when it has none.
+fn listed_scenarios(entry: &Value, name: &str, at: &str) -> Result<Vec<String>, CliError> {
+    let ids = match entry.get(name) {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(ids)) => ids.iter().map(Value::as_str).collect::<Option<Vec<_>>>(),
+        Some(_) => None,
+    };
+    let ids = ids.ok_or_else(|| invalid(at, format!("`{name}` is no list of scenario ids")))?;
+    Ok(ids.into_iter().map(str::to_string).collect())
+}
+
+/// Whether the member `name` of the entry at `at` says that something is still missing: a text, a list or an object that is
+/// not empty.
+fn holds_something(entry: &Value, name: &str, at: &str) -> Result<bool, CliError> {
+    match entry.get(name) {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::String(text)) => Ok(!text.is_empty()),
+        Some(Value::Array(entries)) => Ok(!entries.is_empty()),
+        Some(Value::Object(members)) => Ok(!members.is_empty()),
+        Some(Value::Bool(_) | Value::Number(_)) => Err(invalid(
+            at,
+            format!("`{name}` says what is still missing, and it is a number or a boolean: write a text, a list or nothing"),
+        )),
+    }
+}
+
 /// Whether two paths of the settings are one file.
 fn same_file(one: &str, other: &str) -> bool {
     one.trim_start_matches("./") == other.trim_start_matches("./")
@@ -615,6 +707,9 @@ impl Reading<'_> {
     /// Takes away what was read of `source`.
     fn leave_out(&mut self, source: &str, error: CliError, left_out: &mut Vec<LeftOut>) {
         self.found.items.retain(|item| item.source != source);
+        self.found
+            .rows
+            .retain(|id, _| id.split_once('#').is_none_or(|(of, _)| of != source));
         self.found.sources.retain(|held| held.id != source);
         for items in self.sections.values_mut() {
             items.retain(|item| item.split_once('#').is_none_or(|(of, _)| of != source));
@@ -647,6 +742,9 @@ impl Reading<'_> {
                     ("title", source.title.is_some()),
                     ("parent", source.parent.is_some()),
                     ("retired", source.retired.is_some()),
+                    ("built_by", source.built_by.is_some()),
+                    ("scenarios", source.scenarios.is_some()),
+                    ("open_while", source.open_while.is_some()),
                 ] {
                     if is_given {
                         return Err(invalid(
@@ -663,6 +761,12 @@ impl Reading<'_> {
                     return Err(invalid(
                         &format!("{place}.ids"),
                         "only a `headings` source has this key",
+                    ));
+                }
+                if let Some(other) = source.built_by.as_ref().filter(|by| *by != "scenarios") {
+                    return Err(invalid(
+                        &format!("{place}.built_by"),
+                        format!("`{other}` is no way to be built: the one value is `scenarios`"),
                     ));
                 }
                 let retired = self.entries(source, path, place, all)?;
@@ -903,8 +1007,26 @@ impl Reading<'_> {
             Some(member) => required(member)?,
             None => name.clone(),
         };
+        let id = format!("{}#{name}", source.id);
+        let takes_briefs = source.built_by.is_some() || source.scenarios.is_some();
+        if takes_briefs || source.open_while.is_some() {
+            let row = SourceRow {
+                is_by_scenarios: source.built_by.is_some(),
+                takes_briefs,
+                listed: match &source.scenarios {
+                    Some(member) => listed_scenarios(entry, member, &at)?,
+                    None => Vec::new(),
+                },
+                still_open: match &source.open_while {
+                    Some(member) => holds_something(entry, member, &at)?.then(|| member.clone()),
+                    None => None,
+                },
+                ..SourceRow::default()
+            };
+            self.found.rows.insert(id.clone(), row);
+        }
         self.found.items.push(Item {
-            id: format!("{}#{name}", source.id),
+            id,
             source: source.id.clone(),
             title,
             above: above.into_iter().collect(),
@@ -984,7 +1106,57 @@ impl Reading<'_> {
                 None => old.push(self.old_place(part, all)),
             }
         }
+        // the brief is read for them only where an entry takes what briefs say
+        let words = self.found.rows.values().any(|row| row.takes_briefs);
+        for word in words.then(|| cited_words(&text)).into_iter().flatten() {
+            match self.named_row(&word) {
+                Some(Ok(row)) => sections.push(row),
+                // an id that is on no row now: a line may say where it went
+                Some(Err(ids)) => old.push(OldPlace {
+                    path: String::new(),
+                    anchor: String::new(),
+                    ids,
+                    is_file_gone: false,
+                }),
+                None => {}
+            }
+        }
         Ok((sections, old))
+    }
+
+    /// The row `word` names as `<source>#<id>`, of a source whose rows a brief can name; the ids it may mean when no row has
+    /// one. Punctuation and a particle written against the id are no part of it.
+    fn named_row(&self, word: &str) -> Option<Result<String, Vec<String>>> {
+        let (source, name) = word.split_once('#')?;
+        let rows = &self.found.rows;
+        let of_source = format!("{source}#");
+        if !rows
+            .iter()
+            .any(|(id, row)| row.takes_briefs && id.starts_with(&of_source))
+        {
+            return None;
+        }
+        let name = name.trim_end_matches(['.', ':', '!', '?', '_', '-']);
+        // the whole word, then what is before particles, the longest first
+        let heads = name
+            .char_indices()
+            .rev()
+            .map(|(at, _)| at)
+            .filter(|at| *at > 0 && is_particles(&name[*at..]));
+        let ids: Vec<String> = std::iter::once(name.len())
+            .chain(heads)
+            .map(|end| &name[..end])
+            .filter(|head| is_item_name(head))
+            .map(|head| format!("{of_source}{head}"))
+            .collect();
+        match ids
+            .iter()
+            .position(|id| rows.get(id).is_some_and(|row| row.takes_briefs))
+        {
+            Some(at) => ids.into_iter().nth(at).map(Ok),
+            None if ids.is_empty() => None,
+            None => Some(Err(ids)),
+        }
     }
 
     fn old_place(&self, (path, anchor): (String, String), all: &[ItemSource]) -> OldPlace {
@@ -1021,6 +1193,7 @@ impl Reading<'_> {
         let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))
             .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
         let mut linked: HashMap<String, Vec<String>> = HashMap::new();
+        let root_ids: Vec<String> = roots.iter().map(|root| root.id.to_string()).collect();
         for root in roots {
             let mut files: Vec<_> = canon_fmt::util::feature_files(&root.root).collect();
             files.sort();
@@ -1074,6 +1247,9 @@ impl Reading<'_> {
                 }
             }
         }
+        if !self.found.rows.is_empty() {
+            self.list_below_rows(&root_ids, before)?;
+        }
         self.found.sources.push(Source {
             id: SCENARIOS.to_string(),
             kind: SourceKind::Scenarios,
@@ -1081,6 +1257,80 @@ impl Reading<'_> {
             headings_without_id: None,
             retired: None,
         });
+        Ok(())
+    }
+
+    /// Puts the scenarios each row lists below it, and what stands in the place of a superseded one of those below it. The
+    /// scenarios are the items from `before` on; `roots` are the ids of the spec roots.
+    fn list_below_rows(&mut self, roots: &[String], before: usize) -> Result<(), CliError> {
+        let closed = closed_scenarios(self.files.repo)?;
+        let scenarios: HashMap<String, usize> = self.found.items[before..]
+            .iter()
+            .enumerate()
+            .map(|(index, item)| (item.id.clone(), before + index))
+            .collect();
+        // those a brief already puts below a row
+        let mut linked: HashMap<String, Vec<String>> = HashMap::new();
+        for index in scenarios.values() {
+            let scenario = &self.found.items[*index];
+            for above in &scenario.above {
+                if self.found.rows.contains_key(above) {
+                    linked
+                        .entry(above.clone())
+                        .or_default()
+                        .push(scenario.id.clone());
+                }
+            }
+        }
+        // by the id of the row, so that the order of `above` does not change between calls
+        let mut ids: Vec<&String> = self.found.rows.keys().collect();
+        ids.sort_unstable();
+        let ids: Vec<String> = ids.into_iter().cloned().collect();
+        let prefix = format!("{SCENARIOS}#");
+        for id in ids {
+            let Some(row) = self.found.rows.get_mut(&id) else {
+                continue;
+            };
+            // each with what it was written as
+            let mut open: Vec<(String, String)> = row
+                .listed
+                .iter()
+                .map(|written| {
+                    let full = match roots {
+                        _ if written.starts_with(&prefix) => written.clone(),
+                        [root] => format!("{prefix}{root}/{written}"),
+                        _ => written.clone(),
+                    };
+                    (full, written.clone())
+                })
+                .collect();
+            row.closed_listed = open
+                .iter()
+                .filter(|(full, _)| closed.contains_key(full))
+                .map(|(full, _)| full.clone())
+                .collect();
+            let mut below = linked.remove(&id).unwrap_or_default();
+            below.sort_unstable();
+            open.extend(below.into_iter().map(|full| (full.clone(), full)));
+            open.reverse();
+            let mut seen = HashSet::new();
+            while let Some((full, written)) = open.pop() {
+                if !seen.insert(full.clone()) {
+                    continue;
+                }
+                if let Some(by) = closed.get(&full) {
+                    open.extend(by.iter().map(|by| (by.clone(), by.clone())));
+                } else if let Some(index) = scenarios.get(&full) {
+                    let above = &mut self.found.items[*index].above;
+                    if !above.contains(&id) {
+                        above.push(id.clone());
+                    }
+                } else {
+                    row.unknown.push(written);
+                }
+            }
+        }
+        self.found.closed = closed;
         Ok(())
     }
 
@@ -1274,6 +1524,37 @@ impl Items {
     }
 }
 
+/// Each entry of a source with `scenarios` that lists an id that is no scenario, with the ids; and each such source that
+/// cannot be read, with why. Nothing is read in a repository without such a source, and settings that do not read name none:
+/// the commands about items say why.
+pub(crate) fn unlisted_scenarios(repo: &Path) -> Vec<String> {
+    let listing: Vec<String> = configured(repo, None)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|source| source.scenarios.is_some())
+        .map(|source| source.id)
+        .collect();
+    if listing.is_empty() {
+        return Vec::new();
+    }
+    let (items, left_out) = match Items::read_apart(repo) {
+        Ok(read) => read,
+        Err(error) => return vec![format!("the items cannot be read: {}", error.message())],
+    };
+    let mut found: Vec<String> = items
+        .rows
+        .iter()
+        .filter(|(_, row)| !row.unknown.is_empty())
+        .map(|(id, row)| format!("{id}: {}", row.unknown.join(", ")))
+        .collect();
+    found.sort_unstable();
+    let unread = left_out
+        .iter()
+        .filter(|out| out.source == SCENARIOS || listing.contains(&out.source));
+    found.extend(unread.map(|out| format!("{}: {}", out.source, out.error.message())));
+    found
+}
+
 fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     let page = args.page.page();
     crate::paging::resume("items list", &page)?;
@@ -1282,6 +1563,7 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     let states = States::read(&repo, &items, &[])?;
     let Items { items, sources, .. } =
         items.select(args.source.as_deref(), args.below.as_deref())?;
+    states.ask(items.iter().map(|item| item.id.as_str()));
     let items = items
         .into_iter()
         .map(|item| {
@@ -1306,6 +1588,43 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     Ok((report, meta))
 }
 
+/// What [`RowEvidence`] holds, a line each, for people.
+fn said_of_row(evidence: &RowEvidence) -> Vec<String> {
+    let mut said = Vec::new();
+    if let Some(member) = &evidence.still_open {
+        said.push(format!("not built: `{member}` says what is still missing"));
+    }
+    let mut named = |what: &str, ids: &[String]| {
+        if !ids.is_empty() {
+            said.push(format!("{what}: {}", ids.join(", ")));
+        }
+    };
+    named("no scenario has the id", &evidence.unknown_scenarios);
+    named("retired and left out", &evidence.retired_scenarios);
+    let superseded: Vec<String> = evidence
+        .superseded_scenarios
+        .iter()
+        .map(|old| format!("{} by {}", old.id, old.by.join(" and ")))
+        .collect();
+    named("superseded", &superseded);
+    named(
+        "evidence the gate refuses as stale",
+        &evidence.stale_evidence,
+    );
+    named("counted with a missing test", &evidence.missing_tests);
+    let beside: Vec<String> = evidence
+        .beside
+        .iter()
+        .filter_map(|ground| match ground {
+            Ground::Work { id, .. } => Some(format!("work {id}")),
+            Ground::Row { work, .. } => Some(format!("survey {work}")),
+            Ground::Line { .. } | Ground::Retired { .. } | Ground::Scenario { .. } => None,
+        })
+        .collect();
+    named("shown, and no ground", &beside);
+    said
+}
+
 pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
     match list(args) {
         Ok((report, meta)) => {
@@ -1325,6 +1644,9 @@ pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
                     count => format!("  not looked at since it changed: {count}"),
                 };
                 println!("{}  {}  {state}{place}{looked}", item.id, item.title);
+                for said in listed.row_evidence.iter().flat_map(said_of_row) {
+                    println!("  {said}");
+                }
             }
             if let Some(line) = meta.human_line() {
                 println!("{line}");

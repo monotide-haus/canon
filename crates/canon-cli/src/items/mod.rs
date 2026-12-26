@@ -14,4 +14,4 @@ pub(crate) mod scenarios;
 
 pub use lines::{Fate, Lines};
 
-pub use crate::works::item_state::{Ground, ItemState, Judged, Ref, States};
+pub use crate::works::item_state::{Ground, ItemState, Judged, Ref, RowEvidence, States};
