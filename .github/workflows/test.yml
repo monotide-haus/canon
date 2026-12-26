@@ -322,7 +322,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-deny
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-deny
 
@@ -349,7 +349,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-nextest@0.9.152
 
@@ -408,7 +408,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-nextest@0.9.152
 
@@ -486,7 +486,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: monotide-haus/ci/.github/workflows/rust.yml@7d11a376845b0990b207460942244541b1e009a5 # v1.4.0
+    uses: monotide-haus/ci/.github/workflows/rust.yml@a34085e97b8d45d4eb9dbab646d2af4e4f92ad4a # v1.5.0
     with:
       runs-on: '["ubuntu-26.04"]'
       cache: github
@@ -520,7 +520,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-nextest@0.9.152
 
@@ -666,7 +666,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-nextest@0.9.152
 
