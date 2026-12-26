@@ -193,13 +193,14 @@ jobs:
   # The one check a ruleset requires of a pull request (#171). `Test` is filtered by `paths:` and reports nothing for a
   # docs-only PR. This job reads its run at the head sha (scripts/pr-aggregate.py): green or filtered out is a pass, a
   # failure or a cancellation is a failure, a run that is not there yet or not finished is waited for, up to the limits
-  # of the script. The `paths:` it judges by are read from test.yml. The ruleset itself is a repository setting and is
-  # applied by the owner.
+  # of the script. The `paths:` it judges by are read from test.yml. Every other job of this workflow is in its `needs`,
+  # so a red one blocks the merge. The ruleset itself is a repository setting and is applied by the owner.
   required:
     name: Required checks
-    needs: packs
-    # With a status function: without one a failed `packs` skips this job, and a skipped required check passes.
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    needs: [safety, chart, man-check, packs]
+    # `always()`: a failed or cancelled run must not skip this job, for a skipped required check passes. The last step
+    # fails it when the run is cancelled; GitHub cancels the steps before it, which have no status function.
+    if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
     # `Test` runs up to 110 minutes (its longest job's limit): the wait is longer than that.
     timeout-minutes: 120
@@ -208,11 +209,13 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: The agent packs passed
+      - name: Every other job of PR Guard succeeded
         env:
-          PACKS: ${{ needs.packs.result }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          [ "$PACKS" = success ] || { echo "::error::the job packs ended with: $PACKS"; exit 1; }
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -223,3 +226,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/pr-aggregate.py --repo "$REPO" --pr "$PR" --sha "$SHA" --poll-seconds 10
+
+      - name: A cancelled run does not pass
+        if: ${{ cancelled() }}
+        run: exit 1

@@ -1356,33 +1356,99 @@ def silent_skip_errors(text: str, workflow: str) -> list[str]:
 
 
 PACK_JOB = "packs"
+REQUIRED_JOB = "required"
 PACK_ACTION = "monotide-haus/ci/actions/pack-check"
 PACKS = ("writing", "rust", "docs", "cli-design")
+PACK_NAMES = {"rust": "rust pack (lints, code rules, crate layers)"}
+PACK_JOB_KEYS = {"name", "runs-on", "timeout-minutes", "steps"}
+# The job `required` as it has to read, comments and action SHAs aside: any other `if`, `env`, `run`, name or key may let a red run pass.
+REQUIRED_CHECKS = """\
+  required:
+    name: Required checks
+    needs: [safety, chart, man-check, packs]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Every other job of PR Guard succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\\(.key): \\(.value.result)"' <<< "$RESULTS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null
+      - uses: actions/checkout@SHA
+      - name: Wait for Test at the head sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/pr-aggregate.py --repo "$REPO" --pr "$PR" --sha "$SHA" --poll-seconds 10
+      - name: A cancelled run does not pass
+        if: ${{ cancelled() }}
+        run: exit 1"""
+GATE_LAYER = ["- name: gate", 'paths: ["crates/canon-gate"]', "mayImport: [model, store]"]
 
 
-def pack_errors(text: str, workflow: str) -> list[str]:
-    """#216: the job `packs` runs every pack on every pull request, and `required` fails when it did not succeed. It builds and runs
-    this repository's code, so it holds no secret and leaves no token in the checkout, and no `pull_request_target` runs it."""
-    errors: list[str] = []
+def _code(block: str) -> list[str]:
+    """The lines of a block without comment and blank lines, a pinned action's SHA and version comment as `@SHA`."""
+    return [re.sub(r"@[0-9a-f]{40}(?: +#.*)?$", "@SHA", line.rstrip()) for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+
+
+def _pack_step(pack: str) -> list[str]:
+    # the first pack needs no status function; each later one runs after a failed one
+    condition = [] if pack == PACKS[0] else ["        if: ${{ !cancelled() }}"]
+    return [f"      - name: {PACK_NAMES.get(pack, f'{pack} pack')}", *condition, f"        uses: {PACK_ACTION}@SHA", "        with:", f"          pack: {pack}"]
+
+
+def layer_errors(packs_text: str) -> list[str]:
+    """The layer rule `canon-gate` rests on is declared: without `layers:` the rust pack checks none and stays green."""
+    rust = re.search(r"^  rust:\n((?:(?:   .*)?\n)*)", packs_text, re.MULTILINE)
+    lines = [line.strip() for line in _code(rust.group(1) if rust else "")]
+    if "layers:" in lines and GATE_LAYER[0] in lines[lines.index("layers:") :]:
+        start = lines.index(GATE_LAYER[0], lines.index("layers:"))
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("- name:") or lines[i].endswith(":")), len(lines))
+        if lines[start:end] == GATE_LAYER:
+            return []
+    return [f".agent-packs.yaml: the rust pack's `layers:` must hold the layer `gate` as {'; '.join(GATE_LAYER)}"]
+
+
+def pack_errors(text: str, workflow: str, packs_text: str) -> list[str]:
+    """#216: the job `packs` runs every pack on every pull request, and `required` fails unless it and every other job of the
+    workflow succeeded, a cancelled run included. `packs` builds and runs this repository's code, so it holds no secret and
+    leaves no token in the checkout, the workflow grants reading only, and no `pull_request_target` runs it."""
+    errors = layer_errors(packs_text)
     job = _job_block(text, PACK_JOB)
     if not job:
-        return [f"{workflow}: no `{PACK_JOB}` job (the agent pack checks)"]
-    for pack in PACKS:
-        if not any(f"{PACK_ACTION}@" in step and _with_value(step, "pack") == pack for step in _steps(job)):
-            errors.append(f"{workflow}: job `{PACK_JOB}` does not run the pack `{pack}` with `{PACK_ACTION}`")
-    if _field(job, "if") is not None or "continue-on-error" in job:
-        errors.append(f"{workflow}: job `{PACK_JOB}` runs on every pull request and its failure fails it: no job `if`, no `continue-on-error`")
-    if re.search(r"\bsecrets\b|github\.token|GITHUB_TOKEN", "\n".join(_uncommented(job))) or "write" in _permissions(job).values():
-        errors.append(f"{workflow}: job `{PACK_JOB}` runs this repository's code: no secret, no token, no write permission")
+        return [*errors, f"{workflow}: no `{PACK_JOB}` job (the agent pack checks)"]
+    ran = [_code(step) for step in _steps(job) if any(PACK_ACTION in line for line in _code(step))]
+    if ran != [_pack_step(pack) for pack in PACKS]:
+        errors.append(
+            f"{workflow}: job `{PACK_JOB}` must run the packs {', '.join(PACKS)} with `{PACK_ACTION}@<SHA>`, one step each and nothing "
+            "beside `name`, `uses`, `with.pack` and, after the first, `if: ${{ !cancelled() }}`"
+        )
+    keys = set(re.findall(r"^    ([\w-]+):", job, re.MULTILINE))
+    if keys - PACK_JOB_KEYS or any("continue-on-error" in line for line in _code(job)):
+        errors.append(f"{workflow}: job `{PACK_JOB}` runs on every pull request and its failure fails it: no job key but {', '.join(sorted(PACK_JOB_KEYS))}, no `continue-on-error`")
+    if re.search(r"\bsecrets\b|github\.token|GITHUB_TOKEN", "\n".join(_uncommented(job))):
+        errors.append(f"{workflow}: job `{PACK_JOB}` runs this repository's code: no secret, no token")
     if not any("actions/checkout@" in step and _with_value(step, "persist-credentials") == "false" for step in _steps(job)):
         errors.append(f"{workflow}: job `{PACK_JOB}` must check out with `persist-credentials: false`")
+    if re.findall(r"^permissions:.*\n(?:  .*\n)*", text, re.MULTILINE) != ["permissions:\n  contents: read\n"]:
+        errors.append(f"{workflow}: the workflow's permissions are `contents: read` and nothing else")
     if "pull_request_target" in _triggers(text):
         errors.append(f"{workflow}: `pull_request_target` would run a fork's code with this repository's secrets")
-    required = _job_block(text, "required")
-    if PACK_JOB not in _needs(required) or "!cancelled()" not in (_field(required, "if") or ""):
-        errors.append(f"{workflow}: job `required` must need `{PACK_JOB}` and run when it failed (`!cancelled()`): a skipped required check passes")
-    if f"needs.{PACK_JOB}.result" not in required or '[ "$PACKS" = success ] ||' not in required:
-        errors.append(f"{workflow}: job `required` must fail unless `{PACK_JOB}` succeeded")
+    required = _job_block(text, REQUIRED_JOB)
+    others = set(_job_names(text)) - {REQUIRED_JOB}
+    if _needs(required) != others:
+        errors.append(f"{workflow}: job `{REQUIRED_JOB}` must need every other job ({', '.join(sorted(others))}): a red job outside it blocks no merge")
+    if _code(required) != REQUIRED_CHECKS.splitlines():
+        errors.append(f"{workflow}: job `{REQUIRED_JOB}` differs from `REQUIRED_CHECKS`: a skipped, renamed or lenient required check lets a red run pass")
     return errors
 
 
@@ -2590,7 +2656,7 @@ def main(argv: list[str] | None = None) -> int:
     ERRORS.extend(test_cache_errors(other_texts["test.yml"], "test.yml"))
     ERRORS.extend(reuse_errors(workflow_texts))
     ERRORS.extend(ci_call_errors(other_texts["test.yml"], "test.yml"))
-    ERRORS.extend(pack_errors(other_texts["pr-guard.yml"], "pr-guard.yml"))
+    ERRORS.extend(pack_errors(other_texts["pr-guard.yml"], "pr-guard.yml", read(ROOT / ".agent-packs.yaml")))
     ERRORS.extend(retention_errors(build_text, "build-native.yml", BUILD_RETENTION))
     ERRORS.extend(retention_errors(publish_text, "publish.yml", PUBLISH_RETENTION))
 
