@@ -205,6 +205,8 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("workflows retire").idem(Once).out(&[report("WorkflowRetireReport")]),
     leaf("records missing").out(&[report("RecordsMissingReport")]),
     leaf("roadmap check").out(&[report("RoadmapCheckReport")]),
+    leaf("milestones list").out(&[report("MilestoneListReport")]),
+    leaf("milestones get").out(&[report("MilestoneGetReport")]),
     leaf("format").out(&[report("FormatReport")]),
     leaf("gate check").out(&[report("GateCheckReport")]),
     leaf("gate install-hooks").idem(ReplaySafe).out(&[report("GateInstallHooksReport")]),

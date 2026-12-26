@@ -96,6 +96,8 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("workflows retire", "canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0"),
     ("records missing", "canon records missing"),
     ("roadmap check", "canon roadmap check"),
+    ("milestones list", "canon milestones list"),
+    ("milestones get", "canon milestones get first-release"),
     ("format", "canon format .canon/specs"),
     ("gate check", "canon gate check"),
     ("gate install-hooks", "canon gate install-hooks"),

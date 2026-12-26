@@ -431,6 +431,14 @@ impl Lines {
         }
     }
 
+    /// The last id on the way of `item`: itself when it went nowhere, the dropped item when the way ends in one. `None` when
+    /// the way splits or leads back.
+    pub(crate) fn end(&self, item: &str) -> Option<String> {
+        let mut walk = Walk::default();
+        self.walk(item, &mut Vec::new(), &mut walk).ok()?;
+        walk.ends.pop().filter(|_| !walk.is_split)
+    }
+
     /// The items that take the place of the one `way` drops, as they are now.
     fn replaced_by(&self, way: Way<'_>) -> Vec<String> {
         let mut walk = Walk::default();
@@ -709,6 +717,19 @@ mod tests {
         // and the ways back end too
         assert_eq!(lines.names("d#a").len(), 3);
         assert_eq!(lines.next("d#a"), 3);
+    }
+
+    #[test]
+    fn milestones_state_13_the_end_of_a_way_is_the_item_that_was_dropped_and_a_circle_has_none() {
+        let lines = written(&[same("d#a", "d#b"), dropped("d#b", &["d#x"])]);
+        assert_eq!(lines.end("d#a").as_deref(), Some("d#b"));
+        assert_eq!(lines.fate("d#a"), Fate::Dropped { by: ids(&["d#x"]) });
+
+        let circle = written(&[same("d#a", "d#b"), same("d#b", "d#a")]);
+        assert_eq!(
+            (circle.end("d#a"), circle.fate("d#a")),
+            (None, Fate::Unknown)
+        );
     }
 
     #[test]

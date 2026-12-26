@@ -444,6 +444,26 @@ Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.statu
 | `canon roadmap check` | none | none | read: Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only | `canon roadmap check --json` |
 {/* canon:generated cli-roadmap end */}
 
+### `canon milestones`
+
+{/* canon:generated cli-milestones begin */}
+{/* canon:generated cli-milestones end */}
+
+A milestone of `spec/roadmap.json` names what finishes it. `links.items` lists items (`design#login`), `links.works` lists works by id, and both are optional. No command closes a milestone: `list` and `get` compute its state on every call.
+
+| Counted, the first that the milestone names | `done` when |
+|---|---|
+| `links.items`; a section or a screen named counts all below it but scenarios | nothing is open, in work or deferred, and one or more is built |
+| `links.works` and `links.chains`, withdrawn works apart | one or more, and all are closed |
+| `links.canon` and `links.changes` | all are shipped |
+| `links.release` | the tag is there; the answer says that it was counted by the release alone |
+| none of these | never: there is nothing to count |
+
+A milestone that is not done is `in_progress` when something counted was begun or finished, else `planned`. It is `unknown` when something it names could not be read; the counts then hold what was read, and `notRead` names the rest. Items of another repository are never read, and a canon server reads no release tag. `blocked` and unfinished `dependsOn` are said beside the state and do not change it. A named id that was renamed or split is counted under what it is now (`canon items replace`), without an edit of the roadmap.
+
+A canon older than 0.66 refuses a roadmap that has `links.items` or `links.works`. So upgrade every checkout and CI that reads the roadmap first, and only then write the two members into the file. `canon roadmap check` reports an id of either that no item and no work has.
+
+
 ### `canon records`
 
 {/* canon:generated cli-records begin */}

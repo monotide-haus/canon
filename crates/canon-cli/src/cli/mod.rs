@@ -23,6 +23,7 @@ pub mod inventory;
 pub mod items;
 pub mod ledger;
 pub mod meta;
+pub mod milestones;
 pub mod plugin;
 pub mod policy;
 pub mod prompt;
@@ -58,6 +59,7 @@ pub use ingest::IngestCommand;
 pub use inventory::InventoryCommand;
 pub use items::ItemCommand;
 pub use ledger::LedgerCommand;
+pub use milestones::MilestoneCommand;
 pub use plugin::PluginCommand;
 pub use policy::PolicyCommand;
 pub use prompt::PromptCommand;
@@ -375,6 +377,15 @@ pub enum Command {
     Roadmap {
         #[command(subcommand)]
         action: RoadmapCommand,
+    },
+    /// The milestones of the roadmap, each with its state computed from what it names, and what is left of it
+    #[command(
+        name = "milestones",
+        after_help = "Examples:\n  canon milestones list\n  canon milestones get first-release"
+    )]
+    Milestone {
+        #[command(subcommand)]
+        action: MilestoneCommand,
     },
     /// Read what became of records a canon server answered as done
     #[command(

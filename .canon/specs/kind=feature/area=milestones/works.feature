@@ -1,0 +1,22 @@
+Feature: milestones works
+  # canon: {"schema":1,"at":"2026-12-26T02:17:22Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+
+  # canon: {"schema":1,"at":"2026-12-26T02:17:22Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+  @subject:milestones
+  @case:failure
+  @flow:canon-0-66-milestones.F2
+  @milestones.works.01
+  Scenario: A work of a repository that is not read makes the state unknown
+    Given a server with a milestone that names a work of another repository
+    When the caller may read that repository, and then may not
+    Then the work is counted, then the state is unknown and roadmap check does not call the id none
+
+  # canon: {"schema":1,"at":"2026-12-26T02:17:22Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+  @subject:milestones
+  @case:happy
+  @flow:canon-0-66-milestones.F2
+  @milestones.works.02
+  Scenario: A chain is the brought-in work that had its number
+    Given a work brought in with a former id, and a chain nobody brought in
+    When a milestone names both chains
+    Then the brought-in work is counted and the other chain is passed over

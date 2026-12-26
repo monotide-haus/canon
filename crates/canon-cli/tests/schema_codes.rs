@@ -773,6 +773,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("roadmap/mod.rs", &["roadmap check"]),
     ("roadmap/status_check.rs", &["roadmap check"]),
+    (
+        "roadmap/milestones.rs",
+        &["milestones list", "milestones get"],
+    ),
 ];
 
 /// An `emit(&format!("canon <prefix> {verb}"), …)` shared by several commands:

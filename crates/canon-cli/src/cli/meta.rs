@@ -4,9 +4,10 @@
 use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DispatchCommand,
     DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand, FindingCommand,
-    GateCommand, InventoryCommand, ItemCommand, LedgerCommand, PluginCommand, PolicyCommand,
-    PromptCommand, RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand,
-    StrategyCommand, SubjectCommand, TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
+    GateCommand, InventoryCommand, ItemCommand, LedgerCommand, MilestoneCommand, PluginCommand,
+    PolicyCommand, PromptCommand, RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand,
+    ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand, TextCommand, WorkCommand,
+    WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -150,6 +151,10 @@ pub fn path(cmd: &Command) -> &'static str {
         },
         Command::Roadmap { action } => match action {
             RoadmapCommand::Check(_) => "roadmap check",
+        },
+        Command::Milestone { action } => match action {
+            MilestoneCommand::List(_) => "milestones list",
+            MilestoneCommand::Get(_) => "milestones get",
         },
         Command::Records { action } => match action {
             RecordsCommand::Missing(_) => "records missing",

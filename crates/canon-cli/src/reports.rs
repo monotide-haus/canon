@@ -291,6 +291,14 @@ fn build_rows() -> Vec<ReportRow> {
         ),
         entry::<crate::missing::MissingReport>("records missing", "RecordsMissingReport"),
         entry::<crate::roadmap::RoadmapCheckReport>("roadmap check", "RoadmapCheckReport"),
+        entry::<crate::roadmap::milestones::MilestoneListReport>(
+            "milestones list",
+            "MilestoneListReport",
+        ),
+        entry::<crate::roadmap::milestones::MilestoneReport>(
+            "milestones get",
+            "MilestoneGetReport",
+        ),
         entry::<crate::workflow::write::WorkflowLockReport>("workflows lock", "WorkflowLockReport"),
         entry::<crate::workflow::commands::WorkflowShowReport>(
             "workflows get",
