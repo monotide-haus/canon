@@ -50,7 +50,7 @@ fn sum(answer: &Value) -> Value {
     counted.clone()
 }
 
-fn defer<'a>(item: &'a str) -> [&'a str; 7] {
+fn defer(item: &str) -> [&str; 7] {
     [
         "items",
         "defer",

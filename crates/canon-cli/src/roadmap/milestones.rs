@@ -551,7 +551,9 @@ pub(crate) fn run_list(args: &MilestoneListArgs) -> u8 {
                 crate::json_out::data_with_meta("milestones list", &report, meta.to_json());
                 return 0;
             }
-            report.milestones.iter().for_each(say);
+            for line in &report.milestones {
+                say(line);
+            }
             if report.milestones.is_empty() {
                 println!("no milestone");
             }

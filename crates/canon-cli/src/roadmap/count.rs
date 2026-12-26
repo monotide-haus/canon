@@ -581,9 +581,7 @@ mod tests {
                 every_work_read: !self.not_every_work_read,
                 subject: &|id| self.subjects.get(id).copied(),
                 change: &|id| self.changes.get(id).copied(),
-                has_tag: &|tag| {
-                    (!self.no_tags_read).then(|| self.tags.iter().any(|held| *held == tag))
-                },
+                has_tag: &|tag| (!self.no_tags_read).then(|| self.tags.contains(&tag)),
             };
             judge(&links, &known)
         }
