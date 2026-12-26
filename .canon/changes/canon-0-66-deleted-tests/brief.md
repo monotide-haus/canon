@@ -17,7 +17,7 @@ Source: monotide-haus/canon#417. 설계: [The test behind a record](docs/design/
 
 ## Intent
 
-`cargo nextest`의 보고서에는 파일 이름이 없다. 그래서 그 시험을 지워도 gate check는 모른다. canon 저장소의 커밋 `690a4af929`를 이름으로 세면 증거가 있는 시나리오 가운데 79개의 시험이 없다. 76개는 남은 시험이 하나도 없고 3개는 일부만 남았다. 21개는 알 수 없다.
+`cargo nextest`의 보고서에는 파일 이름이 없다. 그래서 그 시험을 지워도 gate check는 모른다. canon 저장소의 커밋 `690a4af929`를 이름으로 세면 증거가 있는 시나리오 가운데 79개의 시험이 없다. 76개는 남은 시험이 하나도 없고 3개는 일부만 남았다. 37개는 알 수 없다.
 
 ## Desired outcome
 
@@ -60,6 +60,7 @@ User names: `canon gate check`, `canon evidence add`, `test_targets`, `mode`, `w
 
 - 결정: 없는 시험은 일부든 전부든 `warn`으로 시작한다. 위 커밋에서 79개가 여기에 해당하고, 바로 `require`면 79개가 실패한다.
 - Assumption: 이름으로 찾는 것은 Rust만 한다. bun과 vitest의 보고서는 파일을 말한다.
+- Assumption: bun과 vitest의 옛 기록에는 파일 이름이 빠진 것이 있다. 그런 저장소에는 `untold_tests`가 길게 나온다. 두 저장소에서 85개와 504개를 보았다. 실패는 아니다.
 
 ## Out of scope
 
