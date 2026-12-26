@@ -1,0 +1,329 @@
+//! What canon tells of a brief and judges nothing by: the replaced decisions that name no record, and what the brief of a
+//! hand-over lacks. Headings are found in English and, beside it, in the language of the repository.
+
+use std::ops::Range;
+use std::sync::LazyLock;
+
+use canon_ingest::brief::{body_lines, parse, Line};
+use regex::Regex;
+
+use crate::language::{Language, Shipped};
+
+/// A heading in the languages canon ships.
+struct Title {
+    en: &'static str,
+    ko: &'static str,
+    ja: &'static str,
+}
+
+/// The section of the decisions a change replaces.
+const REPLACED: Title = Title {
+    en: "Decisions this replaces",
+    ko: "대신하는 결정",
+    ja: "置き換える決定",
+};
+
+/// What the brief of a hand-over is looked through for.
+const HAND_OVER: [Title; 4] = [
+    Title {
+        en: "Next",
+        ko: "다음",
+        ja: "次",
+    },
+    Title {
+        en: "Facts",
+        ko: "사실",
+        ja: "事実",
+    },
+    Title {
+        en: "Changes",
+        ko: "변경",
+        ja: "変更",
+    },
+    Title {
+        en: "References",
+        ko: "참고",
+        ja: "参照",
+    },
+];
+
+static RECORD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(crate::arg_rules::DECISION).expect("the pattern of a decision's reference compiles")
+});
+
+impl Title {
+    fn is(&self, name: &str, language: &Language) -> bool {
+        name == self.en
+            || match language.shipped() {
+                Some(Shipped::Ko) => name == self.ko,
+                Some(Shipped::Ja) => name == self.ja,
+                _ => false,
+            }
+    }
+}
+
+/// The level and the title of a heading line.
+fn heading(line: &str) -> Option<(usize, &str)> {
+    let marked = line.trim_start_matches(' ');
+    let rest = marked.trim_start_matches('#');
+    let level = marked.len() - rest.len();
+    if line.len() - marked.len() > 3 || !(1..=6).contains(&level) {
+        return None;
+    }
+    let title = rest.strip_prefix([' ', '\t'])?.trim();
+    Some((level, title.trim_end_matches('#').trim_end()))
+}
+
+/// The lines below each heading `title`, up to the next heading that is not under it.
+fn sections<'l>(
+    lines: &'l [Line],
+    title: &'l Title,
+    language: &'l Language,
+) -> impl Iterator<Item = Range<usize>> + 'l {
+    lines.iter().enumerate().filter_map(move |(at, line)| {
+        let (level, name) = heading(&line.text)?;
+        title.is(name, language).then(|| {
+            let below = &lines[at + 1..];
+            let length = below
+                .iter()
+                .position(|line| heading(&line.text).is_some_and(|(other, _)| other <= level));
+            at + 1..at + 1 + length.unwrap_or(below.len())
+        })
+    })
+}
+
+/// A line of `Decisions this replaces` that does not read `<record>: <the answer then>`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Unrecorded {
+    /// Where it begins in the brief.
+    pub(crate) line: usize,
+    /// The line, those that go on with it joined to it, without its list marker.
+    pub(crate) text: String,
+}
+
+/// One entry of the section while its lines are read.
+struct Entry {
+    found: Unrecorded,
+    indent: usize,
+    is_listed: bool,
+}
+
+/// The entry behind a list marker.
+fn listed(line: &str) -> Option<&str> {
+    if let Some(rest) = line.strip_prefix(['-', '*', '+']) {
+        return rest.strip_prefix(' ');
+    }
+    let rest = line.trim_start_matches(|c: char| c.is_ascii_digit());
+    if rest.len() == line.len() {
+        return None;
+    }
+    rest.strip_prefix(['.', ')'])?.strip_prefix(' ')
+}
+
+/// The record a line names, without the marks around it.
+fn bare(record: &str) -> &str {
+    let record = record.trim().trim_matches(['*', '`']);
+    let linked = record
+        .starts_with('[')
+        .then(|| record.strip_suffix(')')?.split_once("]("))
+        .flatten()
+        .map(|(_, address)| address);
+    if let Some(address) = linked {
+        return address;
+    }
+    match record.strip_prefix('<').and_then(|r| r.strip_suffix('>')) {
+        Some(address) if address.contains("://") => address,
+        _ => record,
+    }
+}
+
+/// Whether `entry` names a record, read as `items replace --decision` reads one, and says something after its colon.
+fn is_recorded(entry: &str) -> bool {
+    let colon = entry.char_indices().find(|(at, c)| {
+        *c == '：'
+            || (*c == ':'
+                && entry[at + 1..]
+                    .chars()
+                    .next()
+                    .is_none_or(char::is_whitespace))
+    });
+    colon.is_some_and(|(at, c)| {
+        let answer = entry[at + c.len_utf8()..]
+            .trim_matches(|c: char| c.is_whitespace() || c == '*' || c == '`');
+        let record = bare(&entry[..at]);
+        !answer.is_empty()
+            && RECORD.is_match(record)
+            && crate::items::say::check_decision(Some(record)).is_ok()
+    })
+}
+
+/// The lines of `Decisions this replaces` in `text` that name no record, or nothing after the colon.
+pub(crate) fn unrecorded(text: &str, language: &Language) -> Vec<Unrecorded> {
+    let lines = parse(text).lines;
+    let mut found = Vec::new();
+    let mut keep = |entry: Option<Entry>| {
+        if let Some(Entry { found: entry, .. }) = entry {
+            if !is_recorded(&entry.text) && !crate::brief_check::is_none_answer(&entry.text) {
+                found.push(entry);
+            }
+        }
+    };
+    for section in sections(&lines, &REPLACED, language) {
+        let mut open: Option<Entry> = None;
+        for line in &lines[section] {
+            let text = line.text.trim_start();
+            if text.is_empty()
+                || heading(&line.text).is_some()
+                || crate::language::is_meta_line(text.trim_end())
+            {
+                keep(open.take());
+                continue;
+            }
+            let indent = line.text.len() - text.len();
+            let item = listed(text);
+            match &mut open {
+                Some(entry)
+                    if indent > entry.indent || (entry.is_listed && item.is_none()) =>
+                {
+                    entry.found.text.push(' ');
+                    entry.found.text.push_str(text.trim_end());
+                }
+                _ => {
+                    keep(open.take());
+                    open = Some(Entry {
+                        found: Unrecorded {
+                            line: line.no,
+                            text: item.unwrap_or(text).trim().to_string(),
+                        },
+                        indent,
+                        is_listed: item.is_some(),
+                    });
+                }
+            }
+        }
+        keep(open);
+    }
+    found
+}
+
+/// Says of each of `lines`, a line number and an excerpt, that the brief `brief` shows no record for it.
+pub(crate) fn warn_unrecorded<'l>(brief: &str, lines: impl IntoIterator<Item = (usize, &'l str)>) {
+    for (line, excerpt) in lines {
+        crate::json_out::warn(
+            "BRIEF_REPLACED_UNRECORDED",
+            format!(
+                "{brief} line {line} replaces a decision and does not say `<record>: <the answer then>`: {excerpt}"
+            ),
+        );
+    }
+}
+
+/// The front-matter members of `text`.
+fn front_matter(text: &str) -> serde_yaml::Mapping {
+    let mut lines = text.trim_start_matches('\u{feff}').lines();
+    if lines.next().map(str::trim_end) != Some("---") {
+        return serde_yaml::Mapping::new();
+    }
+    let mut yaml = String::new();
+    for line in lines {
+        if line.trim_end() == "---" {
+            return serde_yaml::from_str(&yaml).unwrap_or_default();
+        }
+        yaml.push_str(line);
+        yaml.push('\n');
+    }
+    serde_yaml::Mapping::new()
+}
+
+fn is_filled(value: &serde_yaml::Value) -> bool {
+    match value {
+        serde_yaml::Value::Null => false,
+        serde_yaml::Value::String(text) => !text.trim().is_empty(),
+        serde_yaml::Value::Sequence(members) => !members.is_empty(),
+        serde_yaml::Value::Mapping(members) => !members.is_empty(),
+        _ => true,
+    }
+}
+
+/// Which of `Next`, `Facts`, `Changes` and `References` the brief `text` has neither as a heading with something under it
+/// nor as a filled front-matter member.
+pub(crate) fn missing_of_hand_over(text: &str, language: &Language) -> Vec<&'static str> {
+    let members = front_matter(text);
+    // the headings are read with fenced code blank, what stands under them with it
+    let shape = parse(text).lines;
+    let whole = body_lines(text);
+    HAND_OVER
+        .iter()
+        .filter(|title| {
+            let has_member = members.iter().any(|(key, value)| {
+                key.as_str().is_some_and(|key| {
+                    title.is(key, language) || key.eq_ignore_ascii_case(title.en)
+                }) && is_filled(value)
+            });
+            !has_member
+                && !sections(&shape, title, language).any(|section| {
+                    section.into_iter().any(|at| {
+                        heading(&shape[at].text).is_none()
+                            && whole
+                                .get(at)
+                                .is_some_and(|line| !line.text.trim().is_empty())
+                    })
+                })
+        })
+        .map(|title| title.en)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn language(tag: &str) -> Language {
+        Language::parse(tag).unwrap()
+    }
+
+    #[test]
+    fn a_replaced_decision_needs_a_record_and_an_answer() {
+        let brief = "# T\n\n## Intent\n\nx\n\n### Decisions this replaces\n\n\
+- decision:77: we kept the host\n\
+- `#412`: no\n\
+- acme/shop#9: refused,\n  for the cost\n\
+- [the ticket](https://example.com/t/1): yes\n\
+- 3f2a91bc: it stays\n\
+- evidence:run-1: it failed\n\
+- the separate git host, from the earlier changes\n\
+- #5:\n\
+- decision:reference: said\n\
+1. canon-0-51-remote-mode: a change is no record\n\
+\nNone.\n\n## Out of scope\n\n- no record here either\n";
+        let found: Vec<usize> = unrecorded(brief, &language("en"))
+            .iter()
+            .map(|entry| entry.line)
+            .collect();
+        assert_eq!(found, [16, 17, 18, 19]);
+        let approved = "## Decisions this replaces\n\n- #1: kept\n\nApproved: ada 2026-12-26 — \"yes\"\n";
+        assert_eq!(unrecorded(approved, &language("en")), []);
+    }
+
+    #[test]
+    fn the_heading_is_found_in_the_language_of_the_repository() {
+        let brief = "## 대신하는 결정\n\n- 따로 두기로 했던 것\n";
+        assert_eq!(unrecorded(brief, &language("ko")).len(), 1);
+        assert_eq!(unrecorded(brief, &language("en")), []);
+    }
+
+    #[test]
+    fn a_hand_over_brief_lacks_what_is_neither_a_filled_heading_nor_a_member() {
+        let all = ["Next", "Facts", "Changes", "References"];
+        let en = language("en");
+        assert_eq!(missing_of_hand_over("go on", &en), all);
+        let brief = "---\nfacts: [one]\nreferences: []\n---\n## Next\n\n```sh\n# run it\n```\n\n## Changes\n\n<!-- none yet -->\n\n### Code\n\n## References\n";
+        assert_eq!(
+            missing_of_hand_over(brief, &en),
+            ["Changes", "References"]
+        );
+        let ko = "## 다음\n\n하나\n## 사실\n\n둘\n## 변경\n\n셋\n## 참고\n\n넷\n";
+        assert_eq!(missing_of_hand_over(ko, &language("ko")), [""; 0]);
+        assert_eq!(missing_of_hand_over(ko, &en), all);
+    }
+}

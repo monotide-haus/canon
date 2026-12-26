@@ -45,7 +45,7 @@ const TWO_PARTS: &str =
 const A_DECISION: &str =
     "the decision itself stands there, never the empty place of a printed form, such as `decision:reference`.";
 /// What somebody can open to read why: a decision, an address, a pull request or an issue, a commit, evidence.
-const DECISION: &str = r"^((decision|evidence):[^<>\p{White_Space}\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\p{White_Space}\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$";
+pub(crate) const DECISION: &str = r"^((decision|evidence):[^<>\p{White_Space}\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\p{White_Space}\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$";
 const LARGER_WORK: &str = "a work about several items or with a list is no fix: it names its kind.";
 const ONE_DELIVERS_A_FIX: &str = "a work that several deliver is no fix: it names its kind.";
 const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];

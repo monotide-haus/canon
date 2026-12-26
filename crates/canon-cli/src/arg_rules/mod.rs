@@ -380,6 +380,7 @@ macro_rules! any_char {
 }
 
 mod authoring;
+pub(crate) use authoring::DECISION;
 mod evidence;
 mod reads;
 pub mod relaxed;

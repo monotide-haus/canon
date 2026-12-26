@@ -39,6 +39,7 @@ pub mod brief_bind;
 pub mod brief_check;
 pub mod brief_findings;
 mod brief_history;
+mod brief_parts;
 mod brief_pin;
 pub mod brief_refs;
 pub mod brief_template;

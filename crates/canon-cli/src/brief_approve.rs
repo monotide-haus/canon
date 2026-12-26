@@ -387,6 +387,8 @@ struct Checked {
     quoted_from: Option<canon_model::QuotedFrom>,
     /// Unpaired format-2 entry's `approved_at` reused during entry-first crash recovery (0.58a F2).
     reuse_approved_at: Option<String>,
+    /// The lines of `Decisions this replaces` that name no record or no answer: the approver is shown them.
+    unrecorded: Vec<String>,
     /// The code names the approval passes over because a standing approving review read them (0.62.3), said as a warning.
     passed: Option<String>,
     /// True when the `change_state` approved head already matches this brief and only the
@@ -481,6 +483,15 @@ fn check_one(
         .reason("BLOCKERS").hint(atip::Hint::text(format!("run `canon briefs check`, clear the blockers it lists{}, then ask the human to approve", crate::served::in_brief(checked.change.as_str())))));
     }
     let passed = (!passed.is_empty()).then(|| lines_of(&passed));
+    let unrecorded = crate::brief_parts::unrecorded(&text, &checked.language);
+    let excerpts: Vec<(usize, String)> = unrecorded
+        .iter()
+        .map(|entry| (entry.line, crate::brief_check::excerpt(&entry.text)))
+        .collect();
+    crate::brief_parts::warn_unrecorded(
+        &checked.brief,
+        excerpts.iter().map(|(line, text)| (*line, text.as_str())),
+    );
     let (bound, read) = crate::brief_bind::bind(repo, &text)?;
     if let Some(expected) = item.expected_sha256 {
         verify_page(&checked.brief, Some(&bound), expected)?;
@@ -695,6 +706,7 @@ fn check_one(
         quoted_from: want_quote,
         reuse_approved_at: None,
         repair_line_only,
+        unrecorded: unrecorded.into_iter().map(|entry| entry.text).collect(),
         passed,
         write_line,
     })
@@ -945,6 +957,7 @@ fn write_one(
         .and_then(|d| d.review_id.as_deref())
         .and_then(|id| canon_model::ReviewId::parse(id).ok());
     cs.reference_waivers.clone_from(&checked.waivers);
+    cs.replaced_unrecorded.clone_from(&checked.unrecorded);
     cs.untouched.clone_from(&checked.untouched);
     cs.relay = relay.cloned();
     if relay.is_some() {

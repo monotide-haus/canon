@@ -152,7 +152,7 @@ impl Severity {
 }
 
 /// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 44] = [
+pub const RULES: [(&str, Severity); 45] = [
     ("brief.section-missing", Severity::Blocker),
     ("brief.section-duplicate", Severity::Blocker),
     ("brief.section-order", Severity::Blocker),
@@ -179,6 +179,7 @@ pub const RULES: [(&str, Severity); 44] = [
     (brief_words::CONTACT_RULE, Severity::Advisory),
     (brief_words::NO_KIND_RULE, Severity::Advisory),
     (brief_words::TOUCHES_MISSING_RULE, Severity::Advisory),
+    (REPLACED_RULE, Severity::Advisory),
     (crate::brief_refs::PINS_CHANGED_RULE, Severity::Advisory),
     (crate::brief_refs::DESIGN_PATH_RULE, Severity::Advisory),
     ("prose.evaluative", Severity::Advisory),
@@ -207,6 +208,8 @@ pub const COVERAGE_RULES: [&str; 2] = ["brief.flow-uncovered", "brief.flow-no-fa
 /// The non-waivable blocker emitted when an unapproved brief in a delegated repo lacks a valid author record.
 pub const UNATTRIBUTED_RULE: &str = "brief.unattributed";
 
+/// A line of `Decisions this replaces` that names no record or no answer. No waiver hides it.
+pub(crate) const REPLACED_RULE: &str = "brief.replaced-decision";
 /// A brief cites no code.
 const CODE_CITATION_RULE: &str = "prose.code-citation";
 /// A `##` heading no contract section holds.
@@ -877,7 +880,9 @@ pub fn evaluate_with_approval(
             "a pre-0.19 brief is read as before; the structure and prose rules do not apply to it. `canon changes create` writes the PRD format".to_string(),
         );
         word_rules(&mut out, text, &brief, words);
-        let (findings, waivers) = apply_waivers(out.findings, brief.frontmatter.as_ref(), false);
+        let (mut findings, waivers) =
+            apply_waivers(out.findings, brief.frontmatter.as_ref(), false);
+        replaced_findings(&mut findings, text, language);
         return Evaluation {
             findings,
             waivers,
@@ -978,6 +983,7 @@ pub fn evaluate_with_approval(
         findings.push(finding_of(changed));
         findings.sort_by_key(|f| f.line);
     }
+    replaced_findings(&mut findings, text, language);
     Evaluation {
         findings,
         waivers,
@@ -988,6 +994,26 @@ pub fn evaluate_with_approval(
         approval,
         approved,
         pins,
+    }
+}
+
+/// Adds what `Decisions this replaces` leaves unsaid, after the waivers.
+fn replaced_findings(findings: &mut Vec<Finding>, text: &str, language: &Language) {
+    let mut out = Out {
+        findings: Vec::new(),
+    };
+    for entry in crate::brief_parts::unrecorded(text, language) {
+        out.push(
+            REPLACED_RULE,
+            None,
+            entry.line,
+            excerpt(&entry.text),
+            "write `<record>: <the answer then>`; the record is `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`".to_string(),
+        );
+    }
+    if !out.findings.is_empty() {
+        findings.append(&mut out.findings);
+        findings.sort_by_key(|f| f.line);
     }
 }
 
@@ -1014,7 +1040,7 @@ pub fn is_chore(text: &str) -> bool {
     canon_ingest::brief::is_chore(text)
 }
 
-fn is_none_answer(line: &str) -> bool {
+pub(crate) fn is_none_answer(line: &str) -> bool {
     let word = line
         .trim()
         .trim_matches(|c: char| !c.is_alphanumeric())
@@ -4162,6 +4188,24 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         Ok((digest, _)) => digest,
         Err(e) => return fail("canon briefs get", json, &e),
     };
+    let language = match crate::language::for_brief(&repo, &text) {
+        Ok(resolved) => resolved.language,
+        Err(e) => {
+            return fail(
+                "canon briefs get",
+                json,
+                &crate::read_cause::config_error(e.to_string()),
+            )
+        }
+    };
+    let unrecorded: Vec<(usize, String)> = crate::brief_parts::unrecorded(&text, &language)
+        .iter()
+        .map(|entry| (entry.line, excerpt(&entry.text)))
+        .collect();
+    crate::brief_parts::warn_unrecorded(
+        &rel(&repo, &path),
+        unrecorded.iter().map(|(line, text)| (*line, text.as_str())),
+    );
     // What `briefs approve` and `reviews brief` take when they name no digest (0.62.3).
     let noted = crate::shown::record_brief(&repo, change.as_str(), &digest);
     if json {
@@ -4204,6 +4248,11 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     };
     let ev = &checked.evaluation;
     let counts = ev.counts();
+    let unrecorded = ev.findings.iter().filter(|f| f.rule == REPLACED_RULE);
+    crate::brief_parts::warn_unrecorded(
+        &checked.brief,
+        unrecorded.map(|f| (f.line, f.excerpt.as_str())),
+    );
     let changed = matches!(ev.approval, crate::brief::Approval::Changed { .. });
     let state = match (ev.legacy, ev.approval.approved(), counts.blockers) {
         _ if ev.old_format => "old-format",

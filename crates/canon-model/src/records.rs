@@ -3438,6 +3438,10 @@ pub struct ChangeState {
     /// The design reference waivers in force at the approval of a brief a `pin` was on for (0.62).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reference_waivers: Vec<ReferenceWaiver>,
+    /// The lines of the brief's `Decisions this replaces` that named no record or no answer then: whoever approved was shown
+    /// them. They blocked nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaced_unrecorded: Vec<String>,
     /// The risks the delegation of a delegated approval kept for a person when it was given (0.62.2): one marked in the
     /// brief later is asked about, whatever the policy says by then. Absent on any other approval and before 0.62.2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3485,6 +3489,7 @@ impl ChangeState {
             operation_id: None,
             brief_read: None,
             reference_waivers: Vec::new(),
+            replaced_unrecorded: Vec::new(),
             untouched: None,
         }
     }
