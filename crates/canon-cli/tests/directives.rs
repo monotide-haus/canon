@@ -101,6 +101,50 @@ fn states(answer: &Value) -> Vec<(&str, &str)> {
 }
 
 #[test]
+fn directives_parts_02_a_number_with_a_prefix_is_refused_with_the_number_to_write() {
+    let shop = shop();
+    let work = shop.opened("ada", &["design#login"]);
+    let given = "directive:41";
+    let taking: [(&str, &[&str]); 6] = [
+        ("/directives", &["directives", "list", "40", given]),
+        ("/id", &["directives", "get", given]),
+        (
+            "/directive",
+            &["directives", "mark", given, "answered", "--decision", "#12"],
+        ),
+        (
+            "/directive",
+            &["works", "open", "design#payment", "--directive", given],
+        ),
+        (
+            "/directive",
+            &[
+                "works",
+                "describe",
+                &work,
+                "design#login",
+                "--directive",
+                given,
+            ],
+        ),
+        ("/directive", &["works", "list", "--directive", given]),
+    ];
+    for (field, args) in taking {
+        let error = shop.refused("ada", args, "INPUT_INVALID");
+        assert!(
+            error["field"].as_str().unwrap().starts_with(field),
+            "{args:?}: {error:#}"
+        );
+        let hint = error["hint"]["text"].as_str().unwrap();
+        assert!(
+            hint.contains("`41`") && !hint.contains("directive:"),
+            "{args:?}: {hint}"
+        );
+    }
+    assert_eq!(lines(&shop), Vec::<Value>::new());
+}
+
+#[test]
 fn directives_works_01_a_work_on_one_part_moves_that_part_alone() {
     let shop = shop();
     assert_eq!(
@@ -166,6 +210,7 @@ fn directives_works_03_only_a_build_a_documentation_or_a_fix_that_delivered_make
         &json!([{"row": "code", "passed_to": "w1"}]),
     );
     finished(&shop, "w5", "build", &["5"], &code);
+    finished(&shop, "w7", "fix", &["7"], &code);
     let brought = json!({
         "id": "w6", "title": "Lantern repair", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "directives": ["6"], "lastNumber": 1,
         "ended": {"at": "2026-10-04T10:00:00Z", "how": "closed", "results": ["acme/shop#12"]}
@@ -179,6 +224,7 @@ fn directives_works_03_only_a_build_a_documentation_or_a_fix_that_delivered_make
         ("4", "open"),
         ("5", "done"),
         ("6", "open"),
+        ("7", "done"),
     ] {
         let line = get(&shop, number);
         assert_eq!(line["state"], wanted, "{line:#}");
@@ -536,6 +582,28 @@ fn directives_items_01_a_split_item_is_followed_to_its_parts_and_a_dropped_one_o
 }
 
 #[test]
+fn directives_mark_05_the_empty_place_of_a_form_is_no_reason() {
+    let shop = shop();
+    for empty in [
+        "<TEXT>",
+        "text",
+        "Reason",
+        "why",
+        "...",
+        "<why there is nothing to do>",
+    ] {
+        for word in ["nothing", "open"] {
+            let error = refused(&shop, "41", &[word, "--reason", empty], "INPUT_INVALID");
+            assert_eq!(error["field"], "/reason", "{word} {empty}: {error:#}");
+        }
+    }
+    for given in ["why it is so: the page has it", "<b> is there already"] {
+        mark(&shop, "41", &["nothing", "--reason", given]);
+        assert_eq!(get(&shop, "41")["line"]["reason"], given);
+    }
+}
+
+#[test]
 fn directives_items_02_an_item_whose_source_does_not_read_makes_it_unknown() {
     let shop = shop();
     mark(&shop, "41", &["settled", "--into", "design#login"]);
@@ -548,8 +616,13 @@ fn directives_items_02_an_item_whose_source_does_not_read_makes_it_unknown() {
         (&json!("unknown"), &json!(1)),
         "{line:#}"
     );
-    let name = answer["notRead"][0]["name"].as_str().unwrap();
+    let unread = &answer["notRead"][0];
+    let name = unread["name"].as_str().unwrap();
     assert!(name.contains("design#login"), "{answer:#}");
+    let reason = unread["reason"].as_str().unwrap();
+    for place in ["docs/design.md:3", "docs/more.md:1"] {
+        assert!(reason.contains(place), "no `{place}` in {reason}");
+    }
     assert_eq!(state(&shop, "42"), "answered", "it rests on no item");
 }
 
@@ -674,8 +747,10 @@ fn directives_list_03_left_shows_open_settled_and_unknown_and_a_state_shows_itse
     mark(&shop, "2", &["settled", "--into", "design#payment"]);
     mark(&shop, "3", &["answered", "--decision", "#12"]);
     mark(&shop, "4", &["nothing", "--reason", "it is so"]);
+    let work = open(&shop, "design#lockout", "6");
+    close(&shop, &work);
     let list = |more: &[&str]| {
-        let numbers = ["directives", "list", "1", "2", "3", "4", "5"];
+        let numbers = ["directives", "list", "1", "2", "3", "4", "5", "6"];
         shop.ok("ada", &[&numbers[..], more].concat())
     };
     assert_eq!(
@@ -688,13 +763,14 @@ fn directives_list_03_left_shows_open_settled_and_unknown_and_a_state_shows_itse
         ("answered", "3"),
         ("nothing", "4"),
         ("open", "5"),
+        ("done", "6"),
     ] {
         assert_eq!(
             states(&list(&["--directive-state", state])),
             [(number, state)]
         );
     }
-    assert_eq!(states(&list(&["--directive-state", "done"])), []);
+    assert_eq!(states(&list(&["--directive-state", "unknown"])), []);
     // a work that does not read could be about any of them
     let folder = shop
         .repo()
@@ -709,7 +785,8 @@ fn directives_list_03_left_shows_open_settled_and_unknown_and_a_state_shows_itse
             ("2", "unknown"),
             ("3", "unknown"),
             ("4", "unknown"),
-            ("5", "unknown")
+            ("5", "unknown"),
+            ("6", "unknown")
         ]
     );
     assert_eq!(left["directives"][1]["notReadCount"], 1);
@@ -889,16 +966,21 @@ fn directives_server_01_items_of_two_repositories_count_together_wherever_it_is_
         on(&server, repository, &into);
     }
     build_in(&server, "acme/api", "design#payment");
-    let line = state_in(&server, "acme/shop", "41/1");
-    assert_eq!(line["state"], "settled", "{line:#}");
-    let into = line["into"].as_array().unwrap();
-    let of = |repository: Value| {
-        into.iter()
-            .find(|item| item["repository"] == repository)
-            .unwrap()
-    };
-    assert_eq!(of(json!("acme/api"))["builtSince"], true);
-    assert_eq!(of(Value::Null)["builtSince"], false);
+    for (here, other) in [("acme/shop", "acme/api"), ("acme/api", "acme/shop")] {
+        let line = state_in(&server, here, "41/1");
+        assert_eq!(line["state"], "settled", "asked in {here}: {line:#}");
+        let into = line["into"].as_array().unwrap();
+        assert_eq!(into.len(), 2, "asked in {here}: {line:#}");
+        // an item of the repository that is asked names none
+        for (repository, name) in [(here, Value::Null), (other, json!(other))] {
+            let item = into.iter().find(|item| item["repository"] == name).unwrap();
+            assert_eq!(
+                item["builtSince"],
+                repository == "acme/api",
+                "asked in {here}: {line:#}"
+            );
+        }
+    }
     build_in(&server, "acme/shop", "design#payment");
     for repository in ["acme/shop", "acme/api"] {
         assert_eq!(state_in(&server, repository, "41/1")["state"], "done");
