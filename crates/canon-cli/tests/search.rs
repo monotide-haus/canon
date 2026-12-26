@@ -1368,7 +1368,7 @@ fn search_query_09_only_the_current_version_of_a_record_can_be_a_hit() {
     );
     let current = hit_ids(&data(&search_in(r, &["newreviewery"])));
     assert!(
-        matches!(&current[..], [only] if only.starts_with("review:") && only.contains("loop.run.01")),
+        matches!(&*current, [only] if only.starts_with("review:") && only.contains("loop.run.01")),
         "the current review is found by its upstream reference: {current:?}"
     );
 }
