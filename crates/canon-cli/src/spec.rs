@@ -260,8 +260,6 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "files put",
     "context-packs verify",
     "findings close",
-    "items defer",
-    "items mark",
     "plugins sync",
     "runs end",
     "scenarios retire",

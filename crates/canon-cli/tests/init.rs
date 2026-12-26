@@ -1537,6 +1537,9 @@ fn change_drop_23_a_gitignore_without_the_reinclude_ignores_the_records_and_init
 const WORK_RECORD: &str =
     ".canon/ledger/kind=work_event/work=w1/w1_01m9zzn98kg7c8rr2wp9j5vpk8_0123abcd.json";
 const WORK_LINE: &str = "!.canon/ledger/kind=work_event/";
+const ITEM_RECORD: &str =
+    ".canon/ledger/kind=item_event/design_login_01m9zzn98kg7c8rr2wp9j5vpk9_0123abcd.json";
+const ITEM_LINE: &str = "!.canon/ledger/kind=item_event/";
 
 /// A `.gitignore` that names the kinds it keeps gets the kind of the works, by `canon init` and by `canon migrate`; this
 /// repository's own has it.
@@ -1558,7 +1561,9 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
             .find(|line| line.starts_with("[WARN] gitignore"))
             .unwrap_or_else(|| panic!("{checked}"));
         assert!(
-            warned.contains(&format!("{WORK_LINE}, so git ignores the works")),
+            warned.contains(&format!(
+                "{WORK_LINE}, {ITEM_LINE}, so git ignores the works"
+            )),
             "{warned}"
         );
         if command == "init" {
@@ -1574,7 +1579,9 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
         let text = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
         assert!(text.starts_with(old), "{text}");
         assert_eq!(text.lines().filter(|line| *line == WORK_LINE).count(), 1);
+        assert_eq!(text.lines().filter(|line| *line == ITEM_LINE).count(), 1);
         assert!(!ignored(repo, WORK_RECORD), "{command}: {text}");
+        assert!(!ignored(repo, ITEM_RECORD), "{command}: {text}");
     }
 
     let own =
@@ -1583,4 +1590,5 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
     git(dir.path(), &["init", "-q"]);
     write(dir.path(), ".gitignore", &own.unwrap());
     assert!(!ignored(dir.path(), WORK_RECORD));
+    assert!(!ignored(dir.path(), ITEM_RECORD));
 }

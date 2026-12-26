@@ -1336,6 +1336,35 @@ fn an_item_is_in_work_when_a_work_opened_in_another_repository_is_about_it() {
 }
 
 #[test]
+fn a_line_about_an_item_is_recorded_once_and_counts_in_every_later_list() {
+    let world = World::new();
+    let input =
+        json!({"item": "standing#tests", "until": "2099-01-31", "reason": "after the release"});
+    let defer = |caller: Caller, key| {
+        let call = Call {
+            caller,
+            key: Some(key),
+            ..Call::default()
+        };
+        world.asked("items.defer", input.clone(), call)
+    };
+    let first = defer(agent(), "k1").unwrap();
+    assert_eq!(first["ok"], true, "{first:#}");
+    let tip = world.tip();
+    let again = defer(agent(), "k1").unwrap();
+    assert_eq!(again["data"]["id"], first["data"]["id"], "{again:#}");
+    assert_eq!(world.tip(), tip, "a repeat records nothing");
+    assert_eq!(
+        defer(reader(), "k2").unwrap_err().code(),
+        "OWNER_DENIED",
+        "whoever only reads says nothing of an item"
+    );
+    let state = |item| state_of(&world, REPOSITORY, item, &reader());
+    assert_eq!(state("standing#tests"), "deferred");
+    assert_eq!(state("standing#issues"), "open");
+}
+
+#[test]
 fn a_token_that_only_reads_does_not_learn_what_a_private_work_is_about() {
     let world = World::new();
     let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true});

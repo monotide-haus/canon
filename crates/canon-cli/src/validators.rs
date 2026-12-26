@@ -424,7 +424,7 @@ pub fn refusal(
                 ItemCommand::Replace(args) => (
                     "canon items replace",
                     &args.author,
-                    crate::items::say::check_split(&args.split)
+                    crate::items::replace::check_split(&args.split)
                         .and_then(|()| crate::items::say::check_decision(args.decision.as_deref())),
                 ),
                 ItemCommand::Defer(args) => ("canon items defer", &args.author, Ok(())),

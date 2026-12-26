@@ -220,11 +220,32 @@ usage: canon inventory sync [--spec-root <DIR>] [--dry-run]
 canon inventory sync --json
 ```
 ```text
+# Put an item off until a day is over; then it is open again
+usage: canon items defer <ITEM_ID> --until <TIMESTAMP> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon items defer "design#login" --until 2099-01-31 --reason "after the release" --actor ada --session s-1 --json
+```
+```text
 # List what a work can be about
-usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <open|in_work|built>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <dropped|note|in_work|built|deferred|open>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon items list --json
+```
+```text
+# Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since
+usage: canon items mark <ITEM_ID> --actor <ACTOR_ID> (--note | --changed | --looked) [--reason <TEXT> (with --note)] [--decision <REF> (with --changed)] [--for <WORK_ID> (with --looked)] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon items mark "design#login" --note --reason "it only explains" --actor ada --session s-1 --json
+```
+```text
+# Say where an item of a design went
+usage: canon items replace [<ITEM_ID>] --actor <ACTOR_ID> (--source <SOURCE_ID>) (--same <ITEM_ID> | --changed <ITEM_ID> | --split <ITEM_ID> | --dropped) [--decision <REF> (with --dropped)] [--by <ITEM_ID> (with --dropped)]* [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json
 ```
 ```text
 # Keep a token for a canon server, read from stdin
@@ -242,7 +263,7 @@ canon logout --server https://canon.example.com --json
 ```
 ```text
 # Read stored records
-usage: canon query --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon query --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon query --kind evidence --json
@@ -284,7 +305,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json

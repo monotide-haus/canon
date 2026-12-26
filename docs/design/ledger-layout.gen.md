@@ -32,6 +32,7 @@
 | <a id="component-scenario"></a>scenario | `project_id`, `scenario_id` |
 | <a id="component-run"></a>run | `run_id` |
 | <a id="component-work-event"></a>work_event | `work_id`, `event_id` |
+| <a id="component-item-event"></a>item_event | source and item of `item` \| `source` + `-`, `event_id` |
 | <a id="component-review"></a>review | `project_id`, `scenario` + `scenario_id` \| `change` + `change_id` |
 | <a id="component-divergence"></a>divergence | `project_id`, `scenario_id`, `run_seq`, `round` |
 | <a id="component-trajectory"></a>trajectory | `run_id` |
