@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::json_out::Report;
+use crate::roadmap::membership::Membership;
 
 /// Who holds a work.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -271,6 +272,11 @@ pub struct WorkReport {
     /// --for <work>` says so. Those of the repository the command runs in.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_looked_at_since: Vec<String>,
+    #[serde(flatten)]
+    pub membership: Membership,
+    /// Why it was opened or described although no milestone applied, as `--off-roadmap` said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_roadmap: Option<String>,
     /// How many events the work has.
     pub events: usize,
     /// Every event whole; with `--events`.
@@ -279,8 +285,8 @@ pub struct WorkReport {
 }
 
 impl Report for WorkReport {
-    /// 1.1: `notLookedAtSince`.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1: `notLookedAtSince`. 1.2: `milestones`, `milestonesUnknown` and `offRoadmap`.
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// The brief of the last hand-over.
@@ -393,6 +399,8 @@ pub struct WorkListed {
     /// The waits that stand and whose time is over.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub overdue: Vec<Wait>,
+    #[serde(flatten)]
+    pub membership: Membership,
 }
 
 /// The `works list` report.
@@ -405,7 +413,10 @@ pub struct WorkListReport {
     pub kept: Vec<KeptCall>,
 }
 
-impl Report for WorkListReport {}
+impl Report for WorkListReport {
+    /// 1.1: `milestones` and `milestonesUnknown` of each work.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// An opening or a draft that this machine keeps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]

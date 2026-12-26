@@ -15,6 +15,7 @@ use crate::cli::works::{StateArg, WorkListArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::paging::PageMeta;
+use crate::roadmap::membership::Roadmaps;
 
 fn state_of(wanted: StateArg) -> WorkState {
     match wanted {
@@ -41,7 +42,7 @@ fn overdue(found: &Found, now: DateTime<Utc>) -> Vec<Wait> {
     waits
 }
 
-fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
+fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliError> {
     let page = args.page.page();
     crate::paging::resume("works list", &page)?;
     let caller = reader();
@@ -88,6 +89,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
         .map_err(sql)?;
     let now = Utc::now();
     let mut works = Vec::new();
+    let mut roadmaps = Roadmaps::new(&place);
     for key in keys {
         let found = find::load(&place, key)?;
         let opening = found.work.opening().map(|(_, opening)| opening);
@@ -117,8 +119,17 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
                 .is_none_or(|receiver| found.work.receiver() == Some(receiver))
             && (repositories.is_empty() || repositories.iter().any(is_for))
             && (!args.unread_separate || look::unread(&found.work).next().is_some());
-        if wanted {
+        if !wanted {
+            continue;
+        }
+        let membership = roadmaps.of(&found)?;
+        let is_of_milestone = args
+            .milestone
+            .as_deref()
+            .is_none_or(|wanted| membership.is_of(wanted));
+        if is_of_milestone {
             works.push(WorkListed {
+                membership,
                 work: view::line(&place, &found)?,
                 given: view::given(&place, &found)?,
                 former_ids: view::former_ids(&found),
@@ -131,6 +142,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
     }
     let (works, meta) =
         crate::paging::paginate("works list", works, |listed| listed.work.id.clone(), &page)?;
+    let here = place.here.clone();
     place.answered()?;
     Ok((
         WorkListReport {
@@ -139,18 +151,22 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
             kept: Vec::new(),
         },
         meta,
+        here,
     ))
 }
 
 pub(crate) fn run(args: &WorkListArgs) -> u8 {
     match list(args) {
-        Ok((report, meta)) => {
+        Ok((report, meta, here)) => {
             if args.json {
                 crate::json_out::data_with_meta("works list", &report, meta.to_json());
                 return 0;
             }
             for listed in &report.works {
                 crate::say!(false, "{}", view::text(&listed.work));
+                if let Some(milestones) = listed.membership.text(&here) {
+                    crate::say!(false, "  milestones: {milestones}");
+                }
                 for wait in &listed.overdue {
                     crate::say!(
                         false,

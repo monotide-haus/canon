@@ -19,7 +19,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use canon_model::work_event::WorkState;
 use canon_model::SubjectStatus;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::document::{Links, Release};
 use crate::items::{Fate, Ground, ItemState, Judged, Lines, Ref};
@@ -82,7 +82,7 @@ pub enum Counted {
 }
 
 /// Something a milestone names that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Unread {
     pub name: String,
@@ -278,54 +278,98 @@ pub(crate) fn judge(links: &Links, known: &Known<'_>) -> Judgement {
     }
 }
 
-/// The items `named` counts: each followed to where the lines say it went, with all that is below it.
-pub(crate) fn counted_items(named: &[String], known: &Known<'_>) -> (Vec<String>, Vec<Unread>) {
-    let mut counted = Vec::new();
-    let mut seen = HashSet::new();
-    let mut not_read = Vec::new();
-    for name in named {
-        let item = ItemRef::parse(name, known.here);
-        if item.repository != known.here {
-            not_read.push(unread(
-                name,
-                "an item of another repository: its lines and scenarios are not read here",
-            ));
-            continue;
-        }
-        let id = item.item;
-        let targets = match known.lines.fate(&id) {
+/// The items that names count: each followed to where the lines say it went, with all that is below it.
+#[derive(Default)]
+struct Counting {
+    counted: Vec<String>,
+    seen: HashSet<String>,
+    not_read: Vec<Unread>,
+}
+
+impl Counting {
+    /// Counts the item `id` of this repository, which is named as `name`.
+    fn add(
+        &mut self,
+        name: &str,
+        id: String,
+        (tree, lines): (&Tree<'_>, &Lines),
+        is_dropped: &dyn Fn(&str) -> bool,
+    ) {
+        let targets = match lines.fate(&id) {
             Fate::Here => vec![id],
             Fate::Same(to) | Fate::Became(to) => vec![to],
             Fate::Split(parts) => parts,
-            Fate::Dropped { .. } => vec![known.lines.end(&id).unwrap_or(id)],
+            Fate::Dropped { .. } => vec![lines.end(&id).unwrap_or(id)],
             Fate::Unknown => {
-                not_read.push(unread(
+                self.not_read.push(unread(
                     name,
                     "the lines about it lead back to where they began",
                 ));
-                continue;
+                return;
             }
         };
         for target in targets {
-            if !known.tree.titles.contains_key(target.as_str()) {
-                if (known.judged)(&target).state != ItemState::Dropped {
-                    not_read.push(unread(&target, "there is no item with this id"));
-                } else if seen.insert(target.clone()) {
-                    counted.push(target);
+            if !tree.titles.contains_key(target.as_str()) {
+                if !is_dropped(&target) {
+                    self.not_read
+                        .push(unread(&target, "there is no item with this id"));
+                } else if self.seen.insert(target.clone()) {
+                    self.counted.push(target);
                 }
                 continue;
             }
             let mut open = vec![target.as_str()];
             while let Some(at) = open.pop() {
-                if seen.insert(at.to_string()) {
-                    counted.push(at.to_string());
-                    let below = known.tree.below.get(at).into_iter().flatten();
+                if self.seen.insert(at.to_string()) {
+                    self.counted.push(at.to_string());
+                    let below = tree.below.get(at).into_iter().flatten();
                     open.extend(below.rev().copied());
                 }
             }
         }
     }
-    (counted, not_read)
+}
+
+/// What the item `id` counts, as a milestone that names it does: itself and all that is below it but scenarios, each under the
+/// id it has now, and what of it could not be read.
+pub(crate) fn count(
+    id: &str,
+    tree: &Tree<'_>,
+    lines: &Lines,
+    is_dropped: &dyn Fn(&str) -> bool,
+) -> (Vec<String>, Vec<Unread>) {
+    let mut counting = Counting::default();
+    counting.add(id, id.to_string(), (tree, lines), is_dropped);
+    (counting.counted, counting.not_read)
+}
+
+/// The items `named` counts.
+pub(crate) fn counted_items(named: &[String], known: &Known<'_>) -> (Vec<String>, Vec<Unread>) {
+    let is_dropped = |id: &str| (known.judged)(id).state == ItemState::Dropped;
+    counted_named(named, known.here, &known.tree, known.lines, &is_dropped)
+}
+
+/// [`counted_items`] of the roadmap of the repository `here`.
+pub(crate) fn counted_named(
+    named: &[String],
+    here: &str,
+    tree: &Tree<'_>,
+    lines: &Lines,
+    is_dropped: &dyn Fn(&str) -> bool,
+) -> (Vec<String>, Vec<Unread>) {
+    let mut counting = Counting::default();
+    for name in named {
+        let item = ItemRef::parse(name, here);
+        if item.repository == here {
+            counting.add(name, item.item, (tree, lines), is_dropped);
+        } else {
+            counting.not_read.push(unread(
+                name,
+                "an item of another repository: its lines and scenarios are not read here",
+            ));
+        }
+    }
+    (counting.counted, counting.not_read)
 }
 
 fn items(named: &[String], known: &Known<'_>) -> Tally {

@@ -48,6 +48,7 @@ CREATE INDEX row_id ON row (repository, id);
 CREATE TABLE deliverable (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, row TEXT NOT NULL, performer TEXT NOT NULL, PRIMARY KEY (work, row, performer)) WITHOUT ROWID;
 CREATE TABLE result (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, event TEXT NOT NULL, row TEXT NOT NULL, place TEXT NOT NULL, value TEXT NOT NULL, current INTEGER NOT NULL);
 CREATE INDEX result_work ON result (work);
+CREATE TABLE roadmap (repository INTEGER PRIMARY KEY REFERENCES repository ON DELETE CASCADE, noted TEXT NOT NULL);
 CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize='trigram');
 ";
 

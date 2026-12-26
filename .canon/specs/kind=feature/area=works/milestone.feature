@@ -1,0 +1,92 @@
+Feature: works milestone
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-67-directives.F5
+  @works.milestone.01
+  Scenario: A work on an item a milestone counts is of that milestone
+    Given a milestone that names a design section
+    When works are opened on an item below it, on a scenario below it and on an item beside it
+    Then the first two are of the milestone, also after the section is renamed, and no longer once the roadmap names it no more
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-67-directives.F5
+  @works.milestone.02
+  Scenario: A milestone that names a work has it, beside those that count its item
+    Given one milestone that names a work, one that names a chain and one that counts an item
+    When a work is asked for
+    Then it is of each that names it or counts its item
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.03
+  Scenario: The list picks the works of a milestone, of none and those nobody can say
+    Given a work a milestone counts and one no milestone counts
+    When the list is asked for the works of a milestone, of none and unknown, before and after the roadmap stops reading
+    Then each work is in one answer, and none names no work while the roadmap does not read
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.04
+  Scenario: An opening on no milestone is refused until it says why
+    Given a repository with `roadmap.works: require`
+    When a work is opened on an item no milestone counts, without and with `--off-roadmap`
+    Then the first is refused with both ways on, the second opens, and its reason stays when a milestone counts the item later
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.05
+  Scenario: Only an opening asks, and only where the setting is
+    Given a work that is open before the setting is on
+    When it is claimed, saved, handed over, closed or withdrawn
+    Then nothing asks for a milestone
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.06
+  Scenario: Describing a brought-in work asks as an opening does
+    Given a brought-in work and a repository with `roadmap.works: require`
+    When it is described with an item no milestone counts
+    Then it is refused until `--off-roadmap` says why
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.07
+  Scenario: What cannot be read is unknown, never none, and asks nothing
+    Given a roadmap that is missing or does not read, or a source of items that does not read
+    When a work is opened and asked for
+    Then it opens without asking, its milestones are unknown, and those found are still named
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.08
+  Scenario: A work recorded elsewhere is judged by the roadmap of its items
+    Given a repository without code on a server and the roadmap of another repository
+    When a work for that repository is opened in the first
+    Then the roadmap of its items decides, with its setting
+
+  # canon: {"schema":1,"at":"2026-12-26T11:15:12Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.09
+  Scenario: A repository that is not read is unknown, and one that may not be read is a count
+    Given a work whose items are in a repository the server did not read, or the caller may not read
+    When the work is asked for
+    Then its milestones are unknown, and a repository that may not be read is a count without a name

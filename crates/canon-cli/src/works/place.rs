@@ -391,7 +391,8 @@ impl Place {
                 .forget(&place.here)
                 .map_err(|error| db_error(&error))?;
         }
-        let (indexed, _) = place.read_records()?;
+        let (indexed, items) = place.read_records()?;
+        crate::roadmap::membership::bring(&place, &items)?;
         let changed = place.db.conn().total_changes() > before;
         Ok((place, indexed, changed))
     }

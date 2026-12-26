@@ -3,6 +3,7 @@
 
 pub(crate) mod count;
 mod document;
+pub(crate) mod membership;
 pub(crate) mod milestones;
 pub mod status_check;
 

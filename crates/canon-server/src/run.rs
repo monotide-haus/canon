@@ -1186,7 +1186,11 @@ impl Operations {
             .works
             .as_ref()
             .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
-        let compares = matches!(call.operation, "works.open" | "works.search");
+        // which milestone a work belongs to is judged from the roadmaps of other repositories too
+        let compares = matches!(
+            call.operation,
+            "works.open" | "works.describe" | "works.search" | "works.list" | "works.get"
+        );
         works
             .place(call.repository, call.caller, compares)
             .map(Some)

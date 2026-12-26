@@ -122,7 +122,7 @@ pub(crate) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError
             if away.call.output == "json" {
                 json_out::data("works get", &*work);
             } else {
-                crate::works::get::say(&work);
+                crate::works::get::say(&work, "");
             }
             Ok(ExitCode::SUCCESS)
         }

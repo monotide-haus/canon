@@ -179,6 +179,9 @@ pub struct WorkOpening {
     pub reopens: Option<Reopening>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_compared: Vec<NotCompared>,
+    /// Why it was opened although no milestone applied (0.67).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_roadmap: Option<String>,
 }
 
 /// `import`: one work as another tool kept it. Who holds it, its draft and its brief are those of that tool.

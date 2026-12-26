@@ -419,8 +419,8 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
     Ok((judgements, private))
 }
 
-/// The milestones of the roadmap of `repo`, by their order; none when there is no roadmap.
-fn roadmap(repo: &Path) -> Result<Vec<Milestone>, CliError> {
+/// The milestones of the roadmap of `repo`, by their order; `None` when there is no file.
+pub(super) fn roadmap(repo: &Path) -> Result<Option<Vec<Milestone>>, CliError> {
     let cfg = load_roadmap_section(repo)?.unwrap_or_default();
     let name = normalize_rel_str(&cfg.path);
     let invalid = |why: String| {
@@ -429,10 +429,10 @@ fn roadmap(repo: &Path) -> Result<Vec<Milestone>, CliError> {
         ))
     };
     match contained_text(repo, &cfg.path).map_err(invalid)? {
-        None => Ok(Vec::new()),
+        None => Ok(None),
         Some(read) => {
             let text = read.map_err(|error| invalid(error.to_string()))?;
-            document::parse(&text).map_err(invalid)
+            document::parse(&text).map(Some).map_err(invalid)
         }
     }
 }
@@ -475,7 +475,7 @@ fn list(args: &MilestoneListArgs) -> Result<(MilestoneListReport, PageMeta), Cli
     let page = args.page.page();
     crate::paging::resume("milestones list", &page)?;
     let repo = resolve_repo_root(&args.repo);
-    let milestones = roadmap(&repo)?;
+    let milestones = roadmap(&repo)?.unwrap_or_default();
     let asked: Vec<&Milestone> = milestones.iter().collect();
     let (judgements, private) = judge_all(&repo, &asked)?;
     let done = done(&asked, &judgements);
@@ -500,7 +500,7 @@ fn list(args: &MilestoneListArgs) -> Result<(MilestoneListReport, PageMeta), Cli
 /// `None` when the roadmap has no milestone with the id.
 fn get(args: &MilestoneGetArgs) -> Result<Option<MilestoneReport>, CliError> {
     let repo = resolve_repo_root(&args.repo);
-    let milestones = roadmap(&repo)?;
+    let milestones = roadmap(&repo)?.unwrap_or_default();
     let id = args.id.as_str();
     let Some(milestone) = milestones.iter().find(|held| held.id == id) else {
         return Ok(None);

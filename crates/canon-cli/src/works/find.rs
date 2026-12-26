@@ -115,20 +115,27 @@ pub(crate) fn known_as(place: &Place, id: &str) -> Result<Vec<Found>, DbError> {
 
 /// The one work `given` names in a repository the caller may read, this one first.
 pub(crate) fn anywhere(place: &Place, given: &str) -> Result<Option<Found>, DbError> {
-    let mut found = ids(place, &[&place.here], given)?;
+    named(place, &place.here, given)?
+        .map(|key| load(place, key))
+        .transpose()
+}
+
+/// The row of the one work `given` names in a repository the caller may read, the repository `first` before the others.
+pub(crate) fn named(place: &Place, first: &str, given: &str) -> Result<Option<i64>, DbError> {
+    let mut found = ids(place, &[first], given)?;
     if found.is_empty() {
         let others: Vec<&str> = place
             .covered
             .iter()
-            .filter(|held| held.readable && held.name != place.here)
+            .filter(|held| held.readable && held.name != first)
             .map(|held| held.name.as_str())
             .collect();
         found = ids(place, &others, given)?;
     }
-    match found.as_slice() {
-        [(key, _, _)] => load(place, *key).map(Some),
-        _ => Ok(None),
-    }
+    Ok(match found.as_slice() {
+        [(key, _, _)] => Some(*key),
+        _ => None,
+    })
 }
 
 /// The one work of this repository `given` names.

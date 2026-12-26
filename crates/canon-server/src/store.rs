@@ -456,9 +456,11 @@ impl Records for Store {
     fn works_key(&self, repository: &Repository) -> Result<String, StoreError> {
         let folder = self.folder(repository)?;
         let events = format!("{}/kind=work_event", paths::LEDGER_DIR);
+        // where the lines say an item went decides which milestone counts it
+        let of_items = format!("{}/kind=item_event", paths::LEDGER_DIR);
         // a spec root may lie outside of `.canon`, which the first list has
         let below = format!("{}/", paths::CANON_DIR);
-        let lists: [&[&str]; 2] = [&[], &[&below, &events]];
+        let lists: [&[&str]; 2] = [&[], &[&below, &events, &of_items]];
         let mut key = String::new();
         for named in lists {
             let args = ["ls-tree", RECORDS_REF, "--"].iter().chain(named);
@@ -466,7 +468,9 @@ impl Records for Store {
             for line in listed.lines() {
                 let path = line.split_once('\t').map_or("", |(_, path)| path);
                 // git lists what is beside the events too
-                let beside = Path::new(path).starts_with(paths::LEDGER_DIR) && path != events;
+                let beside = Path::new(path).starts_with(paths::LEDGER_DIR)
+                    && path != events
+                    && path != of_items;
                 if path != paths::CANON_DIR && !beside && !NOT_OF_WORKS.contains(&path) {
                     key.push_str(line);
                     key.push('\n');
