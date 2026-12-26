@@ -140,10 +140,18 @@ pub(crate) fn notes(
         .iter()
         .map(|out| (place.here.clone(), out.reason.clone()))
         .collect();
+    let is_dropped = |id: &str| states.judged(id).state == ItemState::Dropped;
+    let named: Vec<_> = named
+        .into_iter()
+        .map(|item| {
+            let counted = count(&item, &tree, lines, &is_dropped);
+            (item, counted)
+        })
+        .collect();
+    let counted = named.iter().flat_map(|(_, (counted, _))| counted);
+    states.ask(counted.map(String::as_str));
     let mut noted = BTreeMap::new();
-    for item in named {
-        let is_dropped = |id: &str| states.judged(id).state == ItemState::Dropped;
-        let (counted, unread) = count(&item, &tree, lines, &is_dropped);
+    for (item, (counted, unread)) in named {
         let mut not_read = unsure.clone();
         not_read.extend(unread.into_iter().map(|out| {
             let source = out.name.split('#').next().unwrap_or_default();

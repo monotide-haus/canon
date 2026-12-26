@@ -344,7 +344,7 @@ pub(crate) fn count(
 }
 
 /// The items `named` counts.
-fn counted_items(named: &[String], known: &Known<'_>) -> (Vec<String>, Vec<Unread>) {
+pub(crate) fn counted_items(named: &[String], known: &Known<'_>) -> (Vec<String>, Vec<Unread>) {
     let mut counting = Counting::default();
     let is_dropped = |id: &str| (known.judged)(id).state == ItemState::Dropped;
     for name in named {

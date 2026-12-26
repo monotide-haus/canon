@@ -186,6 +186,8 @@ pub struct Items {
     pub(crate) old_places: HashMap<String, Vec<OldPlace>>,
     /// What the entries of the sources with `built_by`, `scenarios` or `open_while` say of themselves, by the id of the item.
     pub(crate) rows: HashMap<String, SourceRow>,
+    /// The scenarios a person retired or superseded, each with what replaced it; read where there are such entries.
+    pub(crate) closed: HashMap<String, Vec<String>>,
 }
 
 /// What an entry says of what it is built by.
@@ -201,17 +203,8 @@ pub(crate) struct SourceRow {
     pub(crate) still_open: Option<String>,
     /// The ids it lists that are no scenario.
     pub(crate) unknown: Vec<String>,
-    /// The scenarios below it that a person retired: they are left out.
-    pub(crate) retired: Vec<String>,
-    /// The scenarios below it that a person superseded, each with what stands in its place.
-    pub(crate) superseded: Vec<Superseded>,
-}
-
-/// A scenario that others replaced.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct Superseded {
-    pub id: String,
-    pub by: Vec<String>,
+    /// The scenarios it lists that a person retired or superseded, by the ids of their items.
+    pub(crate) closed_listed: Vec<String>,
 }
 
 /// A section a brief links that is not there any more: it moved, was renamed or is gone. Only a line, or the same id at another
@@ -548,6 +541,23 @@ fn member(entry: &Value, name: &str, at: &str) -> Result<Option<String>, CliErro
             .map(Some)
             .ok_or_else(|| invalid(at, format!("`{name}` is neither text nor a number"))),
     }
+}
+
+/// The particles that Korean and Japanese write against a word: after an id, some of them alone are no part of it.
+const PARTICLES: [&str; 61] = [
+    "을", "를", "이", "가", "은", "는", "의", "에", "도", "만", "와", "과", "로", "으로", "에서",
+    "에게", "께", "께서", "한테", "부터", "까지", "처럼", "보다", "마다", "조차", "마저", "뿐",
+    "랑", "이랑", "나", "이나", "든", "이든", "라", "이라", "고", "이고", "며", "이며", "야",
+    "이야", "란", "이란", "인", "임", "이다", "서", "の", "を", "は", "が", "に", "で", "と", "も",
+    "へ", "や", "から", "まで", "より", "など",
+];
+
+/// Whether `text` is particles and nothing else.
+fn is_particles(text: &str) -> bool {
+    text.is_empty()
+        || PARTICLES
+            .iter()
+            .any(|particle| text.strip_prefix(particle).is_some_and(is_particles))
 }
 
 /// The scenario ids the member `name` of the entry at `at` lists; none when it has none.
@@ -1096,14 +1106,16 @@ impl Reading<'_> {
                 None => old.push(self.old_place(part, all)),
             }
         }
-        for word in cited_words(&text) {
+        // the brief is read for them only where an entry takes what briefs say
+        let words = self.found.rows.values().any(|row| row.takes_briefs);
+        for word in words.then(|| cited_words(&text)).into_iter().flatten() {
             match self.named_row(&word) {
                 Some(Ok(row)) => sections.push(row),
                 // an id that is on no row now: a line may say where it went
-                Some(Err(id)) => old.push(OldPlace {
+                Some(Err(ids)) => old.push(OldPlace {
                     path: String::new(),
                     anchor: String::new(),
-                    ids: vec![id],
+                    ids,
                     is_file_gone: false,
                 }),
                 None => {}
@@ -1112,12 +1124,11 @@ impl Reading<'_> {
         Ok((sections, old))
     }
 
-    /// The row `word` names as `<source>#<id>`, of a source whose rows a brief can name; the id itself when no row has it.
-    /// Punctuation and a particle written against the id are no part of it.
-    fn named_row(&self, word: &str) -> Option<Result<String, String>> {
+    /// The row `word` names as `<source>#<id>`, of a source whose rows a brief can name; the ids it may mean when no row has
+    /// one. Punctuation and a particle written against the id are no part of it.
+    fn named_row(&self, word: &str) -> Option<Result<String, Vec<String>>> {
         let (source, name) = word.split_once('#')?;
         let rows = &self.found.rows;
-        let is_named = |id: &str| rows.get(id).is_some_and(|row| row.takes_briefs);
         let of_source = format!("{source}#");
         if !rows
             .iter()
@@ -1126,16 +1137,25 @@ impl Reading<'_> {
             return None;
         }
         let name = name.trim_end_matches(['.', ':', '!', '?', '_', '-']);
-        let ends = name.char_indices().rev().map(|(at, _)| at);
-        let particle = |at: &usize| *at > 0 && !name[*at..].chars().any(|c| c.is_ascii());
-        let longest = std::iter::once(name.len())
-            .chain(ends.take_while(particle))
-            .map(|end| format!("{of_source}{}", &name[..end]))
-            .find(|id| is_named(id));
-        match longest {
-            Some(id) => Some(Ok(id)),
-            None if is_item_name(name) => Some(Err(format!("{of_source}{name}"))),
-            None => None,
+        // the whole word, then what is before particles, the longest first
+        let heads = name
+            .char_indices()
+            .rev()
+            .map(|(at, _)| at)
+            .filter(|at| *at > 0 && is_particles(&name[*at..]));
+        let ids: Vec<String> = std::iter::once(name.len())
+            .chain(heads)
+            .map(|end| &name[..end])
+            .filter(|head| is_item_name(head))
+            .map(|head| format!("{of_source}{head}"))
+            .collect();
+        match ids
+            .iter()
+            .position(|id| rows.get(id).is_some_and(|row| row.takes_briefs))
+        {
+            Some(at) => ids.into_iter().nth(at).map(Ok),
+            None if ids.is_empty() => None,
+            None => Some(Err(ids)),
         }
     }
 
@@ -1284,6 +1304,11 @@ impl Reading<'_> {
                     (full, written.clone())
                 })
                 .collect();
+            row.closed_listed = open
+                .iter()
+                .filter(|(full, _)| closed.contains_key(full))
+                .map(|(full, _)| full.clone())
+                .collect();
             let mut below = linked.remove(&id).unwrap_or_default();
             below.sort_unstable();
             open.extend(below.into_iter().map(|full| (full.clone(), full)));
@@ -1294,15 +1319,7 @@ impl Reading<'_> {
                     continue;
                 }
                 if let Some(by) = closed.get(&full) {
-                    if by.is_empty() {
-                        row.retired.push(full);
-                    } else {
-                        open.extend(by.iter().map(|by| (by.clone(), by.clone())));
-                        row.superseded.push(Superseded {
-                            id: full,
-                            by: by.clone(),
-                        });
-                    }
+                    open.extend(by.iter().map(|by| (by.clone(), by.clone())));
                 } else if let Some(index) = scenarios.get(&full) {
                     let above = &mut self.found.items[*index].above;
                     if !above.contains(&id) {
@@ -1313,6 +1330,7 @@ impl Reading<'_> {
                 }
             }
         }
+        self.found.closed = closed;
         Ok(())
     }
 
@@ -1545,6 +1563,7 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     let states = States::read(&repo, &items, &[])?;
     let Items { items, sources, .. } =
         items.select(args.source.as_deref(), args.below.as_deref())?;
+    states.ask(items.iter().map(|item| item.id.as_str()));
     let items = items
         .into_iter()
         .map(|item| {

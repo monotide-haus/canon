@@ -9,13 +9,14 @@ mod works_shop;
 use canon_cli::items::States;
 use canon_cli::works::items::Items;
 use canon_model::{
-    ChangeDecision, ChangeId, ChangeState, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind,
-    ScenarioDecision, ScenarioId, ScenarioState,
+    ChangeDecision, ChangeId, ChangeState, EvidenceAttachment, EvidenceRecord, EvidenceVerdict,
+    ProjectId, RecordKind, ScenarioDecision, ScenarioId, ScenarioState, TaskId,
 };
 use canon_store::store::Store;
 use chrono::SecondsFormat;
 use serde_json::{json, Value};
-use works_shop::{envelope, git, review, said, ship, shop, write, Shop};
+use sha2::{Digest as _, Sha256};
+use works_shop::{envelope, git, review, said, ship, ship_changes, shop, write, Shop};
 
 const SETTINGS: &str = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\n    - {id: research, json: research.json, list: /items, item: id, title: title, built_by: scenarios, scenarios: scenarios, open_while: lacks}\n";
 
@@ -36,20 +37,31 @@ fn unshipped(entries: &Value) -> Shop {
     write(repo, "canon.yaml", SETTINGS);
     listed(&shop, entries);
     write(repo, BRIEF, "# Add login\n\n## Intent\n\nLogin.\n");
+    features(&shop, ".canon/specs", ["add-login"; 4]);
+    approved(&shop, "add-login");
+    shop
+}
+
+/// Writes the four scenarios of the spec root at `root`, each of the change `changes` names, and syncs them.
+fn features(shop: &Shop, root: &str, changes: [&str; 4]) {
     let made = r#"  # canon: {"schema":1,"at":"2026-12-01T00:00:00Z","actor":{"agent_id":"plan"}}"#;
-    let scenarios: String = (1..=4)
-        .map(|n| {
+    let scenarios: String = (1..)
+        .zip(changes)
+        .map(|(n, change)| {
             format!(
-                "{made}\n  @subject:shop\n  @case:happy\n  @flow:add-login.F1\n  @auth.login.0{n}\n  Scenario: Sign-in {n}\n    Given a visitor\n    When they sign in\n    Then a session opens\n\n"
+                "{made}\n  @subject:shop\n  @case:happy\n  @flow:{change}.F1\n  @auth.login.0{n}\n  Scenario: Sign-in {n}\n    Given a visitor\n    When they sign in\n    Then a session opens\n\n"
             )
         })
         .collect();
     write(
-        repo,
-        ".canon/specs/kind=feature/area=auth/login.feature",
+        shop.repo(),
+        &format!("{root}/kind=feature/area=auth/login.feature"),
         &format!("Feature: auth login\n{made}\n\n{scenarios}"),
     );
     shop.ok("ada", &["inventory", "sync"]);
+}
+
+fn approved(shop: &Shop, change: &str) {
     let approved = ChangeState::new(
         envelope(
             RecordKind::ChangeState,
@@ -57,14 +69,13 @@ fn unshipped(entries: &Value) -> Shop {
             "journey",
             "planner",
         ),
-        ChangeId::parse("add-login").unwrap(),
+        ChangeId::parse(change).unwrap(),
         ChangeDecision::Approved,
         "go",
         Vec::new(),
         "Journey",
     );
-    Store::new(repo, false).persist(&approved).unwrap();
-    shop
+    Store::new(shop.repo(), false).persist(&approved).unwrap();
 }
 
 fn listed(shop: &Shop, entries: &Value) {
@@ -95,6 +106,35 @@ fn evidenced_as(shop: &Shop, role: &str, n: u32, verdict: EvidenceVerdict, day: 
         verdict,
     )
     .with_project_id(ProjectId::parse("root").unwrap());
+    Store::new(shop.repo(), false).persist(&record).unwrap();
+}
+
+/// Records faithful evidence of the scenario `auth.login.01` of the spec root `project` that binds the file at `path`.
+fn bound(shop: &Shop, project: &str, task: Option<&str>, path: &str) {
+    write(shop.repo(), path, "ok\n");
+    let file = EvidenceAttachment {
+        path: path.to_string(),
+        sha256: format!("{:x}", Sha256::digest("ok\n")),
+        format: None,
+        case: None,
+        outcome: None,
+        test_file: None,
+        test_symbol: None,
+    };
+    let record = EvidenceRecord::new(
+        envelope(
+            RecordKind::Evidence,
+            "2026-12-03T00:00:00Z",
+            "implementer",
+            "implementer",
+        ),
+        task.map(|task| TaskId::parse(task).unwrap()),
+        Some(ScenarioId::parse("auth.login.01").unwrap()),
+        None,
+        EvidenceVerdict::Faithful,
+    )
+    .with_project_id(ProjectId::parse(project).unwrap())
+    .with_attachments(vec![file]);
     Store::new(shop.repo(), false).persist(&record).unwrap();
 }
 
@@ -367,6 +407,47 @@ fn works_items_08_a_retired_scenario_is_left_out_and_a_successor_counts_for_a_su
 }
 
 #[test]
+fn works_items_08_a_successor_counts_below_an_entry_renamed_since_a_brief_named_it() {
+    let shop = unshipped(&json!([entry(1, &[])]));
+    // only the first and the third scenario are of the change whose brief names the entry
+    features(
+        &shop,
+        ".canon/specs",
+        ["add-login", "sign-up", "add-login", "sign-up"],
+    );
+    approved(&shop, "sign-up");
+    ship_changes(&shop, &["add-login", "sign-up"]);
+    write(
+        shop.repo(),
+        BRIEF,
+        "# Add login\n\nSource: research#1.\n\n## Intent\n\nLogin.\n",
+    );
+    git(shop.repo(), &["add", "-A"]);
+    git(shop.repo(), &["commit", "-qm", "research"]);
+    listed(&shop, &json!([entry(10, &[])]));
+    shop.ok(
+        "ada",
+        &["items", "replace", "research#1", "--same", "research#10"],
+    );
+    closed(&shop, 3, &[4]);
+    proven(&shop, 1);
+    let renamed = item(&shop, "research#10");
+    assert_eq!(
+        (
+            &renamed["state"],
+            &renamed["rowEvidence"]["supersededScenarios"]
+        ),
+        (
+            &json!("open"),
+            &json!([{"id": scenario(3), "by": [scenario(4)]}])
+        ),
+        "{renamed}"
+    );
+    proven(&shop, 4);
+    assert_eq!(state(&shop, "research#10"), "built");
+}
+
+#[test]
 fn works_items_09_an_id_that_is_no_scenario_leaves_the_entry_open_and_is_named() {
     let shop = research(&json!([entry(1, &["auth.login.01", "auth.login.99"])]));
     proven(&shop, 1);
@@ -462,6 +543,74 @@ fn works_items_11_a_brief_that_names_an_entry_puts_its_scenarios_below_it() {
         &["items", "replace", "research#1", "--same", "research#10"],
     );
     assert_eq!(state(&shop, "research#10"), "built");
+}
+
+#[test]
+fn works_items_11_only_a_particle_after_an_id_is_no_part_of_it() {
+    let shop = research(&json!([]));
+    let row = |id: &str| json!({"id": id, "title": id});
+    listed(&shop, &json!([row("결제"), row("환불")]));
+    write(
+        shop.repo(),
+        BRIEF,
+        "# Add login\n\nSource: research#결제취소, research#환불에서도.\n\n## Intent\n\nLogin.\n",
+    );
+    // `결제취소` is another entry, which is gone; it is not `결제` with something written against it
+    assert!(below(&shop, "research#결제").is_empty());
+    let all: Vec<String> = (1..=4).map(scenario).collect();
+    assert_eq!(below(&shop, "research#환불"), all);
+}
+
+#[test]
+fn works_items_12_a_bound_file_that_is_gone_is_no_ground_when_its_record_names_a_task_too() {
+    let shop = research(&json!([entry(1, &["auth.login.01"])]));
+    bound(&shop, "root", Some("add-login#1"), "run.log");
+    review(&shop, "auth.login.01");
+    assert_eq!(state(&shop, "research#1"), "built");
+    std::fs::remove_file(shop.repo().join("run.log")).unwrap();
+    let one = item(&shop, "research#1");
+    assert_eq!(
+        (&one["state"], &one["rowEvidence"]["staleEvidence"]),
+        (&json!("open"), &json!([scenario(1)])),
+        "{one}"
+    );
+}
+
+#[test]
+fn works_items_12_a_scenario_is_not_stale_for_what_another_root_has_under_its_short_id() {
+    let app = "scenario#app/auth.login.01";
+    let shop = unshipped(&json!([entry(1, &[&scenario(1)]), entry(2, &[app])]));
+    let roots = "specs:\n  roots:\n    - {id: root, root: .canon/specs}\n    - {id: app, root: app/specs}\n";
+    write(shop.repo(), "canon.yaml", &format!("{SETTINGS}{roots}"));
+    features(&shop, "app/specs", ["add-login"; 4]);
+    ship(&shop);
+    proven(&shop, 1);
+    bound(&shop, "app", None, "app.log");
+    shop.ok(
+        "rev",
+        &[
+            "reviews",
+            "scenario",
+            "auth.login.01",
+            "--actor",
+            "rev",
+            "--project",
+            "app",
+            "--original-spec-ref",
+            "docs/design.md",
+            "--role",
+            "reviewer",
+        ],
+    );
+    assert_eq!(
+        (state(&shop, "research#1"), state(&shop, "research#2")),
+        ("built".to_string(), "built".to_string())
+    );
+    std::fs::remove_file(shop.repo().join("app.log")).unwrap();
+    assert_eq!(
+        (state(&shop, "research#1"), state(&shop, "research#2")),
+        ("built".to_string(), "open".to_string())
+    );
 }
 
 #[test]

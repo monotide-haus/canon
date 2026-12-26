@@ -335,6 +335,15 @@ pub fn ship(shop: &Shop) {
 
 /// [`ship`] at the time `shipped`.
 pub fn ship_at(shop: &Shop, shipped: &str) {
+    ship_changes_at(shop, &["add-login"], shipped);
+}
+
+/// Ships the subject `shop`, which holds `changes`.
+pub fn ship_changes(shop: &Shop, changes: &[&str]) {
+    ship_changes_at(shop, changes, "2026-12-04T00:00:00Z");
+}
+
+fn ship_changes_at(shop: &Shop, changes: &[&str], shipped: &str) {
     for (status, at) in [
         (SubjectStatus::Building, "2026-12-01T00:00:00Z"),
         (SubjectStatus::Shipped, shipped),
@@ -348,7 +357,10 @@ pub fn ship_at(shop: &Shop, shipped: &str) {
             status,
             RoleId::parse("implementer").unwrap(),
         );
-        let subject = subject.with_change_ids(vec![ChangeId::parse("add-login").unwrap()]);
+        let changes = changes
+            .iter()
+            .map(|change| ChangeId::parse(*change).unwrap());
+        let subject = subject.with_change_ids(changes.collect());
         canon_store::store::Store::new(shop.repo(), false)
             .persist(&subject)
             .unwrap();
