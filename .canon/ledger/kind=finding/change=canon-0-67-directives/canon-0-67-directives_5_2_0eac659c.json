@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-067-r4"
+  },
+  "at": "2026-12-26T12:25:28.084846037Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "3866f7d65c563e2780d796adcb410d7197931cf4",
+  "digest": "sha256:26c9bbf2ded0e311806bcc7153ba0b2d0de0a3c4894e9063e9253c8004b02195",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `works list`와 `works get`이 일마다 마일스톤의 저장소, 번호, 제목을 답한다. `works list --milestone <번호>`는 그 마일스톤의 일만, `--milestone none`은 드는 곳이 없는 일만, `--milestone unknown`은 알 수 없는 일만 고른다. 번호만 적으면 이 저장소의 로드맵이고, 다른 저장소의 것은 `<저장소>:<번호>`로 적는다. 어느 로드맵에도 없는 번호는 빈 목록을 주지 않고 거절한다.",
+    "prefix": "는 시나리오도 여기서는 든다. 여럿에 들면 모두 적는다.\n",
+    "suffix": "\n- 로드맵은 항목이 있는 저장소의 것과 일의 기록이 있는"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:138",
+  "introduced_by": "73677350db209bc4aa46ccd352b41939f0be4140",
+  "kind": "finding",
+  "review_id": "01MAS4ZY13HX5BR9R98XM7DN2T",
+  "reviewed_sha": "73677350db209bc4aa46ccd352b41939f0be4140",
+  "reviewer": "plan-reviewer-067",
+  "round": 5,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Refusing a milestone number that is in no roadmap does not say what happens when a roadmap could not be read, or belongs to a repository the caller may not see: such a number can exist, so it should be told as unread rather than refused as absent, and the answer must not show whether it exists where the caller cannot look.",
+  "worktree_dirty": false
+}
