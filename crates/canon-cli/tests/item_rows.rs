@@ -76,14 +76,18 @@ fn entry(id: u32, scenarios: &[&str]) -> Value {
     json!({"id": id, "title": format!("Entry {id}"), "scenarios": scenarios})
 }
 
-/// Records evidence of the scenario `auth.login.0<n>` with `verdict` on `day` of December.
+/// Records the implementer's evidence of the scenario `auth.login.0<n>` with `verdict` on `day` of December.
 fn evidenced(shop: &Shop, n: u32, verdict: EvidenceVerdict, day: u32) {
+    evidenced_as(shop, "implementer", n, verdict, day);
+}
+
+fn evidenced_as(shop: &Shop, role: &str, n: u32, verdict: EvidenceVerdict, day: u32) {
     let record = EvidenceRecord::new(
         envelope(
             RecordKind::Evidence,
             &format!("2026-12-{day:02}T00:00:00Z"),
-            "impl",
-            "implementer",
+            role,
+            role,
         ),
         None,
         Some(ScenarioId::parse(format!("auth.login.0{n}")).unwrap()),
@@ -319,6 +323,16 @@ fn works_items_07_the_last_evidence_of_each_role_decides() {
         evidenced(&shop, 2, EvidenceVerdict::Faithful, day + 1);
         review(&shop, "auth.login.02");
         assert_eq!(state(&shop, "research#1"), "built", "{verdict:?}");
+    }
+    // what one role said last stands, however late another role speaks
+    for (role, day, verdict, wanted) in [
+        ("tester", 20, EvidenceVerdict::Divergent, "open"),
+        ("implementer", 21, EvidenceVerdict::Faithful, "open"),
+        ("tester", 22, EvidenceVerdict::Faithful, "built"),
+    ] {
+        evidenced_as(&shop, role, 2, verdict, day);
+        review(&shop, "auth.login.02");
+        assert_eq!(state(&shop, "research#1"), wanted, "{role} {day}");
     }
 }
 
