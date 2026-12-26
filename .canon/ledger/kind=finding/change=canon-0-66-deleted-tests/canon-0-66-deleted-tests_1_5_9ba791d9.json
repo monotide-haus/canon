@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:44.411867058Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:81027e537a626f067d44e2ca897ac1486f7445b3a2904a669a0e714e278cf44e",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    assert!(kind.join(&newer).exists(), \"the newer record stays\");",
+    "prefix": "uccess(), \"{}\", out(&commit));\n\n",
+    "suffix": "\n    assert!(!kind.join(&older)."
+  },
+  "file_ref": "crates/canon-cli/tests/divergence_accept.rs:917",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "divergence.lifecycle.16"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "The older record is only checked to be gone from the ledger, never to be in the archive, so a compaction that deletes it would pass \"the older one is archived\".",
+  "worktree_dirty": false
+}

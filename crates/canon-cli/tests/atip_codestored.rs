@@ -10,6 +10,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 mod support;
 
 use std::collections::BTreeMap;
@@ -167,13 +169,13 @@ fn enforces_modes() -> bool {
     enforced
 }
 
-/// Every file and directory under `root` (but `.git`) with the bytes of each file.
+/// Every file and directory under `root` with the bytes of each file, but `.git` and the derived record index.
 fn listing(root: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
     fn walk(root: &Path, dir: &Path, found: &mut BTreeMap<String, Option<Vec<u8>>>) {
         for entry in fs::read_dir(dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display())) {
             let path = entry.unwrap().path();
             let relative = path.strip_prefix(root).unwrap().display().to_string();
-            if relative == ".git" {
+            if relative == ".git" || records::is_derived_index(&path) {
                 continue;
             }
             if path.is_dir() {

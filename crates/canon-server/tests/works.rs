@@ -976,7 +976,12 @@ fn works_open_22_an_opening_says_which_repositories_were_not_compared() {
     let refused = world.asked("works.open", input(), call(OTHER)).unwrap_err();
     assert_eq!(refused.code(), "UPSTREAM_UNAVAILABLE");
     let told = serde_json::to_value(&refused).unwrap();
-    assert!(told.to_string().contains("retry"), "{told:#}");
+    assert!(
+        told["retryAfter"]
+            .as_u64()
+            .is_some_and(|seconds| seconds > 0),
+        "{told:#}"
+    );
 }
 
 /// Ada's hold on a new work about `item`, taken so often that its number is far above the one the records know.

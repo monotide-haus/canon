@@ -1,6 +1,10 @@
-# cargo-nextest profiles (`cargo nextest run`). CI itself runs `cargo test` (.github/workflows/test.yml).
+# cargo-nextest profiles (`cargo nextest run`, also in CI: .github/workflows/test.yml).
 #
 # The default profile runs every test of the workspace and writes the JUnit report that `canon evidence add --report junit:junit.xml` binds.
 
 [profile.default.junit]
+path = "junit.xml"
+
+# CI's tests that run DuckDB with a fresh HOME and need the network: a report of their own, beside the default profile's.
+[profile.fresh-home.junit]
 path = "junit.xml"

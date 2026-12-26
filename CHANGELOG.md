@@ -25,7 +25,7 @@ canon says what became of the directives a team was given, from the works and it
 - `roadmap.works: require` in `canon.yaml`: `canon works open` and `works describe` refuse a work of no milestone with `WORK_MILESTONE_REQUIRED` until `--off-roadmap <reason>` says why; `works get` shows the reason.
 - Each row of `canon works list` has `movedAt` and the `waits` that stand, and a question, wait or block says `at`, when it was asked or began. They belong to the work on a board of works, which this release does not build: they come ahead of it, for a screen that reads the list often.
 
-## 0.66.0 (unreleased)
+## 0.66.0 (2026-12-28)
 
 canon knows where an item of a design went when the design changes (`canon-0-66-milestones`).
 
@@ -65,12 +65,11 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 - With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
 - `canon-server create --closed`, and `canon-server restore` of a closed repository, no longer leave it open when the server that runs finds its records on the git host while it is being made.
 - Reads of works on a volume that was just filled from the git host no longer stay about four times slower until somebody writes there. There is nothing to do: the server's first read after the upgrade puts an older volume right.
+- `canon briefs approve` refuses a read-only `.canon/ledger/kind=change_state/` before anything is written, with `WRITE_DENIED` (exit 2), as it does a read-only `brief.md`. Before, the write itself failed with `BRIEF_WRITE_FAILED` (exit 1).
 
-## 0.65.0 (unreleased)
+## 0.65.0 (2026-12-27)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
-
-`0.65.0-rc.2` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.2`, and `0.65.0-rc.2` as the version of the image and the chart. `latest` stays on the stable release.
 
 ### Before you upgrade
 

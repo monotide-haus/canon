@@ -157,7 +157,7 @@ pub const FILE_SCHEMA_NAMES: &[&str] = &[
     "scale.schema.json",
 ];
 
-/// Build one published file schema by filename without generating the other six (startup cost).
+/// Build one published file schema by filename without generating the others (startup cost).
 pub fn file_schema(name: &str) -> Option<schemars::Schema> {
     use crate::files::{allowed_signers, approval, brief, canon_yaml, policy_yaml, workflow};
     let mut schema = match name {
@@ -255,7 +255,7 @@ mod tests {
         }
     }
 
-    /// format.files.01 (F1): the five file schemas, one per document, each JSON Schema 2020-12 with its permanent `$id`.
+    /// format.files.01 (F1): the eight file schemas, one per document, each JSON Schema 2020-12 with its permanent `$id`.
     #[test]
     fn format_files_01_every_file_schema_carries_its_id() {
         let schemas = file_schemas();

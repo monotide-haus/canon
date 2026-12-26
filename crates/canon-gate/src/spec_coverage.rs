@@ -1548,6 +1548,19 @@ mod tests {
         assert!(SpecCoverageCheck.run(&both).is_empty());
     }
 
+    /// review.add.20 (0.15 D1): the pin of a scenario whose record has no digest of its own is its file's source digest.
+    #[test]
+    fn review_add_20_a_record_without_its_own_digest_is_pinned_by_its_files_source_digest() {
+        let ctx = pinned_corpus();
+        let record = latest_scenarios(&ctx)[0];
+        assert_eq!(record.scenario_digest, None);
+        let pins = crate::freshness::current_pins(&ctx, record);
+        assert_eq!(
+            (pins.scenario_digest_scope, &pins.scenario_digest),
+            (canon_model::PinnedSpec::File, &record.source_digest)
+        );
+    }
+
     /// review.add.28 (0.15 D1): a review pins the scenario's own digest when
     /// its record has one, so a re-sync that moves only the file digest (a
     /// sibling changed) leaves it current, while a moved scenario digest

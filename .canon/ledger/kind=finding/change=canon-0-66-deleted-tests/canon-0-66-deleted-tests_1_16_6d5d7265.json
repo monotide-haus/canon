@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:48.666461593Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:5e05ddfbfcdeed8e8a4cf4884b70b8cc300e31de0b24fd371534b0df928bec54",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "fn subject_short_number_06_a_number_that_names_nothing_is_refused() {",
+    "prefix": "and nothing is written.\n#[test]\n",
+    "suffix": "\n    let dir = repo();\n    let r"
+  },
+  "file_ref": "crates/canon-cli/tests/machine_digests.rs:631",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "subject.short-number.06"
+  ],
+  "schema": 3,
+  "seq": 16,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "No named test refuses a short digest that two shown or committed texts of a brief share. The unit test in shown.rs that covers it passed but the evidence does not name it.",
+  "worktree_dirty": false
+}
