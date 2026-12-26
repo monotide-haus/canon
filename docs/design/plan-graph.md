@@ -128,6 +128,49 @@ Lines are followed to their end, so an item renamed twice is found under each of
 
 A directive from outside, for example a message of the owner, is a reference with a state: in work, done, settled into an item, answered, nothing to do with a reason, or **open**. canon stores the reference and the state, never the text. A directive can ask for several things; each is followed on its own.
 
+Whoever keeps the directives keeps the list of them. canon answers for the numbers it is given, and never lists what it knows: a directive nobody touched is in no record, and would be missing from the list that is read to find it. A number is taken letter for letter, whatever tool gave it. `<number>/<n>`, with `n` from 1, is the `n`th thing a directive asks for.
+
+### What decides {#directive-state}
+
+In work, done and open are computed, and written by nobody. The first of these is the state:
+
+1. `in_work`, when an open work names the number, as its target or with `--directive`.
+2. What the last thing that happened says: a line about the number or about the whole it is a part of, or a work that names the number and ended with a result. The line says its own state, and the work makes it `done`.
+3. `open`, when nothing happened.
+
+- Ended with a result means what it means for an item: a building, documentation or fix that delivered its code or text and did not pass it on. A study, a survey, a withdrawn work and one that another tool finished are shown beside.
+- A finished work on the whole finishes no part, since nobody can say that it did them all. An open one makes the parts that are open `in_work`.
+- A whole is as far as the least of the parts canon knows: the first of `open`, `unknown`, `settled` and `in_work` that one is in. It is judged by itself only when none is in one of them.
+- When something was not read, every state but `in_work` is `unknown`, with what was read beside it. A repository the caller may not read counts so only when a work or a line there names the number, its whole or a part of it; the answer says how many there are and names none.
+
+### What no work can say {#directive-lines}
+
+Each such word is a line of the kind `directive_event`, in a file that is never changed. The lines of one directive can lie in several repositories, so they have no counter: the time orders them, then the id.
+
+| `event` | names | says |
+|---|---|---|
+| `settled` | one or more items of the repository it is written in | these items are what it asks for |
+| `answered` | a decision | an answer ended it, or what there is will do |
+| `nothing` | a reason | there is nothing to do |
+| `open` | a reason | it is open again: no earlier line and no work that finished earlier counts |
+
+While `settled` is the last word, the items alone decide, whatever ended since: the work on one of two items must not hide the other. An item counts with everything below it, as for a milestone, and is followed to where the design took it. The first row that fits counts:
+
+| the items | the directive |
+|---|---|
+| one is in work | `in_work` |
+| of one nobody can say where it went, or it was not read | `unknown` |
+| all are dropped | `open`, with what takes their place beside it |
+| all but the dropped ones have nothing to build | `nothing` |
+| none is open or put off, and each item the line names was built since, or something below it was | `done` |
+| anything else | `settled` |
+
+Built since the line means that a work ended after it, or that the change of a scenario shipped after it. Evidence that is recorded again and the row of a survey build nothing. So settling into what stands there already is not `done`: the command names such an item and the call that says that it is enough. An item that is dropped or has nothing to build, with all below it, is not asked. A later `settled` line takes the place of the earlier one of its repository, and an item both name keeps the time of the first; those of several repositories count together.
+
+### Several repositories {#directive-repositories}
+
+The works and the lines of every repository are in the database. The state of an item also rests on the files of its repository: lines about items, evidence, reviews, changes, settings. Whoever brings a repository up to date notes that part, for the items its `settled` lines name and what is below them. The works and the day of today are joined when somebody asks. The key of a repository with a `settled` line therefore moves with every kind of record a state can rest on. One without such a line has the key it had.
+
 ## Where it is stored {#works-storage}
 
 | what | where | why |
@@ -170,7 +213,7 @@ The child `canon` that runs an operation also opens the database: `works.db` in 
 
 | part of the database | after a loss |
 |---|---|
-| works, targets, lists, results, items, text index | read again from the records and the code |
+| works, targets, lists, results, items, lines about directives, text index | read again from the records and the code |
 | holds since the last hand-over, drafts, last activity | gone; the client still has its own drafts |
 | the content of private works | read again from the backup folder |
 
@@ -180,7 +223,7 @@ A write normally keeps what it printed next to the records, for a repeat after a
 
 ### Comparing over all repositories {#works-across}
 
-Each repository has a key: the state of its works, of its scenarios and settings, and the commit of its default branch. Before a search or an opening the server compares the keys and indexes the repositories that moved. This happens before the lock of a repository is taken. A repository that is not ready in time counts as not read. A source of items that cannot be read is left out with its reason: the answer names it, a target in it is refused, and the works of the other sources are compared. The records of a work that cannot be read are named in the same way, since that work could be the one that overlaps.
+Each repository has a key: the state of its works, of its lines about directives, of its scenarios and settings, and the commit of its default branch. Before a search, an opening or a question about directives the server compares the keys and indexes the repositories that moved. This happens before the lock of a repository is taken. A repository that is not ready in time counts as not read. A source of items that cannot be read is left out with its reason: the answer names it, a target in it is refused, and the works of the other sources are compared. The records of a work that cannot be read are named in the same way, since that work could be the one that overlaps.
 
 - Lists are compared as sets of rows. Half counts as half: 75 shared rows of 150 ask, 74 do not. A row that names its repository (`<owner/name>:…`, `<owner/name>#…`) or is an address with `://` is the same everywhere; any other row is the same only in the repository where the work was opened. A row that is an item is written as the id of the item.
 - Words are looked for one by one, also those of two characters.

@@ -198,6 +198,44 @@ canon works describe 5ad569a6 "design#login" --actor ada
 The kind, the deliverables and the answers are those of `works open`. What you found before is not asked, since the work is
 under way.
 
+## Answer a directive
+
+A directive is something the team was asked for from outside. Its ledger is not canon's: canon knows the number alone, and never
+what was said. `41/2` is the second thing directive 41 asks for. When your work answers one, give its number at the opening, the
+part and not the whole where there are parts:
+
+```bash
+canon works open "design#login" --directive 41/1 --actor ada
+```
+
+It is `in_work` from then on, and `done` once the work closes with its code or text. A work on the whole finishes no part. What no
+work can say is one line:
+
+```bash
+canon directives mark 41/2 settled --into "design#login" --into "design#lockout" --actor ada
+canon directives mark 41/3 answered --decision "#412" --actor ada
+canon directives mark 41/4 nothing --reason "the page has it already" --actor ada
+canon directives mark 41/3 open --reason "the answer leaves out the second screen" --actor ada
+```
+
+- `settled` names items of the repository you call it in; for those of another repository call it there. It turns into `done` once
+  each item, or something below it, was built after the line and nothing of it is open. The answer names an item that was built
+  before under `builtBefore`: when that is enough, say `answered` instead.
+- `open` takes back every earlier line and every work that finished before.
+- `--reason` is your own reason. It stays in the records for good, so never copy into it what somebody said.
+
+Whoever keeps the ledger asks for the state by number, for a long list with `--input` and `{"directives": ["41/1", "42"]}`:
+
+```bash
+canon directives list 41/1 41/2 41/3 42 --left --json
+canon directives get 41~2 --json
+```
+
+`get` takes an id, and an id holds no `/`: write `41~2` for `41/2`, as the list prints it under `id`.
+
+`--left` shows what is `open`, `settled` or `unknown`. `unknown` says that something was not read, and `notRead` names it: never
+take it for done.
+
 ## A repository without code
 
 A server can have a repository of records alone, for works of repositories it does not have and for those of none. There
