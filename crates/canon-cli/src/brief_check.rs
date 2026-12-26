@@ -3482,8 +3482,12 @@ pub fn check(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliEr
 }
 
 /// [`check`] for who reads a brief or approves it: a word list of the policy that does not read asks about nothing. It holds
-/// up no person, and a delegated approval reads the list itself ([`crate::delegation::BriefFacts::read`]).
-pub fn check_to_read(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliError> {
+/// up no person, and a delegated approval reads the list itself ([`crate::delegation::BriefFacts::read`]). With the text
+/// judged: what stands on the answer is of that text, not of a later read.
+pub fn check_to_read(
+    repo: &Path,
+    requested: Option<&ChangeId>,
+) -> Result<(Checked, String), CliError> {
     let words = Words::read(repo).unwrap_or_default();
     check_file(repo, requested, &words, &mut Tolerance::none())
 }
@@ -3495,7 +3499,7 @@ pub fn check_for(
     requested: Option<&ChangeId>,
     tolerance: &mut Tolerance<'_>,
 ) -> Result<Checked, CliError> {
-    check_file(repo, requested, &Words::read(repo)?, tolerance)
+    check_file(repo, requested, &Words::read(repo)?, tolerance).map(|(checked, _)| checked)
 }
 
 fn check_file(
@@ -3503,10 +3507,10 @@ fn check_file(
     requested: Option<&ChangeId>,
     words: &Words,
     tolerance: &mut Tolerance<'_>,
-) -> Result<Checked, CliError> {
+) -> Result<(Checked, String), CliError> {
     let (change, path) = resolve_change(repo, requested)?;
     let text = read_brief(repo, &path)?;
-    judge_text(
+    let checked = judge_text(
         repo,
         change,
         (&path, &text),
@@ -3515,7 +3519,8 @@ fn check_file(
         &whole_of(repo),
         tolerance,
         true,
-    )
+    )?;
+    Ok((checked, text))
 }
 
 /// [`check_file`] on the records the change turns on (#374), and those records.

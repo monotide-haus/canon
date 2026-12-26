@@ -426,19 +426,22 @@ fn check_one(
     opts: Opts<'_>,
     tree: Option<&str>,
 ) -> Result<Checked, CliError> {
-    let checked = check_to_read(repo, item.change)?;
+    // The one read of the brief: what is checked, what `--digest` names and what the approval binds are one text.
+    let (checked, text) = check_to_read(repo, item.change)?;
     // A deferred or dropped change takes no approval (0.42 `canon changes defer|drop`): refused with nothing written.
     let states = crate::change_state::local_states(repo);
     if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return Err(error);
     }
     let path = repo.join(&checked.brief);
+    let (bound, read) = crate::brief_bind::bind(repo, &text)?;
     if let Some(shown) = opts.shown {
         verify_shown(
             repo,
             &checked.change,
             &checked.brief,
             &path,
+            &bound,
             shown,
             match (opts.delegated, opts.relay) {
                 (Some(_), _) => Reader::Delegate,
@@ -448,11 +451,7 @@ fn check_one(
         )?;
     }
     if let Some(expected) = item.expected_sha256 {
-        let now = match std::fs::read_to_string(&path) {
-            Ok(text) => Some(crate::brief_bind::bind(repo, &text)?.0),
-            Err(_) => None,
-        };
-        verify_page(&checked.brief, now.as_deref(), expected)?;
+        verify_page(&checked.brief, &bound, expected)?;
     }
     // Said once per configured path, whatever the number of briefs of the call.
     for found in &checked.evaluation.findings {
@@ -460,12 +459,6 @@ fn check_one(
             crate::json_out::warn("BRIEF_DESIGN_PATH_UNMATCHED", found.hint.clone());
         }
     }
-    let text = canon_store::eio::read_to_string(&path).map_err(|e| {
-        crate::read_cause::brief_unreadable(refuse(
-            crate::read_cause::brief_code(&e),
-            &format!("cannot read `{}`: {e}", checked.brief),
-        ))
-    })?;
     // Coverage rules (a flow step with no scenario or no failure case) gate
     // shipping, not approval: the human approves the scope before its
     // scenarios exist, and re-approves a changed scope mid-build (0.19 D3).
@@ -493,10 +486,6 @@ fn check_one(
         &checked.brief,
         excerpts.iter().map(|(line, text)| (*line, text.as_str())),
     );
-    let (bound, read) = crate::brief_bind::bind(repo, &text)?;
-    if let Some(expected) = item.expected_sha256 {
-        verify_page(&checked.brief, Some(&bound), expected)?;
-    }
     // A delegated approval cannot tell an approval file that does not read from a policy nobody approved, so it is refused by
     // that cause before its conditions are judged (0.61.6, #353).
     if let (Some(_), Some(refusal)) = (opts.delegated, &policy.unreadable) {
@@ -516,7 +505,7 @@ fn check_one(
                 session: &call.session,
             },
             call.note.as_deref(),
-            // `verify_shown` read the digest above: the one given is of the text as it is now.
+            // `verify_shown` compared the digest above: the one given is of this text.
             opts.shown
                 .is_some_and(|shown| shown.contains_key(checked.change.as_str())),
         )?),
@@ -767,12 +756,13 @@ enum Reader {
 }
 
 /// `Err` unless the digest that was read for `change` (`shown`) is the
-/// contract digest of the brief now: an approval is of what was read.
+/// contract digest `now` of the brief: an approval is of what was read.
 fn verify_shown(
     repo: &Path,
     change: &ChangeId,
     brief: &str,
     path: &Path,
+    now: &str,
     shown: &BTreeMap<String, String>,
     reader: Reader,
 ) -> Result<(), CliError> {
@@ -793,14 +783,7 @@ fn verify_shown(
             .field("/digest")
             .hint(atip::Hint::text(stale_hint(delegated))));
     };
-    let text = canon_store::eio::read_to_string(path).map_err(|e| {
-        crate::read_cause::brief_unreadable(refuse(
-            crate::read_cause::brief_code(&e),
-            &format!("cannot read `{brief}`: {e}"),
-        ))
-    })?;
-    let now = crate::brief_bind::bind(repo, &text)?.0;
-    if crate::shown::named(repo, change.as_str(), path, digest, &now)?.eq_ignore_ascii_case(&now) {
+    if crate::shown::named(repo, change.as_str(), path, digest, now)?.eq_ignore_ascii_case(now) {
         return Ok(());
     }
     if reader == Reader::Person {
@@ -1532,9 +1515,9 @@ fn lines_of(findings: &[&crate::brief_check::Finding]) -> String {
 
 /// `Err` unless `digest`, the contract digest of the brief as read now, is the one whose hex the page holds
 /// (`expected`): an edit outside the contract is no change of what the page showed.
-fn verify_page(brief: &str, digest: Option<&str>, expected: &str) -> Result<(), CliError> {
+fn verify_page(brief: &str, digest: &str, expected: &str) -> Result<(), CliError> {
     if digest
-        .and_then(|digest| digest.strip_prefix("sha256:"))
+        .strip_prefix("sha256:")
         .is_some_and(|hex| hex.eq_ignore_ascii_case(expected))
     {
         return Ok(());
