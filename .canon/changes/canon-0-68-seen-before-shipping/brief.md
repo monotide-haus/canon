@@ -25,6 +25,7 @@ Source: 이 저장소의 이슈 #438, #439, #440, #441. 설계: [Every completio
 | "Whether a blocker closed as fixed was really fixed" ([0.63.1의 브리프](.canon/changes/canon-0-63-1-open-blockers/brief.md), Out of scope) | F1. 출시할 때 다룬다 | 더한다. 위임 승인의 규칙은 바꾸지 않는다 |
 | 브리프 리뷰에서 나온 blocker는 나중의 통과한 브리프 리뷰로 끝난다 ([0.61.4의 브리프](.canon/changes/canon-0-61-4-brief-findings/brief.md)) | F1. 그대로 둔다. 그 리뷰가 곧 다시 본 것이다 | 없음 |
 | "역할 없는 호출은 거절하지 않는다", "역할 없는 닫기를 거절하는 일은 별도 변경이다" ([0.38의 브리프](.canon/changes/canon-0-38-finding-closer/brief.md)) | F3. 기각하거나 미룰 때는 거절한다 | 뒤집는다. 역할을 선언하면 막히는 일이 선언하지 않으면 된다. `fixed`로 닫는 것은 그대로 둔다 |
+| "사람이 `finding close`를 역할 없이 직접 하는 일은 그대로 된다" ([0.38의 브리프](.canon/changes/canon-0-38-finding-closer/brief.md), F4) | F3. `fixed`에만 남긴다. 사람도 기각하거나 미룰 때는 `--as reviewer`를 적는다 | 뒤집는다. 역할이 없는 호출이 사람인지 에이전트인지 canon은 모른다. 0.38의 브리프도 에이전트가 역할 없이 finding을 닫은 일에서 시작했다 |
 | "canon role, actor and session are claims" ([0.62의 브리프](.canon/changes/canon-0-62-role-binding/brief.md)) | F3. 역할과 세션은 지금처럼 부르는 쪽의 말이다 | 없음 |
 | "`canon status` names the same steps" as the gate ([0.61.4의 브리프](.canon/changes/canon-0-61-4-brief-findings/brief.md)) | F4. 출시의 모든 검사로 넓힌다 | 더한다. 워크플로를 비롯한 몇 검사는 `status`가 묻지 않는다 |
 | "only rounds recorded at or after it can break the cap" ([0.61.4의 상한 브리프](.canon/changes/canon-0-61-4-review-cap-since/brief.md)) | F1, F2. 이 판부터 적힌 기록에만 적용한다 | 방법이 다르다. 날짜를 정책에 적지 않고, 새 기록에 스스로 표시를 남긴다 |
@@ -68,20 +69,24 @@ User names: `status`, `gate check`, `subjects move`, `subjects get`, `findings c
 ### F1 고친 것을 한 번 읽는다
 
 - `fixed`로 닫은 blocker에는 지금처럼 닫은 뒤의 증거가 필요하다. 여기에 닫은 뒤의 리뷰 하나를 더한다. 둘의 순서는 상관없다.
-- 그 blocker가 증거를 다시 묻는 시나리오 가운데 하나를 리뷰하면 된다. 지금 유효한 서명된 리뷰여야 한다. chore의 blocker는 `reviews change`로도 된다.
+- blocker마다 따로 센다. 그 blocker가 증거를 다시 묻는 시나리오 가운데 하나를 리뷰하면 그 blocker가 끝난다. 지금 유효한 서명된 리뷰여야 한다. chore의 blocker는 `reviews change`로도 된다.
+- 시나리오를 적은 blocker는 적힌 것 가운데 하나여야 한다. 적지 않은 blocker는 subject의 증거가 있는 시나리오면 어느 것이든 된다.
 - 리뷰하는 이는 고친 이가 아니어야 한다. 그 시나리오의 증거를 남긴 행위자와 세션, blocker를 닫은 행위자와 세션이 모두 아니어야 한다. 리뷰어 역할로 닫은 이는 예외다. `distinct_actor`를 끈 저장소에서는 이것을 묻지 않는다.
 - 증거를 남기지 않은 세션이 리뷰어 역할로 직접 `fixed`로 닫았으면 그것이 읽은 것이다. 리뷰를 더 묻지 않는다. 닫은 기록에 세션이 없으면 이렇게 세지 않는다.
-- 리뷰 하나로 그 전에 닫힌 blocker가 모두 끝난다. 처음 지적한 리뷰어일 필요가 없고 새 라운드도 아니다. 그 뒤에 커밋이 늘어도 다시 묻지 않는다.
+- 리뷰 하나로 여러 blocker가 끝날 수 있다. 리뷰 전에 닫혔고 그 시나리오를 다시 묻는 blocker다. 처음 지적한 리뷰어일 필요가 없고 새 라운드도 아니다.
+- 시각으로만 판단한다. 커밋이 이어지는지는 보지 않으므로, 뒤에 커밋이 늘거나 하나로 합쳐 머지해도 다시 묻지 않는다. 같은 blocker를 다른 커밋으로 다시 닫아도 리뷰는 다시 묻지 않는다.
+- `reviews scenario`에 적히는 커밋에 고친 커밋이 들어 있지 않으면 경고한다. 리뷰는 적히고 센다. 고치기 전의 코드를 읽었을 수 있다고 리뷰어에게 알리는 것이다.
 - 브리프 리뷰에서 나온 blocker가 나중의 브리프 리뷰로 끝나는 규칙은 그대로다. 그때는 이 리뷰를 따로 묻지 않는다.
 - 거절과 `status`에는 고친 커밋과 `reviews scenario` 명령이 나온다. 커밋은 `--resolution-rev`로 닫은 기록에 이미 있다.
 - 같은 이가 같은 커밋에서 다시 리뷰하면 지금은 `unchanged`라고 하고 적지 않는다. 그 사이에 blocker가 닫혔으면 적는다.
 - `require_review`와 `block_on_findings`가 켜진 곳에서만 묻는다. 새 설정은 없다.
-- ==**이 판부터 닫은 blocker에만 묻는다.**== 새 판은 닫는 기록에 표시를 남기고, 표시가 없는 기록에는 지금의 규칙만 쓴다.
+- ==**이 판부터 닫은 blocker에만 묻는다.**== 새 판은 닫는 기록에 표시를 남기고, 표시가 없는 기록에는 지금의 규칙만 쓴다. `findings create`로 처음부터 `fixed`로 적은 blocker에도 표시를 남긴다.
+- 새 판으로 다시 닫으면 표시가 남는다. 옛 canon으로 다시 닫으면 표시가 사라지고, 옛 canon으로 도는 CI에서는 F1과 F2를 묻지 않는다. 그래서 모든 체크아웃과 CI를 먼저 올린다. 변경 기록에도 그렇게 적는다.
 - 사람은 `--override-reason`으로 지금처럼 출시할 수 있다.
 
 ### F2 바뀐 글로 다시 시험한다
 
-- 증거를 남길 때 그 시나리오의 단계를 요약한 값을 함께 적는다. Background, Given, When, Then, 표, Examples가 단계다. 제목, 설명, 태그는 넣지 않는다.
+- 증거를 남길 때 그 시나리오의 단계를 요약한 값을 함께 적는다. Background, Given, When, Then, 표, 여러 줄 글, Examples가 단계다. 제목, 설명, 태그는 넣지 않는다.
 - 커밋을 지정해 증거를 남기면 그 커밋의 글로 적는다.
 - 최신 증거에 적힌 값이 지금 글의 값과 다르면 그 증거는 `stale-evidence`다. 증거를 요구하는 자리마다 그렇다. `gate check`에서 실패하고 출시가 거절된다.
 - 실패에는 시나리오의 이름, 증거를 남긴 때, `evidence add` 명령이 나온다. `status`에도 같은 할 일이 나온다.
@@ -93,9 +98,10 @@ User names: `status`, `gate check`, `subjects move`, `subjects get`, `findings c
 ### F3 기각과 미룸은 리뷰어만 한다
 
 - `rejected`나 `deferred`로 닫을 때 `--as`, `CANON_ROLE`, `--role` 어디에도 역할이 없으면 거절한다. 코드는 다른 역할일 때와 같은 `FINDING_ROLE_DENIED`다.
-- `evidence add`, `reviews scenario`, `workflows done`도 역할이 없으면 거절한다. 그 규칙을 따른다.
-- 리뷰어 역할이라도 그 finding이 다루는 시나리오의 증거를 남긴 세션이면 거절한다. `reviews scenario`가 `SELF_REVIEW`로 거절하는 것과 같다.
-- 세션은 다른 명령처럼 `--session`, `CANON_SESSION`, 하니스의 변수 순서로 찾는다. 지금은 하니스의 변수를 읽지 않는다. 어디에도 없으면 거절하지 않고, 세션이 없는 기록으로 남긴다.
+- `evidence add`와 `reviews scenario`도 역할이 없으면 거절한다. `workflows done`은 단계에 역할이 정해져 있을 때만 거절한다.
+- 리뷰어 역할이라도, 다른 세션이 낸 blocker를 그 시나리오의 증거를 남긴 세션이 기각하거나 미루면 거절한다. 시나리오를 적지 않은 blocker는 subject의 증거가 있는 시나리오를 모두 본다. 자기 세션이 낸 finding과 blocker보다 가벼운 finding은 닫을 수 있다. `distinct_actor`를 끈 저장소에서는 세션을 견주지 않는다.
+- 세션은 `--session`, `CANON_SESSION`, 하니스의 변수 순서로 찾는다. 지금은 하니스의 변수를 읽지 않는다. 어디에도 없으면 거절하지 않고, 세션이 없는 기록으로 남긴다.
+- 저자의 하니스에서 띄운 리뷰어는 저자의 변수를 물려받는다. 그 리뷰어는 `--session`에 자기 세션을 적으면 된다. 하니스의 변수와 다른 값도 지금처럼 받는다. 거절에 이 방법이 나온다.
 - 거절하면 아무것도 적지 않는다. 답에는 리뷰어의 명령과, 고쳤을 때 `fixed`로 닫는 명령이 나온다.
 - `fixed`로 닫는 것과 `findings create`로 처음부터 기각된 finding을 적는 것은 지금과 같다.
 - 사람은 자기 셸에서 `--as reviewer`로 기각한다. 출시할 때의 `--override-reason`도 그대로다.
@@ -119,9 +125,8 @@ User names: `status`, `gate check`, `subjects move`, `subjects get`, `findings c
 - F2: Then을 바꾸고 리뷰만 다시 받으면 출시가 거절되고 `stale-evidence`가 나온다. 새 증거를 남기면 리뷰를 더 받지 않고 출시된다.
 - F2: 제목, 설명, 태그만 바꾸면 증거는 그대로 유효하다.
 - F2 실패 경로: 값이 없는 옛 증거의 시나리오를 바꾸면 지금과 같은 답이 나온다.
-- F3: 역할 없이 `rejected`나 `deferred`로 닫으면 `FINDING_ROLE_DENIED`로 거절되고, blocker가 열린 채로 출시를 막는다.
-- F3: 증거를 남긴 세션이 `--as reviewer`로 기각해도 거절된다. 하니스의 변수로만 알 수 있는 세션도 그렇다.
-- F3 실패 경로: 역할 없이 `fixed`로 닫으면 지금처럼 닫힌다. 세션 없이 `--as reviewer`로 기각하면 닫힌다.
+- F3: 증거를 남긴 세션이 다른 세션의 blocker를 `--as reviewer`로 기각해도 거절된다. 하니스의 변수로만 알 수 있는 세션도 그렇다.
+- F3 실패 경로: 역할 없이 `fixed`로 닫으면 지금처럼 닫힌다. 세션 없이 `--as reviewer`로 기각하거나, 그 세션이 스스로 낸 blocker를 기각하거나, 가벼운 finding을 기각하면 닫힌다.
 - F4: 단계 하나가 남은 변경에서 `status`에 그 단계의 `workflows done`이 나오고 출시 명령은 나오지 않는다. 단계를 끝내면 출시 명령이 나오고, 실행하면 출시된다.
 - F4 실패 경로: 워크플로 설정을 읽을 수 없으면 출시 명령 대신 그 까닭이 나온다.
 
