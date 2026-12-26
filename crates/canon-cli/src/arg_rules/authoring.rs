@@ -240,7 +240,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["delegated", "digest", "changes"],
                     code: "INPUT_INVALID",
-                    description: "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then.",
+                    description: "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it), and has to when the brief changed since the plan review it rests on (`EDITS_UNSHOWN`). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then.",
                     rejects: &[
                         "canon briefs approve add-login add-search --as orchestrator --actor impl --session s1 --delegated --digest add-login=sha256:0123456789abcdef",
                         "canon briefs approve add-login --as orchestrator --actor impl --session s1 --delegated --digest add-login=sha256:0123456789abcdef --digest other=sha256:0123456789abcdef",

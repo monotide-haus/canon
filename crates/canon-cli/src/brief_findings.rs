@@ -15,7 +15,9 @@
 //! it read is the brief's, 0.62) settles the finding when it says `approve`, is of a later round than the finding and the
 //! review that raised it, and is by a reviewer and session no author record made up to that review names. So what keeps a
 //! plan review valid keeps the finding settled: an edit outside the contract does, and an edit of a contract section or a
-//! later `revise` opens it again.
+//! later `revise` opens it again. Where the policy in force says a review holds through later edits (0.67, `review_holds:
+//! later-edits`), an edit that adds no risk keeps the finding settled too, and one that adds
+//! a risk, a value of `touches` alone included, opens it again ([`crate::delegation::settling_review`]).
 //!
 //! Once the change shipped, as the history proves it ([`crate::change_state::ship_proof`]), any brief
 //! review that meets those conditions settles it for good, whatever text it was of and whatever was recorded since.
@@ -30,7 +32,6 @@ use std::path::Path;
 use canon_gate::history::{archived_reviews, review_history, unreadable_archived_reviews};
 use canon_gate::review_gate::{fixed_blockers, BriefReview, BriefStep, FixedBlocker};
 use canon_gate::GateContext;
-use canon_ingest::contract::Standing;
 use canon_model::{paths, ChangeId, Finding, FindingStage, PlanVerdict, RecordKind, Review};
 
 use crate::authors::{self, Author};
@@ -56,15 +57,8 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
     let brief = brief_now(repo, change);
     // Newest first, so a 0.61 review asks git for history only when the newer ones no longer stand.
     let latest = brief.as_ref().ok().and_then(|(text, judge)| {
-        crate::delegation::plan_reviews(review_history(ctx), change)
-            .into_iter()
-            .rev()
-            .find(|review| {
-                matches!(
-                    crate::delegation::review_standing(judge, review, text),
-                    Standing::Stands { .. }
-                )
-            })
+        let reviews = crate::delegation::plan_reviews(review_history(ctx), change);
+        crate::delegation::settling_review(repo, judge, &reviews, text)
     });
     let short = latest.and_then(|review| falls_short(review, after, &records.list));
     // Set when an older approval would settle the finding, had the history proven the ship.

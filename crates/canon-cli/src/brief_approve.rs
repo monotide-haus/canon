@@ -33,7 +33,8 @@
 //! one or more change ids (0.31): one name and answer for all, every id checked
 //! before any is written ([`approve_all`]), and one refused id refuses the call
 //! (the first refused id's code, with `details` for each). canon's approval
-//! line is replaced, so re-approving leaves exactly one; an approval that
+//! line is replaced, so re-approving leaves exactly one; a person's own approval that still stands is replaced by a
+//! person alone: a delegated one over it is refused (`PERSON_APPROVED`, 0.67, #416). An approval that
 //! still stands, with the same answer over the same code, writes nothing.
 //! Canon cannot tell a human from an agent running this command: the
 //! skill makes it a human stop, and `--note` carries their words.
@@ -170,8 +171,8 @@ impl RelayAnswer {
 }
 
 impl Report for Approved {
-    /// 1.1: `title` (0.62.3).
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.2: `delegation.editsSinceReview` (0.67); 1.1: `title` (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// How a human line names the title beside a digest.
@@ -251,8 +252,8 @@ pub struct ApprovedMany {
 }
 
 impl Report for ApprovedMany {
-    /// 1.1: `title` of each approval (0.62.3).
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.2: `delegation.editsSinceReview` of each approval (0.67); 1.1: `title` of each approval (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// The next step for each code [`approve`] refuses with.
@@ -515,6 +516,9 @@ fn check_one(
                 session: &call.session,
             },
             call.note.as_deref(),
+            // `verify_shown` read the digest above: the one given is of the text as it is now.
+            opts.shown
+                .is_some_and(|shown| shown.contains_key(checked.change.as_str())),
         )?),
         None => None,
     };
@@ -966,6 +970,10 @@ fn write_one(
     cs.reference_waivers.clone_from(&checked.waivers);
     cs.replaced_unrecorded.clone_from(&checked.unrecorded);
     cs.untouched.clone_from(&checked.untouched);
+    cs.edits_since_review = checked
+        .delegation
+        .as_ref()
+        .and_then(|delegation| delegation.edits.clone());
     cs.relay = relay.cloned();
     if relay.is_some() {
         cs.on_behalf_of = Some(checked.by.clone());
@@ -1156,6 +1164,9 @@ fn refused_many(refused: Vec<(String, CliError)>) -> CliError {
         if matches!(
             e.code(),
             "POLICY_APPROVAL_CORRUPT" | "POLICY_APPROVAL_DENIED" | "POLICY_APPROVAL_UNAVAILABLE"
+        ) || matches!(
+            e.reason_name(),
+            Some("PERSON_APPROVED" | "EDITS_NEED_REVIEW" | "EDITS_UNSHOWN")
         ) {
             return crate::cli_error::with_message(e, message);
         }

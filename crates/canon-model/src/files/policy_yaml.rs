@@ -403,6 +403,35 @@ pub struct DelegationEntry {
     pub untouched: Option<Vec<crate::files::brief::Touch>>,
     /// A CEL expression over the brief's `Change` record.
     pub when: Option<CelSpec>,
+    /// What an approving plan review counts for (0.67), under `requires: clean-plan-review` alone; `this-text` without it.
+    pub review_holds: Option<ReviewHolds>,
+}
+
+/// `delegation[].review_holds` (0.67): under `this-text` a plan review counts for the text it read, under `later-edits`
+/// for every later edit of the brief too, until its change ends, as an approval does. An edit that adds a risk still
+/// needs a new review.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReviewHolds {
+    #[default]
+    ThisText,
+    LaterEdits,
+}
+
+impl ReviewHolds {
+    pub const ALL: [Self; 2] = [Self::ThisText, Self::LaterEdits];
+
+    /// The value as the policy spells it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ThisText => "this-text",
+            Self::LaterEdits => "later-edits",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|one| one.as_str() == value)
+    }
 }
 
 /// `approval:` (and its earlier spelling `risk_approvals:`).

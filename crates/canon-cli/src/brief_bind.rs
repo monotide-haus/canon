@@ -60,6 +60,11 @@ pub struct Judge {
 }
 
 impl Judge {
+    /// The repository whose brief is judged.
+    pub(crate) fn repo(&self) -> &Path {
+        &self.repo
+    }
+
     pub fn new(repo: &Path, change: &ChangeId) -> Result<Judge, CliError> {
         Ok(Self::with_required(repo, change, required_now(repo)?))
     }

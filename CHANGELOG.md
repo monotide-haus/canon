@@ -6,6 +6,8 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).
 
+A repository can let a plan review that approved count for later edits of the brief, and a delegated approval no longer replaces a person's own (`canon-0-67-approvals`, #431, #416).
+
 ### Before you upgrade
 
 - **Upgrade every checkout and every CI before you write the new settings.** A canon older than 0.67 refuses a `canon.yaml` whose `items.sources` has `built_by`, `scenarios` or `open_while`. It does not know the new kind of record either, so upgrade before the first `canon directives mark` too.
@@ -13,6 +15,8 @@ canon says what became of the directives a team was given, from the works and it
 - A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=directive_event/` before it can use `canon directives mark`, which refuses and names the line until it is there. A repository that uses no such line is told nothing.
 - The same holds for `roadmap.works`.
 - With a roadmap, the answers of `works list` and `works get` have the milestones of each work. With or without one, a row of `works list` also has when the work moved and what stands.
+- Upgrade every checkout and every CI before you write `review_holds` in a `delegation:` entry too. A canon older than 0.67 reads the entry as invalid: it gives no authority, `canon status` names the unknown key, and `canon policy approve` refuses the policy. A person approves the changed policy.
+- `canon briefs approve --delegated` on a brief a person approved is refused with `PERSON_APPROVED` (exit 2) while that approval holds. A script that ran it anyway can take the refusal as "already approved".
 
 ### Added
 
@@ -24,6 +28,11 @@ canon says what became of the directives a team was given, from the works and it
 - `canon works list` and `works get` name the milestones of a work: those whose roadmap names it or counts an item it is about, scenarios below a named item included. `milestonesUnknown` says when not everything was read; neither command waits for another repository to be read. `canon works list --milestone <id|none|unknown>` picks, `<owner/name>:<id>` for a milestone of another repository; an id no roadmap has is refused.
 - `roadmap.works: require` in `canon.yaml`: `canon works open` and `works describe` refuse a work of no milestone with `WORK_MILESTONE_REQUIRED` until `--off-roadmap <reason>` says why; `works get` shows the reason.
 - Each row of `canon works list` has `movedAt` and the `waits` that stand, and a question, wait or block says `at`, when it was asked or began. They belong to the work on a board of works, which this release does not build: they come ahead of it, for a screen that reads the list often.
+- `review_holds: later-edits` in a `delegation:` entry with `requires: clean-plan-review` (#431): a plan review that approved counts for every later edit of the brief until its change ends. `canon briefs approve --delegated` is refused with `EDITS_UNSHOWN` until the call names the digest of the text read, and tells the sections changed since the review; `canon briefs get` lists them, and `canon briefs get --body` warns with `BRIEF_EDITED_SINCE_REVIEW`. The approval record keeps the digest reviewed, the digest approved and the sections changed. An edit that adds a value to `touches`, leaves the brief without `touches`, or adds a line about deleting or contacting needs a new review (`EDITS_NEED_REVIEW`); canon does not search the text for spending or for a person's hands. A blocker a later approving review settled stays settled for `canon gate check` through the edits that need no new review. Without the line, or with `this-text`, reviews count as before.
+
+### Fixed
+
+- A delegated approval replaced a person's own approval of the same brief and said nothing of it (#416). It is refused with `PERSON_APPROVED`, which names the person and the time, and nothing is written for any brief of the call. A person still replaces their own answer or a delegated one with `--approver`.
 
 ## 0.66.0 (2026-12-28)
 

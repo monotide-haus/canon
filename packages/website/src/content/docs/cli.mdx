@@ -87,6 +87,10 @@ Check a change's brief (PRD format) and see the next steps; never edits.
 | `canon briefs list` | none | none | read: List every change's brief: waiting, approved or edited since its approval, and its open findings | `canon briefs list --json` |
 {/* canon:generated cli-briefs end */}
 
+`canon briefs approve --delegated` records an approval for the owner, under a `delegation:` entry of the approved policy, after an independent review of the brief. Without more, an edit of the brief after that review asks for another review. An entry with `review_holds: later-edits` lets a review that approved count for later edits too: the first call is refused with `EDITS_UNSHOWN` and names the sections that changed and the `--digest` to pass, the second records the approval with those sections. An edit that adds a value to `touches`, or a line about deleting or contacting, still needs a new review (`EDITS_NEED_REVIEW`). canon does not search the text for spending or for steps only a person can do, so read the changed sections first.
+
+A delegated approval does not replace a person's own that still holds: it is refused with `PERSON_APPROVED`, which names the person and the time. The brief is approved already.
+
 ### `canon changes`
 
 {/* canon:generated cli-changes begin */}

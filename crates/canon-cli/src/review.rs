@@ -1144,9 +1144,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let asked = crate::brief_words::with_answers(&unix, &parsed, &words);
     let answers = Some(crate::brief_words::answers(&parsed))
         .filter(|answers| approving && !answers.is_empty());
+    let risk_lines = (approving && crate::delegation::reviews_may_hold(&repo))
+        .then(|| crate::brief_words::recorded_lines(&unix, &parsed, &words, &read.required));
     review.brief_read = Some(canon_model::files::brief::BriefRead {
         pins,
         answers,
+        risk_lines,
         ..read
     });
     review.reviewer_provider.clone_from(&args.reviewer_provider);

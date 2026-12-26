@@ -5,10 +5,16 @@
 //! Every line of the body is read, whatever its section: fenced code and the title too, the frontmatter, HTML comments
 //! and canon's `Approved:` line not. A line is asked about when it holds a word of a kind's list, ignoring letter case,
 //! negated or quoted as well: telling what a sentence means is the reader's part.
+//!
+//! Under `review_holds: later-edits` (0.67) the same words find the lines an edit added after the plan review
+//! ([`risk_lines`]), whether or not the entry has an `untouched`. There is no list for spending or for a person's hands:
+//! only `touches` says those.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_ingest::brief::Brief;
+use canon_ingest::contract;
 use canon_model::files::brief::{Touch, Waiver};
 use canon_model::files::policy_yaml::BriefsSection;
 use canon_model::paths;
@@ -170,7 +176,74 @@ pub struct Asked {
 
 /// The asked lines of the brief `text`, parsed as `brief`, in file order. `text` has `\n` line endings.
 pub fn asked(text: &str, brief: &Brief, words: &Words) -> Vec<Asked> {
-    let approved = canon_ingest::contract::approval_line(text).map(|index| index + 1);
+    lines_of(text, brief, words, &words.kept)
+}
+
+/// A line of the contract that holds a word of deleting or contacting ([`risk_lines`]).
+#[derive(Debug, Clone)]
+pub struct RiskLine {
+    /// The name of its contract section.
+    pub section: String,
+    /// `sha256:<hex>` of the line, its runs of white space made one: what a review records of it.
+    pub digest: String,
+    pub asked: Asked,
+}
+
+/// The lines of the contract that hold a word of deleting or contacting, whatever the policy keeps for a person (0.67), each
+/// once, in file order. Materials, the title and the `Source:` line are outside the contract and are left out. `required` are the
+/// sections the repository requires.
+pub fn risk_lines(text: &str, brief: &Brief, words: &Words, required: &[String]) -> Vec<RiskLine> {
+    let layout = contract::layout(text, required);
+    let mut lines = lines_of(text, brief, words, &[Touch::Deletion, Touch::Contact]);
+    lines.dedup_by_key(|asked| asked.line);
+    lines
+        .into_iter()
+        .filter_map(|asked| {
+            let index = asked.line - 1;
+            let section = if layout.whole {
+                contract::WHOLE.to_string()
+            } else if [layout.title_line, layout.source_line].contains(&Some(index)) {
+                return None;
+            } else {
+                layout
+                    .parts
+                    .iter()
+                    .find(|part| part.bound && part.lines.contains(&index))?
+                    .name
+                    .clone()
+            };
+            Some(RiskLine {
+                section,
+                digest: format!(
+                    "sha256:{}",
+                    crate::brief_approve::sha256_hex(asked.text.as_bytes())
+                ),
+                asked,
+            })
+        })
+        .collect()
+}
+
+/// [`risk_lines`] as a plan review records them: the digests of each section's lines, each once.
+pub fn recorded_lines(
+    text: &str,
+    brief: &Brief,
+    words: &Words,
+    required: &[String],
+) -> BTreeMap<String, Vec<String>> {
+    let mut sections: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for line in risk_lines(text, brief, words, required) {
+        let digests = sections.entry(line.section).or_default();
+        if !digests.contains(&line.digest) {
+            digests.push(line.digest);
+        }
+    }
+    sections
+}
+
+/// The lines of `text` that hold a word of one of the kinds `wanted`, in file order.
+fn lines_of(text: &str, brief: &Brief, words: &Words, wanted: &[Touch]) -> Vec<Asked> {
+    let approved = contract::approval_line(text).map(|index| index + 1);
     let mut found = Vec::new();
     for line in canon_ingest::brief::body_lines(text) {
         if line.text.is_empty() || approved == Some(line.no) {
@@ -182,9 +255,7 @@ pub fn asked(text: &str, brief: &Brief, words: &Words) -> Vec<Asked> {
             (Touch::Deletion, &words.deletion),
             (Touch::Contact, &words.contact),
         ] {
-            if !words.kept.contains(&touch)
-                || !list.iter().any(|word| lower.contains(word.as_str()))
-            {
+            if !wanted.contains(&touch) || !list.iter().any(|word| lower.contains(word.as_str())) {
                 continue;
             }
             let section = brief

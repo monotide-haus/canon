@@ -445,6 +445,24 @@ fn persons_approval<'a>(
     Some((person, person.brief_digest.as_deref()?))
 }
 
+/// The approval in force of `change` that is a person's own answer, one an agent relayed included, while it holds for the
+/// brief `text` (0.67, #416): a delegated approval would take its place and add nothing.
+pub(crate) fn persons_standing(
+    repo: &Path,
+    states: &[canon_model::ChangeState],
+    change: &ChangeId,
+    text: &str,
+) -> Option<canon_model::ChangeState> {
+    let head = crate::change_state::approved_head(states, change)?;
+    let delegated = delegation_from_record(&head, None).is_some()
+        || head
+            .legacy_line
+            .as_deref()
+            .and_then(crate::delegation::parse_marker)
+            .is_some();
+    (!delegated && approval_in(repo, states, change, text).approved()).then_some(head)
+}
+
 /// Reconstruct [`crate::delegation::ApprovalDelegation`] from an authoritative `ChangeState`
 /// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4). A record
 /// with a delegation's authority and no plan review rests on the approver's own reading (0.61.3).
@@ -491,6 +509,7 @@ pub(crate) fn delegation_from_record(
         policy_digest,
         requires,
         review_id: head.review_id.as_ref().map(ToString::to_string),
+        edits: head.edits_since_review.clone(),
     })
 }
 

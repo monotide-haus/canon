@@ -328,6 +328,19 @@
             "type": "string"
           }
         },
+        "risk_lines": {
+          "description": "Contract section name → `sha256:<hex>` of each of its lines that held a word of deleting or contacting (0.67):\npresent, also when empty, on an approving plan review recorded under a delegation with `review_holds:\nlater-edits`. What tells such a line an edit added to a section from one the review read there.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
         "touches": {
           "description": "The frontmatter's `touches`; `None` when the brief had no such key.",
           "type": [

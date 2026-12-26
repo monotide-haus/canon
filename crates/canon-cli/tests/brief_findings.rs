@@ -1002,3 +1002,75 @@ fn gate_brief_findings_22_a_ship_that_cannot_be_told_waits_for_an_approval_of_th
     review(repo, "r3", 3, "approve");
     assert_settled(repo, "after an approve of the current text");
 }
+
+// ── 0.67: a review that holds through later edits (#431) ──
+
+const LATER_EDITS: &str = "\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n    review_holds: later-edits\n";
+
+/// The planner writes and records the brief of `b` that touches nothing, whose last section says `scope`.
+fn edit_untouching(repo: &Path, scope: &str) {
+    std::fs::write(
+        change_file(repo, "brief.md"),
+        format!("---\ntouches: []\n---\n\n{}", brief(scope)),
+    )
+    .unwrap();
+    attribute(repo);
+}
+
+/// The blocker of round 1, closed `fixed` and settled by the approving review of round 2, under `policy` as a person approved it.
+fn settled_under(policy: &str) -> Fixture {
+    let fixture = shipped_with_draft();
+    let repo = fixture.repo();
+    set_policy(repo, policy);
+    ok(
+        repo,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    let raised_in = review(repo, "r1", 1, "revise");
+    raise(repo, 1, &["--review", &raised_in]);
+    edit_untouching(repo, "Social sign-in and passkeys.");
+    close(repo, 1);
+    review(repo, "r2", 2, "approve");
+    assert_settled(repo, "the approving review");
+    fixture
+}
+
+/// gate.review-holds.11 (F4): the approving review keeps the blocker settled through an edit that adds no risk.
+#[test]
+fn gate_review_holds_11_a_settled_blocker_stays_settled_through_later_edits() {
+    let fixture = settled_under(&format!("{POLICY}{LATER_EDITS}"));
+    let repo = fixture.repo();
+    edit_untouching(repo, "Social sign-in, passkeys and one-time codes.");
+    assert_settled(repo, "the edit");
+}
+
+/// gate.review-holds.12 (F4, failure path): without the setting, without the policy's approval, and when the edit adds a risk (a line, or a
+/// value of `touches` alone), the gate asks for the next round.
+#[test]
+fn gate_review_holds_12_the_gate_asks_again_without_the_setting_and_for_a_new_risk() {
+    let fixture = settled_under(POLICY);
+    let repo = fixture.repo();
+    edit_untouching(repo, "Social sign-in, passkeys and one-time codes.");
+    waits_for_review(repo, 3);
+
+    let later = format!("{POLICY}{LATER_EDITS}");
+    let fixture = settled_under(&later);
+    let repo = fixture.repo();
+    edit_untouching(repo, "Deleting the account.");
+    waits_for_review(repo, 3);
+
+    // The value alone: the contract is the one the review read.
+    let text = std::fs::read_to_string(change_file(repo, "brief.md")).unwrap();
+    std::fs::write(
+        change_file(repo, "brief.md"),
+        text.replace("touches: []", "touches: [money]")
+            .replace("Deleting the account.", "Social sign-in and passkeys."),
+    )
+    .unwrap();
+    waits_for_review(repo, 3);
+
+    edit_untouching(repo, "Social sign-in, passkeys and one-time codes.");
+    assert_settled(repo, "the edit without the risk");
+    set_policy(repo, &format!("{later}# edited\n"));
+    waits_for_review(repo, 3);
+}

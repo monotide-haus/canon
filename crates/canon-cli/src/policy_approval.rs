@@ -136,7 +136,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     )
     .reason("POLICY")
     .hint(atip::Hint::text(
-        format!("drop what the message names from the entry{} (or set `requires: approver-reading`), then approve the policy again", crate::served::within(canon_model::paths::POLICY_FILE)),
+        format!("drop what the message names from the entry{} (or, for another act than `brief-approve`, set `requires: approver-reading`), then approve the policy again", crate::served::within(canon_model::paths::POLICY_FILE)),
     )))
 }
 

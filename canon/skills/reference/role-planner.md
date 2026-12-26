@@ -713,7 +713,7 @@ When the owner delegated the approval (`delegation:` in the approved policy; `ca
 brief does not wait for a human: an independent reviewer records a plan review (`canon reviews brief`), and on `revise` or an open
 `blocker` you fix the brief, run `canon briefs check`, close the findings (`canon findings close <slug>_<n>_<k>
 --disposition fixed`, or `rejected --reason "<why>"` for a finding you do not accept), and a new independent reviewer records the
-next round. The earlier round no longer counts once the brief's contract changes; after a fix outside it (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records the next round. After round 3 with P0 or P1 findings still open, stop and
+next round. The earlier round no longer counts once the brief's contract changes, unless it is an `approve` and the entry has `review_holds: later-edits` (0.67): then it counts until an edit adds a risk (a value in `touches`, or a line about deleting or contacting), so write `touches` before the review; after a fix outside it (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records the next round. After round 3 with P0 or P1 findings still open, stop and
 report to the owner. The orchestrator then approves with `canon briefs approve <slug> --as orchestrator --actor <id> --delegated`.
 When the entry says `requires: approver-reading` (0.61.3), no plan review is needed: another session with the delegated role reads the
 brief and approves it with the same call and its own `--note`.

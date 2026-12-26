@@ -91,6 +91,10 @@ Check a change's brief (PRD format) and see the next steps; never edits.
 | `canon briefs list` | none | none | 읽기: List every change's brief: waiting, approved or edited since its approval, and its open findings | `canon briefs list --json` |
 {/* canon:generated cli-briefs end */}
 
+`canon briefs approve --delegated`는 승인된 정책의 `delegation:` 항목에 따라, 독립된 리뷰가 끝난 brief를 주인 대신 승인한다. 따로 정하지 않으면 리뷰 뒤에 brief를 고칠 때마다 리뷰를 다시 받아야 한다. 항목에 `review_holds: later-edits`를 적으면 통과한 리뷰가 그 뒤에 고친 글에도 유효하다. 첫 호출은 `EDITS_UNSHOWN`으로 거절되면서 바뀐 절과 다시 적을 `--digest`를 알려 주고, 두 번째 호출이 바뀐 절과 함께 승인을 기록한다. `touches`에 값을 더하거나 삭제나 연락을 말하는 줄을 더한 글은 여전히 새 리뷰가 필요하다(`EDITS_NEED_REVIEW`). 돈이 드는 일과 사람만 할 수 있는 일은 canon이 글에서 찾지 않으므로, 바뀐 절을 먼저 읽는다.
+
+사람이 직접 한 승인이 유효하면 위임 승인은 그것을 바꾸지 못한다. 승인한 사람과 시각을 알리며 `PERSON_APPROVED`로 거절되고, brief는 이미 승인된 상태다.
+
 ### `canon changes`
 
 {/* canon:generated cli-changes begin */}
