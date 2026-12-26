@@ -478,10 +478,9 @@ fn validate_roadmap_file(
             "`schemaVersion` must be integer `2`",
         )),
     }
-    let stage_ids = obj
-        .get("stages")
-        .map(|stages| validate_stages(stages, &format!("{rel_label}#/stages"), violations))
-        .unwrap_or_default();
+    let stage_ids = obj.get("stages").map_or_else(BTreeSet::new, |stages| {
+        validate_stages(stages, &format!("{rel_label}#/stages"), violations)
+    });
 
     let Some(milestones_arr) = obj.get("milestones").and_then(Value::as_array) else {
         violations.push(schema_violation(
