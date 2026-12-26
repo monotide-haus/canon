@@ -13740,6 +13740,13 @@
               "directive": {
                 "$ref": "#/schemas/DirectiveLine"
               },
+              "notRead": {
+                "description": "What could not be read, each thing once.",
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
               "onlyRepository": {
                 "description": "The one repository that was read, where no server knows the others.",
                 "type": [
@@ -13770,7 +13777,7 @@
                 "type": "boolean"
               },
               "counted": {
-                "description": "It and all below it, one by one; `directives get` alone shows them.",
+                "description": "It and all below it, one by one. `directives list` shows them only for a number without an `id`, which `directives get`\ncannot take.",
                 "items": {
                   "$ref": "#/schemas/DirectiveItem"
                 },
@@ -13863,7 +13870,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that holds a character an id cannot hold.",
+                "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that `get` cannot take, because it holds a\ncharacter an id cannot hold or because that id is another number. The line then shows all that `get` would.",
                 "type": [
                   "string",
                   "null"
@@ -13895,12 +13902,14 @@
                   "null"
                 ]
               },
-              "notRead": {
-                "description": "What could not be read; with one or more every state but `in_work` is `unknown`.",
-                "items": {
-                  "$ref": "#/schemas/Unread"
-                },
-                "type": "array"
+              "notReadCount": {
+                "description": "How many of the things under the answer's `notRead` leave this state unsure; with one or more every state but `in_work`\nis `unknown`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "parts": {
                 "description": "The things it asks for that a work or a line names. Whether there are more is in its ledger.",
@@ -13913,7 +13922,7 @@
                 "$ref": "#/schemas/DirectiveState"
               },
               "works": {
-                "description": "The works that decide.",
+                "description": "The works that decide: those that name it, or those that the items it is settled into owe their states to.",
                 "items": {
                   "$ref": "#/schemas/DirectiveWork"
                 },
@@ -14009,7 +14018,7 @@
             "type": "string"
           },
           "DirectiveWork": {
-            "description": "A work that names a directive.",
+            "description": "A work that names a directive, or that is about an item one is settled into.",
             "properties": {
               "directive": {
                 "description": "The number it names, when that is the whole of the one asked for.",
@@ -14315,7 +14324,7 @@
                 "type": "boolean"
               },
               "counted": {
-                "description": "It and all below it, one by one; `directives get` alone shows them.",
+                "description": "It and all below it, one by one. `directives list` shows them only for a number without an `id`, which `directives get`\ncannot take.",
                 "items": {
                   "$ref": "#/schemas/DirectiveItem"
                 },
@@ -14408,7 +14417,7 @@
                 "type": "string"
               },
               "id": {
-                "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that holds a character an id cannot hold.",
+                "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that `get` cannot take, because it holds a\ncharacter an id cannot hold or because that id is another number. The line then shows all that `get` would.",
                 "type": [
                   "string",
                   "null"
@@ -14440,12 +14449,14 @@
                   "null"
                 ]
               },
-              "notRead": {
-                "description": "What could not be read; with one or more every state but `in_work` is `unknown`.",
-                "items": {
-                  "$ref": "#/schemas/Unread"
-                },
-                "type": "array"
+              "notReadCount": {
+                "description": "How many of the things under the answer's `notRead` leave this state unsure; with one or more every state but `in_work`\nis `unknown`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "parts": {
                 "description": "The things it asks for that a work or a line names. Whether there are more is in its ledger.",
@@ -14458,7 +14469,7 @@
                 "$ref": "#/schemas/DirectiveState"
               },
               "works": {
-                "description": "The works that decide.",
+                "description": "The works that decide: those that name it, or those that the items it is settled into owe their states to.",
                 "items": {
                   "$ref": "#/schemas/DirectiveWork"
                 },
@@ -14478,6 +14489,13 @@
                 "description": "In the order they were asked for, each once.",
                 "items": {
                   "$ref": "#/schemas/DirectiveLine"
+                },
+                "type": "array"
+              },
+              "notRead": {
+                "description": "What could not be read, each thing once, whichever of the lines it concerns.",
+                "items": {
+                  "$ref": "#/schemas/Unread"
                 },
                 "type": "array"
               },
@@ -14587,7 +14605,7 @@
             "type": "string"
           },
           "DirectiveWork": {
-            "description": "A work that names a directive.",
+            "description": "A work that names a directive, or that is about an item one is settled into.",
             "properties": {
               "directive": {
                 "description": "The number it names, when that is the whole of the one asked for.",
@@ -82644,6 +82662,11 @@
             "code": "DELEGATION_INVALID",
             "fix": "Correct the entry in `.canon/policy.yaml`, then have the human approve the policy with `canon policy approve`; `canon init-check` confirms.",
             "meaning": "an entry of `delegation:` in .canon/policy.yaml gives no authority (a key missing or unknown, an act or condition this release does not know or the act does not take, more than one act, a `to` that is no canon role, a blank or multi-line `approver`, or two entries for one role and act), or the key is not a list; the message names the entry's position in the list, from 0"
+          },
+          {
+            "code": "DIRECTIVE_ITEMS_UNCHECKED",
+            "fix": "Run `canon directives get <number>`: an item that shows `builtSince: false` and is built was built before the line.",
+            "meaning": "`directives mark` recorded that a directive is settled into items, and could not tell whether one of them was built before that line"
           },
           {
             "code": "DISPATCH_DIFF_RECORDS_UNAVAILABLE",

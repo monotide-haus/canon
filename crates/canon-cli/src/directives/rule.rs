@@ -1217,10 +1217,9 @@ mod tests {
         known.unsure.insert("app".into(), vec![unread("app")]);
         let judged = known.judge("41");
         assert_eq!(judged.not_read, [&unread("app"), &unread("app:d#a")]);
-        known
-            .items
-            .values_mut()
-            .for_each(|item| item.not_read.clear());
+        for item in known.items.values_mut() {
+            item.not_read.clear();
+        }
         assert_eq!(known.judge("41/1").state, Unknown);
     }
 
