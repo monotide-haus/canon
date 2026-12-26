@@ -568,9 +568,11 @@ pub fn step_subject(change: &ChangeId, effective: &Effective, step: &Step) -> St
 }
 
 /// The checks of a tag for a command that writes a record: run only when the call gives a tag or the repository is in
-/// required mode, so a repository without workflows reads nothing more than before.
+/// required mode, so a repository without workflows reads nothing more than before. `records` is the repository's ledger,
+/// or as much of it as the changes turn on.
 pub fn check_tag(
     repo: &Path,
+    records: &Snapshot,
     tag: &Tag,
     changes: &[ChangeId],
     tolerance: &mut Tolerance<'_>,
@@ -582,9 +584,8 @@ pub fn check_tag(
         }
         return allow_untagged(changes, tolerance).map(|()| None);
     }
-    let records = Snapshot::new(&repo.join(canon_store::storage::LEDGER_ROOT));
     let flows = FlowChangesIndex::lazy();
-    let ctx = Context::load(repo, &records, &flows)?;
+    let ctx = Context::load(repo, records, &flows)?;
     ctx.check_tag(tag, changes, tolerance)
 }
 

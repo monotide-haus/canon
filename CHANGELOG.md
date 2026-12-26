@@ -44,6 +44,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 ### Changed
 
+- A command about one change (`changes get`, `briefs get`, `briefs check`, `findings create`, `findings close`, `workflows status`, `reviews brief`) opens the records of that change, and a write also those of the subjects the change belongs to, instead of every record in the repository (#374). What canon answers is as before. To know which files to open, canon keeps derived files in `.canon/index/`, which git ignores: never commit them. The first call after a clone or an upgrade opens every record once, and so does the next call after the files are deleted.
 - An item is `built` also when every scenario right below it has evidence and a review and its change shipped, or when the last survey says it is done and gives a proof. Before, only a finished work counted.
 
 ### Fixed

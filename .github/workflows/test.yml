@@ -597,6 +597,16 @@ jobs:
             scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
           fi
 
+      # `canon evidence add-all --report` reads it: the evidence of a release is the run that let it out.
+      - name: Hand over the test report (JUnit)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-junit-${{ matrix.partition }}
+          path: target/nextest/default/junit.xml
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
       - name: the tests that run DuckDB with a fresh HOME
         if: matrix.partition == 2
         env:
@@ -708,6 +718,16 @@ jobs:
           mkdir -p "$CANON_WITNESS_DIR"
           read -r -a tests <<< "$(python3 scripts/ci_reuse.py corpus-tests args)"
           scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast "${tests[@]}"
+
+      # `canon evidence add-all --report` reads it: the evidence of a release is the run that let it out.
+      - name: Hand over the test report (JUnit)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canon-junit-corpus
+          path: target/nextest/default/junit.xml
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
 
       - name: Gather what this leg recorded
         env:

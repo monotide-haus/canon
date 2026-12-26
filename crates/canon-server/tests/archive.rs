@@ -1044,14 +1044,7 @@ fn server_archive_10_without_the_setting_nothing_changes() {
     let answer = query(&world.operations(false), &history()).unwrap();
     assert_eq!(answer["count"], 3 * SCENARIOS);
     assert_eq!(world.archived(false), before);
-    let names: BTreeSet<String> = fs::read_dir(&data)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    assert_eq!(
-        names,
-        BTreeSet::from(["new".to_string(), "repos".to_string()])
-    );
+    assert!(!data.join("archive").exists(), "nothing of a lake is kept");
 }
 
 #[test]

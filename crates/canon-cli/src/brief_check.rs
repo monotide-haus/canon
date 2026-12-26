@@ -130,6 +130,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
 use crate::language::{Language, Resolved, Shipped, Tally};
+use crate::record_scope;
 
 /// Exit code for blocker findings (D4: a finding is exit 1).
 const EXIT_BLOCKERS: u8 = crate::cli_error::EXIT_FAILED;
@@ -423,6 +424,19 @@ impl<'a> FlowScenarios<'a> {
         }
     }
 
+    /// [`Self::lazy`] over an index the caller has already made, from scans it took itself ([`flow_indexes_over`]).
+    pub(crate) fn made(
+        repo: &'a Path,
+        states: &'a [canon_model::ScenarioState],
+        by_change: Result<BTreeMap<String, FlowIndex>, FlowError>,
+    ) -> Self {
+        Self {
+            repo,
+            states,
+            by_change: std::cell::OnceCell::from(by_change),
+        }
+    }
+
     /// The scenarios pointing at `change`'s flow steps; empty when none does.
     pub fn of(&self, change: &ChangeId) -> Result<&FlowIndex, &FlowError> {
         static NONE: FlowIndex = FlowIndex::new();
@@ -437,6 +451,62 @@ impl<'a> FlowScenarios<'a> {
 fn flow_indexes(
     repo: &Path,
     states: &[canon_model::ScenarioState],
+) -> Result<BTreeMap<String, FlowIndex>, FlowError> {
+    flow_indexes_over(repo, states, |path, each| {
+        let Some(file) = crate::inventory::feature_file_scan(path) else {
+            return;
+        };
+        for scenario in &file.scan.scenarios {
+            each(
+                &scenario.scenario_id,
+                &scenario.title,
+                scenario.case_tags.iter().any(|c| c == "failure"),
+                &scenario.flow_tags,
+            );
+        }
+    })
+}
+
+/// A scenario of a `.feature` file that points at a flow step: all the flow rules take of the file.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+pub(crate) struct TaggedScenario {
+    pub id: String,
+    pub title: String,
+    pub failure: bool,
+    /// The `@flow:` tags, `<change>.<F-id>`.
+    pub flows: Vec<String>,
+}
+
+impl TaggedScenario {
+    /// The tagged scenarios of the file at `path`, none when it is not text; `None` when it cannot be read.
+    pub(crate) fn of_file(path: &Path) -> Option<Vec<TaggedScenario>> {
+        let Some(file) = crate::inventory::feature_file_scan(path) else {
+            return std::fs::read(path).ok().map(|_| Vec::new());
+        };
+        Some(
+            file.scan
+                .scenarios
+                .iter()
+                .filter(|scenario| !scenario.flow_tags.is_empty())
+                .map(|scenario| TaggedScenario {
+                    id: scenario.scenario_id.clone(),
+                    title: scenario.title.clone(),
+                    failure: scenario.case_tags.iter().any(|c| c == "failure"),
+                    flows: scenario.flow_tags.clone(),
+                })
+                .collect(),
+        )
+    }
+}
+
+/// What [`flow_indexes_over`] is told of one scenario: its id, title, whether it is a failure case, and its `@flow:` tags.
+pub(crate) type EachScenario<'a> = dyn FnMut(&str, &str, bool, &[String]) + 'a;
+
+/// The [`FlowIndex`] of every change, from the scenarios `scan` gives of each `.feature` file of the spec roots.
+pub(crate) fn flow_indexes_over(
+    repo: &Path,
+    states: &[canon_model::ScenarioState],
+    mut scan: impl FnMut(&Path, &mut EachScenario<'_>),
 ) -> Result<BTreeMap<String, FlowIndex>, FlowError> {
     let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))?;
     let closed = crate::scenario_state::closed_scenario_keys(states);
@@ -454,34 +524,26 @@ fn flow_indexes(
             }
         }
         for path in canon_fmt::util::feature_files(&root.root) {
-            let Some(file) = crate::inventory::feature_file_scan(&path) else {
-                continue;
-            };
-            for scenario in &file.scan.scenarios {
-                if closed.contains(&(root.id.as_str(), scenario.scenario_id.as_str())) {
-                    continue;
+            scan(&path, &mut |id, title, failure, flows| {
+                if closed.contains(&(root.id.as_str(), id)) {
+                    return;
                 }
-                let failure = scenario.case_tags.iter().any(|c| c == "failure");
                 // A change id holds no dot, so the first one ends it.
-                for (change, step) in scenario
-                    .flow_tags
-                    .iter()
-                    .filter_map(|tag| tag.split_once('.'))
-                {
+                for (change, step) in flows.iter().filter_map(|tag| tag.split_once('.')) {
                     let steps = by_change
                         .entry(change.to_string())
                         .or_default()
                         .entry(step.to_string())
                         .or_default();
-                    if !steps.iter().any(|s| s.id == scenario.scenario_id) {
+                    if !steps.iter().any(|s| s.id == id) {
                         steps.push(FlowScenario {
-                            id: scenario.scenario_id.clone(),
-                            title: scenario.title.clone(),
+                            id: id.to_string(),
+                            title: title.to_string(),
                             failure,
                         });
                     }
                 }
-            }
+            });
         }
     }
     Ok(by_change)
@@ -3291,20 +3353,18 @@ fn change_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> bool {
         .contains(change)
 }
 
-/// The ledger of `repo`, loaded into `ledger` when first asked for, over `read` when a caller already walked a kind of
-/// it; `None` when it cannot be read.
+/// The ledger of `repo`, loaded into `ledger` when first asked for, over `records` as far as they have been read;
+/// `None` when it cannot be read.
 fn ledger_in<'a>(
     repo: &Path,
     ledger: &'a std::cell::OnceCell<Option<GateContext>>,
-    read: Option<Snapshot>,
+    records: &Snapshot,
 ) -> Option<&'a GateContext> {
     ledger
         .get_or_init(|| {
-            let ctx = GateCtx::from_repo(repo);
-            let records = read.unwrap_or_else(|| Snapshot::new(&ctx.ledger_root));
             GateContext::load_over(
-                ctx,
-                records,
+                GateCtx::from_repo(repo),
+                records.clone(),
                 &canon_policy::SchemaRegistry::load(),
                 chrono::Utc::now(),
             )
@@ -3445,72 +3505,136 @@ fn check_file(
     tolerance: &mut Tolerance<'_>,
 ) -> Result<Checked, CliError> {
     let (change, path) = resolve_change(repo, requested)?;
-    let text = canon_store::eio::read_to_string(&path).map_err(|e| {
-        crate::read_cause::brief_read_error(&e, format!("cannot read `{}`: {e}", rel(repo, &path)))
+    let text = read_brief(repo, &path)?;
+    judge_text(
+        repo,
+        change,
+        (&path, &text),
+        words,
+        (None, None),
+        &whole_of(repo),
+        tolerance,
+        true,
+    )
+}
+
+/// [`check_file`] on the records the change turns on (#374), and those records.
+fn check_one(
+    repo: &Path,
+    requested: Option<&ChangeId>,
+    words: &Words,
+    tolerance: &mut Tolerance<'_>,
+) -> Result<(Checked, record_scope::Scope), CliError> {
+    let (change, path) = resolve_change(repo, requested)?;
+    let text = read_brief(repo, &path)?;
+    let scope = record_scope::Scope::of(repo, &GateCtx::from_repo(repo).ledger_root, &change);
+    let checked = judge_text(
+        repo,
+        change,
+        (&path, &text),
+        words,
+        (None, None),
+        &scope,
+        tolerance,
+        true,
+    )?;
+    Ok((checked, scope))
+}
+
+/// [`check_for`] on the records the change turns on (#374), for a plan review, and those records.
+pub(crate) fn check_change_for(
+    repo: &Path,
+    change: &ChangeId,
+    tolerance: &mut Tolerance<'_>,
+) -> Result<(Checked, record_scope::Scope), CliError> {
+    check_one(repo, Some(change), &Words::read(repo)?, tolerance)
+}
+
+fn read_brief(repo: &Path, path: &Path) -> Result<String, CliError> {
+    canon_store::eio::read_to_string(path).map_err(|e| {
+        crate::read_cause::brief_read_error(&e, format!("cannot read `{}`: {e}", rel(repo, path)))
             .hint(atip::Hint::text(crate::served::operators(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             )))
-    })?;
-    judge_text(repo, change, (&path, &text), words, None, tolerance, true)
+    })
+}
+
+/// Every record of `repo`, none read yet.
+fn whole_of(repo: &Path) -> record_scope::Scope {
+    record_scope::Scope::whole(&GateCtx::from_repo(repo).ledger_root)
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
 /// caller that has already read the file and must judge those same bytes.
 /// `held` is a ledger the caller loaded before; it then answers every question
-/// about records, and [`Checked::ledger`] stays `None`. The word list is read as [`check_to_read`] reads it.
+/// about records, and [`Checked::ledger`] stays `None`. `scanned` is the caller's
+/// flow index, over that ledger's `scenario_state` records. The word list is read as [`check_to_read`] reads it.
 pub fn check_text(
     repo: &Path,
     change: ChangeId,
     path: &Path,
     text: &str,
     held: Option<&GateContext>,
+    scanned: Option<&FlowScenarios<'_>>,
 ) -> Result<Checked, CliError> {
     judge_text(
         repo,
         change,
         (path, text),
         &Words::read(repo).unwrap_or_default(),
-        held,
+        (held, scanned),
+        &whole_of(repo),
         &mut Tolerance::none(),
         false,
     )
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one brief, judged in one place: what a caller holds, what it may let pass, and how"
+)]
 fn judge_text(
     repo: &Path,
     change: ChangeId,
     (path, text): (&Path, &str),
     words: &Words,
-    held: Option<&GateContext>,
+    (held, scanned): (Option<&GateContext>, Option<&FlowScenarios<'_>>),
+    scope: &record_scope::Scope,
     tolerance: &mut Tolerance<'_>,
     check_paths: bool,
 ) -> Result<Checked, CliError> {
     let resolved = crate::language::for_brief(repo, text)
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
+    let records = held.map_or(&scope.records, GateContext::records);
     // The phase of a brief that carries an `Approved:` line needs the subjects: without a `held` ledger one is loaded for
     // it, once, and what follows is answered from the records it holds.
     let ledger = std::cell::OnceCell::new();
     let loaded =
-        held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger, None)));
+        held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger, records)));
     let phase = phase_of(loaded, &change, text);
+    let walked_flows;
     let flows = match (phase, loaded) {
-        (Phase::Building, Some(ctx)) if !is_chore(text) => Some(
-            flow_scenarios_among(repo, &ctx.scenario_states, &change)
-                .map_err(|e| flow_refusal(&e))?,
-        ),
+        (Phase::Building, Some(ctx)) if !is_chore(text) => Some(if let Some(scanned) = scanned {
+            scanned.of(&change).map_err(flow_refusal)?
+        } else {
+            walked_flows = match &scope.features {
+                Some(features) => record_scope::flows(repo, &ctx.scenario_states, features)
+                    .map(|mut by_change| by_change.remove(change.as_str()).unwrap_or_default()),
+                None => flow_scenarios_among(repo, &ctx.scenario_states, &change),
+            }
+            .map_err(|e| flow_refusal(&e))?;
+            &walked_flows
+        }),
         _ => None,
     };
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
     // (`brief::approval_in`), never from a hand-added `Approved:` display line alone. Without a ledger at hand they are
     // read alone, and a draft that then has to be asked whether it shipped loads the ledger over that read.
-    let walked = std::cell::Cell::new(None);
     let read;
     let states: &[canon_model::ChangeState] = if let Some(ctx) = loaded {
         &ctx.change_states
     } else {
-        let records = Snapshot::new(&GateCtx::from_repo(repo).ledger_root);
-        read = crate::change_state::states_in(&records);
-        walked.set(Some(records));
+        read = crate::change_state::states_in(records);
         &read
     };
     let approval = crate::brief::approval_in(repo, states, &change, text);
@@ -3529,13 +3653,13 @@ fn judge_text(
             language: &resolved,
             words,
         },
-        flows.as_ref(),
+        flows,
         refs.as_ref(),
         Some(approval),
         false,
         &|| {
             loaded
-                .or_else(|| ledger_in(repo, &ledger, walked.take()))
+                .or_else(|| ledger_in(repo, &ledger, records))
                 .is_some_and(|ctx| change_shipped(repo, ctx, &change))
         },
     );
@@ -3543,6 +3667,7 @@ fn judge_text(
     if !evaluation.legacy && !evaluation.old_format {
         crate::workflow::commands::check_brief_tag(
             repo,
+            records,
             &change,
             text,
             evaluation.approved,
@@ -3815,8 +3940,10 @@ impl Report for BriefCheckReport<'_> {}
 /// `canon briefs check [--change <slug>] [--json]`.
 pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
-    let checked = match check(&repo, change) {
-        Ok(checked) => checked,
+    let checked = match Words::read(&repo)
+        .and_then(|words| check_one(&repo, change, &words, &mut Tolerance::none()))
+    {
+        Ok((checked, _)) => checked,
         Err(e) => return fail("canon briefs check", json, &e),
     };
     let ev = &checked.evaluation;
@@ -4060,7 +4187,11 @@ pub struct ApprovalView {
 
 /// What a standing delegation says about the brief just checked: the steps it gives, and an entry per valid policy entry. Nothing without an
 /// entry (the ledger is not read), and no steps for a brief that is approved, has blockers or is in an old format.
-fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::delegation::Entry>) {
+fn delegation_view(
+    repo: &Path,
+    checked: &Checked,
+    records: &Snapshot,
+) -> (Vec<Step>, Vec<crate::delegation::Entry>) {
     let standing = crate::delegation::Standing::read(repo);
     if standing.declared.grants.is_empty() {
         return (Vec::new(), Vec::new());
@@ -4072,7 +4203,7 @@ fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::del
         Some(ctx) if crate::gate::checked_ctx(repo).is_ok() => ctx,
         Some(_) => return (Vec::new(), Vec::new()),
         None => {
-            let Ok(ctx) = crate::delegation::load_context(repo) else {
+            let Ok(ctx) = crate::delegation::load_context_over(repo, records.clone()) else {
                 return (Vec::new(), Vec::new());
             };
             loaded = ctx;
@@ -4233,7 +4364,8 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
 pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
     crate::old_briefs::announce(&repo);
-    let checked = match check_to_read(&repo, change) {
+    let words = Words::read(&repo).unwrap_or_default();
+    let (checked, scope) = match check_one(&repo, change, &words, &mut Tolerance::none()) {
         Ok(checked) => checked,
         Err(e) => return fail("canon briefs get", json, &e),
     };
@@ -4271,7 +4403,7 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         }
         _ => (None, None),
     };
-    let (delegated_steps, delegation) = delegation_view(&repo, &checked);
+    let (delegated_steps, delegation) = delegation_view(&repo, &checked, &scope.records);
     let mut next = next_steps(ev, delegated_steps);
     for step in &mut next {
         if matches!(

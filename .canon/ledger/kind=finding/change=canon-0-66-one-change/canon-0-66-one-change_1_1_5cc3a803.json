@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer",
+    "session_id": "99fe5f26-a0c1-4c81-b06d-dbae733fd417"
+  },
+  "at": "2026-12-26T05:39:27.650199289Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-one-change",
+  "code_tree": "da8a26778e469a7fcd4fa85100ba64ac720a8986",
+  "digest": "sha256:4d12983a727aedd022ceb00df69fa8f6f66a21f253b2e23ae5fcfe32c8497dbb",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MARDR4G50ER4CHWBVSJAH1A5",
+  "reviewed_sha": "626ea912de9eb53715f7cbef8b73966e3286a427",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "50, 51: This line does not newly delete or end a person's data or credential, because line 50 is about the index under .canon/index/, a git-ignored copy that canon derives from the records and builds again on the next call, so deleting it loses nothing a person wrote and no credential; line 51 is about record files that somebody else added, edited, replaced or deleted, which a call only reads afresh: the change deletes and replaces no record.",
+  "worktree_dirty": true
+}

@@ -5,12 +5,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use canon_gate::GateContext;
 use canon_model::layout::{split_stem, unescape};
 use canon_model::{
-    paths, ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
-    FindingSeverity, RecordKind, Review,
+    paths, ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, EvidenceViolation, Finding,
+    FindingDisposition, FindingSeverity, RawRecord, RecordKind, Review,
 };
 use canon_store::code_commit;
 use canon_store::git::GitCall;
@@ -25,11 +26,13 @@ use crate::brief_check::FlowScenarios;
 use crate::cli::brief::BriefListArgs;
 use crate::cli::change::{ChangeGetArgs, ChangeListArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::code_kept::CodeTrees;
 use crate::context::resolve_repo_root;
 use crate::dashboard_briefs::BriefFinding;
 use crate::files::FileEntry;
 use crate::json_out::{LedgerRecord, Report};
 use crate::links::{Link, NotCounted};
+use crate::record_scope::{Evidence, Features, Scope};
 
 /// Whether a part of a change could be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -341,22 +344,26 @@ fn record_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 impl<T> Kind<T> {
-    fn load(ledger: &Path, kind: &str, parse: impl Fn(&Value) -> Option<T>) -> Kind<T> {
+    /// Every file of `kind`, or those of `picked` ([`Scope`]), which hold the records asked about.
+    fn load(
+        ledger: &Path,
+        kind: &str,
+        picked: Option<Vec<PathBuf>>,
+        parse: impl Fn(&Value) -> Option<T>,
+    ) -> Kind<T> {
         let mut found = Kind {
             records: Vec::new(),
             damaged: Vec::new(),
             closed: None,
         };
-        if kind == RecordKind::Evidence.as_str() {
-            found.load_evidence(ledger, parse);
-            return found;
-        }
-        let dir = ledger.join(format!("kind={kind}"));
-        let mut files = Vec::new();
-        if let Err(e) = record_files(&dir, &mut files) {
-            found.closed = Some(format!("kind={kind}: {e}"));
-        }
-        files.sort();
+        let files = picked.unwrap_or_else(|| {
+            let mut files = Vec::new();
+            if let Err(e) = record_files(&ledger.join(format!("kind={kind}")), &mut files) {
+                found.closed = Some(format!("kind={kind}: {e}"));
+            }
+            files.sort();
+            files
+        });
         for file in files {
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
@@ -380,16 +387,37 @@ impl<T> Kind<T> {
         found
     }
 
-    /// Evidence in force, each record under the name its content gives it: its file holds others too.
-    fn load_evidence(&mut self, ledger: &Path, parse: impl Fn(&Value) -> Option<T>) {
-        let kind = RecordKind::Evidence;
-        let (records, violations) = match GitTier::new(ledger).read_located(kind) {
-            Ok(read) => read,
-            Err(e) => {
-                self.closed = Some(format!("kind={}: {e}", kind.as_str()));
-                return;
-            }
+    /// Evidence in force, each record under the name its content gives it: its file holds others too. `picked` is that of
+    /// one change ([`Scope`]).
+    fn load_evidence(
+        ledger: &Path,
+        picked: Option<Evidence>,
+        parse: impl Fn(&Value) -> Option<T>,
+    ) -> Kind<T> {
+        let mut found = Kind {
+            records: Vec::new(),
+            damaged: Vec::new(),
+            closed: None,
         };
+        let kind = RecordKind::Evidence;
+        let read = match picked {
+            Some(picked) => Ok(picked),
+            None => GitTier::new(ledger).read_located(kind),
+        };
+        match read {
+            Ok((records, violations)) => found.take_evidence(records, violations, parse),
+            Err(e) => found.closed = Some(format!("kind={}: {e}", kind.as_str())),
+        }
+        found
+    }
+
+    fn take_evidence(
+        &mut self,
+        records: Vec<(PathBuf, Arc<RawRecord>)>,
+        violations: Vec<EvidenceViolation>,
+        parse: impl Fn(&Value) -> Option<T>,
+    ) {
+        let kind = RecordKind::Evidence;
         self.damaged
             .extend(violations.into_iter().map(|violation| violation.subject));
         for (path, raw) in records {
@@ -473,17 +501,20 @@ struct Freshly {
     /// The code tree of the commit asked about.
     now: Option<String>,
     trees: BTreeMap<String, Option<String>>,
+    /// The trees kept between calls, for a read of one change.
+    kept: Option<CodeTrees>,
 }
 
 impl Freshly {
     fn tree_of(&mut self, commit: &str) -> Option<&str> {
-        let repo = &self.repo;
+        let (repo, kept) = (&self.repo, &mut self.kept);
         self.trees
             .entry(commit.to_string())
-            .or_insert_with(|| {
-                crate::git_rev::code_tree(repo, Some(commit))
+            .or_insert_with(|| match kept {
+                Some(kept) => kept.commit(commit),
+                None => crate::git_rev::code_tree(repo, Some(commit))
                     .ok()
-                    .map(|code| code.tree)
+                    .map(|code| code.tree),
             })
             .as_deref()
     }
@@ -515,7 +546,8 @@ impl Freshly {
         {
             return by_code;
         }
-        // While the ledger holds every record: git is asked about all their base commits at once, the first time only.
+        // git is asked about the base commits of the records the context holds at once, the first time only, and keeps
+        // every answer for the records that follow
         ledger.ask_about_all_bases();
         let all = std::mem::replace(&mut ledger.evidence, vec![record.clone()]);
         ledger.code_tree.clone_from(&self.now);
@@ -547,34 +579,51 @@ struct Reader<'a> {
     evidence: Kind<EvidenceRecord>,
     states: Kind<()>,
     freshly: Freshly,
+    /// The `.feature` scans [`Scope`] took, for a read of one change.
+    features: Option<Features>,
 }
 
 impl<'a> Reader<'a> {
-    fn open(repo: &'a Path) -> Result<Reader<'a>, CliError> {
+    /// Reads what a view of every change takes, or with `one` what the view of that change takes.
+    fn open(repo: &'a Path, one: Option<&ChangeId>) -> Result<Reader<'a>, CliError> {
         let ctx = crate::gate::checked_ctx(repo)?;
         let root = ctx.ledger_root.clone();
         let registry = canon_policy::SchemaRegistry::load();
-        let ledger = GateContext::load(ctx, &registry, Utc::now())
+        let scope = match one {
+            Some(change) => Scope::of(repo, &root, change),
+            None => Scope::whole(&root),
+        };
+        let ledger = GateContext::load_over(ctx, scope.records, &registry, Utc::now())
             .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
         // The working tree, or the commit that stands for it ([`name_commit`]).
-        let now = crate::git_rev::code_tree(repo, None)
-            .ok()
-            .map(|code| code.tree);
+        let mut kept = one.map(|_| CodeTrees::open(repo));
+        let now = match &mut kept {
+            Some(kept) => kept.worktree(),
+            None => crate::git_rev::code_tree(repo, None)
+                .ok()
+                .map(|code| code.tree),
+        };
         Ok(Reader {
             repo,
             ledger,
-            reviews: Kind::load(&root, "review", |body| Review::deserialize(body).ok()),
-            findings: Kind::load(&root, "finding", |body| Finding::from_body(body).ok()),
-            evidence: Kind::load(&root, "evidence", |body| {
+            reviews: Kind::load(&root, "review", scope.reviews, |body| {
+                Review::deserialize(body).ok()
+            }),
+            findings: Kind::load(&root, "finding", scope.findings, |body| {
+                Finding::from_body(body).ok()
+            }),
+            evidence: Kind::load_evidence(&root, scope.evidence, |body| {
                 EvidenceRecord::deserialize(body).ok()
             }),
-            states: Kind::load(&root, "change_state", |body| {
+            states: Kind::load(&root, "change_state", scope.states, |body| {
                 canon_model::ChangeState::deserialize(body).ok().map(|_| ())
             }),
+            features: scope.features,
             freshly: Freshly {
                 repo: repo.to_path_buf(),
                 now,
                 trees: BTreeMap::new(),
+                kept,
             },
         })
     }
@@ -627,6 +676,7 @@ impl<'a> Reader<'a> {
         &self,
         change: &ChangeId,
         text: Option<(PathBuf, String)>,
+        scenarios: &FlowScenarios<'_>,
         lines: &mut Vec<String>,
     ) -> BriefPart {
         let mut part = BriefPart {
@@ -651,6 +701,7 @@ impl<'a> Reader<'a> {
                 &file,
                 &text,
                 Some(&self.ledger),
+                Some(scenarios),
             )?;
             Ok((digest, checked))
         });
@@ -756,7 +807,7 @@ impl<'a> Reader<'a> {
         let title = text
             .as_ref()
             .and_then(|(_, text)| crate::brief_approve::brief_title(text));
-        let mut brief = self.brief(change, text, &mut lines);
+        let mut brief = self.brief(change, text, scenarios, &mut lines);
         if let Some(why) = unread {
             brief.state = PartState::Unreadable;
             lines.push(format!("brief: {why}"));
@@ -850,11 +901,12 @@ impl<'a> Reader<'a> {
             Ok(links) => part("links", links.unwrap_or_default(), Vec::new(), &mut lines),
             Err(why) => part("links", Vec::new(), vec![why], &mut lines),
         };
-        let moved_since_approval = crate::write_log::since_approval(self.repo, change)
-            .unwrap_or_else(|e| {
-                lines.push(format!("movedSinceApproval: {}", e.message()));
-                Vec::new()
-            });
+        let moved_since_approval =
+            crate::write_log::since_approval(self.repo, change, &self.ledger.change_states)
+                .unwrap_or_else(|e| {
+                    lines.push(format!("movedSinceApproval: {}", e.message()));
+                    Vec::new()
+                });
         ChangeView {
             id: change.as_str().to_string(),
             change: change.as_str().to_string(),
@@ -986,13 +1038,35 @@ fn views(repo: &Path, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError>
     if changes.is_empty() {
         return Ok(Vec::new());
     }
-    let mut reader = Reader::open(repo)?;
-    let states = crate::scenario_state::local_states(repo);
-    let scenarios = FlowScenarios::lazy(repo, &states);
-    Ok(changes
+    Ok(view_all(&mut Reader::open(repo, None)?, changes))
+}
+
+/// The view of `change` alone, from the records it turns on (#374).
+fn view_one(repo: &Path, change: &ChangeId) -> Result<Vec<ChangeView>, CliError> {
+    let mut reader = Reader::open(repo, Some(change))?;
+    let views = view_all(&mut reader, std::slice::from_ref(change));
+    if let Some(kept) = reader.freshly.kept.take() {
+        kept.save();
+    }
+    Ok(views)
+}
+
+fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Vec<ChangeView> {
+    let repo = reader.repo;
+    // the reader is borrowed by each view, so the flow index holds these on its own
+    let states = reader.ledger.scenario_states.clone();
+    let scenarios = match reader.features.take() {
+        Some(features) => FlowScenarios::made(
+            repo,
+            &states,
+            crate::record_scope::flows(repo, &states, &features),
+        ),
+        None => FlowScenarios::lazy(repo, &states),
+    };
+    changes
         .iter()
         .map(|change| reader.view(change, &scenarios))
-        .collect())
+        .collect()
 }
 
 fn human(view: &ChangeView) {
@@ -1055,7 +1129,7 @@ pub(crate) fn run_get(args: &ChangeGetArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
     let view = name_commit(args.rev.as_deref())
         .and_then(|()| change_dir(&repo, &args.change_id))
-        .and_then(|_| views(&repo, std::slice::from_ref(&args.change_id)));
+        .and_then(|_| view_one(&repo, &args.change_id));
     match view.map(|views| views.into_iter().next()) {
         Ok(Some(mut view)) => {
             view.records_missing = crate::missing::told(&repo);
@@ -1144,7 +1218,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
             )
         })
         .and_then(|(changes, page)| {
-            let reader = Reader::open(&repo)?;
+            let reader = Reader::open(&repo, None)?;
             let mut complete =
                 reader.findings.damaged.is_empty() && reader.states.damaged.is_empty();
             let briefs = changes

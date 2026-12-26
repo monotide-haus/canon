@@ -27,6 +27,7 @@ use canon_gate::{FailureClass, GateContext, GateCtx, ReviewCap, Violation};
 use canon_model::layout::{name, split_key, Component};
 use canon_model::{ChangeId, Escalation, Finding, FindingStage, RecordKind, Review, ReviewId};
 use canon_store::git_tier::{GitTier, SharedRead};
+use canon_store::snapshot::Snapshot;
 use canon_store::tier::TierQuery;
 
 use crate::advisory::Tolerance;
@@ -183,7 +184,7 @@ pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str)
 
 /// Whether the record named `key` can be a review or a finding of one of `changes`: one of theirs, or a name that tells no
 /// change.
-fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
+pub(crate) fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
     match (kind, split_key(key)) {
         // `<project>_change_<id>` and `<project>_scenario_<id>`
         (RecordKind::Review, Some((_, rest))) => match split_key(rest) {
@@ -407,13 +408,15 @@ pub struct RoundState {
 }
 
 impl RoundState {
-    /// Read the state of `change` under `ledger_root`. The rounds are never judged on part of the history: a record the read
+    /// Read the state of `change` under `ledger_root`, whose reviews and findings `records` holds, or those of them the
+    /// change turns on and every file that does not read. The rounds are never judged on part of the history: a record the read
     /// reports as a violation, one that does not read as a review or a finding, or a store entry the store refuses to read (a
     /// symlink, a misplaced file) refuses the write (`RECORD_CORRUPT`); a store that cannot be read at all (permissions,
     /// I/O) is the read error of the repository. A staged finding that does not read is skipped when `promote_follows`
     /// (type doc).
     pub fn read(
         ledger_root: &Path,
+        records: &Snapshot,
         change: &ChangeId,
         cap: ReviewCap,
         promote_follows: bool,
@@ -429,10 +432,8 @@ impl RoundState {
         .key;
         let finding_of_change = name(&[Component::Id(change.to_string())], "").key;
 
-        let read = ledger
-            .read_shared(&TierQuery::kind(RecordKind::Review))
-            .map_err(unreadable)?;
-        let mut reviews = reviews_of(read)?;
+        let read = records.ledger(RecordKind::Review).map_err(unreadable)?;
+        let mut reviews = reviews_of(read.clone())?;
         let archived_reviews = ledger
             .archive_names(RecordKind::Review)
             .map_err(unreadable)?;
@@ -443,15 +444,12 @@ impl RoundState {
 
         let mut findings = Vec::new();
         let staging = crate::gate::evidence_staging_dir(ledger_root);
-        for (root, judged) in [
-            (staging, !promote_follows),
-            (ledger_root.to_path_buf(), true),
-        ] {
-            let read = GitTier::new(root)
-                .read_shared(&TierQuery::kind(RecordKind::Finding))
-                .map_err(unreadable)?;
-            findings_into(&mut findings, read, judged)?;
-        }
+        let staged = GitTier::new(staging)
+            .read_shared(&TierQuery::kind(RecordKind::Finding))
+            .map_err(unreadable)?;
+        findings_into(&mut findings, staged, !promote_follows)?;
+        let committed = records.ledger(RecordKind::Finding).map_err(unreadable)?;
+        findings_into(&mut findings, committed.clone(), true)?;
         if cap.since.is_some() {
             let read = ledger
                 .archive_names(RecordKind::Finding)

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T09:08:29.336437015Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "3c64a6a30398b033588fd7c24391f87379fa2994",
+  "digest": "sha256:1a0a616e8583e9ad7aa50b9625a502c137bcd4b7762ccfe3111f36cf507a7261",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/src/roadmap/count.rs",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "937e93f57844af7c4ee18a70b21771b211752829",
+  "resolution_sha": "b4539387a2f7370dfb5ce1e807e905f154c470a6",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "6d530d139aaf80568cc7c934b989fb5dd50b0003",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "milestones.state.05"
+  ],
+  "schema": 3,
+  "seq": 22,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "milestones.state.05: for a source that does not read, the test injects the unread entry and never checks that the sum holds the rest; no test gives canon a source that does not read and asks for a milestone.",
+  "worktree_dirty": false
+}
