@@ -52,12 +52,7 @@ fn is_looked(lines: &Lines, item: &str, work: &str, line: &ItemEvent) -> bool {
 }
 
 /// What happened to `target` that the work `work`, opened at `opened_at`, has not taken in.
-fn moved(
-    lines: &Lines,
-    target: &str,
-    work: &str,
-    opened_at: Option<DateTime<Utc>>,
-) -> Vec<Moved> {
+fn moved(lines: &Lines, target: &str, work: &str, opened_at: Option<DateTime<Utc>>) -> Vec<Moved> {
     let ends = match lines.fate(target) {
         Fate::Dropped { by } => {
             return vec![Moved {
@@ -81,9 +76,7 @@ fn moved(
                     line,
                 });
             }
-            let changed = lines.last(&item, |content| {
-                matches!(content, ItemContent::Changed { .. })
-            });
+            let changed = lines.changed(&item);
             let line = lines
                 .became(&item)
                 .into_iter()
@@ -139,8 +132,7 @@ macro_rules! held {
 }
 
 /// Of the items of `?1`: those of the works the session `?3` of `?2` holds there.
-const OF_CALLER: &str =
-    held!("hold.repository = ?1 AND hold.actor = ?2 AND hold.session = ?3");
+const OF_CALLER: &str = held!("hold.repository = ?1 AND hold.actor = ?2 AND hold.session = ?3");
 
 /// Of the items of `?1`: those of the works that are held in other repositories.
 const OF_OTHERS: &str = held!("hold.repository <> ?1");
@@ -229,7 +221,12 @@ fn queue(place: &Place, lines: &Lines, held: &[Held]) -> Result<(), DbError> {
             .prepare_cached("INSERT OR IGNORE INTO heard (repository, work, actor, session, item, line) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?
             .execute(params![held.repository, held.work, held.actor, held.session, moved.item, line])?;
         if is_new > 0 {
-            hold::tell(&tx, &held.actor, &held.session, &said(&place.here, held, moved))?;
+            hold::tell(
+                &tx,
+                &held.actor,
+                &held.session,
+                &said(&place.here, held, moved),
+            )?;
         }
     }
     tx.commit()?;
@@ -265,8 +262,12 @@ pub(crate) fn of_others(place: &Place, line: &ItemEvent) -> Result<(), CliError>
         return Ok(());
     }
     let held = held(place, OF_OTHERS, [&place.here])?;
-    if !held.is_empty() {
-        queue(place, &Lines::read(&place.repo)?, &held)?;
+    if held.is_empty() {
+        return Ok(());
+    }
+    let (items, _) = Items::read_apart(&place.repo)?;
+    if let Some(lines) = lines_of(&place.repo, &items)? {
+        queue(place, &lines, &held)?;
     }
     Ok(())
 }

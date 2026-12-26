@@ -191,7 +191,7 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:28b02b771bb242a9f037a603c8fdf787d8ad9d483c2cf030a5385b8d1c330ca1",
+      "schema_digest": "sha256:f7f5bdcb003c3ed433ad780edde75468c1c53cb36435948645655d3039c527be",
       "decision": "change:canon-0-66-milestones"
     },
     {

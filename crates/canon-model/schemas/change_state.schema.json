@@ -157,6 +157,13 @@
         }
       ]
     },
+    "replaced_unrecorded": {
+      "description": "The lines of the brief's `Decisions this replaces` that named no record or no answer then: whoever approved was shown\nthem. They blocked nothing.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "review_id": {
       "description": "Clean plan review ULID when approved via delegation (0.58b F4).",
       "anyOf": [

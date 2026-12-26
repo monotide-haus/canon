@@ -38,8 +38,19 @@ fn briefed(replaced: &str) -> Shop {
     let shop = Shop(dir);
     for args in [
         &["init", "--no-harness"][..],
-        &["subjects", "create", "--id", "demo", "--domain", "dev", "--title", "Demo"],
-        &["changes", "create", "--id", "add-login", "--subject", "demo", "--title", "Add login"],
+        &[
+            "subjects", "create", "--id", "demo", "--domain", "dev", "--title", "Demo",
+        ],
+        &[
+            "changes",
+            "create",
+            "--id",
+            "add-login",
+            "--subject",
+            "demo",
+            "--title",
+            "Add login",
+        ],
     ] {
         let out = shop.run("planner", args);
         assert!(out.status.success(), "{args:?}: {}", said(&out));
@@ -64,7 +75,15 @@ fn approvals(repo: &Path) -> Vec<Value> {
 }
 
 fn approve(shop: &Shop) -> Value {
-    let args = ["briefs", "approve", "add-login", "--approver", "Ana", "--note", "Go."];
+    let args = [
+        "briefs",
+        "approve",
+        "add-login",
+        "--approver",
+        "Ana",
+        "--note",
+        "Go.",
+    ];
     let out = shop
         .command("Ana", &[&args[..], &["--json"]].concat())
         .env_remove("CANON_ACTOR")
@@ -79,7 +98,10 @@ fn milestones_notices_01_a_replaced_decision_without_a_record_is_shown_and_the_r
     let shop = briefed(
         "- #412: we kept the separate host\n- the copy in each checkout, from the earlier changes\n- acme/shop#9:",
     );
-    let shown = ["the copy in each checkout, from the earlier changes", "acme/shop#9:"];
+    let shown = [
+        "the copy in each checkout, from the earlier changes",
+        "acme/shop#9:",
+    ];
 
     let check = shop.answer("bo", &["briefs", "check", "add-login"]);
     let findings: Vec<(&str, &str)> = check["data"]["findings"]
@@ -97,7 +119,10 @@ fn milestones_notices_01_a_replaced_decision_without_a_record_is_shown_and_the_r
     assert_eq!(findings, shown.map(|line| ("advisory", line)));
     assert_eq!(check["data"]["counts"]["blockers"], 0, "{check}");
 
-    for args in [&["briefs", "get", "add-login"][..], &["briefs", "get", "add-login", "--body"]] {
+    for args in [
+        &["briefs", "get", "add-login"][..],
+        &["briefs", "get", "add-login", "--body"],
+    ] {
         let answer = shop.answer("bo", args);
         let lines = warned(&answer, "BRIEF_REPLACED_UNRECORDED");
         assert_eq!(lines.len(), 2, "{args:?}: {answer}");
@@ -140,9 +165,14 @@ fn milestones_notices_03_a_hand_over_names_what_its_brief_lacks_and_is_made() {
     assert_eq!(shop.event(&work, "hand_over")["to"], "bo");
 
     shop.ok("bo", &["works", "claim", &work]);
-    let whole = "---\nfacts: [none yet]\n---\n## Next\n\na\n\n## Changes\n\nb\n\n## References\n\nc\n";
+    let whole =
+        "---\nfacts: [none yet]\n---\n## Next\n\na\n\n## Changes\n\nb\n\n## References\n\nc\n";
     let answer = hand("bo", "cy", whole);
-    assert_eq!(warned(&answer, "WORK_BRIEF_INCOMPLETE"), [""; 0], "{answer}");
+    assert_eq!(
+        warned(&answer, "WORK_BRIEF_INCOMPLETE"),
+        [""; 0],
+        "{answer}"
+    );
 }
 
 fn mark(item: &str, decision: &str) -> [String; 6] {
@@ -178,7 +208,10 @@ fn milestones_notices_04_the_holder_of_a_changed_item_hears_once_until_it_looked
     // a draft is not a look
     let draft = shop.list("draft.md", ["half done".to_string()]);
     shop.ok("ada", &["works", "save", &work, "--file", &draft]);
-    assert_eq!(get("ada")["data"]["notLookedAtSince"], json!(["design#login"]));
+    assert_eq!(
+        get("ada")["data"]["notLookedAtSince"],
+        json!(["design#login"])
+    );
 
     shop.ok(
         "ada",
@@ -195,7 +228,15 @@ fn milestones_notices_04_the_holder_of_a_changed_item_hears_once_until_it_looked
     );
     shop.ok(
         "cy",
-        &["items", "replace", "design#login", "--split", "design#code", "--split", "design#link"],
+        &[
+            "items",
+            "replace",
+            "design#login",
+            "--split",
+            "design#code",
+            "--split",
+            "design#link",
+        ],
     );
     let told = warned(&get("ada"), "WORK_ITEM_CHANGED");
     assert_eq!(told.len(), 2, "{told:?}");
@@ -212,7 +253,16 @@ fn milestones_notices_05_the_holder_of_a_dropped_item_hears_once() {
     let work = shop.opened("ada", &["design#login"]);
     shop.ok(
         "cy",
-        &["items", "replace", "design#login", "--dropped", "--decision", "#412", "--by", "design#payment"],
+        &[
+            "items",
+            "replace",
+            "design#login",
+            "--dropped",
+            "--decision",
+            "#412",
+            "--by",
+            "design#payment",
+        ],
     );
     let out = shop.run("ada", &["works", "get", &work]);
     assert!(out.status.success(), "{}", said(&out));
@@ -235,7 +285,13 @@ fn milestones_notices_06_two_holders_of_two_works_each_hear_once() {
     let answered = format!("separately:{one}");
     let two = shop.opened(
         "bo",
-        &["design#login", "--answer", &answered, "--reason", "another part"],
+        &[
+            "design#login",
+            "--answer",
+            &answered,
+            "--reason",
+            "another part",
+        ],
     );
     let other = shop.opened("cy", &["design#payment"]);
     run(&shop, "dee", &mark("design#login", "#1"));
@@ -261,21 +317,38 @@ fn milestones_notices_07_a_server_tells_once_also_who_works_in_another_repositor
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     assert_eq!(one.on_server(&place, "cy", &args)["ok"], true);
     let get = ["works", "get", work];
-    assert_eq!(warned(&one.on_server(&place, "ada", &get), "WORK_ITEM_CHANGED").len(), 1);
-    assert_eq!(warned(&one.on_server(&place, "ada", &get), "WORK_ITEM_CHANGED"), [""; 0]);
+    assert_eq!(
+        warned(&one.on_server(&place, "ada", &get), "WORK_ITEM_CHANGED").len(),
+        1
+    );
+    assert_eq!(
+        warned(&one.on_server(&place, "ada", &get), "WORK_ITEM_CHANGED"),
+        [""; 0]
+    );
 
     let mut server = Server::of(["acme/web".to_string(), "acme/records".to_string()]);
     server.without_code = Some("acme/records");
     let opened = server.run(
         "acme/records",
         "ada",
-        &["works", "open", "design#login", "--for-repository", "acme/web"],
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--for-repository",
+            "acme/web",
+        ],
     );
-    let work = opened["data"]["id"].as_str().unwrap_or_else(|| panic!("{opened}"));
+    let work = opened["data"]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{opened}"));
     let marked = server.run("acme/web", "cy", &args);
     assert_eq!(marked["ok"], true, "{marked}");
     let get = ["works", "get", work];
-    let told = warned(&server.run("acme/records", "ada", &get), "WORK_ITEM_CHANGED");
+    let told = warned(
+        &server.run("acme/records", "ada", &get),
+        "WORK_ITEM_CHANGED",
+    );
     assert_eq!(
         told,
         [format!(
@@ -286,7 +359,11 @@ fn milestones_notices_07_a_server_tells_once_also_who_works_in_another_repositor
     assert_eq!(warned(&again, "WORK_ITEM_CHANGED"), [""; 0]);
     // the repository of the item says that nobody looked at it for that work
     let there = server.run("acme/web", "cy", &get);
-    assert_eq!(there["data"]["notLookedAtSince"], json!(["design#login"]), "{there}");
+    assert_eq!(
+        there["data"]["notLookedAtSince"],
+        json!(["design#login"]),
+        "{there}"
+    );
 }
 
 #[test]

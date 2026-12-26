@@ -182,9 +182,7 @@ pub(crate) fn unrecorded(text: &str, language: &Language) -> Vec<Unrecorded> {
             let indent = line.text.len() - text.len();
             let item = listed(text);
             match &mut open {
-                Some(entry)
-                    if indent > entry.indent || (entry.is_listed && item.is_none()) =>
-                {
+                Some(entry) if indent > entry.indent || (entry.is_listed && item.is_none()) => {
                     entry.found.text.push(' ');
                     entry.found.text.push_str(text.trim_end());
                 }
@@ -301,7 +299,8 @@ mod tests {
             .map(|entry| entry.line)
             .collect();
         assert_eq!(found, [16, 17, 18, 19]);
-        let approved = "## Decisions this replaces\n\n- #1: kept\n\nApproved: ada 2026-12-26 — \"yes\"\n";
+        let approved =
+            "## Decisions this replaces\n\n- #1: kept\n\nApproved: ada 2026-12-26 — \"yes\"\n";
         assert_eq!(unrecorded(approved, &language("en")), []);
     }
 
@@ -318,10 +317,7 @@ mod tests {
         let en = language("en");
         assert_eq!(missing_of_hand_over("go on", &en), all);
         let brief = "---\nfacts: [one]\nreferences: []\n---\n## Next\n\n```sh\n# run it\n```\n\n## Changes\n\n<!-- none yet -->\n\n### Code\n\n## References\n";
-        assert_eq!(
-            missing_of_hand_over(brief, &en),
-            ["Changes", "References"]
-        );
+        assert_eq!(missing_of_hand_over(brief, &en), ["Changes", "References"]);
         let ko = "## 다음\n\n하나\n## 사실\n\n둘\n## 변경\n\n셋\n## 참고\n\n넷\n";
         assert_eq!(missing_of_hand_over(ko, &language("ko")), [""; 0]);
         assert_eq!(missing_of_hand_over(ko, &en), all);
