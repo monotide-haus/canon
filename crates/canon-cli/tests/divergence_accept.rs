@@ -916,7 +916,10 @@ fn compacts_to_the_newer(older_sorts_first: bool) {
     assert!(commit.status.success(), "{}", out(&commit));
 
     assert!(kind.join(&newer).exists(), "the newer record stays");
-    assert!(!kind.join(&older).exists(), "the older one leaves the ledger");
+    assert!(
+        !kind.join(&older).exists(),
+        "the older one leaves the ledger"
+    );
     let archived = root.join(".canon/archive/kind=divergence").join(&older);
     assert_eq!(
         std::fs::read(archived).ok(),

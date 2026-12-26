@@ -596,6 +596,11 @@ fn subject_short_number_04_a_name_is_shown_whole() {
     let r = dir.path();
     let slug = "revert-be4de02cd338aa0f4c1a4c1b2c5d6e7f8091a2b3-of-01mahrtksyfpgmjbtw981aqcck";
     change(r, slug);
+    // With `a` and `b` approved, the brief the answer names is the one of this change.
+    for other in ["a", "b"] {
+        let digest = show(r, None, other);
+        done(&approve(r, None, other, Some(&digest)));
+    }
     show(r, Some("rev"), slug);
     let mut args = REVIEW_A.to_vec();
     args[2] = slug;
