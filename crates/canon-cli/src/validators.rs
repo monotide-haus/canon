@@ -24,7 +24,7 @@ use crate::cli::scenario::ScenarioCommand;
 use crate::cli::text::TextCommand;
 use crate::cli::workflow::WorkflowCommand;
 use crate::cli::DivergenceCliCommand;
-use crate::cli::{AuthorArgs, Cli, Command, WorkCommand};
+use crate::cli::{AuthorArgs, Cli, Command, ItemCommand, WorkCommand};
 use crate::cli_error::{CliError, CliErrorExt as _};
 
 /// The first parse of `args`: on the relaxed tree (built), which requires nothing and reads a value with a domain as text
@@ -418,6 +418,27 @@ pub fn refusal(
             )
             .map_err(|error| error.to_cli_error()),
         ),
+        Command::Item { action } => {
+            let (label, author, own) = match action {
+                ItemCommand::List(_) => return None,
+                ItemCommand::Replace(args) => (
+                    "canon items replace",
+                    &args.author,
+                    crate::items::replace::check_split(&args.split)
+                        .and_then(|()| crate::items::say::check_decision(args.decision.as_deref())),
+                ),
+                ItemCommand::Defer(args) => ("canon items defer", &args.author, Ok(())),
+                ItemCommand::Mark(args) => (
+                    "canon items mark",
+                    &args.author,
+                    crate::items::say::check_decision(args.decision.as_deref()),
+                ),
+            };
+            let author = || {
+                crate::authors::check_arguments(author.actor.as_deref(), author.session_id.as_ref())
+            };
+            (label, own.and_then(|()| author()))
+        }
         Command::Work {
             action: WorkCommand::Open(args),
         } => ("canon works open", crate::works::open::check(args)),

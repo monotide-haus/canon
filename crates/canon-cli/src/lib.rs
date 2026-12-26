@@ -83,6 +83,7 @@ pub mod init;
 pub mod input;
 pub mod inventory;
 pub mod inventory_selftest;
+pub mod items;
 pub mod json_out;
 pub mod language;
 pub mod learn;

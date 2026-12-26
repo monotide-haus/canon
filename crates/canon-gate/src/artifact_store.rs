@@ -1029,6 +1029,7 @@ mod tests {
                 spec_coverage: None,
                 evidence_binding: None,
                 reviews: None,
+                test_targets: crate::policy::TestTargetsMode::default(),
                 diagnostics: Vec::new(),
             },
             evidence,

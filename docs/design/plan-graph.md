@@ -35,7 +35,7 @@ items:
 - Scenarios are items without being named here. A scenario is below the design sections that the brief of its flow step links.
 - Each repository has standing subjects: `branches`, `issues`, `design-docs`, `features`, `tests`, `releases`, `records`, `search`, `budget`, `capacity`. A survey or a cleanup is about one of these.
 - An id is `<repository>:<source>#<id>`. It is never moved to another item and never used again. Two items with one id are refused. An id that is gone is remembered from stage 3 on; until then canon cannot tell that it is used again.
-- The state of an item is computed: built, in work, deferred with a reason and a date, dropped with a decision and a replacement, a note with nothing to build, or **open**, which is none of these. Until stage 3 there are three: `in_work` when an open work is about it, `built` when a finished building, documentation or fix about it delivered its code or text, and `open` for all others. An item built before canon knew works reads as open, and the list says so.
+- The state of an item is computed: built, in work, deferred with a reason and a date, dropped with a decision and a replacement, a note with nothing to build, or **open**, which is none of these. The first that fits counts, in the order `dropped`, `note`, `in_work`, `built`, `deferred`, `open`, and the list names what it stands on. `built` stands on a finished building, documentation or fix that delivered its code or text, on the scenarios right below it when all have evidence and a review and their change shipped, or on the last survey that says done with a proof. An item built before canon knew works reads as open, and the list says so.
 
 ## Opening a work {#opening}
 
@@ -85,6 +85,28 @@ When an edition of a design is replaced, or something is built anew, canon lists
 A decision that changes an item lists the places that name the item, and their holders are told.
 
 A changed wording asks for nothing. A changed meaning is marked by whoever changes it, and the works and scenarios of that item show "not looked at since" until somebody looks.
+
+### The lines {#lines}
+
+Each such word is a record of its own, a line of the kind `item_event`, in a file that is never changed:
+
+```text
+kind=item_event/<source>_<item>_<event>_<digest>.json
+```
+
+| `event` | names | says |
+|---|---|---|
+| `same` | one item | only the name or the place changed; with the id itself, the item came back |
+| `changed_into` | one item | another meaning, so another item |
+| `split` | two or more items | it is several now |
+| `dropped` | a decision, and what takes its place | it is not built |
+| `source_dropped` | a source and a decision | every item of that source is gone; it says nothing of one that stands in the design |
+| `deferred` | a day and a reason | it is put off until that day is over |
+| `note` | a reason | there is nothing to build |
+| `changed` | a decision | it kept its id and means something else |
+| `looked` | a work | whoever works on it looked at the changed item |
+
+Lines are followed to their end, so an item renamed twice is found under each of its names, and a scenario whose brief links one of its old places stays below it. A word about an id that went elsewhere is refused with the id it has now. The order is the counter of the item, then the time, then the id, as for the events of a work. What a source says of the ids it has retired is followed in the same way, without a line; a line outweighs it. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
 
 ## Directives {#directives}
 

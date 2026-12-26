@@ -322,6 +322,8 @@ pub struct Derived {
     /// Read from the disk too: the walk of the archive for files that do not read, and why it failed.
     archive_unreadable: OnceLock<Result<Vec<EvidenceViolation>, String>>,
     unread_files: OnceLock<Vec<crate::ledger::UnreadFile>>,
+    /// [`crate::scenario_lifecycle::test_targets`]: the tree is listed and read for it.
+    pub(crate) test_targets: OnceLock<crate::scenario_lifecycle::TargetFindings>,
 }
 
 impl Derived {

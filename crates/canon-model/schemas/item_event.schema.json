@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ItemEvent",
+  "description": "One line about an item, or about a whole source of items.",
+  "type": "object",
+  "properties": {
+    "activity": {
+      "description": "PROV activity type on work-record kinds (`review`, `evidence`, `finding`, `change_state`)\nat the newest generation (0.58a F1). Absent on non-work kinds and older generations.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordActivity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actor": {
+      "$ref": "#/$defs/Actor"
+    },
+    "advisory": {
+      "description": "What advisory mode let this write past (0.62). Absent unless something was let through.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdvisoryMark"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "authority": {
+      "description": "Authority under which the record was written (0.58a F1): `decision:<source>`,\n`delegation:sha256:<hex>#<role>`, `policy:sha256:<hex>`, or `unapproved-policy`.\nRequired on the newest generation; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "code_commit": {
+      "description": "The commit its author had; absent in a repository without one.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Sha"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "digest": {
+      "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "event_id": {
+      "$ref": "#/$defs/ItemEventId"
+    },
+    "kind": {
+      "$ref": "#/$defs/RecordKind"
+    },
+    "schema": {
+      "description": "Per-kind FORMAT GENERATION — the value\n[`RecordKind::schema_version`] defines and every writer stamps\nvia [`Envelope::current`] (design D2; `canon format`/`canon\nmigrate`, S11, key off it; `canon_store::fold::fold_latest_by_key`\norders an equal-`at` supersession tie by it,\n`s38-evidence-bearing-memory`). See\n[`RecordKind::schema_version`] for the bump rule — it is \"bump\nwhen two generations of one record can tie on `at`\", not \"bump on\nevery field addition\".",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "seq": {
+      "description": "The line's place among those of its item, from 1. Two clones may give one number twice: the time and then the event id\ndecide.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "oneOf": [
+    {
+      "description": "Only the name or the place changed. An item that names itself came back.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "same"
+        },
+        "item": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "to"
+      ]
+    },
+    {
+      "description": "Its meaning changed, and it is another item now.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "changed_into"
+        },
+        "item": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "to"
+      ]
+    },
+    {
+      "description": "It is several items now.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "split"
+        },
+        "item": {
+          "type": "string"
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "to"
+      ]
+    },
+    {
+      "description": "It is not built.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "The items that take its place.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "decision": {
+          "description": "What can be opened to read why.",
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "const": "dropped"
+        },
+        "item": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "decision"
+      ]
+    },
+    {
+      "description": "No item of the source is built.",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "const": "source_dropped"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "source",
+        "decision"
+      ]
+    },
+    {
+      "description": "It is put off until the end of a day (UTC).",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "deferred"
+        },
+        "item": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "until",
+        "reason"
+      ]
+    },
+    {
+      "description": "There is nothing to build.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "note"
+        },
+        "item": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "reason"
+      ]
+    },
+    {
+      "description": "It kept its id and means something else now.",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "const": "changed"
+        },
+        "item": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "decision"
+      ]
+    },
+    {
+      "description": "Somebody looked at the changed item for a work.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "looked"
+        },
+        "item": {
+          "type": "string"
+        },
+        "work": {
+          "$ref": "#/$defs/WorkId"
+        }
+      },
+      "required": [
+        "event",
+        "item",
+        "work"
+      ]
+    }
+  ],
+  "required": [
+    "schema",
+    "kind",
+    "at",
+    "actor",
+    "event_id",
+    "seq"
+  ],
+  "$defs": {
+    "Actor": {
+      "description": "Who/what produced a record — structured, never a bare `by: String`\n(design D2, the donor audit's biggest cross-family gap).\n\n`role` is `Option` (S11 design D5, \"actor backfill is best-effort\nfrom adjacent fields; absent stays absent\"): a migrated legacy\nrecord whose only source field is a bare `by: \"legacy-ci-machine\"`\nstring carries no role information at all — `canon migrate` maps\nthat string to `agent_id` and leaves `role: null` rather than\nguessing, so the field must be able to express \"unknown\", not just\n\"known\". Every record canon itself originates still supplies a role\nvia [`Actor::new`]; only backfilled/migrated records use\n[`Actor::new_unattributed`].",
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent_id"
+      ]
+    },
+    "AdvisoryMark": {
+      "description": "The note a record carries when advisory mode let its write through (0.62): what a missing process step would have\nrefused. Additive on the wire, so an older canon reads the record as a normal one and keeps the note.",
+      "type": "object",
+      "properties": {
+        "passed": {
+          "description": "Each refusal the mode let the write past.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PassedRefusal"
+          }
+        },
+        "policy": {
+          "description": "The digest of the approved policy that declared the mode (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "until": {
+          "description": "The last day of the mode the record was written under (`YYYY-MM-DD`, UTC).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "until",
+        "policy",
+        "passed"
+      ]
+    },
+    "ItemEventId": {
+      "description": "ULID (Crockford base32, 26 chars) — joins: item event ↔ the state of its item",
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "PassedRefusal": {
+      "description": "One refusal advisory mode turned into a warning.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The code of the refusal, which is also the warning's.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The reason the refusal named, for a code that has several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "description": "What the refusal was about: a scenario, a step, a round, a finding.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "subject"
+      ]
+    },
+    "RecordActivity": {
+      "description": "PROV-DM `prov:Activity` type on work-record kinds at the 0.58a generation (F1).",
+      "type": "string",
+      "enum": [
+        "plan-review",
+        "change-review",
+        "scenario-review",
+        "verification",
+        "validation",
+        "audit",
+        "finding-raised",
+        "finding-closed",
+        "deferral",
+        "drop",
+        "reopening",
+        "approval"
+      ]
+    },
+    "RecordKind": {
+      "description": "The twelve closed record kinds `canon-model` recognizes (design D1;\n`Subject` is the reviewed 13th kind, added by s36, and `Finding` the\nreviewed 14th, added by s43 — the \"a new kind is a reviewed, breaking\n`canon-model` change\" process design D1 mandates, exercised twice for\nreal). A thirteenth kind is again a reviewed, breaking\nchange — never a `kind: String` escape hatch (design D1's explicitly\nrejected alternative: an untyped `payload: serde_json::Value` would\nsilently recreate the \"no documented join key\" problem inside canon\nitself).",
+      "type": "string",
+      "enum": [
+        "change",
+        "task",
+        "scenario",
+        "run",
+        "work_event",
+        "review",
+        "divergence",
+        "trajectory",
+        "strategy_item",
+        "evidence",
+        "subject",
+        "finding",
+        "change_state",
+        "workflow_event",
+        "preservation_event",
+        "scenario_state",
+        "finding_settlement",
+        "item_event"
+      ]
+    },
+    "RoleId": {
+      "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
+      "type": "string"
+    },
+    "SessionId": {
+      "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+      "type": "string"
+    },
+    "Sha": {
+      "description": "git commit SHA-1: exactly 40 lowercase hex characters — joins: reward signals ↔ trajectory",
+      "type": "string"
+    },
+    "WorkId": {
+      "description": "1 to 128 characters of `A-Za-z0-9._~:@-`: a ULID in lowercase when canon makes it, else the id its maker gave — joins: work ↔ its events ↔ the works that answer it",
+      "type": "string"
+    }
+  }
+}

@@ -464,7 +464,7 @@
           },
           {
             "collection": "items",
-            "summary": "What a work can be about, read from the files that hold it"
+            "summary": "What a work can be about, read from the files that hold it, and what became of each"
           },
           {
             "collection": "works",
@@ -831,9 +831,27 @@
             "summary": "Validate each spec root, then materialize scenario index records"
           },
           {
+            "effect": "write",
+            "on": "collection",
+            "operation": "items.defer",
+            "summary": "Put an item off until a day is over; then it is open again"
+          },
+          {
             "effect": "read",
             "operation": "items.list",
             "summary": "List what a work can be about: headings with an id, entries of JSON lists, scenarios and the standing subjects"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "items.mark",
+            "summary": "Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "items.replace",
+            "summary": "Say where an item of a design went: only its name changed, it became another one, several, or is not built"
           },
           {
             "effect": "destructive",
@@ -1326,6 +1344,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -1519,6 +1538,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -1879,6 +1899,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -2336,6 +2357,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -2641,6 +2663,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -2959,6 +2982,7 @@
           "POLICY_UNAVAILABLE",
           "RECORD_CORRUPT",
           "RELAY_DIGEST_STALE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -4054,6 +4078,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -4425,6 +4450,7 @@
           "POLICY_DENIED",
           "POLICY_INVALID",
           "POLICY_UNAVAILABLE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -4777,6 +4803,7 @@
           "POLICY_DENIED",
           "POLICY_INVALID",
           "POLICY_UNAVAILABLE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -5263,6 +5290,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -5569,6 +5597,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -6022,6 +6051,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -6692,6 +6722,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -7273,6 +7304,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -8105,6 +8137,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -8512,6 +8545,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -9459,6 +9493,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -10057,6 +10092,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -10468,6 +10504,7 @@
           "CONFIG_INVALID",
           "IDEMPOTENCY_KEY_CONFLICT",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -11654,6 +11691,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -12305,6 +12343,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -12757,6 +12796,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -12939,6 +12979,7 @@
           "POLICY_APPROVAL_CORRUPT",
           "POLICY_APPROVAL_DENIED",
           "POLICY_APPROVAL_UNAVAILABLE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -13103,6 +13144,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -13346,6 +13388,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -13776,6 +13819,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -14393,6 +14437,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMOTION_FAILED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -14842,6 +14887,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -15203,6 +15249,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -15556,6 +15603,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -16352,6 +16400,7 @@
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -17599,6 +17648,7 @@
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -18600,6 +18650,7 @@
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
           "PLAN_SOURCES_REQUIRED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -19240,6 +19291,7 @@
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -20034,7 +20086,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "required": true,
             "valueType": "enum",
@@ -20149,6 +20202,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -20768,7 +20822,8 @@
                   "workflow_event",
                   "preservation_event",
                   "scenario_state",
-                  "finding_settlement"
+                  "finding_settlement",
+                  "item_event"
                 ],
                 "type": "string"
               },
@@ -20913,6 +20968,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -21250,6 +21306,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -21453,6 +21510,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -21698,6 +21756,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -22158,6 +22217,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMOTION_FAILED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -22815,6 +22875,7 @@
           "OWNER_DENIED",
           "PROMOTION_FAILED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -23420,6 +23481,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -23982,6 +24044,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -24634,7 +24697,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -24769,6 +24833,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -24978,6 +25043,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -25063,7 +25129,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.",
                 "type": "string"
               },
               "message": {
@@ -25691,6 +25757,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -25987,6 +26054,7 @@
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -26367,6 +26435,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_CORPUS_UNAVAILABLE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -27011,7 +27080,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -27211,6 +27281,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -28219,6 +28290,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -28548,6 +28620,654 @@
     },
     {
       "arguments": {
+        "operation": "items.defer"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "The item, as `<source>#<item>`",
+            "name": "item",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "TIMESTAMP"
+            },
+            "domain": {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$"
+            },
+            "help": "The last day it is put off; of a time, its day (UTC)",
+            "name": "until",
+            "required": true,
+            "x-canon": {
+              "option": "--until"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Why, in one line",
+            "name": "reason",
+            "required": true,
+            "x-canon": {
+              "option": "--reason"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "ITEM_DATE_INVALID",
+          "ITEM_LINE_CONFLICT",
+          "ITEM_NOT_FOUND",
+          "ITEM_SOURCE_INVALID",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_RECORD_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "item": "design#login",
+            "reason": "after the release",
+            "session": "s-1",
+            "until": "2099-01-31"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "items.defer",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/ItemDeferReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchItemDeferReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Put an item off until a day is over; then it is open again",
+        "validators": [
+          {
+            "arguments": [
+              "until"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "Reads the value as RFC 3339: a date (`2030-01-01`, UTC midnight) or a date-time (`2030-01-01T10:00:00Z`); the date must exist on the calendar: `2026-02-30` is refused."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "items.defer",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "items.defer",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "item": "design#login",
+              "reason": "later",
+              "session": "s1",
+              "until": "2026-02-30"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "item": "design#login",
+              "reason": "later",
+              "session": "s1",
+              "until": "2099-01-31"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "item": "design#login",
+              "reason": "later",
+              "until": "2099-01-31"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ItemLineReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchItemDeferReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Holder": {
+            "description": "Who holds a work.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
+              "session": {
+                "type": "string"
+              },
+              "silent": {
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
+                "type": "boolean"
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor",
+              "session",
+              "number",
+              "since",
+              "seen"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item, as `<source>#<item>`",
+                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why, in one line",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last day it is put off; of a time, its day (UTC)",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "until",
+              "reason",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemDeferReport": {
+            "description": "What an `items replace`, `items defer` or `items mark` recorded.",
+            "properties": {
+              "event": {
+                "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record.",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item it is about; absent for a whole source.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "milestones": {
+                "description": "The milestones of the roadmap that name it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "scenarios": {
+                "description": "The scenarios right below it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "The source, when it is about all of its items.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "description": "The items the old one became, or those that take the place of a dropped one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              },
+              "works": {
+                "description": "The works that name the item, for a line that changes what it means or where it is.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "event"
+            ],
+            "title": "ItemLineReport",
+            "type": "object"
+          },
+          "ItemLineReport": {
+            "description": "What an `items replace`, `items defer` or `items mark` recorded.",
+            "properties": {
+              "event": {
+                "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record.",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item it is about; absent for a whole source.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "milestones": {
+                "description": "The milestones of the roadmap that name it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scenarios": {
+                "description": "The scenarios right below it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "The source, when it is about all of its items.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "description": "The items the old one became, or those that take the place of a dropped one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "works": {
+                "description": "The works that name the item, for a line that changes what it means or where it is.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "event"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "WorkKind": {
+            "enum": [
+              "build",
+              "documentation",
+              "research",
+              "survey",
+              "fix"
+            ],
+            "type": "string"
+          },
+          "WorkLine": {
+            "description": "One work in a list.",
+            "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "current": {
+                "description": "Named as the current result of its items.",
+                "type": "boolean"
+              },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Holder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "private": {
+                "type": "boolean"
+              },
+              "reason": {
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "results": {
+                "description": "The results, as `<row>: <place>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "description": "Absent for a private work this caller may not read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "items.list"
       },
       "data": {
@@ -28579,12 +29299,15 @@
             "cli": {
               "valueName": "STATE"
             },
-            "help": "Only the items in this state, as the works say it: `in_work` when an open work is about it, `built` when a finished one delivered its code or text, `open` for all others",
+            "help": "Only the items in this state; the first that fits an item: `dropped` and `note` (nothing to build) as a line says, `in_work` when an open work is about it, `built` when a finished work, all scenarios right below it or the last survey show it, `deferred` until its day has passed, `open` for all others",
             "name": "itemState",
             "possibleValues": [
-              "open",
+              "dropped",
+              "note",
               "in_work",
-              "built"
+              "built",
+              "deferred",
+              "open"
             ],
             "valueType": "enum",
             "x-canon": {
@@ -28646,6 +29369,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -28693,6 +29417,129 @@
         "kind": "schemas",
         "operation": "items.list",
         "schemas": {
+          "Ground": {
+            "description": "What a state stands on.",
+            "oneOf": [
+              {
+                "description": "A line about the item: the id of its record, and what it says.",
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "line",
+                    "type": "string"
+                  },
+                  "until": {
+                    "description": "Until when the item is put off.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "event"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "An open work, or a finished one that delivered.",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "work",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "description": "The repository it was opened in; absent for the item's own.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The files of the source `source`, which say that it has retired the item and name no other id for it.",
+                "properties": {
+                  "kind": {
+                    "const": "retired",
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "A scenario that is built, with the digest of its last evidence.",
+                "properties": {
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "scenario",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "evidence"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The row of a finished survey that says that the item is done.",
+                "properties": {
+                  "kind": {
+                    "const": "row",
+                    "type": "string"
+                  },
+                  "proof": {
+                    "type": "string"
+                  },
+                  "repository": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "work": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "work",
+                  "proof"
+                ],
+                "type": "object"
+              }
+            ]
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -28720,11 +29567,14 @@
                 "type": "string"
               },
               "itemState": {
-                "description": "Only the items in this state, as the works say it: `in_work` when an open work is about it, `built` when a finished one delivered its code or text, `open` for all others",
+                "description": "Only the items in this state; the first that fits an item: `dropped` and `note` (nothing to build) as a line says, `in_work` when an open work is about it, `built` when a finished work, all scenarios right below it or the last survey show it, `deferred` until its day has passed, `open` for all others",
                 "enum": [
-                  "open",
+                  "dropped",
+                  "note",
                   "in_work",
-                  "built"
+                  "built",
+                  "deferred",
+                  "open"
                 ],
                 "type": "string"
               },
@@ -28756,7 +29606,7 @@
                 "type": "array"
               },
               "notCompared": {
-                "description": "The repositories, and in them the works, that were not read: no state says anything of them.",
+                "description": "The repositories, in them the works, and the lines about items that were not read: no state says anything of them.",
                 "items": {
                   "$ref": "#/schemas/NotCompared"
                 },
@@ -28791,11 +29641,14 @@
             "type": "object"
           },
           "ItemState": {
-            "description": "The state of an item.",
+            "description": "The state of an item, in the order in which one wins over another.",
             "enum": [
-              "open",
+              "dropped",
+              "note",
               "in_work",
-              "built"
+              "built",
+              "deferred",
+              "open"
             ],
             "type": "string"
           },
@@ -28806,6 +29659,13 @@
                 "description": "The items right above it.",
                 "items": {
                   "type": "string"
+                },
+                "type": "array"
+              },
+              "grounds": {
+                "description": "What the state stands on: works, scenarios, rows of surveys and lines about the item.",
+                "items": {
+                  "$ref": "#/schemas/Ground"
                 },
                 "type": "array"
               },
@@ -28821,6 +29681,13 @@
                   "integer",
                   "null"
                 ]
+              },
+              "notLookedAtSince": {
+                "description": "The works about it and the scenarios below it that nobody has looked at since its meaning changed.",
+                "items": {
+                  "$ref": "#/schemas/Ref"
+                },
+                "type": "array"
               },
               "path": {
                 "description": "The file that holds it, from the repository's root; absent for a standing subject.",
@@ -28841,7 +29708,7 @@
               },
               "state": {
                 "$ref": "#/schemas/ItemState",
-                "description": "What the works about it say: `in_work`, `built`, or `open` for neither."
+                "description": "The first that fits: `dropped`, `note` (nothing to build), `in_work`, `built`, `deferred`, else `open`."
               },
               "title": {
                 "type": "string"
@@ -28885,6 +29752,50 @@
             ],
             "type": "object"
           },
+          "Ref": {
+            "description": "A work or a scenario of an item.",
+            "oneOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "work",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "description": "The repository it was opened in; absent for the item's own.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "scenario",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              }
+            ]
+          },
           "Source": {
             "description": "One source and how much it holds.",
             "properties": {
@@ -28908,6 +29819,15 @@
               },
               "kind": {
                 "$ref": "#/schemas/SourceKind"
+              },
+              "retired": {
+                "description": "How many ids it has retired, which are no items; for a source with `retired`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -28924,6 +29844,1590 @@
               "json",
               "scenarios",
               "standing"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "items.mark"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "The item, as `<source>#<item>`",
+            "name": "item",
+            "required": true
+          },
+          {
+            "help": "There is nothing to build; goes with --reason",
+            "name": "note",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--note"
+            }
+          },
+          {
+            "help": "It kept its id and means something else now; goes with --decision",
+            "name": "changed",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--changed"
+            }
+          },
+          {
+            "help": "Whoever works on it looked at the changed item; goes with --for",
+            "name": "looked",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--looked"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Why there is nothing to build, in one line",
+            "name": "reason",
+            "x-canon": {
+              "option": "--reason"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$"
+            },
+            "help": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
+            "name": "decision",
+            "x-canon": {
+              "option": "--decision"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "WORK_ID"
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]{1,128}$"
+            },
+            "help": "The work it was looked at for; its holder says so, or anybody when nobody holds it",
+            "name": "for",
+            "x-canon": {
+              "option": "--for"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "constraints": [
+          {
+            "names": [
+              "note",
+              "changed",
+              "looked"
+            ],
+            "rule": "exactlyOne"
+          },
+          {
+            "if": {
+              "name": "note"
+            },
+            "require": [
+              "reason"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "reason"
+            },
+            "require": [
+              "note"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "changed"
+            },
+            "require": [
+              "decision"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "decision"
+            },
+            "require": [
+              "changed"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "looked"
+            },
+            "require": [
+              "for"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "for"
+            },
+            "require": [
+              "looked"
+            ],
+            "rule": "requires"
+          }
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "ITEM_LINE_CONFLICT",
+          "ITEM_NOT_FOUND",
+          "ITEM_SOURCE_INVALID",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_HOLD_CONFLICT",
+          "WORK_NOT_FOUND",
+          "WORK_RECORD_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "item": "design#login",
+            "note": true,
+            "reason": "it only explains",
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "items.mark",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/ItemMarkReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchItemMarkReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since",
+        "validators": [
+          {
+            "arguments": [
+              "decision"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the decision itself stands there, never the empty place of a printed form, such as `decision:reference`."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "items.mark",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "items.mark",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "changed": true,
+              "decision": "decision:reference",
+              "item": "design#login",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "item": "design#login",
+              "note": true,
+              "reason": "why",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "item": "design#login",
+              "note": true,
+              "reason": "why"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ItemLineReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchItemMarkReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Holder": {
+            "description": "Who holds a work.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
+              "session": {
+                "type": "string"
+              },
+              "silent": {
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
+                "type": "boolean"
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor",
+              "session",
+              "number",
+              "since",
+              "seen"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "changed": {
+                "description": "It kept its id and means something else now; goes with --decision",
+                "type": "boolean"
+              },
+              "decision": {
+                "description": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
+                "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$",
+                "type": "string"
+              },
+              "for": {
+                "description": "The work it was looked at for; its holder says so, or anybody when nobody holds it",
+                "pattern": "^[A-Za-z0-9._~:@-]{1,128}$",
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item, as `<source>#<item>`",
+                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "type": "string"
+              },
+              "looked": {
+                "description": "Whoever works on it looked at the changed item; goes with --for",
+                "type": "boolean"
+              },
+              "note": {
+                "description": "There is nothing to build; goes with --reason",
+                "type": "boolean"
+              },
+              "reason": {
+                "description": "Why there is nothing to build, in one line",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemLineReport": {
+            "description": "What an `items replace`, `items defer` or `items mark` recorded.",
+            "properties": {
+              "event": {
+                "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record.",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item it is about; absent for a whole source.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "milestones": {
+                "description": "The milestones of the roadmap that name it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scenarios": {
+                "description": "The scenarios right below it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "The source, when it is about all of its items.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "description": "The items the old one became, or those that take the place of a dropped one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "works": {
+                "description": "The works that name the item, for a line that changes what it means or where it is.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "event"
+            ],
+            "type": "object"
+          },
+          "ItemMarkReport": {
+            "description": "What an `items replace`, `items defer` or `items mark` recorded.",
+            "properties": {
+              "event": {
+                "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record.",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item it is about; absent for a whole source.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "milestones": {
+                "description": "The milestones of the roadmap that name it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "scenarios": {
+                "description": "The scenarios right below it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "The source, when it is about all of its items.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "description": "The items the old one became, or those that take the place of a dropped one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              },
+              "works": {
+                "description": "The works that name the item, for a line that changes what it means or where it is.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "event"
+            ],
+            "title": "ItemLineReport",
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "WorkKind": {
+            "enum": [
+              "build",
+              "documentation",
+              "research",
+              "survey",
+              "fix"
+            ],
+            "type": "string"
+          },
+          "WorkLine": {
+            "description": "One work in a list.",
+            "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "current": {
+                "description": "Named as the current result of its items.",
+                "type": "boolean"
+              },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Holder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "private": {
+                "type": "boolean"
+              },
+              "reason": {
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "results": {
+                "description": "The results, as `<row>: <place>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "description": "Absent for a private work this caller may not read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "items.replace"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "The item that went, as `<source>#<item>`",
+            "name": "item"
+          },
+          {
+            "cli": {
+              "valueName": "SOURCE_ID"
+            },
+            "help": "Every item of this source instead of one; goes with --dropped",
+            "name": "source",
+            "x-canon": {
+              "option": "--source"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "Only the name or the place changed: the item it is now, which keeps its results",
+            "name": "same",
+            "x-canon": {
+              "option": "--same"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "Its meaning changed: the item it became",
+            "name": "changed",
+            "x-canon": {
+              "option": "--changed"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "It is several items now: one of them, once for each",
+            "name": "split",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--split"
+            }
+          },
+          {
+            "help": "It is not built; goes with --decision",
+            "name": "dropped",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--dropped"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$"
+            },
+            "help": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
+            "name": "decision",
+            "x-canon": {
+              "option": "--decision"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "ITEM_ID"
+            },
+            "domain": {
+              "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
+            },
+            "help": "An item that takes the place of a dropped one; several times for several",
+            "name": "by",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--by"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "help": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
+            "name": "diff",
+            "x-canon": {
+              "option": "--diff"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "constraints": [
+          {
+            "names": [
+              "item",
+              "source"
+            ],
+            "rule": "exactlyOne"
+          },
+          {
+            "names": [
+              "same",
+              "changed",
+              "split",
+              "dropped"
+            ],
+            "rule": "exactlyOne"
+          },
+          {
+            "if": {
+              "name": "source"
+            },
+            "require": [
+              "dropped"
+            ],
+            "rule": "requires"
+          },
+          {
+            "forbid": [
+              "by"
+            ],
+            "if": {
+              "name": "source"
+            },
+            "rule": "forbids"
+          },
+          {
+            "if": {
+              "name": "dropped"
+            },
+            "require": [
+              "decision"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "decision"
+            },
+            "require": [
+              "dropped"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "by"
+            },
+            "require": [
+              "dropped"
+            ],
+            "rule": "requires"
+          }
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "GATE_DIFF_INVALID",
+          "ITEM_LINE_CONFLICT",
+          "ITEM_NOT_FOUND",
+          "ITEM_SOURCE_INVALID",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_RECORD_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "item": "design#login",
+            "same": "design#sign-in",
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "items.replace",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/ItemReplaceReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchItemReplaceReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Say where an item of a design went: only its name changed, it became another one, several, or is not built",
+        "validators": [
+          {
+            "arguments": [
+              "split"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "an item is split into two or more items; one alone is `--same` or `--changed`."
+          },
+          {
+            "arguments": [
+              "decision"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the decision itself stands there, never the empty place of a printed form, such as `decision:reference`."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "items.replace",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "items.replace",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "item": "design#login",
+              "session": "s1",
+              "split": [
+                "design#code"
+              ]
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "decision": "decision:reference",
+              "dropped": true,
+              "item": "design#login",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "item": "design#login",
+              "same": "design#code",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "item": "design#login",
+              "same": "design#code"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ItemLineReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchItemReplaceReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Holder": {
+            "description": "Who holds a work.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
+              "session": {
+                "type": "string"
+              },
+              "silent": {
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
+                "type": "boolean"
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor",
+              "session",
+              "number",
+              "since",
+              "seen"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "by": {
+                "description": "An item that takes the place of a dropped one; several times for several",
+                "items": {
+                  "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "changed": {
+                "description": "Its meaning changed: the item it became",
+                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "type": "string"
+              },
+              "decision": {
+                "description": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
+                "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$",
+                "type": "string"
+              },
+              "diff": {
+                "description": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
+                "type": "string"
+              },
+              "dropped": {
+                "description": "It is not built; goes with --decision",
+                "type": "boolean"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item that went, as `<source>#<item>`",
+                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "same": {
+                "description": "Only the name or the place changed: the item it is now, which keeps its results",
+                "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "source": {
+                "description": "Every item of this source instead of one; goes with --dropped",
+                "type": "string"
+              },
+              "split": {
+                "description": "It is several items now: one of them, once for each",
+                "items": {
+                  "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemLineReport": {
+            "description": "What an `items replace`, `items defer` or `items mark` recorded.",
+            "properties": {
+              "event": {
+                "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record.",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item it is about; absent for a whole source.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "milestones": {
+                "description": "The milestones of the roadmap that name it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scenarios": {
+                "description": "The scenarios right below it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "The source, when it is about all of its items.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "description": "The items the old one became, or those that take the place of a dropped one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "works": {
+                "description": "The works that name the item, for a line that changes what it means or where it is.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "event"
+            ],
+            "type": "object"
+          },
+          "ItemReplaceReport": {
+            "description": "What an `items replace`, `items defer` or `items mark` recorded.",
+            "properties": {
+              "event": {
+                "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of the line's record.",
+                "type": "string"
+              },
+              "item": {
+                "description": "The item it is about; absent for a whole source.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "milestones": {
+                "description": "The milestones of the roadmap that name it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "scenarios": {
+                "description": "The scenarios right below it, for the same.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "The source, when it is about all of its items.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "description": "The items the old one became, or those that take the place of a dropped one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              },
+              "works": {
+                "description": "The works that name the item, for a line that changes what it means or where it is.",
+                "items": {
+                  "$ref": "#/schemas/WorkLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "event"
+            ],
+            "title": "ItemLineReport",
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "WorkKind": {
+            "enum": [
+              "build",
+              "documentation",
+              "research",
+              "survey",
+              "fix"
+            ],
+            "type": "string"
+          },
+          "WorkLine": {
+            "description": "One work in a list.",
+            "properties": {
+              "about": {
+                "description": "The items it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "current": {
+                "description": "Named as the current result of its items.",
+                "type": "boolean"
+              },
+              "forRepositories": {
+                "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Holder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "private": {
+                "type": "boolean"
+              },
+              "reason": {
+                "description": "Why it was withdrawn, or why it ended in the tool it came from.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "results": {
+                "description": "The results, as `<row>: <place>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "description": "Absent for a private work this caller may not read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "undescribed": {
+                "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
             ],
             "type": "string"
           }
@@ -28991,6 +31495,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -29668,6 +32173,7 @@
           "MIGRATION_REQUIRED",
           "MIGRATION_UNAVAILABLE",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -30176,6 +32682,7 @@
           "MIGRATION_REQUIRED",
           "MIGRATION_UNAVAILABLE",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -30561,6 +33068,7 @@
           "OWNER_DENIED",
           "PLUGIN_REQUIRED",
           "PLUGIN_SYNC_INCOMPLETE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -31018,6 +33526,7 @@
           "POLICY_INVALID",
           "POLICY_REQUIRED",
           "POLICY_UNAVAILABLE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -31446,6 +33955,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -31670,6 +34180,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -32063,6 +34574,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PROMPT_BUNDLE_INVALID",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -32363,6 +34875,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -32651,7 +35164,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "required": true,
             "valueType": "enum",
@@ -32795,7 +35309,8 @@
                 "evidence",
                 "subject",
                 "finding",
-                "finding_settlement"
+                "finding_settlement",
+                "item_event"
               ],
               "name": "kind"
             },
@@ -32818,7 +35333,8 @@
                 "strategy_item",
                 "evidence",
                 "finding",
-                "finding_settlement"
+                "finding_settlement",
+                "item_event"
               ],
               "name": "kind"
             },
@@ -32845,7 +35361,8 @@
                 "evidence",
                 "finding",
                 "finding_settlement",
-                "change_state"
+                "change_state",
+                "item_event"
               ],
               "name": "kind"
             },
@@ -32870,6 +35387,7 @@
           "QUERY_ARGUMENT_INVALID",
           "QUERY_FAILED",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -32922,6 +35440,7 @@
                 "change_id",
                 "change_ids",
                 "ci",
+                "code_commit",
                 "code_tree",
                 "commit_defaulted",
                 "content",
@@ -33217,7 +35736,8 @@
                   "workflow_event",
                   "preservation_event",
                   "scenario_state",
-                  "finding_settlement"
+                  "finding_settlement",
+                  "item_event"
                 ],
                 "type": "string"
               },
@@ -33315,13 +35835,13 @@
             "description": "A ledger record of the kind `--kind` names, verbatim: it keeps its own snake_case members (`crates/canon-model/schemas/<kind>.schema.json`), minus anything redacted. `properties` lists the members of every kind; a record has the ones its kind declares",
             "properties": {
               "activity": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "actor": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "advisory": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "answers": {
                 "description": "a member of the records of: workflow_event"
@@ -33339,7 +35859,7 @@
                 "description": "a member of the records of: review"
               },
               "at": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "attachments": {
                 "description": "a member of the records of: evidence"
@@ -33348,7 +35868,7 @@
                 "description": "a member of the records of: evidence"
               },
               "authority": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "brief_digest": {
                 "description": "a member of the records of: change_state"
@@ -33370,6 +35890,9 @@
               },
               "ci": {
                 "description": "a member of the records of: evidence"
+              },
+              "code_commit": {
+                "description": "a member of the records of: item_event"
               },
               "code_tree": {
                 "description": "a member of the records of: review, divergence, evidence, finding, change_state"
@@ -33393,7 +35916,7 @@
                 "description": "a member of the records of: divergence, preservation_event"
               },
               "digest": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "disposition": {
                 "description": "a member of the records of: finding"
@@ -33414,7 +35937,7 @@
                 "description": "a member of the records of: workflow_event"
               },
               "event_id": {
-                "description": "a member of the records of: work_event, workflow_event"
+                "description": "a member of the records of: work_event, workflow_event, item_event"
               },
               "event_type": {
                 "description": "a member of the records of: preservation_event"
@@ -33465,7 +35988,7 @@
                 "description": "a member of the records of: finding"
               },
               "kind": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "lane": {
                 "description": "a member of the records of: scenario"
@@ -33633,10 +36156,10 @@
                 "description": "a member of the records of: task"
               },
               "schema": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event"
               },
               "seq": {
-                "description": "a member of the records of: work_event, finding, workflow_event, finding_settlement"
+                "description": "a member of the records of: work_event, finding, workflow_event, finding_settlement, item_event"
               },
               "session_id": {
                 "description": "a member of the records of: run, trajectory"
@@ -33958,6 +36481,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -34323,6 +36847,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -34454,6 +36979,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -34681,6 +37207,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -34808,6 +37335,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -35154,6 +37682,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -35472,6 +38001,7 @@
           "POLICY_UNAVAILABLE",
           "RECORD_CORRUPT",
           "RELAY_DIGEST_STALE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -36184,6 +38714,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RELAY_DIGEST_STALE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -36729,6 +39260,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "RELAY_DIGEST_STALE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -37151,6 +39683,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -37488,6 +40021,7 @@
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
           "PLAN_SOURCES_REQUIRED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -38009,6 +40543,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -38225,6 +40760,7 @@
           "PLAN_CORPUS_INVALID",
           "PLAN_CORPUS_UNAVAILABLE",
           "PLAN_SOURCES_REQUIRED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -38689,6 +41225,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -39204,6 +41741,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -39897,6 +42435,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -40675,6 +43214,7 @@
               "preservation_event",
               "scenario_state",
               "finding_settlement",
+              "item_event",
               "brief"
             ],
             "repeatable": true,
@@ -40732,6 +43272,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -40861,6 +43402,7 @@
                     "preservation_event",
                     "scenario_state",
                     "finding_settlement",
+                    "item_event",
                     "brief"
                   ],
                   "type": "string"
@@ -41125,6 +43667,7 @@
           "CONFIG_INVALID",
           "IDEMPOTENCY_KEY_CONFLICT",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -42369,6 +44912,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -44214,6 +46758,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -44630,6 +47175,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_STALE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -45039,6 +47585,7 @@
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
           "PLAN_STALE",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -45463,6 +48010,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -45773,7 +48321,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -46466,6 +49015,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -46801,7 +49351,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -47415,6 +49966,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -47627,7 +50179,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -48169,6 +50722,7 @@
           "POLICY_APPROVAL_UNAVAILABLE",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -48667,7 +51221,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -49009,6 +51564,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -49320,7 +51876,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -49951,6 +52508,7 @@
           "PROMOTION_FAILED",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -50254,6 +52812,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -50442,6 +53001,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -50692,6 +53252,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -51064,6 +53625,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -51351,6 +53913,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -51666,6 +54229,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -52118,7 +54682,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -52670,6 +55235,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -53430,6 +55996,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -53877,7 +56444,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -54411,6 +56979,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -54907,6 +57476,7 @@
           "POLICY_INVALID",
           "POLICY_UNAVAILABLE",
           "RECORD_CORRUPT",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -55365,7 +57935,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -55853,6 +58424,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -56299,7 +58871,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -56844,6 +59417,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -57209,7 +59783,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -57886,6 +60461,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -58346,7 +60922,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -58973,6 +61550,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -59426,7 +62004,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -59972,6 +62551,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -60268,6 +62848,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -60717,6 +63298,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -61074,6 +63656,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -61521,6 +64104,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -61921,6 +64505,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -62571,6 +65156,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -63219,6 +65805,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -64264,6 +66851,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -64922,7 +67510,8 @@
               "workflow_event",
               "preservation_event",
               "scenario_state",
-              "finding_settlement"
+              "finding_settlement",
+              "item_event"
             ],
             "type": "string"
           },
@@ -66445,6 +69034,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -66934,6 +69524,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -67569,6 +70160,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -68235,6 +70827,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -69367,6 +71960,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -69737,6 +72331,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -70104,6 +72699,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -70551,6 +73147,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -70974,6 +73571,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -71614,6 +74212,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -72052,6 +74651,7 @@
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
           "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
           "REMOTE_FILE_TOO_LARGE",
@@ -72727,12 +75327,30 @@
         "kind": "collection",
         "operations": [
           {
+            "effect": "write",
+            "on": "collection",
+            "operation": "items.defer",
+            "summary": "Put an item off until a day is over; then it is open again"
+          },
+          {
             "effect": "read",
             "operation": "items.list",
             "summary": "List what a work can be about: headings with an id, entries of JSON lists, scenarios and the standing subjects"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "items.mark",
+            "summary": "Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "items.replace",
+            "summary": "Say where an item of a design went: only its name changed, it became another one, several, or is not built"
           }
         ],
-        "summary": "What a work can be about, read from the files that hold it"
+        "summary": "What a work can be about, read from the files that hold it, and what became of each"
       }
     },
     {
@@ -74474,7 +77092,7 @@
           {
             "code": "GATE_DIFF_INVALID",
             "fix": "Pass a valid git revision range (such as `origin/main..HEAD` or `<base>..<head>`) inside a git repository.",
-            "meaning": "`gate check --diff` received an invalid git revision range or could not run `git diff` in this repository; nothing was checked",
+            "meaning": "`--diff` of `gate check` or `items replace` received an invalid git revision range, or git could not read it in this repository; nothing was checked or written",
             "refused": true,
             "retryable": false
           },
@@ -74758,6 +77376,20 @@
                 "reason": "VIOLATIONS"
               }
             ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "ITEM_DATE_INVALID",
+            "fix": "Name today or a later day (UTC).",
+            "meaning": "the day `--until` names is past, so the item would not be put off; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "ITEM_LINE_CONFLICT",
+            "fix": "Read the message: it names the line to write first, `canon items replace <item> --same <item>` for an item that came back.",
+            "meaning": "the lines about items contradict what the call says: a new item leads back to the old one, an item would take its own place, or a dropped item is put off or noted; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -75158,6 +77790,13 @@
             "code": "RELAY_DIGEST_STALE",
             "fix": "Run `canon briefs get <change> --body` again and read the brief as it is; a relayed approval puts it in front of the human and asks again. Run the call again: a relayed approval and a plan review without `--digest` take the text just shown, and one that names a digest names the one just printed.",
             "meaning": "a brief approval or plan review names a digest, or takes the noted one of the text shown, that is not the brief's digest now, so the human (relayed approval) or the approver or reviewer (delegated approval, plan review) read a different brief than the one on disk; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "REMOTE_CALL_DENIED",
+            "fix": "Do what the hint says, or ask whoever runs the server.",
+            "meaning": "what stands in front of the canon server refused the call, or a newer canon server did, with a code this canon has no name for; the message gives that code and its words, the hint what it says to do",
             "refused": true,
             "retryable": false
           },
@@ -76957,7 +79596,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.65.0-rc.1"
+    "version": "0.65.0-rc.2"
   },
   "contract": "atip/2",
   "contractVersion": "2.0",
@@ -77135,6 +79774,12 @@
         "kind": "finding_settlement",
         "partition": "kind=finding_settlement/{change_id}_{round}_{seq}_{digest8}.json",
         "schema": "crates/canon-model/schemas/finding_settlement.schema.json",
+        "schemaVersion": 1
+      },
+      {
+        "kind": "item_event",
+        "partition": "kind=item_event/{source}_{item|-}_{event_id}_{digest8}.json",
+        "schema": "crates/canon-model/schemas/item_event.schema.json",
         "schemaVersion": 1
       }
     ]

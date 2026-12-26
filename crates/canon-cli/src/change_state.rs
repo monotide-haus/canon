@@ -670,6 +670,44 @@ pub fn shipped_among(
         .collect()
 }
 
+/// [`shipped_among`] for many changes. An approval that the ledger or the brief itself shows is no earlier than the first one, so
+/// where it is no later than the ship, the history of the brief is not read: that takes git a while for each change.
+pub(crate) fn shipped_of_many(
+    repo: &Path,
+    ctx: &GateContext,
+    candidates: &BTreeSet<ChangeId>,
+) -> BTreeSet<ChangeId> {
+    let versions = subject_versions(ctx);
+    let Ok(moves) = &*versions else {
+        return BTreeSet::new();
+    };
+    let is_shipped = |change: &&ChangeId| {
+        let shown = || {
+            let recorded = ctx.change_states.iter().filter(|state| {
+                &state.change_id == *change && state.state == ChangeDecision::Approved
+            });
+            let in_brief = crate::brief::canon_brief(repo, change)
+                .and_then(|path| std::fs::read_to_string(path).ok())
+                .and_then(|text| field(&text, "Approved:").and_then(crate::brief::approved_at));
+            recorded
+                .map(|state| state.envelope.at)
+                .chain(in_brief)
+                .min()
+                .map_or(FirstApproval::Never, FirstApproval::AtMost)
+        };
+        let decisions = || change_decisions(ctx, change);
+        !ship_moves(moves, change).is_empty()
+            && (matches!(
+                shipped(moves, change, decisions, shown),
+                Shipped::Yes { .. }
+            ) || matches!(
+                ship_state(repo, ctx, &versions, change),
+                Shipped::Yes { .. }
+            ))
+    };
+    candidates.iter().filter(is_shipped).cloned().collect()
+}
+
 /// Whether the history proves that a change shipped.
 pub(crate) enum ShipProof {
     Proven,

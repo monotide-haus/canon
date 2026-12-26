@@ -82,6 +82,9 @@ pub fn path(cmd: &Command) -> &'static str {
         },
         Command::Item { action } => match action {
             ItemCommand::List(_) => "items list",
+            ItemCommand::Replace(_) => "items replace",
+            ItemCommand::Defer(_) => "items defer",
+            ItemCommand::Mark(_) => "items mark",
         },
         Command::Work { action } => match action {
             WorkCommand::Search(_) => "works search",

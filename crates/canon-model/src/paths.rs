@@ -211,6 +211,9 @@ pub const WORKS_DB_GITIGNORE: &str = ".canon/works.db*";
 /// The `.gitignore` line that brings the events of the works back into git where [`LEDGER_IGNORED`] leaves the whole ledger out.
 pub const WORK_EVENTS_KEPT: &str = "!.canon/ledger/kind=work_event/";
 
+/// The same for the lines about items.
+pub const ITEM_EVENTS_KEPT: &str = "!.canon/ledger/kind=item_event/";
+
 /// The `.gitignore` line of a repository that names each kind it keeps in git.
 pub const LEDGER_IGNORED: &str = ".canon/ledger/*";
 

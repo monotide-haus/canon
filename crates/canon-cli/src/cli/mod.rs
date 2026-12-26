@@ -292,7 +292,7 @@ pub enum Command {
         #[command(subcommand)]
         action: FileCommand,
     },
-    /// What a work can be about, read from the files that hold it
+    /// What a work can be about, read from the files that hold it, and what became of each
     #[command(name = "items")]
     Item {
         #[command(subcommand)]

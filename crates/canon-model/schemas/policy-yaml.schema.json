@@ -179,6 +179,18 @@
       "description": "When evidence goes stale.",
       "$ref": "#/$defs/StalenessSection"
     },
+    "test_targets": {
+      "description": "What a test that evidence names by name only, and that is gone, does (0.66); parsed into\n[`TestTargetsSection`]. Kept as YAML, `null` included, so `test_targets: null` is a malformed section.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TestTargetsSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "trust_required": {
       "description": "The trust level an evidence kind needs (`test-run: agent`).",
       "type": "object",
@@ -830,6 +842,24 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "TestTargetsMode": {
+      "description": "`test_targets.mode`: under `warn` a test that is gone is the `missing_tests` advisory of `canon gate check`; under\n`require` it is `stale-evidence`.",
+      "type": "string",
+      "enum": [
+        "warn",
+        "require"
+      ]
+    },
+    "TestTargetsSection": {
+      "description": "`test_targets:` (0.66).",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/TestTargetsMode"
         }
       },
       "additionalProperties": false

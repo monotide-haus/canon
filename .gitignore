@@ -69,6 +69,7 @@ man-pages/
 !.canon/ledger/kind=scenario_state/
 !.canon/ledger/kind=finding_settlement/
 !.canon/ledger/kind=work_event/
+!.canon/ledger/kind=item_event/
 !.canon/ledger/kind=workflow_event/
 !.canon/ledger/kind=divergence/
 # The evidence artifact store (0.14): the bytes `canon evidence add

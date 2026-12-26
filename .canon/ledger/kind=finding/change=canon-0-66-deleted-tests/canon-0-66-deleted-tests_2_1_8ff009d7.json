@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer",
+    "session_id": "b21f5ef5-397d-42f7-8782-1736434233de"
+  },
+  "at": "2026-12-26T02:17:31.298206688Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "10544c99ef134d3c3944e831a8b5bc6ecffafd81",
+  "digest": "sha256:e4ea16ec23f408b7d5f77db91382a1d5b79973ea1fd1f3c07f0d45ddb588bdbc",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAR254BXR6JN0G24GW841VD3",
+  "reviewed_sha": "55edf38c48328cfd6a2cb40710b0b1353cf1a70e",
+  "reviewer": "plan-reviewer-066",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "5, 20, 28, 33, 51, 55: This line does not newly delete or end a person's data or credential, because the change only reads and reports: any test deletion or rename it speaks of is an edit the user has already made to their own source, and `canon scenarios retire`, where named, is an existing command that the user chooses to run, which this brief does not change and which removes no feature file or ledger record and touches no credential.",
+  "worktree_dirty": false
+}

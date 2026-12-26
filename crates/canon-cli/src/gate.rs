@@ -89,9 +89,10 @@ use std::path::{Path, PathBuf};
 
 use canon_gate::staleness::Unresolvable;
 use canon_gate::{
-    evidence_note_of, gate_task, install_hooks, promote as gate_promote, promote_staged,
-    EvidenceNote, FailureClass, GateContext, GateCtx, GateReport, HookEntry, InstallOutcome,
-    PromoteReport, Promoted, TaskFlipDecision, FAILURE_CLASSES, PRE_COMMIT_SCRIPT, STAGED_KINDS,
+    evidence_note_of, gate_task, install_hooks, policy::TestTargetsMode, promote as gate_promote,
+    promote_staged, EvidenceNote, FailureClass, GateContext, GateCtx, GateReport, HookEntry,
+    InstallOutcome, PromoteReport, Promoted, TaskFlipDecision, FAILURE_CLASSES, PRE_COMMIT_SCRIPT,
+    STAGED_KINDS,
 };
 use canon_ingest::{PlanWriteBack, WriteBackError};
 use canon_model::paths;
@@ -129,7 +130,7 @@ pub struct GateViolation<'a> {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -161,6 +162,72 @@ pub struct GateAlcoaSummary {
     pub original: GateAlcoaOriginal,
     pub complete: GateAlcoaComplete,
     pub inconsistent: usize,
+}
+
+/// The advisories of the tests behind passing evidence (0.66): `missing_tests`, the named tests that are gone while
+/// `test_targets.mode` is `warn` (under `require` they are violations), and `untold_tests`, the records canon cannot
+/// look up a test of, which never fail and are never counted as found.
+fn test_target_advisories(
+    gate_context: &GateContext,
+    json: bool,
+    ours: &dyn Fn(&str) -> bool,
+) -> Vec<GateAdvisory> {
+    const LISTED: usize = 20;
+    let targets = canon_gate::scenario_lifecycle::test_targets(gate_context);
+    let mut advisories = Vec::new();
+    let missing: Vec<String> = targets
+        .missing
+        .iter()
+        .filter(|(subject, _)| {
+            ours(subject) && gate_context.policy.test_targets == TestTargetsMode::Warn
+        })
+        .map(|(subject, tests)| {
+            let tests: Vec<&str> = tests.iter().map(String::as_str).collect();
+            format!("{subject} — {}", tests.join("; "))
+        })
+        .collect();
+    if !missing.is_empty() {
+        let message = format!(
+            "{} scenario(s) or task(s) rest on a test that is nowhere in the tree (test_targets.mode: warn) — not failing the gate",
+            missing.len()
+        );
+        let mut lines: String = missing
+            .iter()
+            .take(LISTED)
+            .map(|item| format!("  {item}\n"))
+            .collect();
+        if missing.len() > LISTED {
+            lines.push_str(&format!(
+                "  … and {} more (`canon gate check --json` lists all)\n",
+                missing.len() - LISTED
+            ));
+        }
+        crate::say_raw!(json, "\nadvisory: {message}:\n{lines}");
+        advisories.push(GateAdvisory {
+            kind: "missing_tests".to_string(),
+            message,
+            items: missing,
+        });
+    }
+    let untold: Vec<String> = targets
+        .untold
+        .iter()
+        .filter(|subject| ours(subject))
+        .cloned()
+        .collect();
+    if !untold.is_empty() {
+        let message = format!(
+            "canon could not look up a test of {} scenario(s) or task(s): a report that names no file and is not cargo's, or a test the text of the tree does not settle — not counted as found, not failing the gate",
+            untold.len()
+        );
+        crate::say_raw!(json, "\nadvisory: {message}\n");
+        advisories.push(GateAdvisory {
+            kind: "untold_tests".to_string(),
+            message,
+            items: untold,
+        });
+    }
+    advisories
 }
 
 /// `canon gate check`: violations and advisories. On exit 1 the report stays in `data`.
@@ -893,6 +960,7 @@ pub fn run_check(
         );
         advisories.push(advisory("stale_evidence", message, items));
     }
+    advisories.extend(test_target_advisories(&gate_context, json, &ours));
     // `require_proof.mode: warn`: one advisory per scenario whose newest evidence proves less than its `@proof` tag, never failing the gate.
     for cell in canon_gate::proof::advisories(&gate_context)
         .into_iter()

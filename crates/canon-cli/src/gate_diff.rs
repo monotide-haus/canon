@@ -1,11 +1,12 @@
-//! Git diff reader for `canon gate check --diff <RANGE>` (0.59 F4).
+//! The range of `canon gate check --diff` (0.59 F4) and of `canon items replace --diff`.
 //!
-//! Kept in its own module so `GATE_DIFF_INVALID` is attributed strictly to `gate check`.
+//! Kept in its own module so `GATE_DIFF_INVALID` is attributed only to the commands that take a range.
 //!
 //! A pull request begins where its branch left the default branch of `origin` as the clone records it (0.62.3): when that
 //! is later than the start of the range and the range does not already end on the default branch, the range is read from
 //! there, so what a later merge of the default branch brought in is no part of it.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -24,9 +25,9 @@ pub struct Diff {
     pub unshared: Option<&'static str>,
 }
 
-/// Read the changes of `range` via `GitCall`.
+/// `range` for git, with the commit that is judged where it leaves one out.
 /// Rejects flag-like ranges (starting with `-`), empty ranges, NUL, and whitespace fail-closed.
-pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
+fn checked(range: &str) -> Result<Cow<'_, str>, CliError> {
     let trimmed = range.trim();
     if trimmed.is_empty()
         || trimmed != range
@@ -44,7 +45,46 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
             "pass a range of two full commit ids, `<base>..<head>`",
         ))));
     }
-    let trimmed = &*canon_store::code_commit::range(trimmed);
+    Ok(canon_store::code_commit::range(trimmed))
+}
+
+fn failed(what: String) -> CliError {
+    crate::cli_error::refused("GATE_DIFF_INVALID", what)
+        .field("/diff")
+        .hint(atip::Hint::text(
+            crate::served::or("verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`", "pass a range of two full commit ids the server holds, `<base>..<head>`"),
+        ))
+}
+
+/// The commit where `range` begins, as it is written: its left side, or for `...` the commit both sides share. It is not moved to
+/// the fork as in [`read`]: what left the default branch before the fork is what is looked for.
+pub fn start(repo: &Path, range: &str) -> Result<String, CliError> {
+    let range = checked(range)?;
+    let git = |args: &[&str]| {
+        let run = GitCall::new(repo).args(args).run();
+        run.map(|out| out.stdout_trimmed())
+            .map_err(|e| failed(format!("git cannot tell where `{range}` begins: {e}")))
+    };
+    let commit = |name: &str| {
+        let name = if name.is_empty() { "HEAD" } else { name };
+        git(&[
+            "rev-parse",
+            "--verify",
+            "--end-of-options",
+            &format!("{name}^{{commit}}"),
+        ])
+    };
+    if let Some((left, right)) = range.split_once("...") {
+        return git(&["merge-base", &commit(left)?, &commit(right)?]);
+    }
+    let (left, right) = range.split_once("..").unwrap_or((&range, ""));
+    commit(right)?;
+    commit(left)
+}
+
+/// Read the changes of `range` via `GitCall`.
+pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
+    let trimmed = &*checked(range)?;
     let (from_fork, unshared) = match begins(repo, trimmed) {
         Begins::AsGiven => (None, None),
         Begins::AtFork(ends) => (Some(ends), None),
@@ -66,16 +106,10 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
         None => args.push(trimmed),
     }
     args.push("--");
-    let output = GitCall::new(repo).args(args).run().map_err(|e| {
-        crate::cli_error::refused(
-            "GATE_DIFF_INVALID",
-            format!("git diff `{trimmed}` failed: {e}"),
-        )
-        .field("/diff")
-        .hint(atip::Hint::text(
-            crate::served::or("verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`", "pass a range of two full commit ids the server holds, `<base>..<head>`"),
-        ))
-    })?;
+    let output = GitCall::new(repo)
+        .args(args)
+        .run()
+        .map_err(|e| failed(format!("git diff `{trimmed}` failed: {e}")))?;
     let mut paths = Vec::new();
     let mut added = BTreeSet::new();
     let mut fields = output

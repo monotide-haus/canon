@@ -1,6 +1,6 @@
 //! Persistent ATIP-0043 1 idempotency-key store (`.canon/migrate/idempotency/`).
 //!
-//! Every operation that accepts `--idempotency-key` (`idempotencyKey`), but those of `canon works` on a server (`works::record`), runs under `PLAN_LOCK`
+//! Every operation that accepts `--idempotency-key` (`idempotencyKey`), but those of `canon works` and `canon items` on a server (`works::record`), runs under `PLAN_LOCK`
 //! (`crate::write_lock::hold_for_call`). Before the handler executes, [`begin`] checks
 //! `.canon/migrate/idempotency/<key_hash>.json`:
 //!
@@ -98,8 +98,10 @@ pub fn begin(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> Outcome
     if call.arguments.get("dryRun") == Some(&Value::Bool(true)) {
         return Outcome::Unused;
     }
-    // on a server the works find a repeat in their own records: an answer kept here would say what a private work is about
-    if call.operation.starts_with("works.") && crate::works::place::is_told() {
+    // on a server these find a repeat in their own records: an answer kept here would say what a private work is about
+    let names_works = ["works.", "items."];
+    let names_works = names_works.iter().any(|of| call.operation.starts_with(of));
+    if names_works && crate::works::place::is_told() {
         return Outcome::Unused;
     }
 

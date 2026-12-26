@@ -1352,6 +1352,51 @@ fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
     assert!(!path.exists(), "an upload a day old is still there");
 }
 
+/// HTTP lets whatever stands between join the header lines of one name with a comma: both files still reach canon.
+#[test]
+fn files_named_in_one_header_line_are_each_found() {
+    let moved = moved();
+    let body = format!(
+        "case \"$1\" in works) ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac\ncat > /dev/null\n\
+         case \"$CANON_REQUEST_FILES\" in *'\"draft.md\"'*'\"one,two.json\"'*|*'\"one,two.json\"'*'\"draft.md\"'*) ;; *) exit 9 ;; esac\n\
+         echo '{{\"ok\":true,\"data\":{{}}}}'",
+        canon_binary().display()
+    );
+    let canon = script(&moved, "works", &body);
+    let server = start(&moved, canon, Duration::from_secs(60));
+    let save = |files: &[(&str, &str)]| {
+        let input = json!({"file": "draft.md", "rows": "one,two.json"});
+        let route = "works/w1/save";
+        server.request(
+            "POST",
+            route,
+            &input,
+            IMPLEMENTER,
+            Form::Envelope,
+            Some("k"),
+            files,
+        )
+    };
+    for joined in [false, true] {
+        let (draft, _) = server.upload(b"# a draft\n");
+        let (rows, _) = server.upload(b"[]");
+        let both = format!("draft.md, {rows} one%2Ctwo.json");
+        let answered = if joined {
+            save(&[(&draft, &both)])
+        } else {
+            save(&[(&draft, "draft.md"), (&rows, "one%2Ctwo.json")])
+        };
+        assert_eq!(
+            answered.status,
+            200,
+            "joined: {joined}: {}",
+            answered.json()
+        );
+    }
+    let cut = save(&[("0", "draft.md,")]);
+    assert_eq!(cut.code(), (400, "INPUT_INVALID".to_string()));
+}
+
 #[test]
 fn a_file_sent_for_a_work_is_gone_when_the_call_ends_however_it_ends() {
     const TITLE: &str = "the-hidden-title";
@@ -2883,6 +2928,9 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
         "workflows.retire",
         "a newer locked version of the workflow; .23 retires one",
     ),
+    ("items.defer", "the design section it is about; the tests of the works put one off"),
+    ("items.mark", "the design section it is about"),
+    ("items.replace", "the design sections it is about"),
     ("works.ask", "the work of its number; the tests of the works ask a person"),
     ("works.block", "the work of its number"),
     ("works.claim", "the work of its number; the tests of the works claim one"),
@@ -2951,6 +2999,9 @@ const WRITES: &[&str] = &[
     "changes.reopen",
     "changes.drop",
     "policy.approve",
+    "items.replace",
+    "items.defer",
+    "items.mark",
     "works.open",
     "works.describe",
     "works.claim",

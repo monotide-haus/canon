@@ -12,13 +12,13 @@ appears, it is a CEL expression evaluated against the target record.
 `adapter_capabilities`, `advisory`, `allowed_signers`, `approval`, `briefs`,
 `code_scopes`, `delegation`, `experimental`, `query`, `reviews`, `risk_approvals`,
 `risk_routing`, `risk_tiers`, `schema`, `spec_coverage`, `staleness`,
-`trust_required`, `trust_sample`
+`test_targets`, `trust_required`, `trust_sample`
 (`risk_approvals` and a top-level `allowed_signers` are compatibility
 aliases for `approval.allowed_signers`). Any other key, usually a typo,
 is a policy diagnostic, and `canon gate check` fails on it:
 
 ```
-uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
+uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, test_targets, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
 ```
 
 The known keys still resolve normally, and `canon context` lists the
@@ -690,6 +690,27 @@ A `mode` other than `off`, `warn` or `require`, or an unknown key under `stalene
 `uncovered-cell staleness — ...` violation naming the allowed values or keys, and the check keeps running as
 under `require`: a typo never reads as off. Setting the mode is a policy change, so run `canon policy approve`
 as for any other edit. `canon context` shows `mode` beside `max_commits_behind` and `surface_scoped`.
+
+## `test_targets:` (the test behind a record, 0.66)
+
+```yaml
+test_targets:
+  mode: require             # warn | require; absent means warn
+```
+
+A record of a `cargo nextest` report names no file, so `canon gate check` looks the test up by name among the `.rs`
+files of the package the report names (`canon skills get canon-gate`, "The test behind a record"). `mode` says what a
+test that is gone does:
+
+| `mode` | `canon gate check` |
+|---|---|
+| `warn` (the default) | the `missing_tests` advisory; the exit status is as if the test were there |
+| `require` | `stale-evidence` for each such scenario |
+
+To turn it on: read the advisory (`canon gate check --json` lists every item), record fresh evidence where the test
+exists under another name, retire or supersede the scenario where the behavior is gone, then set `mode: require` and run
+`canon policy approve`. An older canon does not know the key and fails on it, so upgrade every checkout and CI first. A
+value other than `warn` or `require` is an `uncovered-cell test_targets — ...` violation.
 
 ## Experimental: `experimental.evidence_binding`
 

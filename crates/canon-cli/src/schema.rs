@@ -111,6 +111,9 @@ pub const META: &[CommandMeta] = &[
     row("files list", Read, &[P, I, R]),
     row("files put", Write, &[P, I, R]),
     row("items list", Read, EVERYONE),
+    row("items replace", Write, EVERYONE),
+    row("items defer", Write, EVERYONE),
+    row("items mark", Write, EVERYONE),
     row("works search", Read, EVERYONE)
         .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works open", Write, EVERYONE),

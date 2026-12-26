@@ -24,7 +24,7 @@ canon works search login --item "design#login"
 canon works get 5ad569a6
 ```
 
-`items list` shows what a work can be about, each with its state: `in_work`, `built` or `open`. `works search` names, for each
+`items list` shows what a work can be about, each with its state and what the state stands on. `works search` names, for each
 word, how many works each repository has, then the works and results themselves. Search with the words of the thing and with
 those of its parts, and open what you find: a title alone does not tell whether it is the same.
 
@@ -39,6 +39,74 @@ items:
 `## Login {#login}` is then `design#login`. A scenario is `scenario#<project>/<scenario>`. When nothing fits, take a standing subject:
 `standing#tests`, `standing#branches`, `standing#issues` (`canon items list --source standing` has all ten). Never change or
 reuse the id of a heading.
+
+An item is also an entry of a list in a JSON file:
+
+```yaml
+items:
+  sources:
+    - {id: design, headings: "docs/design/**/*.md", ids: file}
+    - {id: screens, json: docs/screens.json, list: /screens, title: name, retired: retiredScreens}
+    - {id: states, json: docs/screens.json, list: /screens/*/states, retired: [retiredStates, renamed]}
+```
+
+The entry's `id` member is its name (`item:` names another one), and `parent:` the member that names the entry above.
+
+- `ids: file`, for headings: a name has to be unique in its file only, and the item is `design#docs/design/shelf.md/login`.
+  Without it, one name in two files is refused. The path of such a file holds no white space and no `#`.
+- One `*` in `list` reads the list inside every entry of the list before it. When that list is a source too (`screens` above), a
+  state is below its screen. It goes with no `parent`, and a name is still on one item only, whichever entry holds it. An entry
+  without the member is passed over.
+- `retired` names the members that hold retired ids, on the entries of the list before the `*` or at the top of the file. A
+  member holds a list of ids, a list of entries with an `id`, or an object by id. An id that names another one of the source, as
+  its value or under `to`, `movedTo` or `newId`, went there; several, and it is split; none, and it is dropped. Retired ids
+  are no items; `items list` counts them. A line of `canon items replace` outweighs what is said here.
+
+| state | when |
+| --- | --- |
+| `dropped`, `note` | a line says that it is not built, or that there is nothing to build |
+| `in_work` | an open work is about it |
+| `built` | a finished work delivered it; or every scenario right below it has evidence and a review, and its change shipped; or the last survey says so with a proof |
+| `deferred` | a line puts it off, and the day is not over |
+| `open` | none of these |
+
+The first that fits counts.
+
+## When the design changes
+
+An item that leaves the design says where it went. Record one line for each:
+
+```bash
+canon items replace "design#login" --same "design#sign-in" --actor ada
+canon items replace "design#login" --changed "design#sign-in" --actor ada
+canon items replace "design#login" --split "design#code" --split "design#link" --actor ada
+canon items replace "design#login" --dropped --decision "#412" --by "design#sign-in" --actor ada
+canon items replace --source screens --dropped --decision "decision:77" --actor ada
+canon items replace "design#login" --same "design#sign-in" --diff 3f2a91bc..HEAD --actor ada
+```
+
+`--same` is for a new name or place alone: the item keeps its results. Anything else is another item, and what was finished for
+the old one has to be looked at again. A decision is something that can be opened: `decision:<reference>`, an address, `#<number>`,
+`<owner/name>#<number>`, a commit or `evidence:<id>`. A later line wins over an earlier one, and `--same` with the old id says that
+the item came back.
+
+The old id is read where this branch left the default one. When the default branch has the change already, give the range the item
+left in with `--diff <base>..<head>`. `--source` is for a source that is gone: take it out of `items.sources` first. An item that
+stands in the design is never dropped by such a line.
+
+A brief that links the old place of an item keeps its scenarios below the item, wherever the item is now. `defer` and `mark` take
+only an id that is still there; for any other the refusal names the id it has now.
+
+```bash
+canon items defer "design#payment" --until 2027-01-31 --reason "after the first release" --actor ada
+canon items mark "design#principles" --note --reason "it only explains" --actor ada
+canon items mark "design#login" --changed --decision "#412" --actor ada
+canon items mark "design#login" --looked --for 5ad569a6 --actor bo
+```
+
+`mark --changed` is for an item that keeps its id and means something else now; a better wording needs no line. Its answer lists the
+works, scenarios and milestones that name the item. Until whoever works on it has looked, or the scenario is reviewed
+again, `items list` names them under `notLookedAtSince`.
 
 ## Open a work in four parts
 

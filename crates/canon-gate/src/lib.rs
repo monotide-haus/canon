@@ -74,6 +74,7 @@ pub mod selftest;
 pub mod set_aside;
 pub mod spec_coverage;
 pub mod staleness;
+mod test_tree;
 pub mod trust;
 pub mod trust_ladder;
 

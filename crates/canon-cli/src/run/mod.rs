@@ -87,6 +87,15 @@ pub fn run(cli: Cli) -> ExitCode {
             crate::cli::ItemCommand::List(args) => {
                 ExitCode::from(crate::works::items::run_list(&args))
             }
+            crate::cli::ItemCommand::Replace(args) => {
+                ExitCode::from(crate::items::replace::run_replace(&args))
+            }
+            crate::cli::ItemCommand::Defer(args) => {
+                ExitCode::from(crate::items::defer::run_defer(&args))
+            }
+            crate::cli::ItemCommand::Mark(args) => {
+                ExitCode::from(crate::items::mark::run_mark(&args))
+            }
         },
         Command::Work { action } => works::run(action),
         Command::WorksIndex(args) => works::run_index(&args),

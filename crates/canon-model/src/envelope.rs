@@ -66,6 +66,9 @@ pub enum RecordKind {
     // One decision settling a finding's references to a source that is gone (0.62): the finding stays as
     // recorded. Plain line comment, NOT a doc comment — see `Subject`.
     FindingSettlement,
+    // One line about an item of a design (0.66): where it went, that it is put off, that its meaning changed:
+    // `crate::item_event`. Plain line comment, NOT a doc comment — see `Subject`.
+    ItemEvent,
 }
 
 impl RecordKind {
@@ -74,7 +77,7 @@ impl RecordKind {
     /// the fixture round-trip test (task 6.2) both walk, so "twelve
     /// kinds" is asserted structurally (`RecordKind::ALL.len() == 12`)
     /// rather than by a comment that can drift from the enum.
-    pub const ALL: [RecordKind; 17] = [
+    pub const ALL: [RecordKind; 18] = [
         RecordKind::Change,
         RecordKind::Task,
         RecordKind::Scenario,
@@ -92,6 +95,7 @@ impl RecordKind {
         RecordKind::PreservationEvent,
         RecordKind::ScenarioState,
         RecordKind::FindingSettlement,
+        RecordKind::ItemEvent,
     ];
 
     /// The wire string this kind serializes to (the `kind` field's
@@ -117,6 +121,7 @@ impl RecordKind {
             RecordKind::PreservationEvent => "preservation_event",
             RecordKind::ScenarioState => "scenario_state",
             RecordKind::FindingSettlement => "finding_settlement",
+            RecordKind::ItemEvent => "item_event",
         }
     }
 
@@ -187,7 +192,8 @@ impl RecordKind {
             RecordKind::PreservationEvent
             | RecordKind::ScenarioState
             | RecordKind::FindingSettlement
-            | RecordKind::WorkEvent => 1,
+            | RecordKind::WorkEvent
+            | RecordKind::ItemEvent => 1,
         }
     }
 
@@ -211,7 +217,8 @@ impl RecordKind {
             RecordKind::PreservationEvent
             | RecordKind::ScenarioState
             | RecordKind::FindingSettlement
-            | RecordKind::WorkEvent => &[1],
+            | RecordKind::WorkEvent
+            | RecordKind::ItemEvent => &[1],
         }
     }
 
@@ -510,8 +517,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_seventeen_kinds_present_exactly_once() {
-        assert_eq!(RecordKind::ALL.len(), 17);
+    fn all_eighteen_kinds_present_exactly_once() {
+        assert_eq!(RecordKind::ALL.len(), 18);
         let mut seen = std::collections::HashSet::new();
         for kind in RecordKind::ALL {
             assert!(
@@ -576,6 +583,7 @@ mod tests {
                     | RecordKind::ScenarioState
                     | RecordKind::FindingSettlement
                     | RecordKind::WorkEvent
+                    | RecordKind::ItemEvent
             ) {
                 assert_eq!(kind.schema_version(), 1, "{kind:?} enters at generation 1");
                 continue;
