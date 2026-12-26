@@ -323,4 +323,4 @@ One pair was missed by all of them: the finished table was there, and the search
 2. **Moving in:** import of hand-over chains with their ids, holders and drafts, in one step after a rehearsal.
 3. **Replacement and open items:** the line for each old item, and the closing condition of a milestone.
 4. **Directives:** their states, and the daily list of those that are open.
-5. **Reading:** what a product board needs, in one answer.
+5. **Reading:** what a product board needs, in one answer. Ahead of it, each row of `works list` says when the work moved and which questions, waits and blocks stand.
