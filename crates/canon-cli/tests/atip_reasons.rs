@@ -193,6 +193,7 @@ const AUDIT: &[Row] = &[
     ("DELEGATION_REQUIRED", "SELF_REVIEW", "have an independent reviewer who wrote no version of the brief record a new plan review"),
     ("DELEGATION_REQUIRED", "UNANSWERED_WORDS", "answer each quoted line in the brief and have a new plan review read the answers, or have a human approve"),
     ("DELEGATION_REQUIRED", "UNATTRIBUTED", "have the planner record the brief's authorship with briefs attribute"),
+    ("DIRECTIVE_CONFLICT", "NOT_SETTLED_HERE", "run the call in the repository of the item"),
     ("DISPATCH_CONFLICT", "ALREADY_ENDED", "nothing: the run is closed"),
     ("DISPATCH_CONFLICT", "NOT_RUNNING", "close only a run that is running"),
     ("DIVERGENCE_CONFLICT", "NOT_DIVERGENT", "accept only a divergent scenario"),
