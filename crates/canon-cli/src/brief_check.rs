@@ -4138,7 +4138,8 @@ pub struct EmptySection {
 }
 
 impl Report for BriefShowReport<'_> {
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.3 (0.67): `editsSinceReview` of a `delegation` entry and of the approval's delegation.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// `canon briefs get --body [<change>] [--json]` (0.32): the brief file's
@@ -4197,6 +4198,9 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         &rel(&repo, &path),
         unrecorded.iter().map(|(line, text)| (*line, text.as_str())),
     );
+    if let Some(note) = crate::delegation::edits_note(&repo, &change, &text) {
+        crate::json_out::warn("BRIEF_EDITED_SINCE_REVIEW", note);
+    }
     // What `briefs approve` and `reviews brief` take when they name no digest (0.62.3).
     let noted = crate::shown::record_brief(&repo, change.as_str(), &digest);
     if json {
@@ -4348,7 +4352,12 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                 "  delegation: {} — {}",
                 entry.to,
                 entry.unmet.as_deref().map_or_else(
-                    || "ready".to_string(),
+                    || {
+                        entry.edits_since_review.as_ref().map_or_else(
+                            || "ready".to_string(),
+                            |edits| format!("ready, edited since its plan review: {edits}"),
+                        )
+                    },
                     |reason| format!("not ready ({reason})")
                 )
             );

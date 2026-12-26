@@ -78,6 +78,17 @@
         "null"
       ]
     },
+    "edits_since_review": {
+      "description": "What changed in the brief between the plan review a delegated approval rests on and the approval (0.67): the\napprover was shown it. Absent when the review read the text approved.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EditsSinceReview"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },
@@ -385,6 +396,16 @@
             "type": "string"
           }
         },
+        "risk_lines": {
+          "description": "`sha256:<hex>` of each contract line that held a word of deleting or contacting (0.67): present, also when empty,\non an approving plan review recorded under a delegation with `review_holds: later-edits`. What tells such a line\nan edit added from one the review read.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
         "touches": {
           "description": "The frontmatter's `touches`; `None` when the brief had no such key.",
           "type": [
@@ -420,6 +441,31 @@
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "EditsSinceReview": {
+      "description": "How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "The brief went from feature to chore, or back.",
+          "type": "boolean"
+        },
+        "reviewed": {
+          "description": "The digest of the text the plan review read (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "sections": {
+          "description": "The sections edited, added or removed since, in a brief's order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "reviewed",
+        "sections"
+      ]
     },
     "Kind": {
       "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does.",

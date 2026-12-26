@@ -75,7 +75,8 @@ pub use provenance::{
 pub use records::{
     ActDelegation, ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState,
     ChangeStatus, CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields,
-    DivergenceStatus, Escalation, EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin,
+    DivergenceStatus, EditsSinceReview, Escalation, EvidenceApproval, EvidenceAttachment,
+    EvidenceAudit, EvidencePin,
     EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition, FindingSettlement,
     FindingSeverity, FindingStage, MigrationEventSummary, PinnedSpec, PlanReview, PlanVerdict,
     PlanVerdictError, PolicySnapshot, PreservationEvent, PreservationEventType, PreservationObject,

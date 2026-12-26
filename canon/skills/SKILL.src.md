@@ -86,7 +86,9 @@ a feature, a one-line request included. A human is needed once per scope:
      records it with `canon briefs approve <slug> --as orchestrator --actor <your actor id> --delegated`
      (`DELEGATION_REQUIRED` names the condition that is not met, and nothing is written). The `Approved:` line
      then carries `(delegated to <role> <actor> under policy <digest> after review <id>)`. A delegation gives
-     no other authority: `canon policy approve` stays the human's.
+     no other authority: `canon policy approve` stays the human's, and a person's own approval that holds is not
+     replaced (`PERSON_APPROVED`). `EDITS_UNSHOWN` names the sections edited since the review and the `--digest` to
+     pass once you read them (`review_holds: later-edits`).
      Under `requires: approver-reading` (0.61.3) no plan review is needed: the orchestrator reads the brief
      and approves it with the same call plus `--note "<its own words>"`; the brief's author still cannot.
   Never edit the policy to make the gate pass: a policy that differs from

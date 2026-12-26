@@ -889,9 +889,12 @@ fn f5_policy_unapproved_and_a_brief_check_blocker_come_in_their_order() {
     assert_eq!(
         reasons,
         vec![
+            "EDITS_NEED_REVIEW",
+            "EDITS_UNSHOWN",
             "NO_GRANT",
             "NO_REVIEW",
             "OPEN_BLOCKER",
+            "PERSON_APPROVED",
             "POLICY_UNAPPROVED",
             "REVIEW_REVISE",
             "SAME_ACTOR",
@@ -1811,7 +1814,7 @@ fn review_release053_12_declaring_touches_on_an_old_brief_needs_a_new_plan_revie
 }
 
 /// review.release053.13 (F2): a brief refused for its scope is approved by a human with `--approver` and `--note`, and the line is the human's; the
-/// delegated call on it is still outside the scope.
+/// delegated call on it is then refused over that approval.
 #[test]
 fn review_release053_13_a_human_approves_what_the_scope_refused() {
     let dir = repo_with(Some(&scoped("    kinds: [chore]\n")));
@@ -1843,7 +1846,7 @@ fn review_release053_13_a_human_approves_what_the_scope_refused() {
         (
             Some(2),
             "DELEGATION_REQUIRED".to_string(),
-            "SCOPE_KINDS".to_string()
+            "PERSON_APPROVED".to_string()
         ),
         "{}",
         text(&again)
@@ -3829,4 +3832,529 @@ fn a_word_list_that_does_not_read_holds_up_no_person() {
     ok(r, &["briefs", "get", "a", "--json"]);
     person_approves(r, "a");
     assert!(approved_line(r, "a").starts_with("Approved: Ana"));
+}
+
+// ── 0.67: a plan review that counts for later edits (#431), and a person's own approval (#416) ──
+
+const LATER: &str = "    review_holds: later-edits\n";
+
+const SEES: &str = "sees the saved cart";
+const ISSUES: &str = "The server issues the session.";
+
+/// The feature brief that touches nothing, with `edits` made in turn.
+fn untouching(edits: &[(&str, &str)]) -> String {
+    edited(&declaring("touches: []"), edits)
+}
+
+fn edited(text: &str, edits: &[(&str, &str)]) -> String {
+    edits.iter().fold(text.to_string(), |text, (from, to)| {
+        assert!(text.contains(from), "{from:?} is not in the brief");
+        text.replacen(from, to, 1)
+    })
+}
+
+/// A repo whose entry has `review_holds: later-edits`, with `text` as the brief of `a`, cleanly reviewed.
+fn later_with(text: &str) -> TempDir {
+    let dir = repo_with(Some(&scoped(LATER)));
+    put(dir.path(), "a", text);
+    clean(dir.path(), "a");
+    dir
+}
+
+/// The delegated approval of `changes`, each naming the digest given for it.
+fn approve_named(r: &Path, changes: &[(&str, &str)]) -> Output {
+    let named: Vec<String> = changes
+        .iter()
+        .map(|(change, digest)| format!("{change}={digest}"))
+        .collect();
+    let mut args = vec!["briefs", "approve"];
+    args.extend(changes.iter().map(|(change, _)| *change));
+    args.extend([
+        "--as",
+        "orchestrator",
+        "--actor",
+        "orch-1",
+        "--session",
+        "orch-session",
+        "--delegated",
+        "--json",
+    ]);
+    for digest in &named {
+        args.extend(["--digest", digest]);
+    }
+    run(r, &args)
+}
+
+/// The delegated approval of `a` that names the text as it is.
+fn approve_as_read(r: &Path) -> Output {
+    approve_named(r, &[("a", &shown_digest(r, "a"))])
+}
+
+/// `out` is refused with `want` and nothing moved from `before`; its message.
+fn refused_for(r: &Path, out: &Output, want: &str, before: &(Files, Vec<u8>, Files)) -> String {
+    assert_eq!(out.status.code(), Some(2), "{}", text(out));
+    assert_eq!(reason(out), want, "{}", text(out));
+    assert_eq!(&state(r), before, "a refused call writes nothing");
+    json(out)["error"]["message"].as_str().unwrap().to_string()
+}
+
+/// The one ledger record of `kind` about `change`.
+fn record_of(r: &Path, kind: &str, change: &str) -> Value {
+    let mut found = records::records_below(&r.join(format!(".canon/ledger/kind={kind}")));
+    found.retain(|record| record["change_id"] == change);
+    assert_eq!(found.len(), 1, "{found:?}");
+    found.remove(0)
+}
+
+/// gate.review-holds.01 (F1): the setting takes effect with the policy's approval, and `briefs get` names what changed.
+#[test]
+fn gate_review_holds_01_an_approved_setting_counts_the_review_and_names_the_edits() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    write_policy(r, &scoped(LATER));
+    put(r, "a", &untouching(&[]));
+    clean(r, "a");
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    let entry = || json(&ok(r, &["briefs", "get", "a", "--json"]))["data"]["delegation"][0].clone();
+    assert_eq!(entry()["ready"], false, "{}", entry());
+
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    let shown = entry();
+    assert_eq!(shown["ready"], true, "{shown}");
+    assert_eq!(
+        shown["editsSinceReview"]["sections"],
+        serde_json::json!(["Desired outcome"]),
+        "{shown}"
+    );
+}
+
+/// gate.review-holds.02 (F1, failure path): without the setting, or with `this-text`, a review counts for its own text.
+#[test]
+fn gate_review_holds_02_without_the_setting_an_older_review_counts_for_nothing() {
+    for extra in ["", "    review_holds: this-text\n"] {
+        let dir = repo_with(Some(&scoped(extra)));
+        let r = dir.path();
+        put(r, "a", &untouching(&[]));
+        clean(r, "a");
+        put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+        refused_with(r, &["a"], "orchestrator", "orch-1", "NO_REVIEW");
+    }
+}
+
+/// gate.review-holds.03 (F1, failure path): the setting where no review is read, with an unknown value, and not yet approved.
+#[test]
+fn gate_review_holds_03_a_setting_that_does_not_fit_is_refused_and_a_new_one_is_held() {
+    let reading = scoped(LATER).replace("clean-plan-review", "approver-reading");
+    let unknown = scoped("    review_holds: forever\n");
+    for (entry, want) in [(reading, "CONFIG_INVALID"), (unknown, "POLICY_INVALID")] {
+        let dir = repo_with(None);
+        let r = dir.path();
+        write_policy(r, &entry);
+        let out = run(
+            r,
+            &[
+                "policy",
+                "approve",
+                "--approver",
+                "Ana",
+                "--note",
+                "ok",
+                "--json",
+            ],
+        );
+        assert_eq!(code(&out), want, "{}", text(&out));
+        let status = json(&ok(r, &["status", "--json"]));
+        assert_eq!(invalid_positions(&status), vec![0], "{status}");
+    }
+
+    let dir = repo_with(None);
+    let r = dir.path();
+    write_policy(r, &scoped(LATER));
+    let before = std::fs::read(r.join(".canon/policy.approval.json")).ok();
+    let human = json(&ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+            "--json",
+        ],
+    ));
+    assert_eq!(
+        human["data"]["policyHeld"],
+        serde_json::json!(["delegation"]),
+        "{human}"
+    );
+    assert_eq!(
+        std::fs::read(r.join(".canon/policy.approval.json")).ok(),
+        before
+    );
+}
+
+/// gate.review-holds.04 (F2): the first call names the sections and the digest, the second records what was reviewed and approved.
+#[test]
+fn gate_review_holds_04_the_approver_sees_the_edits_and_the_approval_records_them() {
+    let dir = later_with(&untouching(&[]));
+    let r = dir.path();
+    let reviewed = shown_digest(r, "a");
+    put(
+        r,
+        "a",
+        &untouching(&[
+            (SEES, "finds the saved cart"),
+            (ISSUES, "The server opens the session."),
+        ]),
+    );
+    let body = ok(r, &["briefs", "get", "a", "--body", "--json"]);
+    let warned = json(&body)["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|warning| {
+            warning["code"] == "BRIEF_EDITED_SINCE_REVIEW"
+                && warning["message"].as_str().unwrap().contains("Step detail")
+        });
+    assert!(warned, "{}", text(&body));
+
+    let now = shown_digest(r, "a");
+    let before = state(r);
+    let first = approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    let message = refused_for(r, &first, "EDITS_UNSHOWN", &before);
+    for said in [
+        "Desired outcome",
+        "Step detail",
+        reviewed.as_str(),
+        &format!("--digest a={now}"),
+    ] {
+        assert!(message.contains(said), "{said}: {message}");
+    }
+    assert_eq!(json(&first)["error"]["field"], "/digest");
+
+    let out = approve_named(r, &[("a", &now)]);
+    assert!(out.status.success(), "{}", text(&out));
+    let sections = serde_json::json!(["Desired outcome", "Step detail"]);
+    let record = record_of(r, "change_state", "a");
+    assert_eq!(record["brief_digest"], now.as_str(), "{record}");
+    assert_eq!(
+        record["edits_since_review"],
+        serde_json::json!({ "reviewed": reviewed, "sections": sections }),
+        "{record}"
+    );
+    let line = approved_line(r, "a");
+    assert!(line.contains("Desired outcome, Step detail"), "{line}");
+    let shown = json(&ok(r, &["briefs", "get", "a", "--json"]));
+    assert_eq!(
+        shown["data"]["approval"]["delegation"]["editsSinceReview"]["sections"], sections,
+        "{shown}"
+    );
+    let status = text(&ok(r, &["status", "--json"]));
+    assert!(status.contains("editsSinceReview"), "{status}");
+
+    let after = state(r);
+    let again = approve_named(r, &[("a", &now)]);
+    assert!(again.status.success(), "{}", text(&again));
+    assert_eq!(state(r), after, "the repeat is unchanged");
+}
+
+/// gate.review-holds.05 (F2, failure path): no approval before the edits were named, for no brief of the call.
+#[test]
+fn gate_review_holds_05_nothing_is_written_before_the_edits_were_named() {
+    let dir = later_with(&untouching(&[]));
+    let r = dir.path();
+    clean(r, "b");
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    let before = state(r);
+    for changes in [&["a"][..], &["b", "a"]] {
+        let out = approve_delegated(r, changes, "orchestrator", "orch-1");
+        refused_for(r, &out, "EDITS_UNSHOWN", &before);
+    }
+
+    let read = shown_digest(r, "a");
+    put(r, "a", &untouching(&[(SEES, "opens the saved cart")]));
+    let before = state(r);
+    let out = approve_named(r, &[("a", &read)]);
+    assert_eq!(code(&out), "RELAY_DIGEST_STALE", "{}", text(&out));
+    assert_eq!(state(r), before, "a refused call writes nothing");
+}
+
+/// gate.review-holds.06 (F2, failure path): what else a review has to meet stays, whatever text it read.
+#[test]
+fn gate_review_holds_06_a_later_revise_an_open_blocker_or_an_author_who_reviewed_still_refuse() {
+    // A revise of an edited text, and then one more edit: the older approve is not taken instead.
+    let dir = later_with(&untouching(&[]));
+    let r = dir.path();
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    review_id(&plan_review(r, "a", "rev-2", "2", "revise"));
+    put(r, "a", &untouching(&[(SEES, "opens the saved cart")]));
+    let before = state(r);
+    refused_for(r, &approve_as_read(r), "REVIEW_REVISE", &before);
+
+    let dir = repo_with(Some(&scoped(LATER)));
+    let r = dir.path();
+    put(r, "a", &untouching(&[]));
+    let review = review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
+    let found = finding(r, "a", &review, "1", "1", "blocker");
+    assert!(found.status.success(), "{}", text(&found));
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    let before = state(r);
+    refused_for(r, &approve_as_read(r), "OPEN_BLOCKER", &before);
+
+    let dir = later_with(&untouching(&[]));
+    let r = dir.path();
+    std::fs::write(
+        brief_path(r, "a"),
+        untouching(&[(SEES, "finds the saved cart")]),
+    )
+    .unwrap();
+    ok(
+        r,
+        &[
+            "briefs",
+            "attribute",
+            "a",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev-1",
+        ],
+    );
+    let before = state(r);
+    refused_for(r, &approve_as_read(r), "SELF_REVIEW", &before);
+}
+
+/// gate.review-holds.07 (F3): a line about deleting that the review read asks for nothing when its section changes.
+#[test]
+fn gate_review_holds_07_a_deleting_line_the_review_read_is_no_new_risk() {
+    let dir = later_with(&deleting("touches: []"));
+    let r = dir.path();
+    put(
+        r,
+        "a",
+        &edited(
+            &deleting("touches: []"),
+            &[(
+                "### F1 Submit\n\n",
+                "### F1 Submit\n\nThe form keeps the typed name.\n\n",
+            )],
+        ),
+    );
+    let out = approve_as_read(r);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// gate.review-holds.08 (F3, failure path): each way an edit adds a risk, with and without a change of the contract; a new review
+/// of the text clears it.
+#[test]
+fn gate_review_holds_08_an_edit_that_adds_a_risk_waits_for_a_new_review() {
+    let outcome = (SEES, "finds the saved cart");
+    for (text, names) in [
+        (edited(&declaring("touches: [money]"), &[outcome]), "money"),
+        (declaring("touches: [money]"), "money"),
+        (edited(&brief(), &[outcome]), "`touches`"),
+        (untouching(&[(ISSUES, DELETES)]), "deletes the saved draft"),
+        (
+            untouching(&[(ISSUES, "The server emails the visitor.")]),
+            "emails the visitor",
+        ),
+    ] {
+        let dir = later_with(&untouching(&[]));
+        let r = dir.path();
+        put(r, "a", &text);
+        let before = state(r);
+        let message = refused_for(r, &approve_as_read(r), "EDITS_NEED_REVIEW", &before);
+        assert!(message.contains(names), "{names}: {message}");
+
+        review_at(r, "a", "2");
+        approved_under_scope(r, "a");
+    }
+}
+
+/// gate.review-holds.09 (F3, failure path): a value the review read holds the brief to it after the brief drops it.
+#[test]
+fn gate_review_holds_09_dropping_a_reviewed_risk_releases_nothing() {
+    let dir = repo_with(Some(&scoped(&format!("{NO_DELETION}{LATER}"))));
+    let r = dir.path();
+    put(r, "a", &declaring("touches: [deletion]"));
+    clean(r, "a");
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
+}
+
+/// gate.review-holds.10 (F3, failure path): a review from before the setting does not say which deleting lines it read.
+#[test]
+fn gate_review_holds_10_a_review_from_before_the_setting_cannot_vouch_for_a_deleting_line() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    clean(r, "a");
+    set_policy(r, &scoped(LATER));
+    put(
+        r,
+        "a",
+        &edited(
+            &deleting("touches: []"),
+            &[(
+                "### F1 Submit\n\n",
+                "### F1 Submit\n\nThe form keeps the typed name.\n\n",
+            )],
+        ),
+    );
+    let before = state(r);
+    refused_for(r, &approve_as_read(r), "EDITS_NEED_REVIEW", &before);
+
+    put(
+        r,
+        "a",
+        &edited(
+            &deleting("touches: []"),
+            &[(SEES, "finds the saved cart")],
+        ),
+    );
+    let out = approve_as_read(r);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// gate.review-holds.13 (F2, edge): without the setting neither record has a member 0.67 brought.
+#[test]
+fn gate_review_holds_13_without_the_setting_the_records_keep_their_shape() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    put(r, "a", &deleting("touches: []"));
+    clean(r, "a");
+    approved_under_scope(r, "a");
+    let review = record_of(r, "review", "a");
+    assert!(review["brief_read"].get("risk_lines").is_none(), "{review}");
+    let approval = record_of(r, "change_state", "a");
+    assert!(
+        approval.get("edits_since_review").is_none(),
+        "{approval}"
+    );
+}
+
+/// gate.persons-approval.01 (F5): a person replaces their own answer and a delegated one.
+#[test]
+fn gate_persons_approval_01_a_person_answers_again_over_either_approval() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    person_approves(r, "a");
+    clean(r, "b");
+    approved_under_scope(r, "b");
+    for change in ["a", "b"] {
+        ok(
+            r,
+            &[
+                "briefs",
+                "approve",
+                change,
+                "--approver",
+                "Ana",
+                "--note",
+                "Still yes.",
+            ],
+        );
+        let line = approved_line(r, change);
+        assert!(
+            line.contains("Still yes.") && !line.contains("(delegated"),
+            "{line}"
+        );
+    }
+}
+
+/// gate.persons-approval.02 (F5, failure path): a delegated approval over a person's own that still stands, alone and in a batch.
+#[test]
+fn gate_persons_approval_02_a_delegated_approval_over_a_persons_own_names_it() {
+    let dir = repo_with(Some(&ENTRY.replace("approver: Ana", "approver: Bo")));
+    let r = dir.path();
+    person_approves(r, "a");
+    put(
+        r,
+        "a",
+        &edited(&read(r, "a"), &[(ISSUES, "The server opens the session.")]),
+    );
+    clean(r, "a");
+    clean(r, "b");
+    let before = state(r);
+    for changes in [&["a"][..], &["b", "a"]] {
+        let out = approve_delegated(r, changes, "orchestrator", "orch-1");
+        let message = refused_for(r, &out, "PERSON_APPROVED", &before);
+        assert!(message.contains("`Ana`"), "{message}");
+    }
+}
+
+/// gate.persons-approval.03 (F5, failure path): an answer an agent relayed is the person's own.
+#[test]
+fn gate_persons_approval_03_a_relayed_answer_is_not_replaced_either() {
+    let dir = repo_with(Some(&ENTRY.replace("approver: Ana", "approver: Bo")));
+    let r = dir.path();
+    let digest = format!("a={}", shown_digest(r, "a"));
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go.",
+            "--relayed-via",
+            "chat",
+            "--relay-ref",
+            "issue:1",
+            "--actor",
+            "agent-1",
+            "--digest",
+            &digest,
+            "--as",
+            "planner",
+        ],
+    );
+    clean(r, "a");
+    let before = state(r);
+    let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    let message = refused_for(r, &out, "PERSON_APPROVED", &before);
+    assert!(message.contains("`Ana`"), "{message}");
+}
+
+/// gate.persons-approval.04 (F5, edge): reopening a change voids the person's approval, so a delegated one is taken.
+#[test]
+fn gate_persons_approval_04_a_reopened_change_takes_a_delegated_approval() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    person_approves(r, "a");
+    ok(
+        r,
+        &[
+            "changes",
+            "defer",
+            "a",
+            "--reason",
+            "later",
+            "--ref",
+            "issue:1",
+            "--approver",
+            "Ana",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "changes",
+            "reopen",
+            "a",
+            "--reason",
+            "now",
+            "--approver",
+            "Ana",
+        ],
+    );
+    clean(r, "a");
+    approved_under_scope(r, "a");
 }

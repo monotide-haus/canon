@@ -126,12 +126,13 @@ delegation:
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
+    review_holds: this-text     # optional (0.67): or later-edits, a plan review then counts for later edits of the brief too
 ```
 
-The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `untouched` and `when` (0.53) are optional; any other
+The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `untouched` and `when` (0.53) and `review_holds` (0.67) are optional; any other
 key is refused. With the entry and an approved policy the role may run
 `canon briefs approve <slug> --as <role> --actor <id> --session <id> --delegated`, which canon grants when the brief is inside the entry's scope
-(below), an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
+(below), no person's own approval of the brief stands, an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
 `approve` by another actor, the approving actor and session wrote no version of the brief (below), and no `blocker` finding of the review is open. An entry that is invalid
 (a key missing or unknown, an act this release does not know, more than one act, a `to` that is no canon role, a blank `approver`, two entries
 for one role and act, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
@@ -139,6 +140,48 @@ for one role and act, a key that is not a list, or a scope key with a wrong valu
 so the delegation stops until a human runs `canon policy approve`; `canon briefs approve` never approves a changed `delegation:`
 along with a brief (`policyHeld` names it). `canon init` writes no entry, only a commented example. To withdraw a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
+
+A delegated approval never takes the place of a person's own that still holds, a relayed one included (0.67): it is refused
+with `PERSON_APPROVED`, which names who approved and when. The brief is approved, so nothing is left to do. A person replaces
+their own answer, or a delegated one, with `--approver` at any time.
+
+### `review_holds: later-edits` (0.67)
+
+A plan review counts for the text it read. With this line in the entry a review that approved also counts for every later edit
+of the brief, until its change ends, as an approval does:
+
+```yaml
+delegation:
+  - approver: Alex Rivera
+    to: orchestrator
+    acts: [brief-approve]
+    requires: clean-plan-review
+    review_holds: later-edits   # without the line: this-text
+```
+
+- The review counted is the newest that read the brief as it is now, else the newest of the change. When that one says `revise`,
+  the reason is `REVIEW_REVISE`: an older `approve` is not taken instead. Every other condition stays.
+- **The approver is told what changed first.** `canon briefs approve <slug> --delegated` without `--digest` is refused with
+  `EDITS_UNSHOWN` and names the review, the text it read, the sections changed since and the `--digest` to pass; nothing is
+  written. `canon briefs get <slug>` lists the same sections (`data.delegation[].editsSinceReview`), and
+  `canon briefs get <slug> --body` warns with `BRIEF_EDITED_SINCE_REVIEW`. Several slugs in one call need one `--digest` each.
+- The approval record keeps `edits_since_review`: the digest of the text reviewed and the sections changed, beside
+  `brief_digest`, the text approved. The `Approved:` line names the sections.
+- **An edit that adds a risk needs a new review** (`EDITS_NEED_REVIEW`): `touches` lists a value the review did not read, the
+  brief has or had no `touches`, or a changed section has a line about deleting or contacting that the reviewed text did not
+  have. Those lines are found by the words of `briefs.risk_words` (below), whether or not the entry has `untouched`, and an
+  edited line counts as a new one. Dropping a value the review read, where `untouched` holds it, stays `SCOPE_UNTOUCHED`.
+- **canon does not search the text for spending or for a step only a person can do.** There is no word list for them: only
+  `touches` says so. Read the sections named before you approve.
+- A `blocker` of a brief review that a later approving review settled stays settled through such edits, so `canon gate check`
+  does not ask for another round. An edit that adds a risk brings it back.
+- A review recorded before the line was in the policy does not say which lines about deleting or contacting it read, so a changed
+  section that has one needs a new review. A review of canon before 0.62 counts for its own text alone.
+- `requires: approver-reading` takes no `review_holds`: `canon policy approve` refuses the policy (`CONFIG_INVALID`, reason
+  `POLICY`). Another value is `POLICY_INVALID`.
+- canon before 0.67 reads an entry with this key as invalid: it gives no authority (`NO_GRANT`), `canon status` warns
+  `DELEGATION_INVALID`, and `canon policy approve` refuses the policy. Upgrade every host that works in the repository first, then
+  change the policy and approve it.
 
 ### The acts `finding-settle` and `workflow-retire` (0.62)
 

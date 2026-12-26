@@ -329,6 +329,17 @@
           "description": "The condition: `clean-plan-review`, or `approver-reading` for the approver's own reading with no plan review (0.61.3).",
           "type": "string"
         },
+        "review_holds": {
+          "description": "What an approving plan review counts for (0.67), under `requires: clean-plan-review` alone; `this-text` without it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewHolds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "to": {
           "description": "The canon role the approval is delegated to.",
           "type": "string"
@@ -619,6 +630,14 @@
         }
       },
       "additionalProperties": false
+    },
+    "ReviewHolds": {
+      "description": "`delegation[].review_holds` (0.67): under `this-text` a plan review counts for the text it read, under `later-edits`\nfor every later edit of the brief too, until its change ends, as an approval does. An edit that adds a risk still\nneeds a new review.",
+      "type": "string",
+      "enum": [
+        "this-text",
+        "later-edits"
+      ]
     },
     "ReviewsSection": {
       "description": "`reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1, and\na `since` that names no time or a time later than now are each a malformed section, which the gate reports and the two round-taking write commands refuse.",

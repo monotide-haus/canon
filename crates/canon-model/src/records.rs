@@ -3373,6 +3373,36 @@ pub struct ReferenceWaiver {
     pub match_text: Option<String>,
 }
 
+/// How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:
+/// later-edits`). The digest approved is the record's `brief_digest`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct EditsSinceReview {
+    /// The digest of the text the plan review read (`sha256:<hex>`).
+    pub reviewed: String,
+    /// The brief went from feature to chore, or back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kind: bool,
+    /// The sections edited, added or removed since, in a brief's order.
+    pub sections: Vec<String>,
+}
+
+impl std::fmt::Display for EditsSinceReview {
+    /// `the kind, Step detail, Acceptance`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut separator = "";
+        for name in self
+            .kind
+            .then_some("the kind")
+            .into_iter()
+            .chain(self.sections.iter().map(String::as_str))
+        {
+            write!(f, "{separator}{name}")?;
+            separator = ", ";
+        }
+        Ok(())
+    }
+}
+
 /// One human decision about a change (0.42 `change-drop`): `canon changes
 /// defer|drop|reopen` appends it. It is its own kind, not a field of
 /// [`Change`]: a `Change` record is rewritten by every import of its brief
@@ -3446,6 +3476,10 @@ pub struct ChangeState {
     /// brief later is asked about, whatever the policy says by then. Absent on any other approval and before 0.62.2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untouched: Option<Vec<Touch>>,
+    /// What changed in the brief between the plan review a delegated approval rests on and the approval (0.67): the
+    /// approver was shown it. Absent when the review read the text approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edits_since_review: Option<EditsSinceReview>,
 }
 
 impl ChangeState {
@@ -3491,6 +3525,7 @@ impl ChangeState {
             reference_waivers: Vec::new(),
             replaced_unrecorded: Vec::new(),
             untouched: None,
+            edits_since_review: None,
         }
     }
 }

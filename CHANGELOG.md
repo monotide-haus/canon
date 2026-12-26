@@ -6,11 +6,15 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 canon says what became of the directives a team was given, from the works and items about them, and counts a list of recommendations as built by evidence alone (`canon-0-67-directives`).
 
+A repository can let a plan review that approved count for later edits of the brief, and a delegated approval no longer replaces a person's own (`canon-0-67-approvals`, #431, #416).
+
 ### Before you upgrade
 
 - **Upgrade every checkout and every CI before you write the new settings.** A canon older than 0.67 refuses a `canon.yaml` whose `items.sources` has `built_by`, `scenarios` or `open_while`. It does not know the new kind of record either, so upgrade before the first `canon directives mark` too.
 - `--directive directive:41` is refused: the number stands alone, `--directive 41`. Records that have the prefix are read without it.
 - A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=directive_event/` before it can use `canon directives mark`, which refuses and names the line until it is there. A repository that uses no such line is told nothing.
+- Upgrade every checkout and every CI before you write `review_holds` in a `delegation:` entry too. A canon older than 0.67 reads the entry as invalid: it gives no authority, `canon status` names the unknown key, and `canon policy approve` refuses the policy. A person approves the changed policy.
+- `canon briefs approve --delegated` on a brief a person approved is refused with `PERSON_APPROVED` (exit 2) while that approval holds. A script that ran it anyway can take the refusal as "already approved".
 
 ### Added
 
@@ -19,6 +23,11 @@ canon says what became of the directives a team was given, from the works and it
 - `canon directives mark` says what no work can say: `settled --into <item>`, `answered --decision <reference>`, `nothing --reason <why>`, and `open --reason <why>` to open it again. A settled directive is done by itself once each item is built after that line. Each is one record of the new kind `directive_event`.
 - On a canon server the works, lines and items of all repositories count. Where something could not be read the state is `unknown`: each line says how many things that are, and the answer names each once; of one the caller may not read it says only that there is one, and only when that repository names the number.
 - A `json` source of `items.sources` can say what its entries are built by. `scenarios: <member>` lists the scenarios of an entry, and a brief that names `<source>#<id>` puts its scenarios below it. `built_by: scenarios` builds an entry by the evidence of its scenarios alone: finished works and survey rows are shown and are no ground, evidence the gate refuses as stale is none, and a test the gate only says is missing counts. `open_while: <member>` keeps an entry open while that member says what is still missing. `canon items list` names what holds such an entry back as `rowEvidence`, and `canon gate check` tells, without failing, of an id that is no scenario (`unknown_scenarios`).
+- `review_holds: later-edits` in a `delegation:` entry with `requires: clean-plan-review` (#431): a plan review that approved counts for every later edit of the brief until its change ends. `canon briefs approve --delegated` is refused with `EDITS_UNSHOWN` until the call names the digest of the text read, and tells the sections changed since the review; `canon briefs get` lists them, and `canon briefs get --body` warns with `BRIEF_EDITED_SINCE_REVIEW`. The approval record keeps the digest reviewed, the digest approved and the sections changed. An edit that adds a value to `touches`, leaves the brief without `touches`, or adds a line about deleting or contacting needs a new review (`EDITS_NEED_REVIEW`); canon does not search the text for spending or for a person's hands. A blocker a later approving review settled stays settled for `canon gate check` through the edits that need no new review. Without the line, or with `this-text`, reviews count as before.
+
+### Fixed
+
+- A delegated approval replaced a person's own approval of the same brief and said nothing of it (#416). It is refused with `PERSON_APPROVED`, which names the person and the time, and nothing is written for any brief of the call. A person still replaces their own answer or a delegated one with `--approver`.
 
 ## 0.66.0 (unreleased)
 
