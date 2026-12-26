@@ -69,8 +69,10 @@ use canon_model::files::policy_yaml::{
     RequireAuditSection as RawRequireAudit, RequireCiRunSection as RawRequireCiRun,
     RequireProofSection as RawRequireProof, RequireReviewSection as RawRequireReview,
     ReviewsSection as RawReviews, RiskTierSection as RawRiskTierRule,
-    SpecCoverageSection as RawSpecCoverage, TrustLevel,
+    SpecCoverageSection as RawSpecCoverage, TestTargetsSection as RawTestTargets, TrustLevel,
 };
+
+pub use canon_model::files::policy_yaml::TestTargetsMode;
 
 /// `policy.yaml`'s fixed on-disk location relative to a repo root
 /// (infra layout doc: `<repo>/.canon/policy.yaml # required-cell
@@ -80,7 +82,7 @@ pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 // Every top-level `policy.yaml` key some canon reader consumes is
 // [`KNOWN_TOP_LEVEL_KEYS`] (canon-model, beside the type the schema is generated from); anything else is a
 // [`PolicyDiagnostic::UnknownKey`]. The readers: `RawPolicy` (`schema`, `trust_required`, `trust_sample`, `staleness`,
-// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`, `advisory`), [`allowed_signers_path`] (`approval`, plus its
+// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`, `advisory`, `test_targets`), [`allowed_signers_path`] (`approval`, plus its
 // compatibility aliases `risk_approvals` and `allowed_signers`), `canon-cli`'s retention (`query.allow_sensitive`),
 // adapter authorization (`adapter_capabilities`), chore scopes (`code_scopes`) and approval delegation (`delegation`).
 // A new reader adds its key to the canon-model type.
@@ -1228,6 +1230,32 @@ fn resolve_evidence_binding(
     })
 }
 
+/// Parse `test_targets:`. A wrong section is recorded as a [`PolicyDiagnostic::InvalidSection`], which the
+/// `test-targets` check turns into a violation; an absent one is `warn`.
+fn resolve_test_targets(
+    raw: Option<serde_yaml::Value>,
+    diagnostics: &mut Vec<PolicyDiagnostic>,
+) -> TestTargetsMode {
+    let Some(raw) = raw else {
+        return TestTargetsMode::default();
+    };
+    let parsed: Result<RawTestTargets, String> = if raw.is_mapping() {
+        serde_yaml::from_value(raw).map_err(|e| format!("`test_targets`: {e}"))
+    } else {
+        Err("`test_targets` must be a mapping (`test_targets: {mode: require}`)".to_string())
+    };
+    match parsed {
+        Ok(section) => section.mode,
+        Err(detail) => {
+            diagnostics.push(PolicyDiagnostic::InvalidSection {
+                section: "test_targets",
+                detail,
+            });
+            TestTargetsMode::default()
+        }
+    }
+}
+
 /// The keys `staleness:` takes, for the refusal of an unknown one.
 const STALENESS_KEYS: &[&str] = &["max_commits_behind", "mode", "surface_scoped"];
 
@@ -1363,6 +1391,8 @@ pub struct PolicyResolution {
     pub evidence_binding: Option<EvidenceBinding>,
     /// `reviews:` (0.61), the review round cap. `None` = absent: no round is capped.
     pub reviews: Option<ReviewsPolicy>,
+    /// `test_targets.mode` (0.66): whether a test that evidence names by name only, and that is gone, fails the gate.
+    pub test_targets: TestTargetsMode,
     /// Every load/compile problem `resolve()` encountered — see
     /// [`PolicyDiagnostic`].
     pub diagnostics: Vec<PolicyDiagnostic>,
@@ -1440,6 +1470,7 @@ impl PolicyResolution {
         let spec_coverage = resolve_spec_coverage(raw.spec_coverage, &mut diagnostics);
         let evidence_binding = resolve_evidence_binding(raw.experimental, &mut diagnostics);
         let reviews = resolve_reviews(raw.reviews, &mut diagnostics);
+        let test_targets = resolve_test_targets(raw.test_targets, &mut diagnostics);
         // Judged from the text, as the switch reads it ([`advisory_in`]), so that both call the same section malformed.
         let advisory = raw.advisory.is_some().then(|| {
             canon_store::eio::read_to_string(&policy_path)
@@ -1462,6 +1493,7 @@ impl PolicyResolution {
             spec_coverage,
             evidence_binding,
             reviews,
+            test_targets,
             diagnostics,
         }
     }
@@ -2642,7 +2674,7 @@ trust_required:
         assert_eq!(
             rendered,
             "spec_coverag: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, query, reviews, risk_approvals, \
-             risk_routing, risk_tiers, schema, spec_coverage, staleness, trust_required, trust_sample) — the gate refuses rather than ignoring it"
+             risk_routing, risk_tiers, schema, spec_coverage, staleness, test_targets, trust_required, trust_sample) — the gate refuses rather than ignoring it"
         );
     }
 

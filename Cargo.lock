@@ -626,6 +626,8 @@ dependencies = [
  "canon-policy",
  "canon-store",
  "chrono",
+ "quick-xml",
+ "regex",
  "ring",
  "schemars",
  "serde",

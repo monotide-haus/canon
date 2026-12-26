@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer",
+    "session_id": "b21f5ef5-397d-42f7-8782-1736434233de"
+  },
+  "at": "2026-12-26T01:14:59.819473789Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "c272a2f5e2f3e083045e3449914ec0261f248e36",
+  "digest": "sha256:7406d4f9bdcacd94d9c88d55ffdf6817eb1b79cec2cbf471357a7d17691a1b1a",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAQYMF29XE8RMD3ZB42ZB1X3",
+  "reviewed_sha": "1b72663f29437977f700efec95b9858c488aba60",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Brief (Desired outcome, F1 step detail): does not say that a test of the same name anywhere else in the package counts as found, without a word (the design page's rule), nor that evidence naming no case is not counted as untold. Add both limits.",
+  "worktree_dirty": false
+}
