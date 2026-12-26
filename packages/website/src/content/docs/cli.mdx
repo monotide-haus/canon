@@ -223,8 +223,8 @@ What a work can be about, read from the files that hold it, and what became of e
 |---|---|---|---|---|
 | `canon items defer` | `<item-id>` | `--until <TIMESTAMP>`, `--reason <TEXT>`, `--actor <ACTOR_ID>` | write: Put an item off until a day is over; then it is open again | `canon items defer "design#login" --until 2099-01-31 --reason "after the release" --actor ada --session s-1 --json` |
 | `canon items list` | none | none | read: List what a work can be about | `canon items list --json` |
-| `canon items mark` | `<item-id>`, `<mark>` (optional) | `--actor <ACTOR_ID>` | write: Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since | `canon items mark "design#login" note --reason "it only explains" --actor ada --session s-1 --json` |
-| `canon items replace` | `<item-id>` (optional) | `--actor <ACTOR_ID>`, one of `--item` or `--source`, one of `--same` or `--changed` or `--split` or `--dropped` | write: Say where an item of a design went | `canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json` |
+| `canon items mark` | `<item-id>`, `<mark>` | `--actor <ACTOR_ID>` | write: Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since | `canon items mark "design#login" note --reason "it only explains" --actor ada --session s-1 --json` |
+| `canon items replace` | `<item-id>` (optional) | `--actor <ACTOR_ID>`, one of `--item` or `--source` or `--moved`, one of `--same` or `--changed` or `--split` or `--dropped` or `--moved` or `--back` | write: Say where an item of a design went | `canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json` |
 {/* canon:generated cli-items end */}
 
 ### `canon ledger`
@@ -443,6 +443,32 @@ Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.statu
 |---|---|---|---|---|
 | `canon roadmap check` | none | none | read: Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only | `canon roadmap check --json` |
 {/* canon:generated cli-roadmap end */}
+
+### `canon milestones`
+
+{/* canon:generated cli-milestones begin */}
+The milestones of the roadmap, each with its state computed from what it names, and what is left of it.
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon milestones get` | `<id>` | none | read: Show one milestone | `canon milestones get first-release --json` |
+| `canon milestones list` | none | none | read: List the milestones of the roadmap with the state of each, computed from what it names | `canon milestones list --json` |
+{/* canon:generated cli-milestones end */}
+
+A milestone of `spec/roadmap.json` names what finishes it. `links.items` lists items (`design#login`), `links.works` lists works by id, and both are optional. No command closes a milestone: `list` and `get` compute its state on every call.
+
+| Counted, the first that the milestone names | `done` when |
+|---|---|
+| `links.items`; a section or a screen named counts all below it but scenarios | nothing is open, in work or deferred, and one or more is built |
+| `links.works` and `links.chains`, withdrawn works apart | one or more, and all are closed |
+| `links.canon` and `links.changes` | all are shipped |
+| `links.release` | the tag is there; the answer says that it was counted by the release alone |
+| none of these | never: there is nothing to count |
+
+A milestone that is not done is `in_progress` when something counted was begun or finished, else `planned`. It is `unknown` when something it names could not be read; the counts then hold what was read, and `notRead` names the rest. Items of another repository are never read, and a canon server reads no release tag. A counted item that an open work of a repository you may not read is about makes the state `unknown` too; `closedRepositories` says how many repositories you may not read, and no more. `blocked` and unfinished `dependsOn` are said beside the state and do not change it. A named id that was renamed or split is counted under what it is now (`canon items replace`), without an edit of the roadmap.
+
+A canon older than 0.66 refuses a roadmap that has `links.items` or `links.works`. So upgrade every checkout and CI that reads the roadmap first, and only then write the two members into the file. `canon roadmap check` reports an item id that leads to no item. It calls a work id none only on a canon server that read every repository; elsewhere it lists an id it cannot find as not checked.
+
 
 ### `canon records`
 

@@ -217,45 +217,48 @@
 {"command":"items list","digest":"94b2476b5e9260ad","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"items list","digest":"94b2476b5e9260ad","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"story"}
 {"command":"items list","digest":"94b2476b5e9260ad","found":{"alsoBreaks":[],"assignment":{"all":["true"]}},"goal":"satisfy","rules":[0],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"mark":["note"]}},"goal":"violate","rules":[0],"source":"doc"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"mark":["changed"]}},"goal":"violate","rules":[1],"source":"doc"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"mark":["looked"]}},"goal":"violate","rules":[2],"source":"doc"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"],"reason":["it only explains"]}},"goal":"violate","rules":[3],"source":"doc"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["looked"]}},"goal":"violate","rules":[4],"source":"doc"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["changed"]}},"goal":"violate","rules":[5],"source":"doc"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"mark":["note"]}},"goal":"violate","rules":[0],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"mark":["changed"]}},"goal":"violate","rules":[1],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"mark":["looked"]}},"goal":"violate","rules":[2],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"],"reason":["it only explains"]}},"goal":"violate","rules":[3],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["looked"]}},"goal":"violate","rules":[4],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["changed"]}},"goal":"violate","rules":[5],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"mark":["note"],"reason":["it only explains"]}},"goal":"satisfy","rules":[0],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"]}},"goal":"satisfy","rules":[1],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"for":["text"],"mark":["looked"]}},"goal":"satisfy","rules":[2],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"]}},"goal":"satisfy","rules":[3],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"for":["text"],"mark":["looked"]}},"goal":"satisfy","rules":[4],"source":"story"}
-{"command":"items mark","digest":"a31c2afa9a401396","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"]}},"goal":"satisfy","rules":[5],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"]}},"goal":"violate","rules":[0],"source":"doc"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"item":["design#login"]}},"goal":"violate","rules":[1],"source":"doc"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"source":["text"]}},"goal":"violate","rules":[2],"source":"doc"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"instead":["design#sign-in"],"source":["text"]}},"goal":"violate","rules":[3],"source":"doc"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"dropped":["true"],"item":["design#login"]}},"goal":"violate","rules":[4],"source":"doc"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"decision":["#412"],"item":["design#login"]}},"goal":"violate","rules":[5],"source":"doc"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"instead":["design#sign-in"],"item":["design#login"]}},"goal":"violate","rules":[6],"source":"doc"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"]}},"goal":"violate","rules":[0],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"item":["design#login"]}},"goal":"violate","rules":[1],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"source":["text"]}},"goal":"violate","rules":[2],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"instead":["design#sign-in"],"source":["text"]}},"goal":"violate","rules":[3],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"dropped":["true"],"item":["design#login"]}},"goal":"violate","rules":[4],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"decision":["#412"],"item":["design#login"]}},"goal":"violate","rules":[5],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"instead":["design#sign-in"],"item":["design#login"]}},"goal":"violate","rules":[6],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"item":["design#login"]}},"goal":"satisfy","rules":[0],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"item":["design#login"]}},"goal":"satisfy","rules":[1],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"source":["text"]}},"goal":"satisfy","rules":[2],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"source":["text"]}},"goal":"satisfy","rules":[3],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"item":["design#login"]}},"goal":"satisfy","rules":[4],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"item":["design#login"]}},"goal":"satisfy","rules":[5],"source":"story"}
-{"command":"items replace","digest":"df9aad3bef47cf08","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"instead":["design#sign-in"],"item":["design#login"]}},"goal":"satisfy","rules":[6],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"mark":["note"]}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"mark":["changed"]}},"goal":"violate","rules":[1],"source":"doc"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"mark":["looked"]}},"goal":"violate","rules":[2],"source":"doc"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"],"reason":["it only explains"]}},"goal":"violate","rules":[3],"source":"doc"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["looked"]}},"goal":"violate","rules":[4],"source":"doc"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["changed"]}},"goal":"violate","rules":[5],"source":"doc"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"mark":["note"]}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"mark":["changed"]}},"goal":"violate","rules":[1],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"mark":["looked"]}},"goal":"violate","rules":[2],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"],"reason":["it only explains"]}},"goal":"violate","rules":[3],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["looked"]}},"goal":"violate","rules":[4],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"for":["text"],"mark":["changed"]}},"goal":"violate","rules":[5],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"mark":["note"],"reason":["it only explains"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"]}},"goal":"satisfy","rules":[1],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"for":["text"],"mark":["looked"]}},"goal":"satisfy","rules":[2],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"]}},"goal":"satisfy","rules":[3],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"for":["text"],"mark":["looked"]}},"goal":"satisfy","rules":[4],"source":"story"}
+{"command":"items mark","digest":"9109d56a1d99fd46","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"mark":["changed"]}},"goal":"satisfy","rules":[5],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"]}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"item":["design#login"]}},"goal":"violate","rules":[1],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"moved":["true"]}},"goal":"violate","rules":[2],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"back":["true"],"item":["design#login"]}},"goal":"violate","rules":[3],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"source":["text"]}},"goal":"violate","rules":[4],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"dropped":["true"],"item":["design#login"]}},"goal":"violate","rules":[5],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"decision":["#412"],"item":["design#login"]}},"goal":"violate","rules":[6],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"instead":["design#sign-in"],"item":["design#login"]}},"goal":"violate","rules":[7],"source":"doc"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"]}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"item":["design#login"]}},"goal":"violate","rules":[1],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"moved":["true"]}},"goal":"violate","rules":[2],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"back":["true"],"item":["design#login"]}},"goal":"violate","rules":[3],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"source":["text"]}},"goal":"violate","rules":[4],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"dropped":["true"],"item":["design#login"]}},"goal":"violate","rules":[5],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"decision":["#412"],"item":["design#login"]}},"goal":"violate","rules":[6],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"instead":["design#sign-in"],"item":["design#login"]}},"goal":"violate","rules":[7],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"item":["design#login"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"changed":["design#sign-in"],"item":["design#login"]}},"goal":"satisfy","rules":[1],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"diff":["text"],"moved":["true"]}},"goal":"satisfy","rules":[2],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"back":["true"],"source":["text"]}},"goal":"satisfy","rules":[3],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"back":["true"],"source":["text"]}},"goal":"satisfy","rules":[4],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"item":["design#login"]}},"goal":"satisfy","rules":[5],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"item":["design#login"]}},"goal":"satisfy","rules":[6],"source":"story"}
+{"command":"items replace","digest":"f640090139ec96bd","found":{"alsoBreaks":[],"assignment":{"decision":["#412"],"dropped":["true"],"instead":["design#sign-in"],"item":["design#login"]}},"goal":"satisfy","rules":[7],"source":"story"}
 {"command":"ledger compact","digest":"45c2b3487e29c812","found":{"alsoBreaks":[],"assignment":{"commit":["true"]}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"ledger compact","digest":"45c2b3487e29c812","found":{"alsoBreaks":[],"assignment":{"plan-digest":["text"]}},"goal":"violate","rules":[1],"source":"doc"}
 {"command":"ledger compact","digest":"45c2b3487e29c812","found":{"alsoBreaks":[],"assignment":{"commit":["true"]}},"goal":"violate","rules":[0],"source":"story"}
@@ -283,6 +286,9 @@
 {"command":"migrate","digest":"bcbbe7536ec0dfd9","found":{"alsoBreaks":[],"assignment":{"approver":["text"],"commit":["true"],"plan-digest":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[4],"source":"story"}
 {"command":"migrate","digest":"bcbbe7536ec0dfd9","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"note":["text"],"plan-digest":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[5],"source":"story"}
 {"command":"migrate","digest":"bcbbe7536ec0dfd9","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"plan-digest":["text"],"relay-ref":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[6],"source":"story"}
+{"command":"milestones list","digest":"41319a5d6791c674","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"milestones list","digest":"41319a5d6791c674","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"milestones list","digest":"41319a5d6791c674","found":{"alsoBreaks":[],"assignment":{"all":["true"]}},"goal":"satisfy","rules":[0],"source":"story"}
 {"command":"policy approve","digest":"1d83be00f763c55f","found":{"alsoBreaks":[],"assignment":{"actor":["alice"]}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"policy approve","digest":"1d83be00f763c55f","found":{"alsoBreaks":[],"assignment":{"relay-ref":["text"]}},"goal":"violate","rules":[1],"source":"doc"}
 {"command":"policy approve","digest":"1d83be00f763c55f","found":{"alsoBreaks":[],"assignment":{"relayed-via":["text"]}},"goal":"violate","rules":[2],"source":"doc"}

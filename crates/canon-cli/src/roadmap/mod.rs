@@ -1,5 +1,9 @@
-//! `canon roadmap check` and `canon gate check` / `canon status` integration (0.60 F1 & F2).
+//! `canon roadmap check` and `canon gate check` / `canon status` integration (0.60 F1 & F2), and the state of each milestone
+//! (`canon milestones`, [`milestones`]).
 
+pub(crate) mod count;
+mod document;
+pub(crate) mod milestones;
 pub mod status_check;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,6 +22,7 @@ use serde_json::Value;
 use crate::cli_error::{refused, CliError, CliErrorExt};
 use crate::context::resolve_repo_root;
 use crate::gate::checked_ctx;
+use crate::works::compare::ItemRef;
 
 /// Health state of `spec/roadmap.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -68,9 +73,19 @@ pub struct RoadmapCheckReport {
     pub status_health: StatusHealth,
     pub milestones: usize,
     pub violations: Vec<RoadmapViolation>,
+    /// The linked works canon could not look up here; none of them is a violation.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_checked: Vec<RoadmapUnchecked>,
 }
 
 impl crate::reports::Report for RoadmapCheckReport {}
+
+/// An id of the roadmap that was not looked up, and why.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RoadmapUnchecked {
+    pub path: String,
+    pub message: String,
+}
 
 /// Compact roadmap summary embedded in `canon status --json` when `roadmap:` is configured.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -263,6 +278,9 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
         for v in &report.violations {
             println!("  [{}] {}: {}", v.code, v.path, v.message);
         }
+        for unchecked in &report.not_checked {
+            println!("  not checked: {}: {}", unchecked.path, unchecked.message);
+        }
     }
     if report.ok {
         ExitCode::SUCCESS
@@ -334,6 +352,7 @@ pub(crate) fn evaluate(
 ) -> RoadmapCheckReport {
     let require_present = cfg.require_present || strict;
     let mut violations = Vec::new();
+    let mut not_checked = Vec::new();
     let roadmap_rel = normalize_rel_str(&cfg.path);
 
     let (roadmap_health, milestones) = match contained_text(repo, &cfg.path) {
@@ -357,7 +376,14 @@ pub(crate) fn evaluate(
             }
             (RoadmapHealth::Missing, 0)
         }
-        Ok(Some(read)) => validate_roadmap_file(repo, ctx, read, &roadmap_rel, &mut violations),
+        Ok(Some(read)) => validate_roadmap_file(
+            repo,
+            ctx,
+            read,
+            &roadmap_rel,
+            &mut violations,
+            &mut not_checked,
+        ),
     };
 
     let status_health = match &cfg.status_path {
@@ -379,6 +405,7 @@ pub(crate) fn evaluate(
         status_health,
         milestones,
         violations,
+        not_checked,
     }
 }
 
@@ -388,6 +415,7 @@ fn validate_roadmap_file(
     read: std::io::Result<String>,
     rel_label: &str,
     violations: &mut Vec<RoadmapViolation>,
+    not_checked: &mut Vec<RoadmapUnchecked>,
 ) -> (RoadmapHealth, usize) {
     let before = violations.len();
     let raw = match read {
@@ -474,6 +502,7 @@ fn validate_roadmap_file(
     let mut seen_ids = BTreeSet::new();
     let mut seen_orders = BTreeSet::new();
     let mut deps_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut named = Named::default();
 
     for (idx, item) in milestones_arr.iter().enumerate() {
         let base_ptr = format!("{rel_label}#/milestones/{idx}");
@@ -614,6 +643,7 @@ fn validate_roadmap_file(
                 &format!("{base_ptr}/links"),
                 &live_subjects,
                 &live_changes,
+                &mut named,
                 violations,
             ),
             None => violations.push(schema_violation(
@@ -637,6 +667,7 @@ fn validate_roadmap_file(
         }
     }
     detect_dependency_cycles(rel_label, &deps_map, &seen_ids, violations);
+    check_named(repo, rel_label, &named, violations, not_checked);
 
     let health = if violations.len() == before {
         RoadmapHealth::Ok
@@ -646,11 +677,60 @@ fn validate_roadmap_file(
     (health, milestones_arr.len())
 }
 
+/// The ids of `links.items` and `links.works` of all milestones, to be looked up once.
+#[derive(Default)]
+struct Named {
+    items: Vec<milestones::Mention>,
+    works: Vec<milestones::Mention>,
+}
+
+/// Says of the named items and works those that are none, and those that were not looked up.
+fn check_named(
+    repo: &Path,
+    rel_label: &str,
+    named: &Named,
+    violations: &mut Vec<RoadmapViolation>,
+    not_checked: &mut Vec<RoadmapUnchecked>,
+) {
+    if named.items.is_empty() && named.works.is_empty() {
+        return;
+    }
+    match milestones::missing(repo, &named.items, &named.works) {
+        Ok((missing, unchecked)) => {
+            violations.extend(
+                missing
+                    .into_iter()
+                    .map(|held| schema_violation(held.code, held.pointer, held.message)),
+            );
+            not_checked.extend(unchecked);
+        }
+        Err(error) => violations.push(schema_violation(
+            "ROADMAP_LINKS_UNREAD",
+            rel_label,
+            format!(
+                "`links.items` and `links.works` could not be looked up: {}",
+                error.message()
+            ),
+        )),
+    }
+}
+
+/// Whether `text` names an item: `<source>#<item>`, or with `<owner/name>:` before it one of another repository.
+fn is_item_ref(text: &str) -> bool {
+    !text.contains("://")
+        && crate::works::items::parse_item_id(&ItemRef::parse(text, "").item).is_ok()
+}
+
+fn is_work_name(text: &str) -> bool {
+    !text.is_empty() && !text.contains(|c: char| c.is_whitespace() || c.is_control())
+}
+
 fn validate_links(
     val: &Value,
     ptr: &str,
     live_subjects: &BTreeSet<String>,
     live_changes: &BTreeSet<String>,
+    named: &mut Named,
     violations: &mut Vec<RoadmapViolation>,
 ) {
     let Some(obj) = val.as_object() else {
@@ -680,6 +760,8 @@ fn validate_links(
                 | "release"
                 | "directives"
                 | "chains"
+                | "items"
+                | "works"
         ) {
             violations.push(schema_violation(
                 "ROADMAP_INVALID_SCHEMA",
@@ -798,6 +880,35 @@ fn validate_links(
             "non-empty identifier string",
             violations,
         );
+    }
+
+    if let Some(items_val) = obj.get("items") {
+        let pointer = format!("{ptr}/items");
+        let items = parse_unique_string_array(
+            items_val,
+            &pointer,
+            is_item_ref,
+            "item id (`<source>#<item>`)",
+            violations,
+        );
+        named
+            .items
+            .extend(items.into_iter().map(|name| milestones::Mention {
+                pointer: pointer.clone(),
+                name,
+            }));
+    }
+
+    if let Some(works_val) = obj.get("works") {
+        let pointer = format!("{ptr}/works");
+        let works =
+            parse_unique_string_array(works_val, &pointer, is_work_name, "work id", violations);
+        named
+            .works
+            .extend(works.into_iter().map(|name| milestones::Mention {
+                pointer: pointer.clone(),
+                name,
+            }));
     }
 }
 

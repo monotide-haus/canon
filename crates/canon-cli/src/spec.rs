@@ -244,6 +244,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("workflows", false, None),
     ("records", false, None),
     ("roadmap", false, None),
+    ("milestones", false, None),
     ("skills", false, None),
 ];
 
@@ -342,7 +343,8 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ),
     ("findings list", &["change"]),
     ("items defer", &["item", "until", "reason", "actor"]),
-    ("items mark", &["item", "actor"]),
+    ("items mark", &["item", "mark", "actor"]),
+    ("milestones get", &["id"]),
     ("items replace", &["actor"]),
     ("workflows get", &["id"]),
     ("workflows status", &["change"]),

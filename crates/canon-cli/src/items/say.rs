@@ -32,8 +32,12 @@ use crate::works::{find, view};
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemLineReport {
-    /// The id of the line's record.
-    pub id: String,
+    /// The id of the line's record; absent with `--dry-run`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// Whether nothing was written because of `--dry-run`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
     /// What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.
     pub event: String,
     /// The item it is about; absent for a whole source.
@@ -119,6 +123,10 @@ pub(crate) struct Call<'a> {
     session: SessionId,
     key: Option<&'a str>,
     asked: Value,
+    /// Whether the call only says what it would write (`--dry-run`): it is refused as the call that writes is.
+    pub(crate) dry_run: bool,
+    /// The commit that is judged, set once a line may be written: both are found out once for all the lines of a call.
+    ready: OnceCell<Option<Sha>>,
     /// The commit where the range of `--diff` begins.
     base: Option<String>,
     /// [`Self::before`], read at most once.
@@ -145,6 +153,8 @@ impl<'a> Call<'a> {
             session,
             key: key.idempotency_key.as_deref(),
             asked,
+            dry_run: false,
+            ready: OnceCell::new(),
             base: None,
             before: OnceCell::new(),
         })
@@ -172,14 +182,25 @@ impl<'a> Call<'a> {
         &self.place.repo
     }
 
-    /// The line an earlier call with the same key left.
-    fn earlier(&self) -> Result<Option<ItemEvent>, CliError> {
+    /// Of a call that writes a line for each of several items: the one that comes next is about `item`, so that the id its
+    /// key gives it is its own.
+    pub(crate) fn about(&mut self, item: &str) {
+        self.asked["item"] = item.into();
+    }
+
+    /// The line an earlier call with the same key left, when its line is among the lines.
+    pub(crate) fn kept(&self) -> Result<Option<ItemEvent>, CliError> {
         if self.key.is_none() {
             return Ok(None);
         }
         let id = Ids::of(&self.place, self.key, &self.asked).item_event()?;
-        let earlier = self.lines.get(id).cloned();
-        if earlier.is_none() && self.place.repeat {
+        Ok(self.lines.get(id).cloned())
+    }
+
+    /// The line an earlier call with the same key left.
+    fn earlier(&self) -> Result<Option<ItemEvent>, CliError> {
+        let earlier = self.kept()?;
+        if earlier.is_none() && self.key.is_some() && self.place.repeat {
             return Err(failed(
                 "INTERNAL",
                 "an earlier call with this key was recorded, and its line is not there",
@@ -189,11 +210,16 @@ impl<'a> Call<'a> {
     }
 
     /// Records the line `say` gives, unless an earlier call with the same key did. Gives the line, and whether it is new.
+    /// A dry run records nothing and looks at no key.
     pub(crate) fn record(
         &mut self,
         say: impl FnOnce(&Self) -> Result<ItemContent, CliError>,
     ) -> Result<(ItemEvent, bool), CliError> {
-        if let Some(earlier) = self.earlier()? {
+        if let Some(earlier) = (!self.dry_run)
+            .then(|| self.earlier())
+            .transpose()?
+            .flatten()
+        {
             self.place.answered()?;
             return Ok((earlier, false));
         }
@@ -202,15 +228,23 @@ impl<'a> Call<'a> {
             Some(item) => self.lines.next(item),
             None => self.lines.next_of_source(content.source()),
         };
-        let commit = crate::git_rev::resolve_rev(self.repo(), code_commit::head())
-            .ok()
-            .and_then(|commit| Sha::parse(&commit).ok());
+        let commit = if let Some(commit) = self.ready.get() {
+            commit.clone()
+        } else {
+            record::check_line(&self.place)?;
+            let commit = crate::git_rev::resolve_rev(self.repo(), code_commit::head())
+                .ok()
+                .and_then(|commit| Sha::parse(&commit).ok());
+            self.ready.get_or_init(|| commit).clone()
+        };
         let recorder = Recorder::new(self.repo(), &self.caller, self.session.clone());
         let id = Ids::of(&self.place, self.key, &self.asked).item_event()?;
         let event = recorder.item_event(id, seq, commit, content);
-        record::write_line(&self.place, &event)?;
-        self.place.answered()?;
-        Ok((event, true))
+        if !self.dry_run {
+            record::write_line(&self.place, &event)?;
+            self.place.answered()?;
+        }
+        Ok((event, !self.dry_run))
     }
 
     pub(crate) fn is_item(&self, id: &str) -> bool {
@@ -339,7 +373,8 @@ impl<'a> Call<'a> {
     pub(crate) fn report(&self, event: &ItemEvent) -> Result<ItemLineReport, CliError> {
         let content = &event.content;
         let mut report = ItemLineReport {
-            id: event.event_id.to_string(),
+            id: (!self.dry_run).then(|| event.event_id.to_string()),
+            dry_run: self.dry_run,
             event: content.name().to_string(),
             item: content.item().map(str::to_string),
             source: match content {
@@ -460,6 +495,11 @@ pub(crate) fn say(report: &ItemLineReport) {
         })
         .unwrap_or_default();
     let to = report.to.join(", ");
+    let what = if report.dry_run {
+        format!("{what} (dry run, nothing written)")
+    } else {
+        what
+    };
     crate::say!(
         false,
         "{what}: {}",

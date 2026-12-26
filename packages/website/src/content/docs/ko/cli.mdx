@@ -227,8 +227,8 @@ What a work can be about, read from the files that hold it, and what became of e
 |---|---|---|---|---|
 | `canon items defer` | `<item-id>` | `--until <TIMESTAMP>`, `--reason <TEXT>`, `--actor <ACTOR_ID>` | 쓰기: Put an item off until a day is over; then it is open again | `canon items defer "design#login" --until 2099-01-31 --reason "after the release" --actor ada --session s-1 --json` |
 | `canon items list` | none | none | 읽기: List what a work can be about | `canon items list --json` |
-| `canon items mark` | `<item-id>`, `<mark>` (optional) | `--actor <ACTOR_ID>` | 쓰기: Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since | `canon items mark "design#login" note --reason "it only explains" --actor ada --session s-1 --json` |
-| `canon items replace` | `<item-id>` (optional) | `--actor <ACTOR_ID>`, one of `--item` or `--source`, one of `--same` or `--changed` or `--split` or `--dropped` | 쓰기: Say where an item of a design went | `canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json` |
+| `canon items mark` | `<item-id>`, `<mark>` | `--actor <ACTOR_ID>` | 쓰기: Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since | `canon items mark "design#login" note --reason "it only explains" --actor ada --session s-1 --json` |
+| `canon items replace` | `<item-id>` (optional) | `--actor <ACTOR_ID>`, one of `--item` or `--source` or `--moved`, one of `--same` or `--changed` or `--split` or `--dropped` or `--moved` or `--back` | 쓰기: Say where an item of a design went | `canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json` |
 {/* canon:generated cli-items end */}
 
 ### `canon ledger`
@@ -447,6 +447,32 @@ Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.statu
 |---|---|---|---|---|
 | `canon roadmap check` | none | none | 읽기: Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only | `canon roadmap check --json` |
 {/* canon:generated cli-roadmap end */}
+
+### `canon milestones`
+
+{/* canon:generated cli-milestones begin */}
+The milestones of the roadmap, each with its state computed from what it names, and what is left of it.
+
+| 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
+|---|---|---|---|---|
+| `canon milestones get` | `<id>` | none | 읽기: Show one milestone | `canon milestones get first-release --json` |
+| `canon milestones list` | none | none | 읽기: List the milestones of the roadmap with the state of each, computed from what it names | `canon milestones list --json` |
+{/* canon:generated cli-milestones end */}
+
+`spec/roadmap.json`의 마일스톤은 자기를 끝내는 것을 적는다. `links.items`에는 항목(`design#login`)을, `links.works`에는 일의 번호를 적으며 둘 다 없어도 된다. 마일스톤을 닫는 명령은 없다. `list`와 `get`이 부를 때마다 상태를 계산한다.
+
+| 세는 것(마일스톤에 있는 것 가운데 처음 것) | `done`이 되는 때 |
+|---|---|
+| `links.items`. 절이나 화면을 적으면 시나리오를 뺀 그 아래 전부를 센다 | 열림, 짓는 중, 미룸이 없고 지어짐이 하나 이상이다 |
+| `links.works`와 `links.chains`, 거둔 일은 뺀다 | 하나 이상이고 모두 끝났다 |
+| `links.canon`과 `links.changes` | 모두 나갔다 |
+| `links.release` | 태그가 있다. 답에 릴리스로만 세었다고 적는다 |
+| 그 밖 | 끝나지 않는다. 셀 것이 없다 |
+
+끝나지 않은 마일스톤은 센 것 가운데 하나라도 시작했거나 끝났으면 `in_progress`, 아니면 `planned`다. 읽지 못한 것이 있으면 `unknown`이고, 수에는 읽은 것만 들며 나머지는 `notRead`에 이름을 적는다. 다른 저장소의 항목은 읽지 않고, canon 서버는 릴리스 태그를 읽지 않는다. 읽을 수 없는 저장소의 열린 일이 센 항목을 부르면 상태는 역시 `unknown`이다. `closedRepositories`는 읽을 수 없는 저장소의 수만 말한다. `blocked`와 끝나지 않은 `dependsOn`은 상태 곁에 적을 뿐 상태를 바꾸지 않는다. 이름이 바뀌었거나 나뉜 항목은 로드맵을 고치지 않아도 지금의 항목으로 센다(`canon items replace`).
+
+0.66보다 낮은 canon은 `links.items`나 `links.works`가 있는 로드맵을 거절한다. 로드맵을 읽는 모든 체크아웃과 CI를 먼저 올린 다음에 두 칸을 파일에 적는다. `canon roadmap check`는 어느 항목에도 닿지 않는 항목 번호를 알린다. 일의 번호를 없다고 하는 것은 canon 서버가 모든 저장소를 읽었을 때뿐이고, 그 밖에서는 찾지 못한 번호를 확인하지 않았다고 적는다.
+
 
 ### `canon records`
 

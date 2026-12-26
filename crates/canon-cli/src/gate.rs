@@ -130,7 +130,7 @@ pub struct GateViolation<'a> {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateAdvisory {
-    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items` or `item_text_lost`.
     pub kind: String,
     pub message: String,
     pub items: Vec<String>,
@@ -731,7 +731,7 @@ pub fn run_check(
             .collect(),
         None => change.cloned().into_iter().collect(),
     };
-    let (found, waived_requirements) = collect_violations(
+    let (mut found, waived_requirements) = collect_violations(
         &repo,
         &gate_context,
         &code_tree,
@@ -743,6 +743,13 @@ pub fn run_check(
             judge_records: true,
         },
     );
+    // What the range takes away from the items of the design. It is of the diff, whichever changes are judged.
+    let items = match diff.map(|range| crate::items::gone::judge(&repo, range)) {
+        None => crate::items::gone::Judged::default(),
+        Some(Ok(items)) => items,
+        Some(Err(error)) => return error.emit("canon gate check", json),
+    };
+    found.extend(items.violations);
     // What could not be read leaves the check without a verdict; a check that names no commit and no pull request says it
     // as the violation it is.
     let mut reasons: Vec<String> = Vec::new();
@@ -786,6 +793,11 @@ pub fn run_check(
         message,
         items,
     };
+    for notice in items.notices {
+        let shown: String = notice.shown.iter().map(|l| format!("  {l}\n")).collect();
+        crate::say_raw!(json, "\nadvisory: {}\n{shown}", notice.message);
+        advisories.push(advisory(notice.kind, notice.message, notice.items));
+    }
     let coverage = gate_coverage(&repo, &gate_context);
     let unverifiable = report.is_clean()
         && coverage.examined_nothing()

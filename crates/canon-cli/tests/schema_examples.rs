@@ -44,6 +44,7 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("items.replace", "an item: the scratch repo names no source of items"),
     ("items.defer", "an item: the scratch repo names no source of items"),
     ("items.mark", "an item: the scratch repo names no source of items"),
+    ("milestones.get", "a milestone: the scratch repo has no roadmap"),
     ("works.open", "an item: the scratch repo names no source of items"),
     ("works.close", "a work this session holds"),
     ("works.describe", "a work that came from another tool"),

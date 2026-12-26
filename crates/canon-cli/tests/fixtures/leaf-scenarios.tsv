@@ -56,6 +56,8 @@ login	server.client.08	server.client.12
 logout	server.client.08	server.client.12
 migrate	authoring.migrate.01,authoring.migrate.15	authoring.migrate.03,authoring.migrate.16
 migrate-revert	atip.claim20.17	authoring.migrate.25
+milestones.get	milestones.state.10	milestones.commands.02
+milestones.list	milestones.commands.01	milestones.commands.02
 plugins.sync	plugin.overlay.09,plugin.overlay.04	plugin.overlay.10
 policy.approve	policy.expressions.30	policy.expressions.31
 policy.get	policy.expressions.33	policy.expressions.34

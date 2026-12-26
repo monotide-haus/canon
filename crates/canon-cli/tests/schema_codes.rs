@@ -293,6 +293,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("links.rs", &["changes link", "changes unlink"]),
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
+    // `gate check --diff` and `items replace --moved` compare the items of a range.
+    ("items/gone.rs", &["gate check", "items replace"]),
     (
         "items/lines.rs",
         &["items list", "items replace", "items defer", "items mark"],
@@ -773,6 +775,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("roadmap/mod.rs", &["roadmap check"]),
     ("roadmap/status_check.rs", &["roadmap check"]),
+    (
+        "roadmap/milestones.rs",
+        &["milestones list", "milestones get"],
+    ),
 ];
 
 /// An `emit(&format!("canon <prefix> {verb}"), …)` shared by several commands:
@@ -1222,16 +1228,18 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let needles: Vec<String> = codes.iter().map(|c| format!("\"{c}\"")).collect();
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
-    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow", "works", "items"]
-        .iter()
-        .flat_map(|dir| {
-            fs::read_dir(src_dir().join(dir))
-                .expect("read src")
-                .map(|e| e.expect("dir entry").path())
-                .filter(|p| p.extension().is_some_and(|e| e == "rs"))
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    let mut files: Vec<PathBuf> = [
+        "", "run", "search", "remote", "workflow", "works", "items", "roadmap",
+    ]
+    .iter()
+    .flat_map(|dir| {
+        fs::read_dir(src_dir().join(dir))
+            .expect("read src")
+            .map(|e| e.expect("dir entry").path())
+            .filter(|p| p.extension().is_some_and(|e| e == "rs"))
+            .collect::<Vec<_>>()
+    })
+    .collect();
     files.sort();
     let mut promoters = BTreeSet::new();
     for file in files {

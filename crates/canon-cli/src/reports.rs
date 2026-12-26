@@ -214,6 +214,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::files::FilePutReport>("files put", "FilePutReport"),
         entry::<crate::works::items::ItemListReport>("items list", "ItemListReport"),
         entry::<crate::items::say::ItemLineReport>("items replace", "ItemReplaceReport"),
+        entry::<crate::items::gone::ItemMovedReport>("items replace", "ItemMovedReport"),
         entry::<crate::items::say::ItemLineReport>("items defer", "ItemDeferReport"),
         entry::<crate::items::say::ItemLineReport>("items mark", "ItemMarkReport"),
         entry::<crate::works::report::WorkSearchReport>("works search", "WorkSearchReport"),
@@ -291,6 +292,14 @@ fn build_rows() -> Vec<ReportRow> {
         ),
         entry::<crate::missing::MissingReport>("records missing", "RecordsMissingReport"),
         entry::<crate::roadmap::RoadmapCheckReport>("roadmap check", "RoadmapCheckReport"),
+        entry::<crate::roadmap::milestones::MilestoneListReport>(
+            "milestones list",
+            "MilestoneListReport",
+        ),
+        entry::<crate::roadmap::milestones::MilestoneReport>(
+            "milestones get",
+            "MilestoneGetReport",
+        ),
         entry::<crate::workflow::write::WorkflowLockReport>("workflows lock", "WorkflowLockReport"),
         entry::<crate::workflow::commands::WorkflowShowReport>(
             "workflows get",
