@@ -465,17 +465,38 @@ fn atom(o: &Value) -> String {
     if o["valueType"] == "boolean" {
         return format!("--{name}");
     }
-    let set: Vec<&str> = o["possibleValues"]
+    format!("--{name} {}", value(o))
+}
+
+/// `<VALUE>`, or the members of a closed set.
+fn value(argument: &Value) -> String {
+    let set: Vec<&str> = argument["possibleValues"]
         .as_array()
         .map_or_default(std::vec::Vec::as_slice)
         .iter()
         .filter_map(Value::as_str)
         .collect();
     if set.is_empty() {
-        format!("--{name} <{}>", value_name(o))
+        format!("<{}>", value_name(argument))
     } else {
-        format!("--{name} <{}>", set.join("|"))
+        format!("<{}>", set.join("|"))
     }
+}
+
+/// The words of an operand that ask for the option `name`.
+fn asked_by<'l>(leaf: &'l Value, operands: &[Value], name: &str) -> Vec<&'l str> {
+    let rules = leaf["constraints"].as_array().into_iter().flatten();
+    rules
+        .filter(|rule| {
+            operands.iter().any(|o| o["name"] == rule["if"]["name"])
+                && rule["require"]
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|held| held == name))
+        })
+        .filter_map(|rule| rule["if"]["in"].as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect()
 }
 
 fn is_required(relations: &Relations, o: &Value) -> bool {
@@ -506,8 +527,9 @@ fn syntax_line(leaf: &Value) -> String {
             .map_or_default(|names| names.iter().map(String::as_str).collect())
     };
     let mut parts: Vec<String> = vec![format!("canon {}", words_of(leaf))];
-    for o in operands_of(leaf) {
-        let word = format!("<{}>", value_name(&o));
+    let operands = operands_of(leaf);
+    for o in &operands {
+        let word = value(o);
         let (required, repeatable) = (o["required"] == true, o["cli"]["variadic"] == true);
         parts.push(match (required, repeatable) {
             (true, false) => word,
@@ -556,7 +578,14 @@ fn syntax_line(leaf: &Value) -> String {
             })
             .collect();
         let repeat = if o["repeatable"] == true { "*" } else { "" };
-        if clique {
+        let words = asked_by(leaf, &operands, name);
+        if !words.is_empty() {
+            parts.push(format!(
+                "[{} (with {})]{repeat}",
+                atom(o),
+                words.join(" or ")
+            ));
+        } else if clique {
             let mut members = vec![atom(o)];
             members.extend(rivals.iter().filter_map(|r| find_option(r)).map(atom));
             used.extend(rivals.iter().copied());
