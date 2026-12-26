@@ -40,6 +40,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 - A refusal by a relay in front of a canon server is told in the relay's own words, as `REMOTE_CALL_DENIED` with its hint. canon said before that another version had to be installed.
 - With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
 - `canon-server create --closed`, and `canon-server restore` of a closed repository, no longer leave it open when the server that runs finds its records on the git host while it is being made.
+- Reads of works on a volume that was just filled from the git host no longer stay about four times slower until somebody writes there. There is nothing to do: the server's first read after the upgrade puts an older volume right.
 
 ## 0.65.0 (unreleased)
 
