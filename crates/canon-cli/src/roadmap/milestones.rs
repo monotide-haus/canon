@@ -19,12 +19,14 @@ use super::count::{
     judge, ChangeSeen, Counted, Judgement, Known, Left, MilestoneState, Tree, Unread, WorkSeen,
 };
 use super::document::{self, Milestone};
-use super::{collect_live_changes, contained_text, load_roadmap_section, normalize_rel_str};
+use super::{
+    collect_live_changes, contained_text, load_roadmap_section, normalize_rel_str, RoadmapUnchecked,
+};
 use crate::cli::milestones::{MilestoneGetArgs, MilestoneListArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::gate::checked_ctx;
-use crate::items::{Ground, Judged, Lines, Ref, States};
+use crate::items::{Fate, Ground, Judged, Lines, Ref, States};
 use crate::paging::PageMeta;
 use crate::reports::Report;
 use crate::works::compare::ItemRef;
@@ -56,6 +58,10 @@ pub struct MilestoneLine {
     /// What could not be read; with one or more the state is `unknown`, and `counted` holds what was read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_read: Vec<Unread>,
+    /// How many repositories the caller may not read, when an open work of one of them is about a counted item. The state is
+    /// then `unknown`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_repositories: Option<usize>,
 }
 
 /// The `milestones list` report.
@@ -177,10 +183,14 @@ impl<'p> Works<'p> {
             waits.any(|wait| wait.kind != "block" && stands(&wait))
         };
         let is_held_up = || {
-            self.held_up.contains(&found.id)
-                || view::former_ids(&found)
-                    .iter()
-                    .any(|id| self.held_up.contains(id))
+            let former = view::former_ids(&found);
+            // a block of another repository names the work with its repository before it
+            std::iter::once(&found.id).chain(&former).any(|id| {
+                self.held_up.contains(id)
+                    || self
+                        .held_up
+                        .contains(&format!("{}:{id}", found.repository))
+            })
         };
         let opening = found.work.opening().map(|(_, opening)| opening);
         let about = opening
@@ -213,6 +223,37 @@ impl<'p> Works<'p> {
             .insert(name.to_string(), seen.clone());
         seen
     }
+}
+
+/// The items of this repository that an open work of a repository the caller may not read is about, and how many such
+/// repositories there are. A private work is left out: as in every state, it counts for whoever may write there alone.
+fn held_closed(place: &Place) -> Result<(HashSet<String>, usize), CliError> {
+    let closed: Vec<&str> = place
+        .covered
+        .iter()
+        .filter(|held| !held.readable)
+        .map(|held| held.name.as_str())
+        .collect();
+    if closed.is_empty() {
+        return Ok((HashSet::new(), 0));
+    }
+    let names = serde_json::Value::from(closed.as_slice()).to_string();
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let items = place
+        .db
+        .conn()
+        .prepare(
+            "SELECT DISTINCT target.item FROM target JOIN work ON work.key = target.work
+             JOIN repository ON repository.id = work.repository
+             WHERE target.repository = ?1 AND work.state = 'open' AND NOT work.private
+               AND repository.name IN (SELECT value FROM json_each(?2))",
+        )
+        .and_then(|mut found| {
+            let items = found.query_map([place.here.as_str(), &names], |row| row.get(0))?;
+            items.collect()
+        })
+        .map_err(sql)?;
+    Ok((items, closed.len()))
 }
 
 /// The subjects and changes the milestones `asked` count.
@@ -326,9 +367,22 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
             .is_none_or(|states| states.not_compared.is_empty());
 
     let no_lines = Lines::default();
+    let lines = states.as_ref().map_or(&no_lines, States::lines);
     let judged = |id: &str| match &states {
         Some(states) => states.judged(id),
         None => Judged::default(),
+    };
+    let (held, closed) = match &named {
+        Some(named) => held_closed(&named.place)?,
+        None => (HashSet::new(), 0),
+    };
+    let held_closed = |id: &str| {
+        // under any id it has or had, as the state looks for its open works
+        let is_held = !held.is_empty()
+            && (lines.names(id).into_iter())
+                .chain(lines.became(id).into_iter().map(|(from, _)| from))
+                .any(|name| held.contains(name));
+        is_held.then_some(closed)
     };
     let known = Known {
         here: named.as_ref().map_or("", |named| named.place.here.as_str()),
@@ -337,13 +391,14 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
                 .as_ref()
                 .map_or(&[][..], |named| named.items.items.as_slice()),
         ),
-        lines: states.as_ref().map_or(&no_lines, States::lines),
+        lines,
         judged: &judged,
         unread,
         work: &|name| works.get(name),
         every_work_read,
         subject: &|id| ledger.subjects.get(id).copied(),
         change: &|id| ledger.changes.get(id).copied(),
+        held_closed: &held_closed,
         has_tag: &|tag| tags.as_ref().map(|tags| tags.contains(tag)),
     };
     let judgements = asked
@@ -394,6 +449,7 @@ fn line(
             .collect(),
         not_looked_at_since: judgement.not_looked_at_since,
         not_read: judgement.not_read,
+        closed_repositories: judgement.closed_repositories,
     };
     (line, judgement.left)
 }
@@ -434,19 +490,13 @@ fn list(args: &MilestoneListArgs) -> Result<(MilestoneListReport, PageMeta), Cli
     Ok((report, meta))
 }
 
-fn get(args: &MilestoneGetArgs) -> Result<MilestoneReport, CliError> {
+/// `None` when the roadmap has no milestone with the id.
+fn get(args: &MilestoneGetArgs) -> Result<Option<MilestoneReport>, CliError> {
     let repo = resolve_repo_root(&args.repo);
     let milestones = roadmap(&repo)?;
     let id = args.id.as_str();
     let Some(milestone) = milestones.iter().find(|held| held.id == id) else {
-        return Err(refused(
-            "MILESTONE_NOT_FOUND",
-            format!("there is no milestone `{id}`"),
-        )
-        .field("/id")
-        .hint(atip::Hint::text(
-            "`canon milestones list` shows the milestones there are",
-        )));
+        return Ok(None);
     };
     // the states of those it depends on are said beside its own
     let mut asked = vec![milestone];
@@ -460,11 +510,11 @@ fn get(args: &MilestoneGetArgs) -> Result<MilestoneReport, CliError> {
         unreachable!("one judgement for each milestone asked for, and the first is this one")
     };
     let (milestone, left) = line(milestone, judgement, &done);
-    Ok(MilestoneReport {
+    Ok(Some(MilestoneReport {
         milestone,
         left,
         private_not_counted: Some(private).filter(|count| *count > 0),
-    })
+    }))
 }
 
 /// What a state was counted from, in one line.
@@ -509,6 +559,11 @@ fn say(line: &MilestoneLine) {
         for unread in &line.not_read {
             println!("    {}: {}", unread.name, unread.reason);
         }
+    }
+    if let Some(closed) = line.closed_repositories {
+        println!(
+            "  {closed} repositories you may not read; an open work of one is about a counted item"
+        );
     }
 }
 
@@ -571,7 +626,7 @@ pub(crate) fn run_list(args: &MilestoneListArgs) -> u8 {
 
 pub(crate) fn run_get(args: &MilestoneGetArgs) -> u8 {
     match get(args) {
-        Ok(report) => {
+        Ok(Some(report)) => {
             if args.json {
                 crate::json_out::data("milestones get", &report);
                 return 0;
@@ -585,6 +640,16 @@ pub(crate) fn run_get(args: &MilestoneGetArgs) -> u8 {
             }
             0
         }
+        // said here: `list` answers no such code
+        Ok(None) => refused(
+            "MILESTONE_NOT_FOUND",
+            format!("there is no milestone `{}`", args.id),
+        )
+        .field("/id")
+        .hint(atip::Hint::text(
+            "`canon milestones list` shows the milestones there are",
+        ))
+        .emit("canon milestones get", args.json),
         Err(e) => e.emit("canon milestones get", args.json),
     }
 }
@@ -602,8 +667,9 @@ pub(crate) struct Missing {
     pub(crate) message: String,
 }
 
-/// Which of the named items and works are none. An item whose place a line or a retired mark tells is there. Where canon
-/// cannot look, as for an item of a repository it may not read, nothing is said.
+/// Which of the named items and works are none, and which works were not looked up. An item whose line or retired mark
+/// leads to items that are there, or drops it, is there. Of an item of a repository that may not be read, nothing is said.
+/// A work that is not found is none only where a server read every repository.
 ///
 /// # Errors
 /// The items, the lines or the works cannot be read.
@@ -611,7 +677,7 @@ pub(crate) fn missing(
     repo: &Path,
     items: &[Mention],
     works: &[Mention],
-) -> Result<Vec<Missing>, CliError> {
+) -> Result<(Vec<Missing>, Vec<RoadmapUnchecked>), CliError> {
     let named = Named::read(repo)?;
     let lines = Lines::read(repo)?.marked(&named.items);
     let here: HashSet<&str> = named
@@ -620,22 +686,30 @@ pub(crate) fn missing(
         .iter()
         .map(|item| item.id.as_str())
         .collect();
+    let is_there = |id: &str| here.contains(id) || matches!(lines.fate(id), Fate::Dropped { .. });
+    let none = |id: &str| {
+        let source = id.split('#').next().unwrap_or_default();
+        match named.left_out.iter().find(|held| held.source == source) {
+            Some(held) => format!("its source does not read: {}", held.error),
+            None => "there is no such item".to_string(),
+        }
+    };
     let mut missing = Vec::new();
     for mention in items {
         let item = ItemRef::parse(&mention.name, &named.place.here);
+        let id = item.item.as_str();
         let why = if item.repository != named.place.here {
             (!may_be_there(&named.place, &item)?).then(|| "there is no such item".to_string())
-        } else if here.contains(item.item.as_str())
-            || lines.fate(&item.item) != crate::items::Fate::Here
-        {
-            None
         } else {
-            let source = item.item.split('#').next().unwrap_or_default();
-            let unread = named.left_out.iter().find(|held| held.source == source);
-            Some(match unread {
-                Some(held) => format!("its source does not read: {}", held.error),
-                None => "there is no such item".to_string(),
-            })
+            match lines.fate(id) {
+                Fate::Dropped { .. } => None,
+                Fate::Unknown => Some("the lines about it lead back to where they began".into()),
+                Fate::Here => (!here.contains(id)).then(|| none(id)),
+                Fate::Same(to) | Fate::Became(to) => (!here.contains(to.as_str()))
+                    .then(|| format!("it is `{to}` now, and {}", none(&to))),
+                Fate::Split(parts) => (parts.iter().find(|part| !is_there(part)))
+                    .map(|part| format!("`{part}` is a part of it, and {}", none(part))),
+            }
         };
         if let Some(why) = why {
             missing.push(Missing {
@@ -645,16 +719,27 @@ pub(crate) fn missing(
             });
         }
     }
-    if named.is_every_work_read() {
-        for mention in works {
-            if find::anywhere(&named.place, &mention.name)?.is_none() {
-                missing.push(Missing {
-                    code: "ROADMAP_UNKNOWN_WORK",
-                    pointer: mention.pointer.clone(),
-                    message: format!("linked work `{}`: no one work has this id", mention.name),
-                });
-            }
+    let is_each_read = named.place.served && named.is_every_work_read();
+    let mut not_checked = Vec::new();
+    for mention in works {
+        if find::anywhere(&named.place, &mention.name)?.is_some() {
+            continue;
+        }
+        if is_each_read {
+            missing.push(Missing {
+                code: "ROADMAP_UNKNOWN_WORK",
+                pointer: mention.pointer.clone(),
+                message: format!("linked work `{}`: no one work has this id", mention.name),
+            });
+        } else {
+            not_checked.push(RoadmapUnchecked {
+                path: mention.pointer.clone(),
+                message: format!(
+                    "linked work `{}`: not checked, since not the works of every repository were read",
+                    mention.name
+                ),
+            });
         }
     }
-    Ok(missing)
+    Ok((missing, not_checked))
 }

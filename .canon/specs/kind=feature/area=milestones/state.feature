@@ -140,3 +140,23 @@ Feature: milestones state
     Given a milestone that counts an item a finished work built, and one that counts that work
     When the item is marked as changed, and somebody then looks at it for the work
     Then each milestone names the work as not looked at since, and then no longer
+
+  # canon: {"schema":1,"at":"2026-12-26T05:06:54Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+  @subject:milestones
+  @case:failure
+  @flow:canon-0-66-milestones.F2
+  @milestones.state.15
+  Scenario: An open work of a repository that is not read makes an items milestone unknown
+    Given a server with a built item of a milestone that an open work of another repository is about
+    When the caller may not read that repository
+    Then the state is unknown, and only the number of repositories not read is said
+
+  # canon: {"schema":1,"at":"2026-12-26T05:06:55Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+  @subject:milestones
+  @case:edge
+  @flow:canon-0-66-milestones.F2
+  @milestones.state.16
+  Scenario: A works milestone names its work after the item it is about was split
+    Given a milestone that counts a finished work
+    When the item the work is about is split into two
+    Then the work is named as not looked at since

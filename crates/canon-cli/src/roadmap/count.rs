@@ -186,6 +186,8 @@ pub(crate) struct Known<'k> {
     pub(crate) every_work_read: bool,
     pub(crate) subject: &'k dyn Fn(&str) -> Option<SubjectStatus>,
     pub(crate) change: &'k dyn Fn(&str) -> Option<ChangeSeen>,
+    /// How many repositories the caller may not read, when an open work of one of them is about the item.
+    pub(crate) held_closed: &'k dyn Fn(&str) -> Option<usize>,
     /// Whether the tag is there; `None` where tags are not read, on a canon server.
     pub(crate) has_tag: &'k dyn Fn(&str) -> Option<bool>,
 }
@@ -200,6 +202,8 @@ pub(crate) struct Judgement {
     pub(crate) blocked: Vec<String>,
     pub(crate) not_looked_at_since: Vec<Ref>,
     pub(crate) not_read: Vec<Unread>,
+    /// How many repositories the caller may not read, when an open work of one of them is about a counted item.
+    pub(crate) closed_repositories: Option<usize>,
 }
 
 /// What one kind of counting found.
@@ -211,6 +215,7 @@ struct Tally {
     blocked: BTreeSet<String>,
     not_looked_at_since: BTreeSet<Ref>,
     not_read: Vec<Unread>,
+    closed_repositories: Option<usize>,
 }
 
 impl Tally {
@@ -223,11 +228,12 @@ impl Tally {
             blocked: BTreeSet::new(),
             not_looked_at_since: BTreeSet::new(),
             not_read: Vec::new(),
+            closed_repositories: None,
         }
     }
 
     fn judgement(self) -> Judgement {
-        let state = if !self.not_read.is_empty() {
+        let state = if !self.not_read.is_empty() || self.closed_repositories.is_some() {
             MilestoneState::Unknown
         } else if self.done {
             MilestoneState::Done
@@ -243,6 +249,7 @@ impl Tally {
             blocked: self.blocked.into_iter().collect(),
             not_looked_at_since: self.not_looked_at_since.into_iter().collect(),
             not_read: self.not_read,
+            closed_repositories: self.closed_repositories,
         }
     }
 }
@@ -332,6 +339,10 @@ fn items(named: &[String], known: &Known<'_>) -> Tally {
     for id in counted {
         let judged = (known.judged)(&id);
         tally.not_looked_at_since.extend(judged.not_looked_at_since);
+        // no work changes what was dropped or has nothing to build
+        if !matches!(judged.state, ItemState::Dropped | ItemState::Note) {
+            tally.closed_repositories = tally.closed_repositories.or_else(|| (known.held_closed)(&id));
+        }
         *match judged.state {
             ItemState::Built => &mut sum.built,
             ItemState::InWork => &mut sum.in_work,
@@ -403,10 +414,18 @@ fn works(links: &Links, known: &Known<'_>) -> Option<Tally> {
         }
         named += 1;
         for item in &work.about {
-            let waiting = (known.judged)(item).not_looked_at_since.into_iter();
-            tally.not_looked_at_since.extend(
-                waiting.filter(|held| matches!(held, Ref::Work { id, .. } if *id == work.id)),
-            );
+            let went = match known.lines.fate(item) {
+                Fate::Same(to) | Fate::Became(to) => vec![to],
+                Fate::Split(parts) => parts,
+                Fate::Here | Fate::Dropped { .. } | Fate::Unknown => Vec::new(),
+            };
+            for item in std::iter::once(item).chain(&went) {
+                let waiting = (known.judged)(item).not_looked_at_since.into_iter();
+                tally.not_looked_at_since.extend(
+                    waiting
+                        .filter(|held| matches!(held, Ref::Work { id, .. } if *id == work.id)),
+                );
+            }
         }
         if work.state == WorkState::Closed {
             finished += 1;
@@ -581,6 +600,7 @@ mod tests {
                 every_work_read: !self.not_every_work_read,
                 subject: &|id| self.subjects.get(id).copied(),
                 change: &|id| self.changes.get(id).copied(),
+                held_closed: &|_| None,
                 has_tag: &|tag| (!self.no_tags_read).then(|| self.tags.contains(&tag)),
             };
             judge(&links, &known)

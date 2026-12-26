@@ -3032,9 +3032,12 @@ fn story(work: &Path, _reviewed: &str) {
     fs::write(&settings, format!("{workflows}{config}")).expect("write canon.yaml");
     let delivery = "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - {id: build, title: Build, requires: [], evidence: {required: true, kind: command}, next: [design]}\n  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [ship]}\n  - {id: ship, title: Ship, evidence: {required: false, kind: path}, next: []}\n";
     let scale = "schema: scale/1\nversion: 1.0.0\nlevels:\n  - id: standard\n    title: Standard\n    criteria:\n      - {id: touches-users, text: Does the change touch what users see?, yes: true}\n      - {id: files, text: How many files change?, atLeast: 3}\n    steps: all\n";
+    // the milestone the schema example of `milestones get` names
+    let roadmap = r#"{"schemaVersion":2,"milestones":[{"id":"first-release","title":"First release","order":1,"links":{"release":{"tagPrefix":"v","version":"1.0.0"}}}]}"#;
     for (path, text) in [
         ("workflows/delivery/1.0.0.yaml", delivery),
         ("workflows-scale/1.0.0.yaml", scale),
+        ("spec/roadmap.json", roadmap),
     ] {
         let path = work.join(path);
         fs::create_dir_all(path.parent().expect("a folder")).expect("make the folder");

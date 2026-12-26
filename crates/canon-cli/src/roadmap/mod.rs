@@ -73,9 +73,19 @@ pub struct RoadmapCheckReport {
     pub status_health: StatusHealth,
     pub milestones: usize,
     pub violations: Vec<RoadmapViolation>,
+    /// The linked works canon could not look up here; none of them is a violation.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_checked: Vec<RoadmapUnchecked>,
 }
 
 impl crate::reports::Report for RoadmapCheckReport {}
+
+/// An id of the roadmap that was not looked up, and why.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RoadmapUnchecked {
+    pub path: String,
+    pub message: String,
+}
 
 /// Compact roadmap summary embedded in `canon status --json` when `roadmap:` is configured.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -268,6 +278,9 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
         for v in &report.violations {
             println!("  [{}] {}: {}", v.code, v.path, v.message);
         }
+        for unchecked in &report.not_checked {
+            println!("  not checked: {}: {}", unchecked.path, unchecked.message);
+        }
     }
     if report.ok {
         ExitCode::SUCCESS
@@ -339,6 +352,7 @@ pub(crate) fn evaluate(
 ) -> RoadmapCheckReport {
     let require_present = cfg.require_present || strict;
     let mut violations = Vec::new();
+    let mut not_checked = Vec::new();
     let roadmap_rel = normalize_rel_str(&cfg.path);
 
     let (roadmap_health, milestones) = match contained_text(repo, &cfg.path) {
@@ -362,7 +376,14 @@ pub(crate) fn evaluate(
             }
             (RoadmapHealth::Missing, 0)
         }
-        Ok(Some(read)) => validate_roadmap_file(repo, ctx, read, &roadmap_rel, &mut violations),
+        Ok(Some(read)) => validate_roadmap_file(
+            repo,
+            ctx,
+            read,
+            &roadmap_rel,
+            &mut violations,
+            &mut not_checked,
+        ),
     };
 
     let status_health = match &cfg.status_path {
@@ -384,6 +405,7 @@ pub(crate) fn evaluate(
         status_health,
         milestones,
         violations,
+        not_checked,
     }
 }
 
@@ -393,6 +415,7 @@ fn validate_roadmap_file(
     read: std::io::Result<String>,
     rel_label: &str,
     violations: &mut Vec<RoadmapViolation>,
+    not_checked: &mut Vec<RoadmapUnchecked>,
 ) -> (RoadmapHealth, usize) {
     let before = violations.len();
     let raw = match read {
@@ -644,7 +667,7 @@ fn validate_roadmap_file(
         }
     }
     detect_dependency_cycles(rel_label, &deps_map, &seen_ids, violations);
-    check_named(repo, rel_label, &named, violations);
+    check_named(repo, rel_label, &named, violations, not_checked);
 
     let health = if violations.len() == before {
         RoadmapHealth::Ok
@@ -661,22 +684,26 @@ struct Named {
     works: Vec<milestones::Mention>,
 }
 
-/// Says of the named items and works those that are none.
+/// Says of the named items and works those that are none, and those that were not looked up.
 fn check_named(
     repo: &Path,
     rel_label: &str,
     named: &Named,
     violations: &mut Vec<RoadmapViolation>,
+    not_checked: &mut Vec<RoadmapUnchecked>,
 ) {
     if named.items.is_empty() && named.works.is_empty() {
         return;
     }
     match milestones::missing(repo, &named.items, &named.works) {
-        Ok(missing) => violations.extend(
-            missing
-                .into_iter()
-                .map(|held| schema_violation(held.code, held.pointer, held.message)),
-        ),
+        Ok((missing, unchecked)) => {
+            violations.extend(
+                missing
+                    .into_iter()
+                    .map(|held| schema_violation(held.code, held.pointer, held.message)),
+            );
+            not_checked.extend(unchecked);
+        }
         Err(error) => violations.push(schema_violation(
             "ROADMAP_LINKS_UNREAD",
             rel_label,

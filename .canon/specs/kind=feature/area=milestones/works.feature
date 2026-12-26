@@ -30,3 +30,13 @@ Feature: milestones works
     Given a milestone that counts an open work
     When another work records that it blocks it, and settles that
     Then the work is named as blocked beside the state, and then no longer
+
+  # canon: {"schema":1,"at":"2026-12-26T05:06:56Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+  @subject:milestones
+  @case:edge
+  @flow:canon-0-66-milestones.F2
+  @milestones.works.04
+  Scenario: A work that one of another repository blocks is named
+    Given a server with a milestone that counts an open work
+    When a work of another repository records that it blocks it
+    Then the work is named as blocked

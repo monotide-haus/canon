@@ -75,6 +75,24 @@ fn close(shop: &Shop, work: &str) {
     shop.ok("ada", &["works", "close", work, "--delivered", &code]);
 }
 
+/// Writes a line about an item as another clone would have.
+fn written(shop: &Shop, said: Value) {
+    let mut event = json!({
+        "schema": 1, "kind": "item_event", "at": "2026-01-01T10:00:00Z", "actor": {"agent_id": "ada"},
+        "authority": "unapproved-policy", "event_id": ulid::Ulid::new().to_string(), "seq": 1
+    });
+    let members = event.as_object_mut().unwrap();
+    members.extend(said.as_object().unwrap().clone());
+    let line: ItemEvent = serde_json::from_value(event).unwrap();
+    Store::new(shop.repo(), false).persist(&line).unwrap();
+}
+
+fn opened(server: &Server, repository: &str, args: &[&str]) -> String {
+    let answer = server.run(repository, "ada", &[&["works", "open"], args].concat());
+    let id = answer["data"]["id"].as_str();
+    id.unwrap_or_else(|| panic!("{answer:#}")).to_string()
+ }
+
 #[test]
 fn milestones_state_10_items_that_are_built_put_off_and_dropped_move_the_milestone_to_done() {
     let shop = shop();
@@ -137,13 +155,8 @@ fn milestones_state_10_items_that_are_built_put_off_and_dropped_move_the_milesto
 fn milestones_state_11_a_deferral_whose_day_has_passed_leaves_the_item_open() {
     let shop = shop();
     roadmap(&shop, &[("first", json!({"items": ["design#payment"]}))]);
-    let event = json!({
-        "schema": 1, "kind": "item_event", "at": "2026-01-01T10:00:00Z", "actor": {"agent_id": "ada"},
-        "authority": "unapproved-policy", "event_id": ulid::Ulid::new().to_string(), "seq": 1,
-        "item": "design#payment", "event": "deferred", "until": "2026-01-31", "reason": "later"
-    });
-    let line: ItemEvent = serde_json::from_value(event).unwrap();
-    Store::new(shop.repo(), false).persist(&line).unwrap();
+    let deferred = json!({"item": "design#payment", "event": "deferred", "until": "2026-01-31", "reason": "later"});
+    written(&shop, deferred);
     let answer = get(&shop, "first");
     assert_eq!(
         (&sum(&answer)["open"], &sum(&answer)["deferred"]),
@@ -192,6 +205,88 @@ fn milestones_state_12_a_renamed_or_split_item_is_counted_without_a_change_of_th
 }
 
 #[test]
+fn milestones_state_15_an_open_work_of_a_repository_that_is_not_read_makes_an_items_milestone_unknown(
+) {
+    let mut server = Server::of(["acme/shop".to_string(), "acme/other".to_string()]);
+    roadmap(
+        server.shop("acme/shop"),
+        &[("first", json!({"items": ["design#payment"]}))],
+    );
+    let work = opened(&server, "acme/shop", &["design#payment"]);
+    let commit = git(server.shop("acme/shop").repo(), &["rev-parse", "HEAD"]);
+    let delivered = format!("code={commit}");
+    let close = ["works", "close", &work, "--delivered", &delivered];
+    let closed = server.run("acme/shop", "ada", &close);
+    assert_eq!(closed["ok"], true, "{closed:#}");
+    let first = |server: &Server| {
+        let answer = server.run("acme/shop", "ada", &["milestones", "get", "first"]);
+        answer["data"]["milestone"].clone()
+    };
+
+    // a repository that cannot be read and holds no open work on a counted item changes nothing
+    server.closed = Some("acme/other");
+    assert_eq!(first(&server)["state"], "done");
+
+    server.closed = None;
+    let because = format!("wrong:{work}");
+    let again = ["acme/shop:design#payment", "--because", &because];
+    opened(&server, "acme/other", &again);
+    assert_eq!(first(&server)["state"], "in_progress");
+    server.closed = Some("acme/other");
+    let milestone = first(&server);
+    assert_eq!(
+        (&milestone["state"], &milestone["closedRepositories"]),
+        (&json!("unknown"), &json!(1)),
+        "{milestone:#}"
+    );
+    assert!(!milestone.to_string().contains("acme/other"), "{milestone}");
+}
+
+#[test]
+fn milestones_state_16_a_works_milestone_names_its_work_after_the_item_it_is_about_was_split() {
+    let shop = shop();
+    let work = build(&shop, "design#login");
+    roadmap(&shop, &[("first", json!({"works": [work]}))]);
+    write(
+        shop.repo(),
+        "docs/design.md",
+        "# Shop {#shop}\n\n## Code {#code}\n\n## Link {#link}\n\n## Payment {#payment}\n",
+    );
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "replace",
+            "design#login",
+            "--split",
+            "design#code",
+            "--split",
+            "design#link",
+        ],
+    );
+    assert_eq!(
+        get(&shop, "first")["milestone"]["notLookedAtSince"],
+        json!([{"kind": "work", "id": work}])
+    );
+}
+
+#[test]
+fn milestones_works_04_a_work_that_one_of_another_repository_blocks_is_named() {
+    let server = Server::of(["acme/shop".to_string(), "acme/other".to_string()]);
+    let held = opened(&server, "acme/shop", &["design#login"]);
+    let other = opened(&server, "acme/other", &["design#payment"]);
+    roadmap(
+        server.shop("acme/shop"),
+        &[("first", json!({"works": [held]}))],
+    );
+    let block = ["works", "block", &other, "--on", &held];
+    let blocked = server.run("acme/other", "ada", &block);
+    assert_eq!(blocked["ok"], true, "{blocked:#}");
+    let answer = server.run("acme/shop", "ada", &["milestones", "get", "first"]);
+    assert_eq!(answer["data"]["milestone"]["blocked"], json!([held]));
+}
+
+#[test]
 fn milestones_state_14_a_work_nobody_looked_at_since_the_item_changed_is_named_until_somebody_does()
 {
     let shop = shop();
@@ -207,12 +302,12 @@ fn milestones_state_14_a_work_nobody_looked_at_since_the_item_changed_is_named_u
     assert_eq!((waiting("items"), waiting("works")), (None, None));
 
     let mark = ["items", "mark", "design#login"];
-    let changed = [&mark[..], &["--changed", "--decision", "#7"]].concat();
+    let changed = [&mark[..], &["changed", "--decision", "#7"]].concat();
     shop.ok("ada", &changed);
     let named = Some(json!([{"kind": "work", "id": work}]));
     assert_eq!((waiting("items"), waiting("works")), (named.clone(), named));
 
-    let looked = [&mark[..], &["--looked", "--for", &work]].concat();
+    let looked = [&mark[..], &["looked", "--for", &work]].concat();
     shop.ok("ada", &looked);
     assert_eq!((waiting("items"), waiting("works")), (None, None));
 }
@@ -421,10 +516,7 @@ fn milestones_check_01_an_id_that_no_item_and_no_work_has_is_reported() {
 
     roadmap(
         &shop,
-        &[(
-            "first",
-            json!({"items": ["design#nowhere", "login"], "works": ["w9"]}),
-        )],
+        &[("first", json!({"items": ["design#nowhere", "login"]}))],
     );
     let out = shop.run("ada", &["roadmap", "check", "--json"]);
     assert_eq!(out.status.code(), Some(1), "{}", said(&out));
@@ -438,11 +530,61 @@ fn milestones_check_01_an_id_that_no_item_and_no_work_has_is_reported() {
     found.sort_unstable();
     assert_eq!(
         found,
-        [
-            "ROADMAP_INVALID_SCHEMA",
-            "ROADMAP_UNKNOWN_ITEM",
-            "ROADMAP_UNKNOWN_WORK"
-        ],
+        ["ROADMAP_INVALID_SCHEMA", "ROADMAP_UNKNOWN_ITEM"],
         "{answer:#}"
+    );
+}
+
+#[test]
+fn milestones_check_02_an_id_whose_line_leads_to_nothing_or_in_a_circle_is_reported() {
+    let shop = shop();
+    let replace = ["items", "replace"];
+    let same = ["design#login", "--same", "design#payment"];
+    shop.ok("ada", &[&replace[..], &same].concat());
+    let dropped = ["design#lockout", "--dropped", "--decision", "#7"];
+    shop.ok("ada", &[&replace[..], &dropped].concat());
+    // two clones that were merged can hold a circle
+    for (item, to) in [("design#a", "design#b"), ("design#b", "design#a")] {
+        written(&shop, json!({"item": item, "event": "same", "to": to}));
+    }
+    // `payment` goes without a word
+    write(shop.repo(), "docs/design.md", "# Shop {#shop}\n");
+    roadmap(
+        &shop,
+        &[(
+            "first",
+            json!({"items": ["design#login", "design#lockout", "design#a"]}),
+        )],
+    );
+    let out = shop.run("ada", &["roadmap", "check", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let found: Vec<&str> = answer["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|held| held["message"].as_str().unwrap())
+        .collect();
+    assert_eq!(found.len(), 2, "{answer:#}");
+    assert!(found[0].contains("`design#login`"), "{answer:#}");
+    assert!(found[1].contains("`design#a`"), "{answer:#}");
+}
+
+#[test]
+fn milestones_check_03_a_work_id_is_called_none_only_where_every_repository_is_read() {
+    let shop = shop();
+    let named = [("first", json!({"works": ["w9"]}))];
+    roadmap(&shop, &named);
+    let checked = shop.ok("ada", &["roadmap", "check"]);
+    assert_eq!(checked["violations"], json!([]));
+    let not_checked = checked["notChecked"][0]["message"].as_str().unwrap();
+    assert!(not_checked.contains("`w9`"), "{checked:#}");
+
+    let server = Server::of(["acme/shop".to_string()]);
+    roadmap(server.shop("acme/shop"), &named);
+    let checked = server.run("acme/shop", "ada", &["roadmap", "check"]);
+    assert_eq!(
+        checked["data"]["violations"][0]["code"], "ROADMAP_UNKNOWN_WORK",
+        "{checked:#}"
     );
 }

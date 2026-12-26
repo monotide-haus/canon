@@ -465,9 +465,9 @@ A milestone of `spec/roadmap.json` names what finishes it. `links.items` lists i
 | `links.release` | the tag is there; the answer says that it was counted by the release alone |
 | none of these | never: there is nothing to count |
 
-A milestone that is not done is `in_progress` when something counted was begun or finished, else `planned`. It is `unknown` when something it names could not be read; the counts then hold what was read, and `notRead` names the rest. Items of another repository are never read, and a canon server reads no release tag. `blocked` and unfinished `dependsOn` are said beside the state and do not change it. A named id that was renamed or split is counted under what it is now (`canon items replace`), without an edit of the roadmap.
+A milestone that is not done is `in_progress` when something counted was begun or finished, else `planned`. It is `unknown` when something it names could not be read; the counts then hold what was read, and `notRead` names the rest. Items of another repository are never read, and a canon server reads no release tag. A counted item that an open work of a repository you may not read is about makes the state `unknown` too; `closedRepositories` says how many repositories you may not read, and no more. `blocked` and unfinished `dependsOn` are said beside the state and do not change it. A named id that was renamed or split is counted under what it is now (`canon items replace`), without an edit of the roadmap.
 
-A canon older than 0.66 refuses a roadmap that has `links.items` or `links.works`. So upgrade every checkout and CI that reads the roadmap first, and only then write the two members into the file. `canon roadmap check` reports an id of either that no item and no work has.
+A canon older than 0.66 refuses a roadmap that has `links.items` or `links.works`. So upgrade every checkout and CI that reads the roadmap first, and only then write the two members into the file. `canon roadmap check` reports an item id that leads to no item. It calls a work id none only on a canon server that read every repository; elsewhere it lists an id it cannot find as not checked.
 
 
 ### `canon records`
