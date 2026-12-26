@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:03:35.244020793Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:f42bb5f4ddef0edd54483758816c5e5a2221d39336ad77dddab40254c4c3bf93",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 번호의 끝이 `/<수>`이면 앞 번호의 요구 하나다. 수는 1부터다. 그 밖의 꼴은 지금처럼 글자 그대로 한 지시의 번호다.",
+    "prefix": "irective:`를 붙이면 거절하고 맞는 꼴을 보인다.\n",
+    "suffix": "\n- 상태는 다음 순서로 정한다.\n\n  1. 열린 일이 이"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:59",
+  "introduced_by": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "kind": "finding",
+  "review_id": "01MARJJXG4NQMXMNSM5VJZP968",
+  "reviewed_sha": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "reviewer": "plan-reviewer-067",
+  "round": 2,
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "59: The sequence you asked for: a number that ends in `/<number>` is always read as a part, also when it is the whole of parts of its own. A tool numbers its directives `board/41`, with the parts board/41/1 and board/41/2. A work on board/41 delivers, board/41/2 is open. `list board/41` ends in /41, so line 68 decides and not line 69: done, without the open part and not in `--left`; the same directive numbered 41 reads open. A reader expects open. Fix: say that line 69 holds for every number of which canon knows a part, whatever its own ending; hearing the lines and open works of `board` does no harm.",
+  "worktree_dirty": false
+}
