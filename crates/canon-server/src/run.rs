@@ -1174,8 +1174,12 @@ impl Operations {
     /// What `call` is told of the works; `None` for one that reads nothing of them. The other repositories are read for it here,
     /// before the lock of its own is taken.
     fn works_place(&self, call: &Invocation<'_>) -> Result<Option<WorksPlace>, atip::Error> {
-        // what is said of an item names the works about it
-        if !is_about_works(call.operation) && !call.operation.starts_with("items.") {
+        // what is said of an item names the works about it, and a milestone is judged from both
+        let reads_works = is_about_works(call.operation)
+            || call.operation.starts_with("items.")
+            || call.operation.starts_with("milestones.")
+            || call.operation == "roadmap.check";
+        if !reads_works {
             return Ok(None);
         }
         let works = self

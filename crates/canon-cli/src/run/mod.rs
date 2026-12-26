@@ -117,6 +117,14 @@ pub fn run(cli: Cli) -> ExitCode {
                 crate::roadmap::run_check(repo, args.strict, args.json)
             }
         },
+        Command::Milestone { action } => match action {
+            crate::cli::MilestoneCommand::List(args) => {
+                ExitCode::from(crate::roadmap::milestones::run_list(&args))
+            }
+            crate::cli::MilestoneCommand::Get(args) => {
+                ExitCode::from(crate::roadmap::milestones::run_get(&args))
+            }
+        },
         Command::Records { action } => match action {
             crate::cli::RecordsCommand::Missing(args) => ExitCode::from(crate::missing::run(&args)),
         },

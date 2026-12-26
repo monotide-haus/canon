@@ -531,6 +531,10 @@
             "summary": "Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.status_path` names one, a status snapshot (v3)"
           },
           {
+            "collection": "milestones",
+            "summary": "The milestones of the roadmap, each with its state computed from what it names, and what is left of it"
+          },
+          {
             "collection": "skills",
             "summary": "Guides for agents: get, list"
           }
@@ -878,6 +882,16 @@
             "effect": "destructive",
             "operation": "migrate-revert",
             "summary": "Undo the last committed migrate (restores what it backed up, undoes its moves): the bare run previews and prints its planDigest, `--commit --plan-digest <PLAN_DIGEST>` acts"
+          },
+          {
+            "effect": "read",
+            "operation": "milestones.get",
+            "summary": "Show one milestone: its state, what it was counted from, and what is left, each with what its state stands on"
+          },
+          {
+            "effect": "read",
+            "operation": "milestones.list",
+            "summary": "List the milestones of the roadmap with the state of each, computed from what it names"
           },
           {
             "effect": "write",
@@ -33022,6 +33036,1167 @@
     },
     {
       "arguments": {
+        "operation": "milestones.get"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The `id` of the milestone in the roadmap",
+            "name": "id",
+            "required": true
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "ITEM_SOURCE_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "MILESTONE_NOT_FOUND",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "id": "first-release"
+          }
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "operation": "milestones.get",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/MilestoneGetReport"
+          }
+        ],
+        "summary": "Show one milestone: its state, what it was counted from, and what is left, each with what its state stands on",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "milestones.get",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "milestones.get",
+        "schemas": {
+          "Counted": {
+            "description": "What the state of a milestone was counted from, and how much of it there is.",
+            "oneOf": [
+              {
+                "$ref": "#/schemas/ItemSum",
+                "properties": {
+                  "what": {
+                    "const": "items",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Works and chains, those withdrawn apart.",
+                "properties": {
+                  "finished": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "named": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "what": {
+                    "const": "works",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "named",
+                  "finished"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Subjects and changes.",
+                "properties": {
+                  "named": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "shipped": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "what": {
+                    "const": "subjects",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "named",
+                  "shipped"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "exists": {
+                    "type": "boolean"
+                  },
+                  "tag": {
+                    "type": "string"
+                  },
+                  "what": {
+                    "const": "release",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "tag",
+                  "exists"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "what": {
+                    "const": "nothing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "Ground": {
+            "description": "What a state stands on.",
+            "oneOf": [
+              {
+                "description": "A line about the item: the id of its record, and what it says.",
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "line",
+                    "type": "string"
+                  },
+                  "until": {
+                    "description": "Until when the item is put off.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "event"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "An open work, or a finished one that delivered.",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "work",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "description": "The repository it was opened in; absent for the item's own.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The files of the source `source`, which say that it has retired the item and name no other id for it.",
+                "properties": {
+                  "kind": {
+                    "const": "retired",
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "A scenario that is built, with the digest of its last evidence.",
+                "properties": {
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "scenario",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "evidence"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The row of a finished survey that says that the item is done.",
+                "properties": {
+                  "kind": {
+                    "const": "row",
+                    "type": "string"
+                  },
+                  "proof": {
+                    "type": "string"
+                  },
+                  "repository": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "work": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "work",
+                  "proof"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "id": {
+                "description": "The `id` of the milestone in the roadmap",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "ItemState": {
+            "description": "The state of an item, in the order in which one wins over another.",
+            "enum": [
+              "dropped",
+              "note",
+              "in_work",
+              "built",
+              "deferred",
+              "open"
+            ],
+            "type": "string"
+          },
+          "ItemSum": {
+            "description": "How many items are counted, and how many are in each of the six states. The six add up to `named`.",
+            "properties": {
+              "built": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "deferred": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dropped": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "inWork": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "named": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "note": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "open": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "named",
+              "built",
+              "inWork",
+              "open",
+              "deferred",
+              "dropped",
+              "note"
+            ],
+            "type": "object"
+          },
+          "Left": {
+            "description": "One thing that is counted and not finished.",
+            "oneOf": [
+              {
+                "description": "An item that is open, in work or deferred, with what its state stands on.",
+                "properties": {
+                  "grounds": {
+                    "items": {
+                      "$ref": "#/schemas/Ground"
+                    },
+                    "type": "array"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "item",
+                    "type": "string"
+                  },
+                  "state": {
+                    "$ref": "#/schemas/ItemState"
+                  },
+                  "title": {
+                    "description": "Absent for one that is in no file any more.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "state",
+                  "grounds"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "work",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "description": "The repository it was opened in; absent for the milestone's own.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "subject",
+                    "type": "string"
+                  },
+                  "status": {
+                    "$ref": "#/schemas/SubjectStatus"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "change",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "release",
+                    "type": "string"
+                  },
+                  "tag": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "tag"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "MilestoneGetReport": {
+            "description": "The `milestones get` report.",
+            "properties": {
+              "left": {
+                "description": "What is counted and not finished, one by one.",
+                "items": {
+                  "$ref": "#/schemas/Left"
+                },
+                "type": "array"
+              },
+              "milestone": {
+                "$ref": "#/schemas/MilestoneLine"
+              },
+              "privateNotCounted": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "milestone",
+              "left"
+            ],
+            "title": "MilestoneReport",
+            "type": "object"
+          },
+          "MilestoneLine": {
+            "description": "One milestone and what its state says.",
+            "properties": {
+              "blocked": {
+                "description": "The counted works that wait for something or that another work blocks.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "closedRepositories": {
+                "description": "How many repositories the caller may not read, when an open work of one of them is about a counted item. The state is\nthen `unknown`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "counted": {
+                "$ref": "#/schemas/Counted",
+                "description": "What the state was counted from."
+              },
+              "id": {
+                "type": "string"
+              },
+              "notLookedAtSince": {
+                "description": "The works and scenarios of the counted items that nobody has looked at since their meaning changed.",
+                "items": {
+                  "$ref": "#/schemas/Ref"
+                },
+                "type": "array"
+              },
+              "notRead": {
+                "description": "What could not be read; with one or more the state is `unknown`, and `counted` holds what was read.",
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
+              "order": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "$ref": "#/schemas/MilestoneState"
+              },
+              "title": {
+                "type": "string"
+              },
+              "unfinishedDependsOn": {
+                "description": "The milestones of `dependsOn` that are not done.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "order",
+              "state",
+              "counted"
+            ],
+            "type": "object"
+          },
+          "MilestoneState": {
+            "enum": [
+              "planned",
+              "in_progress",
+              "done",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "Ref": {
+            "description": "A work or a scenario of an item.",
+            "oneOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "work",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "description": "The repository it was opened in; absent for the item's own.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "scenario",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "SubjectStatus": {
+            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+            "enum": [
+              "proposed",
+              "specced",
+              "building",
+              "verifying",
+              "shipped",
+              "retired"
+            ],
+            "type": "string"
+          },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "milestones.list"
+      },
+      "data": {
+        "arguments": [
+          "repo",
+          {
+            "default": 100,
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Return at most this many records per page",
+            "name": "limit",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--limit"
+            }
+          },
+          {
+            "help": "Resume after the last record of the previous page (the `nextCursor` it reported)",
+            "name": "cursor",
+            "x-canon": {
+              "option": "--cursor"
+            }
+          },
+          {
+            "help": "Return every record from the cursor on, not one page",
+            "name": "all",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--all"
+            }
+          },
+          "as"
+        ],
+        "constraints": [
+          {
+            "names": [
+              "limit",
+              "all"
+            ],
+            "rule": "atMostOne"
+          }
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "ITEM_SOURCE_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "operation": "milestones.list",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/MilestoneListReport"
+          }
+        ],
+        "summary": "List the milestones of the roadmap with the state of each, computed from what it names",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "milestones.list",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "milestones.list",
+        "schemas": {
+          "Counted": {
+            "description": "What the state of a milestone was counted from, and how much of it there is.",
+            "oneOf": [
+              {
+                "$ref": "#/schemas/ItemSum",
+                "properties": {
+                  "what": {
+                    "const": "items",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Works and chains, those withdrawn apart.",
+                "properties": {
+                  "finished": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "named": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "what": {
+                    "const": "works",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "named",
+                  "finished"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Subjects and changes.",
+                "properties": {
+                  "named": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "shipped": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "what": {
+                    "const": "subjects",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "named",
+                  "shipped"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "exists": {
+                    "type": "boolean"
+                  },
+                  "tag": {
+                    "type": "string"
+                  },
+                  "what": {
+                    "const": "release",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "tag",
+                  "exists"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "what": {
+                    "const": "nothing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "description": "Return every record from the cursor on, not one page",
+                "type": "boolean"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "cursor": {
+                "description": "Resume after the last record of the previous page (the `nextCursor` it reported)",
+                "type": "string"
+              },
+              "limit": {
+                "default": 100,
+                "description": "Return at most this many records per page",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "ItemSum": {
+            "description": "How many items are counted, and how many are in each of the six states. The six add up to `named`.",
+            "properties": {
+              "built": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "deferred": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dropped": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "inWork": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "named": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "note": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "open": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "named",
+              "built",
+              "inWork",
+              "open",
+              "deferred",
+              "dropped",
+              "note"
+            ],
+            "type": "object"
+          },
+          "MilestoneLine": {
+            "description": "One milestone and what its state says.",
+            "properties": {
+              "blocked": {
+                "description": "The counted works that wait for something or that another work blocks.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "closedRepositories": {
+                "description": "How many repositories the caller may not read, when an open work of one of them is about a counted item. The state is\nthen `unknown`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "counted": {
+                "$ref": "#/schemas/Counted",
+                "description": "What the state was counted from."
+              },
+              "id": {
+                "type": "string"
+              },
+              "notLookedAtSince": {
+                "description": "The works and scenarios of the counted items that nobody has looked at since their meaning changed.",
+                "items": {
+                  "$ref": "#/schemas/Ref"
+                },
+                "type": "array"
+              },
+              "notRead": {
+                "description": "What could not be read; with one or more the state is `unknown`, and `counted` holds what was read.",
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
+              "order": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "$ref": "#/schemas/MilestoneState"
+              },
+              "title": {
+                "type": "string"
+              },
+              "unfinishedDependsOn": {
+                "description": "The milestones of `dependsOn` that are not done.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "order",
+              "state",
+              "counted"
+            ],
+            "type": "object"
+          },
+          "MilestoneListReport": {
+            "description": "The `milestones list` report.",
+            "properties": {
+              "milestones": {
+                "items": {
+                  "$ref": "#/schemas/MilestoneLine"
+                },
+                "type": "array"
+              },
+              "privateNotCounted": {
+                "description": "How many private works there are that the caller may not read; no state of an item counts them.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "milestones"
+            ],
+            "title": "MilestoneListReport",
+            "type": "object"
+          },
+          "MilestoneState": {
+            "enum": [
+              "planned",
+              "in_progress",
+              "done",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "Ref": {
+            "description": "A work or a scenario of an item.",
+            "oneOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "work",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "description": "The repository it was opened in; absent for the item's own.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "scenario",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "plugins.sync"
       },
       "data": {
@@ -39764,6 +40939,13 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "notChecked": {
+                "description": "The linked works canon could not look up here; none of them is a violation.",
+                "items": {
+                  "$ref": "#/schemas/RoadmapUnchecked"
+                },
+                "type": "array"
+              },
               "ok": {
                 "type": "boolean"
               },
@@ -39798,6 +40980,22 @@
               "missing"
             ],
             "type": "string"
+          },
+          "RoadmapUnchecked": {
+            "description": "An id of the roadmap that was not looked up, and why.",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "message"
+            ],
+            "type": "object"
           },
           "RoadmapViolation": {
             "description": "One structured diagnostic produced by `canon roadmap check`.",
@@ -75384,6 +76582,28 @@
     },
     {
       "arguments": {
+        "collection": "milestones"
+      },
+      "data": {
+        "collection": "milestones",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "operation": "milestones.get",
+            "summary": "Show one milestone: its state, what it was counted from, and what is left, each with what its state stands on"
+          },
+          {
+            "effect": "read",
+            "operation": "milestones.list",
+            "summary": "List the milestones of the roadmap with the state of each, computed from what it names"
+          }
+        ],
+        "summary": "The milestones of the roadmap, each with its state computed from what it names, and what is left of it"
+      }
+    },
+    {
+      "arguments": {
         "collection": "plugins"
       },
       "data": {
@@ -77579,6 +78799,13 @@
             "retryable": true
           },
           {
+            "code": "MILESTONE_NOT_FOUND",
+            "fix": "`canon milestones list` shows the milestones; pass one of those ids.",
+            "meaning": "no milestone of the roadmap has the id that was given",
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "OPERATION_NOT_FOUND",
             "fix": "Run one of the commands `expected` lists; `canon schema` lists every command path.",
             "meaning": "a command word is not in canon's command tree, or `canon schema` was given a path canon does not have; `expected` lists the valid words at that position",
@@ -78068,6 +79295,13 @@
                 "reason": "OVER_CAP"
               }
             ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "ROADMAP_INVALID",
+            "fix": "`canon roadmap check` says what is wrong; fix the file.",
+            "meaning": "the roadmap file is there and does not read as a roadmap of schema version 2",
             "refused": true,
             "retryable": false
           },

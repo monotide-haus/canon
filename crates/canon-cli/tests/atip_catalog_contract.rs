@@ -152,13 +152,18 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     for id in ["items.replace", "items.defer", "items.mark"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
+    // 0.66 added `milestones list` and `milestones get` (`canon-0-66-milestones`).
+    for id in ["milestones.list", "milestones.get"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    collections.insert("milestones");
     // 0.62 added `findings settle` (`canon-0-62-dangling-findings`) and `workflows retire` (`canon-0-62-workflow-retire`).
     for id in ["findings.settle", "workflows.retire"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (137, 24, 5)
+        (139, 25, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

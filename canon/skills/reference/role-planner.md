@@ -216,6 +216,20 @@ usage: canon logout [--server <URL>]
 canon logout --server https://canon.example.com --json
 ```
 ```text
+# Show one milestone
+usage: canon milestones get <ID>
+```
+```bash
+canon milestones get first-release --json
+```
+```text
+# List the milestones of the roadmap with the state of each, computed from what it names
+usage: canon milestones list [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon milestones list --json
+```
+```text
 # Read stored records
 usage: canon query --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
