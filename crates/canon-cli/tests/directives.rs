@@ -80,7 +80,7 @@ fn finished(shop: &Shop, id: &str, kind: &str, directives: &[&str], results: &Va
 }
 
 fn ids(works: &Value) -> Vec<&str> {
-    let works = works.as_array().map(Vec::as_slice).unwrap_or_default();
+    let works = works.as_array().map_or_default(Vec::as_slice);
     works
         .iter()
         .map(|work| work["id"].as_str().unwrap())
@@ -377,7 +377,7 @@ fn directives_mark_03_each_word_asks_for_what_it_rests_on_and_for_nothing_else()
         &["done"],
     ] {
         let args = [&["directives", "mark", "41"], more].concat();
-        let out = shop.run("ada", &[&args[..], &["--json"]].concat());
+        let out = shop.run("ada", &[&*args, &["--json"]].concat());
         assert_eq!(out.status.code(), Some(2), "{args:?}: {}", said(&out));
         assert_eq!(lines(&shop).len(), 0, "{args:?}");
     }
