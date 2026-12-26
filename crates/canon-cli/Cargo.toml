@@ -62,6 +62,8 @@ semver.workspace = true
 rusqlite = { version = "0.43", features = ["backup", "bundled"] }
 ulid.workspace = true
 thiserror = { workspace = true }
+# A word about deleting or contacting is found however a brief writes it (`brief_words`). Already in the lockfile.
+unicode-normalization.workspace = true
 # The embedded dashboard app is stored gzip-compressed and decompressed for a browser that does not accept gzip.
 flate2 = { workspace = true }
 

@@ -404,7 +404,22 @@ pub struct DelegationEntry {
     /// A CEL expression over the brief's `Change` record.
     pub when: Option<CelSpec>,
     /// What an approving plan review counts for (0.67), under `requires: clean-plan-review` alone; `this-text` without it.
+    #[schemars(transform = not_null)]
     pub review_holds: Option<ReviewHolds>,
+}
+
+/// A key that may be left out and, when it is there, has a value: a `null` is no choice.
+fn not_null(schema: &mut schemars::Schema) {
+    let Some(serde_json::Value::Array(any)) = schema.remove("anyOf") else {
+        return;
+    };
+    if let Some(serde_json::Value::Object(value)) =
+        any.into_iter().find(|one| one.get("$ref").is_some())
+    {
+        for (key, value) in value {
+            schema.insert(key, value);
+        }
+    }
 }
 
 /// `delegation[].review_holds` (0.67): under `this-text` a plan review counts for the text it read, under `later-edits`

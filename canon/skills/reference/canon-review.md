@@ -394,8 +394,8 @@ in a repo with no commit).
 Findings of the review are `canon findings create --change <id> --review <review id>`, with `--severity blocker` for P0 and P1, `should-fix`
 for P2 and `note` for P3. `canon briefs approve --delegated` reads the latest plan review of the brief as it is now (by round, then by the
 time it was recorded): it must be an `approve` by another actor than the approving one. Where the entry has `review_holds: later-edits` (0.67) and no review read
-the brief as it is now, the latest one of the change counts, until an edit adds a risk (`canon-policy.md`). No `blocker` finding of any plan review of the
-change may be open, also of a review that read an older text (`deferred` counts as open); the planner closes its own as `fixed`, or a reviewer closes it as `rejected`. Since 0.53 the entry's scope (`kinds`, `untouched`, `when`) is read first: a brief outside it is `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED` or `SCOPE_WHEN`, whatever its review says. A plan review never counts as a chore's sign-off, never
+the brief as it is now, the one of the change recorded last counts, whatever its round, until an edit adds a risk (`canon-policy.md`). No `blocker` finding of any plan review of the
+change may be open, also of a review that read an older text (`deferred` and a finding still in staging count as open); the planner closes its own as `fixed`, or a reviewer closes it as `rejected`. Since 0.53 the entry's scope (`kinds`, `untouched`, `when`) is read first: a brief outside it is `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED` or `SCOPE_WHEN`, whatever its review says. A plan review never counts as a chore's sign-off, never
 replaces one in the ledger or the archive, and `canon query --kind review --change <id>` lists it with its `plan`.
 
 ## The `require_review` policy (opt-in)

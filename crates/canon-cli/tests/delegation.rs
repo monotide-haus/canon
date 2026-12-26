@@ -3987,7 +3987,12 @@ fn gate_review_holds_02_without_the_setting_an_older_review_counts_for_nothing()
 fn gate_review_holds_03_a_setting_that_does_not_fit_is_refused_and_a_new_one_is_held() {
     let reading = scoped(LATER).replace("clean-plan-review", "approver-reading");
     let unknown = scoped("    review_holds: forever\n");
-    for (entry, want) in [(reading, "CONFIG_INVALID"), (unknown, "POLICY_INVALID")] {
+    let empty = scoped("    review_holds:\n");
+    for (entry, want) in [
+        (reading, "CONFIG_INVALID"),
+        (unknown, "POLICY_INVALID"),
+        (empty, "POLICY_INVALID"),
+    ] {
         let dir = repo_with(None);
         let r = dir.path();
         write_policy(r, &entry);
@@ -4036,6 +4041,18 @@ fn gate_review_holds_03_a_setting_that_does_not_fit_is_refused_and_a_new_one_is_
     );
 }
 
+/// Whether `briefs get a --body` warns that `section` changed since the review.
+fn warned_of_edits(r: &Path, section: &str) -> bool {
+    json(&ok(r, &["briefs", "get", "a", "--body", "--json"]))["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|warning| {
+            warning["code"] == "BRIEF_EDITED_SINCE_REVIEW"
+                && warning["message"].as_str().unwrap().contains(section)
+        })
+}
+
 /// gate.review-holds.04 (F2): the first call names the sections and the digest, the second records what was reviewed and approved.
 #[test]
 fn gate_review_holds_04_the_approver_sees_the_edits_and_the_approval_records_them() {
@@ -4050,16 +4067,7 @@ fn gate_review_holds_04_the_approver_sees_the_edits_and_the_approval_records_the
             (ISSUES, "The server opens the session."),
         ]),
     );
-    let body = ok(r, &["briefs", "get", "a", "--body", "--json"]);
-    let warned = json(&body)["meta"]["warnings"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|warning| {
-            warning["code"] == "BRIEF_EDITED_SINCE_REVIEW"
-                && warning["message"].as_str().unwrap().contains("Step detail")
-        });
-    assert!(warned, "{}", text(&body));
+    assert!(warned_of_edits(r, "Step detail"));
 
     let now = shown_digest(r, "a");
     let before = state(r);
@@ -4099,6 +4107,20 @@ fn gate_review_holds_04_the_approver_sees_the_edits_and_the_approval_records_the
     let again = approve_named(r, &[("a", &now)]);
     assert!(again.status.success(), "{}", text(&again));
     assert_eq!(state(r), after, "the repeat is unchanged");
+
+    assert!(!warned_of_edits(r, "Step detail"), "approved as it is");
+    put(
+        r,
+        "a",
+        &edited(
+            &read(r, "a"),
+            &[("Social sign-in.", "Social sign-in and SSO.")],
+        ),
+    );
+    assert!(
+        warned_of_edits(r, "Out of scope"),
+        "edited after the delegated approval"
+    );
 }
 
 /// gate.review-holds.05 (F2, failure path): no approval before the edits were named, for no brief of the call.
@@ -4399,4 +4421,202 @@ fn gate_persons_approval_04_a_reopened_change_takes_a_delegated_approval() {
     );
     clean(r, "a");
     approved_under_scope(r, "a");
+}
+
+// ── 0.67: what a later edit cannot hide from the approval ──
+
+/// Without a cap a reviewer new to the change starts at round 1: the last review is the one recorded last.
+#[test]
+fn a_later_revise_of_a_lower_round_is_the_last_review() {
+    let dir = repo_with(None);
+    let r = dir.path();
+    std::fs::write(r.join(".canon/policy.yaml"), "spec_coverage: {}\n").unwrap();
+    set_policy(r, &scoped(LATER));
+    put(r, "a", &untouching(&[]));
+    review_id(&plan_review(r, "a", "rev-1", "1", "revise"));
+    put(
+        r,
+        "a",
+        &untouching(&[(ISSUES, "The server opens the session.")]),
+    );
+    review_id(&plan_review(r, "a", "rev-1", "2", "approve"));
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    review_id(&plan_review(r, "a", "rev-2", "1", "revise"));
+    put(r, "a", &untouching(&[(SEES, "opens the saved cart")]));
+    let before = state(r);
+    refused_for(r, &approve_as_read(r), "REVIEW_REVISE", &before);
+}
+
+/// The approval that does not read may be a person's own: a delegate does not decide over it, and a person does.
+#[test]
+fn an_approval_that_does_not_read_refuses_a_delegated_one_and_no_persons() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    person_approves(r, "a");
+    clean(r, "a");
+    clean(r, "b");
+    let record = records::record_files(&r.join(".canon/ledger/kind=change_state")).remove(0);
+    std::fs::write(&record, "{").unwrap();
+    let file = record.strip_prefix(r).unwrap().to_str().unwrap();
+
+    let before = state(r);
+    let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert_eq!(code(&out), "RECORD_CORRUPT", "{}", text(&out));
+    assert!(text(&out).contains(file), "{}", text(&out));
+    assert_eq!(state(r), before, "a refused call writes nothing");
+
+    // another change does not stand on that record
+    approved_under_scope(r, "b");
+    let person = approve_as_person(r, "a");
+    assert!(person.status.success(), "{}", text(&person));
+    assert!(text(&person).contains(file), "{}", text(&person));
+}
+
+/// The author closes the blocker as fixed: the review from before the fix did not read it.
+#[test]
+fn a_blocker_closed_after_the_review_waits_for_one_that_read_the_fix() {
+    let dir = repo_with(Some(&scoped(LATER)));
+    let r = dir.path();
+    put(r, "a", &untouching(&[]));
+    let review = review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
+    let found = finding(r, "a", &review, "1", "1", "blocker");
+    assert!(found.status.success(), "{}", text(&found));
+    put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
+    close(r, "a_1_1", "fixed");
+    let before = state(r);
+    let message = refused_for(r, &approve_as_read(r), "OPEN_BLOCKER", &before);
+    assert!(message.contains("a_1_1"), "{message}");
+
+    review_id(&plan_review(r, "a", "rev-2", "2", "approve"));
+    put(r, "a", &untouching(&[(SEES, "opens the saved cart")]));
+    let out = approve_as_read(r);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+/// A blocker recorded with `--no-promote` is in no ledger yet, and holds all the same.
+#[test]
+fn a_staged_blocker_holds_the_delegated_approval() {
+    let dir = repo_with(Some(ENTRY));
+    let r = dir.path();
+    let review = review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
+    ok(
+        r,
+        &[
+            "findings",
+            "create",
+            "--change",
+            "a",
+            "--review",
+            &review,
+            "--severity",
+            "blocker",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "x",
+            "--introduced-unknown",
+            "--no-promote",
+        ],
+    );
+    assert_eq!(held_by(r), ["a_1_1"]);
+    ok(r, &["gate", "promote"]);
+    assert_eq!(held_by(r), ["a_1_1"]);
+    close(r, "a_1_1", "fixed");
+    approved_under_scope(r, "a");
+}
+
+/// [`untouching`] with a second step, whose detail ends in the list `items`.
+fn two_steps(items: &str) -> String {
+    untouching(&[
+        (
+            "\n\n## Step detail",
+            "\n2. F2 The visitor leaves → comes back → sees the cart.\n\n## Step detail",
+        ),
+        (
+            "\n\n## Acceptance\n\n",
+            &format!("\n\n### F2 Leave\n\nThe cart stays.\n\n{items}\n\n## Acceptance\n\n- F2: the cart is there.\n"),
+        ),
+    ])
+}
+
+/// The reasons `edits` of the brief `reviewed` are refused with, each on its own; `None` for one that is approved.
+fn judged(reviewed: &str, edits: &[String]) -> Vec<Option<String>> {
+    let dir = later_with(reviewed);
+    let r = dir.path();
+    edits
+        .iter()
+        .map(|edit| {
+            put(r, "a", edit);
+            let shown = json(&ok(r, &["briefs", "get", "a", "--json"]));
+            let entry = &shown["data"]["delegation"][0];
+            assert!(
+                entry["ready"] == false || entry["editsSinceReview"].is_object(),
+                "{entry}"
+            );
+            entry["unmet"].as_str().map(str::to_string)
+        })
+        .collect()
+}
+
+/// A line about deleting is read with what gives it its meaning: the rest of its item, the item it is part of and the step.
+#[test]
+fn a_deleting_line_counts_with_its_item_and_its_step() {
+    let need = Some("EDITS_NEED_REVIEW".to_string());
+    let item = "- The job never\n  deletes drafts.";
+    let reviewed = two_steps(item);
+    let turned = two_steps("- The job always\n  deletes drafts.");
+    let moved = edited(
+        &two_steps("- The job runs at night."),
+        &[("### F1 Submit\n\n", &format!("### F1 Submit\n\n{item}\n\n"))],
+    );
+    assert_eq!(
+        judged(&reviewed, &[turned, moved]),
+        [need.clone(), need.clone()]
+    );
+
+    let parent =
+        |word: &str| two_steps(&format!("- The job {word} does this:\n  - deletes drafts."));
+    assert_eq!(judged(&parent("never"), &[parent("always")]), [need]);
+}
+
+/// The other items of the list, and how the lines wrap, say nothing new about deleting.
+#[test]
+fn an_edit_of_another_item_is_no_new_risk() {
+    let list = |first: &str, second: &str| {
+        two_steps(&format!("1. {first}\n2. {second}\n3. The log stays."))
+    };
+    let reviewed = list("The job runs at night.", "The job never deletes drafts.");
+    let edits = [
+        list("The job runs at noon.", "The job never deletes drafts."),
+        list("The job runs at noon.", "The job never\n   deletes drafts."),
+        list(
+            "The job runs at noon.\n2. It writes a log.",
+            "The job never deletes drafts.",
+        )
+        .replace("2. The job", "3. The job"),
+    ];
+    assert_eq!(judged(&reviewed, &edits), [None, None, None]);
+}
+
+/// A word is found however it is written: in a comment, over a line break, decomposed, with an invisible character, wide.
+#[test]
+fn a_deleting_word_is_found_however_it_is_written() {
+    let edits: Vec<String> = [
+        "<!-- The job deletes the draft after a month. -->",
+        "The job runs a drop\ntable at night.",
+        "The job runs \u{1109}\u{1161}\u{11a8}\u{110c}\u{1166} at night.",
+        "The job de\u{200b}letes the draft.",
+        "The job \u{ff44}\u{ff45}\u{ff4c}\u{ff45}\u{ff54}\u{ff45}s the draft.",
+        "The job de<!-- x -->letes the draft.",
+    ]
+    .iter()
+    .map(|line| untouching(&[("### F1 Submit\n\n", &format!("### F1 Submit\n\n{line}\n\n"))]))
+    .collect();
+    let need = Some("EDITS_NEED_REVIEW".to_string());
+    assert_eq!(judged(&untouching(&[]), &edits), vec![need; edits.len()]);
 }

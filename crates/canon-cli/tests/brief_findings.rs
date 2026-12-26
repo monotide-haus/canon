@@ -1074,3 +1074,23 @@ fn gate_review_holds_12_the_gate_asks_again_without_the_setting_and_for_a_new_ri
     set_policy(repo, &format!("{later}# edited\n"));
     waits_for_review(repo, 3);
 }
+
+/// A reviewer new to the change starts at round 1: its `revise`, recorded last, is the last word on the brief.
+#[test]
+fn a_later_revise_of_a_lower_round_reopens_a_settled_blocker() {
+    let fixture = settled_under(&format!("{POLICY}{LATER_EDITS}"));
+    let repo = fixture.repo();
+    edit_untouching(repo, "Social sign-in, passkeys and one-time codes.");
+    review(repo, "r3", 1, "revise");
+    edit_untouching(repo, "Social sign-in, passkeys and magic links.");
+    waits_for_review(repo, 3);
+}
+
+/// The entry says for which briefs a review holds: a feature is not one of an entry for chores.
+#[test]
+fn a_review_holds_only_for_the_briefs_its_entry_takes() {
+    let fixture = settled_under(&format!("{POLICY}{LATER_EDITS}    kinds: [chore]\n"));
+    let repo = fixture.repo();
+    edit_untouching(repo, "Social sign-in, passkeys and one-time codes.");
+    waits_for_review(repo, 3);
+}

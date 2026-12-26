@@ -77,6 +77,7 @@ serde_yaml = "0.9"
 tempfile = "3"
 tiny_http = "0.12"
 ulid = { version = "1.2.1", features = ["serde"] }
+unicode-normalization = "0.1.26"
 walkdir = "2"
 
 # canon's own copy, for the limits its server keeps on a request: vendor/tiny_http/CANON.md.

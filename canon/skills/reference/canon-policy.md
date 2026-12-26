@@ -142,7 +142,9 @@ along with a brief (`policyHeld` names it). `canon init` writes no entry, only a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
 
 A delegated approval never takes the place of a person's own that still holds, a relayed one included (0.67): it is refused
-with `PERSON_APPROVED`, which names who approved and when. The brief is approved, so nothing is left to do. A person replaces
+with `PERSON_APPROVED`, which names who approved and when. The brief is approved, so nothing is left to do, except for a
+`workflow` tag changed since: the message names it, and it counts once a person approves again. While an approval record of the change does
+not read, a delegated approval is refused (`RECORD_CORRUPT`), since it may be a person's. A person replaces
 their own answer, or a delegated one, with `--approver` at any time.
 
 ### `review_holds: later-edits` (0.67)
@@ -159,8 +161,11 @@ delegation:
     review_holds: later-edits   # without the line: this-text
 ```
 
-- The review counted is the newest that read the brief as it is now, else the newest of the change. When that one says `revise`,
-  the reason is `REVIEW_REVISE`: an older `approve` is not taken instead. Every other condition stays.
+- The review counted is the newest that read the brief as it is now, else the one of the change recorded last, whatever its
+  round. When that one says `revise`, the reason is `REVIEW_REVISE`: an older `approve` is not taken instead. Every other
+  condition stays.
+- **A `blocker` closed as `fixed` after that review needs a new one** (`OPEN_BLOCKER`) once the brief changed since: the edit may
+  be the fix, which no reviewer has read. Close the finding first, then have the next round recorded.
 - **The approver is told what changed first.** `canon briefs approve <slug> --delegated` without `--digest` is refused with
   `EDITS_UNSHOWN` and names the review, the text it read, the sections changed since and the `--digest` to pass; nothing is
   written. `canon briefs get <slug>` lists the same sections (`data.delegation[].editsSinceReview`), and
@@ -168,14 +173,16 @@ delegation:
 - The approval record keeps `edits_since_review`: the digest of the text reviewed and the sections changed, beside
   `brief_digest`, the text approved. The `Approved:` line names the sections.
 - **An edit that adds a risk needs a new review** (`EDITS_NEED_REVIEW`): `touches` lists a value the review did not read, the
-  brief has or had no `touches`, or a changed section has a line about deleting or contacting that it did not have when
-  reviewed (one moved there from another section counts). Those lines are found by the words of `briefs.risk_words` (below), whether or not the entry has `untouched`, and an
-  edited line counts as a new one. Dropping a value the review read, where `untouched` holds it, stays `SCOPE_UNTOUCHED`.
+  brief has or had no `touches`, or a changed section has a passage about deleting or contacting that it did not have when
+  reviewed. A passage is a whole paragraph or list item, read with the headings and the items it stands under: an edit of any
+  of them, and a move to another section or step, makes it a new one, and an edit of another item of the section does not.
+  Passages are found by the words of `briefs.risk_words` (below), whether or not the entry has `untouched`, also in an HTML
+  comment, over a line break and however the letters are encoded. Dropping a value the review read, where `untouched` holds it, stays `SCOPE_UNTOUCHED`.
 - **canon does not search the text for spending or for a step only a person can do.** There is no word list for them: only
   `touches` says so. Read the sections named before you approve.
-- A `blocker` of a brief review that a later approving review settled stays settled through such edits, so `canon gate check`
-  does not ask for another round. An edit that adds a risk, a value of `touches` alone included, brings it back.
-- A review recorded before the line was in the policy does not say which lines about deleting or contacting it read, so a changed
+- A `blocker` of a brief review that a later approving review settled stays settled through such edits of a brief the entry
+  takes (`kinds`, `untouched`, `when`), so `canon gate check` does not ask for another round. An edit that adds a risk, a value of `touches` alone included, brings it back.
+- A review recorded before the line was in the policy does not say which passages about deleting or contacting it read, so a changed
   section that has one needs a new review. A review of canon before 0.62 counts for its own text alone.
 - `requires: approver-reading` takes no `review_holds`: `canon policy approve` refuses the policy (`CONFIG_INVALID`, reason
   `POLICY`). Another value is `POLICY_INVALID`.
@@ -257,7 +264,7 @@ key the entry has.
   is not a bool, errors or runs out of time, and a brief with no `Change` record, are `SCOPE_WHEN`.
 
 A brief outside the scope is refused with `DELEGATION_REQUIRED` and the reason of the first key it is outside of, in the order
-`SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`; nothing is written. These are read after `NO_GRANT` and before
+`SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`; nothing is written. These are read after `NO_GRANT` and `PERSON_APPROVED` and before
 `POLICY_UNAPPROVED`, because no review or policy approval moves a brief into the scope. `canon briefs get` (`data.delegation[].unmet`)
 and `canon status` judge each entry on its own scope: a brief outside an entry gets no delegated step from it and the human's approval
 stays; the human approves it with `canon briefs approve --approver <name> --note <words>`. The scope is part of `delegation:`: editing it
@@ -315,8 +322,10 @@ time. The file sits beside `brief.md`, so the brief's digest does not move when 
   or names no session, so the two cannot be compared. Another session approves, or an independent reviewer records a new
   plan review, which records its session (every `reviews brief` since 0.57.0 does). A review with no session shows in
   `canon briefs get` and `canon status`; approvals already recorded are not judged again.
-- The order is: `UNATTRIBUTED`, `SELF_APPROVAL` (it needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`,
-  `SAME_ACTOR`, `SAME_SESSION`, `SELF_REVIEW`, `OPEN_BLOCKER`, `UNANSWERED_WORDS`.
+- The order is: `NO_GRANT`, `PERSON_APPROVED` (0.67), the scope reasons, `POLICY_UNAPPROVED`, `UNATTRIBUTED`, `SELF_APPROVAL` (it
+  needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SAME_SESSION`, `SELF_REVIEW`,
+  `OPEN_BLOCKER`, `EDITS_NEED_REVIEW` (0.67), `UNANSWERED_WORDS`, and last `EDITS_UNSHOWN` (0.67), which the same call with the
+  `--digest` it names clears.
 - A brief whose contract no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
   without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
   parse (a merge conflict, a truncated write) is `UNATTRIBUTED` too, naming the line: a lost author cannot approve, and `canon briefs

@@ -331,14 +331,7 @@
         },
         "review_holds": {
           "description": "What an approving plan review counts for (0.67), under `requires: clean-plan-review` alone; `this-text` without it.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ReviewHolds"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/ReviewHolds"
         },
         "to": {
           "description": "The canon role the approval is delegated to.",

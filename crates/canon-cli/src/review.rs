@@ -1145,7 +1145,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let answers = Some(crate::brief_words::answers(&parsed))
         .filter(|answers| approving && !answers.is_empty());
     let risk_lines = (approving && crate::delegation::reviews_may_hold(&repo))
-        .then(|| crate::brief_words::recorded_lines(&unix, &parsed, &words, &read.required));
+        .then(|| crate::brief_words::recorded_lines(&unix, &words, &read.required));
     review.brief_read = Some(canon_model::files::brief::BriefRead {
         pins,
         answers,

@@ -80344,7 +80344,7 @@
             "reasons": [
               {
                 "fix": "Write `touches` in the brief's frontmatter when it has none, then an independent reviewer reads the brief and records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`).",
-                "meaning": "the role's entry has `review_holds: later-edits`, and the edits made since the latest plan review need a new one: `touches` lists a value that review did not read, or is or was missing, or a changed section has a line about deleting or contacting (canon's words or those of `briefs.risk_words`) that it did not have when reviewed; the message names each",
+                "meaning": "the role's entry has `review_holds: later-edits`, and the edits made since the latest plan review need a new one: `touches` lists a value that review did not read, or is or was missing, or a changed section has a passage about deleting or contacting (canon's words or those of `briefs.risk_words`) that it did not have when reviewed, or that stands under another heading or item, or reads otherwise, than then; the message names each",
                 "reason": "EDITS_NEED_REVIEW"
               },
               {
@@ -80363,13 +80363,13 @@
                 "reason": "NO_REVIEW"
               },
               {
-                "fix": "Fix and close each blocker finding (`canon findings close`), or have the reviewer close it as rejected with a reason, then run the call again.",
-                "meaning": "a finding of any plan review of the change, of this text of the brief or an older one (any reviewer's), is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
+                "fix": "Fix and close each blocker finding (`canon findings close`; a staged one after `canon gate promote`), or have the reviewer close it as rejected with a reason, then run the call again. For one closed as fixed since the review, an independent reviewer records a new plan review first.",
+                "meaning": "a finding of any plan review of the change, of this text of the brief or an older one (any reviewer's), is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open, and so does one that waits in staging for `canon gate promote`); or, under `review_holds: later-edits`, one was closed as `fixed` after the latest plan review and the brief changed since that review, so no reviewer has read the fix; each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
                 "reason": "OPEN_BLOCKER"
               },
               {
-                "fix": "Nothing: the brief is approved, so go on with the change. Only a person replaces their answer (`canon briefs approve <change> --approver <name> --note <words>`).",
-                "meaning": "a person approved the brief, in their own name or through an agent that relayed their answer, and that approval holds for the brief as it is: a delegated approval would take its place; the message names the person and the time",
+                "fix": "Nothing: the brief is approved, so go on with the change. A changed `workflow` counts only once a person approves again. Only a person replaces their answer (`canon briefs approve <change> --approver <name> --note <words>`).",
+                "meaning": "a person approved the brief, in their own name or through an agent that relayed their answer, and that approval holds for the brief as it is: a delegated approval would take its place; the message names the person and the time, and the `workflow` of the brief when it changed since",
                 "reason": "PERSON_APPROVED"
               },
               {
