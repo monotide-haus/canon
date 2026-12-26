@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f9-7229-bbf9-02fa10dbe279"
+  },
+  "at": "2026-12-26T16:59:47.171422944Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "a2042418488320c8aa27d964afdd5d86cfe3777e",
+  "digest": "sha256:0bf05f1202c55e2d5ed20b4f0085aec655d3e70c1fcea2a9b582e47b13426a47",
+  "kind": "review",
+  "pin": "141055673d88a17dd39a63095c8e4586c458ffb5",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written",
+          "junit:atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written",
+          "junit:atip_release050_12_a_relayed_approval_without_a_ref_is_refused",
+          "junit:atip_release050_12_no_ref_and_no_entry_creates_no_file_and_a_human_approval_has_no_relay"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "5e8bff27226d1cf4ede1824f8117de94de609ce3a46d577f01a24d275fea68f9",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "141055673d88a17dd39a63095c8e4586c458ffb5"
+  },
+  "review_id": "01MASMPM337PZ5B2GRX1FG6QYR",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.release050.12",
+  "schema": 3,
+  "worktree_dirty": false
+}
