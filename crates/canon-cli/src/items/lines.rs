@@ -32,7 +32,8 @@ pub enum Fate {
     Split(Vec<String>),
     /// It is not built, or what it became is not; `by` holds the items that take its place.
     Dropped { by: Vec<String> },
-    /// The lines lead back to an item on their way. canon writes no such line, and two clones that were merged can hold one.
+    /// The lines lead back to an item on their way (canon writes no such line, and two clones that were merged can hold one),
+    /// or a retired mark names an id that is no item and that nothing says more of.
     Unknown,
 }
 
@@ -48,6 +49,8 @@ pub struct Lines {
     into: HashMap<String, Vec<Origin>>,
     /// The ids the sources of items say they have retired, each with where it went ([`Items::retired`]).
     marks: BTreeMap<String, Vec<String>>,
+    /// The ids a mark names that are on no item and have no way of their own: nobody can say where the way goes from them.
+    untold: HashSet<String>,
     /// The items that stand in the design now though a line drops their source: such a line speaks only of what is gone.
     standing: HashSet<String>,
     /// The files that hold no line, each with the reason.
@@ -105,7 +108,7 @@ impl<'l> Way<'l> {
 }
 
 /// Whether a line says where its item went.
-fn is_way(content: &ItemContent) -> bool {
+pub(crate) fn is_way(content: &ItemContent) -> bool {
     matches!(
         content,
         ItemContent::Same { .. }
@@ -125,8 +128,8 @@ struct Walk {
     seen: HashSet<String>,
 }
 
-/// The way leads back to an item on it.
-struct Loop;
+/// The way leads back to an item on it, or to an id nothing tells of.
+struct Untold;
 
 impl Lines {
     /// The lines of the working tree. On a server they are those of the records it keeps, whichever commit is judged.
@@ -248,7 +251,8 @@ impl Lines {
     }
 
     /// These lines beside the items there are: with what their sources say of the ids they have retired, and with no item
-    /// dropped only because its source once was. A line outweighs a mark, and an id that is on an item is not gone.
+    /// dropped only because its source once was. A line outweighs a mark, and an id that is on an item is not gone. The
+    /// plain value of a mark is an id when it is on an item or a line knows it.
     #[must_use]
     pub fn marked(mut self, items: &Items) -> Lines {
         let standing = items.items.iter();
@@ -260,12 +264,41 @@ impl Lines {
             return self;
         }
         let here: HashSet<&str> = items.items.iter().map(|item| item.id.as_str()).collect();
-        self.marks = items
+        let spoken: HashSet<&str> = if items.retired_words.is_empty() {
+            HashSet::new()
+        } else {
+            let led = self
+                .events
+                .iter()
+                .flat_map(|event| event.content.leads_to());
+            self.by_item.keys().chain(led).map(String::as_str).collect()
+        };
+        let marks: BTreeMap<String, Vec<String>> = items
             .retired
             .iter()
             .filter(|(id, _)| !here.contains(id.as_str()) && self.way_at(id).is_none())
-            .map(|(id, to)| (id.clone(), to.clone()))
+            .map(|(id, to)| {
+                let mut to = to.clone();
+                let words = items.retired_words.get(id).into_iter().flatten();
+                to.extend(
+                    words
+                        .filter(|word| {
+                            here.contains(word.as_str()) || spoken.contains(word.as_str())
+                        })
+                        .cloned(),
+                );
+                (id.clone(), to)
+            })
             .collect();
+        self.untold = marks
+            .values()
+            .flatten()
+            .filter(|to| {
+                !here.contains(to.as_str()) && !marks.contains_key(*to) && self.way_at(to).is_none()
+            })
+            .cloned()
+            .collect();
+        self.marks = marks;
         self.join();
         self
     }
@@ -322,14 +355,6 @@ impl Lines {
         self.events.is_empty()
     }
 
-    /// The lines that are not in `base`: those a change adds.
-    #[must_use]
-    pub fn added_since(&self, base: &Lines) -> Lines {
-        let held: HashSet<ItemEventId> = base.events.iter().map(|event| event.event_id).collect();
-        let added = self.events.iter();
-        let added = added.filter(|event| !held.contains(&event.event_id));
-        Lines::new(added.cloned().collect(), self.unread.clone())
-    }
 
     /// The places of the lines about `item` and about the whole of its source, in order.
     fn places(&self, item: &str) -> Vec<usize> {
@@ -461,9 +486,9 @@ impl Lines {
         walk.ends
     }
 
-    fn walk(&self, item: &str, on_the_way: &mut Vec<String>, walk: &mut Walk) -> Result<(), Loop> {
+    fn walk(&self, item: &str, on_the_way: &mut Vec<String>, walk: &mut Walk) -> Result<(), Untold> {
         if on_the_way.iter().any(|before| before == item) {
-            return Err(Loop);
+            return Err(Untold);
         }
         if !walk.seen.insert(item.to_string()) {
             return Ok(());
@@ -477,6 +502,9 @@ impl Lines {
             }
         };
         if to.is_empty() {
+            if self.untold.contains(item) {
+                return Err(Untold);
+            }
             walk.ends.push(item.to_string());
             return Ok(());
         }
@@ -622,6 +650,7 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::*;
+    use crate::works::items::Item;
 
     /// A line at `seq`, written at the minute `minute`.
     fn line(seq: u32, minute: u32, content: &Value) -> ItemEvent {
@@ -771,22 +800,39 @@ mod tests {
         assert_eq!(lines.fate("d#a"), Fate::Same("d#number".into()));
     }
 
-    #[test]
-    fn a_retired_id_is_followed_until_a_line_says_something_else() {
-        let retired = |marks: &[(&str, &[&str])]| Items {
+    /// The items `here` beside what their sources say of the ids they have retired.
+    fn retired(here: &[&str], marks: &[(&str, &[&str])]) -> Items {
+        let item = |id: &&str| Item {
+            id: id.to_string(),
+            source: "d".into(),
+            title: id.to_string(),
+            above: Vec::new(),
+            path: None,
+            line: None,
+            pointer: None,
+        };
+        Items {
+            items: here.iter().map(item).collect(),
             retired: marks
                 .iter()
                 .map(|(id, to)| (id.to_string(), to.iter().map(ToString::to_string).collect()))
                 .collect(),
             ..Items::default()
-        };
-        let marks = retired(&[
-            ("d#gone", &[]),
-            ("d#old", &["d#new"]),
-            ("d#both", &["d#new", "d#other"]),
-            ("d#round", &["d#trip"]),
-            ("d#trip", &["d#round"]),
-        ]);
+        }
+    }
+
+    #[test]
+    fn a_retired_id_is_followed_until_a_line_says_something_else() {
+        let marks = retired(
+            &["d#new", "d#other"],
+            &[
+                ("d#gone", &[]),
+                ("d#old", &["d#new"]),
+                ("d#both", &["d#new", "d#other"]),
+                ("d#round", &["d#trip"]),
+                ("d#trip", &["d#round"]),
+            ],
+        );
         let lines = written(&[same("d#older", "d#old")]).marked(&marks);
         assert_eq!(lines.fate("d#gone"), Fate::Dropped { by: vec![] });
         assert!(lines.is_retired("d#gone") && !lines.is_retired("d#old"));
@@ -807,12 +853,35 @@ mod tests {
     }
 
     #[test]
-    fn only_what_a_change_adds_is_added_since_its_base() {
-        let base = written(&[dropped("d#a", &[]), dropped("d#b", &[])]);
-        let now = base.with(line(2, 3, &same("d#a", "d#a")));
-        let added = now.added_since(&base);
-        assert_eq!(added.of("d#a").count(), 1);
-        assert!(!added.knows("d#b"));
-        assert!(base.added_since(&base).is_empty());
+    fn a_mark_that_names_an_id_that_is_no_item_is_followed_by_the_lines_and_never_reads_as_dropped() {
+        let marks = retired(
+            &["d#c"],
+            &[("d#a", &["d#b"]), ("d#x", &["d#nowhere"]), ("d#two", &["d#c", "d#nowhere"])],
+        );
+        let lines = written(&[same("d#b", "d#c")]).marked(&marks);
+        assert_eq!(lines.fate("d#a"), Fate::Same("d#c".into()));
+        for unsaid in ["d#x", "d#two"] {
+            assert_eq!(lines.fate(unsaid), Fate::Unknown, "{unsaid}");
+            assert!(!lines.is_retired(unsaid) && lines.dropped(unsaid).is_none(), "{unsaid}");
+        }
+        // a line about where the named id went that drops it drops the old one too
+        let lines = written(&[dropped("d#nowhere", &[])]).marked(&marks);
+        assert_eq!(lines.fate("d#x"), Fate::Dropped { by: Vec::new() });
+        // a line that says nothing of where it went tells nothing
+        let note = json!({"event": "note", "item": "d#nowhere", "reason": "why"});
+        assert_eq!(written(&[note]).marked(&marks).fate("d#x"), Fate::Unknown);
+    }
+
+    #[test]
+    fn a_plain_value_is_an_id_when_it_is_an_item_or_a_line_knows_it_and_else_a_reason() {
+        let mut marks = retired(&["d#c"], &[("d#a", &[]), ("d#r", &[]), ("d#far", &[])]);
+        marks.retired_words = [("d#a", "d#b"), ("d#r", "d#obsolete"), ("d#far", "d#c")]
+            .into_iter()
+            .map(|(id, word)| (id.to_string(), vec![word.to_string()]))
+            .collect();
+        let lines = written(&[same("d#b", "d#c")]).marked(&marks);
+        assert_eq!(lines.fate("d#a"), Fate::Same("d#c".into()));
+        assert_eq!(lines.fate("d#far"), Fate::Same("d#c".into()));
+        assert_eq!(lines.fate("d#r"), Fate::Dropped { by: Vec::new() });
     }
 }
