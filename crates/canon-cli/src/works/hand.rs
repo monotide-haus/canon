@@ -1,5 +1,7 @@
 //! `canon works hand`: giving a work to somebody else, with a brief.
 
+use std::path::Path;
+
 use canon_model::work_event::{HandOver, WorkHandOver};
 use canon_model::WorkContent;
 
@@ -34,7 +36,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         ("/id", Some(&args.id)),
         asked,
     )?;
-    call.answer(|call| {
+    let (events, new) = call.record(|call| {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;
         let held = own::require(place, found, &call.caller, args.number)?;
@@ -67,7 +69,33 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
             },
         };
         Ok((Some(held.number), vec![WorkContent::HandOver(hand_over)]))
-    })
+    })?;
+    if let Some(WorkContent::HandOver(WorkHandOver {
+        how: HandOver::Given { brief, .. },
+        ..
+    })) = events.first().map(|event| &event.content)
+    {
+        warn_missing(&repo, brief)?;
+    }
+    Ok((call.report(&events)?, new))
+}
+
+/// Says what the brief of a hand-over lacks. The hand-over stands.
+fn warn_missing(repo: &Path, brief: &str) -> Result<(), CliError> {
+    let language = crate::language::for_brief(repo, brief)
+        .map_err(|error| crate::read_cause::config_error(error.to_string()))?
+        .language;
+    let missing = crate::brief_parts::missing_of_hand_over(brief, &language);
+    if !missing.is_empty() {
+        crate::json_out::warn(
+            "WORK_BRIEF_INCOMPLETE",
+            format!(
+                "the brief of the hand-over says nothing under `{}`; the work is handed over as it is",
+                missing.join("`, `")
+            ),
+        );
+    }
+    Ok(())
 }
 
 pub(crate) fn run(args: &WorkHandArgs) -> u8 {
