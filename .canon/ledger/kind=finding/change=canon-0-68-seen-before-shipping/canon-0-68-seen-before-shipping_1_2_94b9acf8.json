@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-26T22:23:28.053007807Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-seen-before-shipping",
+  "code_tree": "11526e2af7cb0fc2637aed86e90e76610b9916d5",
+  "digest": "sha256:fa894d959855d02a6f69d1165920763ccd43d9d43e8a74ab674b67a816805092",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 리뷰 하나로 그 전에 닫힌 blocker가 모두 끝난다. 처음 지적한 리뷰어일 필요가 없고 새 라운드도 아니다. 그 뒤에 커밋이 늘어도 다시 묻지 않는다.",
+    "prefix": "않는다. 닫은 기록에 세션이 없으면 이렇게 세지 않는다.\n",
+    "suffix": "\n- 브리프 리뷰에서 나온 blocker가 나중의 브리프 "
+  },
+  "file_ref": ".canon/changes/canon-0-68-seen-before-shipping/brief.md:74",
+  "introduced_by": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "kind": "finding",
+  "review_id": "01MAT76K3Y3NNT1VA79QG5SFE6",
+  "reviewed_sha": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Lines 71, 74: 'one review ends every blocker closed before it' has to mean those whose affected scenarios include the reviewed one, as line 71 says per blocker; read alone, a review of any scenario would end a blocker that names another. A blocker that names none is ended by a review of any evidenced scenario of the subject, however far from the fix",
+  "worktree_dirty": false
+}
