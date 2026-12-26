@@ -137,6 +137,7 @@ fn works_milestone_01_a_work_on_an_item_a_milestone_counts_is_of_that_milestone(
         ],
     );
     assert_eq!(ids(&get(&shop, &below)), ["first"]);
+    assert_eq!(ids(&get(&shop, &scenario)), ["first"]);
 
     roadmap(&shop, &[("first", json!({"items": ["design#payment"]}))]);
     assert_eq!(ids(&get(&shop, &below)), Vec::<&str>::new());
@@ -321,11 +322,17 @@ fn works_milestone_07_what_cannot_be_read_is_unknown_never_none_and_asks_nothing
     );
     write(shop.repo(), "canon.yaml", &settings);
     write(shop.repo(), "docs/screens.json", "not json");
+    // a section that no milestone counts
+    write(
+        shop.repo(),
+        "docs/design.md",
+        &format!("{DESIGN}\n## Search {{#search}}\n"),
+    );
     roadmap(&shop, &[("first", json!({"items": ["design#login"]}))]);
     let counted = shop.opened("ada", &["design#login"]);
     assert_eq!(ids(&unknown(&counted)), ["first"]);
-    let apart = shop.opened("ada", &["design#lockout", "--work-kind", "fix"]);
-    unknown(&apart);
+    let apart = shop.opened("ada", &["design#search"]);
+    assert_eq!(ids(&unknown(&apart)), Vec::<&str>::new());
     assert!(listed(&shop, "none").is_empty());
 }
 
