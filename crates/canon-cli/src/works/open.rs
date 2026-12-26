@@ -27,7 +27,7 @@ use super::{describe, found, hold, lines, view};
 use crate::cli::works::{KindArg, WorkOpenArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
-use crate::roadmap::membership::Roadmaps;
+use crate::roadmap::membership::{Membership, Roadmaps};
 
 impl From<KindArg> for WorkKind {
     fn from(kind: KindArg) -> Self {
@@ -825,26 +825,41 @@ fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> 
     asked
 }
 
-/// Refuses a work on items of a repository that asks which milestone it belongs to, when none applies and `--off-roadmap` says
-/// no reason. When not everything that could name one was read, nothing is asked.
-fn require_milestone(
+/// The reason of `--off-roadmap` as far as the opening keeps it: for a work that no milestone is known to have. A work that one
+/// has keeps none, and the answer says so.
+///
+/// # Errors
+/// A work on items of a repository that asks which milestone it belongs to is refused when none applies and no reason is
+/// said. When not everything that could name one was read, nothing is asked.
+fn kept_reason(
     place: &Place,
     args: &WorkOpenArgs,
     there: Option<&Found>,
     id: &str,
     targets: &[ItemRef],
-) -> Result<(), CliError> {
-    if args.off_roadmap.is_some() {
-        return Ok(());
-    }
+) -> Result<Option<String>, CliError> {
     let mut roadmaps = Roadmaps::new(place);
     let membership = roadmaps.judge(&place.here, there.map(|there| there.key), id, targets)?;
-    if !membership.is_of("none") {
-        return Ok(());
+    if args.off_roadmap.is_some() {
+        if membership.milestones.is_empty() {
+            return Ok(args.off_roadmap.clone());
+        }
+        crate::json_out::warn_at(
+            "WORK_OFF_ROADMAP_UNUSED",
+            Some("/offRoadmap"),
+            format!(
+                "`--off-roadmap` is not recorded: the work {id} is of a milestone, {}",
+                membership.text(&place.here).unwrap_or_default()
+            ),
+        );
+        return Ok(None);
+    }
+    if membership != Membership::default() {
+        return Ok(None);
     }
     let requiring = roadmaps.requiring(targets);
     if requiring.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     let requiring = requiring.into_iter().collect::<Vec<_>>().join(", ");
     Err(at(
@@ -957,8 +972,13 @@ pub(crate) fn open(
         require_reason(&place, &comparison, because.as_ref())?;
         require_answers(&place, &comparison, &answers)?;
         check_answers(args, &answers, because.as_ref(), &comparison)?;
-        require_milestone(&place, args, there.as_ref(), id.as_str(), &asked.targets)?;
     }
+    // of a repeat without a reason nothing is left to judge; one with a reason says again what became of it
+    let off_roadmap = if !repeat || args.off_roadmap.is_some() {
+        kept_reason(&place, args, there.as_ref(), id.as_str(), &asked.targets)?
+    } else {
+        None
+    };
     let earlier = if list.is_empty() {
         Vec::new()
     } else {
@@ -1082,7 +1102,7 @@ pub(crate) fn open(
             Some(Reopening { result, reason })
         }),
         not_compared: comparison.not_compared.clone(),
-        off_roadmap: args.off_roadmap.clone(),
+        off_roadmap,
     });
     let content = if there.is_some() {
         WorkContent::Describe(opening)

@@ -9,7 +9,6 @@
 //! `none` is said only when all of that was read and nothing applies.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::Path;
 
 use canon_model::files::canon_yaml::RoadmapWorks;
 use rusqlite::{params, OptionalExtension as _};
@@ -18,12 +17,13 @@ use serde::{Deserialize, Serialize};
 
 use super::count::{count, Tree, Unread};
 use super::{load_roadmap_section, milestones};
-use crate::cli_error::{failed, CliError};
+use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
 use crate::items::{scenarios, Fate, Lines};
 use crate::works::compare::ItemRef;
 use crate::works::db::DbError;
 use crate::works::find::{self, Found};
 use crate::works::items::Items;
+use crate::works::notices;
 use crate::works::place::Place;
 
 /// What a work is asked for by when it belongs to no milestone.
@@ -64,12 +64,15 @@ pub struct Membership {
 }
 
 impl Membership {
-    /// Whether it is one of those `--milestone <wanted>` asks for.
-    pub(crate) fn is_of(&self, wanted: &str) -> bool {
+    /// Whether it is one of those `--milestone` asks for.
+    pub(crate) fn is_of(&self, wanted: &Wanted) -> bool {
         match wanted {
-            NONE => self.milestones.is_empty() && self.milestones_unknown.is_none(),
-            UNKNOWN => self.milestones_unknown.is_some(),
-            id => self.milestones.iter().any(|held| held.id == id),
+            Wanted::None => *self == Membership::default(),
+            Wanted::Unknown => self.milestones_unknown.is_some(),
+            Wanted::Of { repository, id } => self
+                .milestones
+                .iter()
+                .any(|held| held.repository == *repository && held.id == *id),
         }
     }
 
@@ -117,13 +120,17 @@ struct NotedMilestone {
     title: String,
     /// The members of `links.works` and `links.chains`.
     works: Vec<String>,
-    /// Every name of every item and scenario it counts.
+    /// Every name of every item and scenario of this repository it counts.
     items: BTreeSet<String>,
+    /// The items of other repositories it names, as it writes them. A work about exactly one of them is its work: what lies
+    /// below such an item and what it is called since are in that repository, and are not looked at.
+    elsewhere: Vec<String>,
 }
 
-/// What the roadmap in `repo`, the repository `here`, says of its `items`. `left_out` are the sources of items that do not
-/// read, each with why. It refuses nothing: what cannot be read is noted.
-fn of_files(repo: &Path, here: &str, items: &Items, left_out: &[(String, String)]) -> Noted {
+/// What the roadmap of the repository of `place` says of its `items`. `left_out` are the sources of items that do not read,
+/// each with why. It refuses nothing: what cannot be read is noted.
+fn of_files(place: &Place, items: &Items, left_out: &[(String, String)]) -> Noted {
+    let (repo, here) = (place.repo.as_path(), place.here.as_str());
     let mut noted = Noted::default();
     let section = match load_roadmap_section(repo) {
         Ok(section) => section,
@@ -154,11 +161,12 @@ fn of_files(repo: &Path, here: &str, items: &Items, left_out: &[(String, String)
     if roadmap.is_empty() {
         return noted;
     }
-    let lines = match Lines::read(repo) {
-        Ok(lines) => lines.marked(items),
+    let none = Lines::default();
+    let lines = match notices::lines(place, items) {
+        Ok(lines) => lines.unwrap_or(&none),
         Err(error) => {
             noted.unread.push(error.to_string());
-            Lines::default()
+            &none
         }
     };
     noted.unread.extend(
@@ -173,15 +181,17 @@ fn of_files(repo: &Path, here: &str, items: &Items, left_out: &[(String, String)
             .map(|(source, why)| format!("the source of items `{source}` does not read: {why}")),
     );
     let tree = Tree::of(&items.items);
-    let below = scenarios::below(items, &lines);
+    let below = scenarios::below(items, lines);
     let is_dropped = |id: &str| lines.dropped(id).is_some() || lines.is_retired(id);
     for milestone in roadmap {
         let links = &milestone.links;
         let mut counted = Vec::new();
+        let mut elsewhere = Vec::new();
         for name in &links.items {
             let item = ItemRef::parse(name, here);
-            // as for its state, a milestone counts the items of its own repository
+            // as for its state, a milestone walks the items of its own repository alone
             if item.repository != here {
+                elsewhere.push(name.clone());
                 continue;
             }
             if matches!(lines.fate(&item.item), Fate::Unknown) {
@@ -189,7 +199,7 @@ fn of_files(repo: &Path, here: &str, items: &Items, left_out: &[(String, String)
                     "`{name}`: the lines about it lead back to where they began"
                 ));
             }
-            counted.extend(count(&item.item, &tree, &lines, &is_dropped).0);
+            counted.extend(count(&item.item, &tree, lines, &is_dropped).0);
         }
         let mut names = BTreeSet::new();
         for id in &counted {
@@ -225,6 +235,7 @@ fn of_files(repo: &Path, here: &str, items: &Items, left_out: &[(String, String)
             id: milestone.id,
             title: milestone.title,
             items: names,
+            elsewhere,
         });
     }
     noted
@@ -255,7 +266,7 @@ fn of_here(place: &Place, items: &Items) -> Result<Noted, DbError> {
         )?
         .query_map([&place.here], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(of_files(&place.repo, &place.here, items, &left_out))
+    Ok(of_files(place, items, &left_out))
 }
 
 /// Brings what is noted of the roadmap of this repository up to date with its files.
@@ -285,8 +296,10 @@ pub(crate) fn bring(place: &Place, items: &Items) -> Result<(), CliError> {
 struct Roadmap {
     require: bool,
     milestones: Vec<WorkMilestone>,
-    /// The places in `milestones` of those that count an item.
+    /// The places in `milestones` of those that count an item of the repository.
     by_item: HashMap<String, Vec<usize>>,
+    /// Of those that name an item of another one.
+    elsewhere: HashMap<ItemRef, Vec<usize>>,
     /// And of those that name the work of a row.
     by_work: HashMap<i64, Vec<usize>>,
     /// And of those that name an id no work has yet.
@@ -307,7 +320,12 @@ impl Roadmap {
         }
     }
 
-    fn of(place: &Place, repository: &str, noted: Noted) -> Result<Roadmap, CliError> {
+    fn of(
+        place: &Place,
+        names: &mut find::Names,
+        repository: &str,
+        noted: Noted,
+    ) -> Result<Roadmap, CliError> {
         let mut roadmap = Roadmap {
             require: noted.require,
             not_read: noted
@@ -324,8 +342,12 @@ impl Roadmap {
             for item in milestone.items {
                 roadmap.by_item.entry(item).or_default().push(at);
             }
+            for item in milestone.elsewhere {
+                let item = ItemRef::parse(&item, repository);
+                roadmap.elsewhere.entry(item).or_default().push(at);
+            }
             for name in milestone.works {
-                match find::named(place, repository, &name)? {
+                match names.row(place, repository, &name)? {
                     Some(key) => roadmap.by_work.entry(key).or_default().push(at),
                     None => roadmap.by_name.entry(name).or_default().push(at),
                 }
@@ -340,10 +362,23 @@ impl Roadmap {
     }
 }
 
+/// What `works list --milestone` asks for.
+pub(crate) enum Wanted {
+    /// The works of no milestone.
+    None,
+    /// The works nobody can say it of.
+    Unknown,
+    Of {
+        repository: String,
+        id: String,
+    },
+}
+
 /// The roadmaps one run asks, each read once.
 pub(crate) struct Roadmaps<'p> {
     place: &'p Place,
     read: BTreeMap<String, Roadmap>,
+    names: find::Names,
 }
 
 impl<'p> Roadmaps<'p> {
@@ -351,10 +386,11 @@ impl<'p> Roadmaps<'p> {
         Roadmaps {
             place,
             read: BTreeMap::new(),
+            names: find::Names::default(),
         }
     }
 
-    fn roadmap(&self, repository: &str) -> Result<Roadmap, CliError> {
+    fn roadmap(&mut self, repository: &str) -> Result<Roadmap, CliError> {
         let place = self.place;
         let covered = place.covered.iter().find(|held| held.name == repository);
         let covered = match covered {
@@ -389,7 +425,60 @@ impl<'p> Roadmaps<'p> {
                 }
             }
         };
-        Roadmap::of(place, repository, noted)
+        Roadmap::of(place, &mut self.names, repository, noted)
+    }
+
+    /// Reads `--milestone <wanted>`: `none`, `unknown`, the id of a milestone of this repository, or
+    /// `<owner/name>:<id>` for one of another.
+    ///
+    /// # Errors
+    /// The roadmap it names has no such milestone, or was not read.
+    pub(crate) fn wanted(&mut self, wanted: &str) -> Result<Wanted, CliError> {
+        match wanted {
+            NONE => return Ok(Wanted::None),
+            UNKNOWN => return Ok(Wanted::Unknown),
+            _ => {}
+        }
+        let place = self.place;
+        let (repository, id) = wanted
+            .rsplit_once(':')
+            .unwrap_or((place.here.as_str(), wanted));
+        self.ensure(repository)?;
+        let roadmap = &self.read[repository];
+        if roadmap.milestones.iter().any(|held| held.id == id) {
+            return Ok(Wanted::Of {
+                repository: repository.to_string(),
+                id: id.to_string(),
+            });
+        }
+        // of a roadmap that gave no milestone and did not read, nobody can say that it has not this one
+        if roadmap.is_closed || (roadmap.milestones.is_empty() && !roadmap.not_read.is_empty()) {
+            let why: Vec<&str> = roadmap
+                .not_read
+                .iter()
+                .map(|out| out.reason.as_str())
+                .collect();
+            let why = match why.as_slice() {
+                [] => String::new(),
+                why => format!(": {}", why.join("; ")),
+            };
+            return Err(refused(
+                "ROADMAP_UNAVAILABLE",
+                format!("the roadmap of `{repository}` was not read, so nobody can say which works are of its milestone `{id}`{why}"),
+            )
+            .field("/milestone")
+            .hint(atip::Hint::text(
+                "run the same command again once the roadmap can be read; `--milestone unknown` shows the works nobody can say it of",
+            )));
+        }
+        Err(refused(
+            "MILESTONE_NOT_FOUND",
+            format!("there is no milestone `{id}` in the roadmap of `{repository}`"),
+        )
+        .field("/milestone")
+        .hint(atip::Hint::text(
+            "`canon milestones list` shows the milestones of a repository; name one of another as `<owner/name>:<id>`",
+        )))
     }
 
     fn ensure(&mut self, repository: &str) -> Result<(), CliError> {
@@ -431,13 +520,16 @@ impl<'p> Roadmaps<'p> {
                 None => roadmap.by_name.get(id),
             };
             found.extend(named.into_iter().flatten().map(|at| (repository, *at)));
+            for target in items.clone() {
+                let counting = if target.repository == repository {
+                    roadmap.by_item.get(&target.item)
+                } else {
+                    roadmap.elsewhere.get(target)
+                };
+                found.extend(counting.into_iter().flatten().map(|at| (repository, *at)));
+            }
             unknown.not_read.extend(roadmap.not_read.iter().cloned());
             closed += usize::from(roadmap.is_closed);
-        }
-        for target in items {
-            let repository = target.repository.as_str();
-            let counting = self.read[repository].by_item.get(&target.item);
-            found.extend(counting.into_iter().flatten().map(|at| (repository, *at)));
         }
         unknown.closed_repositories = Some(closed).filter(|count| *count > 0);
         Ok(Membership {

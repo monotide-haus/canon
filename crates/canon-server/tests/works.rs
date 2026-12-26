@@ -1250,7 +1250,9 @@ fn a_run_is_told_which_repositories_the_token_covers_and_may_write() {
             ..Call::default()
         };
         world.ok("works.list", json!({}), call);
-        let (_, place) = world.told().pop().unwrap();
+        // a run that reads another repository for a later call may be told of meanwhile
+        let mut told = world.told().into_iter();
+        let (_, place) = told.find(|(command, _)| command == "works list").unwrap();
         assert_eq!(place.here, REPOSITORY);
         place
             .repositories
@@ -1394,6 +1396,9 @@ fn a_token_that_only_reads_does_not_learn_what_a_private_work_is_about() {
 #[test]
 fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     let world = World::new();
+    // nobody called yet: every repository is read, so that the calls below start no run but their own
+    world.operations.works().unwrap().catch_up();
+    world.told();
     world.ok("status", json!({}), Call::default());
     assert!(
         world.told().is_empty(),
@@ -1401,7 +1406,6 @@ fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     );
     let seen = || {
         world.ok("works.list", json!({}), Call::default());
-        // the first run the call starts tells the database, and that may be one that reads another repository
         let told = world.told().into_iter();
         told.flat_map(|(_, place)| place.seen).collect::<Vec<_>>()
     };
@@ -1729,5 +1733,78 @@ fn directives_server_07_only_a_repository_with_a_settled_line_is_read_again_afte
     assert!(
         subject("three"),
         "the state of the item can rest on the record"
+    );
+}
+
+/// An opening by Bo in the other repository on an item of the first.
+fn opened_across(world: &World) -> String {
+    let input = json!({"items": [format!("{REPOSITORY}:standing#tests")]});
+    let call = Call {
+        repository: OTHER,
+        who: BO,
+        key: Some("across"),
+        ..Call::default()
+    };
+    id_of(&world.ok("works.open", input, call))
+}
+
+fn from_other() -> Call<'static> {
+    Call {
+        repository: OTHER,
+        who: BO,
+        ..Call::default()
+    }
+}
+
+#[test]
+fn works_milestone_16_a_get_and_a_list_answer_while_another_repository_is_read() {
+    let world = World::new();
+    let work = opened_across(&world);
+    world.operations.works().unwrap().catch_up();
+    world.hold("index", true);
+    // a write has its repository read again, and that run is held
+    world.open("standing#issues", "k2");
+    world.until_held();
+    // had they waited for it, the reason would be that it was not read in time
+    let not_read = json!([{"name": REPOSITORY, "reason": "the server is reading it"}]);
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(shown["milestonesUnknown"]["notRead"], not_read, "{shown:#}");
+    let list = world.ok("works.list", json!({}), from_other());
+    assert_eq!(list["works"][0]["milestonesUnknown"]["notRead"], not_read, "{list:#}");
+    world.hold("index", false);
+    until("the repository is read", || {
+        let shown = world.ok("works.get", json!({"id": work}), from_other());
+        shown["milestonesUnknown"].is_null()
+    });
+}
+
+#[test]
+fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
+    let world = World::new();
+    let work = opened_across(&world);
+    let works = world.operations.works().unwrap();
+    works.catch_up();
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
+
+    // the roadmap comes with a push of code, which the server fetches on its own
+    let checkout = world.fixture.work();
+    let milestone = json!({"id": "first", "title": "First", "order": 1, "links": {"items": ["standing#tests"]}});
+    fs::create_dir_all(checkout.join("spec")).unwrap();
+    let roadmap = json!({"schemaVersion": 2, "milestones": [milestone]});
+    fs::write(checkout.join("spec/roadmap.json"), roadmap.to_string()).unwrap();
+    git(&checkout, &["add", "spec/roadmap.json"]);
+    git(&checkout, &["commit", "-q", "-m", "a roadmap"]);
+    let host = world.fixture.host().display().to_string();
+    git(&checkout, &["push", "-q", &host, "main"]);
+    let fetched = "+refs/heads/*:refs/remotes/origin/*";
+    git(&world.folder(REPOSITORY), &["fetch", "-q", &host, fetched]);
+
+    works.catch_up();
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(
+        shown["milestones"],
+        json!([{"repository": REPOSITORY, "id": "first", "title": "First"}]),
+        "{shown:#}"
     );
 }

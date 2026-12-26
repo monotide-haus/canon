@@ -12,7 +12,7 @@ canon says what became of the directives a team was given, from the works and it
 - `--directive directive:41` is refused: the number stands alone, `--directive 41`. Records that have the prefix are read without it.
 - A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=directive_event/` before it can use `canon directives mark`, which refuses and names the line until it is there. A repository that uses no such line is told nothing.
 - The same holds for `roadmap.works`.
-- With a roadmap, the answers of `works list` and `works get` have the milestones of each work.
+- With a roadmap, the answers of `works list` and `works get` have the milestones of each work, and `works list` also has when each work moved and what stands.
 
 ### Added
 
@@ -21,8 +21,9 @@ canon says what became of the directives a team was given, from the works and it
 - `canon directives mark` says what no work can say: `settled --into <item>`, `answered --decision <reference>`, `nothing --reason <why>`, and `open --reason <why>` to open it again. A settled directive is done by itself once each item is built after that line. Each is one record of the new kind `directive_event`.
 - On a canon server the works, lines and items of all repositories count. Where something could not be read the state is `unknown`: each line says how many things that are, and the answer names each once; of one the caller may not read it says only that there is one, and only when that repository names the number.
 - A `json` source of `items.sources` can say what its entries are built by. `scenarios: <member>` lists the scenarios of an entry, and a brief that names `<source>#<id>` puts its scenarios below it. `built_by: scenarios` builds an entry by the evidence of its scenarios alone: finished works and survey rows are shown and are no ground, evidence the gate refuses as stale is none, and a test the gate only says is missing counts. `open_while: <member>` keeps an entry open while that member says what is still missing. `canon items list` names what holds such an entry back as `rowEvidence`, and `canon gate check` tells, without failing, of an id that is no scenario (`unknown_scenarios`).
-- `canon works list` and `works get` name the milestones of a work: those whose roadmap names it or counts an item it is about, scenarios below a named item included. `milestonesUnknown` says when not everything was read. `canon works list --milestone <id|none|unknown>` picks.
+- `canon works list` and `works get` name the milestones of a work: those whose roadmap names it or counts an item it is about, scenarios below a named item included. `milestonesUnknown` says when not everything was read; neither command waits for another repository to be read. `canon works list --milestone <id|none|unknown>` picks, `<owner/name>:<id>` for a milestone of another repository; an id no roadmap has is refused.
 - `roadmap.works: require` in `canon.yaml`: `canon works open` and `works describe` refuse a work of no milestone with `WORK_MILESTONE_REQUIRED` until `--off-roadmap <reason>` says why; `works get` shows the reason.
+- Each row of `canon works list` has `movedAt` and the `waits` that stand, and a question, wait or block says `at`, when it was asked or began.
 
 ## 0.66.0 (unreleased)
 

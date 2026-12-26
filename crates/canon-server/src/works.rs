@@ -185,11 +185,11 @@ impl Works {
         others: Others,
     ) -> Result<WorksPlace, StoreError> {
         let repositories = self.records.repositories()?;
-        let rest = || repositories.iter().filter(|held| *held != here);
+        let rest = repositories.iter().filter(|held| *held != here);
         let mut not_ready = match others {
             Others::Unasked => HashMap::new(),
-            Others::Awaited => self.bring(&rest().collect::<Vec<_>>(), READING),
-            Others::AsHeld => self.as_held(rest()),
+            Others::Awaited => self.bring(&rest.collect::<Vec<_>>(), READING),
+            Others::AsHeld => self.as_held(rest),
         };
         // canon writes a work for an agent alone
         let writes = caller.may_write && caller.kind == Kind::Agent;

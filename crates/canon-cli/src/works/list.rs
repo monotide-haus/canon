@@ -24,22 +24,20 @@ fn state_of(wanted: StateArg) -> WorkState {
         StateArg::Withdrawn => WorkState::Withdrawn,
     }
 }
-
-/// The waits of a work that stand and whose time is over.
-fn overdue(found: &Found, now: DateTime<Utc>) -> Vec<Wait> {
-    let is_over = |stop: Stop<'_>| stop.until.is_some_and(|until| until <= now);
-    if found.state() != WorkState::Open || !found.work.stops().any(is_over) {
+/// Those of the standing `waits` of an open work whose time is over.
+fn overdue(found: &Found, waits: &[Wait], now: DateTime<Utc>) -> Vec<Wait> {
+    let is_over = |stop: &Stop<'_>| stop.until.is_some_and(|until| until <= now);
+    if found.state() != WorkState::Open {
         return Vec::new();
     }
     let over: Vec<String> = found
         .work
         .stops()
-        .filter(|stop| is_over(*stop))
+        .filter(is_over)
         .map(|stop| stop.id.to_string())
         .collect();
-    let mut waits = view::waits(found);
-    waits.retain(|wait| wait.settled.is_none() && over.contains(&wait.event));
-    waits
+    let held = waits.iter().filter(|wait| over.contains(&wait.event));
+    held.cloned().collect()
 }
 
 fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliError> {
@@ -90,6 +88,11 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliEr
     let now = Utc::now();
     let mut works = Vec::new();
     let mut roadmaps = Roadmaps::new(&place);
+    let asked = args
+        .milestone
+        .as_deref()
+        .map(|wanted| roadmaps.wanted(wanted))
+        .transpose()?;
     for key in keys {
         let found = find::load(&place, key)?;
         let opening = found.work.opening().map(|(_, opening)| opening);
@@ -123,22 +126,23 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliEr
             continue;
         }
         let membership = roadmaps.of(&found)?;
-        let is_of_milestone = args
-            .milestone
-            .as_deref()
-            .is_none_or(|wanted| membership.is_of(wanted));
-        if is_of_milestone {
-            works.push(WorkListed {
-                membership,
-                work: view::line(&place, &found)?,
-                given: view::given(&place, &found)?,
-                former_ids: view::former_ids(&found),
-                opened_at: view::opened_at(&found),
-                directives: found.work.directives().map(str::to_string).collect(),
-                branches: found.work.branches().to_vec(),
-                overdue: overdue(&found, now),
-            });
+        if asked.as_ref().is_some_and(|asked| !membership.is_of(asked)) {
+            continue;
         }
+        let mut waits = view::waits(&found);
+        waits.retain(|wait| wait.settled.is_none());
+        works.push(WorkListed {
+            membership,
+            work: view::line(&place, &found)?,
+            given: view::given(&place, &found)?,
+            former_ids: view::former_ids(&found),
+            opened_at: view::opened_at(&found),
+            moved_at: found.work.moved_at().map(view::time),
+            directives: found.work.directives().map(str::to_string).collect(),
+            branches: found.work.branches().to_vec(),
+            overdue: overdue(&found, &waits, now),
+            waits,
+        });
     }
     let (works, meta) =
         crate::paging::paginate("works list", works, |listed| listed.work.id.clone(), &page)?;
@@ -167,13 +171,17 @@ pub(crate) fn run(args: &WorkListArgs) -> u8 {
                 if let Some(milestones) = listed.membership.text(&here) {
                     crate::say!(false, "  milestones: {milestones}");
                 }
-                for wait in &listed.overdue {
-                    crate::say!(
-                        false,
-                        "  its wait for {} was over at {}",
-                        wait.on,
-                        wait.until.as_deref().unwrap_or_default()
-                    );
+                for wait in &listed.waits {
+                    if listed.overdue.iter().any(|over| over.event == wait.event) {
+                        crate::say!(
+                            false,
+                            "  its wait for {} was over at {}",
+                            wait.on,
+                            wait.until.as_deref().unwrap_or_default()
+                        );
+                    } else {
+                        crate::say!(false, "  {}: {}", wait.kind, wait.on);
+                    }
                 }
             }
             if report.works.is_empty() {

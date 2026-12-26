@@ -90,3 +90,83 @@ Feature: works milestone
     Given a work whose items are in a repository the server did not read, or the caller may not read
     When the work is asked for
     Then its milestones are unknown, and a repository that may not be read is a count without a name
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:37Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.10
+  Scenario: A split item stays of its milestone and its parts join it
+    Given a milestone that names a section that is then split in two
+    When works about the whole and about a part are asked for, before and after the roadmap names one part
+    Then both are of the milestone, and then what was about the whole and not the other part
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:37Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.11
+  Scenario: A milestone has the works and items it names of another repository
+    Given milestones that name a work of another repository and an item of another one
+    When works are asked for and listed by those milestones, also while the roadmap cannot be read
+    Then each is of the milestones that name it or its item, one of another repository is asked for with its name, and one of a roadmap not read is refused
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:37Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.12
+  Scenario: A line about an item that does not read leaves the milestones unknown
+    Given a repository with `roadmap.works: require` and a line about an item that does not read
+    When works are opened and asked for
+    Then nothing is asked, what was found is named, and the milestones are also unknown
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:38Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.13
+  Scenario: A repository the server does not keep is a count, and a work of none is of none
+    Given a work about an item of a repository the server does not keep, and a work of no repository
+    When both are asked for and listed
+    Then the first is unknown with a count of repositories, and the second is of none
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:38Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.14
+  Scenario: A reason is not kept for a work a milestone has
+    Given a repository with `roadmap.works: require`
+    When a work a milestone has is opened with `--off-roadmap`, and one nobody can say it of
+    Then the reason of the first is not recorded and the answer says so, and that of the second is kept
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:38Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.15
+  Scenario: A milestone nobody has is refused, and so is one of a roadmap not read
+    Given a roadmap with one milestone
+    When the list is asked for an id it does not have, of a repository that cannot be seen, and of a roadmap that does not read
+    Then each is refused, the first as not found and the others as not read, and none as an empty list
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:38Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.16
+  Scenario: A get and a list answer while another repository is read
+    Given a server that is reading a repository again after a write
+    When a work of another repository that is about its items is asked for and listed
+    Then both answer without waiting and say that the repository is being read
+
+  # canon: {"schema":1,"at":"2026-12-26T12:09:38Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-67-directives.F5
+  @works.milestone.17
+  Scenario: A fetched roadmap is seen without a write
+    Given a work about an item of a repository whose roadmap then comes with a push of code
+    When the server fetches the code and catches up
+    Then the work is of the milestone, though nothing was written

@@ -167,6 +167,7 @@ pub(crate) fn waits(found: &Found) -> Vec<Wait> {
             reference: stop.reference.map(str::to_string),
             note: stop.note.map(str::to_string),
             until: stop.until.map(time),
+            at: stop.at.map(time),
             settled: settled.get(&stop.id).map(|(end, settlement)| Settled {
                 at: time(end.envelope.at),
                 by: end.envelope.actor.agent_id.clone(),

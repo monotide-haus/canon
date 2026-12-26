@@ -2311,3 +2311,60 @@ fn an_id_with_the_path_of_its_file_is_taken_like_any_other() {
         "{deferred}"
     );
 }
+
+#[test]
+fn works_list_01_a_row_says_when_the_work_moved_and_what_stands() {
+    let shop = shop();
+    let line = json!({
+        "id": "w1", "title": "Refunds", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "lastNumber": 1,
+        "asks": [{"whom": "the owner", "at": "2026-10-03T10:00:00Z"}], "waits": [{"what": "the release"}]
+    });
+    write(shop.repo(), ".home/works.ndjson", &format!("{line}\n"));
+    shop.ok("importer", &["works-import", "--file", ".home/works.ndjson"]);
+    let row = |work: &str| {
+        let list = shop.ok("ada", &["works", "list"]);
+        let mut rows = list["works"].as_array().unwrap().iter();
+        rows.find(|row| row["id"] == work).unwrap().clone()
+    };
+    let stands = |row: &Value| -> Vec<(Value, Value)> {
+        let waits = row["waits"].as_array().into_iter().flatten();
+        waits
+            .map(|wait| (wait["on"].clone(), wait["at"].clone()))
+            .collect()
+    };
+    // of a work of another tool: the time its file gives the question, and none for a wait, whose time no file says
+    let brought = row("w1");
+    assert_eq!(brought["movedAt"], "2026-10-01T10:00:00Z", "{brought:#}");
+    assert_eq!(
+        stands(&brought),
+        [
+            (json!("the owner"), json!("2026-10-03T10:00:00Z")),
+            (json!("the release"), Value::Null)
+        ]
+    );
+
+    let id = shop.opened("ada", &["design#login"]);
+    let asked = shop.ok("ada", &["works", "ask", &id, "--whom", "sam"]);
+    let asked = asked["event"].as_str().unwrap();
+    shop.ok("ada", &["works", "wait", &id, "--on", "the build"]);
+    shop.ok(
+        "ada",
+        &["works", "settle", &id, "--event", asked, "--note", "yes"],
+    );
+    // to the second, as answers say a time
+    let second = |at: &Value| format!("{}Z", &at.as_str().unwrap()[..19]);
+    let moved = json!(second(&shop.event(&id, "settle")["at"]));
+    let waiting = row(&id);
+    assert_eq!(waiting["movedAt"], moved, "{waiting:#}");
+    // the settled question is left out
+    let began = json!(second(&shop.event(&id, "wait")["at"]));
+    assert_eq!(stands(&waiting), [(json!("the build"), began.clone())]);
+    let shown = shop.ok("ada", &["works", "get", &id]);
+    assert_eq!(shown["waits"][0]["at"], began, "{shown:#}");
+
+    // a saved draft is no event
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    write(shop.repo(), ".home/draft.md", "## Next\n\nGo on.\n");
+    shop.ok("ada", &["works", "save", &id, "--file", ".home/draft.md"]);
+    assert_eq!(row(&id)["movedAt"], moved);
+}

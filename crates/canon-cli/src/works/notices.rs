@@ -1,7 +1,7 @@
 //! What a holder is told of the items its work is about (`docs/design/plan-graph.md`, "Replacing a design"): one means
 //! something else now, or is dropped. A session is told once of each such line, with the answer of its next command, as of a
-//! take-over; `works open` and `works list` say nothing of items and read no line of them
-//! ([`Place::enter_without_items`]). `works get` names the changed items that nobody looked at for the work.
+//! take-over; `works open` and `works list` say nothing of items ([`Place::enter_without_items`]) and read their lines only
+//! to judge which milestones a work belongs to. `works get` names the changed items that nobody looked at for the work.
 
 use std::path::Path;
 
@@ -282,7 +282,7 @@ fn of_kept(place: &Place, caller: &Caller) -> Result<(), DbError> {
 }
 
 /// The lines of this repository as this run first read them.
-fn lines<'p>(place: &'p Place, items: &Items) -> Result<Option<&'p Lines>, CliError> {
+pub(crate) fn lines<'p>(place: &'p Place, items: &Items) -> Result<Option<&'p Lines>, CliError> {
     if let Some(lines) = place.lines.get() {
         return Ok(lines.as_ref());
     }

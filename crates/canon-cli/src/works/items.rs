@@ -1524,10 +1524,10 @@ impl Items {
     }
 }
 
-/// Each entry of a source with `scenarios` that lists an id that is no scenario, with the ids; and each such source that
-/// cannot be read, with why. Nothing is read in a repository without such a source, and settings that do not read name none:
-/// the commands about items say why.
-pub(crate) fn unlisted_scenarios(repo: &Path) -> Vec<String> {
+/// Each entry of a source with `scenarios` that lists an id that is no scenario, with the ids; and apart from them each such
+/// source that cannot be read, with why. Nothing is read in a repository without such a source, and settings that do not read
+/// name none: the commands about items say why.
+pub(crate) fn unlisted_scenarios(repo: &Path) -> (Vec<String>, Vec<String>) {
     let listing: Vec<String> = configured(repo, None)
         .unwrap_or_default()
         .into_iter()
@@ -1535,24 +1535,28 @@ pub(crate) fn unlisted_scenarios(repo: &Path) -> Vec<String> {
         .map(|source| source.id)
         .collect();
     if listing.is_empty() {
-        return Vec::new();
+        return Default::default();
     }
     let (items, left_out) = match Items::read_apart(repo) {
         Ok(read) => read,
-        Err(error) => return vec![format!("the items cannot be read: {}", error.message())],
+        Err(error) => {
+            let why = format!("the items cannot be read: {}", error.message());
+            return (Vec::new(), vec![why]);
+        }
     };
-    let mut found: Vec<String> = items
+    let mut entries: Vec<String> = items
         .rows
         .iter()
         .filter(|(_, row)| !row.unknown.is_empty())
         .map(|(id, row)| format!("{id}: {}", row.unknown.join(", ")))
         .collect();
-    found.sort_unstable();
+    entries.sort_unstable();
     let unread = left_out
         .iter()
-        .filter(|out| out.source == SCENARIOS || listing.contains(&out.source));
-    found.extend(unread.map(|out| format!("{}: {}", out.source, out.error.message())));
-    found
+        .filter(|out| out.source == SCENARIOS || listing.contains(&out.source))
+        .map(|out| format!("{}: {}", out.source, out.error.message()))
+        .collect();
+    (entries, unread)
 }
 
 fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {

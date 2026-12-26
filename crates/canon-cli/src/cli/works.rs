@@ -292,7 +292,7 @@ pub struct WorkListArgs {
     /// Only the works done separately that no other agent has looked at
     #[arg(long)]
     pub unread_separate: bool,
-    /// Only the works of this milestone; `none` for those of no milestone, `unknown` for those nobody can say it of
+    /// Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of
     #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
     pub milestone: Option<String>,
     #[command(flatten)]

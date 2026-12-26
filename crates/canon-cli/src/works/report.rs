@@ -285,7 +285,7 @@ pub struct WorkReport {
 }
 
 impl Report for WorkReport {
-    /// 1.1: `notLookedAtSince`. 1.2: `milestones`, `milestonesUnknown` and `offRoadmap`.
+    /// 1.1: `notLookedAtSince`. 1.2: `milestones`, `milestonesUnknown`, `offRoadmap` and the `at` of a wait.
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 
@@ -339,6 +339,10 @@ pub struct Wait {
     /// When a wait ends at the latest.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,
+    /// When it was asked or began. Absent for one of another tool that said no time: its file can say one of a question, and
+    /// none of a wait.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
     /// What ended it; absent while it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settled: Option<Settled>,
@@ -392,6 +396,10 @@ pub struct WorkListed {
     pub former_ids: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_at: Option<String>,
+    /// When something was last said of it: the time of its last event. Of an imported work that nothing was said of since, when
+    /// it ended there, else when its brief was written or it was opened. A saved draft is no event and does not move it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved_at: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -399,6 +407,9 @@ pub struct WorkListed {
     /// The waits that stand and whose time is over.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub overdue: Vec<Wait>,
+    /// The questions, waits and blocks that stand, as `works get` shows them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<Wait>,
     #[serde(flatten)]
     pub membership: Membership,
 }
@@ -414,7 +425,7 @@ pub struct WorkListReport {
 }
 
 impl Report for WorkListReport {
-    /// 1.1: `milestones` and `milestonesUnknown` of each work.
+    /// 1.1: `milestones`, `milestonesUnknown`, `movedAt` and `waits` of each work.
     const SCHEMA_VERSION: &'static str = "1.1";
 }
 
