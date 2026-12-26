@@ -684,6 +684,13 @@ fn check_one(
         || (unread_concerns(repo, &checked.change), None),
         |granted| (granted.concerns, Some(granted.untouched)),
     );
+    // The approval's `change_state` record is a target too; a repair of the line alone writes none.
+    if write_line && !repair_line_only {
+        crate::write_mode::check_kinds_writable(
+            &repo.join("canon.yaml"),
+            &[canon_model::RecordKind::ChangeState],
+        )?;
+    }
     Ok(Checked {
         change: checked.change,
         brief: checked.brief,

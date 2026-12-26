@@ -1605,9 +1605,9 @@ mod tests {
     }
 
     /// review.add.20 (0.15 D1, 0.23 D5): the pins are computed from the
-    /// corpus: the scenario's digest, and an empty list of checks when it
-    /// has no evidence, then the latest evidence's verdict (and the identity
-    /// of its checks) once it does.
+    /// corpus: the scenario's own digest, and an empty list of checks when it
+    /// has no evidence, then per role the latest evidence's verdict and the
+    /// identity of its checks once it does.
     #[test]
     fn pins_the_scenario_digest_and_what_its_latest_evidence_says() {
         let dir = repo_with_scenario();
@@ -1617,6 +1617,11 @@ mod tests {
             .clone()
             .expect("review add always pins");
         assert_eq!(pins.scenario_digest, indexed_digest(&dir));
+        assert_eq!(
+            pins.scenario_digest_scope,
+            PinnedSpec::Scenario,
+            "the record's own digest, not the file's"
+        );
         assert_eq!(
             pins.checks,
             Some(Vec::new()),
@@ -1628,21 +1633,43 @@ mod tests {
         );
 
         let a = args();
-        let envelope = Envelope::new(
-            1,
-            RecordKind::Evidence,
-            Utc::now(),
-            Actor::new("impl", RoleId::parse("implementer").unwrap()),
-        );
-        let record = EvidenceRecord::new(
-            envelope,
-            None,
-            Some(a.scenario_ids[0].clone()),
-            None,
+        let attest = |role: &str, seconds: i64, verdict: EvidenceVerdict, cases: &[&str]| {
+            let envelope = Envelope::new(
+                1,
+                RecordKind::Evidence,
+                Utc::now() + chrono::Duration::seconds(seconds),
+                Actor::new(role, RoleId::parse(role).unwrap()),
+            );
+            let mut record = EvidenceRecord::new(
+                envelope,
+                None,
+                Some(a.scenario_ids[0].clone()),
+                None,
+                verdict,
+            )
+            .with_project_id(a.project_id.clone());
+            record.attachments = cases
+                .iter()
+                .map(|case| canon_model::EvidenceAttachment {
+                    path: "reports/junit.xml".into(),
+                    sha256: "a".repeat(64),
+                    format: Some(canon_model::ReportFormat::Junit),
+                    case: Some((*case).to_string()),
+                    outcome: Some(canon_model::ReportOutcome::Passed),
+                    test_file: None,
+                    test_symbol: None,
+                })
+                .collect();
+            ledger(&dir).write(&record).unwrap();
+        };
+        attest("implementer", -60, EvidenceVerdict::Divergent, &["before"]);
+        attest(
+            "implementer",
+            0,
             EvidenceVerdict::Faithful,
-        )
-        .with_project_id(a.project_id.clone());
-        ledger(&dir).write(&record).unwrap();
+            &["opens", "closes"],
+        );
+        attest("reviewer", 0, EvidenceVerdict::Divergent, &["looked"]);
         assert_eq!(
             run_add(
                 dir.path(),
@@ -1657,12 +1684,26 @@ mod tests {
             .into_iter()
             .find(|r| r.reviewer == "reviewer-2")
             .unwrap();
-        let checks = second.pins.unwrap().checks.unwrap();
-        assert_eq!(checks.len(), 1);
+        let pins = second.pins.unwrap();
+        let check = |role: &str, verdict, cases: &[&str]| {
+            canon_model::CheckPin::for_verification(
+                Some(role.to_string()),
+                verdict,
+                cases.iter().map(|case| format!("junit:{case}")).collect(),
+            )
+        };
         assert_eq!(
-            (checks[0].role.as_deref(), checks[0].verification),
-            (Some("implementer"), Some(EvidenceVerdict::Faithful))
+            pins.checks,
+            Some(vec![
+                check(
+                    "implementer",
+                    EvidenceVerdict::Faithful,
+                    &["closes", "opens"]
+                ),
+                check("reviewer", EvidenceVerdict::Divergent, &["looked"]),
+            ])
         );
+        assert!(pins.evidence.is_empty(), "no record id is pinned");
     }
 
     /// review.add.26 (0.15 D4): the outcome and reviewer runtime land on the record.

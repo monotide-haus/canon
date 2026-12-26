@@ -70,6 +70,11 @@ fn gate(repo: &Path, exit: i32) -> String {
 /// A repo with `require_review` over every scenario, both scenarios
 /// attested by `impl-agent` and reviewed (pinned) by `reviewer-2`.
 fn reviewed_repo() -> tempfile::TempDir {
+    reviewed_repo_of(BASE, None)
+}
+
+/// [`reviewed_repo`] over `feature`, with the subject `subject` made first when it is given one.
+fn reviewed_repo_of(feature: &str, subject: Option<&str>) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     assert!(Command::new("git")
@@ -86,7 +91,15 @@ fn reviewed_repo() -> tempfile::TempDir {
         "spec_coverage:\n  require_review:\n    scope: []\n",
     )
     .unwrap();
-    write_feature(repo, BASE);
+    if let Some(id) = subject {
+        ok(
+            repo,
+            &[
+                "subjects", "create", "--id", id, "--domain", "dev", "--title", id,
+            ],
+        );
+    }
+    write_feature(repo, feature);
     for id in ["cart.add.01", "cart.add.02"] {
         ok(
             repo,
@@ -169,8 +182,42 @@ fn editing_a_scenarios_steps_stales_only_that_scenario() {
         ),
     );
     let out = gate(repo, 1);
-    assert!(out.contains(&stale_line("cart.add.02")), "{out}");
+    let stale = out
+        .lines()
+        .find(|line| line.contains(&stale_line("cart.add.02")))
+        .unwrap_or_else(|| panic!("cart.add.02 is reported: {out}"));
+    assert!(
+        stale.contains("its spec changed (the scenario's digest is not the pinned one)"),
+        "{stale}"
+    );
     assert!(!out.contains("cart.add.01"), "{out}");
+}
+
+/// review.add.22: a pinned review lets its subject enter verifying with the gate clean; once the scenario's text changes
+/// and `canon inventory sync` records it, the gate says the review is stale because the spec changed.
+#[test]
+fn review_add_22_an_edited_scenario_turns_its_pinned_review_stale() {
+    let feature = BASE.replace("@cart.add.", "@subject:cart\n  @cart.add.");
+    let dir = reviewed_repo_of(&feature, Some("cart"));
+    let repo = dir.path();
+    for state in ["specced", "building", "verifying"] {
+        ok(repo, &["subjects", "move", "cart", "--to", state]);
+    }
+    gate(repo, 0);
+    write_feature(
+        repo,
+        &feature.replace(
+            "Then the cart holds that item",
+            "Then the cart holds that item exactly once",
+        ),
+    );
+    let out = gate(repo, 1);
+    let stale = out
+        .lines()
+        .find(|line| line.contains(&stale_line("cart.add.01")))
+        .unwrap_or_else(|| panic!("cart.add.01 is reported: {out}"));
+    assert!(stale.contains("stale review by `reviewer-2`"), "{stale}");
+    assert!(stale.contains("its spec changed"), "{stale}");
 }
 
 /// review.add.106: a scenario without a review, or with one that is no longer current, is cleared by a review of that scenario

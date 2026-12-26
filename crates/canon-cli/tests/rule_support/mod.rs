@@ -497,7 +497,12 @@ pub fn run_empty_with(words: &[String], envs: &[(&str, &str)]) -> Outcome {
     let home = TempDir::new().expect("an empty home");
     let before = tree(scratch.path());
     let mut argv = words.to_vec();
-    argv.push("--json".to_string());
+    // `--json` is an option: written after a `--`, it would be read as one more operand.
+    let options_end = argv
+        .iter()
+        .position(|word| word == "--")
+        .unwrap_or(argv.len());
+    argv.insert(options_end, "--json".to_string());
     // No ambient `CANON_*` at all: the environment is an input of a validator (spec 11.7), and the checker's own is empty.
     let mut command = hermetic::canon();
     command

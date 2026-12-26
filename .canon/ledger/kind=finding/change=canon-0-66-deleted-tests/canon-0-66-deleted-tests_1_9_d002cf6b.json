@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:45.936973899Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:11db621fae8f3c81e5f7fd3e1f861a404ce2e10e2cc95d4a03985e37decc0744",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "    fn format_files_01_every_file_schema_carries_its_id() {",
+    "prefix": "ts permanent `$id`.\n    #[test]\n",
+    "suffix": "\n        let schemas = file_sche"
+  },
+  "file_ref": "crates/canon-model/src/schema_export.rs:258",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "format.files.01"
+  ],
+  "schema": 3,
+  "seq": 9,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "The scenario says cargo xtask write writes five file schemas, the named test asserts eight (allowed-signers, workflow and scale besides the five). The scenario text is out of date.",
+  "worktree_dirty": false
+}

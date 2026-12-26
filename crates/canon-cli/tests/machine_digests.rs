@@ -130,30 +130,35 @@ fn repo() -> TempDir {
             "subjects", "create", "--id", "s", "--domain", "dev", "--title", "S", "--json",
         ],
     ));
-    for change in ["a", "b"] {
-        done(&canon(
-            repo,
-            None,
-            &[
-                "changes",
-                "create",
-                "--actor",
-                "author",
-                "--session",
-                "author-session",
-                "--id",
-                change,
-                "--subject",
-                "s",
-                "--title",
-                change,
-                "--json",
-            ],
-        ));
-        std::fs::write(brief_path(repo, change), BRIEF).unwrap();
-        attribute(repo, change);
+    for id in ["a", "b"] {
+        change(repo, id);
     }
     dir
+}
+
+/// The change `id` of the subject `s`, with a clean brief.
+fn change(repo: &Path, id: &str) {
+    done(&canon(
+        repo,
+        None,
+        &[
+            "changes",
+            "create",
+            "--actor",
+            "author",
+            "--session",
+            "author-session",
+            "--id",
+            id,
+            "--subject",
+            "s",
+            "--title",
+            id,
+            "--json",
+        ],
+    ));
+    std::fs::write(brief_path(repo, id), BRIEF).unwrap();
+    attribute(repo, id);
 }
 
 /// `briefs get <change> --body` in `session`: the digest it showed.
@@ -582,15 +587,28 @@ fn subject_short_number_03_a_record_id_is_shown_as_its_short_number() {
     assert!(!answer.contains(&long), "{answer}");
 }
 
-/// subject.short-number.04 (F2, failure): the change's slug, a name, is shown whole. That a session id is shown whole
-/// is the unit test of `short`.
+/// subject.short-number.04 (F2, failure): the change's slug, a name, is shown whole, also when parts of it are written as
+/// a commit hash and as an id, which are shown short where they stand alone. That a session id is shown whole is the unit
+/// test of `short`.
 #[test]
 fn subject_short_number_04_a_name_is_shown_whole() {
     let dir = repo();
     let r = dir.path();
-    show(r, Some("rev"), "a");
-    let answer = said(r, "rev", REVIEW_A);
-    assert!(answer.contains(".canon/changes/a/brief.md"), "{answer}");
+    let slug = "revert-be4de02cd338aa0f4c1a4c1b2c5d6e7f8091a2b3-of-01mahrtksyfpgmjbtw981aqcck";
+    change(r, slug);
+    // With `a` and `b` approved, the brief the answer names is the one of this change.
+    for other in ["a", "b"] {
+        let digest = show(r, None, other);
+        done(&approve(r, None, other, Some(&digest)));
+    }
+    show(r, Some("rev"), slug);
+    let mut args = REVIEW_A.to_vec();
+    args[2] = slug;
+    let answer = said(r, "rev", &args);
+    assert!(
+        answer.contains(&format!(".canon/changes/{slug}/brief.md")),
+        "{answer}"
+    );
 }
 
 /// subject.short-number.05 (F3): a command given the short number records the long id, the long id still works, and a

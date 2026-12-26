@@ -36,7 +36,8 @@ Feature: atip release052
   @case:failure
   @flow:canon-0-52.F2
   @atip.release052.09
-  Scenario: No 401 of the canon server carries Accept-Query, in each of its three branches
-    Given a canon server in front of Forgejo 17
-    When repositories.get is called with no credential, with a CI identity token the server refuses, and with a Forgejo-Token Forgejo refuses
-    Then each answer is 401 with no Accept-Query header, and a valid token reaches the route
+  Scenario: No 401 of the canon server carries Accept-Query, in any of the ways a caller is refused
+    Given a canon server holding a repository
+    When a route that takes QUERY is called with no credential, with a token the server does not know and with a CI identity token it refuses, and a web page route with no sign-on token or one it refuses
+    Then each answer is 401 with no Accept-Query header
+    And the same route answers a valid token with 200 and Accept-Query
