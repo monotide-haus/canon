@@ -888,15 +888,24 @@ fn held(files: &[(bool, String)]) -> HashSet<String> {
     held
 }
 
+/// What the sections that stayed have lost.
+#[derive(Default)]
+struct Lost<'a> {
+    /// The sections that lost more than a tenth of their sentences and table rows, each with what it lost.
+    listed: Vec<(&'a str, Vec<String>)>,
+    /// What the other sections lost, a tenth of theirs or less, and how many they are.
+    unlisted: usize,
+    unlisted_sections: usize,
+}
+
 /// Of each section that stayed, the sentences and table rows of the base that no file of the head has, in the order of the
 /// base. `base` is each file with its sections, `head` each file and whether it is JSON.
-fn lost<'a>(
-    base: &[(String, Vec<Section<'a>>)],
-    head: &[(bool, String)],
-) -> Vec<(&'a str, Vec<String>)> {
+fn lost<'a>(base: &[(String, Vec<Section<'a>>)], head: &[(bool, String)]) -> Lost<'a> {
     let held = held(head);
     // each unit of a section that stayed that is no unit of the head, with its bare form
     let mut missing: Vec<(&'a str, String, String)> = Vec::new();
+    // how many sentences and rows each of these sections has
+    let mut all: HashMap<&str, usize> = HashMap::new();
     for (text, sections) in base {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let items: HashMap<usize, &Section<'a>> = sections
@@ -920,13 +929,17 @@ fn lost<'a>(
                 continue;
             };
             let bare = bare(&unit);
-            if !bare.is_empty() && !held.contains(&bare) {
+            if bare.is_empty() {
+                continue;
+            }
+            *all.entry(section.id).or_default() += 1;
+            if !held.contains(&bare) {
                 missing.push((section.id, unit, bare));
             }
         }
     }
     if missing.is_empty() {
-        return Vec::new();
+        return Lost::default();
     }
     // a unit can stand inside a longer one, in another section or another file
     let whole: Vec<&str> = held.iter().map(String::as_str).collect();
@@ -935,15 +948,28 @@ fn lost<'a>(
         missing.iter().map(|(_, _, bare)| bare.as_str()).collect(),
         &whole,
     );
-    let mut lost: Vec<(&str, Vec<String>)> = Vec::new();
+    // by section: one goes on after a section inside it
+    let mut of_section: Vec<(&str, Vec<&str>)> = Vec::new();
+    let mut at: HashMap<&str, usize> = HashMap::new();
     for (id, unit, bare) in &missing {
         if !gone.contains(bare.as_str()) {
             continue;
         }
-        let unit = unit.split_whitespace().collect::<Vec<_>>().join(" ");
-        match lost.last_mut() {
-            Some((last, units)) if last == id => units.push(unit),
-            _ => lost.push((*id, vec![unit])),
+        let at = *at.entry(*id).or_insert_with(|| {
+            of_section.push((*id, Vec::new()));
+            of_section.len() - 1
+        });
+        of_section[at].1.push(unit);
+    }
+    let mut lost = Lost::default();
+    for (id, units) in of_section {
+        if units.len() * 10 > all[id] {
+            let units = units.iter();
+            let units = units.map(|unit| unit.split_whitespace().collect::<Vec<_>>().join(" "));
+            lost.listed.push((id, units.collect()));
+        } else {
+            lost.unlisted += units.len();
+            lost.unlisted_sections += 1;
         }
     }
     lost
@@ -1016,23 +1042,31 @@ fn text_notice(
         .map(|(path, text)| (head_files[path], text))
         .collect();
     let lost = lost(&base, &head);
-    if lost.is_empty() {
+    if lost.listed.is_empty() && lost.unlisted == 0 {
         return Ok(None);
     }
     let mut items = Vec::new();
     let mut shown = Vec::new();
-    for (id, units) in &lost {
+    for (id, units) in &lost.listed {
         items.extend(units.iter().map(|unit| format!("{id}: {unit}")));
         shown.push(format!("{id}: {} gone", units.len()));
         shown.extend(units.iter().take(3).map(|unit| format!("  {unit}")));
     }
+    let mut message = format!(
+        "{} sentence(s) or table row(s) of {} section(s) that stayed and lost more than a tenth of theirs are in no item file any more",
+        items.len(),
+        lost.listed.len()
+    );
+    if lost.unlisted > 0 {
+        message.push_str(&format!(
+            "; not listed: {} of {} section(s) that lost a tenth or less",
+            lost.unlisted, lost.unlisted_sections
+        ));
+    }
+    message.push_str(" — not failing the gate");
     Ok(Some(Notice {
         kind: "item_text_lost",
-        message: format!(
-            "{} sentence(s) or table row(s) of {} section(s) that stayed are in no item file any more — not failing the gate",
-            items.len(),
-            lost.len()
-        ),
+        message,
         items,
         shown,
     }))
@@ -1562,6 +1596,7 @@ mod tests {
             .map(|text| (text.starts_with('{'), text.to_string()))
             .collect();
         lost(&[(base.to_string(), sections)], &head)
+            .listed
             .into_iter()
             .map(|(id, units)| (id.to_string(), units))
             .collect()

@@ -1,0 +1,28 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T08:13:48.996291563Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "3c64a6a30398b033588fd7c24391f87379fa2994",
+  "digest": "sha256:3f2c4c27dcc1db46f21c4791b7953958d0f7a0165549e0edc0b0a2c05f4a3ae7",
+  "disposition": "open",
+  "file_ref": "crates/canon-cli/tests/milestones.rs",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "6d530d139aaf80568cc7c934b989fb5dd50b0003",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "milestones.state.15"
+  ],
+  "schema": 3,
+  "seq": 24,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "milestones.state.15: only data.milestone is searched for the closed repository's name; the rest of the answer, such as the grounds in 'left', is not checked, so 'only the number of repositories not read is said' can break with the test green.",
+  "worktree_dirty": false
+}

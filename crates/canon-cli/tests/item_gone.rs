@@ -99,6 +99,42 @@ fn lines(shop: &Shop) -> usize {
     std::fs::read_dir(folder).into_iter().flatten().count()
 }
 
+/// The records of the lines about items.
+fn records(shop: &Shop) -> Vec<Value> {
+    let folder = shop.repo().join(paths::LEDGER_DIR).join("kind=item_event");
+    let files = std::fs::read_dir(folder).unwrap();
+    files
+        .map(|file| serde_json::from_slice(&std::fs::read(file.unwrap().path()).unwrap()).unwrap())
+        .collect()
+}
+
+/// Each written line as its event, its item and where it leads, by item.
+fn written(shop: &Shop) -> Vec<Value> {
+    let mut lines: Vec<Value> = records(shop)
+        .into_iter()
+        .map(|line| json!([line["item"], line["event"], line["to"]]))
+        .collect();
+    lines.sort_by_key(Value::to_string);
+    lines
+}
+
+/// The line `written` gives for the section `name` that went from under `from` to under `to`.
+fn same(name: &str, from: &str, to: &str) -> Value {
+    json!([
+        format!("design#{from}{name}"),
+        "same",
+        format!("design#{to}{name}")
+    ])
+}
+
+/// Each line a `--moved` call answers, as its item and where it leads.
+fn pairs(answer: &Value) -> Vec<Value> {
+    let moved = answer["moved"].as_array().unwrap().iter();
+    moved
+        .map(|line| json!([line["item"], line["to"]]))
+        .collect()
+}
+
 #[test]
 fn milestones_gone_01_a_deleted_section_is_refused_until_one_of_the_four_says_where_it_went() {
     let forms: [&[&str]; 4] = [
@@ -262,13 +298,20 @@ fn milestones_gone_04_moved_sections_pass_with_one_call_and_a_section_in_two_pla
 
     let moved = ["--moved", "--diff", "main..HEAD"];
     let shown = replace(&shop, &[&moved[..], &["--dry-run"]].concat());
-    assert_eq!(shown["moved"].as_array().unwrap().len(), 3, "{shown}");
+    let under = "docs/design.md/";
+    let to_its_file = ["login", "lockout", "payment"]
+        .map(|name| json!([format!("design#{name}"), format!("design#{under}{name}")]));
+    assert_eq!(pairs(&shown), to_its_file, "{shown}");
+    let without_id = shown["moved"].as_array().unwrap().iter();
+    assert!(
+        without_id.clone().all(|line| line["id"].is_null()),
+        "{shown}"
+    );
     assert_eq!((lines(&shop), shown["left"].clone()), (1, json!([])));
     let wrote = replace(&shop, &moved);
-    assert_eq!(
-        (lines(&shop), wrote["moved"].as_array().unwrap().len()),
-        (4, 3)
-    );
+    assert_eq!(pairs(&wrote), to_its_file, "{wrote}");
+    let first = ["lockout", "login", "payment", "shop"].map(|name| same(name, "", under));
+    assert_eq!(written(&shop), first);
     passes(&shop);
     // a second run finds nothing to write
     assert_eq!(replace(&shop, &moved)["moved"], json!([]));
@@ -281,6 +324,8 @@ fn milestones_gone_04_moved_sections_pass_with_one_call_and_a_section_in_two_pla
     commit(&shop);
     let wrote = replace(&shop, &moved);
     assert_eq!(wrote["moved"].as_array().unwrap().len(), 3, "{wrote}");
+    let second = ["lockout", "login", "shop"].map(|name| same(name, under, "docs/book.md/"));
+    assert_eq!(written(&shop), [&second[..], &first[..]].concat());
     assert_eq!(wrote["left"], json!(["design#docs/design.md/payment"]));
     assert_eq!(
         refused_for(&shop, "ITEM_GONE_UNSAID"),
@@ -356,6 +401,42 @@ fn milestones_gone_05_lost_sentences_and_unnamed_milestone_items_are_told_and_re
     let data = passes(&shop);
     assert!(told(&data, "item_text_lost").is_empty(), "{data}");
     assert!(told(&data, "milestone_items").is_empty(), "{data}");
+
+    // a section is listed when it lost more than a tenth of what it had: one of ten is not, one of nine is
+    let section = |name: &str, rules: std::ops::RangeInclusive<u8>| {
+        let rules: Vec<String> = rules
+            .map(|n| format!("Rule {n} of {name} holds."))
+            .collect();
+        format!("## {name} {{#{name}}}\n\n{}\n\n", rules.join(" "))
+    };
+    git(shop.repo(), &["switch", "-q", "main"]);
+    let design = |ten, nine| format!("{}{}", section("ten", ten), section("nine", nine));
+    write(shop.repo(), "docs/design.md", &design(1..=10, 1..=9));
+    commit(&shop);
+    let notice = |data: &Value| {
+        let mut advisories = data["advisories"].as_array().unwrap().iter();
+        let lost = advisories.find(|advisory| advisory["kind"] == "item_text_lost");
+        lost.unwrap()["message"].as_str().unwrap().to_string()
+    };
+    let not_listed =
+        "; not listed: 1 of 1 section(s) that lost a tenth or less — not failing the gate";
+    changed(&shop, &[("docs/design.md", &design(2..=10, 1..=9))]);
+    let data = passes(&shop);
+    assert!(told(&data, "item_text_lost").is_empty(), "{data}");
+    assert_eq!(
+        notice(&data),
+        format!("0 sentence(s) or table row(s) of 0 section(s) that stayed and lost more than a tenth of theirs are in no item file any more{not_listed}")
+    );
+    changed_on(&shop, &[("docs/design.md", &design(2..=10, 2..=9))]);
+    let data = passes(&shop);
+    assert_eq!(
+        told(&data, "item_text_lost"),
+        ["design#nine: Rule 1 of nine holds."]
+    );
+    assert_eq!(
+        notice(&data),
+        format!("1 sentence(s) or table row(s) of 1 section(s) that stayed and lost more than a tenth of theirs are in no item file any more{not_listed}")
+    );
 }
 
 #[test]
@@ -567,6 +648,23 @@ fn milestones_gone_13_a_dry_run_of_any_form_says_the_line_and_writes_nothing() {
         (&json!("same"), &json!(true), &Value::Null),
         "{said_of}"
     );
+    // a source whose items are there is not dropped: the dry run is refused as the call that writes is
+    let drop = [
+        "items",
+        "replace",
+        "--source",
+        "design",
+        "--dropped",
+        "--decision",
+        "#1",
+    ];
+    let refused_alike = |call: &[&str]| {
+        for args in [call, &[call, &["--dry-run"]].concat()] {
+            let error = shop.refused("ada", args, "ITEM_LINE_CONFLICT");
+            assert_eq!(error["field"], "/source", "{args:?}: {error}");
+        }
+    };
+    refused_alike(&drop);
     // it is refused as the call that writes is
     shop.refused(
         "ada",
@@ -582,9 +680,31 @@ fn milestones_gone_13_a_dry_run_of_any_form_says_the_line_and_writes_nothing() {
     );
     changed(&shop, &[("canon.yaml", "storage: { mode: local }\n")]);
     let source = ["--source", "design", "--dropped", "--decision", "#1"];
-    assert_eq!(dry(&source)["dryRun"], true);
+    // nor is a source back of which no item is there
+    refused_alike(&["items", "replace", "--source", "design", "--back"]);
+    let would = dry(&source);
+    assert_eq!(
+        (
+            &would["event"],
+            &would["source"],
+            &would["dryRun"],
+            &would["id"]
+        ),
+        (
+            &json!("source_dropped"),
+            &json!("design"),
+            &json!(true),
+            &Value::Null
+        ),
+        "{would}"
+    );
     assert_eq!(lines(&shop), 0);
     replace(&shop, &source);
+    let [line]: [Value; 1] = records(&shop).try_into().unwrap();
+    assert_eq!(
+        (&line["event"], &line["source"], &line["decision"]),
+        (&json!("source_dropped"), &json!("design"), &json!("#1"))
+    );
     changed(&shop, &[("canon.yaml", works_shop::SETTINGS)]);
     let back = dry(&["--source", "design", "--back"]);
     assert_eq!(back["moved"].as_array().unwrap().len(), 4, "{back}");

@@ -1,0 +1,41 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b167-4e6b-73e6-afe3-be12cd8365bb"
+  },
+  "at": "2026-12-26T08:13:10.941872626Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "3c64a6a30398b033588fd7c24391f87379fa2994",
+  "digest": "sha256:9e412669a9bb368d2b5f07f1c15e3091088ba3df7e3b442b71ec71cc0c5eb0bf",
+  "kind": "review",
+  "pin": "6d530d139aaf80568cc7c934b989fb5dd50b0003",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_deleted_test_01_a_deleted_or_renamed_test_is_listed_and_the_check_passes",
+          "junit:gate_deleted_test_01_the_tree_of_a_named_commit_is_judged_not_the_working_tree",
+          "junit:test_tree::tests::gate_deleted_test_01_a_condition_on_test_is_no_test_attribute",
+          "junit:test_tree::tests::gate_deleted_test_01_a_file_cut_off_anywhere_is_read",
+          "junit:test_tree::tests::gate_deleted_test_01_only_a_function_under_a_test_attribute_is_a_test"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0b125f2ec4bad55feb127d9eb8e75c65284884affd6aa49f8fa55e726e476163",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "6d530d139aaf80568cc7c934b989fb5dd50b0003"
+  },
+  "review_id": "01MARPJCCX068T13AMPB5NW7Y3",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "gate.deleted-test.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -816,6 +816,33 @@ mod tests {
         assert_eq!(done.state, MilestoneState::Done);
         let missing = world.judge(json!({"canon": ["login", "nothing"]}));
         assert_eq!(missing.state, MilestoneState::Unknown);
+        // a subject or a change is counted before a tag, here one that is there
+        world.tags.push("v1.0.0");
+        let open = ChangeSeen {
+            shipped: false,
+            started: false,
+        };
+        world.changes.insert("two", open);
+        for (links, name, state) in [
+            (
+                json!({"canon": ["shelf"]}),
+                "shelf",
+                MilestoneState::InProgress,
+            ),
+            (json!({"changes": ["two"]}), "two", MilestoneState::Planned),
+        ] {
+            let mut links = links;
+            links["release"] = json!({"tagPrefix": "v", "version": "1.0.0"});
+            let judged = world.judge(links);
+            assert_eq!(
+                judged.counted,
+                Counted::Subjects {
+                    named: 1,
+                    shipped: 0
+                }
+            );
+            assert_eq!((judged.state, left(&judged)), (state, vec![name]));
+        }
         let release = json!({"release": {"tagPrefix": "v", "version": "2.0.0"}});
         let judged = world.judge(release.clone());
         assert_eq!(judged.state, MilestoneState::Planned);

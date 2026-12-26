@@ -183,16 +183,7 @@ fn only_the_work_that_changed_is_read_again() {
         record(repo, work, 1, &opening(work, &["design#login"], &[]));
     }
     // a file this young could be written again within one tick of its clock, so it is always read
-    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
-    for work in ["w1", "w2"] {
-        let folder = repo.join(format!(".canon/ledger/kind=work_event/work={work}"));
-        for entry in std::fs::read_dir(folder).unwrap() {
-            let file = std::fs::File::options()
-                .append(true)
-                .open(entry.unwrap().path());
-            file.unwrap().set_modified(old).unwrap();
-        }
-    }
+    age(repo, &["w1", "w2"]);
     let mut db = database(repo);
     let read = |folders, items| Indexed { folders, items };
     assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(2, true));
@@ -204,6 +195,42 @@ fn only_the_work_that_changed_is_read_again() {
     assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(2, false));
     let found = compared(&db, &about(&["design#login"], &[]));
     assert_eq!(found.overlaps.len(), 1, "{found:?}");
+}
+
+/// Makes the files of the `works` a minute old.
+fn age(repo: &Path, works: &[&str]) {
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    for work in works {
+        let folder = repo.join(format!(".canon/ledger/kind=work_event/work={work}"));
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let file = std::fs::File::options()
+                .append(true)
+                .open(entry.unwrap().path());
+            file.unwrap().set_modified(old).unwrap();
+        }
+    }
+}
+
+/// A volume that was just filled has no file that is older than the first read of it.
+#[test]
+fn works_indexed_while_their_files_were_young_are_told_by_their_times_once_those_are_old() {
+    let dir = repository();
+    let repo = dir.path();
+    for work in ["w1", "w2"] {
+        record(repo, work, 1, &opening(work, &["design#login"], &[]));
+    }
+    let mut db = database(repo);
+    let read = |folders, items| Indexed { folders, items };
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(2, true));
+    // time passes: nothing is written but the times the files are told by from then on
+    age(repo, &["w1", "w2"]);
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(2, false));
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(0, false));
+    // a settled file that is edited is read again all the same
+    let folder = repo.join(".canon/ledger/kind=work_event/work=w1");
+    let file = std::fs::read_dir(folder).unwrap().next().unwrap().unwrap();
+    std::fs::write(file.path(), "{").unwrap();
+    assert_eq!(index(&mut db, SHOP, repo, None).unwrap(), read(1, false));
 }
 
 #[test]
