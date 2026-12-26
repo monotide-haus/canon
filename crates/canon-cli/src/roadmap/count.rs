@@ -341,7 +341,9 @@ fn items(named: &[String], known: &Known<'_>) -> Tally {
         tally.not_looked_at_since.extend(judged.not_looked_at_since);
         // no work changes what was dropped or has nothing to build
         if !matches!(judged.state, ItemState::Dropped | ItemState::Note) {
-            tally.closed_repositories = tally.closed_repositories.or_else(|| (known.held_closed)(&id));
+            tally.closed_repositories = tally
+                .closed_repositories
+                .or_else(|| (known.held_closed)(&id));
         }
         *match judged.state {
             ItemState::Built => &mut sum.built,
@@ -422,8 +424,7 @@ fn works(links: &Links, known: &Known<'_>) -> Option<Tally> {
             for item in std::iter::once(item).chain(&went) {
                 let waiting = (known.judged)(item).not_looked_at_since.into_iter();
                 tally.not_looked_at_since.extend(
-                    waiting
-                        .filter(|held| matches!(held, Ref::Work { id, .. } if *id == work.id)),
+                    waiting.filter(|held| matches!(held, Ref::Work { id, .. } if *id == work.id)),
                 );
             }
         }

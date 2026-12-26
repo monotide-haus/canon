@@ -173,14 +173,14 @@ canon items list --json
 ```
 ```text
 # Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since
-usage: canon items mark <ITEM_ID> --actor <ACTOR_ID> (--note | --changed | --looked) [--reason <TEXT> (with --note)] [--decision <REF> (with --changed)] [--for <WORK_ID> (with --looked)] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon items mark <ITEM_ID> [<MARK>] --actor <ACTOR_ID> [--reason <TEXT>] [--decision <REF>] [--for <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
-canon items mark "design#login" --note --reason "it only explains" --actor ada --session s-1 --json
+canon items mark "design#login" note --reason "it only explains" --actor ada --session s-1 --json
 ```
 ```text
 # Say where an item of a design went
-usage: canon items replace [<ITEM_ID>] --actor <ACTOR_ID> (--source <SOURCE_ID>) (--same <ITEM_ID> | --changed <ITEM_ID> | --split <ITEM_ID> | --dropped) [--decision <REF> (with --dropped)] [--by <ITEM_ID> (with --dropped)]* [--diff <REF>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon items replace [<ITEM_ID>] --actor <ACTOR_ID> (--source <SOURCE_ID>) (--same <ITEM_ID> | --changed <ITEM_ID> | --split <ITEM_ID> | --dropped) [--decision <REF> (with --dropped)] [--instead <ITEM_ID> (with --dropped)]* [--diff <REF>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json

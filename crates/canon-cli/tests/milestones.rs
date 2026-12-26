@@ -91,7 +91,7 @@ fn opened(server: &Server, repository: &str, args: &[&str]) -> String {
     let answer = server.run(repository, "ada", &[&["works", "open"], args].concat());
     let id = answer["data"]["id"].as_str();
     id.unwrap_or_else(|| panic!("{answer:#}")).to_string()
- }
+}
 
 #[test]
 fn milestones_state_10_items_that_are_built_put_off_and_dropped_move_the_milestone_to_done() {

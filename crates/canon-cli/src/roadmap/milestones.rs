@@ -187,9 +187,7 @@ impl<'p> Works<'p> {
             // a block of another repository names the work with its repository before it
             std::iter::once(&found.id).chain(&former).any(|id| {
                 self.held_up.contains(id)
-                    || self
-                        .held_up
-                        .contains(&format!("{}:{id}", found.repository))
+                    || self.held_up.contains(&format!("{}:{id}", found.repository))
             })
         };
         let opening = found.work.opening().map(|(_, opening)| opening);
@@ -698,9 +696,7 @@ pub(crate) fn missing(
     for mention in items {
         let item = ItemRef::parse(&mention.name, &named.place.here);
         let id = item.item.as_str();
-        let why = if item.repository != named.place.here {
-            (!may_be_there(&named.place, &item)?).then(|| "there is no such item".to_string())
-        } else {
+        let why = if item.repository == named.place.here {
             match lines.fate(id) {
                 Fate::Dropped { .. } => None,
                 Fate::Unknown => Some("the lines about it lead back to where they began".into()),
@@ -710,6 +706,8 @@ pub(crate) fn missing(
                 Fate::Split(parts) => (parts.iter().find(|part| !is_there(part)))
                     .map(|part| format!("`{part}` is a part of it, and {}", none(part))),
             }
+        } else {
+            (!may_be_there(&named.place, &item)?).then(|| "there is no such item".to_string())
         };
         if let Some(why) = why {
             missing.push(Missing {
