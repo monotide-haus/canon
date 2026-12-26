@@ -16,7 +16,8 @@ use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;
 use chrono::{DateTime, Utc};
 
-use crate::works::items::{Items, SCENARIOS};
+use super::Lines;
+use crate::works::items::{Items, OldPlace, SCENARIOS};
 
 /// What the records say of the scenarios, by the ids of their items.
 #[derive(Debug, Default)]
@@ -69,6 +70,54 @@ fn proven(ctx: &GateContext, scenario: &Scenario) -> Option<String> {
     let mut evidence = scenario_evidence(ctx, scenario);
     evidence.retain(|record| record.verification_verdict().is_some());
     latest_evidence(&evidence).map(digest)
+}
+
+/// The ids `place` may have had. Where no source reads its file, it was an item of a source that is configured no more, or of any
+/// when the file is gone: a file that is there holds sections that are no items.
+fn ids_of<'a>(place: &'a OldPlace, items: &'a Items, lines: &'a Lines) -> Vec<&'a str> {
+    if !place.ids.is_empty() {
+        return place.ids.iter().map(String::as_str).collect();
+    }
+    let within = format!("{}/{}", place.path, place.anchor);
+    let headings = items.items.iter().filter(|item| item.line.is_some());
+    headings
+        .map(|item| item.id.as_str())
+        .chain(lines.ids())
+        .filter(|id| {
+            id.split_once('#').is_some_and(|(source, name)| {
+                (name == place.anchor || name == within)
+                    && (place.is_file_gone || !items.sources.iter().any(|held| held.id == source))
+            })
+        })
+        .collect()
+}
+
+/// The scenarios right below each id: those whose brief links it, where it is now or where it was. An item has those of every
+/// name it had ([`Lines::names`]).
+pub(crate) fn below(items: &Items, lines: &Lines) -> HashMap<String, Vec<String>> {
+    let old: HashMap<&str, Vec<&str>> = items
+        .old_places
+        .iter()
+        .map(|(change, places)| {
+            let ids = places.iter().flat_map(|place| ids_of(place, items, lines));
+            (change.as_str(), ids.collect())
+        })
+        .collect();
+    let mut below: HashMap<String, Vec<String>> = HashMap::new();
+    for scenario in items.items.iter().filter(|item| item.source == SCENARIOS) {
+        let changes = items.changes.get(&scenario.id).into_iter().flatten();
+        let before = changes
+            .filter_map(|change| old.get(change.as_str()))
+            .flatten()
+            .copied();
+        for above in scenario.above.iter().map(String::as_str).chain(before) {
+            let held = below.entry(above.to_string()).or_default();
+            if held.last() != Some(&scenario.id) {
+                held.push(scenario.id.clone());
+            }
+        }
+    }
+    below
 }
 
 impl Scenarios {

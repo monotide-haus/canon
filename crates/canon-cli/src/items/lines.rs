@@ -48,6 +48,8 @@ pub struct Lines {
     into: HashMap<String, Vec<Origin>>,
     /// The ids the sources of items say they have retired, each with where it went ([`Items::retired`]).
     marks: BTreeMap<String, Vec<String>>,
+    /// The items that stand in the design now though a line drops their source: such a line speaks only of what is gone.
+    standing: HashSet<String>,
     /// The files that hold no line, each with the reason.
     unread: BTreeMap<String, String>,
 }
@@ -245,11 +247,16 @@ impl Lines {
         lines
     }
 
-    /// These lines with what the sources of `items` say of the ids they have retired. A line outweighs such a mark, and an id
-    /// that is on an item is not gone.
+    /// These lines beside the items there are: with what their sources say of the ids they have retired, and with no item
+    /// dropped only because its source once was. A line outweighs a mark, and an id that is on an item is not gone.
     #[must_use]
     pub fn marked(mut self, items: &Items) -> Lines {
-        if items.retired.is_empty() {
+        let standing = items.items.iter();
+        self.standing = standing
+            .filter(|item| self.by_source.contains_key(&item.source))
+            .map(|item| item.id.clone())
+            .collect();
+        if items.retired.is_empty() && self.standing.is_empty() {
             return self;
         }
         let here: HashSet<&str> = items.items.iter().map(|item| item.id.as_str()).collect();
@@ -341,6 +348,14 @@ impl Lines {
             .map(|place| &self.events[place])
     }
 
+    /// The ids that have a line of their own or that a source has retired.
+    pub(crate) fn ids(&self) -> impl Iterator<Item = &str> {
+        self.by_item
+            .keys()
+            .chain(self.marks.keys())
+            .map(String::as_str)
+    }
+
     /// The line with the id `id`.
     pub(crate) fn get(&self, id: ItemEventId) -> Option<&ItemEvent> {
         self.events.iter().find(|event| event.event_id == id)
@@ -372,7 +387,10 @@ impl Lines {
         places
             .into_iter()
             .rev()
-            .find(|place| is_way(&self.events[*place].content))
+            .find(|place| match &self.events[*place].content {
+                ItemContent::SourceDropped { .. } => !self.standing.contains(item),
+                content => is_way(content),
+            })
     }
 
     fn way(&self, item: &str) -> Option<Way<'_>> {
@@ -555,6 +573,25 @@ impl Lines {
             .filter(|place| wanted(&self.events[*place].content))
             .max()
             .map(|place| &self.events[place])
+    }
+
+    /// The last line that says that `item` means something else under the id it has: that it changed, or that it is one part of
+    /// what it was. A split is taken back by a later line that says that the item came back.
+    pub(crate) fn changed(&self, item: &str) -> Option<&ItemEvent> {
+        let mut last: Option<usize> = None;
+        for name in self.names(item) {
+            let mut split = None;
+            for place in self.by_item.get(name).into_iter().flatten() {
+                match &self.events[*place].content {
+                    ItemContent::Changed { .. } => last = last.max(Some(*place)),
+                    ItemContent::Split { item, to } if to.contains(item) => split = Some(*place),
+                    ItemContent::Same { item, to } if to == item => split = None,
+                    _ => {}
+                }
+            }
+            last = last.max(split);
+        }
+        last.map(|place| &self.events[place])
     }
 
     /// The number of the next line about `item`: after every line about it and about the items it came from.

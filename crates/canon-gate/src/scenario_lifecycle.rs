@@ -13,19 +13,32 @@
 //!   regular file, and still contains `test_symbol` when present, emitting
 //!   [`FailureClass::StaleEvidence`] otherwise. On a server the file is the one the commit it judges
 //!   holds ([`canon_store::code_commit`]).
+//! - [`test_targets`] (0.66, `docs/design/test-targets.md`) judges what the file rule cannot: a case
+//!   whose report named no file, looked up by name in the tree ([`crate::test_tree`]), and a Rust
+//!   symbol that survives only inside a longer word. Under `test_targets.mode: require` what is
+//!   missing is a violation of [`TestTargetCheck`]; under `warn`, and for what cannot be told under
+//!   both, `canon gate check` says it as an advisory.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
 
-use canon_model::{EvidenceRecord, EvidenceVerdict, ProjectId, ScenarioId, ScenarioState};
+use canon_model::{
+    EvidenceAttachment, EvidenceRecord, EvidenceVerdict, ProjectId, ReportFormat, ScenarioId,
+    ScenarioState,
+};
 use canon_store::code_commit;
 use canon_store::fold_latest_by_key;
 use chrono::{DateTime, Utc};
+use quick_xml::events::{BytesStart, Event};
+use sha2::{Digest, Sha256};
 
+use crate::artifact_store::working_tree_path;
 use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::failure_class::{FailureClass, Violation};
+use crate::policy::{PolicyDiagnostic, TestTargetsMode};
 use crate::spec_coverage::latest_scenario;
+use crate::test_tree::{Look, TestTree};
 
 /// Unconditional check rejecting forked `scenario_state` records (two distinct records for one
 /// `(project_id, scenario_id)`) and supersession cycles.
@@ -185,9 +198,9 @@ pub fn validate_scenario_states(states: &[ScenarioState]) -> Vec<Violation> {
     violations
 }
 
-/// Unconditional check verifying that every latest passing (`Faithful`) evidence cell carrying a
-/// bound `test_file` (and optional `test_symbol`) still has that test file and symbol present in
-/// the repository (#285).
+/// Unconditional check that the tests behind every latest passing (`Faithful`) evidence cell are
+/// still in the repository: the bound `test_file` and `test_symbol` (#285), and, where
+/// `test_targets.mode` is `require`, what [`test_targets`] finds missing.
 #[derive(Debug)]
 pub struct TestTargetCheck;
 
@@ -197,17 +210,41 @@ impl GateCheck for TestTargetCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        let green = latest_active_green_records(ctx);
-        if green.is_empty() {
-            return Vec::new();
+        let mut violations: Vec<Violation> = ctx
+            .policy
+            .diagnostics
+            .iter()
+            .filter_map(|diagnostic| match diagnostic {
+                PolicyDiagnostic::InvalidSection {
+                    section: "test_targets",
+                    detail,
+                } => Some(Violation::new(
+                    FailureClass::UncoveredCell,
+                    "test_targets",
+                    format!(
+                        "`test_targets` is present but invalid ({detail}); fix it or remove it"
+                    ),
+                )),
+                _ => None,
+            })
+            .collect();
+        if ctx.policy.test_targets == TestTargetsMode::Require {
+            for (subject, tests) in &test_targets(ctx).missing {
+                violations.extend(tests.iter().map(|test| {
+                    Violation::new(
+                        FailureClass::StaleEvidence,
+                        subject.clone(),
+                        format!("{test} — the backing test was deleted or renamed; re-run and re-attest with `canon evidence add`, or retire/supersede the scenario"),
+                    )
+                }));
+            }
         }
         let repo = &ctx.ctx.repo;
         let canonical_repo = repo.canonicalize().ok();
         let mut content_cache: HashMap<PathBuf, Option<String>> = HashMap::new();
         let mut committed: HashMap<&str, bool> = HashMap::new();
-        let mut violations = Vec::new();
 
-        for (subject, record) in green {
+        for (subject, record) in latest_active_green_records(ctx) {
             let mut seen_targets: BTreeSet<(&str, Option<&str>)> = BTreeSet::new();
             for attachment in &record.attachments {
                 let Some(rel_path) = attachment.test_file.as_deref() else {
@@ -338,9 +375,201 @@ fn latest_active_green_records(ctx: &GateContext) -> Vec<(String, &EvidenceRecor
     .into_values()
     .filter(|c| c.record.verification_verdict() == Some(EvidenceVerdict::Faithful))
     .filter(|c| !c.is_skipped_scenario(ctx))
-    .filter(|c| c.record.attachments.iter().any(|a| a.test_file.is_some()))
     .map(|c| (c.subject, c.record))
     .collect()
+}
+
+/// What the latest passing records say of tests in the part `test_targets.mode` decides about (0.66): what the file
+/// rule of [`TestTargetCheck`] passes.
+#[derive(Debug, Default)]
+pub struct TargetFindings {
+    /// By subject: each test its records name that is not there, as a clause naming it.
+    pub missing: BTreeMap<String, BTreeSet<String>>,
+    /// Subjects with a test canon could not look up.
+    pub untold: BTreeSet<String>,
+}
+
+/// [`TargetFindings`] of `ctx`, found once: the tree is listed and read once for every record together.
+pub fn test_targets(ctx: &GateContext) -> &TargetFindings {
+    ctx.derived.test_targets.get_or_init(|| find_targets(ctx))
+}
+
+fn find_targets(ctx: &GateContext) -> TargetFindings {
+    let repo = &ctx.ctx.repo;
+    let canonical_repo = repo.canonicalize().ok();
+    let green = latest_active_green_records(ctx);
+    let mut found = TargetFindings::default();
+    // The cases that are named by name only, and the reports that say whose they are, each read once.
+    let mut by_name: Vec<(&str, &str, &str)> = Vec::new();
+    let mut reports: HashMap<&str, Option<CargoReport>> = HashMap::new();
+    let mut texts: HashMap<&str, Option<String>> = HashMap::new();
+    for (subject, record) in &green {
+        for attachment in &record.attachments {
+            let (Some(format), Some(case)) = (attachment.format, attachment.case.as_deref()) else {
+                continue;
+            };
+            if let Some(rel_path) = attachment.test_file.as_deref() {
+                // A function renamed by adding to its name: the old name is still in the file, inside the new one.
+                let Some(symbol) = attachment.test_symbol.as_deref().filter(|symbol| {
+                    rel_path.ends_with(".rs")
+                        && case.trim_end_matches("()").rsplit("::").next() == Some(*symbol)
+                }) else {
+                    continue;
+                };
+                let text = texts
+                    .entry(rel_path)
+                    .or_insert_with(|| target_text(repo, canonical_repo.as_deref(), rel_path));
+                if text
+                    .as_deref()
+                    .is_some_and(|text| text.contains(symbol) && !has_word(text, symbol))
+                {
+                    found
+                        .missing
+                        .entry(subject.clone())
+                        .or_default()
+                        .insert(format!(
+                        "bound test target `{symbol}` is only part of a longer word in `{rel_path}`"
+                    ));
+                }
+            } else if format == ReportFormat::Junit {
+                reports.entry(&attachment.sha256).or_insert_with(|| {
+                    report_bytes(repo, attachment).and_then(|b| read_report(&b))
+                });
+                by_name.push((subject, case, &attachment.sha256));
+            } else {
+                found.untold.insert(subject.clone());
+            }
+        }
+    }
+    if by_name.is_empty() {
+        return found;
+    }
+    let tree = TestTree::read(repo, by_name.iter().map(|&(_, case, _)| case));
+    for (subject, case, sha256) in by_name {
+        let report = reports.get(sha256).and_then(Option::as_ref);
+        match look_up(tree.as_ref(), report, case) {
+            (Look::Found, _) => {}
+            (Look::Untold, _) => {
+                found.untold.insert(subject.to_string());
+            }
+            (Look::Gone, package) => {
+                found
+                    .missing
+                    .entry(subject.to_string())
+                    .or_default()
+                    .insert(format!(
+                        "test `{case}` of package `{package}` is nowhere in the tree"
+                    ));
+            }
+        }
+    }
+    found
+}
+
+/// What the tree says of `case` in every package its report names for it, with the package it is gone from.
+fn look_up<'r>(
+    tree: Option<&TestTree<'_>>,
+    report: Option<&'r CargoReport>,
+    case: &str,
+) -> (Look, &'r str) {
+    let (Some(tree), Some(report)) = (tree, report) else {
+        return (Look::Untold, "");
+    };
+    let Some(packages) = report.cases.get(case) else {
+        return (Look::Untold, "");
+    };
+    // Another runner's `classname` is no package of the tree; a cargo report of a package that was removed says so by
+    // being nextest's.
+    if packages.is_empty()
+        || !(report.nextest || packages.iter().any(|package| tree.has_package(package)))
+    {
+        return (Look::Untold, "");
+    }
+    let mut all = Look::Found;
+    for package in packages {
+        match tree.look_up(package, case) {
+            Look::Gone => return (Look::Gone, package),
+            Look::Untold => all = Look::Untold,
+            Look::Found => {}
+        }
+    }
+    (all, "")
+}
+
+/// What a JUnit report says of whose its cases are.
+#[derive(Debug, Default)]
+struct CargoReport {
+    /// The report is `cargo nextest`'s by its name.
+    nextest: bool,
+    /// By case name: the packages the `classname`s of that name start with.
+    cases: HashMap<String, BTreeSet<String>>,
+}
+
+fn read_report(bytes: &[u8]) -> Option<CargoReport> {
+    let attribute = |element: &BytesStart<'_>, name: &str| {
+        element
+            .try_get_attribute(name)
+            .ok()
+            .flatten()?
+            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+            .ok()
+            .map(std::borrow::Cow::into_owned)
+    };
+    let mut reader = quick_xml::Reader::from_str(std::str::from_utf8(bytes).ok()?);
+    let mut report = CargoReport::default();
+    loop {
+        match reader.read_event().ok()? {
+            Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
+                "testsuites" => {
+                    report.nextest |= attribute(&e, "name").as_deref() == Some("nextest-run");
+                }
+                "testcase" => {
+                    let packages = report.cases.entry(attribute(&e, "name")?).or_default();
+                    // `package`, or `package::binary`.
+                    let class = attribute(&e, "classname").unwrap_or_default();
+                    if let Some(package) = class.split("::").next().filter(|p| !p.is_empty()) {
+                        packages.insert(package.to_string());
+                    }
+                }
+                _ => {}
+            },
+            Event::Eof => return Some(report),
+            _ => {}
+        }
+    }
+}
+
+/// The bytes of the report behind `attachment`: the stored blob, else, for a record from before the store, the file it
+/// named while that still has the recorded digest.
+fn report_bytes(repo: &Path, attachment: &EvidenceAttachment) -> Option<Vec<u8>> {
+    let blob = repo
+        .join(canon_model::paths::ARTIFACTS_SHA256_DIR)
+        .join(&attachment.sha256);
+    std::fs::read(blob).ok().or_else(|| {
+        let bytes = code_commit::committed(repo, &attachment.path)
+            .ok()
+            .flatten()
+            .or_else(|| std::fs::read(working_tree_path(repo, &attachment.path)?).ok())?;
+        (format!("{:x}", Sha256::digest(&bytes)) == attachment.sha256).then_some(bytes)
+    })
+}
+
+/// The text of the test file at `rel_path`, as the judged tree holds it.
+fn target_text(repo: &Path, canonical_repo: Option<&Path>, rel_path: &str) -> Option<String> {
+    match code_commit::committed(repo, rel_path).ok().flatten() {
+        Some(bytes) => String::from_utf8(bytes).ok(),
+        None => {
+            std::fs::read_to_string(resolve_safe_repo_file(repo, canonical_repo, rel_path)?).ok()
+        }
+    }
+}
+
+/// Whether `text` holds `word` with no identifier character on either side.
+fn has_word(text: &str, word: &str) -> bool {
+    let inside = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(word).any(|(at, _)| {
+        !text[..at].ends_with(inside) && !text[at + word.len()..].starts_with(inside)
+    })
 }
 
 /// Validate `rel_path` is a safe repository-relative file inside `repo` that currently exists as

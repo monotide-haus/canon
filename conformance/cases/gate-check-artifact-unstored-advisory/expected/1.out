@@ -2,6 +2,8 @@ canon gate check: clean (0 violations)
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 
+advisory: canon could not look up a test of 1 scenario(s) or task(s): a report that names no file and is not cargo's, or a test the text of the tree does not settle — not counted as found, not failing the gate
+
 evidence artifacts: 1 bound file(s) not in the artifact store — not failing the gate; run `canon artifacts store` to store them before the working tree changes:
   unstored cart.add.01 reports/junit.xml (sha256 b7cbf09d) is verified against the working tree only
 

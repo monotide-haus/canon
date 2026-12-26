@@ -15,8 +15,7 @@ fn defer(args: &ItemDeferArgs) -> Result<(ItemLineReport, bool), CliError> {
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     let (event, new) = call.record(|call| {
-        call.require_known(&args.item)?;
-        call.require_not_dropped(&args.item)?;
+        call.require_here(&args.item)?;
         let today = Utc::now().date_naive();
         if until < today {
             return Err(refused(
