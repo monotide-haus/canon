@@ -1,0 +1,1 @@
+Read the Rust and web-page cases, now named again: the click sends the shown digest and the page says who approved. Rust passed in Test run 51992258917, the pages at 3abf35174, unchanged since. The reviewer did not run any test.
