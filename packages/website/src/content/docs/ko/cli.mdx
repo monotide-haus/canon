@@ -387,6 +387,20 @@ Check, lock and show workflow definitions (workflow/1, scale/1), and record a ch
 | `canon workflows waive` | `<change-id>` | `--trigger <ID>`, `--workflow-role <NAME>`, `--rationale <TEXT>`, `--actor <ACTOR_ID>` | 쓰기: Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted | `canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json` |
 {/* canon:generated cli-workflows end */}
 
+### `canon directives`
+
+{/* canon:generated cli-directives begin */}
+What became of the directives a team was given.
+
+| 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
+|---|---|---|---|---|
+| `canon directives get` | `<id>` | none | 읽기: Show one directive with everything its state stands on | `canon directives get 41 --json` |
+| `canon directives list` | `<n>` (repeatable) | none | 읽기: Say of each directive you name what became of it | `canon directives list 41 42/1 --left --json` |
+| `canon directives mark` | `<n>`, `<mark>` | `--actor <ACTOR_ID>` | 쓰기: Say of a directive what no work can say | `canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json` |
+{/* canon:generated cli-directives end */}
+
+canon은 지시를 번호로만 알고 목록을 저장하지 않는다. 그래서 `list`는 받은 번호에만 답한다. `41/2`는 지시 41이 요청한 것 가운데 둘째다. `get`은 번호를 id로 받으므로 `/`를 `~`로 바꾸어 `41~2`로 적는다. 상태의 뜻은 [워크](/ko/concepts/works/#지시가-어디까지-왔는지)에 있다.
+
 ### `canon works`
 
 {/* canon:generated cli-works begin */}

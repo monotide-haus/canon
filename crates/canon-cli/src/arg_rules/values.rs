@@ -153,6 +153,7 @@ pub(crate) static TABLES: Tables = Tables {
             Scope::Arguments(
                 &[
                     "works ask",
+                    "directives mark",
                     "items defer",
                     "items mark",
                     "items replace",
@@ -280,6 +281,7 @@ pub(crate) static TABLES: Tables = Tables {
         .outside(&["", " ", "\t"]),
         sentence(
             &[
+                "directives mark",
                 "items defer",
                 "items mark",
                 "works describe",

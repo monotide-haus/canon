@@ -184,12 +184,31 @@ impl Work {
         self.opening().is_none() && self.import().is_some()
     }
 
-    /// The numbers of the directives the work answers.
-    pub fn directives(&self) -> &[String] {
-        match self.opening() {
+    /// The numbers of the directives the work answers. A record of canon 0.66 can have the prefix `directive:` before one.
+    pub fn directives(&self) -> impl Iterator<Item = &str> {
+        let recorded: &[String] = match self.opening() {
             Some((_, opening)) => &opening.directives,
             None => self.import().map_or(&[], |import| &import.directives),
-        }
+        };
+        recorded
+            .iter()
+            .map(|number| crate::directives::bare(number))
+    }
+
+    /// When something was last said of the work. Of what another tool knew, when it ended there, else when its brief was
+    /// written or it was opened: that it was brought in moved nothing.
+    pub fn moved_at(&self) -> Option<DateTime<Utc>> {
+        let moved = self.events.iter().map(|event| match &event.content {
+            WorkContent::Import(import) => import.ended.as_ref().map_or_else(
+                || {
+                    let brief = import.brief.as_ref();
+                    brief.map_or(import.opened_at, |brief| brief.at.max(import.opened_at))
+                },
+                |ended| ended.at,
+            ),
+            _ => event.envelope.at,
+        });
+        moved.max()
     }
 
     pub fn branches(&self) -> &[String] {

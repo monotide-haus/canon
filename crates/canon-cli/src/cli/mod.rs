@@ -12,6 +12,7 @@ pub mod brief;
 pub mod change;
 pub mod context_pack;
 pub mod demo;
+pub mod directives;
 pub mod dispatch;
 pub mod divergence;
 pub mod evidence;
@@ -49,6 +50,7 @@ pub use brief::BriefCommand;
 pub use change::ChangeCommand;
 pub use context_pack::ContextPackCommand;
 pub use demo::DemoCommand;
+pub use directives::DirectiveCommand;
 pub use dispatch::DispatchCommand;
 pub use divergence::DivergenceCliCommand;
 pub use evidence::EvidenceCommand;
@@ -299,6 +301,15 @@ pub enum Command {
     Item {
         #[command(subcommand)]
         action: ItemCommand,
+    },
+    /// What became of the directives a team was given: in work, done, settled into an item, answered, nothing to do, or open
+    #[command(
+        name = "directives",
+        after_help = "Examples:\n  canon directives list 41 42/1 42/2 --left\n  canon directives mark 42/1 settled --into design#login"
+    )]
+    Directive {
+        #[command(subcommand)]
+        action: DirectiveCommand,
     },
     /// Who does what about which item, what came of it, and who holds it now
     #[command(name = "works")]

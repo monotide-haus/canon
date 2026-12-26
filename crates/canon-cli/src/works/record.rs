@@ -1,4 +1,4 @@
-//! Writing the events of a work, and the lines about items.
+//! Writing the events of a work, and the lines about items and directives.
 //!
 //! A repeat after a lost answer carries the same key. The ids of what a call records come from the key ([`Ids`]), so what an
 //! earlier call left is found in the records themselves, whatever became of the database.
@@ -8,8 +8,9 @@ use std::path::Path;
 use canon_model::envelope::RecordKind;
 use canon_model::work_event::WorkState;
 use canon_model::{
-    layout, paths, Actor, Envelope, ItemContent, ItemEvent, ItemEventId, RoleId, SessionId, Sha,
-    WorkContent, WorkEvent, WorkEventId, WorkId,
+    layout, paths, Actor, CanonRecord, DirectiveContent, DirectiveEvent, DirectiveEventId,
+    Envelope, ItemContent, ItemEvent, ItemEventId, RoleId, SessionId, Sha, WorkContent, WorkEvent,
+    WorkEventId, WorkId,
 };
 use canon_store::git::{GitCall, GitError};
 use chrono::{DateTime, Utc};
@@ -160,6 +161,12 @@ impl<'a> Ids<'a> {
             .map_err(|error| crate::cli_error::failed("INTERNAL", error.to_string()))
     }
 
+    /// The id of the line about a directive the call records.
+    pub(crate) fn directive_event(&self) -> Result<DirectiveEventId, CliError> {
+        DirectiveEventId::parse(self.id(&["directive event", &self.asked]).to_string())
+            .map_err(|error| crate::cli_error::failed("INTERNAL", error.to_string()))
+    }
+
     fn event_of(&self, asked: &str, place: usize) -> Result<WorkEventId, CliError> {
         WorkEventId::parse(self.id(&["event", asked, &place.to_string()]).to_string())
             .map_err(|error| crate::cli_error::failed("INTERNAL", error.to_string()))
@@ -297,6 +304,23 @@ impl Recorder {
             content,
         }
     }
+
+    pub(crate) fn directive_event(
+        &self,
+        id: DirectiveEventId,
+        directive: String,
+        code_commit: Option<Sha>,
+        content: DirectiveContent,
+    ) -> DirectiveEvent {
+        DirectiveEvent {
+            envelope: Envelope::current(RecordKind::DirectiveEvent, self.at, self.actor.clone())
+                .with_authority(self.authority.clone()),
+            event_id: id,
+            directive,
+            code_commit,
+            content,
+        }
+    }
 }
 
 fn not_kept() -> CliError {
@@ -355,8 +379,20 @@ pub(crate) fn write(
     })
 }
 
-/// Records one line about an item.
+/// Records one line about an item, and tells whoever works on it.
 pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError> {
+    persist_line(place, line)?;
+    if place.served {
+        super::notices::of_others(place, line)?;
+    }
+    Ok(())
+}
+
+/// Records one line about an item or a directive.
+pub(crate) fn persist_line<L: CanonRecord + serde::Serialize>(
+    place: &Place,
+    line: &L,
+) -> Result<(), CliError> {
     let config = place.repo.join("canon.yaml");
     let store = crate::stores::open_store(&config)
         .map_err(|error| crate::read_cause::store_cli_error(&error))?;
@@ -369,29 +405,33 @@ pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError
             "check that `.canon/ledger` is writable and has space, then run the command again",
         )))
     })?;
-    if place.served {
-        super::notices::of_others(place, line)?;
-    }
     Ok(())
 }
 
 /// What [`write_line`] is refused for before anything is written; a run asks once, before its first line.
 pub(crate) fn check_line(place: &Place) -> Result<(), CliError> {
-    let file = format!(
-        "{}/kind={}/event.json",
-        paths::LEDGER_DIR,
-        RecordKind::ItemEvent.as_str()
-    );
-    let ignored = refuse_ignored_file(
-        &place.repo,
-        &file,
+    check_line_of(
+        place,
+        RecordKind::ItemEvent,
         "the lines about items",
         paths::ITEM_EVENTS_KEPT,
-    );
+    )
+}
+
+/// What [`persist_line`] of a line of `kind` is refused for. `what` names such lines, and `kept` is the line that keeps them in
+/// git.
+pub(crate) fn check_line_of(
+    place: &Place,
+    kind: RecordKind,
+    what: &str,
+    kept: &str,
+) -> Result<(), CliError> {
+    let file = format!("{}/kind={}/event.json", paths::LEDGER_DIR, kind.as_str());
+    let ignored = refuse_ignored_file(&place.repo, &file, what, kept);
     ignored.map_err(|ignored| {
         let why = ignored.to_string();
         refused("WORK_RECORD_CONFLICT", why).hint(atip::Hint::text(ignored.hint))
     })?;
     let config = place.repo.join("canon.yaml");
-    crate::write_mode::check_kinds_writable(&config, &[RecordKind::ItemEvent])
+    crate::write_mode::check_kinds_writable(&config, &[kind])
 }

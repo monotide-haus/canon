@@ -234,7 +234,7 @@ mod tests {
             .filter(|kind| placement(*kind) == Placement::Progress)
             .collect();
         assert_eq!(progress, [RecordKind::Task, RecordKind::Run]);
-        assert_eq!(RecordKind::ALL.len() - progress.len(), 16);
+        assert_eq!(RecordKind::ALL.len() - progress.len(), 17);
     }
 
     #[test]

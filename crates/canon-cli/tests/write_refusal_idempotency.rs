@@ -180,6 +180,8 @@ const REFUSALS: &[Row] = &[
     lit("items replace", &["items", "replace", "design#login", "--same", "design#sign-in", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
     lit("items defer", &["items", "defer", "design#login", "--until", "2099-01-31", "--reason", "later", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
     lit("items mark", &["items", "mark", "design#login", "note", "--reason", "why", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    // a line about a directive (0.67): the item it is settled into is not there
+    lit("directives mark", &["directives", "mark", "41", "settled", "--into", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
     lit("works describe", &["works", "describe", "5ad569a6", "design#login", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works claim", &["works", "claim", "5ad569a6", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works take-over", &["works", "take-over", "5ad569a6", "--reason", "gone", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),

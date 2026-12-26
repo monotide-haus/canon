@@ -97,6 +97,17 @@ pub fn run(cli: Cli) -> ExitCode {
                 ExitCode::from(crate::items::mark::run_mark(&args))
             }
         },
+        Command::Directive { action } => match action {
+            crate::cli::DirectiveCommand::List(args) => {
+                ExitCode::from(crate::directives::list::run_list(&args))
+            }
+            crate::cli::DirectiveCommand::Get(args) => {
+                ExitCode::from(crate::directives::list::run_get(&args))
+            }
+            crate::cli::DirectiveCommand::Mark(args) => {
+                ExitCode::from(crate::directives::mark::run_mark(&args))
+            }
+        },
         Command::Work { action } => works::run(action),
         Command::WorksIndex(args) => works::run_index(&args),
         Command::WorksImport(args) => works::run_import(&args),

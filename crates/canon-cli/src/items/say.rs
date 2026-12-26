@@ -75,7 +75,7 @@ pub(crate) fn conflict(field: &str, why: String, hint: &str) -> CliError {
 }
 
 /// The words a printed form has where a reference belongs.
-const EMPTY_PLACES: [&str; 8] = [
+pub(crate) const EMPTY_PLACES: [&str; 8] = [
     "decision",
     "reference",
     "ref",
@@ -182,6 +182,27 @@ impl<'a> Call<'a> {
         &self.place.repo
     }
 
+    /// Where the ids of what this call records come from.
+    pub(crate) fn ids(&self) -> Ids<'_> {
+        Ids::of(&self.place, self.key, &self.asked)
+    }
+
+    /// Whether a repeat of this call can be told from another one: it carries a key.
+    pub(crate) fn is_repeatable(&self) -> bool {
+        self.key.is_some()
+    }
+
+    /// The commit that is judged; none in a repository without one.
+    pub(crate) fn commit(&self) -> Option<Sha> {
+        crate::git_rev::resolve_rev(self.repo(), code_commit::head())
+            .ok()
+            .and_then(|commit| Sha::parse(&commit).ok())
+    }
+
+    pub(crate) fn recorder(&self) -> Recorder {
+        Recorder::new(self.repo(), &self.caller, self.session.clone())
+    }
+
     /// Of a call that writes a line for each of several items: the one that comes next is about `item`, so that the id its
     /// key gives it is its own.
     pub(crate) fn about(&mut self, item: &str) {
@@ -193,7 +214,7 @@ impl<'a> Call<'a> {
         if self.key.is_none() {
             return Ok(None);
         }
-        let id = Ids::of(&self.place, self.key, &self.asked).item_event()?;
+        let id = self.ids().item_event()?;
         Ok(self.lines.get(id).cloned())
     }
 
@@ -232,14 +253,10 @@ impl<'a> Call<'a> {
             commit.clone()
         } else {
             record::check_line(&self.place)?;
-            let commit = crate::git_rev::resolve_rev(self.repo(), code_commit::head())
-                .ok()
-                .and_then(|commit| Sha::parse(&commit).ok());
-            self.ready.get_or_init(|| commit).clone()
+            self.ready.get_or_init(|| self.commit()).clone()
         };
-        let recorder = Recorder::new(self.repo(), &self.caller, self.session.clone());
-        let id = Ids::of(&self.place, self.key, &self.asked).item_event()?;
-        let event = recorder.item_event(id, seq, commit, content);
+        let id = self.ids().item_event()?;
+        let event = self.recorder().item_event(id, seq, commit, content);
         if !self.dry_run {
             record::write_line(&self.place, &event)?;
             self.place.answered()?;
@@ -278,13 +295,13 @@ impl<'a> Call<'a> {
     }
 
     /// Refuses an item that is neither in the files nor in a line.
-    fn require_known(&self, id: &str) -> Result<(), CliError> {
+    fn require_known(&self, field: &str, id: &str) -> Result<(), CliError> {
         if self.is_item(id) || self.lines.knows(id) {
             return Ok(());
         }
-        self.require_read("/item", id)?;
+        self.require_read(field, id)?;
         Err(not_found(
-            "/item",
+            field,
             format!("there is no item `{id}`, and no line speaks of one"),
             "`canon items list` shows the items there are",
         ))
@@ -292,13 +309,13 @@ impl<'a> Call<'a> {
 
     /// Refuses a word about an id that is not there under this id any more: it would be lost beside what is said of the item it
     /// became. A part of a split that kept the id is there.
-    pub(crate) fn require_here(&self, id: &str) -> Result<(), CliError> {
+    pub(crate) fn require_here(&self, field: &str, id: &str) -> Result<(), CliError> {
         let listed = |ids: &[String]| {
             let ids: Vec<String> = ids.iter().map(|id| format!("`{id}`")).collect();
             ids.join(", ")
         };
         let (why, instead) = match self.lines.fate(id) {
-            Fate::Here => return self.require_known(id),
+            Fate::Here => return self.require_known(field, id),
             Fate::Split(parts) if parts.iter().any(|part| part == id) => return Ok(()),
             Fate::Same(to) | Fate::Became(to) => {
                 (format!("`{id}` is `{to}` now"), format!("say it of `{to}`; "))
@@ -320,7 +337,7 @@ impl<'a> Call<'a> {
             ),
         };
         Err(conflict(
-            "/item",
+            field,
             format!("{why}, so this would change nothing"),
             &format!("{instead}when `{id}` itself is there again, say that first: `canon items replace {id} --same {id}`"),
         ))

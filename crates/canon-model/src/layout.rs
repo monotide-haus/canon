@@ -354,6 +354,12 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
                 Component::Id(text(json, "event_id")?.to_ascii_lowercase()),
             ]
         }
+        RecordKind::DirectiveEvent => vec![
+            Component::Text(text(json, "directive")?.to_string()),
+            // what the line says, so that whoever lists the names knows which repositories have a `settled` line
+            id(json, "event")?,
+            Component::Id(text(json, "event_id")?.to_ascii_lowercase()),
+        ],
     })
 }
 
@@ -415,6 +421,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::ScenarioState => "{project_id}_{scenario_id}",
         RecordKind::FindingSettlement => "{change_id}_{round}_{seq}",
         RecordKind::ItemEvent => "{source}_{item|-}_{event_id}",
+        RecordKind::DirectiveEvent => "{directive}_{event}_{event_id}",
     };
     format!("kind={}/{parts}_{{digest8}}.json", kind.as_str())
 }

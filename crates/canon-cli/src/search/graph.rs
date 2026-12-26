@@ -150,6 +150,15 @@ fn record_title(version: &Version) -> String {
             };
             Some(format!("{about} {said} {to}").trim_end().to_string())
         }
+        RecordKind::DirectiveEvent => {
+            let into = strings(body, "into").join(", ");
+            let why = pick("decision").or_else(|| pick("reason")).unwrap_or(into);
+            Some(format!(
+                "{} {} {why}",
+                pick("directive").unwrap_or_default(),
+                pick("event").unwrap_or_default()
+            ))
+        }
         RecordKind::Review => {
             let target = pick("scenario_id")
                 .or_else(|| pick("change_id"))
@@ -259,7 +268,8 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
         | RecordKind::Task
         | RecordKind::PreservationEvent
         | RecordKind::WorkEvent
-        | RecordKind::ItemEvent => {}
+        | RecordKind::ItemEvent
+        | RecordKind::DirectiveEvent => {}
     }
     let lists: &[(&'static str, Target)] = match kind {
         RecordKind::Change => &[("subject_ids", Target::Subject)],

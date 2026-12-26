@@ -111,6 +111,27 @@ usage: canon context
 canon context --json
 ```
 ```text
+# Show one directive with everything its state stands on
+usage: canon directives get <ID>
+```
+```bash
+canon directives get 41 --json
+```
+```text
+# Say of each directive you name what became of it
+usage: canon directives list <N>+ [--directive-state <in_work|settled|answered|nothing|done|open|unknown> | --left] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon directives list 41 42/1 --left --json
+```
+```text
+# Say of a directive what no work can say
+usage: canon directives mark <N> <settled|answered|nothing|open> --actor <ACTOR_ID> [--into <ITEM_ID> (with settled)]* [--decision <REF> (with answered)] [--reason <TEXT> (with nothing or open)] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json
+```
+```text
 # List the current divergence burn-down state
 usage: canon divergences list [--as-of <TIMESTAMP>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
@@ -231,7 +252,7 @@ canon milestones list --json
 ```
 ```text
 # Read stored records
-usage: canon query --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon query --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event|directive_event> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon query --kind evidence --json
@@ -273,7 +294,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event|directive_event|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json

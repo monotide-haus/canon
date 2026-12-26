@@ -330,14 +330,23 @@ pub fn review(shop: &Shop, id: &str) {
 
 /// Ships the change `add-login`.
 pub fn ship(shop: &Shop) {
-    ship_changes(shop, &["add-login"]);
+    ship_at(shop, "2026-12-04T00:00:00Z");
+}
+
+/// [`ship`] at the time `shipped`.
+pub fn ship_at(shop: &Shop, shipped: &str) {
+    ship_changes_at(shop, &["add-login"], shipped);
 }
 
 /// Ships the subject `shop`, which holds `changes`.
 pub fn ship_changes(shop: &Shop, changes: &[&str]) {
+    ship_changes_at(shop, changes, "2026-12-04T00:00:00Z");
+}
+
+fn ship_changes_at(shop: &Shop, changes: &[&str], shipped: &str) {
     for (status, at) in [
         (SubjectStatus::Building, "2026-12-01T00:00:00Z"),
-        (SubjectStatus::Shipped, "2026-12-04T00:00:00Z"),
+        (SubjectStatus::Shipped, shipped),
     ] {
         let subject = Subject::new(
             envelope(RecordKind::Subject, at, "canon", "implementer"),

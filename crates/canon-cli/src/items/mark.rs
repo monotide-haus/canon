@@ -63,7 +63,7 @@ fn mark(args: &ItemMarkArgs) -> Result<(ItemLineReport, bool), CliError> {
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     let (event, new) = call.record(|call| {
-        call.require_here(&args.item)?;
+        call.require_here("/item", &args.item)?;
         let item = args.item.clone();
         Ok(match args.mark {
             MarkArg::Note => ItemContent::Note {

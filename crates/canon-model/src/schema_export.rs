@@ -6,6 +6,7 @@
 
 use schemars::schema_for;
 
+use crate::directive_event::DirectiveEvent;
 use crate::envelope::RecordKind;
 use crate::family::divergence::DivergenceEvent;
 use crate::family::feature::FeatureProvenance;
@@ -41,6 +42,7 @@ pub fn record_schema(kind: RecordKind) -> schemars::Schema {
         RecordKind::ScenarioState => schema_for!(ScenarioState),
         RecordKind::FindingSettlement => schema_for!(FindingSettlement),
         RecordKind::ItemEvent => schema_for!(ItemEvent),
+        RecordKind::DirectiveEvent => schema_for!(DirectiveEvent),
     }
 }
 
@@ -227,7 +229,7 @@ mod tests {
     #[test]
     fn tier_retired_12_emits_exactly_one_schema_per_record_kind() {
         let schemas = record_schemas();
-        assert_eq!(schemas.len(), 18);
+        assert_eq!(schemas.len(), 19);
         let mut seen = std::collections::HashSet::new();
         for (kind, _) in &schemas {
             assert!(seen.insert(*kind), "{kind:?} emitted twice");

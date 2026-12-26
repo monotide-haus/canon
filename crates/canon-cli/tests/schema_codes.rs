@@ -283,6 +283,32 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "delegation.rs",
         &["briefs approve", "findings settle", "workflows retire"],
     ),
+    (
+        "directives/mod.rs",
+        &[
+            "directives list",
+            "directives get",
+            "directives mark",
+            "works list",
+            "works open",
+            "works describe",
+        ],
+    ),
+    ("directives/list.rs", &["directives list", "directives get"]),
+    ("directives/mark.rs", &["directives mark"]),
+    (
+        "directives/note.rs",
+        &[
+            "directives list",
+            "directives get",
+            "directives mark",
+            "works-index",
+        ],
+    ),
+    (
+        "directives/read.rs",
+        &["directives list", "directives get", "directives mark"],
+    ),
     ("dispatch.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
     ("evidence.rs", &["evidence add", "evidence audit"]),
@@ -301,7 +327,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     (
         "items/say.rs",
-        &["items replace", "items defer", "items mark"],
+        &[
+            "items replace",
+            "items defer",
+            "items mark",
+            "directives mark",
+        ],
     ),
     ("items/replace.rs", &["items replace"]),
     ("items/defer.rs", &["items defer"]),
@@ -396,6 +427,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "works/record.rs",
         &[
+            "directives mark",
             "items replace",
             "items defer",
             "items mark",
@@ -1229,7 +1261,15 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
     let mut files: Vec<PathBuf> = [
-        "", "run", "search", "remote", "workflow", "works", "items", "roadmap",
+        "",
+        "run",
+        "search",
+        "remote",
+        "workflow",
+        "works",
+        "items",
+        "roadmap",
+        "directives",
     ]
     .iter()
     .flat_map(|dir| {

@@ -47,6 +47,9 @@ ingest-records	ingest.artifacts.02	ingest.artifacts.08
 init	authoring.init.01,authoring.init.31	authoring.init.33,authoring.init.94
 init-check	authoring.init.101	authoring.init.102
 inventory.sync	inventory.sync.01,inventory.sync.51	inventory.sync.02,inventory.sync.48
+directives.get	directives.items.01	directives.items.02
+directives.list	directives.list.01	directives.list.02
+directives.mark	directives.mark.01	directives.mark.02
 items.defer	works.items.01	works.items.02
 items.list	works.items.01,works.items.03	works.items.02
 items.mark	works.items.01	works.items.02

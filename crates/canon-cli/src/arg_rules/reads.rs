@@ -88,6 +88,7 @@ const NOT_CHANGE_KINDS: &[&str] = &[
     "finding",
     "finding_settlement",
     "item_event",
+    "directive_event",
 ];
 const NOT_STATUS_KINDS: &[&str] = &[
     "scenario",
@@ -101,6 +102,7 @@ const NOT_STATUS_KINDS: &[&str] = &[
     "finding",
     "finding_settlement",
     "item_event",
+    "directive_event",
 ];
 const NOT_DOMAIN_KINDS: &[&str] = &[
     "change",
@@ -118,6 +120,7 @@ const NOT_DOMAIN_KINDS: &[&str] = &[
     "finding_settlement",
     "change_state",
     "item_event",
+    "directive_event",
 ];
 
 pub(crate) static TABLES: Tables = Tables {
@@ -227,6 +230,9 @@ pub(crate) static TABLES: Tables = Tables {
             .inside(ITEM_INSIDE)
             .outside(ITEM_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["items replace"], "split"), Domain::matching(ITEM_ID))
+            .inside(ITEM_INSIDE)
+            .outside(ITEM_OUTSIDE),
+        DomainRow::new(Scope::Arguments(&["directives mark"], "into"), Domain::matching(ITEM_ID))
             .inside(ITEM_INSIDE)
             .outside(ITEM_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["items replace"], "instead"), Domain::matching(ITEM_ID))

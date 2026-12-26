@@ -214,6 +214,9 @@ pub const WORK_EVENTS_KEPT: &str = "!.canon/ledger/kind=work_event/";
 /// The same for the lines about items.
 pub const ITEM_EVENTS_KEPT: &str = "!.canon/ledger/kind=item_event/";
 
+/// The same for the lines about directives.
+pub const DIRECTIVE_EVENTS_KEPT: &str = "!.canon/ledger/kind=directive_event/";
+
 /// The `.gitignore` line of a repository that names each kind it keeps in git.
 pub const LEDGER_IGNORED: &str = ".canon/ledger/*";
 

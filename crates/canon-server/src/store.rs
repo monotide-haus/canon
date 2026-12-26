@@ -67,6 +67,28 @@ const NOT_OF_WORKS: [&str; 4] = [
     paths::MIGRATE_DIR,
 ];
 
+/// The kinds of records that decide which milestone counts a work: where an item went, and which scenarios still stand.
+const OF_MILESTONES: [&str; 2] = ["kind=item_event", "kind=scenario_state"];
+
+/// The kinds of records no state of an item rests on.
+const NOT_OF_ITEMS: [&str; 6] = [
+    "kind=preservation_event",
+    "kind=run",
+    "kind=strategy_item",
+    "kind=task",
+    "kind=trajectory",
+    "kind=workflow_event",
+];
+
+/// Whether one of the lines about directives in the folder `lines` of the last commit settles one into an item: what canon then
+/// notes of the item rests on its evidence, reviews and changes. The names say it.
+fn has_settled(folder: &Path, lines: &str) -> Result<bool, StoreError> {
+    let below = format!("{lines}/");
+    let args = ["ls-tree", "--name-only", RECORDS_REF, "--", &below];
+    let names = Git::new(folder, args).text()?;
+    Ok(names.lines().any(|name| name.contains("_settled_")))
+}
+
 /// The index of the history, kept so that a commit reads only the files that changed.
 const INDEX: &str = ".git/canon-records.index";
 /// There while a write runs.
@@ -456,26 +478,37 @@ impl Records for Store {
     fn works_key(&self, repository: &Repository) -> Result<String, StoreError> {
         let folder = self.folder(repository)?;
         let events = format!("{}/kind=work_event", paths::LEDGER_DIR);
-        // where the lines say an item went decides which milestone counts it
-        let of_items = format!("{}/kind=item_event", paths::LEDGER_DIR);
+        let lines = format!("{}/kind=directive_event", paths::LEDGER_DIR);
         // a spec root may lie outside of `.canon`, which the first list has
         let below = format!("{}/", paths::CANON_DIR);
-        let lists: [&[&str]; 2] = [&[], &[&below, &events, &of_items]];
+        let lists: [&[&str]; 2] = [&[], &[&below, &events]];
         let mut key = String::new();
+        let mut of_items = String::new();
+        let mut has_lines = false;
         for named in lists {
             let args = ["ls-tree", RECORDS_REF, "--"].iter().chain(named);
             let listed = Git::new(&folder, args).text()?;
             for line in listed.lines() {
                 let path = line.split_once('\t').map_or("", |(_, path)| path);
                 // git lists what is beside the events too
-                let beside = Path::new(path).starts_with(paths::LEDGER_DIR)
-                    && path != events
-                    && path != of_items;
-                if path != paths::CANON_DIR && !beside && !NOT_OF_WORKS.contains(&path) {
-                    key.push_str(line);
-                    key.push('\n');
-                }
+                let beside = Path::new(path)
+                    .strip_prefix(paths::LEDGER_DIR)
+                    .ok()
+                    .filter(|_| path != events && path != lines);
+                has_lines |= path == lines;
+                let into = match beside.map(|kind| kind.to_str().unwrap_or_default()) {
+                    None if path == paths::CANON_DIR || NOT_OF_WORKS.contains(&path) => continue,
+                    None => &mut key,
+                    Some(kind) if OF_MILESTONES.contains(&kind) => &mut key,
+                    Some(kind) if kind.is_empty() || NOT_OF_ITEMS.contains(&kind) => continue,
+                    Some(_) => &mut of_items,
+                };
+                into.push_str(line);
+                into.push('\n');
             }
+        }
+        if has_lines && has_settled(&folder, &lines)? {
+            key.push_str(&of_items);
         }
         Ok(key)
     }

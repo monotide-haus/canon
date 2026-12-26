@@ -16,7 +16,7 @@ use canon_model::{
 use canon_store::store::Store;
 use chrono::SecondsFormat;
 use serde_json::{json, Value};
-use works_shop::{envelope, git, review, said, served, ship, shop, write, Shop};
+use works_shop::{envelope, git, review, said, served, ship, ship_at, shop, write, Shop};
 
 const LINES: &str = "kind=item_event";
 
@@ -1315,4 +1315,48 @@ fn a_renamed_item_keeps_its_time_and_a_split_one_has_none() {
         &json!({"event": "changed", "item": "design#sign-in", "decision": "#2"}),
     );
     assert_eq!(built_at(&shop, "design#sign-in"), ten);
+}
+
+/// Proves the scenario `directives.items.03`; it is here for the scenarios this file makes.
+#[test]
+fn directives_items_03_a_directive_is_done_when_the_change_of_a_scenario_ships_after_the_line() {
+    let settle = [
+        "directives",
+        "mark",
+        "41",
+        "settled",
+        "--into",
+        "scenario#root/auth.login.01",
+    ];
+    let state =
+        |shop: &Shop| shop.ok("ada", &["directives", "get", "41"])["directive"]["state"].clone();
+    let shop = with_scenarios(1);
+    review(&shop, "auth.login.01");
+    shop.ok("ada", &settle);
+    assert_eq!(state(&shop), "settled");
+    ship_at(&shop, &chrono::Utc::now().to_rfc3339());
+    assert_eq!(state(&shop), "done");
+
+    // one that shipped before stays settled, however often it is evidenced and reviewed again
+    let shop = with_scenarios(1);
+    review(&shop, "auth.login.01");
+    ship(&shop);
+    let line = shop.ok("ada", &settle);
+    assert_eq!(
+        line["builtBefore"],
+        json!(["scenario#root/auth.login.01"]),
+        "{line:#}"
+    );
+    let now = chrono::Utc::now().to_rfc3339();
+    let again = EvidenceRecord::new(
+        envelope(RecordKind::Evidence, &now, "impl", "implementer"),
+        None,
+        Some(ScenarioId::parse("auth.login.01").unwrap()),
+        None,
+        EvidenceVerdict::Faithful,
+    )
+    .with_project_id(ProjectId::parse("root").unwrap());
+    Store::new(shop.repo(), false).persist(&again).unwrap();
+    review(&shop, "auth.login.01");
+    assert_eq!(state(&shop), "settled");
 }

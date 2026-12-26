@@ -28,7 +28,7 @@ use crate::catalog::{self, Operation, Served, DROPPED_ARGUMENTS};
 use crate::errors::error;
 use crate::line::Line;
 use crate::store::{at, records_held};
-use crate::works::{Running, Works};
+use crate::works::{Others, Running, Works};
 
 /// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
 pub const RECORDS_REF: &str = "refs/canon/records";
@@ -245,7 +245,8 @@ pub trait Records: Send + Sync {
     }
 
     /// What the last commit of `repository` holds of its works, its scenarios and its settings, as one text that changes when they
-    /// do. A review or evidence does not change it. It is read without the repository's lock.
+    /// do. A review or evidence changes it only where a line settles a directive into an item, whose state rests on both. It is
+    /// read without the repository's lock.
     ///
     /// # Errors
     /// When the repository is not there or cannot be read.
@@ -1178,6 +1179,7 @@ impl Operations {
         let reads_works = is_about_works(call.operation)
             || call.operation.starts_with("items.")
             || call.operation.starts_with("milestones.")
+            || call.operation.starts_with("directives.")
             || call.operation == "roadmap.check";
         if !reads_works {
             return Ok(None);
@@ -1186,13 +1188,16 @@ impl Operations {
             .works
             .as_ref()
             .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
-        // which milestone a work belongs to is judged from the roadmaps of other repositories too
-        let compares = matches!(
-            call.operation,
-            "works.open" | "works.describe" | "works.search" | "works.list" | "works.get"
-        );
+        // what is judged from the works, the lines and the roadmaps of other repositories too. A refusal depends on it for some,
+        // so they are waited for; `works get` and `works list` are read too often to be held up
+        let others = match call.operation {
+            "works.open" | "works.describe" | "works.search" | "directives.list"
+            | "directives.get" => Others::Awaited,
+            "works.get" | "works.list" => Others::AsHeld,
+            _ => Others::Unasked,
+        };
         works
-            .place(call.repository, call.caller, compares)
+            .place(call.repository, call.caller, others)
             .map(Some)
             .map_err(|problem| store_refusal(&problem))
     }
@@ -1540,6 +1545,10 @@ impl Operations {
         }
         if let (true, 0, Some(written)) = (writes, run.exit, &self.written) {
             written.wrote(call.repository, call.operation, &call.input);
+        }
+        // a write that said nothing of works may still have moved an item a milestone counts, or a line about one
+        if let (true, 0, Some(works), None) = (writes, run.exit, &self.works, &place) {
+            works.wrote(call.repository);
         }
         if let Some(notice) = self.records.notice(call.repository) {
             add_notice(&mut run, &notice, call.output);

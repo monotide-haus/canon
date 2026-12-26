@@ -27,7 +27,8 @@ paths under `.canon/` in the guides are no files here: read "On a canon server"
 in `canon skills get canon-storage` first.
 
 Before you start something, look whether it exists or somebody has it: `canon works search <word>`, then
-`canon works open <item>`; close it with `canon works close`. `canon skills get canon-works`
+`canon works open <item>`; close it with `canon works close`. When somebody outside asked for it under a number,
+add `--directive <number>` at the opening: `canon directives list <number>` then says what became of it. `canon skills get canon-works`
 
 ## The working loop
 

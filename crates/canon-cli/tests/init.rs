@@ -1540,6 +1540,38 @@ const WORK_LINE: &str = "!.canon/ledger/kind=work_event/";
 const ITEM_RECORD: &str =
     ".canon/ledger/kind=item_event/design_login_01m9zzn98kg7c8rr2wp9j5vpk9_0123abcd.json";
 const ITEM_LINE: &str = "!.canon/ledger/kind=item_event/";
+const DIRECTIVE_RECORD: &str =
+    ".canon/ledger/kind=directive_event/41_settled_01m9zzn98kg7c8rr2wp9j5vpka_0123abcd.json";
+const DIRECTIVE_LINE: &str = "!.canon/ledger/kind=directive_event/";
+
+/// Proves the scenario `directives.mark.09`.
+#[test]
+fn directives_mark_09_only_a_repository_with_a_line_about_a_directive_is_told_to_keep_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q"]);
+    let init = ["init", "--repo", ".", "--no-policy"];
+    assert!(run_canon(&init, repo).status.success());
+    let kept = format!(".canon/ledger/*\n{WORK_LINE}\n{ITEM_LINE}\n");
+    let mut text = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+    text.push_str(&kept);
+    write(repo, ".gitignore", &text);
+    let check = || {
+        let checked = stdout(&run_canon(&["init-check", "--repo", "."], repo));
+        let mut lines = checked.lines();
+        let said = lines.find(|line| line.contains("gitignore"));
+        said.unwrap_or_default().to_string()
+    };
+    assert!(!check().contains(DIRECTIVE_LINE), "{}", check());
+    assert!(run_canon(&init, repo).status.success());
+    let read = || std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+    assert_eq!(read(), text, "nothing is added");
+
+    write(repo, DIRECTIVE_RECORD, "{}");
+    assert!(check().contains(DIRECTIVE_LINE), "{}", check());
+    assert!(run_canon(&init, repo).status.success());
+    assert!(!ignored(repo, DIRECTIVE_RECORD), "{}", read());
+}
 
 /// A `.gitignore` that names the kinds it keeps gets the kind of the works, by `canon init` and by `canon migrate`; this
 /// repository's own has it.
@@ -1591,4 +1623,5 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
     write(dir.path(), ".gitignore", &own.unwrap());
     assert!(!ignored(dir.path(), WORK_RECORD));
     assert!(!ignored(dir.path(), ITEM_RECORD));
+    assert!(!ignored(dir.path(), DIRECTIVE_RECORD));
 }

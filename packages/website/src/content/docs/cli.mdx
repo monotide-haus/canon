@@ -383,6 +383,20 @@ Check, lock and show workflow definitions (workflow/1, scale/1), and record a ch
 | `canon workflows waive` | `<change-id>` | `--trigger <ID>`, `--workflow-role <NAME>`, `--rationale <TEXT>`, `--actor <ACTOR_ID>` | write: Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted | `canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json` |
 {/* canon:generated cli-workflows end */}
 
+### `canon directives`
+
+{/* canon:generated cli-directives begin */}
+What became of the directives a team was given.
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon directives get` | `<id>` | none | read: Show one directive with everything its state stands on | `canon directives get 41 --json` |
+| `canon directives list` | `<n>` (repeatable) | none | read: Say of each directive you name what became of it | `canon directives list 41 42/1 --left --json` |
+| `canon directives mark` | `<n>`, `<mark>` | `--actor <ACTOR_ID>` | write: Say of a directive what no work can say | `canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json` |
+{/* canon:generated cli-directives end */}
+
+canon knows a directive by its number and keeps no list of them, so `list` answers for the numbers you give. `41/2` is the second thing directive 41 asks for. `get` takes the number as an id, with `/` written `~`: `41~2`. [Works](/concepts/works/#what-became-of-a-directive) says what each state means.
+
 ### `canon works`
 
 {/* canon:generated cli-works begin */}
