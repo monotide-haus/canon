@@ -283,6 +283,7 @@
 //! grading a code nothing can produce would be a claim about a check
 //! that does not exist.
 
+use canon_gate::GateCtx;
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
     Actor, ChangeId, Envelope, Finding, FindingDisposition, FindingSeverity, FindingStage,
@@ -291,16 +292,19 @@ use canon_model::{
 use canon_store::fold::fold_latest_by_key;
 use canon_store::git_tier::GitTier;
 use canon_store::partition::{content_digest, resolve_partition};
+use canon_store::snapshot::Snapshot;
 use canon_store::tier::{RawWrite, Tier, TierQuery};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
+use std::cell::LazyCell;
 use std::path::Path;
 
 use crate::advisory::Tolerance;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::gate::evidence_staging_dir;
+use crate::record_scope::Scope;
 
 /// `--severity`'s accepted values, in blocking order: `blocker` must be
 /// resolved before the reviewed work is claimed done, `should-fix` may be
@@ -759,11 +763,15 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         }
     };
     let mut tolerance = Tolerance::of(&repo);
-    let tag = match crate::workflow::commands::check_tag(
+    // what the change turns on (#374), picked when first asked for: a call refused before leaves no index
+    let under = GateCtx::from_repo(&repo).ledger_root;
+    let scope = LazyCell::new(|| Scope::of(&repo, &under, &args.change_id));
+    let tag = match check_tag_of(
         &repo,
+        &scope,
         args.workflow.as_deref(),
         args.step.as_deref(),
-        std::slice::from_ref(&args.change_id),
+        &args.change_id,
         &mut tolerance,
     ) {
         Ok(tag) => tag,
@@ -844,7 +852,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         finding = finding.with_pointer(pointer);
     }
     if !args.scenario_ids.is_empty() {
-        if let Err(refusal) = check_scenarios_exist(&repo, &args.scenario_ids) {
+        if let Err(refusal) = check_scenarios_exist(&repo, &args.change_id, &args.scenario_ids) {
             return refusal.emit("canon findings create", args.json);
         }
         finding = finding.with_scenario_ids(args.scenario_ids.iter().cloned());
@@ -856,7 +864,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // The same read refuses a review id no review carries (0.30).
     let stage = match args.review_id {
         None => FindingStage::Code,
-        Some(review_id) => match review_is_plan(&ledger_root, review_id) {
+        Some(review_id) => match review_is_plan(&ledger_root, &scope.records, review_id) {
             Ok(Some(true)) => FindingStage::Plan,
             Ok(Some(false)) => FindingStage::Code,
             Ok(None) => {
@@ -880,7 +888,10 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         &ask,
         &args.actor_id,
         "FINDING_ARGUMENT_INVALID",
-        |cap| crate::round_cap::RoundState::read(&ledger_root, &args.change_id, cap, promote),
+        |cap| {
+            let change = &args.change_id;
+            crate::round_cap::RoundState::read(&ledger_root, &scope.records, change, cap, promote)
+        },
     ) {
         Ok(Some(escalation)) => finding = finding.escalated(escalation),
         Ok(None) => {}
@@ -900,21 +911,33 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     };
 
     let staging = GitTier::new(evidence_staging_dir(&ledger_root));
-    let committed = GitTier::new(&ledger_root);
     // An identical add repeated (same key, same content, whoever the clock
     // says) is a repeat: nothing is staged and the existing record is reported.
     let same_finding = |stored: &serde_json::Value| {
         resolve_partition(RecordKind::Finding, stored)
             .is_ok_and(|key| key.natural_key == natural_key)
     };
-    if let Some(existing) = crate::retry::repeats_latest(
-        &ledger_root,
-        Some(&evidence_staging_dir(&ledger_root)),
-        RecordKind::Finding,
-        &body,
-        same_finding,
-        None,
-    ) {
+    let staged = evidence_staging_dir(&ledger_root);
+    let kind = RecordKind::Finding;
+    let repeat = match &scope.findings {
+        Some(files) => crate::retry::repeats_latest_in(
+            files,
+            &ledger_root,
+            Some(&staged),
+            kind,
+            &body,
+            same_finding,
+        ),
+        None => crate::retry::repeats_latest(
+            &ledger_root,
+            Some(&staged),
+            kind,
+            &body,
+            same_finding,
+            None,
+        ),
+    };
+    if let Some(existing) = repeat {
         crate::say!(args.json, "canon findings create: unchanged — an identical finding (`{}`, round {}, seq {}) is already {}; nothing written", args.change_id, args.round, args.seq, existing.describe());
         crate::json_out::mark_unchanged();
         let record = FindingAddReport {
@@ -932,16 +955,20 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         crate::next::finish(
             &repo,
             "findings create",
-            &crate::next::Scope::Change(args.change_id.as_str().to_string()),
+            &crate::next::Scope::ChangeAlone(args.change_id.as_str().to_string()),
             false,
             args.json,
             &record,
         );
         return 0;
     }
-    match occupied_by(&natural_key, &staging, &committed) {
+    let held = || committed_findings(&scope.records);
+    let occupied = held().and_then(|held| occupied_by(&natural_key, &staging, &held));
+    match occupied {
         Ok(Some(occupant)) => {
-            let next = match highest_seq(&args.change_id, args.round, [&staging, &committed]) {
+            let highest =
+                held().and_then(|held| highest_seq(&args.change_id, args.round, &staging, &held));
+            let next = match highest {
                 Ok(highest) => highest.saturating_add(1),
                 Err(e) => {
                     return crate::read_cause::repo_error(e.to_string())
@@ -962,7 +989,14 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // Staged findings count, so a batch is judged in its order.
     let state = match cap {
         Some(cap) => {
-            match crate::round_cap::RoundState::read(&ledger_root, &args.change_id, cap, promote) {
+            let change = &args.change_id;
+            match crate::round_cap::RoundState::read(
+                &ledger_root,
+                &scope.records,
+                change,
+                cap,
+                promote,
+            ) {
                 Ok(state) => Some(state),
                 Err(refusal) => return refusal.emit("canon findings create", args.json),
             }
@@ -1042,7 +1076,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
                 crate::next::finish(
                     &repo,
                     "findings create",
-                    &crate::next::Scope::Change(args.change_id.as_str().to_string()),
+                    &crate::next::Scope::ChangeAlone(args.change_id.as_str().to_string()),
                     matches!(settled, crate::gate::StagedOutcome::Staged),
                     args.json,
                     &record,
@@ -1263,11 +1297,15 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         _ => None,
     };
     let mut tolerance = Tolerance::of(&repo);
-    let tag = match crate::workflow::commands::check_tag(
+    // what the change turns on (#374), picked when first asked for: a call refused before leaves no index
+    let under = GateCtx::from_repo(&repo).ledger_root;
+    let scope = LazyCell::new(|| Scope::of(&repo, &under, &args.change_id));
+    let tag = match check_tag_of(
         &repo,
+        &scope,
         args.workflow.as_deref(),
         args.step.as_deref(),
-        std::slice::from_ref(&args.change_id),
+        &args.change_id,
         &mut tolerance,
     ) {
         Ok(tag) => tag,
@@ -1279,14 +1317,16 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         Err(e) => return e.emit("canon findings close", args.json),
     };
     let staging = GitTier::new(evidence_staging_dir(&ledger_root));
-    let committed = GitTier::new(&ledger_root);
 
     // A STAGED occupant is refused rather than transitioned. The
     // original was never committed, so there is nothing to supersede —
     // and `canon gate promote` deliberately refuses two transitions of
     // one key in a single drain, since they have no defined order
     // between them. Editing the staged copy is the honest repair.
-    match find_findings(args, &staging) {
+    let staged = staging
+        .read(&TierQuery::kind(RecordKind::Finding))
+        .map(|read| find_findings(args, read.records));
+    match staged {
         Ok(held) if !held.is_empty() => {
             return crate::cli_error::refused("FINDING_CONFLICT", format!("`{}` round {} seq {} is still STAGED, never committed, so there is no recorded disposition to move. Run `canon gate promote` first, or delete the staged copy and re-author it with `canon findings create --disposition {}`.",
                 args.change_id,
@@ -1302,17 +1342,18 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         }
     }
 
-    let mut held = match find_findings(args, &committed) {
-        Ok(held) => held,
+    let recorded = match committed_findings(&scope.records) {
+        Ok(recorded) => recorded,
         Err(e) => {
             return crate::read_cause::repo_error(e.to_string())
                 .emit("canon findings close", args.json);
         }
     };
+    let mut held = find_findings(args, recorded.clone());
     // An id that names two different findings is refused: a close of it would move one of them, and the other reviewer's open blocker
     // could read as closed. Nothing is written.
     if held.len() > 1 {
-        let next = match highest_seq(&args.change_id, args.round, [&staging, &committed]) {
+        let next = match highest_seq(&args.change_id, args.round, &staging, &recorded) {
             Ok(highest) => highest.saturating_add(1),
             Err(e) => {
                 return crate::read_cause::repo_error(e.to_string())
@@ -1378,7 +1419,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         crate::next::finish(
             &repo,
             "findings close",
-            &crate::next::Scope::Change(args.change_id.as_str().to_string()),
+            &crate::next::Scope::ChangeAlone(args.change_id.as_str().to_string()),
             false,
             args.json,
             &noop,
@@ -1532,7 +1573,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
                 crate::next::finish(
                     &repo,
                     "findings close",
-                    &crate::next::Scope::Change(args.change_id.as_str().to_string()),
+                    &crate::next::Scope::ChangeAlone(args.change_id.as_str().to_string()),
                     matches!(settled, crate::gate::StagedOutcome::Staged),
                     args.json,
                     &record,
@@ -1857,13 +1898,8 @@ struct Held {
 /// [`occupied_by`]'s stated reason: it carries no readable body, every
 /// consumer of the corpus already skips it, and `canon gate promote`
 /// refuses it on its own.
-fn find_findings(
-    args: &FindingCloseArgs,
-    tier: &GitTier,
-) -> Result<Vec<Held>, canon_store::tier::StoreError> {
-    let versions: Vec<(Finding, String, serde_json::Value)> = tier
-        .read(&TierQuery::kind(RecordKind::Finding))?
-        .records
+fn find_findings(args: &FindingCloseArgs, records: Vec<RawRecord>) -> Vec<Held> {
+    let versions: Vec<(Finding, String, serde_json::Value)> = records
         .into_iter()
         .filter_map(|raw| {
             let finding = Finding::from_body(&raw.0).ok()?;
@@ -1873,7 +1909,7 @@ fn find_findings(
                 .then(|| (finding, content_digest(&raw.0), raw.0))
         })
         .collect();
-    Ok(fold_latest_by_key(
+    fold_latest_by_key(
         versions,
         |(f, _, _)| f.identity_key(),
         |(f, _, _)| f.envelope.at,
@@ -1885,7 +1921,7 @@ fn find_findings(
         file: record_file(&body),
         finding,
     })
-    .collect())
+    .collect()
 }
 
 /// The name the ledger gives the record `body`: `<change>_<round>_<seq>_<hash>.json`.
@@ -1903,19 +1939,51 @@ fn record_file(body: &serde_json::Value) -> String {
 fn highest_seq(
     change: &ChangeId,
     round: u32,
-    tiers: [&GitTier; 2],
+    staging: &GitTier,
+    committed: &[RawRecord],
 ) -> Result<u32, canon_store::tier::StoreError> {
-    let mut highest = 0;
-    for tier in tiers {
-        for raw in tier.read(&TierQuery::kind(RecordKind::Finding))?.records {
-            if let Ok(finding) = Finding::from_body(&raw.0) {
-                if &finding.change_id == change && finding.round == round {
-                    highest = highest.max(finding.seq);
-                }
-            }
-        }
-    }
-    Ok(highest)
+    let staged = staging.read(&TierQuery::kind(RecordKind::Finding))?.records;
+    let highest = staged
+        .iter()
+        .chain(committed)
+        .filter_map(|raw| Finding::from_body(&raw.0).ok())
+        .filter(|finding| &finding.change_id == change && finding.round == round)
+        .map(|finding| finding.seq)
+        .max();
+    Ok(highest.unwrap_or(0))
+}
+
+/// The workflow tag of a write on `change`, checked against the records `scope` picks. A call that names no tag, or half
+/// of one, is judged without them, so neither picks them.
+fn check_tag_of<F: FnOnce() -> Scope>(
+    repo: &Path,
+    scope: &LazyCell<Scope, F>,
+    workflow: Option<&str>,
+    step: Option<&str>,
+    change: &ChangeId,
+    tolerance: &mut Tolerance<'_>,
+) -> Result<Option<(String, String)>, CliError> {
+    let unread;
+    let records = if workflow.is_some() && step.is_some() {
+        &scope.records
+    } else {
+        unread = Snapshot::new(&GateCtx::from_repo(repo).ledger_root);
+        &unread
+    };
+    crate::workflow::commands::check_tag_over(
+        repo,
+        records,
+        workflow,
+        step,
+        std::slice::from_ref(change),
+        tolerance,
+    )
+}
+
+/// The committed findings `records` holds.
+fn committed_findings(records: &Snapshot) -> Result<Vec<RawRecord>, canon_store::tier::StoreError> {
+    let read = records.ledger(RecordKind::Finding)?;
+    Ok(read.records.iter().map(|raw| (**raw).clone()).collect())
 }
 
 /// Whether a review in the ledger or the archive carries `review_id` in its
@@ -1933,7 +2001,11 @@ fn highest_seq(
 /// missing. A store entry the store refuses to read (a symlink, a misplaced
 /// file) is such a record too (`RECORD_CORRUPT`, as [`crate::round_cap`] judges
 /// it); a store that cannot be read at all is the repository's read error.
-fn review_is_plan(ledger_root: &Path, review_id: ReviewId) -> Result<Option<bool>, CliError> {
+fn review_is_plan(
+    ledger_root: &Path,
+    records: &Snapshot,
+    review_id: ReviewId,
+) -> Result<Option<bool>, CliError> {
     let wanted = review_id.to_string();
     let unreadable = |e| {
         crate::round_cap::store_unreadable(
@@ -1945,9 +2017,16 @@ fn review_is_plan(ledger_root: &Path, review_id: ReviewId) -> Result<Option<bool
         raw.0.get("review_id").and_then(serde_json::Value::as_str) == Some(wanted.as_str())
     };
     let ledger = GitTier::new(ledger_root);
-    let mut history = ledger
-        .read_shared(&TierQuery::kind(RecordKind::Review))
-        .map_err(unreadable)?;
+    // `records` holds the reviews the change turns on; a review it does not hold is looked for in all of them
+    let mut history = records
+        .ledger(RecordKind::Review)
+        .map_err(unreadable)?
+        .clone();
+    if !history.records.iter().any(|raw| carries(raw)) {
+        history = ledger
+            .read_shared(&TierQuery::kind(RecordKind::Review))
+            .map_err(unreadable)?;
+    }
     // One run writes one kind of review under its id, so the ledger's carriers answer alone. No name holds a review id:
     // an id none of them carries is looked for in the whole archive.
     if !history.records.iter().any(|raw| carries(raw)) {
@@ -2009,35 +2088,51 @@ fn review_is_plan(ledger_root: &Path, review_id: ReviewId) -> Result<Option<bool
 fn occupied_by(
     natural_key: &str,
     staging: &GitTier,
-    committed: &GitTier,
+    committed: &[RawRecord],
 ) -> Result<Option<&'static str>, canon_store::tier::StoreError> {
-    for (label, tier) in [("staged", staging), ("committed", committed)] {
-        for raw in tier.read(&TierQuery::kind(RecordKind::Finding))?.records {
-            if resolve_partition(RecordKind::Finding, &raw.0)
-                .is_ok_and(|key| key.natural_key == natural_key)
-            {
-                return Ok(Some(label));
-            }
-        }
-    }
-    Ok(None)
+    let holds = |raw: &RawRecord| {
+        resolve_partition(RecordKind::Finding, &raw.0)
+            .is_ok_and(|key| key.natural_key == natural_key)
+    };
+    let staged = staging.read(&TierQuery::kind(RecordKind::Finding))?.records;
+    Ok(if staged.iter().any(holds) {
+        Some("staged")
+    } else {
+        committed.iter().any(holds).then_some("committed")
+    })
 }
 
 /// Refuse a `--scenario` the scenario index does not know, naming it,
 /// so a finding never scopes a re-verification to a scenario that cannot
 /// be evidenced. Matched by id across spec roots, as the finding keys it.
-fn check_scenarios_exist(repo: &Path, ids: &[ScenarioId]) -> Result<(), CliError> {
+fn check_scenarios_exist(
+    repo: &Path,
+    change: &ChangeId,
+    ids: &[ScenarioId],
+) -> Result<(), CliError> {
     let unreadable = |e: String| crate::read_cause::config_error(e);
-    let ctx = crate::gate::checked_ctx(repo)?;
-    let context =
-        canon_gate::GateContext::load(ctx, &canon_policy::SchemaRegistry::load(), Utc::now())
+    let missing_from = |records: Option<Snapshot>| -> Result<Vec<String>, CliError> {
+        let ctx = crate::gate::checked_ctx(repo)?;
+        let records = records.unwrap_or_else(|| Snapshot::new(&ctx.ledger_root));
+        let registry = canon_policy::SchemaRegistry::load();
+        let context = canon_gate::GateContext::load_over(ctx, records, &registry, Utc::now())
             .map_err(|e| unreadable(e.to_string()))?;
-    let indexed = canon_gate::spec_coverage::all_scenarios(&context);
-    let missing: Vec<String> = ids
-        .iter()
-        .filter(|id| !indexed.iter().any(|s| &s.scenario_id == *id))
-        .map(|id| format!("`{}`", id.as_str()))
-        .collect();
+        let indexed = canon_gate::spec_coverage::all_scenarios(&context);
+        Ok(ids
+            .iter()
+            .filter(|id| !indexed.iter().any(|s| &s.scenario_id == *id))
+            .map(|id| format!("`{}`", id.as_str()))
+            .collect())
+    };
+    // among the scenarios of the change's subjects first (#374), and one that is none of theirs among all
+    let of_subjects = Scope::of_subjects(repo, &GateCtx::from_repo(repo).ledger_root, change);
+    let mut missing = match of_subjects {
+        Some(scope) => missing_from(Some(scope.records))?,
+        None => missing_from(None)?,
+    };
+    if !missing.is_empty() {
+        missing = missing_from(None)?;
+    }
     if missing.is_empty() {
         return Ok(());
     }
@@ -2471,7 +2566,6 @@ fn committed_files(root: &Path, out: &mut Vec<std::path::PathBuf>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use canon_gate::GateCtx;
     use canon_store::git::GitCall;
 
     /// A close by a caller who declared no role, whoever runs the tests: the role of the environment is never read here.
@@ -3240,8 +3334,14 @@ mod tests {
         GitTier::new(&ledger)
             .write(&RawWrite(RawRecord(body)))
             .unwrap();
-        assert_eq!(review_is_plan(&ledger, review_id).ok(), Some(Some(false)));
-        assert_eq!(review_is_plan(&ledger, ReviewId::new()).ok(), Some(None));
+        assert_eq!(
+            review_is_plan(&ledger, &Snapshot::new(&ledger), review_id).ok(),
+            Some(Some(false))
+        );
+        assert_eq!(
+            review_is_plan(&ledger, &Snapshot::new(&ledger), ReviewId::new()).ok(),
+            Some(None)
+        );
     }
 
     /// PR 323 R2-4: the review a finding names does not read as a review (the tier reports it), so whether the finding is a
@@ -3275,7 +3375,8 @@ mod tests {
         GitTier::new(&ledger)
             .write(&RawWrite(RawRecord(body)))
             .unwrap();
-        let refusal = review_is_plan(&ledger, review_id).expect_err("a review that does not read");
+        let refusal = review_is_plan(&ledger, &Snapshot::new(&ledger), review_id)
+            .expect_err("a review that does not read");
         assert_eq!(refusal.code(), "RECORD_CORRUPT");
     }
 
@@ -3305,7 +3406,7 @@ mod tests {
         let written = ledger.join(&receipt.location);
         let linked = written.with_file_name("linked.json");
         std::os::unix::fs::symlink(&written, &linked).unwrap();
-        let refusal = review_is_plan(&ledger, review_id)
+        let refusal = review_is_plan(&ledger, &Snapshot::new(&ledger), review_id)
             .expect_err("a store entry the store refuses to read");
         assert_eq!(refusal.code(), "RECORD_CORRUPT");
     }

@@ -119,9 +119,12 @@ pub(crate) fn last_of(repo: &Path, target: &str) -> Option<Write> {
 
 /// The writes of settings, texts and links made since the approval of `change`'s brief: those of the whole repository and
 /// those of the change. None for a brief never approved.
-pub fn since_approval(repo: &Path, change: &ChangeId) -> Result<Vec<Write>, CliError> {
-    let states = crate::change_state::local_states(repo);
-    let Some(approved) = crate::change_state::approved_head(&states, change) else {
+pub fn since_approval(
+    repo: &Path,
+    change: &ChangeId,
+    states: &[canon_model::ChangeState],
+) -> Result<Vec<Write>, CliError> {
+    let Some(approved) = crate::change_state::approved_head(states, change) else {
         return Ok(Vec::new());
     };
     let mut writes = read(repo)?;

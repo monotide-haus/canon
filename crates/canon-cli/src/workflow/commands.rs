@@ -629,7 +629,8 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
 pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
     const CMD: &str = "canon workflows status";
     let repo = resolve_repo_root(repo);
-    let records = Snapshot::new(&repo.join(LEDGER_ROOT));
+    // the records of the change alone (#374)
+    let records = crate::record_scope::Scope::of(&repo, &repo.join(LEDGER_ROOT), change).records;
     let flows = FlowChangesIndex::lazy();
     let ctx = match Context::load(&repo, &records, &flows) {
         Ok(ctx) => ctx,
@@ -2397,8 +2398,22 @@ pub fn check_tag(
     changes: &[ChangeId],
     tolerance: &mut Tolerance<'_>,
 ) -> Result<Option<(String, String)>, CliError> {
+    let records = Snapshot::new(&repo.join(LEDGER_ROOT));
+    check_tag_over(repo, &records, workflow, step, changes, tolerance)
+}
+
+/// [`check_tag`] over `records` of the repository's ledger, for who holds those the changes turn on (#374).
+pub(crate) fn check_tag_over(
+    repo: &Path,
+    records: &Snapshot,
+    workflow: Option<&str>,
+    step: Option<&str>,
+    changes: &[ChangeId],
+    tolerance: &mut Tolerance<'_>,
+) -> Result<Option<(String, String)>, CliError> {
     super::record::check_tag(
         repo,
+        records,
         &Tag {
             workflow: workflow.map(str::to_string),
             step: step.map(str::to_string),
@@ -2415,6 +2430,7 @@ pub fn check_tag(
 /// write the brief is read for (`canon reviews brief`); checking or approving a brief lets nothing through.
 pub fn check_brief_tag(
     repo: &Path,
+    records: &Snapshot,
     change: &ChangeId,
     text: &str,
     approved: bool,
@@ -2452,7 +2468,13 @@ pub fn check_brief_tag(
     if !approved {
         return tolerance
             .spelled(spell, |tolerance| {
-                super::record::check_tag(repo, &tag, std::slice::from_ref(change), tolerance)
+                super::record::check_tag(
+                    repo,
+                    records,
+                    &tag,
+                    std::slice::from_ref(change),
+                    tolerance,
+                )
             })
             .map(drop)
             .map_err(in_brief);

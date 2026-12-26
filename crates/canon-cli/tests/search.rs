@@ -345,7 +345,7 @@ fn search_index_01_a_search_with_no_index_builds_it_and_writes_an_ignore_file_th
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
-    assert!(!r.join(".canon/index").exists());
+    assert!(!r.join(".canon/index/search.db").exists());
 
     let first = search_in(r, &["token"]);
     let doc = data(&first);
@@ -1843,7 +1843,7 @@ fn assert_refusal_changes_nothing(r: &Path, args: &[&str], code: &str) {
         "{args:?} refused and changed {changed:?}"
     );
     assert!(
-        !r.join(".canon/index").exists(),
+        !r.join(".canon/index/search.db").exists(),
         "{args:?} refused and left an index"
     );
 }
@@ -1853,7 +1853,7 @@ fn atip_contract11_14_a_trace_of_an_id_no_record_says_is_refused_and_writes_no_i
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
-    assert!(!r.join(".canon/index").exists());
+    assert!(!r.join(".canon/index/search.db").exists());
     for operand in [
         "loop-change_9_9",
         "deadbeefdead",

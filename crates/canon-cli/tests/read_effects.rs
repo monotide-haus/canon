@@ -36,6 +36,16 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
         "trace",
         &[".canon/index/search.db", ".canon/index/.gitignore"],
     ),
+    // What a read of one change keeps: what each record file says about others, and the code trees it computed (#374).
+    (
+        "changes get",
+        &[
+            ".canon/index/records.json",
+            ".canon/index/code.json",
+            ".canon/index/code.git-index",
+            ".canon/index/.gitignore",
+        ],
+    ),
     // That a session which holds a work called, and that one which lost it was told: neither is known without the note.
     ("works get", &[".canon/works.db"]),
     ("works list", &[".canon/works.db"]),
@@ -43,8 +53,21 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
     // Scratch directories in the system temp dir, removed on exit: nothing under the repo.
     ("selftest", &[]),
     ("report check", &[]),
-    // The shown digest goes in the git directory: nothing in the work tree.
-    ("briefs get", &[]),
+    // A brief is judged on its change's records, found through the index (#374). The digest `--body` shows goes in the git
+    // directory.
+    (
+        "briefs get",
+        &[".canon/index/records.json", ".canon/index/.gitignore"],
+    ),
+    (
+        "briefs check",
+        &[".canon/index/records.json", ".canon/index/.gitignore"],
+    ),
+    // A change's workflow standing is read off its records, found through the index (#374).
+    (
+        "workflows status",
+        &[".canon/index/records.json", ".canon/index/.gitignore"],
+    ),
 ];
 
 /// Invocations beyond each leaf's schema example that reach a different read

@@ -21,19 +21,21 @@ use canon_model::envelope::RecordKind;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
 
 use crate::evidence_files::{LedgerEvidence, ScenarioLines};
-use crate::git_tier::{GitTier, SharedRead};
+use crate::git_tier::{GitTier, RecordNames, SharedRead};
 use crate::tier::{StoreError, TierQuery};
 
 const KINDS: usize = RecordKind::ALL.len();
 
 /// The kinds of one tier root, each read on first use.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Side {
     tier: GitTier,
     kinds: [OnceLock<SharedRead>; KINDS],
     /// Of a kind that was passed through without keeping it ([`Snapshot::archive_each`], [`Snapshot::ledger_unreadable`]):
     /// the files that did not read.
     passed: [OnceLock<Vec<EvidenceViolation>>; KINDS],
+    /// Of a kind whose read keeps to some records ([`Snapshot::keep_archive_to`]): their files.
+    kept: [Option<RecordNames>; KINDS],
 }
 
 impl Side {
@@ -42,6 +44,7 @@ impl Side {
             tier,
             kinds: std::array::from_fn(|_| OnceLock::new()),
             passed: std::array::from_fn(|_| OnceLock::new()),
+            kept: std::array::from_fn(|_| None),
         }
     }
 
@@ -54,17 +57,21 @@ impl Side {
     }
 
     fn read(&self, kind: RecordKind) -> Result<&SharedRead, StoreError> {
-        let slot = &self.kinds[Self::at(kind)];
+        let at = Self::at(kind);
+        let slot = &self.kinds[at];
         if let Some(read) = slot.get() {
             return Ok(read);
         }
-        let read = self.tier.read_shared(&TierQuery::kind(kind))?;
+        let read = match &self.kept[at] {
+            Some(names) => names.read(|_| true)?,
+            None => self.tier.read_shared(&TierQuery::kind(kind))?,
+        };
         Ok(slot.get_or_init(|| read))
     }
 }
 
 /// The ledger and the archive of one repository, as they stood when each kind was first asked for (module doc).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Snapshot {
     ledger: Side,
     archive: Option<Side>,
@@ -85,6 +92,21 @@ impl Snapshot {
             archive: tier.archive_tier().map(Side::new),
             ledger: Side::new(tier),
             evidence: OnceLock::new(),
+        }
+    }
+
+    /// Makes `read` what [`Self::ledger`] answers for `kind`, in place of a scan: for a caller that knows which records its
+    /// questions turn on, and holds those and every file that does not read.
+    pub fn hold_ledger(&mut self, kind: RecordKind, read: SharedRead) {
+        self.ledger.kinds[Side::at(kind)] = OnceLock::from(read);
+    }
+
+    /// Makes [`Self::archive`] answer for `kind` with the records of the files in `names` alone, opened when first asked
+    /// for: for a caller that can tell by their names which archived records its questions turn on. Evidence has no such
+    /// names.
+    pub fn keep_archive_to(&mut self, kind: RecordKind, names: RecordNames) {
+        if let Some(side) = &mut self.archive {
+            side.kept[Side::at(kind)] = Some(names);
         }
     }
 

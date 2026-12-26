@@ -76,7 +76,7 @@ use std::path::Path;
 
 use canon_gate::history::archived_reviews;
 use canon_gate::review_round_cap::{plan_review_ids, stage_of};
-use canon_gate::GateContext;
+use canon_gate::{GateContext, GateCtx};
 use canon_ingest::contract::{self, Standing as BriefStanding};
 use canon_model::files::brief::{Kind, Touch, TouchEntry, Waiver};
 use canon_model::{
@@ -84,6 +84,7 @@ use canon_model::{
     FindingStage, PlanVerdict, RecordKind, Review,
 };
 use canon_policy::{BindingSet, CompiledPolicy, EvalBudget, PolicyValue};
+use canon_store::snapshot::Snapshot;
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -522,8 +523,20 @@ fn when_of(value: &serde_yaml::Value) -> Result<CompiledPolicy, String> {
 
 /// The ledger the conditions of [`check`] are read from, loaded as `canon gate check` loads it.
 pub fn load_context(repo: &Path) -> Result<GateContext, CliError> {
-    GateContext::load(
-        crate::gate::checked_ctx(repo)?,
+    let ctx = crate::gate::checked_ctx(repo)?;
+    let records = Snapshot::new(&ctx.ledger_root);
+    load_over(ctx, records)
+}
+
+/// [`load_context`] over `records` of the repository's ledger, for who holds those its questions turn on (#374).
+pub(crate) fn load_context_over(repo: &Path, records: Snapshot) -> Result<GateContext, CliError> {
+    load_over(crate::gate::checked_ctx(repo)?, records)
+}
+
+fn load_over(ctx: GateCtx, records: Snapshot) -> Result<GateContext, CliError> {
+    GateContext::load_over(
+        ctx,
+        records,
         &canon_policy::SchemaRegistry::load(),
         chrono::Utc::now(),
     )

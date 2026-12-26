@@ -194,7 +194,7 @@ pub fn list(repo: &Path) -> Reply {
             }
             continue;
         }
-        let checked = match check_text(repo, change.clone(), &path, &text, ledger.as_ref()) {
+        let checked = match check_text(repo, change.clone(), &path, &text, ledger.as_ref(), None) {
             Ok(checked) => checked,
             Err(e) => return Reply::error(500, &e),
         };
