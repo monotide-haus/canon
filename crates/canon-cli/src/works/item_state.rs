@@ -313,11 +313,6 @@ impl States {
             .collect()
     }
 
-    /// Whether a finished work or a row of a survey can be what `item` is built by.
-    pub(crate) fn is_built_by_works(&self, _item: &str) -> bool {
-        true
-    }
-
     /// When the last of what `item` is built by came about: the end of the work that delivered, or the shipping of the change
     /// of a scenario below it. `None` when it is not built, or stands on a survey row alone. A scenario that is evidenced
     /// again keeps the time its change shipped.
