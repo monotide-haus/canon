@@ -1,0 +1,45 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-067",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-067-b/r2-archive.txt",
+      "sha256": "10a6f66082016aa1fa1b4f015d389608bd73ff72b8f440a3da49f2fef81b6bfa"
+    }
+  ],
+  "at": "2026-12-26T20:21:29.026934673Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "3c13321421300dba908f1403daf5930063fdcf54",
+  "digest": "sha256:46bdfabc2d30a451b4592f88b1ac134bacc27ebd66f5087d665e7f1cef558f13",
+  "kind": "review",
+  "pin": "d65f6cb44ae6a094a54c68fcf0e01cd2601e44fc",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_archive_04_and_05_nobody_waits_for_the_upload_and_a_second_run_is_refused",
+          "junit:server_archive_05_a_run_that_another_server_was_faster_than_looks_again",
+          "junit:server_archive_08_the_real_lake_gives_back_the_bytes_it_got"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "5047c8462f64eadd7c60b0b22e6c5f929dc89ad4e420f6deb40f5f80182a0b4c",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "d65f6cb44ae6a094a54c68fcf0e01cd2601e44fc"
+  },
+  "review_id": "01MAT07YA3RE8JVHMVGQ6V4WTX",
+  "reviewer": "scenario-reviewer-067",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.archive.05",
+  "schema": 3,
+  "worktree_dirty": false
+}

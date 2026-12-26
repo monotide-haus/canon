@@ -1,0 +1,1 @@
+Read the changed cases in crates/canon-cli/tests/work_milestones.rs: the scenario below is checked after the rename, and an item no milestone counts opens while a source does not read. Passed in the bound report at 20babd672b. The reviewer did not run any test.
