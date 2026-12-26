@@ -366,10 +366,16 @@ fn atip_checkorder_03_a_missing_required_argument_is_answered_after_a_failure_to
             for name in &missing {
                 assignment.remove(name);
             }
-            // A command line fills the operands from the left: whichever is left out, the last ones have no value.
+            // A command line fills the operands from the left: whichever is left out, the last ones have no value. One that takes
+            // several gets what there is, so there the operand that was left out is the one without a value.
             let is_operand = |name: &&String| {
-                let mut operands = doc["operands"].as_array().into_iter().flatten();
-                operands.any(|operand| operand["name"] == name.as_str())
+                let operands = doc["operands"].as_array().map_or(&[][..], Vec::as_slice);
+                operands
+                    .iter()
+                    .all(|operand| operand["cli"]["variadic"] != true)
+                    && operands
+                        .iter()
+                        .any(|operand| operand["name"] == name.as_str())
             };
             let operands: Vec<&String> = needed.iter().filter(is_operand).collect();
             let left_out = missing.iter().filter(is_operand).count();
