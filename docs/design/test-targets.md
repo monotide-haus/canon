@@ -7,8 +7,9 @@ working tree, or on a server the commit that was named.
 
 - **By file.** The report named a test file, or `--test-file` did. The file must be there and hold the recorded
   symbol. A record that fails this is `stale-evidence`, whatever `test_targets` says. In a `.rs` file, a symbol that is
-  the case's own function name is also matched as a whole word, so that `adds` renamed to `adds_two` is noticed. That
-  is a finding the check did not have before 0.66, so it follows `test_targets` like a name that is gone.
+  the case's own function name is also matched as a whole word, so that `adds_items` renamed to `adds_items_twice` is
+  noticed. That is a finding the check did not have before 0.66, so it follows `test_targets` like a name that is gone.
+  `canon evidence add` records no symbol for a name as short as `adds`.
 - **By name only.** A `cargo nextest` JUnit report names no file. The gate reads the stored report, takes the package
   from the case's `classname` (`package`, `package::binary`) and looks for the function among the `.rs` files of that
   package.
@@ -18,23 +19,34 @@ working tree, or on a server the commit that was named.
 A case name is a path, `module::module::function`. It is found when a package the report names for it has:
 
 - a `fn` of the last segment under a test attribute: one whose path ends in a word with `test` in it (`#[test]`,
-  `#[tokio::test]`, `#[rstest]`, `#[test_case]`) or is `quickcheck`; or
-- a `fn` of an earlier segment under `rstest`, `test_case` or `test_matrix`, whose cases are named after it.
+  `#[tokio::test]`, `#[rstest]`, `#[test_case]`) or is `quickcheck`, written directly or given by `cfg_attr`; or
+- a `fn` of an earlier segment under `rstest`, `test_case` or `test_matrix`, whose cases are named after it, when the
+  package has no module of that name.
 
-Comments and strings define nothing. `#[cfg]` and `#[ignore]` are not judged: a function that is written is there.
-A report that names one case for several packages needs it in each of them.
+The module path is not matched: a test of the same name elsewhere in the package counts as found, so deleting one of two
+namesakes goes unnoticed. Evidence that names no case is not counted at all. Comments and strings define nothing.
+`#[cfg]` and `#[ignore]` are not judged: a function that is written is there. A report that names one case for several
+packages needs it in each of them.
 
 ## What cannot be told {#test-targets-untold}
 
 canon does not expand macros and runs nothing. It says it cannot tell, and counts the record, when:
 
 - the name is written in the package but not as a test function (a macro argument, a string a test harness reads, a
-  function under no test attribute), or the package composes function names (`fn [<…>]` of `paste!`, `fn case_~N` of
-  `seq!`);
+  function under no test attribute);
+- the package's names are not all in its text: it composes function names (`fn [<…>]` of `paste!`, `fn case_~N` of
+  `seq!`, `concat_idents!`) or has a `[[test]]` target with `harness = false`;
+- the test would lie in a module that includes from `OUT_DIR`, as the path of the file under `src/` gives it. Included
+  from a crate's root, from outside `src/`, or in a package whose targets name their root's `path`, this is the whole
+  package;
 - an earlier segment of the case is a function of that package that is no known generator, under any attribute or none:
   an attribute canon does not know (`#[apply(…)]` of `rstest_reuse`, `#[test_casing]`) may name cases after it. A
   segment with a module of the package between it and the last one is a module of the path, not such a function: in
-  `config::tests::gone`, a `fn config` elsewhere in the package changes nothing;
+  `config::tests::gone`, a `fn config` elsewhere in the package changes nothing. A segment that is both a module of the
+  package and a generating function may be either;
+- files of the package are not in the tree that is judged: it holds a submodule, or a `.rs` file that is a symbolic
+  link, or a sparse checkout leaves one of its files out. Links are followed neither in the working tree nor at a named
+  commit, so both answer alike and nothing outside the repository is read;
 - the test function is in the tree but not in the package the report names, as after a move or a renamed crate, or the
   package is not in a tree that has submodules;
 - the report is not one of a cargo package (another runner, a doc test, a name that is no Rust path), or the report
@@ -66,5 +78,6 @@ another file, its name and body unchanged, would make it stale.
 ## Cost {#test-targets-cost}
 
 One run lists the tree once and reads each `.rs` file once, however many records it judges. A file is looked through
-for what it defines, stepping over everything but `fn`, `mod`, attributes and the ends of items. Only when a name has no
+for what it defines, stepping over everything but `fn`, `mod`, attributes, the ends of items and what may make names
+(`include`, `concat_idents`). Only when a name has no
 test function are the files that hold such a name cut whole. Their texts are held for that until the run ends.

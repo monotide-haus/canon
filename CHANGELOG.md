@@ -15,7 +15,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 - A test of a `cargo nextest` report, which names no file, is looked up by name among the `.rs` files of the package the report names. Until now such evidence was never checked.
 - The `untold_tests` advisory counts the scenarios whose test canon could not look up (another runner's report that names no file, a name only a macro writes, a test that moved to another package). It never fails the check.
-- A record that names a Rust file is also reported when its function's name is now only part of a longer one (`adds` renamed to `adds_twice`).
+- A record that names a Rust file is also reported when its function's name is now only part of a longer one (`adds_items` renamed to `adds_items_twice`).
 
 ## 0.65.0 (unreleased)
 

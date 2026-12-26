@@ -237,23 +237,42 @@ pub fn files(repo: &Path) -> Option<Vec<String>> {
 /// The symbolic links of the named commit, relative to `repo` with `/` separators. `None` in local mode and when git cannot
 /// list them.
 pub fn links(repo: &Path) -> Option<Vec<String>> {
+    Some(links_in(&listing(repo)?))
+}
+
+/// [`files`], each with whether it is a symbolic link, whose bytes in git are the path it points at and no file's.
+pub fn files_and_links(repo: &Path) -> Option<Vec<(String, bool)>> {
+    Some(
+        entries(&listing(repo)?)
+            .map(|(path, link)| (String::from_utf8_lossy(path).into_owned(), link))
+            .filter(|(path, _)| !is_record(path))
+            .collect(),
+    )
+}
+
+/// What `git ls-tree -r -z` says of the named commit.
+fn listing(repo: &Path) -> Option<Vec<u8>> {
     let listed = GitCall::new(repo)
         .args(["ls-tree", "-r", "-z", named()?])
         .tree_listing()
         .run()
         .ok()?;
-    Some(links_in(&listed.stdout))
+    Some(listed.stdout)
 }
 
-/// The paths of the entries of `git ls-tree -r -z` whose mode is a symbolic link's.
+/// The entries of `git ls-tree -r -z`: each path, with whether its mode is a symbolic link's.
+fn entries(listed: &[u8]) -> impl Iterator<Item = (&[u8], bool)> {
+    listed.split(|&b| b == 0).filter_map(|entry| {
+        let tab = entry.iter().position(|&b| b == b'\t')?;
+        Some((&entry[tab + 1..], entry.starts_with(b"120000 ")))
+    })
+}
+
+/// The paths of the links among [`entries`].
 fn links_in(listed: &[u8]) -> Vec<String> {
-    listed
-        .split(|&b| b == 0)
-        .filter(|entry| entry.starts_with(b"120000 "))
-        .filter_map(|entry| {
-            let tab = entry.iter().position(|&b| b == b'\t')?;
-            Some(String::from_utf8_lossy(&entry[tab + 1..]).into_owned())
-        })
+    entries(listed)
+        .filter(|&(_, link)| link)
+        .map(|(path, _)| String::from_utf8_lossy(path).into_owned())
         .collect()
 }
 

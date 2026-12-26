@@ -455,3 +455,32 @@ fn gate_deleted_test_05_a_value_canon_does_not_know_fails_the_check() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn gate_deleted_test_02_a_linked_source_reads_the_same_in_both_modes() {
+    let dir = repo(WARN, "mod shared;\n", &["demo.six.01"]);
+    let repo = dir.path();
+    // What the link points at is no `.rs` file, so only the link could bring its test into the tree.
+    write(repo, "shared.inc", "#[test]\nfn demo_six_01_adds() {}\n");
+    std::os::unix::fs::symlink("../shared.inc", repo.join("src/shared.rs")).unwrap();
+    record(
+        repo,
+        "demo.six.01",
+        &case("demo", "shared::demo_six_01_adds"),
+        &[],
+    );
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "a linked source"]);
+
+    let (_, here) = gate(repo);
+    let there = gate_at(repo, &head(repo));
+    for report in [&here, &there] {
+        assert!(advisory(report, "missing_tests").is_empty(), "{report}");
+        assert_eq!(
+            advisory(report, "untold_tests"),
+            ["demo.six.01"],
+            "{report}"
+        );
+    }
+}

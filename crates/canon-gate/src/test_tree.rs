@@ -3,8 +3,8 @@
 //! The tree is listed once, for the tests the caller asks about. The text is only cut into words, marks and strings,
 //! with comments dropped: no macro is expanded and nothing is run, so a name the text does not settle is
 //! [`Look::Untold`], never a guess. Each `.rs` file is read once. It is looked through for what it defines: only `fn`,
-//! `mod`, attributes and the ends of items are cut, and the rest is stepped over. When a test has no test function of
-//! its name, the files that hold such a name are then cut whole, to see whether it is written there.
+//! `mod`, attributes, the ends of items and what may make names are cut, and the rest is stepped over. When a test has
+//! no test function of its name, the files that hold such a name are then cut whole, to see whether it is written there.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
@@ -15,10 +15,10 @@ use canon_store::code_commit;
 use canon_store::git::GitCall;
 use regex::bytes::Regex;
 
-/// Where a comment, a literal, an attribute, the end of an item, `fn` or `mod` may begin. Nothing between two of them
-/// changes how the text after it is cut, and nothing there defines a name.
+/// Where a comment, a literal, an attribute, the end of an item, `fn`, `mod`, `include` or `concat_idents` may begin.
+/// Nothing between two of them changes how the text after it is cut, and nothing there defines a name.
 static ANCHOR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?-u)/[/*]|["'#;{}]|\b(?:(?:br|cr|r)#*"|fn\b|mod\b)"#)
+    Regex::new(r#"(?-u)/[/*]|["'#;{}]|\b(?:(?:br|cr|r)#*"|fn\b|mod\b|include\b|concat_idents\b)"#)
         .expect("the anchor pattern is valid")
 });
 
@@ -43,8 +43,9 @@ pub struct TestTree<'n> {
     /// The package names of the tree; a package is its position here.
     packages: Vec<String>,
     names: HashMap<&'n str, Places>,
-    /// Packages that put function names together (`fn [<…>]` of `paste!`, `fn name_~N` of `seq!`).
-    composing: HashSet<usize>,
+    /// Where a package's test names are not all given by the text it lists: the package, and the module they lie under
+    /// (empty: any of it). None of those is gone.
+    hidden: HashSet<(usize, String)>,
     /// A file could not be read, so what was not found may be in it.
     partial: bool,
     /// The tree has submodules, whose files are not listed.
@@ -67,8 +68,8 @@ impl<'n> TestTree<'n> {
     /// Read the tree of `repo` (the named commit's on a server) for the tests `cases` name, each a path as
     /// `module::function`; `None` when it cannot be listed.
     pub fn read(repo: &Path, cases: impl IntoIterator<Item = &'n str>) -> Option<Self> {
-        let listed = list(repo)?;
-        let (manifests, sources): (Vec<&str>, Vec<&str>) = listed
+        let Listing { files, left } = list(repo)?;
+        let (manifests, sources): (Vec<&str>, Vec<&str>) = files
             .iter()
             .map(String::as_str)
             .filter(|path| is_manifest(path) || path.ends_with(".rs"))
@@ -82,14 +83,17 @@ impl<'n> TestTree<'n> {
         let mut tree = TestTree {
             packages: Vec::new(),
             names,
-            composing: HashSet::new(),
+            hidden: HashSet::new(),
             partial: false,
             // Asked of the listing: a server's folder holds the records and none of the product's files.
-            submodules: listed.iter().any(|path| path == ".gitmodules"),
+            submodules: files.iter().any(|path| path == ".gitmodules"),
         };
         let mut package_at: HashMap<&str, usize> = HashMap::new();
+        // The packages with a target whose root is not where its name says.
+        let mut moved = HashSet::new();
         let manifests_unread = each_file(repo, &manifests, |path, text| {
-            let Some(name) = package_name(text) else {
+            let manifest = manifest(text);
+            let Some(name) = manifest.package else {
                 return;
             };
             let at = tree.package(name).unwrap_or_else(|| {
@@ -97,17 +101,49 @@ impl<'n> TestTree<'n> {
                 tree.packages.len() - 1
             });
             package_at.insert(directory(path), at);
+            if manifest.own_harness {
+                tree.hide(Some(at));
+            }
+            if manifest.own_roots {
+                moved.insert(at);
+            }
         })
         .is_err();
+        // What is left out of a package hides its names; a manifest left out, whose package a file is.
+        for path in &left {
+            if is_manifest(path) {
+                tree.partial = true;
+            } else if path.ends_with(".rs") {
+                tree.hide(owner(path, &package_at).map(|(at, _)| at));
+            }
+        }
+        if tree.submodules {
+            tree.partial |= each_file(repo, &[".gitmodules"], |_, text| {
+                for path in submodule_paths(text) {
+                    tree.hide(owner(path, &package_at).map(|(at, _)| at));
+                }
+            })
+            .is_err();
+        }
         // Held for the second look: asking git for a commit's files again would cost more than their bytes do here.
         let mut read = Vec::with_capacity(sources.len());
         let sources_unread = each_file(repo, &sources, |path, text| {
             let package = owner(path, &package_at);
-            tree.index(package, text);
-            read.push((package, text.to_string()));
+            let at = package.map(|(at, _)| at);
+            if tree.index(at, text) {
+                if let Some((at, below)) = package {
+                    let module = if moved.contains(&at) {
+                        String::new()
+                    } else {
+                        module_of(below)
+                    };
+                    tree.hidden.insert((at, module));
+                }
+            }
+            read.push((at, text.to_string()));
         })
         .is_err();
-        tree.partial = manifests_unread || sources_unread;
+        tree.partial |= manifests_unread || sources_unread;
         // Whether a name is written matters only where no test function has it.
         leaves.retain(|leaf| tree.names.get(leaf).is_some_and(|p| p.tests.is_empty()));
         if !leaves.is_empty() {
@@ -121,6 +157,12 @@ impl<'n> TestTree<'n> {
             }
         }
         Some(tree)
+    }
+
+    /// None of the names of `package` is gone.
+    fn hide(&mut self, package: Option<usize>) {
+        self.hidden
+            .extend(package.map(|package| (package, String::new())));
     }
 
     fn package(&self, name: &str) -> Option<usize> {
@@ -158,14 +200,19 @@ impl<'n> TestTree<'n> {
         // folder of records without the product's code is one.
         let mut unsettled = places
             .is_some_and(|p| !p.tests.is_empty() || here(&p.written) || here(&p.functions))
-            || at.is_some_and(|at| self.composing.contains(&at))
+            || at.is_some_and(|at| {
+                self.hidden
+                    .iter()
+                    .any(|(package, module)| *package == at && under(case, module))
+            })
             || self.partial
             || self.packages.is_empty()
             || (at.is_none() && self.submodules);
         // Whether a module stands between the segment looked at and the last one.
         let mut past_module = false;
         for parent in names.filter_map(|name| self.names.get(name)) {
-            if tested(parent, true) {
+            // A module of the path is no generator of the same name; where the package has both, neither is taken.
+            if tested(parent, true) && !here(&parent.modules) {
                 return Look::Found;
             }
             // A function of this package under an attribute canon does not know may name cases after itself
@@ -184,14 +231,16 @@ impl<'n> TestTree<'n> {
         }
     }
 
-    /// Note what one `.rs` file of `package` defines of the names asked about.
-    fn index(&mut self, package: Option<usize>, text: &str) {
+    /// Note what one `.rs` file of `package` defines of the names asked about. `true` when it includes what a build
+    /// script wrote, whose items lie under its module.
+    fn index(&mut self, package: Option<usize>, text: &str) -> bool {
         let bytes = text.as_bytes();
         let mut lexer = Lexer {
             source: text,
             at: 0,
         };
         let (mut test, mut generator) = (false, false);
+        let mut includes_output = false;
         while let Some(anchor) = ANCHOR.find_at(bytes, lexer.at) {
             let from = anchor.start();
             // The end of a longer word (`érfn`) begins nothing.
@@ -239,14 +288,14 @@ impl<'n> TestTree<'n> {
                             // `fn name_~N` of `seq!`.
                             let after = lexer.at;
                             if lexer.next() == Some(Token::Mark(b'~')) {
-                                self.composing.extend(package);
+                                self.hide(package);
                             } else {
                                 lexer.at = after;
                             }
                         }
                         // `fn [<…>]` of `paste!`.
                         Some(Token::Mark(b'[')) if lexer.next() == Some(Token::Mark(b'<')) => {
-                            self.composing.extend(package);
+                            self.hide(package);
                             lexer.at = after;
                         }
                         _ => lexer.at = after,
@@ -261,9 +310,23 @@ impl<'n> TestTree<'n> {
                     }
                     lexer.at = after;
                 }
+                Token::Word("include") => {
+                    let after = lexer.at;
+                    includes_output |=
+                        lexer.next() == Some(Token::Mark(b'!')) && names_out_dir(&mut lexer);
+                    lexer.at = after;
+                }
+                Token::Word("concat_idents") => {
+                    let after = lexer.at;
+                    if lexer.next() == Some(Token::Mark(b'!')) {
+                        self.hide(package);
+                    }
+                    lexer.at = after;
+                }
                 Token::Word(_) | Token::Mark(_) | Token::Text(_) => {}
             }
         }
+        includes_output
     }
 
     /// Note which of the names asked about one `.rs` file of `package` writes, in any way.
@@ -291,13 +354,32 @@ impl<'n> TestTree<'n> {
     }
 }
 
+/// Whether the group that opens at `lexer` holds the string `OUT_DIR`, as `include!(concat!(env!("OUT_DIR"), …))` does.
+fn names_out_dir(lexer: &mut Lexer<'_>) -> bool {
+    let mut depth = 0usize;
+    for token in lexer {
+        match token {
+            Token::Mark(b'(' | b'[' | b'{') => depth += 1,
+            Token::Mark(b')' | b']' | b'}') => depth = depth.saturating_sub(1),
+            Token::Text("OUT_DIR") => return true,
+            _ => {}
+        }
+        if depth == 0 {
+            break;
+        }
+    }
+    false
+}
+
 /// An attribute being read, from after its `#[`.
 #[derive(Debug, Default)]
 struct Attribute<'t> {
     depth: usize,
-    /// The last word of the path, while the path is being read.
-    path_end: &'t str,
+    /// The last word read of a path: the attribute's own, or one that `cfg_attr` gives.
+    word: &'t str,
     path_read: bool,
+    /// Inside `cfg_attr(…)`: the depth of its list, and whether its condition is behind.
+    given: Option<(usize, bool)>,
     is_test: bool,
     is_generator: bool,
 }
@@ -306,24 +388,34 @@ impl<'t> Attribute<'t> {
     /// Take the next token; `true` when it closed the attribute.
     fn take(&mut self, token: Token<'t>) -> bool {
         match token {
-            Token::Word(word) if !self.path_read => self.path_end = word,
-            // Inside `cfg_attr(…)` the attribute it gives is one of the words.
-            Token::Word(word) if self.path_end == "cfg_attr" => self.judge(word),
+            Token::Word(word) => {
+                if !self.path_read || self.given == Some((self.depth, true)) {
+                    self.word = word;
+                }
+            }
             Token::Mark(b':') | Token::Text(_) => {}
             Token::Mark(mark) => {
-                if !self.path_read {
+                let ends_a_given_path = matches!(mark, b'(' | b',' | b')' | b'=')
+                    && self.given == Some((self.depth, true));
+                if !self.path_read || ends_a_given_path {
                     self.path_read = true;
-                    let end = self.path_end;
-                    self.judge(end);
+                    let word = std::mem::take(&mut self.word);
+                    self.judge(word);
+                    // `cfg_attr(condition, attributes…)`, on its own or as one of another's attributes.
+                    if mark == b'(' && word == "cfg_attr" {
+                        self.given = Some((self.depth + 1, false));
+                    }
                 }
                 match mark {
-                    b'[' => self.depth += 1,
+                    b'(' | b'[' | b'{' => self.depth += 1,
                     b']' if self.depth == 0 => return true,
-                    b']' => self.depth -= 1,
+                    b')' | b']' | b'}' => self.depth = self.depth.saturating_sub(1),
+                    b',' if self.given == Some((self.depth, false)) => {
+                        self.given = Some((self.depth, true));
+                    }
                     _ => {}
                 }
             }
-            Token::Word(_) => {}
         }
         false
     }
@@ -391,7 +483,7 @@ impl<'t> Iterator for Lexer<'t> {
                 }
                 b'"' => {
                     let end = string_end(i + 1);
-                    self.at = end + 1;
+                    self.at = (end + 1).min(bytes.len());
                     return Some(Token::Text(source.get(i + 1..end).unwrap_or_default()));
                 }
                 b'\'' if at(i + 1) == b'\\' => {
@@ -399,7 +491,7 @@ impl<'t> Iterator for Lexer<'t> {
                     while i < bytes.len() && bytes[i] != b'\'' {
                         i += 1;
                     }
-                    i += 1;
+                    i = (i + 1).min(bytes.len());
                 }
                 b'\'' => {
                     let width = source[i + 1..].chars().next().map_or(0, char::len_utf8);
@@ -420,7 +512,7 @@ impl<'t> Iterator for Lexer<'t> {
                         let to = source[from..]
                             .find(&close)
                             .map_or(bytes.len(), |n| from + n);
-                        self.at = to + close.len();
+                        self.at = (to + close.len()).min(bytes.len());
                         return Some(Token::Text(&source[from..to]));
                     } else if word == "r" && hashes == 1 {
                         // A raw identifier: the word after `r#` is the name.
@@ -464,6 +556,14 @@ fn bare(name: &str) -> &str {
     name.strip_prefix("r#").unwrap_or(name)
 }
 
+/// Whether the test `case` lies under `module`; every test lies under the empty one.
+fn under(case: &str, module: &str) -> bool {
+    module.is_empty()
+        || case
+            .strip_prefix(module)
+            .is_some_and(|rest| rest.starts_with("::"))
+}
+
 fn is_identifier(name: &str) -> bool {
     name.chars().next().is_some_and(|first| !first.is_numeric())
         && name.chars().all(|c| c.is_alphanumeric() || c == '_')
@@ -477,12 +577,12 @@ fn directory(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(dir, _)| dir)
 }
 
-/// The package whose directory is the nearest one above `path`.
-fn owner(path: &str, package_at: &HashMap<&str, usize>) -> Option<usize> {
+/// The package whose directory is the nearest one above `path`, and `path` as it lies below that directory.
+fn owner<'p>(path: &'p str, package_at: &HashMap<&str, usize>) -> Option<(usize, &'p str)> {
     let mut dir = directory(path);
     loop {
-        if let Some(package) = package_at.get(dir) {
-            return Some(*package);
+        if let Some(&package) = package_at.get(dir) {
+            return Some((package, path[dir.len()..].trim_start_matches('/')));
         }
         if dir.is_empty() {
             return None;
@@ -491,39 +591,103 @@ fn owner(path: &str, package_at: &HashMap<&str, usize>) -> Option<usize> {
     }
 }
 
-/// `name` of the `[package]` table of a `Cargo.toml`; a manifest of a workspace alone has none.
-fn package_name(manifest: &str) -> Option<&str> {
-    let mut in_package = false;
-    for line in manifest.lines().map(str::trim) {
+/// The module that what the file `below` a package holds lies under, as test names spell it; empty when that is a
+/// crate's root, or no module the path tells.
+fn module_of(below: &str) -> String {
+    let module = below
+        .strip_prefix("src/")
+        .and_then(|path| path.strip_suffix(".rs"))
+        .unwrap_or_default();
+    let module = module.strip_suffix("/mod").unwrap_or(module);
+    if matches!(module, "lib" | "main") || module.starts_with("bin/") {
+        return String::new();
+    }
+    module.replace('/', "::")
+}
+
+/// What a `Cargo.toml` says of the tests below it.
+#[derive(Debug, Default)]
+struct Manifest<'t> {
+    /// `name` of the `[package]` table; a manifest of a workspace alone has none.
+    package: Option<&'t str>,
+    /// A `[[test]]` target has `harness = false`: its own `main` names its tests.
+    own_harness: bool,
+    /// A `[lib]`, `[[bin]]` or `[[test]]` target roots at a file whose path reads as a module of another root.
+    own_roots: bool,
+}
+
+fn manifest(text: &str) -> Manifest<'_> {
+    let mut found = Manifest::default();
+    let mut table = "";
+    for line in text.lines().map(str::trim) {
         if line.starts_with('[') {
-            in_package = line.split('#').next().map(str::trim_end) == Some("[package]");
+            table = line.split('#').next().map_or(line, str::trim_end);
             continue;
         }
-        if !in_package {
-            continue;
-        }
-        let Some(value) = line
-            .strip_prefix("name")
-            .and_then(|rest| rest.trim_start().strip_prefix('='))
-        else {
+        let Some((key, value)) = line.split_once('=') else {
             continue;
         };
         let value = value.trim_start();
-        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
-        return value[1..].split(quote).next();
+        let quoted = value
+            .chars()
+            .next()
+            .filter(|c| matches!(c, '"' | '\''))
+            .and_then(|quote| value[1..].split(quote).next());
+        match (table, key.trim_end()) {
+            ("[package]", "name") => found.package = quoted,
+            ("[[test]]", "harness") => found.own_harness |= value.starts_with("false"),
+            // A manifest may spell out `src/lib.rs`: only a root its path would not tell is one of its own.
+            ("[lib]" | "[[bin]]" | "[[test]]", "path") => {
+                found.own_roots |=
+                    quoted.is_some_and(|root| !module_of(root.trim_start_matches("./")).is_empty());
+            }
+            _ => {}
+        }
     }
-    None
+    found
 }
 
-/// The files of the tree that may be Rust source or a manifest.
-fn list(repo: &Path) -> Option<Vec<String>> {
+/// The `path` of each submodule a `.gitmodules` lists.
+fn submodule_paths(modules: &str) -> impl Iterator<Item = &str> {
+    modules.lines().filter_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "path").then(|| value.trim().trim_matches('"'))
+    })
+}
+
+/// What a tree lists of what may be Rust source or a manifest, and of its submodules.
+#[derive(Debug, Default)]
+struct Listing {
+    /// The files canon reads.
+    files: Vec<String>,
+    /// Those whose text is not in the tree as it stands: a link, which neither mode follows, and a file a sparse
+    /// checkout leaves out.
+    left: Vec<String>,
+}
+
+impl Listing {
+    fn add(&mut self, path: String, left: bool) {
+        if left {
+            self.left.push(path);
+        } else {
+            self.files.push(path);
+        }
+    }
+}
+
+fn list(repo: &Path) -> Option<Listing> {
+    let mut listing = Listing::default();
     if code_commit::named().is_some() {
-        return code_commit::files(repo);
+        for (path, link) in code_commit::files_and_links(repo)? {
+            listing.add(path, link);
+        }
+        return Some(listing);
     }
     let listed = GitCall::new(repo)
         .args([
             "ls-files",
             "-z",
+            "-t",
             "--cached",
             "--others",
             "--exclude-standard",
@@ -535,15 +699,25 @@ fn list(repo: &Path) -> Option<Vec<String>> {
         .tree_listing()
         .run()
         .ok()?;
-    let mut paths: Vec<String> = listed
-        .stdout
-        .split(|&b| b == 0)
-        .filter(|name| !name.is_empty())
-        .map(|name| String::from_utf8_lossy(name).into_owned())
-        .collect();
-    // An unmerged path is listed once per stage.
-    paths.dedup();
-    Some(paths)
+    let mut last: &[u8] = &[];
+    for entry in listed.stdout.split(|&b| b == 0) {
+        // `<tag> <path>`; the tag of a file that a sparse checkout leaves out is `S`.
+        let [tag, b' ', name @ ..] = entry else {
+            continue;
+        };
+        // An unmerged path is listed once per stage.
+        if name == last {
+            continue;
+        }
+        last = name;
+        let path = String::from_utf8_lossy(name).into_owned();
+        let left = match std::fs::symlink_metadata(repo.join(&path)) {
+            Ok(meta) => meta.is_symlink(),
+            Err(error) => *tag == b'S' && error.kind() == io::ErrorKind::NotFound,
+        };
+        listing.add(path, left);
+    }
+    Some(listing)
 }
 
 /// Give `read` the text of each of `paths`. A file that is listed and gone is none; `Err` when another could not be
@@ -610,7 +784,7 @@ made_by_a_macro!(from_an_argument);
         let mut tree = TestTree {
             packages: vec!["own".to_string(), "other".to_string()],
             names: names.iter().map(|n| (*n, Places::default())).collect(),
-            composing: HashSet::new(),
+            hidden: HashSet::new(),
             partial: false,
             submodules: false,
         };
@@ -705,9 +879,143 @@ made_by_a_macro!(from_an_argument);
     #[test]
     fn the_package_of_a_manifest_is_its_package_table_name() {
         assert_eq!(
-            package_name("[workspace]\n[package] # c\nname = \"a-b\"\n"),
+            manifest("[workspace]\n[package] # c\nname = \"a-b\"\n").package,
             Some("a-b")
         );
-        assert_eq!(package_name("[[bin]]\nname = \"x\"\n"), None);
+        assert_eq!(manifest("[[bin]]\nname = \"x\"\n").package, None);
+    }
+
+    fn git(repo: &Path, args: &[&str]) {
+        GitCall::new(repo)
+            .args(args)
+            .run()
+            .unwrap_or_else(|error| panic!("{error}"));
+    }
+
+    /// A working tree holding `files`, with the package `demo` unless they bring a manifest.
+    fn checkout(files: &[(&str, &str)]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let demo = [("Cargo.toml", "[package]\nname = \"demo\"\n")];
+        let own = files.iter().any(|(path, _)| *path == "Cargo.toml");
+        for (path, text) in demo.iter().filter(|_| !own).chain(files) {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        git(dir.path(), &["init", "-q"]);
+        dir
+    }
+
+    /// What the tree of `repo` says of the test `case` of the package `demo`.
+    fn of_demo(repo: &Path, case: &str) -> Look {
+        TestTree::read(repo, [case]).unwrap().look_up("demo", case)
+    }
+
+    /// gate.deleted-test.01: a file that stops inside a string, a comment or a character is read to its end.
+    #[test]
+    fn gate_deleted_test_01_a_file_cut_off_anywhere_is_read() {
+        const WHOLE: &str = r###"#[test] fn kept() { "a \" é"; r#"b"#; br##"c"##; cr"d"; b"\\"; b'\''; '\u{e9}'; 'é'; 'x; /* e /* f */ */ // g
+}"###;
+        for (end, _) in WHOLE.char_indices() {
+            let mut tree = tree(&["kept"]);
+            tree.index(Some(0), &WHOLE[..end]);
+            tree.note_written(Some(0), &WHOLE[..end]);
+        }
+    }
+
+    /// gate.deleted-test.02: a segment that is a module and a generating function cannot be told.
+    #[test]
+    fn gate_deleted_test_02_a_module_beside_a_generator_of_its_name_cannot_be_told() {
+        let generator = "#[test_case(1)]\nfn roundtrip(n: u32) {}\n";
+        let alone = checkout(&[("src/lib.rs", generator)]);
+        assert_eq!(of_demo(alone.path(), "roundtrip::_1"), Look::Found);
+        // The module lost its test.
+        let both = checkout(&[
+            ("src/lib.rs", "mod codec;\nmod roundtrip {}\n"),
+            ("src/codec.rs", generator),
+        ]);
+        assert_eq!(of_demo(both.path(), "roundtrip::keeps_empty"), Look::Untold);
+    }
+
+    /// gate.deleted-test.02: names a harness, a build script or a macro makes are not gone.
+    #[test]
+    fn gate_deleted_test_02_names_the_text_cannot_give_are_not_gone() {
+        let manifest = |target: &str| {
+            format!("[package]\nname = \"demo\"\n[[{target}]]\nname = \"own\"\nharness = false # its own\n")
+        };
+        let benched = checkout(&[("Cargo.toml", &manifest("bench"))]);
+        assert_eq!(of_demo(benched.path(), "deleted"), Look::Gone);
+        let harnessed = checkout(&[("Cargo.toml", &manifest("test"))]);
+        assert_eq!(of_demo(harnessed.path(), "deleted"), Look::Untold);
+
+        let joined = checkout(&[("src/lib.rs", "concat_idents!(made_, by_name);\n")]);
+        assert_eq!(of_demo(joined.path(), "deleted"), Look::Untold);
+
+        let generated = "include!(concat!(env!(\"OUT_DIR\"), \"/tests.rs\"));\n";
+        let built = checkout(&[("src/lib.rs", generated)]);
+        assert_eq!(of_demo(built.path(), "made::deleted"), Look::Untold);
+        // What a module includes lies under it: the rest of the package is as it reads. A manifest may spell out the
+        // root its path already tells.
+        let spelled = "[package]\nname = \"demo\"\n[[bin]]\npath = \"src/main.rs\"\n";
+        let inside = checkout(&[
+            ("Cargo.toml", spelled),
+            ("src/main.rs", "mod data;\n"),
+            ("src/data.rs", generated),
+        ]);
+        assert_eq!(of_demo(inside.path(), "data::deleted"), Look::Untold);
+        assert_eq!(of_demo(inside.path(), "other::deleted"), Look::Gone);
+        // Unless a target's root is elsewhere than its name says.
+        let moved = "[package]\nname = \"demo\"\n[lib]\npath = \"./src/data.rs\"\n";
+        let root = checkout(&[("Cargo.toml", moved), ("src/data.rs", generated)]);
+        assert_eq!(of_demo(root.path(), "other::deleted"), Look::Untold);
+        // Text that only speaks of it includes nothing.
+        let said = checkout(&[(
+            "src/lib.rs",
+            "const S: &str = \"concat_idents!\"; // include!(env!(\"OUT_DIR\"))\ninclude!(\"other.in\");\n",
+        )]);
+        assert_eq!(of_demo(said.path(), "deleted"), Look::Gone);
+    }
+
+    /// gate.deleted-test.02: files of a package that are not in the tree as it stands may hold the test.
+    #[test]
+    fn gate_deleted_test_02_a_package_with_files_left_out_hides_nothing_as_gone() {
+        let kept = ("tests/kept.rs", "#[test]\nfn skipped() {}\n");
+        let sparse = checkout(&[kept]);
+        git(sparse.path(), &["add", "-A"]);
+        std::fs::remove_file(sparse.path().join(kept.0)).unwrap();
+        // Removed and not yet staged: deleted.
+        assert_eq!(of_demo(sparse.path(), "skipped"), Look::Gone);
+        git(sparse.path(), &["update-index", "--skip-worktree", kept.0]);
+        assert_eq!(of_demo(sparse.path(), "skipped"), Look::Untold);
+
+        let modules = "[submodule \"common\"]\n\tpath = tests/common\n\turl = ../common\n";
+        let submodule = checkout(&[(".gitmodules", modules)]);
+        assert_eq!(of_demo(submodule.path(), "deleted"), Look::Untold);
+        // A submodule outside every package says nothing of one.
+        let beside = checkout(&[
+            ("Cargo.toml", "[workspace]\n"),
+            ("demo/Cargo.toml", "[package]\nname = \"demo\"\n"),
+            (".gitmodules", modules),
+        ]);
+        assert_eq!(of_demo(beside.path(), "deleted"), Look::Gone);
+    }
+
+    /// gate.deleted-test.01: `cfg_attr` makes a test of a function only when what it gives is a test attribute.
+    #[test]
+    fn gate_deleted_test_01_a_condition_on_test_is_no_test_attribute() {
+        let dir = checkout(&[(
+            "src/lib.rs",
+            "#[cfg_attr(test, allow(dead_code))]\nfn helper() {}\n\
+             #[cfg_attr(all(test, unix), allow(unused_tests), must_use)]\nfn listed() {}\n\
+             #[cfg_attr(unix, ignore = \"no test here\", test)]\nfn real() {}\n\
+             #[cfg_attr(miri, cfg_attr(unix, tokio::test))]\nfn nested() {}\n\
+             #[cfg_attr(test, test_case(1))]\nfn cased(n: u32) {}\n",
+        )]);
+        for untold in ["helper", "listed"] {
+            assert_eq!(of_demo(dir.path(), untold), Look::Untold, "{untold}");
+        }
+        for found in ["real", "nested", "cased::_1"] {
+            assert_eq!(of_demo(dir.path(), found), Look::Found, "{found}");
+        }
     }
 }

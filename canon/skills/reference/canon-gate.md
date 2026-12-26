@@ -918,18 +918,22 @@ ledger cannot be read or a write fails.
 A passing record stands for a test, and `canon gate check` asks whether it is still in the tree it judges.
 
 - **A record that names a file** (the report named one, or `--test-file` did): the file and the recorded symbol must be
-  there, else `stale-evidence`. In a `.rs` file a function name that is now only part of a longer word (`adds` renamed
-  to `adds_twice`) is reported under `test_targets.mode`.
+  there, else `stale-evidence`. In a `.rs` file a function name that is now only part of a longer word (`adds_items`
+  renamed to `adds_items_twice`) is reported under `test_targets.mode`.
 - **A record by name only** (`cargo nextest`): the test is looked up as a function under a test attribute (`#[test]`,
   `#[tokio::test]`, `#[rstest]`, `#[test_case]`, `#[quickcheck]`) in the package the report names. Cases of `rstest` and
-  `test_case` are found by their function. A move to another file of the package changes nothing. A test that is gone
-  is the `missing_tests` advisory, or `stale-evidence` under `test_targets.mode: require`.
+  `test_case` are found by their function. A move to another file of the package changes nothing, and a test of the same
+  name anywhere else in the package counts as found. A test that is gone is the `missing_tests` advisory, or
+  `stale-evidence` under `test_targets.mode: require`. Evidence that names no case is not counted.
 
 What canon cannot tell is the `untold_tests` advisory, which counts the scenarios and never fails: the name is written
-in the package but not as a test function (a macro argument, a string), the package composes names with `paste!` or
-`seq!`, the case's name starts with a function under an attribute canon does not know (`#[apply]`, `#[test_casing]`), the
-function is in another package now, or the report is not one of a cargo package. A name that a macro of another package
-composes from parts is reported as gone; `--test-file` on a new record judges it by file instead.
+in the package but not as a test function (a macro argument, a string), the package composes names (`paste!`, `seq!`,
+`concat_idents!`) or has a `[[test]]` target with `harness = false`, the test would lie in a module that includes from
+`OUT_DIR`, the case's name starts with a function under an attribute canon does not know (`#[apply]`, `#[test_casing]`)
+or with a name that is both a module and a generating function, the package holds a submodule, a linked `.rs` file
+(links are not followed) or a file a sparse checkout leaves out, the function is in another package now, or the report
+is not one of a cargo package. A name that a macro of another package composes from parts is reported as gone;
+`--test-file` on a new record judges it by file instead.
 
 ## Effect-aware risk approvals (`risk_tiers`)
 
