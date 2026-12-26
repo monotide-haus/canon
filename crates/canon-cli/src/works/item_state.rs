@@ -22,7 +22,8 @@
 //! several, does not: what was finished is to be looked at again ([`Judged::not_looked_at_since`]), and only a work that is
 //! still open goes on with it.
 
-use std::collections::{BTreeSet, HashMap};
+use std::cell::OnceCell;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use canon_model::envelope::RecordKind;
@@ -33,10 +34,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::db::DbError;
-use super::items::{Items, LeftOut, SourceRow, Superseded};
+use super::items::{Items, LeftOut, SourceRow};
 use super::place::Place;
 use crate::cli_error::CliError;
-use crate::items::scenarios::{self, Scenarios};
+use crate::items::scenarios::{self, Gate, Scenarios};
 use crate::items::Lines;
 
 /// The state of an item, in the order in which one wins over another.
@@ -159,6 +160,13 @@ pub struct Judged {
     pub row_evidence: Option<Box<RowEvidence>>,
 }
 
+/// A scenario that others replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Superseded {
+    pub id: String,
+    pub by: Vec<String>,
+}
+
 /// What an entry of a source with `built_by`, `scenarios` or `open_while` adds to its state.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -225,6 +233,12 @@ pub struct States {
     scenarios: Scenarios,
     /// What the entries of the sources with `built_by`, `scenarios` or `open_while` say of themselves.
     sources: HashMap<String, SourceRow>,
+    /// The scenarios a person retired or superseded, each with what replaced it.
+    closed: HashMap<String, Vec<String>>,
+    /// The entries that will be asked for; `None` for every one.
+    asked: OnceCell<HashSet<String>>,
+    /// What the gate says of the evidence below those, once one of them stands on a built scenario.
+    gate: OnceCell<Gate>,
     /// The scenarios right below an id ([`scenarios::below`]).
     below: HashMap<String, Vec<String>>,
     today: NaiveDate,
@@ -267,6 +281,7 @@ impl States {
         let lines = lines.marked(items);
         states.below = scenarios::below(items, &lines);
         states.sources.clone_from(&items.rows);
+        states.closed.clone_from(&items.closed);
         if let Some(place) = place {
             for held in place.covered.iter().filter(|held| held.readable) {
                 let out = super::compare::not_compared(place.db.conn(), held)?;
@@ -303,6 +318,75 @@ impl States {
 
     pub fn lines(&self) -> &Lines {
         &self.lines
+    }
+
+    /// Says which items will be judged, all of them among `ids`: the gate's checks then run over what is below those alone.
+    pub(crate) fn ask<'i>(&self, ids: impl Iterator<Item = &'i str>) {
+        let entries = ids.filter(|id| self.sources.contains_key(*id));
+        // said once, before anything is judged
+        let _ = self.asked.set(entries.map(str::to_string).collect());
+    }
+
+    /// What is right below `item`, which has had the ids `names`. Below an entry of a source with settings, what superseded a
+    /// scenario stands in its place, however the scenario came below it.
+    fn under<'s>(&'s self, item: &str, names: &[&str]) -> Under<'s> {
+        let linked = names
+            .iter()
+            .filter_map(|name| self.below.get(*name))
+            .flatten()
+            .map(String::as_str);
+        let mut under = Under::default();
+        let Some(source) = self.sources.get(item) else {
+            under.scenarios = linked.filter(|id| !self.scenarios.is_closed(id)).collect();
+            return under;
+        };
+        let mut open: Vec<&str> = source.closed_listed.iter().map(String::as_str).collect();
+        let listed = open.len();
+        open.extend(linked);
+        open[listed..].sort_unstable();
+        // what it lists is named first
+        open.reverse();
+        let mut seen = HashSet::new();
+        while let Some(id) = open.pop() {
+            if !seen.insert(id) {
+                continue;
+            }
+            match self.closed.get(id) {
+                Some(by) if by.is_empty() => under.retired.push(id),
+                Some(by) => {
+                    open.extend(by.iter().map(String::as_str));
+                    under.superseded.push((id, by));
+                }
+                None => {
+                    under.scenarios.insert(id);
+                }
+            }
+        }
+        under
+    }
+
+    fn gate(&self) -> &Gate {
+        self.gate.get_or_init(|| {
+            let entries: Vec<&str> = match self.asked.get() {
+                Some(asked) => asked.iter().map(String::as_str).collect(),
+                None => self.sources.keys().map(String::as_str).collect(),
+            };
+            let wanted = entries
+                .into_iter()
+                .filter(|id| {
+                    self.sources
+                        .get(*id)
+                        .is_some_and(|source| source.is_by_scenarios)
+                })
+                .flat_map(|id| self.under(id, &self.lines.names(id)).scenarios)
+                .collect();
+            self.scenarios.as_the_gate(&wanted)
+        })
+    }
+
+    /// Whether the gate refuses the evidence of the scenario `id`, which is built, as stale.
+    fn is_stale(&self, id: &str) -> bool {
+        self.scenarios.proof(id).is_some() && self.gate().stale.contains(id)
     }
 
     fn about<'s>(&'s self, names: &[&str]) -> BTreeSet<&'s About> {
@@ -397,29 +481,35 @@ impl States {
         } else {
             self.worked(names, works)
         };
+        let under = self.under(item, names);
         let below = if source.is_by_scenarios {
-            self.scenarios_below(names)
+            under.scenarios
         } else {
             BTreeSet::new()
         };
         let stale_evidence = below
             .iter()
-            .filter(|id| self.scenarios.is_stale(id))
+            .filter(|id| self.is_stale(id))
             .map(ToString::to_string)
             .collect();
         let missing_tests = below
             .iter()
+            .filter(|id| self.scenarios.proof(id).is_some())
             .flat_map(|id| {
-                let tests = self.scenarios.missing_tests(id).iter();
+                let tests = self.gate().missing_tests.get(*id).into_iter().flatten();
                 tests.map(move |test| format!("{id}: {test}"))
             })
             .collect();
+        let superseded = under.superseded.into_iter().map(|(id, by)| Superseded {
+            id: id.to_string(),
+            by: by.to_vec(),
+        });
         let evidence = RowEvidence {
             beside,
             still_open: source.still_open.clone(),
             unknown_scenarios: source.unknown.clone(),
-            retired_scenarios: source.retired.clone(),
-            superseded_scenarios: source.superseded.clone(),
+            retired_scenarios: under.retired.into_iter().map(str::to_string).collect(),
+            superseded_scenarios: superseded.collect(),
             stale_evidence,
             missing_tests,
         };
@@ -482,13 +572,13 @@ impl States {
     fn proven(&self, item: &str, names: &[&str], refuses_stale: bool) -> Vec<Ground> {
         let proof = |id: &str| {
             let proof = self.scenarios.proof(id);
-            let proof = proof.filter(|_| !(refuses_stale && self.scenarios.is_stale(id)));
+            let proof = proof.filter(|_| !(refuses_stale && self.is_stale(id)));
             proof.map(|evidence| Ground::Scenario {
                 id: id.to_string(),
                 evidence: evidence.to_string(),
             })
         };
-        let below = self.scenarios_below(names);
+        let below = self.under(item, names).scenarios;
         if below.is_empty() {
             return proof(item).into_iter().collect();
         }
@@ -497,16 +587,6 @@ impl States {
             .map(proof)
             .collect::<Option<Vec<_>>>()
             .unwrap_or_default()
-    }
-
-    /// The scenarios right below the ids `names` that nobody retired.
-    fn scenarios_below(&self, names: &[&str]) -> BTreeSet<&str> {
-        let below = names.iter().filter_map(|name| self.below.get(*name));
-        below
-            .flatten()
-            .map(String::as_str)
-            .filter(|id| !self.scenarios.is_closed(id))
-            .collect()
     }
 
     fn not_looked_at(&self, item: &str, names: &[&str]) -> Vec<Ref> {
@@ -549,7 +629,8 @@ impl States {
             let mut all = names.to_vec();
             all.extend(became.iter().map(|(from, _)| *from));
             found.extend(
-                self.scenarios_below(&all)
+                self.under(item, &all)
+                    .scenarios
                     .into_iter()
                     .filter(|id| !self.scenarios.is_reviewed_since(id, at))
                     .map(|id| Ref::Scenario { id: id.to_string() }),
@@ -557,6 +638,17 @@ impl States {
         }
         found
     }
+}
+
+/// What is right below an item ([`States::under`]).
+#[derive(Debug, Default)]
+struct Under<'s> {
+    /// The scenarios nobody retired or superseded.
+    scenarios: BTreeSet<&'s str>,
+    /// Those that are left out because a person retired them.
+    retired: Vec<&'s str>,
+    /// Those that others stand in place of, each with what does.
+    superseded: Vec<(&'s str, &'s [String])>,
 }
 
 /// Whether an entry says itself that it is not built: something is still missing, or it lists an id that is no scenario.

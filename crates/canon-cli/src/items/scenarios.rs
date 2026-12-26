@@ -2,25 +2,29 @@
 //! review signs it, and every change its flow tags name has shipped. The gate judges the first two and the history of the
 //! subjects the third.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
-use std::path::Path;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
+use canon_gate::artifact_store::{check_bound_files, Binder, FileStatus};
 use canon_gate::freshness::{current_checks, latest_evidence, scenario_evidence};
 use canon_gate::policy::TestTargetsMode;
 use canon_gate::review_gate::{active_require_review, review_gap};
 use canon_gate::scenario_lifecycle::{test_targets, TestTargetCheck};
 use canon_gate::spec_coverage::{latest_scenario, SpecCoverageCheck};
 use canon_gate::{
-    ArtifactStoreCheck, FailureClass, GateCheck, GateContext, GateCtx, StalenessCheck,
+    FailureClass, GateCheck, GateContext, GateCtx, SpecCoverage, StalenessCheck, Violation,
 };
 use canon_model::{
     paths, ChangeId, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Scenario, ScenarioId,
+    TaskId,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;
 use chrono::{DateTime, Utc};
 
 use super::Lines;
+use crate::change_state::ShipTime;
 use crate::works::items::{Items, OldPlace, SCENARIOS};
 
 /// What the records say of the scenarios, by the ids of their items.
@@ -30,11 +34,15 @@ pub(crate) struct Scenarios {
     reviewed: HashMap<String, DateTime<Utc>>,
     /// Those a person retired or superseded: nobody builds them.
     closed: HashSet<String>,
-    /// Of the built ones, those whose evidence the gate refuses as stale: no ground for a row that is built by scenarios
-    /// alone. Found only where there is such a row.
-    stale: HashSet<String>,
-    /// Of the built ones, the tests their evidence names that are not there, which the gate only tells.
-    missing_tests: HashMap<String, Vec<String>>,
+    /// The records, kept for what is asked only later: what the gate says of evidence, and the first time a change shipped.
+    /// `None` where neither can be asked.
+    later: Option<Later>,
+}
+
+#[derive(Debug)]
+struct Later {
+    repo: PathBuf,
+    ctx: RefCell<GateContext>,
 }
 
 /// What is known of a scenario that is built.
@@ -42,8 +50,17 @@ pub(crate) struct Scenarios {
 struct Built {
     /// The digest of its last evidence.
     evidence: String,
-    /// When the last of the changes its flow tags name shipped.
-    shipped_at: DateTime<Utc>,
+    /// When each change its flow tags name shipped.
+    shipped: Vec<(ChangeId, ShipTime)>,
+}
+
+/// What `canon gate check` says of the evidence of some built scenarios, by the ids of their items.
+#[derive(Debug, Default)]
+pub(crate) struct Gate {
+    /// Those whose evidence it refuses as stale.
+    pub(crate) stale: HashSet<String>,
+    /// The tests the evidence of the others names that are not there, which it only tells.
+    pub(crate) missing_tests: HashMap<String, Vec<String>>,
 }
 
 /// The project and the scenario of an item's id, `scenario#<root>/<id>`.
@@ -87,6 +104,74 @@ fn proven(ctx: &GateContext, scenario: &Scenario) -> Option<String> {
     let mut evidence = scenario_evidence(ctx, scenario);
     evidence.retain(|record| record.verification_verdict().is_some());
     latest_evidence(&evidence).map(digest)
+}
+
+/// The items judged at once, by their short ids.
+type Pass<'a> = HashMap<&'a str, (&'a str, &'a ProjectId)>;
+
+/// Whether a record of `project` about `scenario` is about one of `pass`; one that names no project is of every root.
+fn is_in(pass: &Pass<'_>, project: Option<&ProjectId>, scenario: Option<&ScenarioId>) -> bool {
+    scenario
+        .and_then(|scenario| pass.get(scenario.as_str()))
+        .is_some_and(|(_, root)| project.is_none_or(|project| project == *root))
+}
+
+/// Puts into `gate` what the four checks that call evidence stale say of the scenarios of `pass`, whose records are `ctx`'s.
+fn judge(repo: &Path, ctx: &GateContext, pass: &Pass<'_>, gate: &mut Gate) {
+    let mut violations: Vec<Violation> = StalenessCheck.run(ctx);
+    violations.extend(TestTargetCheck.run(ctx));
+    // of the spec coverage rules only a required CI run calls evidence stale
+    if let Some(SpecCoverage::Active {
+        require_ci_run: Some(_),
+        ..
+    }) = &ctx.policy.spec_coverage
+    {
+        violations.extend(SpecCoverageCheck.run(ctx));
+    }
+    // under advisory mode the gate only tells of a process problem
+    let warns = matches!(
+        crate::advisory::mode(repo, ctx.now),
+        crate::advisory::Mode::On(_)
+    );
+    let mut refused: HashSet<String> = violations
+        .into_iter()
+        .filter(|violation| violation.class == FailureClass::StaleEvidence)
+        .filter(|violation| !(warns && violation.is_process()))
+        .map(|violation| violation.subject)
+        .collect();
+    for check in check_bound_files(ctx) {
+        if check.status != FileStatus::Failed {
+            continue;
+        }
+        let file = check.file;
+        // the check names a record with a task by the task, and its scenario rests on it too
+        if file.binder == Binder::Evidence {
+            let binding = ctx.evidence.iter().filter(|record| {
+                record
+                    .task_id
+                    .as_ref()
+                    .is_some_and(|task| task.as_str() == file.subject)
+                    && record.attachments.iter().any(|attachment| {
+                        attachment.path == file.path && attachment.sha256 == file.sha256
+                    })
+            });
+            let scenarios = binding.filter_map(|record| record.scenario_id.as_ref());
+            refused.extend(scenarios.map(|id| id.as_str().to_string()));
+        }
+        refused.insert(file.subject);
+    }
+    let missing = match ctx.policy.test_targets {
+        TestTargetsMode::Warn => Some(&test_targets(ctx).missing),
+        TestTargetsMode::Require => None,
+    };
+    for (id, (item, _)) in pass {
+        if refused.contains(*id) {
+            gate.stale.insert((*item).to_string());
+        } else if let Some(tests) = missing.and_then(|missing| missing.get(*id)) {
+            let tests = tests.iter().cloned().collect();
+            gate.missing_tests.insert((*item).to_string(), tests);
+        }
+    }
 }
 
 /// The ids `place` may have had. Where no source reads its file, it was an item of a source that is configured no more, or of any
@@ -213,66 +298,94 @@ impl Scenarios {
             .flat_map(|(_, _, changes)| changes.iter().cloned())
             .collect();
         let shipped = crate::change_state::shipped_of_many(repo, &ctx, &candidates);
-        let by_scenarios = items.rows.values().any(|row| row.is_by_scenarios);
         for (item, evidence, changes) in waiting {
-            let times = changes.iter().map(|change| shipped.get(change).copied());
-            let last = times
-                .collect::<Option<Vec<_>>>()
-                .and_then(|times| times.into_iter().max());
-            if let Some(shipped_at) = last {
-                let built = Built {
-                    evidence,
-                    shipped_at,
-                };
+            let times = changes
+                .into_iter()
+                .map(|change| shipped.get(&change).map(|time| (change, *time)));
+            if let Some(shipped) = times.collect::<Option<Vec<_>>>() {
+                let built = Built { evidence, shipped };
                 found.built.insert(item.to_string(), built);
             }
         }
-        if by_scenarios && !found.built.is_empty() {
-            found.judge_as_the_gate(repo, ctx);
+        let mut times = found.built.values().flat_map(|built| &built.shipped);
+        if items.rows.values().any(|row| row.is_by_scenarios) || times.any(|(_, at)| !at.is_first) {
+            found.later = Some(Later {
+                repo: repo.to_path_buf(),
+                ctx: RefCell::new(ctx),
+            });
         }
         Ok(found)
     }
 
-    /// What `canon gate check` says of the evidence of the built ones: which it refuses as stale, and which tests it only
-    /// says are missing.
-    fn judge_as_the_gate(&mut self, repo: &Path, mut ctx: GateContext) {
-        let now = ctx.now;
+    /// What `canon gate check` says of the evidence of those of `wanted` that are built. It looks at the records of those alone,
+    /// and reads nothing when none is built.
+    pub(crate) fn as_the_gate(&self, wanted: &BTreeSet<&str>) -> Gate {
+        let mut gate = Gate::default();
+        let built: Vec<(&str, ProjectId, ScenarioId)> = wanted
+            .iter()
+            .filter(|item| self.built.contains_key(**item))
+            .filter_map(|item| key(item).map(|(project, id)| (*item, project, id)))
+            .collect();
+        let Some(later) = self.later.as_ref().filter(|_| !built.is_empty()) else {
+            return gate;
+        };
+        // the gate names a scenario by its short id: where two roots have it, each root is judged by itself
+        let mut seen = HashSet::new();
+        let by_root = !built.iter().all(|(_, _, id)| seen.insert(id));
+        let mut passes: BTreeMap<Option<&ProjectId>, Pass<'_>> = BTreeMap::new();
+        for (item, project, id) in &built {
+            let pass = passes.entry(by_root.then_some(project)).or_default();
+            pass.insert(id.as_str(), (item, project));
+        }
+
+        let repo = later.repo.as_path();
+        let mut ctx = later.ctx.borrow_mut();
         ctx.code_tree = crate::reverify::CodeTreeMemo::lazy()
             .get(repo)
             .map(str::to_string);
-        // under advisory mode the gate only tells of a process problem
-        let warns = matches!(
-            crate::advisory::mode(repo, now),
-            crate::advisory::Mode::On(_)
-        );
-        let checks: [&dyn GateCheck; 4] = [
-            &StalenessCheck,
-            &TestTargetCheck,
-            &ArtifactStoreCheck,
-            &SpecCoverageCheck,
-        ];
-        let refused: HashSet<String> = checks
-            .iter()
-            .flat_map(|check| check.run(&ctx))
-            .filter(|violation| violation.class == FailureClass::StaleEvidence)
-            .filter(|violation| !(warns && violation.is_process()))
-            .map(|violation| violation.subject)
-            .collect();
-        let missing = match ctx.policy.test_targets {
-            TestTargetsMode::Warn => Some(&test_targets(&ctx).missing),
-            TestTargetsMode::Require => None,
-        };
-        for item in self.built.keys() {
-            let Some((_, id)) = key(item) else {
-                continue;
+        let mut records = std::mem::take(&mut ctx.evidence);
+        let reviews = std::mem::take(&mut ctx.reviews);
+        let count = passes.len();
+        for (number, pass) in passes.values().enumerate() {
+            let is_of = |record: &EvidenceRecord| {
+                is_in(
+                    pass,
+                    record.project_id.as_ref(),
+                    record.scenario_id.as_ref(),
+                )
             };
-            if refused.contains(id.as_str()) {
-                self.stale.insert(item.clone());
-            } else if let Some(tests) = missing.and_then(|missing| missing.get(id.as_str())) {
-                let tests = tests.iter().cloned().collect();
-                self.missing_tests.insert(item.clone(), tests);
-            }
+            // the checks take the last record of a task too, so a task of these is read whole
+            let tasks: HashSet<TaskId> = records
+                .iter()
+                .filter(|record| is_of(record))
+                .filter_map(|record| record.task_id.clone())
+                .collect();
+            let is_read = |record: &EvidenceRecord| {
+                is_of(record)
+                    || record.task_id.as_ref().is_some_and(|task| {
+                        tasks.contains(task)
+                            && record
+                                .scenario_id
+                                .as_ref()
+                                .is_none_or(|id| !pass.contains_key(id.as_str()))
+                    })
+            };
+            ctx.evidence = if number + 1 == count {
+                let mut all = std::mem::take(&mut records);
+                all.retain(is_read);
+                all
+            } else {
+                records.iter().filter(|r| is_read(r)).cloned().collect()
+            };
+            ctx.reviews = reviews
+                .iter()
+                .filter(|review| is_in(pass, Some(&review.project_id), review.scenario_id.as_ref()))
+                .cloned()
+                .collect();
+            ctx.invalidate_derived();
+            judge(repo, &ctx, pass, &mut gate);
         }
+        gate
     }
 
     /// The digest of the evidence that shows that the scenario `item` is built.
@@ -282,17 +395,18 @@ impl Scenarios {
 
     /// When the scenario `item` was built: when its change shipped, however often it was evidenced since.
     pub(crate) fn shipped_at(&self, item: &str) -> Option<DateTime<Utc>> {
-        self.built.get(item).map(|built| built.shipped_at)
-    }
-
-    /// Whether the gate refuses the evidence of the built scenario `item` as stale.
-    pub(crate) fn is_stale(&self, item: &str) -> bool {
-        self.stale.contains(item)
-    }
-
-    /// The tests the evidence of the built scenario `item` names that are not there, while the gate only says so.
-    pub(crate) fn missing_tests(&self, item: &str) -> &[String] {
-        self.missing_tests.get(item).map_or(&[], Vec::as_slice)
+        let shipped = &self.built.get(item)?.shipped;
+        let first = |(change, time): &(ChangeId, ShipTime)| {
+            let earlier = self
+                .later
+                .as_ref()
+                .filter(|_| !time.is_first)
+                .and_then(|later| {
+                    crate::change_state::first_ship(&later.repo, &later.ctx.borrow(), change)
+                });
+            earlier.unwrap_or(time.at)
+        };
+        shipped.iter().map(first).max()
     }
 
     pub(crate) fn is_closed(&self, item: &str) -> bool {

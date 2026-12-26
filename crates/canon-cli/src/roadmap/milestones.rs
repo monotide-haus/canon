@@ -16,7 +16,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::count::{
-    judge, ChangeSeen, Counted, Judgement, Known, Left, MilestoneState, Tree, Unread, WorkSeen,
+    counted_items, judge, ChangeSeen, Counted, Judgement, Known, Left, MilestoneState, Tree,
+    Unread, WorkSeen,
 };
 use super::document::{self, Milestone};
 use super::{
@@ -399,6 +400,14 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
         held_closed: &held_closed,
         has_tag: &|tag| tags.as_ref().map(|tags| tags.contains(tag)),
     };
+    // the gate is then asked about what is below the counted items alone
+    if let Some(states) = &states {
+        let counted: Vec<String> = asked
+            .iter()
+            .flat_map(|milestone| counted_items(&milestone.links.items, &known).0)
+            .collect();
+        states.ask(counted.iter().map(String::as_str));
+    }
     let judgements = asked
         .iter()
         .map(|milestone| judge(&milestone.links, &known))

@@ -279,7 +279,7 @@ pub(crate) fn judge(links: &Links, known: &Known<'_>) -> Judgement {
 }
 
 /// The items `named` counts: each followed to where the lines say it went, with all that is below it.
-fn counted_items(named: &[String], known: &Known<'_>) -> (Vec<String>, Vec<Unread>) {
+pub(crate) fn counted_items(named: &[String], known: &Known<'_>) -> (Vec<String>, Vec<Unread>) {
     let mut counted = Vec::new();
     let mut seen = HashSet::new();
     let mut not_read = Vec::new();

@@ -330,6 +330,11 @@ pub fn review(shop: &Shop, id: &str) {
 
 /// Ships the change `add-login`.
 pub fn ship(shop: &Shop) {
+    ship_changes(shop, &["add-login"]);
+}
+
+/// Ships the subject `shop`, which holds `changes`.
+pub fn ship_changes(shop: &Shop, changes: &[&str]) {
     for (status, at) in [
         (SubjectStatus::Building, "2026-12-01T00:00:00Z"),
         (SubjectStatus::Shipped, "2026-12-04T00:00:00Z"),
@@ -343,7 +348,10 @@ pub fn ship(shop: &Shop) {
             status,
             RoleId::parse("implementer").unwrap(),
         );
-        let subject = subject.with_change_ids(vec![ChangeId::parse("add-login").unwrap()]);
+        let changes = changes
+            .iter()
+            .map(|change| ChangeId::parse(*change).unwrap());
+        let subject = subject.with_change_ids(changes.collect());
         canon_store::store::Store::new(shop.repo(), false)
             .persist(&subject)
             .unwrap();
