@@ -846,13 +846,19 @@ fn purge_fixture() -> support::Fixture {
     fixture
 }
 
-/// The `run` rows in `.canon/progress.db`.
-fn progress_runs(fixture: &support::Fixture) -> usize {
+/// When each `run` row in `.canon/progress.db` says it was made.
+fn progress_run_times(fixture: &support::Fixture) -> Vec<DateTime<Utc>> {
     canon_store::store::Store::new(fixture.root.path(), true)
         .query(&TierQuery::kind(RecordKind::Run))
         .unwrap()
         .records
-        .len()
+        .iter()
+        .map(|record| record.0["at"].as_str().unwrap().parse().unwrap())
+        .collect()
+}
+
+fn progress_runs(fixture: &support::Fixture) -> usize {
+    progress_run_times(fixture).len()
 }
 
 fn out_text(o: &Output) -> String {
@@ -888,8 +894,8 @@ fn tier_storage_16_purge_previews_the_removal_set_then_deletes_exactly_that_set_
     ]);
     assert_eq!(commit.status.code(), Some(0), "{}", out_text(&commit));
     assert_eq!(
-        progress_runs(&fixture),
-        1,
+        progress_run_times(&fixture),
+        ["2027-06-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap()],
         "only the record before the cutoff is gone"
     );
 }

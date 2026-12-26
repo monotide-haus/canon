@@ -317,7 +317,7 @@ mod tests {
     const SIGNATURE: &str = "ZXaR2xdZGJG0YYyVYwtaF1TDk5I9RQ0S1hFd5z1WJIn5Z7QJZ5w5LySWlxo_0FYUNGKgv0eyQqnEMItvI84N9RJ9bv3dlbX8KKKmgugMtwx9EGkKQmlV87BaazFL53XXWYSRzelPs9QnJD3BWjGLhJ6DvxIjvAK4Q3Hgs9YWB1keXKHT-cLOUWEzKkRsSKubaFPNCQeyjywPNT3PXGicJKbZk_ep-8-gx1W0Ibrz-PR5YEdNdhY1AuBchs2OdsrD_jeFHgkt3e9zydUlF-U6qqv9VsoIZudVphM3E8Iq9PHC7QSBS5t5uNI7sJRr8Pii6U5YBR8HwoMlOI3_fpvrmA";
 
     #[test]
-    fn a_token_signed_rs256_is_taken_and_one_with_other_claims_is_not() {
+    fn remote_ci_jwt_05_a_token_signed_rs256_is_taken_and_one_with_other_claims_is_not() {
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let url = format!("http://{}/jwks", server.server_addr());
         let jwks = serde_json::json!({"keys": [{"kty": "RSA", "kid": "r1", "alg": "RS256", "use": "sig", "n": N, "e": "AQAB"}]})

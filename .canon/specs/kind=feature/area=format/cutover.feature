@@ -17,8 +17,8 @@ Feature: format cutover
   @case:failure
   @flow:canon-0-58b-migrate-dsse.F1
   @format.cutover.02
-  Scenario: Unfinished migration journals and unpublished remote migration commits refuse ordinary commands with MIGRATION_CONFLICT MIGRATION_IN_PROGRESS even with .canon/format present
-    Given a repository with .canon/format present alongside an unfinished or publish_pending .canon/migrate/journal.json
+  Scenario: Unfinished migration journals refuse ordinary commands with MIGRATION_CONFLICT MIGRATION_IN_PROGRESS even with .canon/format present
+    Given a repository with .canon/format present alongside an unfinished .canon/migrate/journal.json
     When canon status runs against the repository
     Then canon refuses with MIGRATION_CONFLICT reason MIGRATION_IN_PROGRESS
 

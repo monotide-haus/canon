@@ -19,7 +19,7 @@ use canon_server::code::{Code, Source, Sources};
 use canon_server::import::{import, Request};
 use canon_server::run::{Records as _, Repository, Writer};
 use canon_server::store::Store;
-use fixture::{canon, canon_binary, git, Fixture, CHANGE, FINDINGS, REPOSITORY};
+use fixture::{canon, canon_binary, files, git, Fixture, CHANGE, FINDINGS, REPOSITORY};
 use serde_json::{json, Value};
 
 /// `canon-server serve` over the fixture's repository, stopped when it is dropped.
@@ -1269,4 +1269,101 @@ fn without_a_server_nothing_is_kept_outside_the_folder() {
         .unwrap();
     assert!(out.status.success(), "{}", said(&out));
     assert!(!server.home(ADA).join(".local/state/canon/works").exists());
+}
+
+/// The refusal of `out` as an exit status 2 naming `code`.
+fn assert_refused(out: &Output, code: &str) {
+    assert_eq!(out.status.code(), Some(2), "{}", said(out));
+    assert!(said(out).contains(code), "not {code}: {}", said(out));
+}
+
+#[test]
+fn remote_release051_12_a_write_is_refused_without_a_server_credential_or_write_access() {
+    let mut server = start();
+    let dir = server.folder("refused");
+    let reviewed = server.fixture.reviewed.clone();
+    let review = [
+        "reviews",
+        "scenario",
+        "auth.sign-in.01",
+        "--actor",
+        "rev",
+        "--review-outcome",
+        "signed",
+        "--original-spec-ref",
+        "never-recorded",
+        "--rev",
+        &reviewed,
+        "--json",
+    ];
+    assert_refused(
+        &server.canon(&dir, REVIEWER, &review),
+        "AUTHENTICATION_REQUIRED",
+    );
+
+    let made = Command::new(env!("CARGO_BIN_EXE_canon-server"))
+        .args(["tokens", "create", "--name", "reader", "--read-only"])
+        .args(["--repositories", REPOSITORY, "--config"])
+        .arg(&server.settings)
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&made.stdout).unwrap();
+    server.token = report["data"]["token"].as_str().unwrap().to_string();
+    server.login(&dir);
+    assert_refused(&server.canon(&dir, REVIEWER, &review), "OWNER_DENIED");
+    let watch = ["ingest-records", "--watch", "--json"];
+    assert_refused(
+        &server.canon(&dir, LEAD, &watch),
+        "REMOTE_OPERATION_UNSUPPORTED",
+    );
+    let kept = server.canon(&dir, LEAD, &["query", "--kind", "review", "--json"]);
+    assert!(kept.status.success(), "{}", said(&kept));
+    assert!(!said(&kept).contains("never-recorded"), "{}", said(&kept));
+
+    server.stop();
+    assert_refused(&server.canon(&dir, REVIEWER, &review), "REMOTE_UNAVAILABLE");
+    assert_refused(
+        &server.canon(&dir, LEAD, &["gate", "check", "--json"]),
+        "REMOTE_UNAVAILABLE",
+    );
+    let hook = |advisory: &str| {
+        Command::new("/bin/sh")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../canon-gate/scripts/canon-gate-pre-commit.sh"
+            ))
+            .current_dir(&dir)
+            .env_clear()
+            .env("PATH", canon_binary().parent().unwrap())
+            .env("HOME", server.fixture.scratch("home"))
+            .env("CANON_SERVER", &server.url)
+            .env("CANON_REPOSITORY", REPOSITORY)
+            .env("CANON_GATE_ADVISORY", advisory)
+            .output()
+            .unwrap()
+    };
+    for (advisory, passes) in [("1", true), ("0", false)] {
+        let ran = hook(advisory);
+        assert_eq!(ran.status.success(), passes, "{advisory}: {}", said(&ran));
+        assert!(said(&ran).contains("REMOTE_UNAVAILABLE"), "{}", said(&ran));
+    }
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "{}", dir.display());
+}
+
+#[test]
+fn remote_release051_29_a_folder_of_a_server_refuses_migrate_and_no_file_changes() {
+    let server = start();
+    let dir = server.folder("old");
+    server.login(&dir);
+    fs::create_dir_all(dir.join(".canon")).unwrap();
+    fs::write(dir.join(".gitignore"), ".canon/hot.db\n").unwrap();
+    fs::write(dir.join(".canon/hot.db"), "an old progress database").unwrap();
+    let before = files(&dir, |_| true);
+    for command in ["migrate", "migrate-revert"] {
+        assert_refused(
+            &server.canon(&dir, LEAD, &[command, "--json"]),
+            "REMOTE_OPERATION_UNSUPPORTED",
+        );
+        assert_eq!(files(&dir, |_| true), before, "{command}");
+    }
 }

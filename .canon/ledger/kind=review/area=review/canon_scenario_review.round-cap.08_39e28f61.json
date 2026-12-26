@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:28.290637683Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:e7b9b06d324828e96c06d7ef2aff7a70d6cd71bdab6f7ad8092efce18e317aa8",
+  "kind": "review",
+  "pin": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:review_round_cap_08_a_tampered_or_misnamed_committed_finding_refuses_the_ship_and_withholds_the_step",
+          "junit:review_round_cap_08_status_withholds_the_ship_step_while_a_round_is_past_the_cap",
+          "junit:review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until_one_later_escalation_covers_them"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "bd75f5983f2476e95c6ae8ecbc9a6798e2d48759213e993f5f8c83bc84135240",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "750390c0a7ee8c9076ede8c60570ae4726114d9a"
+  },
+  "review_id": "01MAS4Q602S44CJ61V5N8EN0GX",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "review.round-cap.08",
+  "schema": 3,
+  "worktree_dirty": false
+}

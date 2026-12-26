@@ -278,6 +278,8 @@ impl Setup {
             .expect("start the server");
         let stderr = child.stderr.take().expect("a pipe");
         let (send, bound) = mpsc::channel();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&log);
         std::thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 let event: Value = serde_json::from_str(&line).unwrap_or_default();
@@ -285,6 +287,7 @@ impl Setup {
                     let _ = send.send(event["listen"].as_str().unwrap_or_default().to_string());
                 }
                 eprintln!("{line}");
+                kept.lock().expect("the log").push(line);
             }
         });
         let address = bound
@@ -294,6 +297,7 @@ impl Setup {
             child,
             base: format!("http://{address}"),
             keys: AtomicUsize::new(1),
+            log,
         }
     }
 
@@ -391,6 +395,8 @@ struct Server {
     base: String,
     /// The number of the next write's key.
     keys: AtomicUsize,
+    /// The lines the server has written to its log.
+    log: Arc<Mutex<Vec<String>>>,
 }
 
 impl Drop for Server {
@@ -1067,6 +1073,170 @@ fn server_web_18_a_revoked_token_is_refused_at_once_with_no_restart() {
     assert!(revoked.status.success());
     assert_eq!(reason(&read(&token)), (401, "INVALID"));
     assert_eq!(read(&other).0, 200);
+}
+
+#[test]
+fn remote_ci_jwt_05_a_ci_token_signed_es256_is_taken_for_the_repository_it_names_only() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let job = setup.issuer.job(REPOSITORY);
+    let answer = server.repos(&job, "implementer", "status", None);
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    // the same job asks for another repository of the same owner
+    let url = format!("{}/repos/acme/other/v2/status", server.base);
+    let bearer = format!("Bearer {job}");
+    let answer = send("GET", &url, &[("Authorization", &bearer)], None);
+    assert_eq!(code(&answer), (403, "OWNER_DENIED"), "{}", answer.1);
+}
+
+#[test]
+fn remote_ci_jwt_09_the_log_line_of_a_ci_jobs_call_names_the_job_and_holds_no_token() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let taken = setup.issuer.job(REPOSITORY);
+    let refused = Key::new("k1").sign(&setup.issuer.job_claims(REPOSITORY));
+    assert_eq!(
+        server.repos(&taken, "implementer", "status", None).0,
+        200,
+        "the token is taken"
+    );
+    assert_eq!(
+        server.repos(&refused, "implementer", "status", None).0,
+        401,
+        "a token of another key is refused"
+    );
+
+    // a line is written before its answer is sent, and read from the pipe a moment later
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let requests = loop {
+        let requests: Vec<Value> = server
+            .log
+            .lock()
+            .expect("the log")
+            .iter()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|event| event["event"] == "request")
+            .collect();
+        if requests.len() == 2 {
+            break requests;
+        }
+        assert!(Instant::now() < deadline, "{requests:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    for (member, expected) in [
+        ("status", json!(200)),
+        ("caller", json!(REPOSITORY)),
+        ("repository", json!(REPOSITORY)),
+        ("operation", json!("status")),
+    ] {
+        assert_eq!(requests[0][member], expected, "{}", requests[0]);
+    }
+    assert_eq!(requests[1]["status"], 401, "{}", requests[1]);
+    assert_eq!(requests[1]["caller"], Value::Null, "{}", requests[1]);
+    let log = server.log.lock().expect("the log").join("\n");
+    for part in taken.split('.').chain(refused.split('.')) {
+        assert!(!log.contains(part), "the log holds a part of a token");
+    }
+}
+
+#[test]
+fn remote_ci_jwt_10_a_ci_token_not_valid_yet_or_lacking_a_claim_answers_its_code() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let issuer = &setup.issuer;
+    let from = |seconds: i64| {
+        let mut claims = issuer.job_claims(REPOSITORY);
+        claims["nbf"] = json!(now() + seconds);
+        issuer.key.sign(&claims)
+    };
+    let without = |name: &str| {
+        let mut claims = issuer.job_claims(REPOSITORY);
+        let held = claims.as_object_mut().expect("claims").remove(name);
+        assert!(held.is_some(), "{name}");
+        issuer.key.sign(&claims)
+    };
+    for (what, sent) in [
+        ("not valid yet", from(120)),
+        ("no repository", without("repository")),
+        ("no audience", without("aud")),
+        ("no issuer", without("iss")),
+    ] {
+        let answer = server.repos(&sent, "implementer", "status", None);
+        assert_eq!(reason(&answer), (401, "INVALID"), "{what}: {}", answer.1);
+        assert_eq!(
+            answer.1["error"]["code"], "AUTHENTICATION_REQUIRED",
+            "{what}"
+        );
+    }
+    // a minute is left for an issuer whose clock runs ahead of the server's
+    let answer = server.repos(&from(30), "implementer", "status", None);
+    assert_eq!(answer.0, 200, "{}", answer.1);
+}
+
+/// The status of a `GET` of `url` with `headers`, and whether the answer carries `Accept-Query`.
+fn accept_query(url: &str, headers: &[(&str, &str)]) -> (u16, bool) {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(60)))
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let response = headers
+        .iter()
+        .fold(agent.get(url), |request, (name, value)| {
+            request.header(*name, *value)
+        })
+        .call()
+        .unwrap_or_else(|e| panic!("GET {url}: {e}"));
+    (
+        response.status().as_u16(),
+        response.headers().contains_key("Accept-Query"),
+    )
+}
+
+#[test]
+fn atip_release052_09_no_401_of_the_server_carries_accept_query() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let mut expired = setup.issuer.job_claims(REPOSITORY);
+    expired["exp"] = json!(now() - 1);
+    let expired = format!("Bearer {}", setup.issuer.key.sign(&expired));
+
+    let changes = format!("{}/repos/{REPOSITORY}/v2/changes", server.base);
+    let me = format!("{}/web/api/me", server.base);
+    for (what, url, headers) in [
+        ("no credential", &changes, &[][..]),
+        (
+            "an unknown token",
+            &changes,
+            &[("Authorization", "Bearer canon_unknown")][..],
+        ),
+        (
+            "a refused CI token",
+            &changes,
+            &[("Authorization", expired.as_str())][..],
+        ),
+        ("no sign-on token", &me, &[EMAIL][..]),
+        (
+            "a refused sign-on token",
+            &me,
+            &[("X-Id-Token", "not.a.token"), EMAIL][..],
+        ),
+    ] {
+        assert_eq!(accept_query(url, headers), (401, false), "{what}");
+    }
+    // the route does carry it where the caller is taken
+    let bearer = format!("Bearer {}", setup.token("host-a", "*", &[]));
+    let headers = [
+        ("Authorization", bearer.as_str()),
+        ("Canon-Role", "reviewer"),
+        ("Canon-Actor", "rev"),
+        ("Canon-Session", "rev-1"),
+    ];
+    assert_eq!(accept_query(&changes, &headers), (200, true));
 }
 
 /// A long brief in Korean with a table, for the pictures.
