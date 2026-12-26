@@ -43,11 +43,9 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 - `canon-server create --closed`, and `canon-server restore` of a closed repository, no longer leave it open when the server that runs finds its records on the git host while it is being made.
 - Reads of works on a volume that was just filled from the git host no longer stay about four times slower until somebody writes there. There is nothing to do: the server's first read after the upgrade puts an older volume right.
 
-## 0.65.0 (unreleased)
+## 0.65.0 (2026-12-27)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
-
-`0.65.0-rc.2` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.2`, and `0.65.0-rc.2` as the version of the image and the chart. `latest` stays on the stable release.
 
 ### Before you upgrade
 
