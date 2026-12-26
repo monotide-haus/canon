@@ -20,3 +20,13 @@ Feature: milestones works
     Given a work brought in with a former id, and a chain nobody brought in
     When a milestone names both chains
     Then the brought-in work is counted and the other chain is passed over
+
+  # canon: {"schema":1,"at":"2026-12-26T03:13:21Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+  @subject:milestones
+  @case:happy
+  @flow:canon-0-66-milestones.F2
+  @milestones.works.03
+  Scenario: A work another one blocks is named until that is settled
+    Given a milestone that counts an open work
+    When another work records that it blocks it, and settles that
+    Then the work is named as blocked beside the state, and then no longer

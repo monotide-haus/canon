@@ -447,6 +447,12 @@ Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.statu
 ### `canon milestones`
 
 {/* canon:generated cli-milestones begin */}
+The milestones of the roadmap, each with its state computed from what it names, and what is left of it.
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon milestones get` | `<id>` | none | read: Show one milestone | `canon milestones get first-release --json` |
+| `canon milestones list` | none | none | read: List the milestones of the roadmap with the state of each, computed from what it names | `canon milestones list --json` |
 {/* canon:generated cli-milestones end */}
 
 A milestone of `spec/roadmap.json` names what finishes it. `links.items` lists items (`design#login`), `links.works` lists works by id, and both are optional. No command closes a milestone: `list` and `get` compute its state on every call.

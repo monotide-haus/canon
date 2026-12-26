@@ -11,7 +11,7 @@ use canon_model::work_event::WorkState;
 use canon_model::{ChangeId, SubjectStatus};
 use canon_policy::SchemaRegistry;
 use canon_store::git::GitCall;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -30,6 +30,7 @@ use crate::reports::Report;
 use crate::works::compare::ItemRef;
 use crate::works::items::{Items, LeftOut};
 use crate::works::place::{self, db_error, Place};
+use crate::works::report::Wait;
 use crate::works::target::may_be_there;
 use crate::works::{find, view};
 
@@ -112,6 +113,13 @@ impl Named {
     }
 }
 
+/// Whether a stop is in force: nobody ended it, and its time, when it has one, is not over.
+fn stands(wait: &Wait) -> bool {
+    let until = wait.until.as_deref();
+    let until = until.and_then(|until| DateTime::parse_from_rfc3339(until).ok());
+    wait.settled.is_none() && until.is_none_or(|until| until > Utc::now())
+}
+
 /// The works by the names a roadmap gives them, each read once.
 struct Works<'p> {
     place: Option<&'p Place>,
@@ -143,7 +151,7 @@ impl<'p> Works<'p> {
                 let waits = view::waits(&found).into_iter();
                 held_up.extend(
                     waits
-                        .filter(|wait| wait.kind == "block" && wait.settled.is_none())
+                        .filter(|wait| wait.kind == "block" && stands(wait))
                         .map(|wait| wait.on),
                 );
             }
@@ -166,7 +174,7 @@ impl<'p> Works<'p> {
         let state = found.state();
         let is_waiting = || {
             let mut waits = view::waits(&found).into_iter();
-            waits.any(|wait| wait.kind != "block" && wait.settled.is_none())
+            waits.any(|wait| wait.kind != "block" && stands(&wait))
         };
         let is_held_up = || {
             self.held_up.contains(&found.id)

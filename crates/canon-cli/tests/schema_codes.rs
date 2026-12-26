@@ -1229,15 +1229,15 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let mut files: Vec<PathBuf> = [
         "", "run", "search", "remote", "workflow", "works", "items", "roadmap",
     ]
-        .iter()
-        .flat_map(|dir| {
-            fs::read_dir(src_dir().join(dir))
-                .expect("read src")
-                .map(|e| e.expect("dir entry").path())
-                .filter(|p| p.extension().is_some_and(|e| e == "rs"))
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    .iter()
+    .flat_map(|dir| {
+        fs::read_dir(src_dir().join(dir))
+            .expect("read src")
+            .map(|e| e.expect("dir entry").path())
+            .filter(|p| p.extension().is_some_and(|e| e == "rs"))
+            .collect::<Vec<_>>()
+    })
+    .collect();
     files.sort();
     let mut promoters = BTreeSet::new();
     for file in files {

@@ -316,6 +316,20 @@ usage: canon migrate-revert [--backup <DIR>]
 canon migrate-revert --json
 ```
 ```text
+# Show one milestone
+usage: canon milestones get <ID>
+```
+```bash
+canon milestones get first-release --json
+```
+```text
+# List the milestones of the roadmap with the state of each, computed from what it names
+usage: canon milestones list [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon milestones list --json
+```
+```text
 # Validate and write a plugin's overlay records
 usage: canon plugins sync <ID> [--spec-root <DIR>] [--dry-run]
 ```

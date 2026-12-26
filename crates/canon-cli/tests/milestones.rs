@@ -246,6 +246,19 @@ fn milestones_works_02_a_chain_is_the_brought_in_work_that_had_its_number() {
 }
 
 #[test]
+fn milestones_works_03_a_work_another_one_blocks_is_named_until_that_is_settled() {
+    let shop = shop();
+    let held = shop.opened("ada", &["design#login"]);
+    let other = shop.opened("ada", &["design#payment"]);
+    roadmap(&shop, &[("first", json!({"works": [held]}))]);
+    assert_eq!(get(&shop, "first")["milestone"].get("blocked"), None);
+    shop.ok("ada", &["works", "block", &other, "--on", &held]);
+    assert_eq!(get(&shop, "first")["milestone"]["blocked"], json!([held]));
+    shop.ok("ada", &["works", "settle", &other, "--note", "it goes on"]);
+    assert_eq!(get(&shop, "first")["milestone"].get("blocked"), None);
+}
+
+#[test]
 fn milestones_commands_01_list_says_each_state_in_order_and_what_it_was_counted_from() {
     let shop = shop();
     let store = Store::new(shop.repo(), false);

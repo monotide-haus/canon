@@ -451,6 +451,12 @@ Validate the declarative roadmap (spec/roadmap.json v2) and, when `roadmap.statu
 ### `canon milestones`
 
 {/* canon:generated cli-milestones begin */}
+The milestones of the roadmap, each with its state computed from what it names, and what is left of it.
+
+| 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
+|---|---|---|---|---|
+| `canon milestones get` | `<id>` | none | 읽기: Show one milestone | `canon milestones get first-release --json` |
+| `canon milestones list` | none | none | 읽기: List the milestones of the roadmap with the state of each, computed from what it names | `canon milestones list --json` |
 {/* canon:generated cli-milestones end */}
 
 `spec/roadmap.json`의 마일스톤은 자기를 끝내는 것을 적는다. `links.items`에는 항목(`design#login`)을, `links.works`에는 일의 번호를 적으며 둘 다 없어도 된다. 마일스톤을 닫는 명령은 없다. `list`와 `get`이 부를 때마다 상태를 계산한다.
