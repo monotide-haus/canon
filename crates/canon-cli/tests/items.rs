@@ -469,7 +469,7 @@ const WITH_STATES: &str = r#"{"screens": [
 ]}"#;
 
 #[test]
-fn with_ids_file_a_name_is_unique_in_its_file_only() {
+fn milestones_sources_01_with_ids_file_a_name_is_unique_in_its_file_only() {
     let dir = repo_with(PER_FILE);
     let repo = dir.path();
     write(
@@ -514,7 +514,7 @@ fn with_ids_file_a_name_is_unique_in_its_file_only() {
 }
 
 #[test]
-fn a_path_that_cannot_stand_in_an_id_is_refused_with_ids_file() {
+fn milestones_sources_02_a_path_that_cannot_stand_in_an_id_is_refused_with_ids_file() {
     let dir = repo_with(PER_FILE);
     let repo = dir.path();
     write(repo, "docs/my notes.md", "# No id here\n");
@@ -528,7 +528,7 @@ fn a_path_that_cannot_stand_in_an_id_is_refused_with_ids_file() {
 }
 
 #[test]
-fn a_star_reads_the_list_inside_every_entry_and_puts_it_below_its_row() {
+fn milestones_sources_03_a_star_reads_the_list_inside_every_entry_and_puts_it_below_its_row() {
     let dir = repo_with(STATES);
     let repo = dir.path();
     write(repo, "docs/screens.json", WITH_STATES);
@@ -575,7 +575,7 @@ fn a_star_reads_the_list_inside_every_entry_and_puts_it_below_its_row() {
 }
 
 #[test]
-fn a_list_with_a_star_that_cannot_be_read_is_refused_with_the_place() {
+fn milestones_sources_04_a_list_with_a_star_that_cannot_be_read_is_refused_with_the_place() {
     let source =
         |keys: &str| format!("items: {{sources: [{{id: s, json: docs/screens.json, {keys}}}]}}\n");
     let inner = "list: /screens/*/states";
@@ -632,7 +632,7 @@ fn marks(marks: &[(&str, &[&str])]) -> BTreeMap<String, Vec<String>> {
 }
 
 #[test]
-fn retired_ids_are_counted_and_say_where_they_went() {
+fn milestones_sources_05_retired_ids_are_counted_and_say_where_they_went() {
     let dir = repo_with(
         "items: {sources: [{id: s, json: docs/screens.json, list: /screens/*/states, retired: [gone, moved]}]}\n",
     );
@@ -695,7 +695,7 @@ fn retired_ids_are_counted_and_say_where_they_went() {
 }
 
 #[test]
-fn retired_ids_that_cannot_be_read_are_refused_with_the_place() {
+fn milestones_sources_06_retired_ids_that_cannot_be_read_are_refused_with_the_place() {
     let cases: [(&str, &[&str]); 4] = [
         (
             r#"{"screens": [], "old": "a"}"#,
@@ -740,7 +740,7 @@ fn retired_ids_that_cannot_be_read_are_refused_with_the_place() {
 }
 
 #[test]
-fn the_items_of_a_commit_are_read_with_its_own_settings() {
+fn milestones_sources_07_the_items_of_a_commit_are_read_with_its_own_settings() {
     let dir = repo_with("");
     let repo = dir.path();
     std::fs::remove_file(repo.join("canon.yaml")).unwrap();
