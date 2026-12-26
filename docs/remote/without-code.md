@@ -31,8 +31,6 @@ Do it while the repository is closed. Nobody can then be told that a work does n
    canon-server create --config <file> --repository acme/work --closed
    ```
 
-   With the records on a git host, run it within a minute of a start of the server. The server fetches the host's repositories once a minute. When that happens while `create` runs, `create` ends with `the repository is there already` and leaves the repository open. `import-works` refuses an open one, so nothing goes in: start over then, as below.
-
 2. **Try the file.** Nothing is written. The answer counts what the file holds, and `problems` names each line and field that is wrong.
 
    ```sh
