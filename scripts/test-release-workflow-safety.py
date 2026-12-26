@@ -1206,6 +1206,88 @@ class SilentSkip(unittest.TestCase):
         self.assertIn("job `suite` waits for", errors[0])
 
 
+class PackJobTests(unittest.TestCase):
+    """The agent pack checks stay a part of `Required checks` and hold no secret, and no job of PR Guard goes red beside it."""
+
+    NAME = "pr-guard.yml"
+
+    def check(self, text: str, packs: str | None = None) -> list[str]:
+        return CHECKER.pack_errors(text, self.NAME, packs if packs is not None else repo_file(".agent-packs.yaml"))
+
+    def refused(self, *mutations: tuple[str, str]) -> None:
+        for old, new in mutations:
+            self.assertTrue(self.check(mutate(workflow(self.NAME), old, new, 1)), (old, new))
+
+    def test_accepts_the_shipped_workflow(self) -> None:
+        self.assertEqual(self.check(workflow(self.NAME)), [])
+
+    def test_accepts_a_new_sha_of_an_action(self) -> None:
+        text, count = re.subn(r"pack-check@[0-9a-f]{40} # v[0-9.]+", "pack-check@" + "0" * 40 + " # v9.9.9", workflow(self.NAME))
+        self.assertEqual((count, self.check(text)), (len(CHECKER.PACKS), []))
+
+    def test_rejects_a_pack_step_that_is_not_the_one(self) -> None:
+        for pack in CHECKER.PACKS:
+            self.refused((f"pack: {pack}\n", "pack: stack-standard\n"), (f"pack: {pack}\n", f"pack: {pack}\n          root: .github\n"))
+        docs = "      - name: docs pack\n        if: ${{ !cancelled() }}\n"
+        self.refused(
+            (docs, "      - name: docs pack\n        if: false\n"),
+            (docs, docs + "        continue-on-error: true\n"),
+        )
+        self.assertTrue(self.check(re.sub(r"pack-check@[0-9a-f]{40}", "pack-check@main", workflow(self.NAME), count=1)))
+
+    def test_rejects_a_pack_job_that_may_not_run_or_fail(self) -> None:
+        name = "    name: agent packs (writing, rust, docs, cli-design)\n"
+        self.refused((name, name + "    if: false\n"), (name, name + "    continue-on-error: true\n"))
+
+    def test_rejects_a_gate_step_that_lets_a_red_job_pass(self) -> None:
+        step = "      - name: Every other job of PR Guard succeeded\n"
+        self.refused(
+            (step, step + "        if: false\n"),
+            (step, step + "        continue-on-error: true\n"),
+            ('<<< "$RESULTS" > /dev/null\n', '<<< "$RESULTS" > /dev/null || true\n'),
+            ("RESULTS: ${{ toJSON(needs) }}", "RESULTS: '{\"a\":{\"result\":\"success\"}}' # ${{ toJSON(needs) }}"),
+        )
+
+    def test_rejects_a_required_check_that_may_be_skipped_pass_or_change_its_name(self) -> None:
+        name = "    name: Required checks\n"
+        self.refused(
+            ("always() && github.event_name == 'pull_request'", "always() && github.event_name == 'pull_request' && false"),
+            ("always() && github.event_name", "!cancelled() && github.event_name"),
+            ("always() && github.event_name", "github.event_name"),
+            (name, name + "    continue-on-error: true\n"),
+            (name, "    name: Required\n"),
+            ("      - name: A cancelled run does not pass\n        if: ${{ cancelled() }}\n        run: exit 1\n", ""),
+        )
+
+    def test_rejects_a_job_the_required_check_does_not_wait_for(self) -> None:
+        for job in ("safety", "chart", "man-check", "packs"):
+            needs = ["safety", "chart", "man-check", "packs"]
+            needs.remove(job)
+            self.refused(("needs: [safety, chart, man-check, packs]", f"needs: [{', '.join(needs)}]"))
+        self.refused(("  chart:\n", "  extra:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 5\n    steps:\n      - run: exit 1\n\n  chart:\n"))
+
+    def test_rejects_a_secret_a_write_permission_or_a_kept_token(self) -> None:
+        self.refused(
+            ("          pack: cli-design\n", "          pack: cli-design\n        env:\n          TOKEN: ${{ secrets.NPM_TOKEN }}\n"),
+            ("          persist-credentials: false\n", "          persist-credentials: true\n"),
+            ("permissions:\n  contents: read\n", "permissions:\n  contents: write\n"),
+            ("  pull_request:\n", "  pull_request_target:\n"),
+        )
+
+    def test_rejects_layers_that_are_gone_or_let_the_gate_import_more(self) -> None:
+        packs = repo_file(".agent-packs.yaml")
+        gate = 'paths: ["crates/canon-gate"]\n          mayImport: [model, store]\n'
+        without = re.sub(r"      layers:\n(?:        .*\n)+", "", packs)
+        self.assertNotEqual(without, packs)
+        for text in (
+            without,
+            mutate(packs, gate, gate.replace("[model, store]", "[model, store, report]")),
+            mutate(packs, gate, 'paths: ["crates/canon-gate"]\n'),
+            mutate(packs, gate, gate.replace("crates/canon-gate", "crates/canon-none")),
+        ):
+            self.assertTrue(self.check(workflow(self.NAME), text))
+
+
 class TimeoutTests(unittest.TestCase):
     NAMES = ("build-native.yml", "publish.yml", "test.yml", "pr-guard.yml")
 

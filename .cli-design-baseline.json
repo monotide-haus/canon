@@ -1,1 +1,9 @@
-{}
+{
+  "option-shape": {
+    "target/debug/canon findings.create": {
+      "count": 2,
+      "expires": "2027-12-31",
+      "issue": "#216"
+    }
+  }
+}
