@@ -5,8 +5,9 @@
 //!   names it.
 //! - The records' own history is [`RECORDS_REF`], one commit per write, on top of the product commit the records came with.
 //!   It has an index of its own ([`INDEX`]); the folder's `HEAD` and index are never used for it.
-//! - Writes run alone, reads share ([`Store::exclusive`], [`Store::shared`]): in the process by a lock that serves in
-//!   the order of arrival, so that neither side is passed over while the other one goes on, between processes (`canon-server backup` beside `serve`) by an OS lock on [`LOCK`].
+//! - Writes run alone, reads share ([`Store::exclusive`], [`Store::shared`]): in the process by [`Turns`], in which neither
+//!   side is passed over while the other one goes on, between processes (`canon-server backup` beside `serve`) by an OS lock on
+//!   [`LOCK`].
 //! - A write leaves [`MARK`] while it runs. A folder that has the mark when the lock is taken, or when the server starts, is
 //!   put back to the last commit first ([`settle`]), so a write counts from the moment its commit is made and not before.
 //!
@@ -23,7 +24,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use parking_lot::RwLock;
+use parking_lot::{FairMutex, RwLock};
 use serde_json::json;
 
 use crate::git::{Git, GitError, LOCAL};
@@ -99,11 +100,20 @@ pub(crate) fn at<T>(doing: &str, path: &Path, result: io::Result<T>) -> Result<T
     result.map_err(|cause| unavailable(format!("cannot {doing} {}: {cause}", path.display())))
 }
 
+/// Who may be in a folder. Writes queue for `writes` first and only the foremost asks for `folder`, which serves in the order of
+/// arrival. So a read waits for the write that runs and at most one more, however many stand behind it, and between two
+/// writes the reads that came meanwhile have their turn.
+#[derive(Debug, Default)]
+struct Turns {
+    writes: FairMutex<()>,
+    folder: RwLock<()>,
+}
+
 /// The records of every repository of one server.
 #[derive(Debug)]
 pub struct Store {
     data: PathBuf,
-    locks: Mutex<HashMap<Repository, Arc<RwLock<()>>>>,
+    locks: Mutex<HashMap<Repository, Arc<Turns>>>,
     made: AtomicU64,
     pub(crate) hosting: Hosting,
 }
@@ -220,7 +230,7 @@ impl Store {
         at("read", &path, path.join(".git").try_exists())
     }
 
-    fn lock(&self, repository: &Repository) -> Arc<RwLock<()>> {
+    fn turns(&self, repository: &Repository) -> Arc<Turns> {
         let mut locks = self.locks.lock().unwrap_or_else(PoisonError::into_inner);
         Arc::clone(locks.entry(repository.clone()).or_default())
     }
@@ -232,9 +242,10 @@ impl Store {
         run: impl FnOnce(&Path) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
         let folder = self.folder(repository)?;
-        let lock = self.lock(repository);
+        let turns = self.turns(repository);
+        let _foremost = turns.writes.lock();
         // a panic while it was held left the mark, which is what counts
-        let _alone = lock.write();
+        let _alone = turns.folder.write();
         let file = lock_file(&folder)?;
         at("lock", &folder, file.lock())?;
         if at("read", &folder, folder.join(MARK).try_exists())? {
@@ -251,8 +262,8 @@ impl Store {
     ) -> Result<T, StoreError> {
         loop {
             let folder = self.folder(repository)?;
-            let lock = self.lock(repository);
-            let reading = lock.read();
+            let turns = self.turns(repository);
+            let reading = turns.folder.read();
             let file = lock_file(&folder)?;
             at("lock", &folder, file.lock_shared())?;
             if !at("read", &folder, folder.join(MARK).try_exists())? {
@@ -1157,6 +1168,58 @@ mod tests {
             is_over.store(true, Ordering::SeqCst);
             had.load(Ordering::SeqCst) - before
         })
+    }
+
+    #[test]
+    fn a_read_waits_for_one_write_or_two_however_many_stand_in_the_queue() {
+        const QUEUE: usize = 12;
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::open(data.path()).unwrap();
+        let widget = Repository::parse("acme/widget").unwrap();
+        fs::create_dir_all(store.path(&widget).join(".git")).unwrap();
+        let (asked, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let wait_for = |asking: usize| {
+            while asked.load(Ordering::SeqCst) < asking {
+                std::thread::yield_now();
+            }
+            // the last one has said that it will ask and may not stand in the queue yet
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        let before = std::thread::scope(|scope| {
+            let (store, widget) = (&store, &widget);
+            let (asked, done, wait_for) = (&asked, &done, &wait_for);
+            let first = scope.spawn(move || {
+                let run = |_: &Path| {
+                    asked.fetch_add(1, Ordering::SeqCst);
+                    // it is over when the whole queue and the read behind it stand there
+                    wait_for(QUEUE + 2);
+                    done.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                };
+                store.exclusive(widget, run).unwrap();
+            });
+            wait_for(1);
+            for _ in 0..QUEUE {
+                scope.spawn(move || {
+                    asked.fetch_add(1, Ordering::SeqCst);
+                    let run = |_: &Path| {
+                        std::thread::sleep(Duration::from_millis(50));
+                        done.fetch_add(1, Ordering::SeqCst);
+                        Ok(())
+                    };
+                    store.exclusive(widget, run).unwrap();
+                });
+            }
+            wait_for(QUEUE + 1);
+            asked.fetch_add(1, Ordering::SeqCst);
+            let before = store
+                .shared(widget, |_| Ok(done.load(Ordering::SeqCst)))
+                .unwrap();
+            first.join().unwrap();
+            before
+        });
+        assert!((1..=2).contains(&before), "{before} writes went first");
+        assert_eq!(done.load(Ordering::SeqCst), QUEUE + 1);
     }
 
     #[test]
