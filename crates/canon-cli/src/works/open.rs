@@ -18,6 +18,7 @@ use super::arguments::at;
 use super::compare::{
     compare, forget_opening, note_opening, works_with, Asked, Comparison, ItemRef, Overlap,
 };
+use super::db::one_moment;
 use super::find::{self, Found};
 use super::place::{db_error, writer, Place};
 use super::record::{self, Ids, Recorder};
@@ -833,6 +834,7 @@ pub(crate) fn open(
     };
     let asked_for = asked_for(args, describes, &list);
     let mut place = Place::enter(&repo, Some(&caller))?;
+    let moment = one_moment(place.db.conn())?;
     let ids = Ids::of(&place, args.key.idempotency_key.as_deref(), &asked_for);
     let repeat = record::is_repeat(&place, &ids)?;
     let there = describes
@@ -998,6 +1000,7 @@ pub(crate) fn open(
         overlap_there: comparison.overlap_there,
         private_overlap_in: comparison.private_overlaps.iter().cloned().collect(),
     };
+    drop(moment);
     if repeat {
         place.answered()?;
         return Ok((report, false));
