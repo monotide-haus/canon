@@ -25142,7 +25142,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items` or `item_text_lost`.",
                 "type": "string"
               },
               "message": {
@@ -29006,13 +29006,20 @@
           "ItemDeferReport": {
             "description": "What an `items replace`, `items defer` or `items mark` recorded.",
             "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
               "event": {
                 "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
                 "type": "string"
               },
               "id": {
-                "description": "The id of the line's record.",
-                "type": "string"
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "item": {
                 "description": "The item it is about; absent for a whole source.",
@@ -29075,7 +29082,6 @@
               }
             },
             "required": [
-              "id",
               "event"
             ],
             "title": "ItemLineReport",
@@ -29084,13 +29090,20 @@
           "ItemLineReport": {
             "description": "What an `items replace`, `items defer` or `items mark` recorded.",
             "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
               "event": {
                 "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
                 "type": "string"
               },
               "id": {
-                "description": "The id of the line's record.",
-                "type": "string"
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "item": {
                 "description": "The item it is about; absent for a whole source.",
@@ -29136,7 +29149,6 @@
               }
             },
             "required": [
-              "id",
               "event"
             ],
             "type": "object"
@@ -29892,6 +29904,7 @@
               "changed",
               "looked"
             ],
+            "required": true,
             "valueType": "enum"
           },
           {
@@ -30345,6 +30358,7 @@
             },
             "required": [
               "item",
+              "mark",
               "actor"
             ],
             "type": "object"
@@ -30352,13 +30366,20 @@
           "ItemLineReport": {
             "description": "What an `items replace`, `items defer` or `items mark` recorded.",
             "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
               "event": {
                 "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
                 "type": "string"
               },
               "id": {
-                "description": "The id of the line's record.",
-                "type": "string"
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "item": {
                 "description": "The item it is about; absent for a whole source.",
@@ -30404,7 +30425,6 @@
               }
             },
             "required": [
-              "id",
               "event"
             ],
             "type": "object"
@@ -30412,13 +30432,20 @@
           "ItemMarkReport": {
             "description": "What an `items replace`, `items defer` or `items mark` recorded.",
             "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
               "event": {
                 "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
                 "type": "string"
               },
               "id": {
-                "description": "The id of the line's record.",
-                "type": "string"
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "item": {
                 "description": "The item it is about; absent for a whole source.",
@@ -30481,7 +30508,6 @@
               }
             },
             "required": [
-              "id",
               "event"
             ],
             "title": "ItemLineReport",
@@ -30646,7 +30672,7 @@
             "cli": {
               "valueName": "SOURCE_ID"
             },
-            "help": "Every item of this source instead of one; goes with --dropped",
+            "help": "Every item of this source instead of one; goes with --dropped or --back",
             "name": "source",
             "x-canon": {
               "option": "--source"
@@ -30731,10 +30757,34 @@
             "cli": {
               "valueName": "REF"
             },
-            "help": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
+            "help": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one; with --moved, the range whose items are compared",
             "name": "diff",
             "x-canon": {
               "option": "--diff"
+            }
+          },
+          {
+            "help": "Instead of one item: write the `same` line of every section of the range of --diff that has exactly one place at its end",
+            "name": "moved",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--moved"
+            }
+          },
+          {
+            "help": "With --source: the source that was dropped is there again; write the `same` line of each of its items that says so",
+            "name": "back",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--back"
+            }
+          },
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--dry-run"
             }
           },
           {
@@ -30786,7 +30836,8 @@
           {
             "names": [
               "item",
-              "source"
+              "source",
+              "moved"
             ],
             "rule": "exactlyOne"
           },
@@ -30795,21 +30846,35 @@
               "same",
               "changed",
               "split",
-              "dropped"
+              "dropped",
+              "moved",
+              "back"
             ],
             "rule": "exactlyOne"
           },
           {
             "if": {
-              "name": "source"
+              "name": "moved"
             },
             "require": [
-              "dropped"
+              "diff"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "back"
+            },
+            "require": [
+              "source"
             ],
             "rule": "requires"
           },
           {
             "forbid": [
+              "same",
+              "changed",
+              "split",
               "instead"
             ],
             "if": {
@@ -30908,7 +30973,13 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/ItemReplaceReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.1",
+            "when": "neither --moved nor --back is given"
+          },
+          {
+            "schemaRef": "#/schemas/ItemMovedReport",
+            "schemaVersion": "1.1",
+            "when": "--moved or --back is given"
           },
           {
             "batch": true,
@@ -31102,6 +31173,10 @@
                 ],
                 "type": "string"
               },
+              "back": {
+                "description": "With --source: the source that was dropped is there again; write the `same` line of each of its items that says so",
+                "type": "boolean"
+              },
               "changed": {
                 "description": "Its meaning changed: the item it became",
                 "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
@@ -31113,11 +31188,15 @@
                 "type": "string"
               },
               "diff": {
-                "description": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
+                "description": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one; with --moved, the range whose items are compared",
                 "type": "string"
               },
               "dropped": {
                 "description": "It is not built; goes with --decision",
+                "type": "boolean"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
                 "type": "boolean"
               },
               "idempotencyKey": {
@@ -31138,6 +31217,10 @@
                 "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
                 "type": "string"
               },
+              "moved": {
+                "description": "Instead of one item: write the `same` line of every section of the range of --diff that has exactly one place at its end",
+                "type": "boolean"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
@@ -31153,7 +31236,7 @@
                 "type": "string"
               },
               "source": {
-                "description": "Every item of this source instead of one; goes with --dropped",
+                "description": "Every item of this source instead of one; goes with --dropped or --back",
                 "type": "string"
               },
               "split": {
@@ -31173,13 +31256,20 @@
           "ItemLineReport": {
             "description": "What an `items replace`, `items defer` or `items mark` recorded.",
             "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
               "event": {
                 "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
                 "type": "string"
               },
               "id": {
-                "description": "The id of the line's record.",
-                "type": "string"
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "item": {
                 "description": "The item it is about; absent for a whole source.",
@@ -31225,21 +31315,81 @@
               }
             },
             "required": [
-              "id",
               "event"
             ],
+            "type": "object"
+          },
+          "ItemMovedReport": {
+            "description": "What `items replace --moved` or `--back` did.",
+            "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
+              "left": {
+                "description": "The other items the range takes away with no word, which their author says.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "moved": {
+                "description": "The lines: a section that has exactly one place at the end of the range, or an item of a source that came back.",
+                "items": {
+                  "$ref": "#/schemas/MovedItem"
+                },
+                "type": "array"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "notCompared": {
+                "description": "The sources that do not read at the base, whose items were not compared.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "dryRun",
+              "moved",
+              "left"
+            ],
+            "title": "ItemMovedReport",
             "type": "object"
           },
           "ItemReplaceReport": {
             "description": "What an `items replace`, `items defer` or `items mark` recorded.",
             "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
               "event": {
                 "description": "What it says: `same`, `changed_into`, `split`, `dropped`, `source_dropped`, `deferred`, `note`, `changed` or `looked`.",
                 "type": "string"
               },
               "id": {
-                "description": "The id of the line's record.",
-                "type": "string"
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "item": {
                 "description": "The item it is about; absent for a whole source.",
@@ -31302,7 +31452,6 @@
               }
             },
             "required": [
-              "id",
               "event"
             ],
             "title": "ItemLineReport",
@@ -31332,6 +31481,30 @@
                 "type": "string"
               }
             ]
+          },
+          "MovedItem": {
+            "description": "A `same` line `items replace --moved` or `--back` writes, or would write.",
+            "properties": {
+              "id": {
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "item": {
+                "type": "string"
+              },
+              "to": {
+                "description": "The item it is at the end of the range; itself when it came back.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "to"
+            ],
+            "type": "object"
           },
           "WorkKind": {
             "enum": [
