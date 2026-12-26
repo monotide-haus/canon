@@ -1338,6 +1338,14 @@ fn an_item_is_in_work_when_a_work_opened_in_another_repository_is_about_it() {
 #[test]
 fn a_line_about_an_item_is_recorded_once_and_counts_in_every_later_list() {
     let world = World::new();
+    // reads every repository, as a server does at its start
+    for repository in [REPOSITORY, OTHER] {
+        let call = Call {
+            repository,
+            ..Call::default()
+        };
+        world.ok("works.search", json!({"word": ["nothing"]}), call);
+    }
     let input =
         json!({"item": "standing#tests", "until": "2099-01-31", "reason": "after the release"});
     let defer = |caller: Caller, key| {

@@ -746,7 +746,7 @@ mod tests {
             id: "w1".into(),
             repository: None,
         };
-        assert_eq!(of(vec![changed()], vec![work("w1", true)]), [w1.clone()]);
+        assert_eq!(of(vec![changed()], vec![work("w1", true)]), std::slice::from_ref(&w1));
         assert!(of(vec![changed(), looked()], vec![work("w1", true)]).is_empty());
         assert_eq!(
             of(vec![changed(), looked(), changed()], vec![work("w1", true)]),
