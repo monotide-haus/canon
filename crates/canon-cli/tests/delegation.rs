@@ -4019,7 +4019,8 @@ fn gate_review_holds_03_a_setting_that_does_not_fit_is_refused_and_a_new_one_is_
     put(r, "a", &untouching(&[]));
     clean(r, "a");
     put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
-    refused_for(r, &approve_as_read(r), "NO_REVIEW", &state(r));
+    let before = state(r);
+    refused_for(r, &approve_as_read(r), "NO_REVIEW", &before);
     let approved = policy_approval(r);
     assert!(!approved.is_empty());
     write_policy(r, &scoped(LATER));
@@ -4031,7 +4032,8 @@ fn gate_review_holds_03_a_setting_that_does_not_fit_is_refused_and_a_new_one_is_
         "{human}"
     );
     assert_eq!(policy_approval(r), approved);
-    refused_for(r, &approve_as_read(r), "POLICY_UNAPPROVED", &state(r));
+    let before = state(r);
+    refused_for(r, &approve_as_read(r), "POLICY_UNAPPROVED", &before);
 
     ok(
         r,
