@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::canon_060_roadmap_gates" tests="8" failures="0" errors="0"><testcase name="roadmap_check_03_stages_stage_lacks_and_held_pass_and_milestones_answer_the_same" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:06.479+00:00" time="2.593" />
+        <testcase name="roadmap_check_04_none_of_the_three_and_an_empty_list_of_stages_pass" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:06.479+00:00" time="2.301" />
+        <testcase name="roadmap_check_05_a_further_new_key_is_still_refused" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:06.479+00:00" time="2.285" />
+        <testcase name="roadmap_check_06_a_stage_no_stage_has_is_refused" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:06.479+00:00" time="2.321" />
+        <testcase name="roadmap_check_07_two_stages_with_one_id_are_refused" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:06.479+00:00" time="2.142" />
+        <testcase name="roadmap_check_08_an_empty_lacks_and_a_lacks_of_two_lines_are_refused" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:06.479+00:00" time="2.729" />
+        <testcase name="roadmap_check_09_a_held_other_than_a_basis_alone_is_refused" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:08.622+00:00" time="0.995" />
+        <testcase name="roadmap_check_10_a_stage_or_member_of_the_wrong_shape_is_refused_at_its_place" classname="canon-cli::canon_060_roadmap_gates" timestamp="2026-12-26T17:08:08.677+00:00" time="1.298" />
+        </testsuite></testsuites>
