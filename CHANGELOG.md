@@ -2,6 +2,38 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## Unreleased
+
+### Changed
+
+- A session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`). A preview notes its plan for the session (`CANON_SESSION`, else the harness's own), and `--commit` without `--plan-digest` carries it out, once. Applies to `purge`, `ledger compact`, `artifacts prune`, `migrate`, `migrate-revert`, `workflows retire` and `findings settle`.
+
+  | | 0.67 | Now |
+  |---|---|---|
+  | `meta.contractVersion` | `2.0` | `2.1` |
+  | `--commit` without `--plan-digest` | always `INPUT_INVALID` `CONSTRAINT` at `/planDigest` | that only where this session was shown no plan of the request |
+  | the commit step printed after a preview | names `--plan-digest` | leaves it out where the plan is noted; keeps it without a session, outside git and on a canon server. `data.planDigest` stays |
+  | the plan changed after a `--commit` without digest was previewed | — | `PLAN_STALE` at `/commit` |
+  | effect of `workflows retire` and `findings settle`, which cannot be undone | `write` | `destructive`; a harness that confirms destructive operations may now ask |
+  | their stale `--plan-digest` | `WORKFLOW_RETIRE_CONFLICT` or `FINDING_CONFLICT`, reason `PLAN_STALE` | `PLAN_STALE` |
+  | `meta.next` of their preview | empty | the commit step, also when `findings settle` has nothing to settle |
+  | the schema of these commands | `commit` requires `planDigest` | `planMemory`; `commit` does not require it |
+
+- Where only the words of a decision (`--reason`, `--rationale`, `--approver`, the relay options) are added at the commit, the refusal gives the finished call, with the digest the preview showed.
+
+- A malformed command line has one refusal (`canon-0-63-atip-check-018`): `INPUT_INVALID`, reason `SYNTAX`, `field` `""`, a hint at the operation's schema, and no value the caller sent. All exit 2 as before. Write a value that starts with `-`, a negative number included, joined to its option: `--option=value`.
+
+  | Command line | 0.67 | Now |
+  |---|---|---|
+  | an option that takes a value is given none | `INVALID_VALUE` at the option | `SYNTAX` at `""` |
+  | an option that takes one value is given twice | `CONSTRAINT` at the option | `SYNTAX` at `""` |
+  | a value is joined to a switch | `SYNTAX` at the switch | `SYNTAX` at `""` |
+  | a value given apart starts with `-` | refused at `""` or at the option | `SYNTAX` at `""` |
+
+- An option and no command (`canon changes --bogus`, `canon findings --repo`) is `OPERATION_REQUIRED`, not `INPUT_INVALID` `UNKNOWN_ARGUMENT`.
+- A switch given twice is accepted and means what it means once.
+- `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
+
 ## 0.67.0 (2026-12-29)
 
 canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).

@@ -152,13 +152,15 @@ canon findings settle --commit --plan-digest <digest> \
   --reason "the branch was dropped before its change was committed" --approver "Alex Rivera"
 ```
 
+- A preview given `--reason` and the decider (`--approver` or `--delegated`) as the commit will give them is committed by
+  adding `--commit` alone. Words added only at the commit make another request: it is refused with the finished call.
 - A settlement is its own record (`finding_settlement`). No finding changes, and no disposition: a lost source says nothing
   about whether the defect was fixed. An open `blocker` still blocks until it is closed, and review rounds count as before.
 - A person decides. An agent role records the person's relayed answer (`--approver <name> --relayed-via <tool>
   --relay-ref <source> --actor <id>`), or settles under a delegation (`--delegated`, see `canon-policy.md`).
 - The reason is one line (`FINDING_REASON_REQUIRED` without it) and applies to every finding of the call; settle different
   causes in separate calls. All or nothing: `PLAN_STALE` when the list changed since the preview, `SOURCE_PRESENT` when a
-  named source exists, `SOURCES_UNREADABLE` when canon cannot read where a reference may resolve (reasons of
+  named source exists, `SOURCES_UNREADABLE` when canon cannot read where a reference may resolve (both reasons of
   `FINDING_CONFLICT`), and `FINDING_NOT_FOUND` when nothing refers to a named source. A repeated call reports the findings
   as already settled and writes nothing.
 - canon cannot tell why a source is missing: one that exists only on another branch is listed too. Read the preview.

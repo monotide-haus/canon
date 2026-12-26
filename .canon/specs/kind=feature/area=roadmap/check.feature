@@ -101,3 +101,23 @@ Feature: roadmap check
     Given stages that are no list, an entry that is no object, a wrong id or title, an unknown key and a stage that is no string
     When canon roadmap check runs
     Then it fails with ROADMAP_INVALID_SCHEMA at each of these places
+
+  # canon: {"schema":1,"at":"2026-12-23T18:06:10Z","actor":{"agent_id":"machine-digests","session_id":"01a2a367-449b-74dc-82cc-2b14299dfbf1"}}
+  @subject:atip-contract
+  @case:happy
+  @flow:canon-0-63-atip-check-018.F3
+  @roadmap.check.11
+  Scenario: A configured roadmap with no file fails roadmap check and not the gate
+    Given canon.yaml configures a roadmap whose file is missing, without require_present
+    When canon roadmap check and canon gate check run
+    Then roadmap check fails with ROADMAP_MISSING and the gate names the file in an advisory without failing on it
+
+  # canon: {"schema":1,"at":"2026-12-23T18:06:10Z","actor":{"agent_id":"machine-digests","session_id":"01a2a367-449b-74dc-82cc-2b14299dfbf1"}}
+  @subject:atip-contract
+  @case:failure
+  @flow:canon-0-63-atip-check-018.F3
+  @roadmap.check.12
+  Scenario: Without a roadmap section roadmap check passes
+    Given canon.yaml without a roadmap section
+    When canon roadmap check runs
+    Then it answers ok

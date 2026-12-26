@@ -232,16 +232,13 @@ fn untyped(schema: &Value, at: &str, def: Option<&str>, planned: bool, out: &mut
 }
 
 /// The writes that are not destructive and still answer a plan first, like `artifacts prune`.
-const PREVIEWED: [&str; 2] = ["findings.settle", "workflows.retire"];
-
 #[test]
 fn no_report_schema_holds_an_untyped_value() {
     let mut problems = Vec::new();
     let groups = canon_cli::spec::schemas(spec());
     for (operation, group) in &groups {
         let planned = canon_cli::spec::operation(spec(), operation)
-            .is_some_and(|op| op["effect"] == "destructive")
-            || PREVIEWED.contains(operation);
+            .is_some_and(|op| op["effect"] == "destructive");
         for (name, schema) in group["schemas"].as_object().expect("schemas") {
             if name != "Input" {
                 untyped(
