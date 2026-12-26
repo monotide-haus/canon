@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="9" skipped="0" failures="0" errors="0" uuid="caa04f64-c902-41d0-b3e8-cb272caac9fb" timestamp="2026-12-26T20:34:08.720+00:00" time="29.619">
+    <testsuite name="canon-cli::write_refusal_idempotency" tests="9" skipped="0" errors="0" failures="0">
+        <testcase name="a_dry_run_refuses_with_the_code_of_the_real_run_and_writes_nothing" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:08.722+00:00" time="6.053"/>
+        <testcase name="a_refusal_never_refreshes_the_scenario_index" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:08.722+00:00" time="15.331"/>
+        <testcase name="a_refused_write_leaves_the_tree_and_git_status_unchanged" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:08.721+00:00" time="15.503"/>
+        <testcase name="a_write_leaf_that_needs_canon_state_refuses_a_directory_without_a_config" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:14.776+00:00" time="11.783"/>
+        <testcase name="an_idempotency_exception_names_a_declared_idempotent_leaf_that_cannot_run" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:24.055+00:00" time="2.839"/>
+        <testcase name="every_write_leaf_has_one_refusal_recipe_naming_a_code_it_lists" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:26.895+00:00" time="0.151"/>
+        <testcase name="atip_contract11_15_a_refused_read_leaves_the_tree_and_dot_git_as_they_were" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:24.225+00:00" time="4.151"/>
+        <testcase name="atip_contract11_15_computing_the_code_tree_adds_nothing_to_dot_git_and_gives_the_same_id" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:26.561+00:00" time="2.474"/>
+        <testcase name="a_declared_idempotent_write_leaf_is_a_no_op_the_second_time" classname="canon-cli::write_refusal_idempotency" timestamp="2026-12-26T20:34:08.722+00:00" time="29.617"/>
+    </testsuite>
+</testsuites>

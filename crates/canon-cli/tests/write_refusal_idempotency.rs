@@ -5,7 +5,7 @@
 //!   itself decides after parsing (an id or file that does not exist, a
 //!   precondition that is unmet, an invalid value the runtime checks). Run on
 //!   a copy of the fixture it exits with the recipe's code, and the whole tree
-//!   (`.git` excluded) and `git status --porcelain` are as they were. A table
+//!   (`.git` and the derived record index excluded) and `git status --porcelain` are as they were. A table
 //!   row is required for every write leaf of the spec;
 //! - no refusal refreshes the scenario index (`canon-0-35-read-writes`): on the
 //!   fixture, whose index is stale, every recipe leaves the index's own
@@ -31,9 +31,11 @@ mod hermetic;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Output;
+use std::time::SystemTime;
 
 use canon_cli::cli_error::all_codes;
 use canon_cli::context::needs_config;
+use canon_store::git_tier::FileStamp;
 use harness::*;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -278,6 +280,7 @@ fn trial(base: &Path, setup: &[Setup]) -> Trial {
             }
         }
     }
+    age_records(&repo);
     let scratch = TempDir::new().unwrap();
     std::fs::create_dir(scratch.path().join("empty")).unwrap();
     Trial {
@@ -285,6 +288,31 @@ fn trial(base: &Path, setup: &[Setup]) -> Trial {
         repo,
         scratch,
     }
+}
+
+/// Sets the record and `.feature` files of `repo` back past the settle time: a call that reads through the record index
+/// then always writes it, however fast or slow the run is.
+fn age_records(repo: &Path) {
+    let past = SystemTime::now() - FileStamp::SETTLE * 2;
+    for (path, content) in tree(repo) {
+        let record = path.starts_with(".canon/ledger")
+            || path.starts_with(".canon/archive")
+            || path.extension().is_some_and(|e| e == "feature");
+        if record && content.is_some() {
+            let file = std::fs::File::options()
+                .write(true)
+                .open(repo.join(path))
+                .unwrap();
+            file.set_modified(past).unwrap();
+        }
+    }
+}
+
+/// The record index is rebuildable and ignored by git, so a refused or repeated call may write it (`ALLOWED_WRITES` of `read_effects.rs`).
+fn derived_index(path: &Path) -> bool {
+    [".canon/index/records.json", ".canon/index/.gitignore"]
+        .iter()
+        .any(|index| path == Path::new(index))
 }
 
 struct Snap {
@@ -506,9 +534,9 @@ fn a_refused_write_leaves_the_tree_and_git_status_unchanged() {
     let mut found = Vec::new();
     for row in REFUSALS {
         let t = trial(base.path(), row.setup);
-        let before = snap(&t);
+        let mut before = snap(&t);
         let out = run(&t, home.path(), &recipe_argv(row), &[]);
-        let after = snap(&t);
+        let mut after = snap(&t);
         let document = parse(&out);
         let code = document.as_ref().map_or_default(error_code);
         if out.status.code() != Some(row.exit)
@@ -526,6 +554,9 @@ fn a_refused_write_leaves_the_tree_and_git_status_unchanged() {
                 ),
             ));
             continue;
+        }
+        for snap in [&mut before, &mut after] {
+            snap.repo.retain(|path, _| !derived_index(path));
         }
         let diff = differences(&before, &after);
         if !diff.is_empty() {
@@ -948,11 +979,14 @@ fn a_declared_idempotent_write_leaf_is_a_no_op_the_second_time() {
             continue;
         }
         ran.insert(name.clone());
+        age_records(&c.dir);
         let after_first = tree(&c.dir);
         let second = run_case(&c, home.path());
         let mut diff: Vec<PathBuf> = changed(&after_first, &tree(&c.dir));
         // sqlite's own files (the db, its WAL and shared-memory index) change with every open and close of the progress store, whatever the rows say.
-        diff.retain(|p| !p.to_string_lossy().starts_with(".canon/progress.db"));
+        diff.retain(|p| {
+            !p.to_string_lossy().starts_with(".canon/progress.db") && !derived_index(p)
+        });
         for (leaf_name, prefix, _) in IDEMPOTENCY_ALLOWED_DIFF {
             if *leaf_name == name {
                 let before = diff.len();
