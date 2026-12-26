@@ -44,6 +44,26 @@ a state is what the works say: an item built before canon knew works reads as op
 Works point at the id, so never change one or give it to another heading. Scenarios and ten standing subjects are items without an entry
 in `canon.yaml`.
 
+## When the design changes
+
+Give CI the range of the change. `canon gate check` then compares the items of both commits, and fails on an item that is gone with nothing
+said about it, or on a gone id that is used for an item again:
+
+```bash
+canon gate check --diff origin/main..HEAD
+```
+
+Say of each gone item where it went, with `canon items replace`: `--same`, `--changed`, `--split` or `--dropped` with a decision. For
+sections that only moved, one call writes every line:
+
+```bash
+canon items replace --moved --diff origin/main..HEAD --dry-run
+canon items replace --moved --diff origin/main..HEAD
+```
+
+The check also tells, without failing, which sentences and table rows of a section are in no item file any more, and which items a
+milestone names no more. A check without `--diff` compares nothing.
+
 ## One work from search to close
 
 Ada and Bo work in one folder. Each has a name and a session in the environment, for example `CANON_ACTOR=ada` and `CANON_SESSION=ada-1`.

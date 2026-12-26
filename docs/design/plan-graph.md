@@ -106,7 +106,17 @@ kind=item_event/<source>_<item>_<event>_<digest>.json
 | `changed` | a decision | it kept its id and means something else |
 | `looked` | a work | whoever works on it looked at the changed item |
 
-Lines are followed to their end, so an item renamed twice is found under each of its names, and a scenario whose brief links one of its old places stays below it. A word about an id that went elsewhere is refused with the id it has now. The order is the counter of the item, then the time, then the id, as for the events of a work. What a source says of the ids it has retired is followed in the same way, without a line; a line outweighs it. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
+Lines are followed to their end, so an item renamed twice is found under each of its names, and a scenario whose brief links one of its old places stays below it. A word about an id that went elsewhere is refused with the id it has now. The order is the counter of the item, then the time, then the id, as for the events of a work. What a source says of the ids it has retired is followed in the same way, without a line; a line outweighs it. A mark that drops an id names no other id: where its `to`, `movedTo` or `newId` names one that is no item and that nothing says more of, canon does not know where the item is, and never counts it dropped. A plain value is an id when it is on an item or a line knows it, and else a reason. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
+
+### What a change takes away {#gone}
+
+`canon gate check --diff <base>..<head>` compares the items of the two commits, each read with the `canon.yaml` it has, from where the branch left the default one. Scenarios are not compared. A check without a range compares nothing.
+
+- An id of the base that is gone needs a line that says where it went, or a retired mark in the file (`ITEM_GONE_UNSAID`). The line is the last one about the id that says where it went: a later `same` of the id to itself, or a split that keeps it, asks for a new one. A line that drops a source speaks for its items only while the settings do not name the source.
+- An id that was gone and is on an item again is refused (`ITEM_ID_REUSED`) until `items replace <id> --same <id>` says that it came back.
+- `items replace --moved` writes the `same` line of every section that stands at exactly one place at the head: a new id with the same name and title, the same file before any other. The others are named.
+- A source that does not read at the head fails the check. One that does not read at the base is named and passed over.
+- Told and never refused: the items a milestone names no more, and of each section that stayed, the sentences and table rows of the base that no item file of the head has. White space and markup are not compared, so a rewritten sentence is told as one that is gone.
 
 ## Directives {#directives}
 
