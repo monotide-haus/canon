@@ -61,13 +61,14 @@ CREATE TABLE IF NOT EXISTS draft (repository TEXT NOT NULL, work TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS notice (id INTEGER PRIMARY KEY, actor TEXT NOT NULL, session TEXT NOT NULL, said TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS notice_session ON notice (actor, session);
 CREATE TABLE IF NOT EXISTS heard (repository TEXT NOT NULL, work TEXT NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, item TEXT NOT NULL, line TEXT NOT NULL, PRIMARY KEY (repository, work, actor, session, item, line)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS pending (repository TEXT NOT NULL, work TEXT NOT NULL, item TEXT NOT NULL, line TEXT NOT NULL, about TEXT NOT NULL, said TEXT NOT NULL, PRIMARY KEY (repository, work, item, line)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS request (repository TEXT NOT NULL, key TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (repository, key)) WITHOUT ROWID;
 ";
 
 /// What a file has to say of itself to be taken as it is: this version of canon made its tables, in this schema of the
 /// database. Two builds of one version can differ in [`KEPT`], which the derived text does not show: the number is raised
 /// with every change of it.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), ", schema 2");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), ", schema 3");
 
 /// Why the database could not be used.
 #[derive(Debug, thiserror::Error)]
@@ -109,7 +110,7 @@ impl Db {
             [name],
         )?;
         tx.execute("DELETE FROM repository WHERE name = ?1", [name])?;
-        for kept in ["opening", "hold", "draft", "request", "heard"] {
+        for kept in ["opening", "hold", "draft", "request", "heard", "pending"] {
             tx.execute(&format!("DELETE FROM {kept} WHERE repository = ?1"), [name])?;
         }
         tx.commit()?;
@@ -153,7 +154,7 @@ impl Db {
         )?;
         if renamed {
             let tx = self.write()?;
-            for table in ["opening", "hold", "draft", "request", "heard"] {
+            for table in ["opening", "hold", "draft", "request", "heard", "pending"] {
                 tx.execute(
                     &format!(
                         "UPDATE OR REPLACE {table} SET repository = ?1 WHERE repository <> ?1"

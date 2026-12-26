@@ -235,11 +235,15 @@ pub fn warn_at(code: &'static str, field: Option<&str>, message: String) {
         crate::cli_error::warning_info(code).is_some(),
         "warning code {code} is not in cli_error::all_warnings()"
     );
-    let warning = Warning {
+    say(Warning {
         code: code.to_string(),
         message,
         field: field.map(str::to_string),
-    };
+    });
+}
+
+/// [`warn`] of a warning that was put together elsewhere.
+pub(crate) fn say(warning: Warning) {
     let mut warnings = WARNINGS.lock().expect("the warnings list is not poisoned");
     if warnings.contains(&warning) {
         return;

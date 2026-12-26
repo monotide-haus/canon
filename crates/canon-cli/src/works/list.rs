@@ -45,7 +45,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
     let page = args.page.page();
     crate::paging::resume("works list", &page)?;
     let caller = reader();
-    let mut place = Place::enter(&resolve_repo_root(&args.repo), caller.as_ref())?;
+    let mut place = Place::enter_without_items(&resolve_repo_root(&args.repo), caller.as_ref())?;
     let conn = place.db.conn();
     let held =
         match (args.mine, &caller) {

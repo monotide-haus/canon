@@ -8,6 +8,7 @@
 //! session holds a work or lost one: that a holder is not silent, and that a former one was told, is known by the note alone
 //! ([`Place::answered`]). So is what a holder was told of the items of its works ([`super::notices`]).
 
+use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
 use canon_model::files::canon_yaml::WorksSection;
@@ -24,6 +25,7 @@ use super::items::{Items, LeftOut};
 use super::notices;
 use crate::cli::AuthorArgs;
 use crate::cli_error::{refused, CliError};
+use crate::items::Lines;
 
 /// What a run knows of the works.
 #[derive(Debug)]
@@ -51,6 +53,11 @@ pub(crate) struct Place {
     told: Vec<String>,
     /// The items of `here`, as the run that entered read them ([`Place::enter`]).
     pub(crate) items: Items,
+    /// The lines about the items of `here`, once a notice asked for them.
+    pub(crate) lines: OnceCell<Option<Lines>>,
+    /// Whether this run says what became of the items of the works its caller holds. `works open` and `works list` say
+    /// nothing of it: they read no line about an item, however many there are.
+    tells_items: bool,
     /// Whether the call of `caller` has to be noted in the file.
     is_due: bool,
 }
@@ -189,6 +196,8 @@ impl Place {
                 caller: None,
                 told: Vec::new(),
                 items: Items::default(),
+                lines: OnceCell::new(),
+                tells_items: true,
                 is_due: false,
             }
         } else {
@@ -217,6 +226,8 @@ impl Place {
                 caller: None,
                 told: Vec::new(),
                 items: Items::default(),
+                lines: OnceCell::new(),
+                tells_items: true,
                 is_due: false,
             }
         };
@@ -226,7 +237,20 @@ impl Place {
     /// The place, with the records of this repository read and the call of `caller` noted. What `caller` has not been told yet
     /// is said as a warning.
     pub(crate) fn enter(repo: &Path, caller: Option<&Caller>) -> Result<Place, CliError> {
+        Place::entered(repo, caller, true)
+    }
+
+    /// [`Self::enter`] for `works open` and `works list`, which say nothing of items.
+    pub(crate) fn enter_without_items(
+        repo: &Path,
+        caller: Option<&Caller>,
+    ) -> Result<Place, CliError> {
+        Place::entered(repo, caller, false)
+    }
+
+    fn entered(repo: &Path, caller: Option<&Caller>, tells_items: bool) -> Result<Place, CliError> {
         let mut place = Place::open(repo, true)?;
+        place.tells_items = tells_items;
         let (_, items) = place.read_records()?;
         place.caller = caller.cloned();
         place.note_call(&items)?;
@@ -238,12 +262,14 @@ impl Place {
         let Some(caller) = &self.caller else {
             return Ok(());
         };
-        notices::of_caller(self, caller, items)?;
+        if self.tells_items {
+            notices::of_caller(self, caller, items)?;
+        }
         let called = hold::called(self.db.conn(), caller, Utc::now())?;
         self.is_due = called.noted || !called.told.is_empty();
         for said in called.told {
             if !self.told.contains(&said) {
-                crate::json_out::warn(notices::code_of(&said), said.clone());
+                crate::json_out::say(notices::warning_of(said.clone()));
                 self.told.push(said);
             }
         }

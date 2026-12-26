@@ -1,13 +1,14 @@
 //! What a holder is told of the items its work is about (`docs/design/plan-graph.md`, "Replacing a design"): one means
 //! something else now, or is dropped. A session is told once of each such line, with the answer of its next command, as of a
-//! take-over. `works get` names the changed items that nobody looked at for the work.
+//! take-over; `works open` and `works list` say nothing of items and read no line of them
+//! ([`Place::enter_without_items`]). `works get` names the changed items that nobody looked at for the work.
 
 use std::path::Path;
 
 use canon_model::envelope::RecordKind;
 use canon_model::{paths, ItemContent, ItemEvent};
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Params};
+use rusqlite::{params, Connection, Params};
 
 use super::db::DbError;
 use super::find::Found;
@@ -17,17 +18,23 @@ use super::items::Items;
 use super::place::Place;
 use crate::cli_error::CliError;
 use crate::items::{Fate, Lines};
+use crate::json_out::Warning;
 
 /// Begins what is said of an item. What is said of a take-over begins with who took the work.
 const SAID: &str = "the item `";
 
-/// The warning code of a kept notice.
-pub(crate) fn code_of(said: &str) -> &'static str {
+/// A kept notice as the warning it is.
+pub(crate) fn warning_of(said: String) -> Warning {
     if said.starts_with(SAID) {
-        "WORK_ITEM_CHANGED"
+        Warning::new("WORK_ITEM_CHANGED", said)
     } else {
-        "WORK_TAKEN_OVER"
+        Warning::new("WORK_TAKEN_OVER", said)
     }
+}
+
+/// Whether `warning` is such a notice, which is said once and by no later run.
+pub(crate) fn is_notice(warning: &Warning) -> bool {
+    warning_of(warning.message.clone()).code == warning.code
 }
 
 /// What became of an item a work is about.
@@ -86,62 +93,65 @@ fn lines_of(repo: &Path, items: &Items) -> Result<Option<Lines>, CliError> {
     Ok(Some(Lines::read(repo)?.marked(items)))
 }
 
-/// One item of an open work somebody holds.
-struct Held {
+/// One item an open work is about.
+struct About {
+    /// The repository of the work.
     repository: String,
-    actor: String,
-    session: String,
     work: String,
     opened_at: Option<DateTime<Utc>>,
     target: String,
 }
 
-macro_rules! held {
-    ($whose:literal) => {
-        concat!(
-            "SELECT hold.repository, hold.actor, hold.session, work.id, work.opened_at, target.item FROM hold \
-             JOIN repository ON repository.name = hold.repository \
-             JOIN work ON work.repository = repository.id AND work.id = hold.work \
-             JOIN target ON target.work = work.key AND target.repository = ?1 \
-             WHERE hold.ended IS NULL AND work.state = 'open' AND ",
-            $whose
-        )
-    };
-}
-
 /// Of the items of `?1`: those of the works the session `?3` of `?2` holds there.
-const OF_CALLER: &str = held!("hold.repository = ?1 AND hold.actor = ?2 AND hold.session = ?3");
+const OF_CALLER: &str = "SELECT hold.repository, work.id, work.opened_at, target.item FROM hold \
+     JOIN repository ON repository.name = hold.repository \
+     JOIN work ON work.repository = repository.id AND work.id = hold.work \
+     JOIN target ON target.work = work.key AND target.repository = ?1 \
+     WHERE hold.ended IS NULL AND work.state = 'open' AND hold.repository = ?1 AND hold.actor = ?2 AND hold.session = ?3";
 
-/// Of the items of `?1`: those of the works that are held in other repositories.
-const OF_OTHERS: &str = held!("hold.repository <> ?1");
+/// Of the items of `?1`: those of the open works of other repositories, held or not.
+const OF_OTHERS: &str = "SELECT repository.name, work.id, work.opened_at, target.item FROM target \
+     JOIN work ON work.key = target.work \
+     JOIN repository ON repository.id = work.repository \
+     WHERE target.repository = ?1 AND repository.name <> ?1 AND work.state = 'open'";
 
 fn time(at: Option<String>) -> Option<DateTime<Utc>> {
     at.and_then(|at| DateTime::parse_from_rfc3339(&at).ok())
         .map(|at| at.to_utc())
 }
 
-fn held(place: &Place, query: &str, asked: impl Params) -> Result<Vec<Held>, DbError> {
+fn about(place: &Place, query: &str, asked: impl Params) -> Result<Vec<About>, DbError> {
     Ok(place
         .db
         .conn()
         .prepare_cached(query)?
         .query_map(asked, |row| {
-            Ok(Held {
+            Ok(About {
                 repository: row.get(0)?,
-                actor: row.get(1)?,
-                session: row.get(2)?,
-                work: row.get(3)?,
-                opened_at: time(row.get(4)?),
-                target: row.get(5)?,
+                work: row.get(1)?,
+                opened_at: time(row.get(2)?),
+                target: row.get(3)?,
             })
         })?
         .collect::<Result<_, _>>()?)
 }
 
-fn said(here: &str, held: &Held, moved: &Moved) -> String {
-    let Held { work, target, .. } = held;
+/// What became of each of `about` that its work has not taken in.
+fn found<'a>(lines: &Lines, about: &'a [About]) -> Vec<(&'a About, Moved)> {
+    about
+        .iter()
+        .flat_map(|about| {
+            moved(lines, &about.target, &about.work, about.opened_at)
+                .into_iter()
+                .map(move |moved| (about, moved))
+        })
+        .collect()
+}
+
+fn said(here: &str, about: &About, moved: &Moved) -> String {
+    let About { work, target, .. } = about;
     let item = &moved.item;
-    let (of, there) = if held.repository == here {
+    let (of, there) = if about.repository == here {
         (String::new(), String::new())
     } else {
         (format!(" of {here}"), format!(" in {here}"))
@@ -171,39 +181,45 @@ fn said(here: &str, held: &Held, moved: &Moved) -> String {
             format!("{SAID}{item}`{of}, which your work {work} is about{was}, is dropped{instead}{decision}")
         }
         None => format!(
-            "{SAID}{item}`{of}, which your work {work} is about{was}, means something else now{decision}. When you have looked at it: `canon items mark {item} --looked --for {work}`{there}"
+            "{SAID}{item}`{of}, which your work {work} is about{was}, means something else now{decision}. When you have looked at it: `canon items mark {item} looked --for {work}`{there}"
         ),
     }
 }
 
-/// Keeps for each of `held` what its session has not been told of these lines.
-fn queue(place: &Place, lines: &Lines, held: &[Held]) -> Result<(), DbError> {
-    let found: Vec<(&Held, Moved)> = held
-        .iter()
-        .flat_map(|held| {
-            moved(lines, &held.target, &held.work, held.opened_at)
-                .into_iter()
-                .map(move |moved| (held, moved))
-        })
-        .collect();
+/// Notes that the session of `caller` hears of `line` of `item` for the work `work`, and says whether it had not.
+fn is_unheard(
+    conn: &Connection,
+    repository: &str,
+    work: &str,
+    caller: &Caller,
+    item: &str,
+    line: &str,
+) -> Result<bool, DbError> {
+    let noted = conn
+        .prepare_cached("INSERT OR IGNORE INTO heard (repository, work, actor, session, item, line) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?
+        .execute(params![repository, work, caller.actor, caller.session, item, line])?;
+    Ok(noted > 0)
+}
+
+/// Keeps for `caller` what its session has not been told of these lines.
+fn queue(place: &Place, lines: &Lines, caller: &Caller, about: &[About]) -> Result<(), DbError> {
+    let found = found(lines, about);
     if found.is_empty() {
         return Ok(());
     }
     let tx = place.db.write_as_read()?;
-    for (held, moved) in &found {
+    for (about, moved) in &found {
         let line = moved
             .line
             .as_ref()
             .map_or_else(|| "retired".to_string(), |line| line.event_id.to_string());
-        let is_new = tx
-            .prepare_cached("INSERT OR IGNORE INTO heard (repository, work, actor, session, item, line) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?
-            .execute(params![held.repository, held.work, held.actor, held.session, moved.item, line])?;
-        if is_new > 0 {
+        let (repository, work) = (&about.repository, &about.work);
+        if is_unheard(&tx, repository, work, caller, &moved.item, &line)? {
             hold::tell(
                 &tx,
-                &held.actor,
-                &held.session,
-                &said(&place.here, held, moved),
+                &caller.actor,
+                &caller.session,
+                &said(&place.here, about, moved),
             )?;
         }
     }
@@ -211,48 +227,141 @@ fn queue(place: &Place, lines: &Lines, held: &[Held]) -> Result<(), DbError> {
     Ok(())
 }
 
-/// Keeps for `caller` what it has not been told of the items of the works it holds in this repository.
+/// What was kept of the items of other repositories for a work that `caller` holds.
+struct Pending {
+    repository: String,
+    work: String,
+    item: String,
+    line: String,
+    /// The repository of the item.
+    about: String,
+    said: String,
+}
+
+/// Keeps for `caller` what waits for the works it holds and its session has not been told, of the repositories it may read.
+fn of_kept(place: &Place, caller: &Caller) -> Result<(), DbError> {
+    let mut waiting = place
+        .db
+        .conn()
+        .prepare_cached(
+            "SELECT pending.repository, pending.work, pending.item, pending.line, pending.about, pending.said FROM hold \
+             JOIN pending ON pending.repository = hold.repository AND pending.work = hold.work \
+             WHERE hold.actor = ?1 AND hold.session = ?2 AND hold.ended IS NULL AND NOT EXISTS (\
+             SELECT 1 FROM heard WHERE heard.repository = hold.repository AND heard.work = hold.work AND heard.actor = hold.actor \
+             AND heard.session = hold.session AND heard.item = pending.item AND heard.line = pending.line)",
+        )?
+        .query_map([&caller.actor, &caller.session], |row| {
+            Ok(Pending {
+                repository: row.get(0)?,
+                work: row.get(1)?,
+                item: row.get(2)?,
+                line: row.get(3)?,
+                about: row.get(4)?,
+                said: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    waiting.retain(|pending| {
+        place
+            .covered
+            .iter()
+            .any(|held| held.readable && held.name == pending.about)
+    });
+    if waiting.is_empty() {
+        return Ok(());
+    }
+    let tx = place.db.write_as_read()?;
+    for pending in &waiting {
+        let (repository, work) = (&pending.repository, &pending.work);
+        if is_unheard(&tx, repository, work, caller, &pending.item, &pending.line)? {
+            hold::tell(&tx, &caller.actor, &caller.session, &pending.said)?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// The lines of this repository as this run first read them.
+fn lines<'p>(place: &'p Place, items: &Items) -> Result<Option<&'p Lines>, CliError> {
+    if let Some(lines) = place.lines.get() {
+        return Ok(lines.as_ref());
+    }
+    let read = lines_of(&place.repo, items)?;
+    Ok(place.lines.get_or_init(|| read).as_ref())
+}
+
+/// Keeps for `caller` what it has not been told of the items of the works it holds: of this repository's as its lines say
+/// now, and on a server of other repositories' as their lines were kept here ([`of_others`]).
 pub(crate) fn of_caller(place: &Place, caller: &Caller, items: &Items) -> Result<(), CliError> {
-    let held = held(
+    if place.served {
+        of_kept(place, caller)?;
+    }
+    let about = about(
         place,
         OF_CALLER,
         [&place.here, &caller.actor, &caller.session],
     )?;
-    if held.is_empty() {
+    if about.is_empty() {
         return Ok(());
     }
-    if let Some(lines) = lines_of(&place.repo, items)? {
-        queue(place, &lines, &held)?;
+    if let Some(lines) = lines(place, items)? {
+        queue(place, lines, caller, &about)?;
     }
     Ok(())
 }
 
-/// After `line` was written here: keeps it for those who hold a work about this repository's items in another one of the
-/// server, whose calls read no line of this repository.
+/// After `line` was written here: keeps what is to be said of this repository's items to whoever holds, now or later, a work
+/// about them in another one of the server, whose calls read no line of this repository. A `retired` mark is no line and is
+/// not kept.
 pub(crate) fn of_others(place: &Place, line: &ItemEvent) -> Result<(), CliError> {
     if matches!(
         line.content,
-        ItemContent::Same { .. }
-            | ItemContent::Deferred { .. }
-            | ItemContent::Note { .. }
-            | ItemContent::Looked { .. }
+        ItemContent::Same { .. } | ItemContent::Deferred { .. } | ItemContent::Note { .. }
     ) {
         return Ok(());
     }
-    let held = held(place, OF_OTHERS, [&place.here])?;
-    if held.is_empty() {
+    let about = about(place, OF_OTHERS, [&place.here])?;
+    if about.is_empty() {
         return Ok(());
     }
     let (items, _) = Items::read_apart(&place.repo)?;
-    if let Some(lines) = lines_of(&place.repo, &items)? {
-        queue(place, &lines, &held)?;
+    // read after the write, so not the lines the run may hold
+    let Some(lines) = lines_of(&place.repo, &items)? else {
+        return Ok(());
+    };
+    keep_for_others(place, &lines, &about)?;
+    Ok(())
+}
+
+/// Puts what `lines` say of `about` in the place of what was kept for those works: a look or a later line ends what an
+/// earlier one had to say.
+fn keep_for_others(place: &Place, lines: &Lines, about: &[About]) -> Result<(), DbError> {
+    let tx = place.db.write_as_read()?;
+    for about in about {
+        tx.prepare_cached("DELETE FROM pending WHERE repository = ?1 AND work = ?2 AND about = ?3")?
+            .execute([&about.repository, &about.work, &place.here])?;
     }
+    for (about, moved) in found(lines, about) {
+        let Some(line) = &moved.line else {
+            continue;
+        };
+        tx.prepare_cached("INSERT OR REPLACE INTO pending (repository, work, item, line, about, said) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?
+            .execute(params![
+                about.repository,
+                about.work,
+                moved.item,
+                line.event_id.to_string(),
+                place.here,
+                said(&place.here, about, &moved)
+            ])?;
+    }
+    tx.commit()?;
     Ok(())
 }
 
 /// The items of this repository that the work `found` is about and that mean something else since anybody looked for it.
 pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>, CliError> {
-    let Some(lines) = lines_of(&place.repo, &place.items)? else {
+    let Some(lines) = lines(place, &place.items)? else {
         return Ok(Vec::new());
     };
     let targets = place
@@ -269,7 +378,7 @@ pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>,
         .map_err(DbError::from)?;
     let mut items: Vec<String> = targets
         .iter()
-        .flat_map(|(target, opened_at)| moved(&lines, target, &found.id, *opened_at))
+        .flat_map(|(target, opened_at)| moved(lines, target, &found.id, *opened_at))
         .filter(|moved| moved.dropped_for.is_none())
         .map(|moved| moved.item)
         .collect();

@@ -2,6 +2,7 @@
 //! hand-over lacks. Headings are found in English and, beside it, in the language of the repository.
 
 use std::ops::Range;
+use std::path::Path;
 use std::sync::LazyLock;
 
 use canon_ingest::brief::{body_lines, parse, Line};
@@ -60,6 +61,13 @@ impl Title {
                 _ => false,
             }
     }
+}
+
+/// The language whose headings are looked for in `text`, a brief of the repository at `repo`, beside the English ones. A
+/// `language:` that cannot be used leaves the English ones alone: what canon only tells of a brief fails no command.
+pub(crate) fn language_of(repo: &Path, text: &str) -> Language {
+    crate::language::for_brief(repo, text)
+        .map_or_else(|_| Language::unset(), |resolved| resolved.language)
 }
 
 /// The level and the title of a heading line.
@@ -161,34 +169,30 @@ fn is_recorded(entry: &str) -> bool {
 pub(crate) fn unrecorded(text: &str, language: &Language) -> Vec<Unrecorded> {
     let lines = parse(text).lines;
     let mut found = Vec::new();
-    let mut keep = |entry: Option<Entry>| {
-        if let Some(Entry { found: entry, .. }) = entry {
-            if !is_recorded(&entry.text) && !crate::brief_check::is_none_answer(&entry.text) {
-                found.push(entry);
-            }
-        }
-    };
     for section in sections(&lines, &REPLACED, language) {
-        let mut open: Option<Entry> = None;
+        let mut entries: Vec<Entry> = Vec::new();
+        let mut is_open = false;
         for line in &lines[section] {
             let text = line.text.trim_start();
             if text.is_empty()
                 || heading(&line.text).is_some()
                 || crate::language::is_meta_line(text.trim_end())
             {
-                keep(open.take());
+                is_open = false;
                 continue;
             }
             let indent = line.text.len() - text.len();
             let item = listed(text);
-            match &mut open {
-                Some(entry) if indent > entry.indent || (entry.is_listed && item.is_none()) => {
+            match entries.last_mut() {
+                // a line with a marker of its own begins an entry, however deep it stands
+                Some(entry)
+                    if is_open && item.is_none() && (entry.is_listed || indent > entry.indent) =>
+                {
                     entry.found.text.push(' ');
                     entry.found.text.push_str(text.trim_end());
                 }
                 _ => {
-                    keep(open.take());
-                    open = Some(Entry {
+                    entries.push(Entry {
                         found: Unrecorded {
                             line: line.no,
                             text: item.unwrap_or(text).trim().to_string(),
@@ -196,10 +200,23 @@ pub(crate) fn unrecorded(text: &str, language: &Language) -> Vec<Unrecorded> {
                         indent,
                         is_listed: item.is_some(),
                     });
+                    is_open = true;
                 }
             }
         }
-        keep(open);
+        let mut entries = entries.into_iter().peekable();
+        while let Some(entry) = entries.next() {
+            let text = &entry.found.text;
+            // a bullet that ends in a colon, over bullets below it, is their heading
+            let is_heading = entry.is_listed
+                && text.trim_end_matches(['*', '`']).ends_with([':', '：'])
+                && entries
+                    .peek()
+                    .is_some_and(|below| below.is_listed && below.indent > entry.indent);
+            if !is_heading && !is_recorded(text) && !crate::brief_check::is_none_answer(text) {
+                found.push(entry.found);
+            }
+        }
     }
     found
 }
@@ -302,6 +319,26 @@ mod tests {
         let approved =
             "## Decisions this replaces\n\n- #1: kept\n\nApproved: ada 2026-12-26 — \"yes\"\n";
         assert_eq!(unrecorded(approved, &language("en")), []);
+    }
+
+    #[test]
+    fn a_nested_bullet_is_an_entry_and_a_bullet_over_others_is_their_heading() {
+        let brief = "## Decisions this replaces\n\n\
+- #1: kept\n  - the separate host, from the earlier changes\n\
+- From the earlier changes:\n\n  - #2: no\n  - the copy in each checkout\n\
+- #3:\n";
+        let found: Vec<(usize, String)> = unrecorded(brief, &language("en"))
+            .into_iter()
+            .map(|entry| (entry.line, entry.text))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (4, "the separate host, from the earlier changes".to_string()),
+                (8, "the copy in each checkout".to_string()),
+                (9, "#3:".to_string()),
+            ]
+        );
     }
 
     #[test]

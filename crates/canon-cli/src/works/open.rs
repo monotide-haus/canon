@@ -832,7 +832,7 @@ pub(crate) fn open(
         None => Vec::new(),
     };
     let asked_for = asked_for(args, describes, &list);
-    let mut place = Place::enter(&repo, Some(&caller))?;
+    let mut place = Place::enter_without_items(&repo, Some(&caller))?;
     let ids = Ids::of(&place, args.key.idempotency_key.as_deref(), &asked_for);
     let repeat = record::is_repeat(&place, &ids)?;
     let there = describes

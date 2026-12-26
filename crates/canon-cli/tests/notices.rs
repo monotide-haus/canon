@@ -176,7 +176,7 @@ fn milestones_notices_03_a_hand_over_names_what_its_brief_lacks_and_is_made() {
 }
 
 fn mark(item: &str, decision: &str) -> [String; 6] {
-    ["items", "mark", item, "--changed", "--decision", decision].map(String::from)
+    ["items", "mark", item, "changed", "--decision", decision].map(String::from)
 }
 
 fn run(shop: &Shop, who: &str, args: &[String]) -> Value {
@@ -200,7 +200,7 @@ fn milestones_notices_04_the_holder_of_a_changed_item_hears_once_until_it_looked
     assert_eq!(
         told,
         [format!(
-            "the item `design#login`, which your work {work} is about, means something else now (acme/shop#12). When you have looked at it: `canon items mark design#login --looked --for {work}`"
+            "the item `design#login`, which your work {work} is about, means something else now (acme/shop#12). When you have looked at it: `canon items mark design#login looked --for {work}`"
         )]
     );
     assert_eq!(warned(&get("ada"), "WORK_ITEM_CHANGED"), [""; 0]);
@@ -215,7 +215,7 @@ fn milestones_notices_04_the_holder_of_a_changed_item_hears_once_until_it_looked
 
     shop.ok(
         "ada",
-        &["items", "mark", "design#login", "--looked", "--for", &work],
+        &["items", "mark", "design#login", "looked", "--for", &work],
     );
     let after = get("ada");
     assert!(after["data"].get("notLookedAtSince").is_none(), "{after}");
@@ -260,7 +260,7 @@ fn milestones_notices_05_the_holder_of_a_dropped_item_hears_once() {
             "--dropped",
             "--decision",
             "#412",
-            "--by",
+            "--instead",
             "design#payment",
         ],
     );
@@ -296,11 +296,14 @@ fn milestones_notices_06_two_holders_of_two_works_each_hear_once() {
     let other = shop.opened("cy", &["design#payment"]);
     run(&shop, "dee", &mark("design#login", "#1"));
     for (who, work) in [("ada", &one), ("bo", &two)] {
-        let first = shop.answer(who, &["works", "list", "--mine"]);
+        // a list says nothing of items
+        let list = shop.answer(who, &["works", "list", "--mine"]);
+        assert_eq!(warned(&list, "WORK_ITEM_CHANGED"), [""; 0]);
+        let first = shop.answer(who, &["works", "get", work]);
         let told = warned(&first, "WORK_ITEM_CHANGED");
         assert_eq!(told.len(), 1, "{who}: {first}");
         assert!(told[0].contains(work.as_str()), "{told:?}");
-        let second = shop.answer(who, &["works", "list", "--mine"]);
+        let second = shop.answer(who, &["works", "get", work]);
         assert_eq!(warned(&second, "WORK_ITEM_CHANGED"), [""; 0]);
     }
     let unrelated = shop.answer("cy", &["works", "get", &other]);
@@ -352,7 +355,7 @@ fn milestones_notices_07_a_server_tells_once_also_who_works_in_another_repositor
     assert_eq!(
         told,
         [format!(
-            "the item `design#login` of acme/web, which your work {work} is about, means something else now (#1). When you have looked at it: `canon items mark design#login --looked --for {work}` in acme/web"
+            "the item `design#login` of acme/web, which your work {work} is about, means something else now (#1). When you have looked at it: `canon items mark design#login looked --for {work}` in acme/web"
         )]
     );
     let again = server.run("acme/records", "ada", &get);
@@ -364,6 +367,128 @@ fn milestones_notices_07_a_server_tells_once_also_who_works_in_another_repositor
         json!(["design#login"]),
         "{there}"
     );
+}
+
+/// Repositories of records alone and of code, on one server.
+fn two_repositories() -> Server {
+    let mut server = Server::of(["acme/web".to_string(), "acme/records".to_string()]);
+    server.without_code = Some("acme/records");
+    server
+}
+
+/// A work of `acme/records` about `design#login` of `acme/web`, which `ada` opened and holds.
+fn opened_for_web(server: &Server) -> String {
+    let opened = server.run(
+        "acme/records",
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--for-repository",
+            "acme/web",
+        ],
+    );
+    let work = opened["data"]["id"].as_str();
+    work.unwrap_or_else(|| panic!("{opened}")).to_string()
+}
+
+#[test]
+fn a_work_of_another_repository_is_told_to_whoever_holds_it_later() {
+    let server = two_repositories();
+    let work = opened_for_web(&server);
+    let records = |who: &str, verb: &str| server.run("acme/records", who, &["works", verb, &work]);
+    records("ada", "release");
+    run_there(&server, &mark("design#login", "#1"));
+    records("bo", "claim");
+    let told = warned(&records("bo", "get"), "WORK_ITEM_CHANGED");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(warned(&records("bo", "get"), "WORK_ITEM_CHANGED"), [""; 0]);
+
+    // what was looked at before anybody takes the work is said to nobody
+    records("bo", "release");
+    let look = ["items", "mark", "design#login", "looked", "--for", &work];
+    run_there(&server, &look.map(String::from));
+    records("ada", "claim");
+    assert_eq!(warned(&records("ada", "get"), "WORK_ITEM_CHANGED"), [""; 0]);
+}
+
+/// `cy` in `acme/web`.
+fn run_there(server: &Server, args: &[String]) {
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let answer = server.run("acme/web", "cy", &args);
+    assert_eq!(answer["ok"], true, "{answer}");
+}
+
+#[test]
+fn a_holder_who_may_not_read_the_repository_of_the_item_is_told_nothing_of_it() {
+    let mut server = two_repositories();
+    let work = opened_for_web(&server);
+    run_there(&server, &mark("design#login", "#1"));
+    let get = ["works", "get", &work];
+    let asked = |server: &Server| {
+        let place = server.place("acme/records", "ada");
+        let answer = server
+            .shop("acme/records")
+            .on_server(&place, "ada", &get);
+        warned(&answer, "WORK_ITEM_CHANGED")
+    };
+    server.closed = Some("acme/web");
+    assert_eq!(asked(&server), [""; 0]);
+    server.closed = None;
+    assert_eq!(asked(&server).len(), 1);
+}
+
+#[test]
+fn a_language_that_cannot_be_used_fails_neither_a_hand_over_nor_a_reading_of_the_brief() {
+    let shop = briefed("- the copy in each checkout");
+    let settings = std::fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!("language: korean language\n{settings}"),
+    );
+    let answer = shop.answer("bo", &["briefs", "get", "add-login", "--body"]);
+    assert_eq!(warned(&answer, "BRIEF_REPLACED_UNRECORDED").len(), 1, "{answer}");
+
+    let holding = works_shop::shop();
+    let work = holding.opened("ada", &["design#login"]);
+    let settings = std::fs::read_to_string(holding.repo().join("canon.yaml")).unwrap();
+    write(
+        holding.repo(),
+        "canon.yaml",
+        &format!("language: korean language\n{settings}"),
+    );
+    let file = holding.list("brief.md", ["go on".to_string()]);
+    let answer = holding.answer(
+        "ada",
+        &["works", "hand", &work, "--receiver", "bo", "--file", &file],
+    );
+    assert_eq!(warned(&answer, "WORK_BRIEF_INCOMPLETE").len(), 1, "{answer}");
+}
+
+#[test]
+fn a_run_reads_each_line_about_an_item_once() {
+    let shop = shop();
+    let work = shop.opened("ada", &["design#login"]);
+    run(&shop, "cy", &mark("design#login", "#1"));
+    let folder = shop.repo().join(paths::LEDGER_DIR).join("kind=item_event");
+    let counts = shop.repo().join(".home/reads");
+    std::fs::create_dir_all(counts.parent().unwrap()).unwrap();
+    // the run that tells: the line is looked at for the notice, again for the file and for `notLookedAtSince`
+    let out = shop
+        .command("ada", &["works", "get", &work, "--json"])
+        .env("CANON_TEST_READS_UNDER", folder.canonicalize().unwrap())
+        .env("CANON_TEST_READS_TO", &counts)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", said(&out));
+    let read: usize = std::fs::read_to_string(&counts)
+        .unwrap()
+        .lines()
+        .map(|line| line.rsplit(' ').next().unwrap().parse::<usize>().unwrap())
+        .sum();
+    assert_eq!(read, 1);
 }
 
 #[test]

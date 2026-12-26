@@ -267,7 +267,7 @@ pub struct WorkReport {
     /// What two clones both did, where the first counts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub said_twice: Vec<String>,
-    /// The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> --looked
+    /// The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> looked
     /// --for <work>` says so. Those of the repository the command runs in.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_looked_at_since: Vec<String>,

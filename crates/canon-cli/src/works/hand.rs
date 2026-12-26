@@ -75,16 +75,14 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         ..
     })) = events.first().map(|event| &event.content)
     {
-        warn_missing(&repo, brief)?;
+        warn_missing(&repo, brief);
     }
     Ok((call.report(&events)?, new))
 }
 
 /// Says what the brief of a hand-over lacks. The hand-over stands.
-fn warn_missing(repo: &Path, brief: &str) -> Result<(), CliError> {
-    let language = crate::language::for_brief(repo, brief)
-        .map_err(|error| crate::read_cause::config_error(error.to_string()))?
-        .language;
+fn warn_missing(repo: &Path, brief: &str) {
+    let language = crate::brief_parts::language_of(repo, brief);
     let missing = crate::brief_parts::missing_of_hand_over(brief, &language);
     if !missing.is_empty() {
         crate::json_out::warn(
@@ -95,7 +93,6 @@ fn warn_missing(repo: &Path, brief: &str) -> Result<(), CliError> {
             ),
         );
     }
-    Ok(())
 }
 
 pub(crate) fn run(args: &WorkHandArgs) -> u8 {

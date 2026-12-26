@@ -4188,16 +4188,7 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         Ok((digest, _)) => digest,
         Err(e) => return fail("canon briefs get", json, &e),
     };
-    let language = match crate::language::for_brief(&repo, &text) {
-        Ok(resolved) => resolved.language,
-        Err(e) => {
-            return fail(
-                "canon briefs get",
-                json,
-                &crate::read_cause::config_error(e.to_string()),
-            )
-        }
-    };
+    let language = crate::brief_parts::language_of(&repo, &text);
     let unrecorded: Vec<(usize, String)> = crate::brief_parts::unrecorded(&text, &language)
         .iter()
         .map(|entry| (entry.line, excerpt(&entry.text)))

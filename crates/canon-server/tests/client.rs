@@ -823,6 +823,8 @@ fn works_hold_07_a_draft_that_comes_too_late_stays_on_the_machine() {
     assert_eq!(fs::read_to_string(place).unwrap(), "what ada found");
     let told = warned(&list, "WORK_KEPT_REFUSED");
     assert!(told.len() == 1 && told[0].contains(place), "{list:#}");
+    // the refused run was the one that told of the take-over
+    assert_eq!(warned(&list, "WORK_TAKEN_OVER").len(), 1, "{list:#}");
     let work = server.done(BO, &["get", &id]);
     assert_eq!(work["data"]["draft"]["text"], "what bo found", "{work:#}");
 
@@ -835,6 +837,49 @@ fn works_hold_07_a_draft_that_comes_too_late_stays_on_the_machine() {
     assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
     let work = server.done(BO, &["get", &id]);
     assert_eq!(work["data"]["state"], "open", "{work:#}");
+}
+
+/// The same for a draft of a person who reads the answers: what was told stands on standard error, before the refusal.
+#[test]
+fn a_refused_kept_draft_of_a_person_passes_on_what_was_told_and_not_the_refusal() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap();
+    let mine = server.draft("ada.md", "what ada found");
+    server.stop();
+    let save = ["works", "save", id, "--file", &mine];
+    let away = server.works(ADA, &save).output().unwrap();
+    assert!(said(&away).contains("the draft is kept"), "{}", said(&away));
+    server.start_again();
+    server.done(BO, &["take-over", id, "--reason", "ada is away"]);
+    let list = server.mine(ADA);
+    let told = warned(&list, "WORK_TAKEN_OVER");
+    assert!(
+        told.len() == 1 && told[0].starts_with("bo took over the work "),
+        "{list:#}"
+    );
+}
+
+/// The read with which the client keeps a copy is not what tells the claimer of a changed item.
+#[test]
+fn a_claim_through_a_server_says_that_an_item_of_the_work_changed() {
+    let server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap();
+    server.done(ADA, &["release", id]);
+    let mark = [
+        "items",
+        "mark",
+        ITEM,
+        "changed",
+        "--decision",
+        "#1",
+        "--json",
+    ];
+    let marked = server.works(ADA, &mark).output().unwrap();
+    assert!(marked.status.success(), "{}", said(&marked));
+    let claimed = server.done(BO, &["claim", id]);
+    assert_eq!(warned(&claimed, "WORK_ITEM_CHANGED").len(), 1, "{claimed:#}");
 }
 
 /// A draft that is refused while its holder waits for the answer stays as well.
