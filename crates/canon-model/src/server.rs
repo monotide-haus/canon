@@ -38,7 +38,7 @@ pub const ROLE_HEADER: &str = "Canon-Role";
 /// Answer to `OPTIONS` on an upload's path: the most bytes one file may hold.
 pub const UPLOAD_LIMIT_HEADER: &str = "Canon-Upload-Limit";
 /// Request, once per file: `<sha256> <percent-encoded relative path>`, a file uploaded before and the name the input
-/// document gives it.
+/// document gives it. Several may stand in one header, with commas between them.
 pub const FILE_HEADER: &str = "Canon-File";
 
 /// What a run of the binary printed, byte for byte, and its exit status.
