@@ -348,6 +348,17 @@
       "batchFailsAt": [{"input":[{"item":"standing#budget","mark":"note","reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session"},{"item":"standing#budget","mark":"note","reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
+    "directives.list": {
+      "ok": [{"operation": "directives.list", "arguments": {"directives": ["41", "41/2"]}}],
+      "paged": [{"operation": "directives.list", "arguments": {"directives": ["41", "41/2"], "limit": 1}}]
+    },
+    "directives.get": {
+      "ok": [{"operation": "directives.get", "arguments": {"id": "41~2"}}]
+    },
+    "directives.mark": {
+      "batchFailsAt": [{"input":[{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session"},{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
     "works.open": {
       "batchFailsAt": [{"input":[{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session"},{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "works.open", "arguments": {"items": ["standing#records"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]

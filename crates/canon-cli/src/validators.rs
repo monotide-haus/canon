@@ -450,7 +450,7 @@ pub fn refusal(
             ),
             DirectiveCommand::Mark(args) => (
                 "canon directives mark",
-                crate::directives::check_numbers("/number", [&args.number])
+                crate::directives::check_numbers("/directive", [&args.directive])
                     .and_then(|()| crate::items::say::check_decision(args.decision.as_deref()))
                     .and_then(|()| crate::directives::mark::check_reason(args.reason.as_deref()))
                     .and_then(|()| {

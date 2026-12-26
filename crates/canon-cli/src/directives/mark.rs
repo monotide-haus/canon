@@ -65,7 +65,7 @@ pub(crate) fn check_reason(given: Option<&str>) -> Result<(), CliError> {
     }
     Err(refused(
         "INPUT_INVALID",
-        format!("`{given}` is no reason: it is the empty place of the form"),
+        "`--reason` says no reason: it is the empty place of the form",
     )
     .reason("VALIDATOR")
     .field("/reason")
@@ -147,7 +147,7 @@ fn record(
     let reason = || args.reason.clone().unwrap_or_default();
     let content = match args.mark {
         DirectiveMarkArg::Settled => DirectiveContent::Settled {
-            into: into_here(call, &args.number, &args.into)?,
+            into: into_here(call, &args.directive, &args.into)?,
         },
         DirectiveMarkArg::Answered => DirectiveContent::Answered {
             decision: args.decision.clone().unwrap_or_default(),
@@ -163,7 +163,7 @@ fn record(
         paths::DIRECTIVE_EVENTS_KEPT,
     )?;
     let recorder = call.recorder();
-    let event = recorder.directive_event(id, args.number.clone(), call.commit(), content);
+    let event = recorder.directive_event(id, args.directive.clone(), call.commit(), content);
     if !call.dry_run {
         record::persist_line(&call.place, &event)?;
         call.place.answered()?;
@@ -217,7 +217,7 @@ fn built_before(call: &Call<'_>, event: &DirectiveEvent) -> Result<Vec<String>, 
 
 fn mark(args: &DirectiveMarkArgs) -> Result<(DirectiveMarkReport, bool), CliError> {
     let asked = serde_json::json!({
-        "call": "directives mark", "directive": args.number, "mark": format!("{:?}", args.mark),
+        "call": "directives mark", "directive": args.directive, "mark": format!("{:?}", args.mark),
         "into": args.into, "decision": args.decision, "reason": args.reason,
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
@@ -242,7 +242,7 @@ fn mark(args: &DirectiveMarkArgs) -> Result<(DirectiveMarkReport, bool), CliErro
     let if_enough = (!built_before.is_empty()).then(|| {
         format!(
             "canon directives mark {} answered --decision <REF>",
-            args.number
+            args.directive
         )
     });
     let report = DirectiveMarkReport {

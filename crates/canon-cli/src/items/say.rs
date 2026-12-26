@@ -105,7 +105,7 @@ pub(crate) fn check_decision(given: Option<&str>) -> Result<(), CliError> {
     }
     Err(refused(
         "INPUT_INVALID",
-        format!("`{given}` names no decision: it is the empty place of the form"),
+        "`--decision` names no decision: it is the empty place of the form",
     )
     .reason("VALIDATOR")
     .field("/decision")

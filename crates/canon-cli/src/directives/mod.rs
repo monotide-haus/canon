@@ -28,25 +28,21 @@ pub(crate) fn check_numbers<'n>(
     argument: &str,
     given: impl IntoIterator<Item = &'n String>,
 ) -> Result<(), CliError> {
-    let Some(given) = given
+    if !given
         .into_iter()
-        .find(|number| number.starts_with(DIRECTIVE))
-    else {
+        .any(|number| number.starts_with(DIRECTIVE))
+    {
         return Ok(());
-    };
-    let number = bare(given);
+    }
     Err(refused(
         "INPUT_INVALID",
-        format!("`{given}` is no number of a directive: the number stands alone"),
+        "a directive is named by its number alone, without `directive:` before it",
     )
     .reason("VALIDATOR")
     .field(argument)
-    .hint(atip::Hint::text(if number.is_empty() {
-        "write the number alone, such as `41`, or `41/2` for the second thing it asks for"
-            .to_string()
-    } else {
-        format!("write `{number}`")
-    })))
+    .hint(atip::Hint::text(
+        "write the number alone, such as `41`, or `41/2` for the second thing it asks for",
+    )))
 }
 
 /// Whether an id can be `text`.

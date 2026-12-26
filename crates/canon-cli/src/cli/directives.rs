@@ -68,8 +68,8 @@ pub enum DirectiveMarkArg {
 #[derive(Debug, Args)]
 pub struct DirectiveMarkArgs {
     /// The number of the directive as its ledger has it, `<number>/<n>` for the nth thing it asks for
-    #[arg(id = "number", value_name = "N")]
-    pub number: String,
+    #[arg(id = "directive", value_name = "N")]
+    pub directive: String,
     /// `settled`: items of this repository are what it asks for, with --into; `answered`: an answer ended it, or what there is will do, with --decision; `nothing`: there is nothing to do, with --reason; `open`: it is open again, with --reason, and no earlier line and no finished work counts any more
     #[arg(value_enum, value_name = "MARK")]
     pub mark: DirectiveMarkArg,

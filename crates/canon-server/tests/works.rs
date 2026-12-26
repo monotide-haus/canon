@@ -1670,7 +1670,7 @@ fn directive(world: &World, number: &str, caller: Caller) -> Value {
 }
 
 fn settle(world: &World, number: &str, key: &str) -> Value {
-    let input = json!({"number": number, "mark": "settled", "into": ["standing#tests"]});
+    let input = json!({"directive": number, "mark": "settled", "into": ["standing#tests"]});
     let call = Call {
         repository: OTHER,
         key: Some(key),
@@ -1728,7 +1728,7 @@ fn directives_server_07_only_a_repository_with_a_settled_line_is_read_again_afte
     directive(&world, "41", agent());
     world.told();
     assert!(!subject("one"), "no line about a directive is there");
-    let answered = json!({"number": "41", "mark": "answered", "decision": "#12"});
+    let answered = json!({"directive": "41", "mark": "answered", "decision": "#12"});
     let call = Call {
         repository: OTHER,
         key: Some("k1"),

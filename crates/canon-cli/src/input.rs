@@ -251,13 +251,12 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
                 && error.field_pointer() == Some("/id")
             {
                 if let Some(given) = leaf.matches.get_one::<String>("id") {
-                    error = error.hint(atip::Hint::text(match crate::directives::id_of(given) {
-                        Some(id) => format!("an id holds no `/`: run `canon directives get {id}`"),
-                        None => format!(
-                            "no id can hold this number: run `canon directives list {}`, whose line then shows all that `get` shows",
-                            crate::shell::quote(given)
-                        ),
-                    }));
+                    let hint = if crate::directives::id_of(given).is_some() {
+                        "an id holds no `/`: write it `~`, as in `canon directives get 41~2` for `41/2`"
+                    } else {
+                        "no id can hold this number: run `canon directives list <number>`, whose line then shows all that `get` shows"
+                    };
+                    error = error.hint(atip::Hint::text(hint));
                 }
             }
             fail(error, &label)
