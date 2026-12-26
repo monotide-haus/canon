@@ -1,6 +1,6 @@
 {
   "name": "canon-monorepo",
-  "version": "0.65.0-rc.2",
+  "version": "0.65.0",
   "private": true,
   "type": "module",
   "scripts": {

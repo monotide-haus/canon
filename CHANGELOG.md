@@ -2,11 +2,9 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.65.0 (unreleased)
+## 0.65.0 (2026-12-27)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
-
-`0.65.0-rc.2` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.2`, and `0.65.0-rc.2` as the version of the image and the chart. `latest` stays on the stable release.
 
 ### Before you upgrade
 
