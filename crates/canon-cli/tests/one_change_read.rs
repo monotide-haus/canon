@@ -9,7 +9,9 @@ mod records;
 use std::path::Path;
 use std::process::Command;
 
-use canon_store::git_tier::{reads_under, FileStamp};
+use canon_model::evidence::RawRecord;
+use canon_store::git_tier::{reads_under, FileStamp, GitTier};
+use canon_store::tier::{RawWrite, Tier as _};
 use clap::Parser as _;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -787,3 +789,198 @@ fn a_write_refused_before_it_reads_a_record_leaves_no_index() {
     }
     assert_eq!(records::files_below(&r.join(".canon/ledger")), ledger);
 }
+
+/// A new scenario's number is free among all scenarios on record, whosever they are: the next steps of a write offer the
+/// one `status` offers.
+#[test]
+fn the_number_offered_for_a_new_scenario_counts_other_subjects_scenarios() {
+    use canon_cli::next::{scoped, Scope};
+    use canon_cli::status::resolve_for_next;
+
+    let dir = with_another_subject();
+    let r = dir.path();
+    // a brief that waits for its answer is the subject's only step
+    for change in [SAVE, PAY] {
+        std::fs::remove_file(r.join(format!(".canon/changes/{change}/brief.md"))).unwrap();
+    }
+    canon(
+        r,
+        &[
+            "features",
+            "create",
+            "--id",
+            "world.cart",
+            "--title",
+            "Cart",
+        ],
+    );
+    let scenario = |id: &str, subject: &str| {
+        canon(
+            r,
+            &[
+                "scenarios",
+                "create",
+                "--id",
+                id,
+                "--title",
+                id,
+                "--subject",
+                subject,
+                "--case",
+                "happy",
+            ],
+        );
+    };
+    scenario("world.cart.01", "shop");
+    scenario("world.cart.02", "tax");
+    let agree = |offered: &str, when: &str| {
+        canon(r, &["inventory", "sync"]);
+        settle(r);
+        let steps = |scope: Scope| {
+            let report = resolve_for_next(r, &scope);
+            format!("{:?}", scoped(&report, &scope))
+        };
+        let picked = steps(Scope::ChangeAlone(SAVE.to_string()));
+        assert_eq!(picked, steps(Scope::Change(SAVE.to_string())), "{when}");
+        assert!(picked.contains(offered), "{when}: {picked}");
+    };
+    agree("--id world.cart.03 ", "beside another subject's scenario");
+
+    // one that a dropped change made is set aside, and its number is free again, as `status` has it
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "the briefs"]);
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    scenario("world.cart.03", "tax");
+    let spec = r.join(".canon/specs/kind=feature/area=world/cart.feature");
+    let written = std::fs::read_to_string(&spec).unwrap();
+    let at = written.rfind("@subject:tax").unwrap() + "@subject:tax".len();
+    let tagged = format!("{} @flow:{TAX}.F1{}", &written[..at], &written[at..]);
+    std::fs::write(&spec, tagged).unwrap();
+    agree("--id world.cart.04 ", "beside a third");
+    canon(
+        r,
+        &[
+            "changes",
+            "drop",
+            TAX,
+            "--reason",
+            "not wanted",
+            "--ref",
+            "issue:1",
+            "--approver",
+            "Ana",
+        ],
+    );
+    agree("--id world.cart.03 ", "with it set aside");
+}
+
+/// A change record written before 0.18 names its one subject as `subject_id`: the brief is judged for that subject, as
+/// `status` judges it.
+#[test]
+fn a_change_record_that_names_one_subject_the_old_way_is_judged_for_it() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "legacy", "--domain", "dev", "--title", "legacy",
+        ],
+    );
+    canon(r, &["subjects", "move", "legacy", "--to", "specced"]);
+    canon(r, &["subjects", "move", "legacy", "--to", "building"]);
+    std::fs::write(r.join(".canon/changes/cart-save/brief.md"), APPROVED_BRIEF).unwrap();
+
+    let ledger = r.join(".canon/ledger");
+    let held = records::record_files(&ledger.join("kind=change"))
+        .into_iter()
+        .find(|path| path.to_string_lossy().contains(SAVE))
+        .unwrap();
+    let mut body: Value = serde_json::from_str(&std::fs::read_to_string(&held).unwrap()).unwrap();
+    let record = body.as_object_mut().unwrap();
+    record.remove("subject_ids");
+    record.remove("digest");
+    record.insert("subject_id".into(), "legacy".into());
+    record.insert(
+        "at".into(),
+        (chrono::Utc::now() + chrono::Duration::seconds(1))
+            .to_rfc3339()
+            .into(),
+    );
+    GitTier::new(&ledger)
+        .write(&RawWrite(RawRecord(body)))
+        .unwrap();
+    settle(r);
+
+    // `status` reads every record: the brief it shows under `legacy` is this change's
+    let status = canon(r, &["status"]);
+    let legacy = status["data"]["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|subject| subject["id"] == "legacy")
+        .unwrap_or_else(|| panic!("{status}"));
+    assert_eq!(legacy["briefs"][0]["change"], SAVE, "{status}");
+    // so its flow steps are due, as for any subject that is building
+    let out = hermetic::canon()
+        .args(["briefs", "check", SAVE, "--json"])
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["data"]["phase"], "building", "{report}");
+    let found = report["data"]["findings"].as_array().unwrap();
+    let rules: Vec<&Value> = found.iter().map(|finding| &finding["rule"]).collect();
+    assert_eq!(rules, ["brief.flow-uncovered"; 2], "{report}");
+    assert_eq!(
+        canon(r, &["briefs", "get", SAVE])["data"]["counts"],
+        report["data"]["counts"]
+    );
+}
+
+fn git(repo: &Path, args: &[&str]) {
+    let done = Command::new("git").args(args).current_dir(repo).status();
+    assert!(done.expect("spawn git").success(), "git {args:?}");
+}
+
+const APPROVED_BRIEF: &str = "# cart-save
+
+## Intent
+
+Save the cart
+
+Visitors lose their cart when they switch devices.
+
+## Desired outcome
+
+A visitor who signs in sees the saved cart. ==**The cart follows the account.**==
+
+## User flow
+
+1. F1 The visitor sees the form → submits credentials → lands on the catalog. ==**Only a valid sign-in opens a session.**==
+2. F2 The visitor submits a wrong password → sees an error → can retry.
+
+## Step detail
+
+### F1 Submit
+
+The server issues the session. ==**The password is never logged.**==
+
+### F2 Failed submit
+
+Five failures lock the form for thirty seconds.
+
+## Acceptance
+
+- F1: valid credentials open the catalog and set a session cookie.
+- F2: a wrong password shows the error and sets no cookie. ==**F2 covers the failure path.**==
+
+## Questions and assumptions
+
+None.
+
+## Out of scope
+
+Social sign-in.
+
+Approved: Ana 2026-10-14 — \"Go.\"
+";
