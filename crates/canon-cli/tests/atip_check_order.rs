@@ -366,11 +366,18 @@ fn atip_checkorder_03_a_missing_required_argument_is_answered_after_a_failure_to
             for name in &missing {
                 assignment.remove(name);
             }
-            let expected = missing
-                .iter()
-                .filter_map(|name| needed.iter().position(|candidate| candidate == name))
-                .min()
-                .map_or_default(|at| field_for(doc, &needed[at]));
+            // A command line fills the operands from the left: whichever is left out, the last ones have no value.
+            let is_operand = |name: &&String| {
+                let mut operands = doc["operands"].as_array().into_iter().flatten();
+                operands.any(|operand| operand["name"] == name.as_str())
+            };
+            let operands: Vec<&String> = needed.iter().filter(is_operand).collect();
+            let left_out = missing.iter().filter(is_operand).count();
+            let expected = operands[operands.len() - left_out..]
+                .first()
+                .copied()
+                .or_else(|| needed.iter().find(|name| missing.contains(name)))
+                .map_or_default(|name| field_for(doc, name));
             let words = render(doc, &assignment, false);
             let alone = run(doc, &assignment, &words);
             *pairs.lock().expect("count") += 1;
