@@ -21,6 +21,7 @@ use crate::cli::{AuthorArgs, RepoArgs};
 use crate::cli_error::{failed, refused, CliError};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
+use crate::works::db::one_moment;
 use crate::works::hold::Caller;
 use crate::works::items::{Items, LeftOut, SCENARIOS};
 use crate::works::place::{writer, Place};
@@ -342,6 +343,7 @@ impl<'a> Call<'a> {
     /// The ids of the works that name an item of `names`, its own repository's first.
     fn works(&self, names: &[&str]) -> Result<Vec<WorkLine>, CliError> {
         let conn = self.place.db.conn();
+        let _moment = one_moment(conn)?;
         let sql = |error: rusqlite::Error| CliError::from(crate::works::db::DbError::from(error));
         let mut about = conn
             .prepare_cached("SELECT target.work FROM target JOIN work ON work.key = target.work WHERE target.repository = ?1 AND target.item = ?2 AND work.state <> 'withdrawn'")

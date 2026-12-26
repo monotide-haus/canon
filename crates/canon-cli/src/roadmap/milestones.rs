@@ -30,6 +30,7 @@ use crate::items::{Fate, Ground, Judged, Lines, Ref, States};
 use crate::paging::PageMeta;
 use crate::reports::Report;
 use crate::works::compare::ItemRef;
+use crate::works::db::one_moment;
 use crate::works::items::{Items, LeftOut};
 use crate::works::place::{self, db_error, Place};
 use crate::works::report::Wait;
@@ -139,6 +140,7 @@ impl<'p> Works<'p> {
     fn new(place: Option<&'p Place>) -> Result<Works<'p>, CliError> {
         let mut held_up = HashSet::new();
         if let Some(place) = place {
+            let _moment = one_moment(place.db.conn())?;
             let sql = |error: rusqlite::Error| db_error(&error.into());
             let keys: Vec<i64> = place
                 .db

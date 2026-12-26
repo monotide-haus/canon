@@ -242,6 +242,16 @@ fn named(path: &Path, used: Result<Db, DbError>) -> Result<Db, DbError> {
     })
 }
 
+/// Holds the database at one moment for what `conn` reads until the answer is dropped: a write about a work gives its row
+/// another key, so a key that was read is of no use after it. Within a transaction that moment is held already.
+pub(crate) fn one_moment(conn: &Connection) -> Result<Option<Transaction<'_>>, DbError> {
+    if !conn.is_autocommit() {
+        return Ok(None);
+    }
+    let held = Transaction::new_unchecked(conn, TransactionBehavior::Deferred)?;
+    Ok(Some(held))
+}
+
 /// Sets the write-ahead log. SQLite does not wait for another connection that sets it at the same time, so this does.
 fn write_ahead(conn: &Connection) -> Result<(), DbError> {
     let since = Instant::now();
