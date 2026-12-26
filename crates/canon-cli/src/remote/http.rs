@@ -349,17 +349,26 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
     let body = &envelope["error"];
     let code = body["code"].as_str().unwrap_or_default();
     if !SERVER_CODES.contains(&code) {
-        let message = body["message"].as_str().unwrap_or("no message");
+        let Some(message) = body["message"].as_str().filter(|_| !code.is_empty()) else {
+            return refused(
+                "REMOTE_SERVER_UNSUPPORTED",
+                format!(
+                    "what answered HTTP {} names no reason a canon server would",
+                    answer.status
+                ),
+            )
+            .hint(Hint::text(
+                "check the server address, then run the command again",
+            ));
+        };
+        // its own words: a relay in front of the server refuses for reasons canon has no names for
         return refused(
-            "REMOTE_SERVER_UNSUPPORTED",
-            format!(
-                "the canon server answered HTTP {} with a refusal this canon does not know: {code}: {message}",
-                answer.status
-            ),
+            "REMOTE_CALL_DENIED",
+            format!("refused with HTTP {}: {code}: {message}", answer.status),
         )
-        .hint(Hint::text(
-            "install the canon version the server runs, then run the command again",
-        ));
+        .hint(Hint::text(body["hint"].as_str().unwrap_or(
+            "ask whoever runs the server what this refusal wants; if the canon server itself is newer than this canon, install its version",
+        )));
     }
     let error = crate::input::error_from(body);
     let server = &address.server;
@@ -384,6 +393,52 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn refused_with(status: u16, body: &str) -> CliError {
+        let answer = Answer {
+            status,
+            version: None,
+            upload_limit: None,
+            body: body.as_bytes().to_vec(),
+        };
+        let address = Address {
+            server: "https://canon.example.com".to_string(),
+            repository: "acme/widget".to_string(),
+        };
+        refusal(&answer, &address)
+    }
+
+    /// A relay in front of the server has reasons canon has no names for: they reach the reader as the relay wrote them, not as
+    /// the advice to install another canon.
+    #[test]
+    fn a_refusal_canon_has_no_name_for_is_told_in_its_own_words() {
+        let error = refused_with(
+            403,
+            r#"{"error":{"code":"KEY_LOCKED","message":"the key of this team is locked","hint":"unlock it in the settings"}}"#,
+        );
+        assert_eq!(error.code(), "REMOTE_CALL_DENIED");
+        let said = format!("{error:?}");
+        for part in [
+            "HTTP 403",
+            "KEY_LOCKED",
+            "the key of this team is locked",
+            "unlock it in the settings",
+        ] {
+            assert!(said.contains(part), "{part}: {said}");
+        }
+        assert!(!said.contains("install"), "{said}");
+
+        let bare = refused_with(403, r#"{"error":{"code":"KEY_LOCKED","message":"locked"}}"#);
+        assert!(format!("{bare:?}").contains("ask whoever runs the server"));
+        assert_eq!(
+            refused_with(403, r#"{"error":{"code":"OWNER_DENIED","message":"no"}}"#).code(),
+            "OWNER_DENIED",
+            "a code of the server keeps its meaning"
+        );
+        for none in ["<html>", r#"{"error":{"code":"KEY_LOCKED"}}"#, "{}"] {
+            assert_eq!(refused_with(403, none).code(), "REMOTE_SERVER_UNSUPPORTED");
+        }
+    }
 
     /// What sending a file of 8 MiB ends in when `answer` comes after the request's head.
     fn sent_to(answer: &'static str) -> CliError {

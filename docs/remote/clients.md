@@ -80,3 +80,7 @@ To find a person's `sub`, look them up in your sign-on's user list.
 ## Versions
 
 A client and a server of the same surface work together even when their versions differ; canon then prints one line, such as `canon 0.63.1, server 0.63.0`. A client before 0.63 and a server before 0.63 speak another surface, and canon refuses with `REMOTE_SERVER_UNSUPPORTED`.
+
+## A relay in front of the server
+
+A relay that lets some calls through and refuses others answers a refusal like the server does: an HTTP status of 400 or more, the header `Canon-Surface` of the server, and `{"error": {"code": "…", "message": "…", "hint": "…"}}`. canon ends with `REMOTE_CALL_DENIED`, prints the code and the message, and shows the hint as it is. A code that the server uses itself keeps its meaning.
