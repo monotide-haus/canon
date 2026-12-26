@@ -1056,7 +1056,11 @@ steps:
     assert_eq!(cdoc["error"]["reason"], "WORKFLOW_VERIFY_SESSION_COLLISION");
 
     // and with no session at all, at write time: refused before anything is written.
-    let events = || std::fs::read_dir(repo.join(".canon/ledger/kind=workflow_event")).unwrap().count();
+    let events = || {
+        std::fs::read_dir(repo.join(".canon/ledger/kind=workflow_event"))
+            .unwrap()
+            .count()
+    };
     let before = events();
     let unnamed = run(
         repo,
@@ -1200,7 +1204,11 @@ steps:
     write_file(repo, "artifacts/verdict.yaml", "verdict: pass\nnotes: ok\n");
 
     // a file that lacks a required key is refused on `done`, and nothing of it is taken
-    write_file(repo, "artifacts/unwaived.json", r#"{"class":"A","refs":{"items":["ref-1"]},"meta":{"version":"1.0"},"blockersCount":0}"#);
+    write_file(
+        repo,
+        "artifacts/unwaived.json",
+        r#"{"class":"A","refs":{"items":["ref-1"]},"meta":{"version":"1.0"},"blockersCount":0}"#,
+    );
     let lacking = |operation: &[&str], evidence: &str, key: &str| {
         let refused = run(
             repo,

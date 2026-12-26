@@ -742,10 +742,7 @@ fn search_index_10_searches_that_run_at_the_same_time_on_a_stale_index_all_succe
         assert!(out.status.success(), "{}", text(out));
         let mut hits = hit_ids(&data(out));
         hits.sort();
-        assert_eq!(
-            hits,
-            ["finding:loop-change_1_1", "finding:loop-change_1_2"]
-        );
+        assert_eq!(hits, ["finding:loop-change_1_1", "finding:loop-change_1_2"]);
     }
     assert!(std::fs::read(r.join(".canon/index/search.db"))
         .unwrap()
