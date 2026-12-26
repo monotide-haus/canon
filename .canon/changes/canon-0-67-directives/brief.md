@@ -4,7 +4,7 @@ touches: []
 waive:
   - rule: prose.length
     section: brief
-    reason: "the Materials table sets the design beside the brief row by row, and four flow steps each need their failure path"
+    reason: "the Materials table sets the design beside the brief row by row, and five flow steps each need their failure path"
   - rule: prose.length
     section: detail
     reason: "the state of a request follows from lines, works and items together, and each case that gave a wrong state in review has its sentence"
@@ -26,6 +26,9 @@ Source: 저장소 소유자의 결정(2026-12-25, 설계를 이대로 짓는다)
 | "No status is written by hand" (The three things) | F4. 파일에 「아직 모자란 것」을 적는 칸이 있으면, 비어 있지 않은 줄은 지어진 것이 아니다 | 더한다. 그 칸은 끝났다고 말하지 못하고 모자라다고만 말한다. 권고의 일부만 보이는 시나리오를 지어진 것으로 세지 않으려는 것이다 |
 | 열린 것은 아무도 하지 않는 것이다 (Directives) | F3. 읽지 못한 것이 있으면 `unknown`이라고 답하고, 남은 것의 목록에 넣는다 | 더한다. 목록이 비어서 다 된 것처럼 보이는 일을 막는다. 셋째 단계의 마일스톤과 같은 규칙이다 |
 | "canon … knows no tool of its users by name" (Where it is stored) | 지시의 번호는 어느 도구의 것이든 글자 그대로 받는다 | 없음 |
+| "A plan is works under a milestone and their order" (In one paragraph) | F5. 일마다 어느 마일스톤의 것인지 답한다 | 더한다. 0.66은 마일스톤에서 일을 찾는 길만 있다 |
+| "a work names its items … The other direction is computed. No status is written by hand" (The three things) | F5. 일은 항목만 적고, 마일스톤은 항목을 따라 계산한다 | 없음. 일에 마일스톤을 적는 칸을 두지 않는다. 두면 같은 사실이 로드맵과 일의 두 곳에 적힌다 |
+| "A work opens only when it says which items it is about, what it will deliver and where its author looked" (In one paragraph) | F5. 저장소가 고르면, 걸리는 마일스톤이 없는 일은 까닭 한 줄이 있어야 열린다 | 더한다. 저장소 소유자가 계획부터 넘겨주기까지를 빠짐없이 잇게 하라고 정했다(2026-12-24) |
 | 제품판이 읽을 것 (Stages, 다섯째) | 짓지 않는다 | 다음 단계의 브리프에서 짓는다 |
 
 ## Intent
@@ -48,10 +51,11 @@ Source: 저장소 소유자의 결정(2026-12-25, 설계를 이대로 짓는다)
 2. F2 지시를 돌보는 이가, 항목에 담았거나 답했거나 할 것이 없는 요구를 한 줄로 적는다 → 담은 요구는 그 항목이 지어질 때 「됨」이 된다.
 3. F3 원장을 돌보는 이가 번호 목록을 준다 → ==**번호마다 상태와 근거가 나오고, 열린 것만 골라 볼 수 있다**==.
 4. F4 권고 목록을 가진 이가 그 파일을 항목의 자리로 적는다 → 줄마다 시나리오의 증거로 상태가 나온다.
+5. F5 하는 이가 항목을 골라 일을 연다 → 그 일이 어느 마일스톤의 것인지 저절로 나오고, 걸리는 마일스톤이 없으면 까닭을 적어야 열린다.
 
 ## Step detail
 
-User names: `directives list`, `directives get`, `directives mark`, `works open`, `--directive`, `items list`, `milestones get`, `gate check`, `canon.yaml`, `research.json`, `built_by`, `scenarios`, `open_while`, `test_targets`, `require`, `not_applicable`, `unknown`, `DIRECTIVE_CONFLICT`, `NOT_SETTLED_HERE`, `directive_event`, `.gitignore`, `in_work`, `settled`, `answered`, `nothing`, `done`, `open`, `--left`, `--all`
+User names: `directives list`, `directives get`, `directives mark`, `works open`, `--directive`, `items list`, `milestones get`, `gate check`, `canon.yaml`, `research.json`, `built_by`, `scenarios`, `open_while`, `test_targets`, `require`, `not_applicable`, `unknown`, `DIRECTIVE_CONFLICT`, `NOT_SETTLED_HERE`, `directive_event`, `.gitignore`, `in_work`, `settled`, `answered`, `nothing`, `done`, `open`, `--left`, `--all`, `works list`, `works get`, `works describe`, `--milestone`, `--off-roadmap`, `WORK_MILESTONE_REQUIRED`, `roadmap`, `works`, `chains`
 
 ### F1 지시와 요구의 상태
 
@@ -123,6 +127,23 @@ items:
 - 근거는 역할마다 가장 나중의 증거다. `not_applicable`은 근거가 아니다. 게이트가 낡았다고 거절하는 증거도 근거가 아니다. 시험을 찾지 못했다고 게이트가 알리기만 한 것은 세고, 답에 그렇다고 적는다.
 - `open_while`은 아직 모자란 것을 적는 칸의 이름이다. 그 칸이 비어 있지 않으면 지어진 것이 아니고, 답에 그 칸 때문이라고 적는다. 칸이 없거나 `null`, 빈 글, 빈 목록, 빈 묶음이면 비어 있는 것이다. 수와 참거짓은 자리를 적어 거절한다.
 
+### F5 일이 드는 마일스톤
+
+```yaml
+roadmap:
+  works: require
+```
+
+- 일이 어느 마일스톤에 드는지는 두 길로 정한다. 마일스톤이 그 일을 이름으로 부르거나(`works`, `chains`), 마일스톤이 세는 항목 가운데 하나에 대한 일이다. 세는 항목은 마일스톤의 상태를 셀 때와 같다. 적힌 항목과 그 아래이고, 이름이 바뀌거나 나뉜 것은 따라간다. 여럿에 들면 모두 적는다.
+- `works list`와 `works get`이 일마다 마일스톤의 저장소, 번호, 제목을 답한다. `works list --milestone <번호>`는 그 마일스톤의 일만, `--milestone none`은 드는 곳이 없는 일만, `--milestone unknown`은 알 수 없는 일만 고른다.
+- 로드맵은 항목이 있는 저장소의 것을 읽는다. 일의 기록이 다른 저장소에 있어도 같다.
+- 로드맵을 읽지 못했으면 드는 곳이 없다고 하지 않고 `unknown`이라고 답한다. 서버가 그 저장소를 모르거나, 파일이 읽히지 않거나, 부르는 이가 볼 수 없는 저장소일 때다. 볼 수 없는 저장소는 이름을 적지 않고 수만 말한다.
+- `works: require`를 적은 저장소의 항목에 대한 일은, 드는 마일스톤이 하나도 없으면 `works open`이 `WORK_MILESTONE_REQUIRED`로 거절한다. 거절은 두 길을 보인다. 마일스톤이 부르는 항목을 고르거나, `--off-roadmap <까닭>`을 적는다. 까닭을 적으면 열린다.
+- 읽지 못했으면 묻지 않고 연다. 저장소가 없는 일도 묻지 않는다. 로드맵이 없기 때문이다.
+- 다른 도구에서 옮겨 온 일은 `works describe`로 항목을 적을 때 같은 것을 묻는다. 이미 열린 일은 설정을 켜도 멈추지 않고, 거두거나 끝내는 데에도 묻지 않는다.
+- 까닭은 일의 기록에 남고 `works get`이 보인다. 나중에 마일스톤이 그 항목을 부르면 그 마일스톤의 일이 되고, 까닭은 그대로 곁에 남는다.
+- 설정을 적지 않은 저장소에서는 묻지 않는다. 마일스톤을 항목에 다 이은 뒤에 켠다고 문서에 적는다. 그 전에 켜면 거의 모든 일이 까닭을 적게 된다.
+
 ## Acceptance
 
 - F1: 요구가 둘인 지시에서 하나를 부르는 일을 열고 끝내면, 그 요구만 열림, 하는 중, 됨으로 바뀌고 다른 하나는 열림이다.
@@ -134,7 +155,11 @@ items:
 - F3: 번호 1,000개, 일 4,000개, 담은 항목 1,000개에서 `directives list`가 걸린 시간과 메모리를 적는다. 2초를 넘으면 고친다.
 - F4: 시나리오 둘 가운데 하나의 마지막 증거가 실패이거나 `not_applicable`이면 그 줄은 열림이다. 일을 끝내도 지어짐이 되지 않는다.
 - F4: 모자란 것을 적은 칸을 비우면 지어짐이 된다. 줄에 적힌 번호의 시나리오가 없으면 그 번호가 답에 나온다.
-- 전체: 새 명령과 새 설정을 쓰지 않는 저장소에서 0.66과 달라지는 것은 하나다. `--directive`에 `directive:`를 붙인 번호를 거절한다. 0.66은 새 설정이 있는 `canon.yaml`을 거절하므로, 모두 올린 뒤에 적는다고 문서에 있다.
+- F5: 마일스톤이 절 하나를 부르면, 그 절이나 그 아래의 화면에 대한 일에 그 마일스톤이 나온다. 절의 이름이 바뀌어도 나온다. 로드맵에서 그 절을 빼면 일을 고치지 않아도 나오지 않는다.
+- F5: `works: require`인 저장소에서 어느 마일스톤도 부르지 않는 항목으로 일을 열면 거절되고, 까닭을 적으면 열려 `--milestone none`에 나온다.
+- F5: 기록이 다른 저장소에 있는 일도 같다. 그 로드맵을 읽지 못하면 일은 열리고 `unknown`으로 나온다. 볼 수 없는 저장소의 이름은 답 어디에도 없다.
+- F5: 일 4,000개와 마일스톤 200개에서 `works list`가 걸린 시간과 메모리를 0.66과 나란히 적는다.
+- 전체: 새 명령과 새 설정을 쓰지 않는 저장소에서 0.66과 달라지는 것은 둘이다. `--directive`에 `directive:`를 붙인 번호를 거절하고, 로드맵이 있으면 `works list`와 `works get`의 답에 마일스톤이 더해진다. 0.66은 새 설정이 있는 `canon.yaml`을 거절하므로, 모두 올린 뒤에 적는다고 문서에 있다.
 
 ## Questions and assumptions
 
@@ -142,6 +167,8 @@ items:
 - 가정: 요구의 번호는 원장이 준다. canon은 그 번호가 있는지 확인하지 않는다. 확인하려면 원장의 도구를 알아야 한다.
 - 가정: 열린 지시가 있다고 무엇을 막지 않는다. 막으라는 말도, 그래서 생긴 사고도 없다.
 - 가정: 담긴 항목의 상태는 그 항목이 있는 저장소에서 계산한 것을 쓴다. 서버가 그 저장소를 아직 새로 읽지 못했으면 읽지 못한 것으로 친다.
+- 가정: 까닭이 그럴듯한지 canon은 보지 않는다. 드는 곳이 없는 일의 목록을 읽는 이가 본다.
+- 가정: 일이 든 마일스톤이 이미 끝난 것이어도 묻지 않는다. 고칠 것이 뒤에 나오는 일이 있다.
 - 가정: 글이 비슷하다고 지시와 일을 잇지 않는다. 부른 번호로만 잇는다.
 
 ## Out of scope
@@ -150,5 +177,6 @@ items:
 - 제품판에 한 번에 주는 답
 - 이미 끝난 일에 지시의 번호를 뒤늦게 적어 넣는 일
 - 권고 목록의 줄을 시나리오와 잇는 일. 그 목록을 가진 이가 한다
+- 마일스톤을 항목에 잇는 일. 로드맵을 가진 이가 한다
 
 Approved: journey 2026-12-26T09:02:56Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MARJPV297WW8SEG7Y884P1CT)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MARJPV297WW8SEG7Y884P1CT) (code tree 6cfd4bc54f665dba2ce85215a17d537465fcce4c) (brief sha256:d175617832ee2dfe346395f30a1489d218f13b88943e919c0afe6d1223ac542c)
