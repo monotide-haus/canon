@@ -42,6 +42,7 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
         &[
             ".canon/index/records.json",
             ".canon/index/code.json",
+            ".canon/index/code.git-index",
             ".canon/index/.gitignore",
         ],
     ),

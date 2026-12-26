@@ -463,17 +463,42 @@ fn on_index(
 }
 
 /// The change time and the modification time of a file, each as the seconds and nanoseconds an index entry holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Times {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "[u32; 4]", into = "[u32; 4]")]
+pub(crate) struct Times {
     /// Always zero where the system has none.
     changed: (u32, u32),
     modified: (u32, u32),
 }
 
+impl From<[u32; 4]> for Times {
+    fn from([changed, changed_nanos, modified, modified_nanos]: [u32; 4]) -> Self {
+        Self {
+            changed: (changed, changed_nanos),
+            modified: (modified, modified_nanos),
+        }
+    }
+}
+
+impl From<Times> for [u32; 4] {
+    fn from(times: Times) -> Self {
+        let (changed, modified) = (times.changed, times.modified);
+        [changed.0, changed.1, modified.0, modified.1]
+    }
+}
+
 impl Times {
+    /// Whether the file was modified longer than `ago` before now: one changed later may change again within one tick of
+    /// the file system's clock and keep these times.
+    pub(crate) fn older_than(self, ago: std::time::Duration) -> bool {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .is_ok_and(|now| now.as_secs().saturating_sub(self.modified.0.into()) > ago.as_secs())
+    }
+
     /// The times of the file at `path` now; `None` when there is none.
     #[cfg(unix)]
-    fn of(path: &Path) -> Option<Self> {
+    pub(crate) fn of(path: &Path) -> Option<Self> {
         use std::os::unix::fs::MetadataExt as _;
         let file = std::fs::symlink_metadata(path).ok()?;
         // An index entry keeps the low 32 bits.
@@ -485,7 +510,7 @@ impl Times {
     }
 
     #[cfg(not(unix))]
-    fn of(path: &Path) -> Option<Self> {
+    pub(crate) fn of(path: &Path) -> Option<Self> {
         let modified = std::fs::symlink_metadata(path).ok()?.modified().ok()?;
         let since = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
         Some(Self {
@@ -851,6 +876,23 @@ impl Scratch {
         is_code(path, &self.roots, &self.exclude)
     }
 
+    /// The entries of `records` (as [`Filtered::kept`] holds them) that lie in the repository's directory, each with
+    /// its path from there; `None` when one of those paths is not UTF-8.
+    fn own_records<'a>(&self, records: &'a [u8]) -> Option<Vec<(&'a str, &'a [u8])>> {
+        records
+            .split_inclusive(|&b| b == 0)
+            .filter_map(|record| {
+                let tab = record.iter().position(|&b| b == b'\t')?;
+                let path = record[tab + 1..].strip_prefix(self.prefix.as_slice())?;
+                Some(
+                    std::str::from_utf8(path.strip_suffix(b"\0").unwrap_or(path))
+                        .ok()
+                        .map(|path| (path, record)),
+                )
+            })
+            .collect()
+    }
+
     /// The size of the committed blob of each of `entries`, in their order: none for a submodule, and none for an object
     /// that is not in the object store (a partial clone).
     fn blob_sizes(&self, entries: &[Entry<'_>]) -> Result<Vec<Option<u64>>, String> {
@@ -921,29 +963,36 @@ impl Scratch {
         if let Some(last) = last.filter(|last| last.kept == keep) {
             return Ok(last);
         }
-        if !dropped {
-            let tree = text(git(repo, index, &["write-tree"], None)?);
-            return Ok(Filtered {
-                tree,
-                any,
-                kept: keep,
-            });
-        }
-        std::fs::remove_file(self.index.index_file()).map_err(|e| e.to_string())?;
-        git(
-            repo,
-            index,
-            &["update-index", "-z", "--index-info"],
-            Some(&keep),
-        )?;
-        // Every entry comes from a commit or from `git add`. The new index has no trees that vouch for the objects, and
-        // git would look for each: one that a partial clone lacks is not needed for the id.
-        let tree = text(git(repo, index, &["write-tree", "--missing-ok"], None)?);
+        let tree = if dropped {
+            self.rewritten(&keep)?
+        } else {
+            text(git(repo, index, &["write-tree"], None)?)
+        };
         Ok(Filtered {
             tree,
             any,
             kept: keep,
         })
+    }
+
+    /// Make the temporary index hold `records` and nothing else, none with a stat, and write their tree.
+    fn rewritten(&self, records: &[u8]) -> Result<String, String> {
+        let (repo, index) = (self.repo.as_path(), Some(&self.index));
+        std::fs::remove_file(self.index.index_file()).map_err(|e| e.to_string())?;
+        git(
+            repo,
+            index,
+            &["update-index", "-z", "--index-info"],
+            Some(records),
+        )?;
+        // Every entry comes from a commit or from `git add`. The new index has no trees that vouch for the objects, and
+        // git would look for each: one that a partial clone lacks is not needed for the id.
+        Ok(text(git(
+            repo,
+            index,
+            &["write-tree", "--missing-ok"],
+            None,
+        )?))
     }
 
     fn read_commit(&self, sha: &str) -> Result<(), String> {
@@ -969,16 +1018,44 @@ impl Scratch {
         Ok(None)
     }
 
-    /// The code tree of the working tree, over the commit the temporary index holds.
-    fn added(&self, last: Option<Filtered>) -> Result<Filtered, String> {
-        git(
-            &self.repo,
-            Some(&self.index),
-            &["add", "-A", "--", "."],
-            None,
-        )?;
+    /// The code tree of the working tree, over the commit the temporary index holds. `only` are the files that may differ
+    /// from what the index holds: `git add` then reads no other. Without it, the whole directory.
+    fn added(&self, only: Option<Named<'_>>, last: Option<Filtered>) -> Result<Filtered, String> {
+        let (repo, index) = (self.repo.as_path(), Some(&self.index));
+        let Some(only) = only else {
+            git(repo, index, &["add", "-A", "--", "."], None)?;
+            return self.filtered(last);
+        };
+        // A file the index holds is updated without a look at the ignore rules: named to `git add -A` in an ignored
+        // directory, it is refused. It goes first, so that a file or a folder that took its place finds it gone.
+        for (how, files) in [("-u", only.held), ("-A", only.new)] {
+            // with no file named, `git add` would take every one
+            if files.is_empty() {
+                continue;
+            }
+            let args = [
+                "--literal-pathspecs",
+                "add",
+                how,
+                "--pathspec-from-file=-",
+                "--pathspec-file-nul",
+            ];
+            let named: Vec<u8> = files
+                .iter()
+                .flat_map(|path| path.bytes().chain([0]))
+                .collect();
+            git(repo, index, &args, Some(&named))?;
+        }
         self.filtered(last)
     }
+}
+
+/// The files of a working tree that may differ from an index, relative to the repository.
+#[derive(Clone, Copy)]
+struct Named<'a> {
+    /// Those the index has an entry for.
+    held: &'a [&'a str],
+    new: &'a [&'a str],
 }
 
 /// The code entries of a temporary index and the tree they make.
@@ -1146,7 +1223,7 @@ impl Kept {
 fn read_fresh(repo: &Path, of: (PathBuf, Option<String>)) -> Result<Reading, CliError> {
     let scratch = Scratch::open(repo)?;
     let seed = scratch.seed(of.1.as_deref()).map_err(uncomputed)?;
-    let read = scratch.added(None).map_err(uncomputed)?;
+    let read = scratch.added(None, None).map_err(uncomputed)?;
     let dirty = seed.map(|seed| read.differs_from(&seed, &scratch.prefix));
     Ok(Reading {
         of,
@@ -1172,7 +1249,10 @@ fn read_kept(
         .take()
         .filter(|held| held.of == key && held.settings == settings && held.restored());
     let (scratch, seed, read) = if let Some(held) = stands {
-        let read = held.scratch.added(Some(held.last)).map_err(uncomputed)?;
+        let read = held
+            .scratch
+            .added(None, Some(held.last))
+            .map_err(uncomputed)?;
         (held.scratch, Some(held.seed), read)
     } else {
         let scratch = Rc::new(Scratch::open(repo)?);
@@ -1180,7 +1260,7 @@ fn read_kept(
         // Without the copy nothing is kept, and the next command seeds again.
         let seed =
             seed.filter(|_| copy_index(scratch.index.index_file(), &scratch.seeded()).is_ok());
-        let read = scratch.added(None).map_err(uncomputed)?;
+        let read = scratch.added(None, None).map_err(uncomputed)?;
         (scratch, seed, read)
     };
     let dirty = seed
@@ -1298,6 +1378,100 @@ fn worktree_code_tree(repo: &Path, head: Option<String>) -> Result<CodeTree, Cli
         tree: reading.tree.clone(),
         dirty,
     })
+}
+
+/// `HEAD`'s code in a temporary index, which a later computation of the working tree's code tree starts from
+/// ([`code_tree_from`]).
+#[derive(Debug)]
+pub(crate) struct Start {
+    /// The index file: every entry as committed, none with a stat, so that `git add` reads each file it is given.
+    pub(crate) index: Vec<u8>,
+    /// `HEAD`'s code tree: that of a working tree in which no code file differs from it.
+    pub(crate) tree: String,
+}
+
+/// What [`code_tree_keeping`] computed, and what a later computation can start from.
+#[derive(Debug)]
+pub(crate) struct Computed {
+    pub(crate) tree: String,
+    pub(crate) start: Start,
+    /// The code files of the computed tree, relative to the repository.
+    pub(crate) files: Vec<String>,
+    /// Those of `HEAD`, in the order of the index, each with whether the computed tree holds it as committed.
+    pub(crate) committed: Vec<(String, bool)>,
+}
+
+/// The working tree's code tree over commit `head`, computed as [`code_tree`] computes it. `before` is told the code
+/// files of `head` before any of them is read from disk. `None` where git does not answer or a path is not UTF-8:
+/// [`code_tree`] then says why.
+pub(crate) fn code_tree_keeping(
+    repo: &Path,
+    head: &str,
+    before: impl FnOnce(&[&str]),
+) -> Option<Computed> {
+    let scratch = Scratch::open(repo).ok()?;
+    scratch.seed(Some(head)).ok()?;
+    copy_index(scratch.index.index_file(), &scratch.seeded()).ok()?;
+    let committed = scratch.filtered(None).ok()?;
+    let records = committed.kept.clone();
+    scratch.rewritten(&records).ok()?;
+    let start = Start {
+        index: std::fs::read(scratch.index.index_file()).ok()?,
+        tree: committed.tree.clone(),
+    };
+    let own = scratch.own_records(&records)?;
+    before(&own.iter().map(|(path, _)| *path).collect::<Vec<_>>());
+    copy_index(&scratch.seeded(), scratch.index.index_file()).ok()?;
+    let now = scratch.added(None, Some(committed)).ok()?;
+    let found = scratch.own_records(&now.kept)?;
+    let held: HashSet<&[u8]> = found.iter().map(|(_, record)| *record).collect();
+    Some(Computed {
+        start,
+        committed: own
+            .iter()
+            .map(|(path, record)| (path.to_string(), held.contains(record)))
+            .collect(),
+        files: found.iter().map(|(path, _)| path.to_string()).collect(),
+        tree: now.tree,
+    })
+}
+
+/// The working tree's code tree from the index `start` holds ([`Start::index`]): `git add` is given the files `held`,
+/// which `start` has, and `new`, which it has not, and reads no other: every other code file has to be as `start` has it.
+/// `staged` are those of `new` that git may ignore: `git add -A` leaves an ignored one out, and refuses to be named one.
+/// `None` where git does not answer.
+pub(crate) fn code_tree_from(
+    repo: &Path,
+    start: &[u8],
+    held: &[&str],
+    new: &[&str],
+    staged: &[&str],
+) -> Option<String> {
+    let scratch = Scratch::open(repo).ok()?;
+    std::fs::write(scratch.index.index_file(), start).ok()?;
+    let ignored = if staged.is_empty() {
+        Vec::new()
+    } else {
+        let mut args = vec![
+            "--literal-pathspecs",
+            "ls-files",
+            "-z",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--",
+        ];
+        args.extend_from_slice(staged);
+        on_index(repo, &scratch.index, &args, None).ok()?
+    };
+    let ignored: HashSet<&[u8]> = ignored.split(|&b| b == 0).collect();
+    let new: Vec<&str> = new
+        .iter()
+        .copied()
+        .filter(|path| !ignored.contains(path.as_bytes()))
+        .collect();
+    let only = Named { held, new: &new };
+    Some(scratch.added(Some(only), None).ok()?.tree)
 }
 
 /// The code of the working tree as it is now, held in a scratch object directory so that the code tree

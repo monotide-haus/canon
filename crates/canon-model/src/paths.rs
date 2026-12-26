@@ -232,6 +232,9 @@ pub const RECORD_INDEX_FILE: &str = ".canon/index/records.json";
 /// working tree's with what it was computed from. Derived from git's repository alone.
 pub const CODE_TREE_FILE: &str = ".canon/index/code.json";
 
+/// `HEAD`'s code in an index of git's format, which [`CODE_TREE_FILE`] names by its digest.
+pub const CODE_INDEX_FILE: &str = ".canon/index/code.git-index";
+
 /// The `.gitignore` line covering [`INDEX_DIR`].
 pub const INDEX_GITIGNORE: &str = ".canon/index/";
 
@@ -328,6 +331,7 @@ mod tests {
             INDEX_FILE,
             RECORD_INDEX_FILE,
             CODE_TREE_FILE,
+            CODE_INDEX_FILE,
             INDEX_GITIGNORE,
             WORKS_DB_FILE,
             WORKS_DB_GITIGNORE,
