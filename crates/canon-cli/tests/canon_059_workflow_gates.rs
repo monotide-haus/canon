@@ -1513,8 +1513,8 @@ steps:
             "resolved path escapes the repository root",
         );
         std::fs::remove_file(&receipt).unwrap();
-        std::fs::copy(&copy, &receipt).unwrap();
-    }
+        std::fs::copy(&copy, &receipt).unwrap()
+    };
     // A record somebody wrote by hand with a path that climbs out.
     let mut climbing = WorkflowEvent::new(
         Envelope::current(
