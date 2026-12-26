@@ -1261,7 +1261,15 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
     let mut files: Vec<PathBuf> = [
-        "", "run", "search", "remote", "workflow", "works", "items", "roadmap", "directives",
+        "",
+        "run",
+        "search",
+        "remote",
+        "workflow",
+        "works",
+        "items",
+        "roadmap",
+        "directives",
     ]
     .iter()
     .flat_map(|dir| {
