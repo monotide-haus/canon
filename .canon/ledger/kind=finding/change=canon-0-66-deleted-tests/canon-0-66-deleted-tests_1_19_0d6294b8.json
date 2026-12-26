@@ -1,0 +1,36 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T16:02:29.550794317Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:005283fe6dc8408b95e51ce1184939cc8e3b253258841fcb76b6bfa2966e6eaa",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "fn works_open_22_an_opening_says_which_repositories_were_not_compared() {",
+    "prefix": "ITLE), \"{shown:#}\");\n}\n\n#[test]\n",
+    "suffix": "\n    let world = World::new();\n "
+  },
+  "file_ref": "crates/canon-server/tests/works.rs:960",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "resolution_sha": "e8017cfe11e7e78132a288128180155f043ebcc2",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "works.open.22"
+  ],
+  "schema": 3,
+  "seq": 19,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "\"Refused with a time to try again\" is asserted only as the substring \"retry\" in the serialized error, which the retryable field of every such error also satisfies. Assert the retry time itself.",
+  "worktree_dirty": false
+}

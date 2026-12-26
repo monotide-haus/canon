@@ -1,0 +1,1 @@
+Read the scenario and its case in crates/canon-server/tests/works.rs: the answer and the record name the unread repository, and an unreadable own repository is refused with a retry time. Passed in the JUnit reports of Test run 51966864572 at 0915fb28; the reviewer did not run any test.
