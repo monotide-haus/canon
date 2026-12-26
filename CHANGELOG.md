@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.66.0 (unreleased)
+## 0.66.0 (2026-12-28)
 
 canon knows where an item of a design went when the design changes (`canon-0-66-milestones`).
 
