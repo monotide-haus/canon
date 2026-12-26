@@ -929,6 +929,24 @@ fn atip_reasons_12_a_detached_signature_the_system_fails_to_read_is_strategy_sig
     );
 }
 
+/// atip.reasons.12: `ROADMAP_UNAVAILABLE`: the roadmap whose milestone picks the works of a list. A list that names none answers.
+#[test]
+fn atip_reasons_12_a_roadmap_the_system_fails_to_read_is_roadmap_unavailable() {
+    let dir = repo();
+    let d = dir.path();
+    fs::create_dir_all(d.join("spec")).unwrap();
+    let roadmap = r#"{"schemaVersion":2,"milestones":[{"id":"first","title":"First","order":1,"links":{"release":{"tagPrefix":"v","version":"1.0.0"}}}]}"#;
+    fs::write(d.join("spec/roadmap.json"), roadmap).unwrap();
+    let seam = Some("*/spec/roadmap.json");
+    let list = ["works", "list", "--milestone", "first"];
+    let answer = ok(d, &list);
+    assert_eq!(answer["data"]["works"], serde_json::json!([]), "{answer}");
+    let out = run(d, seam, &[], &list);
+    unavailable(&out, "ROADMAP_UNAVAILABLE", &["works", "list"]);
+    let all = run(d, seam, &[], &["works", "list"]);
+    assert!(all.status.success(), "{}", body(&all));
+}
+
 /// atip.reasons.12: every `_UNAVAILABLE` code of the registry is driven above, or is no read: a lock, a port or a warning of a snapshot. A code
 /// of the registry that is neither is a call site with no proof.
 #[test]
@@ -949,6 +967,7 @@ fn atip_reasons_12_every_unavailable_code_is_driven_by_a_test_here_or_is_no_read
         "REPO_UNAVAILABLE",
         "RETENTION_STORE_UNAVAILABLE",
         "REVIEW_ARTIFACT_UNAVAILABLE",
+        "ROADMAP_UNAVAILABLE",
         "SPEC_ROOT_UNAVAILABLE",
         "STRATEGY_SIGNATURE_UNAVAILABLE",
     ];

@@ -234,7 +234,7 @@ pub(crate) fn contained_text(
             std::io::Error::new(std::io::ErrorKind::InvalidData, e)
         })));
     }
-    Ok(resolve_contained_file(repo, rel)?.map(std::fs::read_to_string))
+    Ok(resolve_contained_file(repo, rel)?.map(canon_store::eio::read_to_string))
 }
 
 /// Normalize a repo-relative path to forward slashes without a leading `./`.
