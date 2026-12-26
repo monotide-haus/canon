@@ -130,3 +130,13 @@ Feature: milestones state
     Given a way that ends in a dropped item, and two lines that lead back to each other
     When the end of the way is asked for
     Then the first gives the dropped item and the second none
+
+  # canon: {"schema":1,"at":"2026-12-26T04:56:21Z","actor":{"agent_id":"canon-milestones-066","role":"implementer"}}
+  @subject:milestones
+  @case:happy
+  @flow:canon-0-66-milestones.F2
+  @milestones.state.14
+  Scenario: A work nobody looked at since the item changed is named until somebody does
+    Given a milestone that counts an item a finished work built, and one that counts that work
+    When the item is marked as changed, and somebody then looks at it for the work
+    Then each milestone names the work as not looked at since, and then no longer

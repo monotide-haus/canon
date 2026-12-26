@@ -192,6 +192,32 @@ fn milestones_state_12_a_renamed_or_split_item_is_counted_without_a_change_of_th
 }
 
 #[test]
+fn milestones_state_14_a_work_nobody_looked_at_since_the_item_changed_is_named_until_somebody_does()
+{
+    let shop = shop();
+    let work = build(&shop, "design#login");
+    roadmap(
+        &shop,
+        &[
+            ("items", json!({"items": ["design#login"]})),
+            ("works", json!({"works": [work]})),
+        ],
+    );
+    let waiting = |id: &str| get(&shop, id)["milestone"].get("notLookedAtSince").cloned();
+    assert_eq!((waiting("items"), waiting("works")), (None, None));
+
+    let mark = ["items", "mark", "design#login"];
+    let changed = [&mark[..], &["--changed", "--decision", "#7"]].concat();
+    shop.ok("ada", &changed);
+    let named = Some(json!([{"kind": "work", "id": work}]));
+    assert_eq!((waiting("items"), waiting("works")), (named.clone(), named));
+
+    let looked = [&mark[..], &["--looked", "--for", &work]].concat();
+    shop.ok("ada", &looked);
+    assert_eq!((waiting("items"), waiting("works")), (None, None));
+}
+
+#[test]
 fn milestones_works_01_a_work_of_a_repository_that_is_not_read_makes_the_state_unknown() {
     let mut server = Server::of(["acme/shop".to_string(), "acme/other".to_string()]);
     let opened = server.run("acme/other", "ada", &["works", "open", "design#login"]);
