@@ -1,0 +1,37 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T16:04:25.388760233Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:b1706e4e4ace10d706571394f689c2294f931b563d4c59f24071430489df62c3",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "fn format_cutover_02_an_unfinished_journal_fails_closed() {",
+    "prefix": "IGRATION_REQUIRED\");\n}\n\n#[test]\n",
+    "suffix": "\n    let dir = init_clean_repo()"
+  },
+  "file_ref": "crates/canon-cli/tests/record_format_058b.rs:468",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "The scenario text now names only the unfinished journal the test writes.",
+  "resolution_code_tree": "ae633aaeafb30d4b192a86e10e2dea97dfc4eb72",
+  "resolution_sha": "9c791375c1ddfd4d0130b4aa5a29d5d0ef28c0ae",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "format.cutover.02"
+  ],
+  "schema": 3,
+  "seq": 8,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "The named test writes only a journal in state \"writing\". Nothing shows a publish_pending journal or an unpublished remote migration commit being refused, and the source holds no publish_pending state: align the scenario or add the case.",
+  "worktree_dirty": false
+}
