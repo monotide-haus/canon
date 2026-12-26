@@ -451,15 +451,26 @@ pub fn repair(
                 }
             }
             _ => {
-                // atMostOne, or an exactlyOne with several given: keep the one under test, else the first.
-                let mut kept = false;
-                for name in &names {
-                    if !given.contains_key(name) {
-                        continue;
-                    }
-                    if (!names.contains(&keep.to_string()) || name == keep) && !kept {
-                        kept = true;
-                    } else {
+                // atMostOne, or an exactlyOne with several given: keep the one under test, else one it requires, else the first.
+                let is_required = |name: &String| {
+                    rules.iter().any(|rule| {
+                        rule.rule == RuleKind::Requires
+                            && rule.when.as_ref().is_some_and(|when| when.name == keep)
+                            && rule.targets.contains(name)
+                    })
+                };
+                let held: Vec<&String> = names
+                    .iter()
+                    .filter(|name| given.contains_key(*name))
+                    .collect();
+                let kept = held
+                    .iter()
+                    .find(|name| name.as_str() == keep)
+                    .or_else(|| held.iter().find(|name| is_required(name)))
+                    .or(held.first())
+                    .copied();
+                for name in held {
+                    if Some(name) != kept {
                         assignment.remove(name);
                     }
                 }

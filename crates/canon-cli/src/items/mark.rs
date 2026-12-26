@@ -5,7 +5,7 @@ use chrono::Utc;
 use rusqlite::params;
 
 use super::say::{say, Call, ItemLineReport};
-use crate::cli::items::ItemMarkArgs;
+use crate::cli::items::{ItemMarkArgs, MarkArg};
 use crate::cli_error::{failed, refused, CliError};
 use crate::works::{act, found, hold};
 
@@ -58,27 +58,28 @@ fn looked_for(call: &Call<'_>, item: &str, given: &str) -> Result<WorkId, CliErr
 
 fn mark(args: &ItemMarkArgs) -> Result<(ItemLineReport, bool), CliError> {
     let asked = serde_json::json!({
-        "call": "items mark", "item": args.item, "note": args.note, "changed": args.changed, "looked": args.looked,
+        "call": "items mark", "item": args.item, "mark": format!("{:?}", args.mark),
         "reason": args.reason, "decision": args.decision, "for": args.for_work,
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     let (event, new) = call.record(|call| {
         call.require_here(&args.item)?;
         let item = args.item.clone();
-        if args.note {
-            return Ok(ItemContent::Note {
+        Ok(match args.mark {
+            MarkArg::Note => ItemContent::Note {
                 item,
                 reason: args.reason.clone().unwrap_or_default(),
-            });
-        }
-        if args.changed {
-            return Ok(ItemContent::Changed {
+            },
+            MarkArg::Changed => ItemContent::Changed {
                 item,
                 decision: args.decision.clone().unwrap_or_default(),
-            });
-        }
-        let work = looked_for(call, &item, args.for_work.as_deref().unwrap_or_default())?;
-        Ok(ItemContent::Looked { item, work })
+            },
+            MarkArg::Looked => {
+                let given = args.for_work.as_deref().unwrap_or_default();
+                let work = looked_for(call, &item, given)?;
+                ItemContent::Looked { item, work }
+            }
+        })
     })?;
     Ok((call.report(&event)?, new))
 }

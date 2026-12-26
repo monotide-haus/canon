@@ -15,14 +15,14 @@ pub enum ItemCommand {
     List(ItemListArgs),
     /// Say where an item of a design went: only its name changed, it became another one, several, or is not built
     #[command(
-        after_help = "Examples:\n  canon items replace design#login --same design#sign-in\n  canon items replace design#login --changed design#sign-in\n  canon items replace design#login --split design#code --split design#link\n  canon items replace design#login --dropped --decision '#412' --by design#sign-in\n  canon items replace --source screens --dropped --decision decision:77\n  canon items replace design#login --same design#sign-in --diff 3f2a91bc..HEAD\n\nThe old id may be gone from the files: it is known when it stood where this branch left the default one, or at the\nbase of --diff, or when a line speaks of it. A new one is there. `--same` with the old id itself says that the item came back. A later line wins over an earlier one."
+        after_help = "Examples:\n  canon items replace design#login --same design#sign-in\n  canon items replace design#login --changed design#sign-in\n  canon items replace design#login --split design#code --split design#link\n  canon items replace design#login --dropped --decision '#412' --instead design#sign-in\n  canon items replace --source screens --dropped --decision decision:77\n  canon items replace design#login --same design#sign-in --diff 3f2a91bc..HEAD\n\nThe old id may be gone from the files: it is known when it stood where this branch left the default one, or at the\nbase of --diff, or when a line speaks of it. A new one is there. `--same` with the old id itself says that the item came back. A later line wins over an earlier one."
     )]
     Replace(ItemReplaceArgs),
     /// Put an item off until a day is over; then it is open again
     Defer(ItemDeferArgs),
     /// Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since
     #[command(
-        after_help = "Examples:\n  canon items mark design#principles --note --reason 'it only explains'\n  canon items mark design#login --changed --decision '#412'\n  canon items mark design#login --looked --for 5ad569a6\n\n`--changed` lists the works, the scenarios and the milestones that name the item. `canon items list` shows each of these works\nand scenarios until whoever works on it looked, or the scenario was reviewed again. A changed wording asks for nothing."
+        after_help = "Examples:\n  canon items mark design#principles note --reason 'it only explains'\n  canon items mark design#login changed --decision '#412'\n  canon items mark design#login looked --for 5ad569a6\n\n`changed` lists the works, the scenarios and the milestones that name the item. `canon items list` shows each of these works\nand scenarios until whoever works on it looked, or the scenario was reviewed again. A changed wording asks for nothing."
     )]
     Mark(ItemMarkArgs),
 }
@@ -71,7 +71,7 @@ pub struct ItemReplaceArgs {
     pub decision: Option<String>,
     /// An item that takes the place of a dropped one; several times for several
     #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
-    pub by: Vec<String>,
+    pub instead: Vec<String>,
     /// Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one
     #[arg(long, value_name = "REF")]
     pub diff: Option<String>,
@@ -106,20 +106,22 @@ pub struct ItemDeferArgs {
     pub json: bool,
 }
 
+/// What `canon items mark` says of an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum MarkArg {
+    Note,
+    Changed,
+    Looked,
+}
+
 #[derive(Debug, Args)]
 pub struct ItemMarkArgs {
     /// The item, as `<source>#<item>`
     #[arg(id = "item", value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
     pub item: String,
-    /// There is nothing to build; goes with --reason
-    #[arg(long)]
-    pub note: bool,
-    /// It kept its id and means something else now; goes with --decision
-    #[arg(long)]
-    pub changed: bool,
-    /// Whoever works on it looked at the changed item; goes with --for
-    #[arg(long)]
-    pub looked: bool,
+    /// `note`: there is nothing to build, with --reason; `changed`: it kept its id and means something else now, with --decision; `looked`: whoever works on it looked at the changed item, with --for
+    #[arg(value_enum, value_name = "MARK")]
+    pub mark: MarkArg,
     /// Why there is nothing to build, in one line
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub reason: Option<String>,
