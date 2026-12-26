@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:09.972430128Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:e75767753e51849cde2e942e035d222863de417dba7950a314f1d5041a7b5ecc",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"canon stores the reference and the state, never the text\" (Directives) | F1. 기록에는 번호, 상태, 근거만 있다. 말씀을 적는 칸이 없다 | 없음 |",
+    "prefix": ". 담기만 하고 아무도 짓지 않으면 열린 것으로 센다 |\n",
+    "suffix": "\n| \"A directive can ask for seve"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:18",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 30,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "18: The table says that there is no field for the words of a directive, and `--reason` (lines 74 and 75) is free text in a record that is never changed or taken away, and that everybody who reads the repository reads. No irreversible act is unnamed in the brief otherwise: line 80 says that lines are only added. Fix: say in the help of `--reason` that it is the reason of whoever writes it, never the words of the directive, and that it stays in the records.",
+  "worktree_dirty": false
+}

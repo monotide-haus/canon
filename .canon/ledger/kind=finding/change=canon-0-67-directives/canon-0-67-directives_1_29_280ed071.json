@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:09.876679417Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:54b6864584bc7cac05e201dd0a9ccdc8256fdd410160179c9d5c15863b26a405",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 시나리오의 근거는 가장 나중의 증거다. `not_applicable`은 근거가 아니다.",
+    "prefix": "도 지어진 것이 아니다. 답에 그 칸 때문이라고 적는다.\n",
+    "suffix": "\n- 시험이 지워진 시나리오는 게이트의 판단을 따른다. `"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:103",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 29,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "103: \"The last evidence\" is not what stage 3 computes: it takes the last record of each role, and all of them have to be faithful. With one record overall, a later pass of one role would hide the failure of another. Fix: write \"the last evidence of each role\".",
+  "worktree_dirty": false
+}

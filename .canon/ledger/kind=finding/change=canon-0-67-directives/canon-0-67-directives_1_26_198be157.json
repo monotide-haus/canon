@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:09.575550745Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:40013de23f5ed6c8b1778ae09a49715bb53531575978712419e0fa25667e26df",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 시험이 지워진 시나리오는 게이트의 판단을 따른다. `test_targets`가 `require`이면 근거가 아니다. 알리기만 하는 설정이면 근거로 세고, 답에 시험을 찾지 못했다고 적는다.",
+    "prefix": "증거다. `not_applicable`은 근거가 아니다.\n",
+    "suffix": "\n- 적힌 번호의 시나리오가 없으면 그 줄은 열림이고, 답"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:104",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 26,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "104: The sentence on a deleted test follows `test_targets`, but the gate does not in every case: a record that names its test file fails the gate when the file or the function is gone, whatever `test_targets` says (docs/design/test-targets.md, By file). Sequence: such a file is deleted and the setting only warns; the gate refuses the record and the row is still built. Fix: say that evidence the gate refuses as stale is no ground under either setting, and that only what the gate merely tells is counted and named.",
+  "worktree_dirty": false
+}

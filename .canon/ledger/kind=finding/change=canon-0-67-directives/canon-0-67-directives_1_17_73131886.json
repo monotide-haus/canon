@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:08.699798699Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:fb179c7ee844e184f9b132915d59cf12ae04f1b5413656756a3463966a2f58b5",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 옮겨 온 일이 적어 둔 지시 번호도 똑같이 센다.",
+    "prefix": "는지 canon이 알 수 없으므로 그 일을 곁에 보인다.\n",
+    "suffix": "\n\n### F2 일이 필요 없는 요구\n\n| 명령 | 뜻 |"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:66",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 17,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "66: A finished work brought in from another tool cannot be judged by lines 60 and 64: it has no kind and no result rows (crates/canon-cli/src/works/index.rs writes neither for an import), only `closed`, a reason and words. Counted `the same`, either a finished study makes a request done, or no imported work ever does. Fix: say that an imported work that ended as closed and that nobody described is shown beside the request and does not make it done; with `works describe` it counts like any other only when it is closed here.",
+  "worktree_dirty": false
+}

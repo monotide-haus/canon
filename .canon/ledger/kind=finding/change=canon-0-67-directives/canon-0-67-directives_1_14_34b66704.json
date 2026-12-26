@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:08.406595267Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:c248bd5c4e09094bc50a08f33c4bde855d52c11f1fe9b0d5b31d7d9bbb5a243b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 일은 지금처럼 `directive:<번호>`를 대상이나 근거로 부른다. 뒤에 `/<몇째>`를 붙이면 그 요구 하나만이다. 몇째는 1부터 세는 수다. 다른 꼴은 거절한다.",
+    "prefix": "ETTLED_HERE`\n\n### F1 일이 부르는 지시\n\n",
+    "suffix": "\n- 상태는 하나다. 여럿에 맞으면 위의 것이 이긴다.\n\n"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:53",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 14,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "53: The part is written `/<n>` behind a number that line 23 takes letter for letter from any tool, and today a number may hold a slash (`^[^\\s]{1,64}$`; imports too). `board/41` was a whole directive in 0.66 and would become part 41 of `board`, done when its work ends; `board/x` would be refused, against line 117. Fix: say which it is: the part follows the last slash only when the asker writes it with a sign no number may hold, or numbers with a slash are refused from now on, and then say so in the table and in line 117, with what happens to those already recorded.",
+  "worktree_dirty": false
+}
