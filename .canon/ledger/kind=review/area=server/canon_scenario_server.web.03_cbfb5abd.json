@@ -1,0 +1,49 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-066-last-b/gap-web-03.txt",
+      "sha256": "f833bea296cd3346b3401da5f652e9aeb78be61da334257a2f0ebf430bfe1919"
+    }
+  ],
+  "at": "2026-12-26T16:59:31.449630922Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "a2042418488320c8aa27d964afdd5d86cfe3777e",
+  "digest": "sha256:f8b1fd3cf26ad398be09543a2a52b880926e6573227fa06d715230415937e6ac",
+  "kind": "review",
+  "pin": "141055673d88a17dd39a63095c8e4586c458ffb5",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server.web.03 a click that gets no answer does not say that nothing was approved",
+          "junit:server.web.03 an approval beside a changed policy says the gate stays closed",
+          "junit:server.web.03 an approval that is recorded stays approved when the page cannot be read again",
+          "junit:server.web.03 the approval box does not move in any frame while the approval is shown, on a phone and a wide window",
+          "junit:server.web.03 the click sends the digest the page showed, and the page then says who approved",
+          "junit:server_web_03_a_click_on_the_web_approves_the_brief_alone",
+          "junit:server_web_03_a_listed_person_approves_a_brief_by_one_click"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "44fee89679b48a4a978d335e31ab556d096b8916628cbc8156da5c383dd4454d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "141055673d88a17dd39a63095c8e4586c458ffb5"
+  },
+  "review_id": "01MASMP4QS41MBVSVVRVW2B0GB",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.web.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

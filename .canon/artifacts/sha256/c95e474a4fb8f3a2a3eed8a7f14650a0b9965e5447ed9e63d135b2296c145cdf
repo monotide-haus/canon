@@ -1,0 +1,1 @@
+Read both cases in crates/canon-server/tests/archive.rs: a second run is refused while one sends, and a run another server beat starts over with DuckLake's own retry off (the script's skip of held records is not asserted by them). Both passed in Test run 51966864572 at 0915fb28; the reviewer did not run any test.
