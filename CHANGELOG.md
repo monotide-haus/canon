@@ -36,6 +36,7 @@ A repository can let a plan review that approved count for later edits of the br
 - A delegated decision went on when an approval record of the change did not read, so it could replace a person's approval nobody saw. It is refused with `RECORD_CORRUPT`, which names the file; a person is only warned.
 - `canon briefs approve --delegated` did not see a `blocker` recorded with `--no-promote` and not promoted yet. It counts as open now (`OPEN_BLOCKER`).
 - `canon briefs approve` read the brief more than once, so a file saved in that moment could be approved under a `--digest` of the text before. It reads the brief once.
+- `canon evidence add` and `canon evidence approval-payload` answered `COMMIT_REQUIRED` for a `canon.yaml` the system refuses to read, and pointed at git. They answer `CONFIG_DENIED`, as every other reader of the file does.
 
 ## 0.66.0 (2026-12-28)
 

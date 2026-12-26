@@ -734,19 +734,14 @@ fn atip_reasons_12_every_reader_of_the_plan_corpus_answers_by_the_cause_of_an_un
         );
         fs::remove_dir(&canon_yaml).unwrap();
         fs::write(&canon_yaml, &original).unwrap();
-        // A read the system refuses (`evidence add` and `evidence approval-payload` take the code tree of the repository first, which git cannot take
-        // with an unreadable file: `COMMIT_REQUIRED`, before the plan corpus is read).
-        if leaf[0] != "evidence" {
-            fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o000)).unwrap();
-            let refused = run(d, None, &[], command);
-            fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o644)).unwrap();
-            if fs::read(&canon_yaml).is_ok()
-                && fs::File::open(&canon_yaml).is_ok()
-                && refused.status.code() == Some(2)
-            {
-                // The test runs as a user the mode binds (root is not bound by it, and reads the file).
-                refusal(&refused, "CONFIG_DENIED", None, leaf);
-            }
+        // A read the system refuses. A user the mode does not bind (root) reads the file, and there is nothing to refuse.
+        fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o000)).unwrap();
+        let refused = fs::File::open(&canon_yaml)
+            .is_err()
+            .then(|| run(d, None, &[], command));
+        fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o644)).unwrap();
+        if let Some(refused) = refused {
+            refusal(&refused, "CONFIG_DENIED", None, leaf);
         }
         // An EIO: the same refusal for all five, retryable.
         unavailable(
