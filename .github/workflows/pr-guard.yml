@@ -1,6 +1,6 @@
 name: PR Guard
 
-# Three fast checks that run on EVERY pull request, with no `paths:` filter.
+# The checks that run on EVERY pull request, with no `paths:` filter.
 # 0.30's release PR touched so many files that the path-filtered workflows may
 # not have run, and the release then failed twice after the tag: the release
 # workflow safety check and the man-page generator build. The server chart is only packaged at a release, so what it
@@ -113,6 +113,83 @@ jobs:
       - name: cargo check the man-page generator
         run: cargo check --locked --offline -p canon-cli --features man --example canon-man
 
+  # The packs of `.agent-packs.yaml` (#216), run by monotide-haus/ci `actions/pack-check`, which carries their programs: no
+  # registry and no token. A new SHA of the action comes with new pack versions, which `.agent-packs.yaml` has to name.
+  # The job runs this repository's code (cargo builds canon, the cli-design pack runs it), so it holds no secret: the
+  # token is read-only and is not left in the checkout. Every pull request, not pushes alone: no other pull request job
+  # always builds the canon binary, and an option without its vocabulary row has to be seen before it is in main.
+  # The binary is built on the dependency cache of `atip` (the same cargo command); with none, unoptimized dependencies.
+  packs:
+    name: agent packs (writing, rust, docs, cli-design)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Key the dependencies' build
+        id: deps
+        run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
+
+      - name: Restore cargo cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: canon-test-atip-deps-${{ steps.deps.outputs.key }}
+          restore-keys: |
+            canon-test-atip-deps-${{ steps.deps.outputs.toolchain }}-
+
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
+      # Each pack in a step of its own that runs after a failed one, so a run names every fault.
+      - name: writing pack
+        uses: monotide-haus/ci/actions/pack-check@64c2bb3fbc7584a5783e4a097f5fee2bbeceda3d # v1.8.0
+        with:
+          pack: writing
+
+      - name: rust pack (lints, code rules, crate layers)
+        if: ${{ !cancelled() }}
+        uses: monotide-haus/ci/actions/pack-check@64c2bb3fbc7584a5783e4a097f5fee2bbeceda3d # v1.8.0
+        with:
+          pack: rust
+
+      - name: docs pack
+        if: ${{ !cancelled() }}
+        uses: monotide-haus/ci/actions/pack-check@64c2bb3fbc7584a5783e4a097f5fee2bbeceda3d # v1.8.0
+        with:
+          pack: docs
+
+      - name: build the canon binary the cli-design pack reads
+        if: ${{ !cancelled() }}
+        env:
+          CACHE: ${{ steps.cache.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          args=(--locked --offline -p canon-cli)
+          if [ -z "$CACHE" ]; then args+=(--config 'profile.dev.package."*".opt-level=0'); fi
+          cargo build "${args[@]}"
+
+      - name: cli-design pack
+        if: ${{ !cancelled() }}
+        uses: monotide-haus/ci/actions/pack-check@64c2bb3fbc7584a5783e4a097f5fee2bbeceda3d # v1.8.0
+        with:
+          pack: cli-design
+
   # The one check a ruleset requires of a pull request (#171). `Test` is filtered by `paths:` and reports nothing for a
   # docs-only PR. This job reads its run at the head sha (scripts/pr-aggregate.py): green or filtered out is a pass, a
   # failure or a cancellation is a failure, a run that is not there yet or not finished is waited for, up to the limits
@@ -120,7 +197,9 @@ jobs:
   # applied by the owner.
   required:
     name: Required checks
-    if: github.event_name == 'pull_request'
+    needs: packs
+    # With a status function: without one a failed `packs` skips this job, and a skipped required check passes.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
     # `Test` runs up to 110 minutes (its longest job's limit): the wait is longer than that.
     timeout-minutes: 120
@@ -129,6 +208,12 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      - name: The agent packs passed
+        env:
+          PACKS: ${{ needs.packs.result }}
+        run: |
+          [ "$PACKS" = success ] || { echo "::error::the job packs ended with: $PACKS"; exit 1; }
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Wait for Test at the head sha

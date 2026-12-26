@@ -1355,6 +1355,37 @@ def silent_skip_errors(text: str, workflow: str) -> list[str]:
     ]
 
 
+PACK_JOB = "packs"
+PACK_ACTION = "monotide-haus/ci/actions/pack-check"
+PACKS = ("writing", "rust", "docs", "cli-design")
+
+
+def pack_errors(text: str, workflow: str) -> list[str]:
+    """#216: the job `packs` runs every pack on every pull request, and `required` fails when it did not succeed. It builds and runs
+    this repository's code, so it holds no secret and leaves no token in the checkout, and no `pull_request_target` runs it."""
+    errors: list[str] = []
+    job = _job_block(text, PACK_JOB)
+    if not job:
+        return [f"{workflow}: no `{PACK_JOB}` job (the agent pack checks)"]
+    for pack in PACKS:
+        if not any(f"{PACK_ACTION}@" in step and _with_value(step, "pack") == pack for step in _steps(job)):
+            errors.append(f"{workflow}: job `{PACK_JOB}` does not run the pack `{pack}` with `{PACK_ACTION}`")
+    if _field(job, "if") is not None or "continue-on-error" in job:
+        errors.append(f"{workflow}: job `{PACK_JOB}` runs on every pull request and its failure fails it: no job `if`, no `continue-on-error`")
+    if re.search(r"\bsecrets\b|github\.token|GITHUB_TOKEN", "\n".join(_uncommented(job))) or "write" in _permissions(job).values():
+        errors.append(f"{workflow}: job `{PACK_JOB}` runs this repository's code: no secret, no token, no write permission")
+    if not any("actions/checkout@" in step and _with_value(step, "persist-credentials") == "false" for step in _steps(job)):
+        errors.append(f"{workflow}: job `{PACK_JOB}` must check out with `persist-credentials: false`")
+    if "pull_request_target" in _triggers(text):
+        errors.append(f"{workflow}: `pull_request_target` would run a fork's code with this repository's secrets")
+    required = _job_block(text, "required")
+    if PACK_JOB not in _needs(required) or "!cancelled()" not in (_field(required, "if") or ""):
+        errors.append(f"{workflow}: job `required` must need `{PACK_JOB}` and run when it failed (`!cancelled()`): a skipped required check passes")
+    if f"needs.{PACK_JOB}.result" not in required or '[ "$PACKS" = success ] ||' not in required:
+        errors.append(f"{workflow}: job `required` must fail unless `{PACK_JOB}` succeeded")
+    return errors
+
+
 # ---------------------------------------------------------------------------
 # 0.44 build once: build-native.yml is the one place anything is compiled; publish.yml fetches the artifacts of its run
 # (`fetch-build`), checks them against the attested manifest and uploads them again for its own jobs.
@@ -2559,6 +2590,7 @@ def main(argv: list[str] | None = None) -> int:
     ERRORS.extend(test_cache_errors(other_texts["test.yml"], "test.yml"))
     ERRORS.extend(reuse_errors(workflow_texts))
     ERRORS.extend(ci_call_errors(other_texts["test.yml"], "test.yml"))
+    ERRORS.extend(pack_errors(other_texts["pr-guard.yml"], "pr-guard.yml"))
     ERRORS.extend(retention_errors(build_text, "build-native.yml", BUILD_RETENTION))
     ERRORS.extend(retention_errors(publish_text, "publish.yml", PUBLISH_RETENTION))
 
@@ -2577,10 +2609,11 @@ def main(argv: list[str] | None = None) -> int:
         ".gitignore",
         # Commits `git blame` skips (mechanical reformats); GitHub reads it from the root.
         ".git-blame-ignore-revs",
-        # Agent pack configuration and the pack-docs, pack-writing and pack-cli-design baselines.
+        # Agent pack configuration and the baselines of its four packs.
         ".agent-packs.yaml",
         ".cli-design-baseline.json",
         ".docs-baseline.json",
+        ".rust-baseline.json",
         ".writing-baseline.json",
         # Renovate config extending monotide-haus/ci's shared preset (stack standard).
         "renovate.json",

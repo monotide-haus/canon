@@ -1206,6 +1206,38 @@ class SilentSkip(unittest.TestCase):
         self.assertIn("job `suite` waits for", errors[0])
 
 
+class PackJobTests(unittest.TestCase):
+    """The agent pack checks stay a part of `Required checks` and hold no secret."""
+
+    NAME = "pr-guard.yml"
+
+    def check(self, text: str) -> list[str]:
+        return CHECKER.pack_errors(text, self.NAME)
+
+    def test_accepts_the_shipped_workflow(self) -> None:
+        self.assertEqual(self.check(workflow(self.NAME)), [])
+
+    def test_rejects_a_pack_that_is_not_run(self) -> None:
+        for pack in CHECKER.PACKS:
+            self.assertTrue(self.check(mutate(workflow(self.NAME), f"pack: {pack}\n", "pack: stack-standard\n")), pack)
+
+    def test_rejects_a_required_check_that_does_not_fail_with_the_packs(self) -> None:
+        for old, new in (
+            ("    needs: packs\n", ""),
+            ("!cancelled() && github.event_name", "github.event_name"),
+            ('[ "$PACKS" = success ] ||', "true ||"),
+        ):
+            self.assertTrue(self.check(mutate(workflow(self.NAME), old, new)), old)
+
+    def test_rejects_a_secret_or_a_kept_token_in_the_job_that_runs_the_code(self) -> None:
+        for old, new in (
+            ("          pack: cli-design\n", "          pack: cli-design\n        env:\n          TOKEN: ${{ secrets.NPM_TOKEN }}\n"),
+            ("          persist-credentials: false\n", "          persist-credentials: true\n"),
+            ("  pull_request:\n", "  pull_request_target:\n"),
+        ):
+            self.assertTrue(self.check(mutate(workflow(self.NAME), old, new)), old)
+
+
 class TimeoutTests(unittest.TestCase):
     NAMES = ("build-native.yml", "publish.yml", "test.yml", "pr-guard.yml")
 
