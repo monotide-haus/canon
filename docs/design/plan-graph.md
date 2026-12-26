@@ -57,6 +57,15 @@ items:
 
 `works search` prepares the third part. For the given words it answers one line per repository the server knows, and the matching works and results. It answers with places to open, not with a verdict: in a trial, words alone found mostly noise, and a reader who opened the places found what was there.
 
+### The milestone of a work {#work-milestone}
+
+A work belongs to a milestone when the milestone names it, in `links.works` or `links.chains`, former ids included, or counts an item it is about. A work never names its milestone: that would write one fact in two places. A milestone counts, for this, the items it names and everything below them, scenarios included, though its state leaves scenarios out; renames and splits are followed. The roadmaps asked are those of the repositories of the work's items and of the repository that records the work, for names and for items alike. A work of several milestones says them all. `works list` and `works get` name each with its repository, id and title, and `works list --milestone <id|none|unknown>` picks.
+
+- The answer is `unknown`, never `none`, when a server does not have the repository, the roadmap `canon.yaml` speaks of is missing or does not read, a source of items or a line about an item does not read, or the caller may not read the repository. A milestone found in what was read is still told. A repository the caller may not read is a count and is named nowhere.
+- With `roadmap.works: require` in a repository, `works open` on its items is refused with `WORK_MILESTONE_REQUIRED` when the answer is `none`. The refusal names both ways on: an item a milestone counts, or `--off-roadmap <reason>`, which opens it. The reason is kept in the opening and `works get` shows it, also once a milestone counts the item.
+- Nothing is asked when the answer is `unknown`, of a work of no repository, or without the setting. `works describe` of a brought-in work asks what an opening asks. A claim, a save, a hand-over, a closing and a withdrawal never ask.
+- Turn the setting on once the milestones are linked to their items. A canon older than 0.67 refuses it.
+
 ## What the server compares {#comparison}
 
 | compared | asks for an answer | is only shown |

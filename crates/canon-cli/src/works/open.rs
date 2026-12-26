@@ -81,16 +81,6 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
         crate::scaffold::one_line("title", title)?;
     }
     super::arguments::check_answers(&args.answer)?;
-    if let Some(reason) = &args.off_roadmap {
-        crate::scaffold::one_line("offRoadmap", reason)?;
-        if reason.is_empty() {
-            return Err(refused("INPUT_INVALID", "`--off-roadmap` says no reason")
-                .field("/offRoadmap")
-                .hint(atip::Hint::text(
-                    "say in one line why the work is on no milestone",
-                )));
-        }
-    }
     if args.for_repository.len() > 1 && args.for_repository.iter().any(|name| name == target::NONE)
     {
         return Err(refused(
@@ -136,6 +126,16 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
             )
             .field("/deliver")
             .hint(atip::Hint::text(LARGER_KINDS)));
+        }
+    }
+    if let Some(reason) = &args.off_roadmap {
+        crate::scaffold::one_line("offRoadmap", reason)?;
+        if reason.is_empty() {
+            return Err(refused("INPUT_INVALID", "`--off-roadmap` says no reason")
+                .field("/offRoadmap")
+                .hint(atip::Hint::text(
+                    "say in one line why the work is on no milestone",
+                )));
         }
     }
     Ok(())

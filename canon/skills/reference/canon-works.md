@@ -202,6 +202,41 @@ canon works describe 5ad569a6 "design#login" --actor ada
 The kind, the deliverables and the answers are those of `works open`. What you found before is not asked, since the work is
 under way.
 
+## Which milestone a work belongs to
+
+`works get` and `works list` name the milestones of a work, each with its repository, id and title. Nobody writes it down: a
+milestone of the roadmap names the work in `links.works` or `links.chains`, or it counts an item the work is about, which is
+an item it names or anything below it, scenarios included, under the names it has and had. The roadmaps asked are those of the
+repositories of the work's items and of the repository that records the work.
+
+```bash
+canon works list --milestone first-release
+canon works list --milestone none
+canon works list --milestone unknown
+```
+
+`unknown` says that not everything that could name a milestone was read: the roadmap, a source of items or a line about an item
+does not read, the server has not read a repository, or you may not read it (then only a count is said). What was found is
+still named, and `none` means that everything was read and nothing applies.
+
+A repository can ask for a reason where no milestone applies:
+
+```yaml
+roadmap:
+  works: require
+```
+
+`works open` on its items, and `works describe` of a brought-in work, are then refused with `WORK_MILESTONE_REQUIRED` when the
+work is of no milestone. Name an item a milestone counts, or say why in one line; `works get` shows it:
+
+```bash
+canon works open "design#payment" --off-roadmap "a customer waits for it" --actor ada
+```
+
+When something was not read, nothing is asked. A work that is open already is not stopped, and claiming, saving, handing over,
+closing and withdrawing never ask. Link the milestones to their items before you turn it on, or nearly every work needs a
+reason. A canon older than 0.67 refuses a `canon.yaml` with `roadmap.works`: upgrade every checkout and CI first.
+
 ## A repository without code
 
 A server can have a repository of records alone, for works of repositories it does not have and for those of none. There

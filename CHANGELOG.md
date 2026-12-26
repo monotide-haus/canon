@@ -4,15 +4,19 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.67.0 (unreleased)
 
-A list of recommendations is counted as built by evidence alone (`canon-0-67-directives`).
+A list of recommendations is counted as built by evidence alone, and a work tells which milestones it belongs to (`canon-0-67-directives`).
 
 ### Before you upgrade
 
 - A canon older than 0.67 refuses a `canon.yaml` whose `items.sources` has `built_by`, `scenarios` or `open_while`. Upgrade every checkout and CI first, and only then write them.
+- The same holds for `roadmap.works`.
+- With a roadmap, the answers of `works list` and `works get` have the milestones of each work.
 
 ### Added
 
 - A `json` source of `items.sources` can say what its entries are built by. `scenarios: <member>` lists the scenarios of an entry, and a brief that names `<source>#<id>` puts its scenarios below it. `built_by: scenarios` builds an entry by the evidence of its scenarios alone: finished works and survey rows are shown and are no ground, evidence the gate refuses as stale is none, and a test the gate only says is missing counts. `open_while: <member>` keeps an entry open while that member says what is still missing. `canon items list` names what holds such an entry back as `rowEvidence`, and `canon gate check` tells, without failing, of an id that is no scenario (`unknown_scenarios`).
+- `canon works list` and `works get` name the milestones of a work: those whose roadmap names it or counts an item it is about, scenarios below a named item included. `milestonesUnknown` says when not everything was read. `canon works list --milestone <id|none|unknown>` picks.
+- `roadmap.works: require` in `canon.yaml`: `canon works open` and `works describe` refuse a work of no milestone with `WORK_MILESTONE_REQUIRED` until `--off-roadmap <reason>` says why; `works get` shows the reason.
 
 ## 0.66.0 (unreleased)
 

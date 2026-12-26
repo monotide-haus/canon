@@ -23,6 +23,7 @@ const NAME_AT_VERSION: &str = "the id is `NAME@VERSION`: both parts non-empty, a
 const PACK_ID: &str = "the id is a context pack id: `sha256:` and 64 lower-case hex digits.";
 const TASK_NUMBER: &str = "the id is the task's number in its change's plan: digits, with `.` between levels (`3`, `3.1`).";
 const ONE_LINE_TITLE: &str = "the title is one line: it holds no line break.";
+const OFF_ROADMAP: &str = "the reason is one line that says something.";
 const ONE_LINE_FLOW: &str = "the flow step is one line: it holds no line break.";
 /// One `--digest` entry: `<change>=sha256:<digest>`, the change not empty.
 const DIGEST: &str = "^[^=]+=(sha256:[^\u{0}]*|[0-9a-fA-F]{8,63})$";
@@ -432,6 +433,7 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works open design#login --title \"Log\nin\" --actor ada --session s1"] },
             Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works open design#login --answer later:5ad569a6 --actor ada --session s1", "canon works open design#login --answer join --actor ada --session s1"] },
             Validator { arguments: &["for-repository"], code: "INPUT_INVALID", description: NONE_ALONE, rejects: &["canon works open design#login --for-repository none --for-repository acme/widget --actor ada --session s1"] },
+            Validator { arguments: &["off-roadmap"], code: "INPUT_INVALID", description: OFF_ROADMAP, rejects: &["canon works open design#login --off-roadmap \" \" --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works open design#login --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works open design#login --actor ada"] },
         ]),
@@ -441,6 +443,7 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works describe 5ad569a6 design#login --title \"Log\nin\" --actor ada --session s1"] },
             Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works describe 5ad569a6 design#login --answer later:5ad569a6 --actor ada --session s1"] },
             Validator { arguments: &["for-repository"], code: "INPUT_INVALID", description: NONE_ALONE, rejects: &["canon works describe 5ad569a6 design#login --for-repository none --for-repository acme/widget --actor ada --session s1"] },
+            Validator { arguments: &["off-roadmap"], code: "INPUT_INVALID", description: OFF_ROADMAP, rejects: &["canon works describe 5ad569a6 design#login --off-roadmap \" \" --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works describe 5ad569a6 design#login --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works describe 5ad569a6 design#login --actor ada"] },
         ]),
