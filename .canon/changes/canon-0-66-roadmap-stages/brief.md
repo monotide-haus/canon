@@ -72,3 +72,5 @@ User names: `canon roadmap check`, `canon milestones list`, `canon milestones ge
 - 이 값으로 상태나 순서를 계산하는 일.
 - 저장소의 로드맵에 단계를 적는 일.
 - 출력의 모양.
+
+Approved: journey 2026-12-26T16:58:04Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MASMHNQW5BRS33RXMMPPBH67)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MASMHNQW5BRS33RXMMPPBH67) (code tree cbabd35adb9480add9e138f5aa2fef3e5bff993c) (brief sha256:6d2e8fed7f2b2dd9cebe0b9086f549c22341bbc12147db71d2a63b2e64c6dc84)
