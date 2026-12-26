@@ -146,7 +146,7 @@ fn an_item_that_left_the_files_gets_a_line_that_says_where_it_went() {
         "--dropped",
         "--decision",
         "#412",
-        "--by",
+        "--instead",
         "design#code",
     ];
     assert_eq!(shop.ok("ada", &dropped)["event"], "dropped");
@@ -166,10 +166,16 @@ fn a_line_that_nobody_could_follow_or_check_is_refused() {
     let missing = replace(&["--same", "design#nowhere"], "ITEM_NOT_FOUND");
     assert_eq!(missing["field"], "/same");
     let missing = replace(
-        &["--dropped", "--decision", "#1", "--by", "design#nowhere"],
+        &[
+            "--dropped",
+            "--decision",
+            "#1",
+            "--instead",
+            "design#nowhere",
+        ],
         "ITEM_NOT_FOUND",
     );
-    assert_eq!(missing["field"], "/by");
+    assert_eq!(missing["field"], "/instead");
     for decision in [
         "",
         "  ",
@@ -186,7 +192,7 @@ fn a_line_that_nobody_could_follow_or_check_is_refused() {
             "/decision",
             "{decision}"
         );
-        let args = ["items", "mark", "design#payment", "--changed", &given];
+        let args = ["items", "mark", "design#payment", "changed", &given];
         refused(&shop, &args, "INPUT_INVALID");
     }
     // a word without what it needs
@@ -211,9 +217,9 @@ fn a_line_that_nobody_could_follow_or_check_is_refused() {
             "--reason",
             "later",
         ][..],
-        &["items", "mark", "design#never", "--note", "--reason", "why"],
+        &["items", "mark", "design#never", "note", "--reason", "why"],
         // it stood there once, and nobody said yet where it went
-        &["items", "mark", "design#login", "--note", "--reason", "why"],
+        &["items", "mark", "design#login", "note", "--reason", "why"],
     ] {
         refused(&shop, args, "ITEM_NOT_FOUND");
     }
@@ -306,7 +312,7 @@ fn the_same_key_records_one_line_and_another_call_with_it_is_refused() {
             "items",
             "mark",
             "design#shop",
-            "--note",
+            "note",
             "--reason",
             reason,
             "--idempotency-key",
@@ -383,7 +389,7 @@ fn a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         shop.ok(who, &args)
     };
-    let said = call("cy", &mark(&["--changed", "--decision", "acme/shop#12"]));
+    let said = call("cy", &mark(&["changed", "--decision", "acme/shop#12"]));
     let scenario = "scenario#root/auth.login.01";
     assert_eq!(
         (
@@ -406,20 +412,13 @@ fn a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_
     );
     assert_eq!(listed["state"], "in_work");
     // nobody else looks at a work somebody holds, and no work about something else is looked at for it
-    let looked = mark(&["--looked", "--for", &work]);
+    let looked = mark(&["looked", "--for", &work]);
     let theirs: Vec<&str> = looked.iter().map(String::as_str).collect();
     let error = shop.refused("bo", &theirs, "WORK_HOLD_CONFLICT");
     assert_eq!(error["field"], "/for");
     refused(
         &shop,
-        &[
-            "items",
-            "mark",
-            "design#payment",
-            "--looked",
-            "--for",
-            &work,
-        ],
+        &["items", "mark", "design#payment", "looked", "--for", &work],
         "WORK_NOT_FOUND",
     );
     call("ada", &looked);
@@ -428,7 +427,7 @@ fn a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_
         json!([{"kind": "scenario", "id": scenario}])
     );
     // once nobody holds it, anybody may
-    call("cy", &mark(&["--changed", "--decision", "acme/shop#13"]));
+    call("cy", &mark(&["changed", "--decision", "acme/shop#13"]));
     shop.ok("ada", &["works", "release", &work]);
     call("bo", &looked);
     assert_eq!(
@@ -498,7 +497,7 @@ fn each_word_shows_in_the_state_with_the_line_it_stands_on() {
             "items",
             "mark",
             "design#shop",
-            "--note",
+            "note",
             "--reason",
             "it only explains",
         ],
@@ -876,7 +875,7 @@ fn a_section_that_moved_keeps_the_scenarios_whose_brief_links_its_old_place() {
             "items",
             "mark",
             "design#sign-in",
-            "--changed",
+            "changed",
             "--decision",
             "#7",
         ],
@@ -903,9 +902,9 @@ fn a_word_about_an_id_that_went_elsewhere_is_refused_with_the_id_it_has_now() {
         let later = ["--until", "2099-01-31", "--reason", "later"];
         [
             [&["items", "defer", item][..], &later].concat(),
-            vec!["items", "mark", item, "--note", "--reason", "why"],
-            vec!["items", "mark", item, "--changed", "--decision", "#1"],
-            vec!["items", "mark", item, "--looked", "--for", "w1"],
+            vec!["items", "mark", item, "note", "--reason", "why"],
+            vec!["items", "mark", item, "changed", "--decision", "#1"],
+            vec!["items", "mark", item, "looked", "--for", "w1"],
         ]
         .iter()
         .map(|args| {
@@ -919,14 +918,7 @@ fn a_word_about_an_id_that_went_elsewhere_is_refused_with_the_id_it_has_now() {
     // a later word about the new id was lost under one about the old
     shop.ok(
         "ada",
-        &[
-            "items",
-            "mark",
-            "design#sign-in",
-            "--note",
-            "--reason",
-            "why",
-        ],
+        &["items", "mark", "design#sign-in", "note", "--reason", "why"],
     );
     for said in refusals("design#login") {
         assert!(said.contains("`design#sign-in`"), "{said}");
@@ -1015,7 +1007,7 @@ fn a_dropped_source_drops_what_is_gone_and_nothing_that_stands_in_the_design() {
     );
     assert_eq!(state(&shop, "design#kiosk"), "deferred");
     // what is gone stays dropped
-    let gone = ["items", "mark", "design#login", "--note", "--reason", "why"];
+    let gone = ["items", "mark", "design#login", "note", "--reason", "why"];
     let error = refused(&shop, &gone, "ITEM_LINE_CONFLICT");
     assert!(
         error["message"].as_str().unwrap().contains("dropped"),
@@ -1084,7 +1076,7 @@ fn a_part_that_keeps_the_id_of_what_was_split_is_looked_at_again_too() {
     // it has no other name, so a word about it is taken
     shop.ok(
         "ada",
-        &["items", "mark", "design#login", "--looked", "--for", "w1"],
+        &["items", "mark", "design#login", "looked", "--for", "w1"],
     );
     assert_eq!(item(&shop, "design#login")["notLookedAtSince"], Value::Null);
 }
@@ -1108,7 +1100,7 @@ fn a_line_that_does_not_read_is_named_and_hides_no_other() {
     let shop = shop();
     shop.ok(
         "ada",
-        &["items", "mark", "design#shop", "--note", "--reason", "why"],
+        &["items", "mark", "design#shop", "note", "--reason", "why"],
     );
     let folder = shop.repo().join(paths::LEDGER_DIR).join(LINES);
     std::fs::write(folder.join("design_x_y_00000000.json"), "{}").unwrap();
@@ -1127,7 +1119,7 @@ fn a_line_that_does_not_read_is_named_and_hides_no_other() {
 fn a_line_git_would_ignore_is_refused_with_the_rule_to_change() {
     let shop = shop();
     write(shop.repo(), ".gitignore", ".canon/ledger/*\n");
-    let args = ["items", "mark", "design#shop", "--note", "--reason", "why"];
+    let args = ["items", "mark", "design#shop", "note", "--reason", "why"];
     let error = refused(&shop, &args, "WORK_RECORD_CONFLICT");
     let hint = error["hint"]["text"].as_str().unwrap();
     assert!(hint.contains(paths::ITEM_EVENTS_KEPT), "{hint}");
