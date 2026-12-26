@@ -1924,7 +1924,8 @@ fn works_milestone_21_a_superseded_scenario_is_seen_by_a_list_of_another_reposit
             let settings = fs::read_to_string(work.join("canon.yaml")).unwrap();
             let source = "items:\n  sources:\n    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
             fs::write(work.join("canon.yaml"), format!("{settings}{source}")).unwrap();
-            let screen = json!({"id": "sign-in", "title": "Sign in", "scenarios": ["auth.sign-in.01"]});
+            let screen =
+                json!({"id": "sign-in", "title": "Sign in", "scenarios": ["auth.sign-in.01"]});
             fs::write(
                 work.join("screens.json"),
                 json!({"items": [screen]}).to_string(),
