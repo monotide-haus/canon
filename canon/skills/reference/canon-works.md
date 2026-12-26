@@ -80,7 +80,7 @@ An item that leaves the design says where it went. Record one line for each:
 canon items replace "design#login" --same "design#sign-in" --actor ada
 canon items replace "design#login" --changed "design#sign-in" --actor ada
 canon items replace "design#login" --split "design#code" --split "design#link" --actor ada
-canon items replace "design#login" --dropped --decision "#412" --by "design#sign-in" --actor ada
+canon items replace "design#login" --dropped --decision "#412" --instead "design#sign-in" --actor ada
 canon items replace --source screens --dropped --decision "decision:77" --actor ada
 canon items replace "design#login" --same "design#sign-in" --diff 3f2a91bc..HEAD --actor ada
 ```
@@ -99,12 +99,12 @@ only an id that is still there; for any other the refusal names the id it has no
 
 ```bash
 canon items defer "design#payment" --until 2027-01-31 --reason "after the first release" --actor ada
-canon items mark "design#principles" --note --reason "it only explains" --actor ada
-canon items mark "design#login" --changed --decision "#412" --actor ada
-canon items mark "design#login" --looked --for 5ad569a6 --actor bo
+canon items mark "design#principles" note --reason "it only explains" --actor ada
+canon items mark "design#login" changed --decision "#412" --actor ada
+canon items mark "design#login" looked --for 5ad569a6 --actor bo
 ```
 
-`mark --changed` is for an item that keeps its id and means something else now; a better wording needs no line. Its answer lists the
+`mark <item> changed` is for an item that keeps its id and means something else now; a better wording needs no line. Its answer lists the
 works, scenarios and milestones that name the item. Until whoever works on it has looked, or the scenario is reviewed
 again, `items list` names them under `notLookedAtSince`.
 

@@ -45,7 +45,7 @@ fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemConte
     let (field, to): (&str, &[String]) = match (&args.same, &args.changed) {
         (Some(to), _) => ("/same", std::slice::from_ref(to)),
         (None, Some(to)) => ("/changed", std::slice::from_ref(to)),
-        (None, None) if args.dropped => ("/by", &args.by),
+        (None, None) if args.dropped => ("/instead", &args.instead),
         (None, None) => ("/split", &args.split),
     };
     for to in to {
@@ -58,7 +58,7 @@ fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemConte
             return Err(conflict(
                 field,
                 format!("`{item}` cannot take its own place"),
-                &format!("when it kept its id and means something else, use `canon items mark {item} --changed --decision <decision>`"),
+                &format!("when it kept its id and means something else, use `canon items mark {item} changed --decision <decision>`"),
             ));
         }
         if call.lines.leads(to, item) {
@@ -80,7 +80,7 @@ fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemConte
         return Ok(ItemContent::Dropped {
             item,
             decision: args.decision.clone().unwrap_or_default(),
-            by: each_once(&args.by),
+            by: each_once(&args.instead),
         });
     }
     Ok(ItemContent::Split {
@@ -136,7 +136,7 @@ fn source_went(
 fn replace(args: &ItemReplaceArgs) -> Result<(ItemLineReport, bool), CliError> {
     let asked = serde_json::json!({
         "call": "items replace", "item": args.item, "source": args.source, "same": args.same, "changed": args.changed,
-        "split": args.split, "dropped": args.dropped, "decision": args.decision, "by": args.by, "diff": args.diff,
+        "split": args.split, "dropped": args.dropped, "decision": args.decision, "instead": args.instead, "diff": args.diff,
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     if let Some(range) = &args.diff {
