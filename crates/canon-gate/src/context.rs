@@ -232,9 +232,10 @@ impl GateContext {
         Self::read(ctx, records, registry, now, false)
     }
 
-    /// [`Self::load`] with the migration records (`preservation_event`) and the events of works (`work_event`) too, for what
-    /// judges every record of the ledger: `canon gate check` and `canon artifacts prune`. No other command's answer depends
-    /// on one; the first can be the largest records a repository holds and the second the most. So no other load opens one:
+    /// [`Self::load`] with the migration records (`preservation_event`), the events of works (`work_event`) and the lines about
+    /// items (`item_event`) too, for what judges every record of the ledger: `canon gate check` and `canon artifacts prune`. No
+    /// other command's answer depends on one through this context; the first can be the largest records a repository holds and
+    /// the second the most. So no other load opens one:
     /// [`GateContext::promoted_operations`] is then empty and nothing is said of a damaged one (#374). Here each is read,
     /// judged and dropped. A context so loaded also holds the archived evidence in one form, the
     /// typed records, and none of its files as read ([`crate::history`]).
@@ -320,12 +321,17 @@ impl GateContext {
         .into_iter()
         .filter_map(|kind| records.ledger(kind).ok())
         .map(|read| read.violations.as_slice());
-        let work_events = judged
-            .then(|| records.ledger_unreadable(RecordKind::WorkEvent))
-            .transpose()?;
+        let beside = if judged {
+            vec![
+                records.ledger_unreadable(RecordKind::WorkEvent)?,
+                records.ledger_unreadable(RecordKind::ItemEvent)?,
+            ]
+        } else {
+            Vec::new()
+        };
         violations.extend(
             extra
-                .chain(work_events)
+                .chain(beside)
                 .flatten()
                 .filter(|v| {
                     matches!(

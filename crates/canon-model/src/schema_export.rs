@@ -13,6 +13,7 @@ use crate::family::inventory::{InventoryFile, InventoryLock};
 use crate::family::ledger::{LedgerKind, LedgerReviewRecord, LedgerRunRecord};
 use crate::family::policy::PolicyFile;
 use crate::family::FamilyKind;
+use crate::item_event::ItemEvent;
 use crate::records::{
     Change, ChangeState, Divergence, EvidenceRecord, Finding, FindingSettlement, PreservationEvent,
     Review, Run, Scenario, ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
@@ -39,6 +40,7 @@ pub fn record_schema(kind: RecordKind) -> schemars::Schema {
         RecordKind::PreservationEvent => schema_for!(PreservationEvent),
         RecordKind::ScenarioState => schema_for!(ScenarioState),
         RecordKind::FindingSettlement => schema_for!(FindingSettlement),
+        RecordKind::ItemEvent => schema_for!(ItemEvent),
     }
 }
 
@@ -225,7 +227,7 @@ mod tests {
     #[test]
     fn tier_retired_12_emits_exactly_one_schema_per_record_kind() {
         let schemas = record_schemas();
-        assert_eq!(schemas.len(), 17);
+        assert_eq!(schemas.len(), 18);
         let mut seen = std::collections::HashSet::new();
         for (kind, _) in &schemas {
             assert!(seen.insert(*kind), "{kind:?} emitted twice");

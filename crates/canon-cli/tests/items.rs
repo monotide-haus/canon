@@ -4,10 +4,12 @@
 #[path = "support/hermetic.rs"]
 mod hermetic;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
-use serde_json::Value;
+use canon_cli::works::items::Items;
+use serde_json::{json, Value};
 use tempfile::TempDir;
 
 const DESIGN: &str = "# Shop {#shop}\n\n## Login {#login}\n\n### Errors\n\n#### Lockout {#lockout}\n\n## Payment\n\n```md\n## Not a heading {#fenced}\n```\n";
@@ -455,4 +457,343 @@ fn the_handoff_templates_are_refused_until_canon_migrate_removes_them() {
         !text.contains("templates") && text.contains(SOURCES),
         "{text}"
     );
+}
+
+const PER_FILE: &str =
+    "items:\n  sources:\n    - {id: design, headings: \"docs/**/*.md\", ids: file}\n";
+const STATES: &str = "items:\n  sources:\n    - {id: screens, json: docs/screens.json, list: /screens, title: name}\n    - {id: states, json: docs/screens.json, list: /screens/*/states}\n";
+const WITH_STATES: &str = r#"{"screens": [
+  {"id": "home", "name": "Home", "states": [{"id": "empty"}, {"id": "full"}]},
+  {"id": "help", "name": "Help"},
+  {"id": "code", "name": "Code", "states": [{"id": "wrong"}]}
+]}"#;
+
+#[test]
+fn with_ids_file_a_name_is_unique_in_its_file_only() {
+    let dir = repo_with(PER_FILE);
+    let repo = dir.path();
+    write(
+        repo,
+        "docs/more/other.md",
+        "# Again {#login}\n\n## Inner {#lockout}\n",
+    );
+    write(
+        repo,
+        ".canon/changes/add-login/brief.md",
+        "# Login\n\nSource: [Login](docs/more/other.md#login)\n\n## Intent\n\nLogin.\n",
+    );
+    let data = listed(repo, &[]);
+    assert_eq!(
+        ids(&data)[..5],
+        [
+            "design#docs/design.md/shop",
+            "design#docs/design.md/login",
+            "design#docs/design.md/lockout",
+            "design#docs/more/other.md/login",
+            "design#docs/more/other.md/lockout",
+        ]
+    );
+    // the brief links the section of one file, not the one of the same name in the other
+    let scenario = "scenario#root/auth.login.01";
+    assert_eq!(
+        item(&data, scenario)["above"],
+        json!(["design#docs/more/other.md/login"])
+    );
+    let below = listed(repo, &["--below", "design#docs/more/other.md/login"]);
+    assert_eq!(ids(&below), ["design#docs/more/other.md/lockout", scenario]);
+
+    write(repo, "docs/more/other.md", "# One {#a}\n\n## Two {#a}\n");
+    let message = refused(repo, &[], "ITEM_SOURCE_INVALID");
+    for part in [
+        "design#docs/more/other.md/a",
+        "docs/more/other.md:1",
+        "docs/more/other.md:3",
+    ] {
+        assert!(message.contains(part), "{part}: {message}");
+    }
+}
+
+#[test]
+fn a_path_that_cannot_stand_in_an_id_is_refused_with_ids_file() {
+    let dir = repo_with(PER_FILE);
+    let repo = dir.path();
+    write(repo, "docs/my notes.md", "# No id here\n");
+    listed(repo, &[]);
+    for path in ["docs/my notes.md", "docs/c#.md"] {
+        write(repo, path, "\n# Note {#note}\n");
+        let message = refused(repo, &[], "ITEM_SOURCE_INVALID");
+        assert!(message.contains(&format!("{path}:2")), "{message}");
+        std::fs::remove_file(repo.join(path)).unwrap();
+    }
+}
+
+#[test]
+fn a_star_reads_the_list_inside_every_entry_and_puts_it_below_its_row() {
+    let dir = repo_with(STATES);
+    let repo = dir.path();
+    write(repo, "docs/screens.json", WITH_STATES);
+    let data = listed(repo, &[]);
+    assert_eq!(
+        ids(&data)[..6],
+        [
+            "screens#home",
+            "screens#help",
+            "screens#code",
+            "states#empty",
+            "states#full",
+            "states#wrong",
+        ]
+    );
+    assert_eq!(
+        item(&data, "states#wrong")["above"],
+        json!(["screens#code"])
+    );
+    assert_eq!(item(&data, "states#full")["pointer"], "/screens/0/states/1");
+    let below = listed(repo, &["--below", "screens#home"]);
+    assert_eq!(ids(&below), ["states#empty", "states#full"]);
+
+    // the rows are no source of their own: nothing is above
+    write(
+        repo,
+        "canon.yaml",
+        "items: {sources: [{id: states, json: docs/screens.json, list: /screens/*/states}]}\n",
+    );
+    let data = listed(repo, &[]);
+    assert_eq!(item(&data, "states#empty")["above"], json!([]));
+    // a star first, over a file that is a list
+    write(
+        repo,
+        "docs/screens.json",
+        r#"[[{"id": "a"}], [{"id": "b"}]]"#,
+    );
+    write(
+        repo,
+        "canon.yaml",
+        "items: {sources: [{id: s, json: docs/screens.json, list: /*}]}\n",
+    );
+    assert_eq!(ids(&listed(repo, &["--source", "s"])), ["s#a", "s#b"]);
+}
+
+#[test]
+fn a_list_with_a_star_that_cannot_be_read_is_refused_with_the_place() {
+    let source =
+        |keys: &str| format!("items: {{sources: [{{id: s, json: docs/screens.json, {keys}}}]}}\n");
+    let inner = "list: /screens/*/states";
+    let cases: [(&str, &str, &[&str]); 6] = [
+        (
+            "list: /screens/*/states/*/more",
+            WITH_STATES,
+            &["items.sources[0]`.list", "two `*`"],
+        ),
+        (
+            "list: /screens/*/states, parent: of",
+            WITH_STATES,
+            &["items.sources[0]`.parent"],
+        ),
+        (
+            inner,
+            r#"{"screens": [{"states": [{"id": "a"}]}, {"states": [{"id": "a"}]}]}"#,
+            &["/screens/0/states/0", "/screens/1/states/0"],
+        ),
+        (
+            inner,
+            r#"{"screens": [{"states": {"id": "a"}}]}"#,
+            &["docs/screens.json /screens/0/states", "no list"],
+        ),
+        (
+            "list: /screens/*/staets",
+            WITH_STATES,
+            &["items.sources[0]`.list", "/staets"],
+        ),
+        (
+            "list: /pages/*/states",
+            WITH_STATES,
+            &["items.sources[0]`.list", "`/pages`"],
+        ),
+    ];
+    for (keys, json, parts) in cases {
+        let dir = repo_with(&source(keys));
+        write(dir.path(), "docs/screens.json", json);
+        let message = refused(dir.path(), &[], "ITEM_SOURCE_INVALID");
+        for part in parts {
+            assert!(message.contains(part), "{keys} {json}: {part}: {message}");
+        }
+    }
+}
+
+fn marks(marks: &[(&str, &[&str])]) -> BTreeMap<String, Vec<String>> {
+    marks
+        .iter()
+        .map(|(id, to)| {
+            let to = to.iter().map(|to| format!("s#{to}")).collect();
+            (format!("s#{id}"), to)
+        })
+        .collect()
+}
+
+#[test]
+fn retired_ids_are_counted_and_say_where_they_went() {
+    let dir = repo_with(
+        "items: {sources: [{id: s, json: docs/screens.json, list: /screens/*/states, retired: [gone, moved]}]}\n",
+    );
+    let repo = dir.path();
+    write(
+        repo,
+        "docs/screens.json",
+        r#"{"screens": [
+  {"states": [{"id": "a"}, {"id": "b"}],
+   "gone": ["x1", {"id": "x2", "to": "a"}, {"id": "x3", "reason": "not wanted"}],
+   "moved": {"y1": "a", "y2": ["a", "b"], "y3": "It was removed.", "y4": {"movedTo": "s#b"}, "y5": "y1",
+             "y6": {"newId": ["a", "nothing"]}, "y7": "y7", "y8": "other#a", "two words": "a"}},
+  {"states": [], "gone": null}
+], "gone": ["x1", {"id": "z", "to": "b"}]}"#,
+    );
+    let read = Items::read(repo).unwrap();
+    assert_eq!(
+        read.retired,
+        marks(&[
+            ("x1", &[]),
+            ("x2", &["a"]),
+            ("x3", &[]),
+            ("y1", &["a"]),
+            ("y2", &["a", "b"]),
+            ("y3", &[]),
+            ("y4", &["b"]),
+            ("y5", &["y1"]),
+            ("y6", &["a"]),
+            ("y7", &[]),
+            ("y8", &[]),
+            ("z", &["b"]),
+        ])
+    );
+    let data = listed(repo, &["--source", "s"]);
+    assert_eq!(ids(&data), ["s#a", "s#b"]);
+    assert_eq!(
+        data["sources"][0],
+        json!({"id": "s", "kind": "json", "items": 2, "retired": 12})
+    );
+    let text = hermetic::canon()
+        .args(["items", "list", "--source", "s"])
+        .current_dir(repo)
+        .output()
+        .unwrap();
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert!(text.contains("`s` has 12 retired id(s)"), "{text}");
+
+    // one name, at the top of the file, without a star
+    write(
+        repo,
+        "canon.yaml",
+        "items: {sources: [{id: s, json: docs/screens.json, list: /screens, item: key, retired: old}]}\n",
+    );
+    write(
+        repo,
+        "docs/screens.json",
+        r#"{"screens": [{"key": "a", "old": ["ignored"]}], "old": [{"key": "b", "to": "a"}]}"#,
+    );
+    assert_eq!(Items::read(repo).unwrap().retired, marks(&[("b", &["a"])]));
+}
+
+#[test]
+fn retired_ids_that_cannot_be_read_are_refused_with_the_place() {
+    let cases: [(&str, &[&str]); 4] = [
+        (
+            r#"{"screens": [], "old": "a"}"#,
+            &["docs/screens.json, `old`", "neither a list nor an object"],
+        ),
+        (
+            r#"{"screens": [], "old": 4}"#,
+            &["docs/screens.json, `old`"],
+        ),
+        (r#"{"screens": [], "old": ["a", true]}"#, &["`old` entry 1"]),
+        (
+            r#"{"screens": [], "old": [{"to": "a"}]}"#,
+            &["`old` entry 0", "`id`"],
+        ),
+    ];
+    for (json, parts) in cases {
+        let dir = repo_with(
+            "items: {sources: [{id: s, json: docs/screens.json, list: /screens, retired: old}]}\n",
+        );
+        write(dir.path(), "docs/screens.json", json);
+        let message = refused(dir.path(), &[], "ITEM_SOURCE_INVALID");
+        for part in parts {
+            assert!(message.contains(part), "{json}: {part}: {message}");
+        }
+    }
+    for (sources, part) in [
+        (
+            "{id: d, headings: \"docs/*.md\", retired: old}",
+            "items.sources[0]`.retired",
+        ),
+        (
+            "{id: s, json: docs/screens.json, list: /screens, ids: file}",
+            "items.sources[0]`.ids",
+        ),
+    ] {
+        let dir = repo_with(&format!("items: {{sources: [{sources}]}}\n"));
+        let message = refused(dir.path(), &[], "ITEM_SOURCE_INVALID");
+        assert!(message.contains(part), "{message}");
+    }
+    let dir = repo_with("items: {sources: [{id: d, headings: \"docs/*.md\", ids: all}]}\n");
+    refused(dir.path(), &[], "CONFIG_INVALID");
+}
+
+#[test]
+fn the_items_of_a_commit_are_read_with_its_own_settings() {
+    let dir = repo_with("");
+    let repo = dir.path();
+    std::fs::remove_file(repo.join("canon.yaml")).unwrap();
+    git(repo, &["add", "docs"]);
+    git(repo, &["commit", "-qm", "no settings"]);
+    let unset = git(repo, &["rev-parse", "HEAD"]);
+    write(
+        repo,
+        "canon.yaml",
+        &format!("{PER_FILE}    - {{id: states, json: docs/screens.json, list: /screens/*/states, retired: old}}\n"),
+    );
+    write(
+        repo,
+        "docs/screens.json",
+        r#"{"screens": [{"states": [{"id": "empty"}], "old": ["blank"]}]}"#,
+    );
+    git(repo, &["add", "canon.yaml", "docs"]);
+    git(repo, &["commit", "-qm", "items"]);
+    let commit = git(repo, &["rev-parse", "HEAD"]);
+    write(
+        repo,
+        "canon.yaml",
+        "items: {sources: [{id: now, headings: docs/design.md}]}\n",
+    );
+    std::fs::remove_file(repo.join("docs/screens.json")).unwrap();
+
+    let own = |items: &Items| {
+        items
+            .items
+            .iter()
+            .map(|item| item.id.clone())
+            .filter(|id| !id.starts_with("scenario#") && !id.starts_with("standing#"))
+            .collect::<Vec<_>>()
+    };
+    let (then, left_out) = Items::read_apart_at(repo, &commit).unwrap();
+    assert!(left_out.is_empty(), "{left_out:?}");
+    assert_eq!(
+        own(&then),
+        [
+            "design#docs/design.md/shop",
+            "design#docs/design.md/login",
+            "design#docs/design.md/lockout",
+            "states#empty",
+        ]
+    );
+    assert_eq!(then.retired.keys().collect::<Vec<_>>(), ["states#blank"]);
+    let (now, _) = Items::read_apart_at(repo, "HEAD").unwrap();
+    assert_eq!(own(&now), own(&then));
+    assert_eq!(
+        own(&Items::read(repo).unwrap()),
+        ["now#shop", "now#login", "now#lockout"]
+    );
+    // a commit without settings names no source, whatever today's settings say
+    let (before, _) = Items::read_apart_at(repo, &unset).unwrap();
+    assert_eq!(own(&before), Vec::<String>::new());
 }

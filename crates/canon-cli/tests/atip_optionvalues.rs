@@ -26,6 +26,9 @@ use tempfile::TempDir;
 const ALLOWED: &[(&str, &str)] = &[
     ("kind", "the set of values differs by command (the contract's L1.one-meaning-values asks for one meaning, as a SHOULD; a change of its own)"),
     ("verdict", "`review brief --verdict` is the plan review's `approve|revise`, `evidence add --verdict` the evidence's (0.46: `canon-0-46-approval-delegation`)"),
+    ("by", "`items replace --by` is the item that takes the place, `scenarios supersede --by` the scenario (0.66: `canon-0-66-milestones`)"),
+    ("changed", "`items replace --changed` names the item it became, `items mark --changed` is the word alone (0.66: the same brief)"),
+    ("looked", "`items mark --looked` is the word alone, `works open --looked` a place for a row (0.66: the same brief)"),
 ];
 
 // ---------------------------------------------------------------------------
@@ -1685,6 +1688,7 @@ fn atip_optionvalues_12_every_option_of_the_same_name_has_one_domain_in_every_co
 
 #[test]
 fn atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name_fails_the_sweep() {
+    let allowed: Vec<&str> = ALLOWED.iter().map(|(name, _)| *name).collect();
     let real: Vec<Value> = docs().into_iter().cloned().collect();
     // One command gives `--actor` the pattern of a bare id: the sweep finds it.
     let mut seeded = real.clone();
@@ -1700,7 +1704,7 @@ fn atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name
         .expect("actor");
     option["domain"] = json!({ "pattern": "^[a-z0-9]+$" });
     let refs: Vec<&Value> = seeded.iter().collect();
-    let found = sweep_problems(&refs, &["kind"]);
+    let found = sweep_problems(&refs, &allowed);
     assert!(!found.is_empty(), "{found:?}");
     // One command takes away the domain of `--reason`.
     let mut seeded = real.clone();
@@ -1716,7 +1720,7 @@ fn atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name
         .expect("reason");
     option.as_object_mut().expect("an object").remove("domain");
     let refs: Vec<&Value> = seeded.iter().collect();
-    assert!(!sweep_problems(&refs, &["kind"]).is_empty());
+    assert!(!sweep_problems(&refs, &allowed).is_empty());
     // A closed set that is not a subset of the widest one is found, one that is a subset is not.
     let mut seeded = real.clone();
     let doc = seeded
@@ -1731,11 +1735,10 @@ fn atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name
         .expect("disposition");
     option["possibleValues"] = json!(["fixed", "reopened"]);
     let refs: Vec<&Value> = seeded.iter().collect();
-    assert!(!sweep_problems(&refs, &["kind"]).is_empty());
-    // The allowed names are the allowed ones: every name has one domain in the real documents (`--harness` too, since `canon-0-38-provider-option`), and a seeded fault is found by name.
+    assert!(!sweep_problems(&refs, &allowed).is_empty());
+    // The allowed names are the allowed ones: every other name has one domain in the real documents (`--harness` too, since `canon-0-38-provider-option`), and a seeded fault is found by name.
     let refs: Vec<&Value> = real.iter().collect();
-    // Evidence and brief reviews use independent verdict vocabularies; the other closed sets are nested.
-    let problems = sweep_problems(&refs, &["verdict"]);
+    let problems = sweep_problems(&refs, &allowed);
     assert!(problems.is_empty(), "{problems:?}");
     // A set that is not nested is found, and the allowed name skips it.
     let mut seeded = real.clone();
@@ -1751,8 +1754,8 @@ fn atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name
         .expect("kind");
     option["possibleValues"] = json!(["change", "no-such-kind"]);
     let refs_seeded: Vec<&Value> = seeded.iter().collect();
-    assert!(sweep_problems(&refs_seeded, &["kind", "verdict"]).is_empty());
-    assert!(sweep_problems(&refs, &["kind", "verdict"]).is_empty());
+    assert!(sweep_problems(&refs_seeded, &allowed).is_empty());
+    assert!(sweep_problems(&refs, &allowed).is_empty());
 }
 
 // ---------------------------------------------------------------------------

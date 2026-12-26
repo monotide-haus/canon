@@ -52,12 +52,13 @@ pub struct Manifest {
     /// — PLUS every namespaced overlay kind that tier holds, whatever
     /// it is named, discovered from the tier's own `kind=`
     /// directories rather than from any list
-    /// (`crate::digest`'s `overlay_kind_dirs`). It excludes exactly four
-    /// core kinds: `run`, `work_event`, `trajectory`, `strategy_item`.
+    /// (`crate::digest`'s `overlay_kind_dirs`). It excludes exactly five
+    /// core kinds: `run`, `work_event`, `trajectory`, `strategy_item`,
+    /// `item_event`.
     ///
     /// So a snapshot whose `mart_run_observability`/`mart_role_memory`/
     /// `mart_flywheel_funnel` rows moved — those are built from the
-    /// excluded four — can carry an UNCHANGED `source_digest`. A
+    /// excluded five — can carry an UNCHANGED `source_digest`. A
     /// snapshot whose `mart_scope_status` rows moved cannot, over
     /// VALIDATED core records and overlay inputs: that mart's inputs
     /// are `Scenario` (its driving side since s45), `Task.scenario_refs`

@@ -234,6 +234,7 @@ const fn kind_index(kind: RecordKind) -> usize {
         RecordKind::PreservationEvent => 14,
         RecordKind::ScenarioState => 15,
         RecordKind::FindingSettlement => 16,
+        RecordKind::ItemEvent => 17,
     }
 }
 

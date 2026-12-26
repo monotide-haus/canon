@@ -40,6 +40,12 @@ const FOR_REPOSITORY: &str = "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$";
 const ANSWER_OF_A_WORK: &str =
     "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work.";
 const NONE_ALONE: &str = "`none` stands alone: a work of no repository is for no other either.";
+const TWO_PARTS: &str =
+    "an item is split into two or more items; one alone is `--same` or `--changed`.";
+const A_DECISION: &str =
+    "the decision itself stands there, never the empty place of a printed form, such as `decision:reference`.";
+/// What somebody can open to read why: a decision, an address, a pull request or an issue, a commit, evidence.
+const DECISION: &str = r"^((decision|evidence):[^<>\p{White_Space}\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\p{White_Space}\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$";
 const LARGER_WORK: &str = "a work about several items or with a list is no fix: it names its kind.";
 const ONE_DELIVERS_A_FIX: &str = "a work that several deliver is no fix: it names its kind.";
 const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];
@@ -87,6 +93,24 @@ pub(crate) static TABLES: Tables = Tables {
         ("policy approve", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"]), Rule::requires("relayed-via", &["note"])]),
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
         ("works search", &[Rule::at_least_one(&["word", "item"])]),
+        ("items replace", &[
+            Rule::exactly_one(&["item", "source"]),
+            Rule::exactly_one(&["same", "changed", "split", "dropped"]),
+            Rule::requires("source", &["dropped"]),
+            Rule::forbids("source", &["by"]),
+            Rule::requires("dropped", &["decision"]),
+            Rule::requires("decision", &["dropped"]),
+            Rule::requires("by", &["dropped"]),
+        ]),
+        ("items mark", &[
+            Rule::exactly_one(&["note", "changed", "looked"]),
+            Rule::requires("note", &["reason"]),
+            Rule::requires("reason", &["note"]),
+            Rule::requires("changed", &["decision"]),
+            Rule::requires("decision", &["changed"]),
+            Rule::requires("looked", &["for"]),
+            Rule::requires("for", &["looked"]),
+        ]),
         ("works open", &[Rule::requires("reason", &["answer"])]),
         ("works describe", &[Rule::requires("reason", &["answer"])]),
         ("works ask", &[Rule::at_least_one(&["ref", "note"])]),
@@ -386,6 +410,22 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon texts put canon.yaml --content x --expected none --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon texts put canon.yaml --content x --expected none --actor planner"] },
         ]),
+        ("items replace", &[
+            Validator { arguments: &["split"], code: "INPUT_INVALID", description: TWO_PARTS, rejects: &["canon items replace design#login --split design#code --actor ada --session s1"] },
+            Validator { arguments: &["decision"], code: "INPUT_INVALID", description: A_DECISION, rejects: &["canon items replace design#login --dropped --decision decision:reference --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon items replace design#login --same design#code --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon items replace design#login --same design#code --actor ada"] },
+        ]),
+        ("items defer", &[
+            Validator { arguments: &["until"], code: "INPUT_INVALID", description: super::CALENDAR, rejects: &["canon items defer design#login --until 2026-02-30 --reason later --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon items defer design#login --until 2099-01-31 --reason later --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon items defer design#login --until 2099-01-31 --reason later --actor ada"] },
+        ]),
+        ("items mark", &[
+            Validator { arguments: &["decision"], code: "INPUT_INVALID", description: A_DECISION, rejects: &["canon items mark design#login --changed --decision decision:reference --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon items mark design#login --note --reason why --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon items mark design#login --note --reason why --actor ada"] },
+        ]),
         ("works open", &[
             Validator { arguments: &["items", "work-kind", "rows"], code: "INPUT_INVALID", description: LARGER_WORK, rejects: &["canon works open design#login design#payment --actor ada --session s1", "canon works open design#login --work-kind fix --rows rows.txt --actor ada --session s1"] },
             Validator { arguments: &["deliver", "work-kind"], code: "INPUT_INVALID", description: ONE_DELIVERS_A_FIX, rejects: &["canon works open design#login --deliver tests=bo --actor ada --session s1"] },
@@ -535,6 +575,10 @@ pub(crate) static TABLES: Tables = Tables {
     ],
     domains: &[
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "deliver"), Domain::matching(DELIVERS)).inside(&["code=ada", "code=none", "code="]).outside(&["", "code", "size=ada", "code=a\nb"]),
+        DomainRow::new(Scope::Arguments(&["items mark", "items replace"], "decision"), Domain::matching(DECISION))
+            .inside(&["decision:77", "#412", "acme/widget#412", "https://example.com/a", "3f2a91bc", "evidence:run-1"])
+            .outside(&["", "why not", "<decision>", "decision:", "decision:<ref>", "#", "412"]),
+        DomainRow::new(Scope::Arguments(&["items mark"], "for"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
         of_a_row("closest"),
         of_a_row("looked"),
         of_a_row("words"),

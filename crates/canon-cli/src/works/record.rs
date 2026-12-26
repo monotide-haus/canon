@@ -1,4 +1,4 @@
-//! Writing the events of a work.
+//! Writing the events of a work, and the lines about items.
 //!
 //! A repeat after a lost answer carries the same key. The ids of what a call records come from the key ([`Ids`]), so what an
 //! earlier call left is found in the records themselves, whatever became of the database.
@@ -8,7 +8,8 @@ use std::path::Path;
 use canon_model::envelope::RecordKind;
 use canon_model::work_event::WorkState;
 use canon_model::{
-    layout, paths, Actor, Envelope, RoleId, SessionId, WorkContent, WorkEvent, WorkEventId, WorkId,
+    layout, paths, Actor, Envelope, ItemContent, ItemEvent, ItemEventId, RoleId, SessionId, Sha,
+    WorkContent, WorkEvent, WorkEventId, WorkId,
 };
 use canon_store::git::{GitCall, GitError};
 use chrono::{DateTime, Utc};
@@ -34,15 +35,25 @@ pub struct Ignored {
 /// # Errors
 /// Git ignores them, or cannot say.
 pub fn refuse_ignored(repo: &Path, work: &str) -> Result<(), Ignored> {
-    if crate::served::served() {
-        return Ok(());
-    }
     let event = format!(
         "{}/kind={}/{}/event.json",
         paths::LEDGER_DIR,
         RecordKind::WorkEvent.as_str(),
         layout::work_folder(work)
     );
+    refuse_ignored_file(
+        repo,
+        &event,
+        "the events of the works",
+        paths::WORK_EVENTS_KEPT,
+    )
+}
+
+/// [`refuse_ignored`] for the file `event`, one of `what`; `kept` is the line that keeps their kind in git.
+fn refuse_ignored_file(repo: &Path, event: &str, what: &str, kept: &str) -> Result<(), Ignored> {
+    if crate::served::served() {
+        return Ok(());
+    }
     let answer = match GitCall::new(repo)
         .args(["check-ignore", "-v", "-z", "--stdin"])
         .stdin(event.as_bytes())
@@ -58,7 +69,7 @@ pub fn refuse_ignored(repo: &Path, work: &str) -> Result<(), Ignored> {
         }
         Err(error) => {
             return Err(Ignored {
-                why: format!("git cannot say whether it ignores the events of the works: {error}"),
+                why: format!("git cannot say whether it ignores {what}: {error}"),
                 hint: "make `git status` work in this folder, then run this again".to_string(),
             })
         }
@@ -74,15 +85,12 @@ pub fn refuse_ignored(repo: &Path, work: &str) -> Result<(), Ignored> {
         return Ok(());
     }
     let hint = if pattern == paths::LEDGER_IGNORED {
-        format!(
-            "add the line `{}` to `.gitignore` below that one, or let `canon migrate` do it, then run this again",
-            paths::WORK_EVENTS_KEPT
-        )
+        format!("add the line `{kept}` to `.gitignore` below that one, or let `canon migrate` do it, then run this again")
     } else {
         format!("take the rule `{pattern}` out of `{file}`, or let it leave `{}/` alone, then run this again", paths::LEDGER_DIR)
     };
     Err(Ignored {
-        why: format!("git ignores the events of the works by the rule `{pattern}` (`{file}` line {line}), so nobody else would see this one"),
+        why: format!("git ignores {what} by the rule `{pattern}` (`{file}` line {line}), so nobody else would see this one"),
         hint,
     })
 }
@@ -144,6 +152,12 @@ impl<'a> Ids<'a> {
     /// The id of the event the call records at `place`, from 0.
     pub(crate) fn event(&self, place: usize) -> Result<WorkEventId, CliError> {
         self.event_of(&self.asked, place)
+    }
+
+    /// The id of the line about an item the call records.
+    pub(crate) fn item_event(&self) -> Result<ItemEventId, CliError> {
+        ItemEventId::parse(self.id(&["item event", &self.asked]).to_string())
+            .map_err(|error| crate::cli_error::failed("INTERNAL", error.to_string()))
     }
 
     fn event_of(&self, asked: &str, place: usize) -> Result<WorkEventId, CliError> {
@@ -266,6 +280,23 @@ impl Recorder {
             content,
         }
     }
+
+    pub(crate) fn item_event(
+        &self,
+        id: ItemEventId,
+        seq: u32,
+        code_commit: Option<Sha>,
+        content: ItemContent,
+    ) -> ItemEvent {
+        ItemEvent {
+            envelope: Envelope::current(RecordKind::ItemEvent, self.at, self.actor.clone())
+                .with_authority(self.authority.clone()),
+            event_id: id,
+            seq,
+            code_commit,
+            content,
+        }
+    }
 }
 
 fn not_kept() -> CliError {
@@ -317,6 +348,38 @@ pub(crate) fn write(
         crate::cli_error::failed(
             "WRITE_FAILED",
             format!("the work could not be recorded: {error}; no record of this call is left"),
+        )
+        .hint(atip::Hint::text(crate::served::operators(
+            "check that `.canon/ledger` is writable and has space, then run the command again",
+        )))
+    })
+}
+
+/// Records one line about an item.
+pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError> {
+    let file = format!(
+        "{}/kind={}/event.json",
+        paths::LEDGER_DIR,
+        RecordKind::ItemEvent.as_str()
+    );
+    let ignored = refuse_ignored_file(
+        &place.repo,
+        &file,
+        "the lines about items",
+        paths::ITEM_EVENTS_KEPT,
+    );
+    ignored.map_err(|ignored| {
+        let why = ignored.to_string();
+        refused("WORK_RECORD_CONFLICT", why).hint(atip::Hint::text(ignored.hint))
+    })?;
+    let config = place.repo.join("canon.yaml");
+    crate::write_mode::check_kinds_writable(&config, &[RecordKind::ItemEvent])?;
+    let store = crate::stores::open_store(&config)
+        .map_err(|error| crate::read_cause::store_cli_error(&error))?;
+    store.persist(line).map(drop).map_err(|error| {
+        crate::cli_error::failed(
+            "WRITE_FAILED",
+            format!("the line could not be recorded: {error}; no record of this call is left"),
         )
         .hint(atip::Hint::text(crate::served::operators(
             "check that `.canon/ledger` is writable and has space, then run the command again",

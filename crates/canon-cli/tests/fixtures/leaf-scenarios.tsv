@@ -47,7 +47,10 @@ ingest-records	ingest.artifacts.02	ingest.artifacts.08
 init	authoring.init.01,authoring.init.31	authoring.init.33,authoring.init.94
 init-check	authoring.init.101	authoring.init.102
 inventory.sync	inventory.sync.01,inventory.sync.51	inventory.sync.02,inventory.sync.48
+items.defer	works.items.01	works.items.02
 items.list	works.items.01,works.items.03	works.items.02
+items.mark	works.items.01	works.items.02
+items.replace	works.items.01	works.items.02
 ledger.compact	tier.storage.12	tier.storage.13
 login	server.client.08	server.client.12
 logout	server.client.08	server.client.12

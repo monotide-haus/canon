@@ -338,6 +338,22 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
             Component::Int(int(json, "round")?),
             Component::Int(int(json, "seq")?),
         ],
+        RecordKind::ItemEvent => {
+            // a line about a whole source names no item
+            let (source, item) = match json.get("item") {
+                Some(_) => {
+                    let item = text(json, "item")?;
+                    item.split_once('#')
+                        .ok_or_else(|| malformed("item", "`item` is not `<source>#<item>`"))?
+                }
+                None => (text(json, "source")?, "-"),
+            };
+            vec![
+                Component::Text(source.to_string()),
+                Component::Text(item.to_string()),
+                Component::Id(text(json, "event_id")?.to_ascii_lowercase()),
+            ]
+        }
     })
 }
 
@@ -398,6 +414,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::PreservationEvent => "{operation_id}",
         RecordKind::ScenarioState => "{project_id}_{scenario_id}",
         RecordKind::FindingSettlement => "{change_id}_{round}_{seq}",
+        RecordKind::ItemEvent => "{source}_{item|-}_{event_id}",
     };
     format!("kind={}/{parts}_{{digest8}}.json", kind.as_str())
 }

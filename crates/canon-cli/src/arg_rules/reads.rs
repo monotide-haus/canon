@@ -69,6 +69,9 @@ const PULL_REQUEST: &str =
 /// `--below`: `<source>#<item>` (`works::items::parse_item_id`).
 const ITEM_ID: &str = r"^[^#\p{White_Space}\p{Cc}]+#[^#\p{White_Space}\p{Cc}]+$";
 
+const ITEM_INSIDE: &[&str] = &["design#login", "design#chapters/shelf.md/login"];
+const ITEM_OUTSIDE: &[&str] = &["", "login", "#login", "design#", "a b#c", "a#b#c"];
+
 /// What a work is about: an item, `directive:<number>` or an address (`works::items::parse_target`).
 const TARGET: &str = r"^([^#\p{White_Space}\p{Cc}]+#[^#\p{White_Space}\p{Cc}]+|directive:[^#\p{White_Space}\p{Cc}]+|[^\p{White_Space}\p{Cc}]+://[^\p{White_Space}\p{Cc}]+)$";
 
@@ -84,6 +87,7 @@ const NOT_CHANGE_KINDS: &[&str] = &[
     "subject",
     "finding",
     "finding_settlement",
+    "item_event",
 ];
 const NOT_STATUS_KINDS: &[&str] = &[
     "scenario",
@@ -96,6 +100,7 @@ const NOT_STATUS_KINDS: &[&str] = &[
     "evidence",
     "finding",
     "finding_settlement",
+    "item_event",
 ];
 const NOT_DOMAIN_KINDS: &[&str] = &[
     "change",
@@ -112,6 +117,7 @@ const NOT_DOMAIN_KINDS: &[&str] = &[
     "finding",
     "finding_settlement",
     "change_state",
+    "item_event",
 ];
 
 pub(crate) static TABLES: Tables = Tables {
@@ -211,6 +217,21 @@ pub(crate) static TABLES: Tables = Tables {
     ],
     domains: &[
         DomainRow::new(Scope::Arguments(&["trace"], "trace"), Domain::matching(TRACE_OPERAND)).inside(&["01ARZ3NDEKTSV4RRFFQ69G5FAV", "abcdef0", "loop-change_9_9", " a_1_2 ", "auth.login.01"]).outside(&["abc", "not a shape!", "abcdef", "a_1", "a__2", "a_1_x", "a_1_2_"]),
+        DomainRow::new(Scope::Arguments(&["items defer", "items mark", "items replace"], "item"), Domain::matching(ITEM_ID))
+            .inside(ITEM_INSIDE)
+            .outside(ITEM_OUTSIDE),
+        DomainRow::new(Scope::Arguments(&["items replace"], "same"), Domain::matching(ITEM_ID))
+            .inside(ITEM_INSIDE)
+            .outside(ITEM_OUTSIDE),
+        DomainRow::new(Scope::Arguments(&["items replace"], "changed"), Domain::matching(ITEM_ID))
+            .inside(ITEM_INSIDE)
+            .outside(ITEM_OUTSIDE),
+        DomainRow::new(Scope::Arguments(&["items replace"], "split"), Domain::matching(ITEM_ID))
+            .inside(ITEM_INSIDE)
+            .outside(ITEM_OUTSIDE),
+        DomainRow::new(Scope::Arguments(&["items replace"], "by"), Domain::matching(ITEM_ID))
+            .inside(ITEM_INSIDE)
+            .outside(ITEM_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["items list"], "below"), Domain::matching(ITEM_ID))
             .inside(&["design#login", "scenario#root/auth.login.01", "standing#tests"])
             .outside(&["", "login", "#login", "design#", "a b#c", "a#b#c"]),
