@@ -247,7 +247,8 @@ pub fn code_tree_if_committed(repo: &Path) -> Result<Option<String>, CliError> {
 }
 
 /// The `code.exclude` globs of `<repo>/canon.yaml` ([`DEFAULT_EXCLUDE`] when
-/// the file or the key is absent). A malformed file or glob is `CONFIG_INVALID`.
+/// the file or the key is absent). A file that cannot be read is refused by the
+/// cause, before git is asked for anything; a malformed file or glob is `CONFIG_INVALID`.
 pub fn code_exclude(repo: &Path) -> Result<Vec<String>, CliError> {
     let bad = |why: String| crate::read_cause::config_error(why);
     let defaults = || {
@@ -256,8 +257,10 @@ pub fn code_exclude(repo: &Path) -> Result<Vec<String>, CliError> {
             .map(std::string::ToString::to_string)
             .collect()
     };
-    let Ok(raw) = std::fs::read_to_string(repo.join("canon.yaml")) else {
-        return Ok(defaults());
+    let raw = match std::fs::read_to_string(repo.join("canon.yaml")) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(defaults()),
+        Err(e) => return Err(bad(format!("reading `canon.yaml`: {e}"))),
     };
     let doc: serde_yaml::Value =
         serde_yaml::from_str(&raw).map_err(|e| bad(format!("parsing `canon.yaml`: {e}")))?;
