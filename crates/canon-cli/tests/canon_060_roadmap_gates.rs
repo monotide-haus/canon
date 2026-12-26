@@ -1,7 +1,8 @@
 //! Integration tests for `canon-0-60-roadmap-gates` (F1-F4, 8 scenarios).
 //!
-//! Test names carry the scenario IDs (`roadmap.check.01..02`, `roadmap.status-freshness.01..04`,
+//! Test names carry the scenario IDs (`roadmap.check.01..10`, `roadmap.status-freshness.01..04`,
 //! `roadmap.coverage-hygiene.01..02`, `roadmap.dogfood.01..02`) for JUnit attestation.
+//! `roadmap.check.03..10` are of `canon-0-66-roadmap-stages`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -805,5 +806,231 @@ fn roadmap_dogfood_02_perturbed_status_and_manual_status_fail() {
     assert!(!rm_fail.status.success());
     assert!(
         codes_of(&parse_json(&rm_fail)).contains(&"ROADMAP_MANUAL_STATUS_FORBIDDEN".to_string())
+    );
+}
+
+// ── canon-0-66-roadmap-stages: roadmap.check.03..04 (happy) & 05..10 (failure) ──
+
+/// A repository whose roadmap is checked alone, without a status snapshot.
+fn init_stages_repo() -> TempDir {
+    let dir = init_repo_with_subject();
+    std::fs::write(
+        dir.path().join("canon.yaml"),
+        "storage:\n  mode: local\n  attachments: git\nroadmap:\n  path: spec/roadmap.json\n  require_present: true\n",
+    )
+    .expect("write canon.yaml");
+    dir
+}
+
+/// Two stages, the first held, and two milestones, the first in it and lacking something.
+fn staged_roadmap() -> Value {
+    json!({
+        "schemaVersion": 2,
+        "stages": [
+            {"id": "s1", "title": "Come in and talk", "held": {"basis": "waiting for a decision"}},
+            {"id": "s2", "title": "Stay"}
+        ],
+        "milestones": [
+            {"id": "m1", "title": "M1", "order": 1, "stage": "s1", "lacks": "a way back in",
+             "links": {"canon": ["billing"]}},
+            {"id": "m2", "title": "M2", "order": 2, "links": {"changes": ["billing-v1"]}}
+        ]
+    })
+}
+
+/// [`staged_roadmap`] without the three members.
+fn unstaged_roadmap() -> Value {
+    let mut roadmap = staged_roadmap();
+    roadmap.as_object_mut().expect("object").remove("stages");
+    let first = roadmap["milestones"][0].as_object_mut().expect("object");
+    first.remove("stage");
+    first.remove("lacks");
+    roadmap
+}
+
+/// What `roadmap check` says of `roadmap`: the code and place of each violation.
+fn violations_of(root: &Path, roadmap: &Value) -> Vec<(String, String)> {
+    std::fs::write(root.join("spec/roadmap.json"), roadmap.to_string()).expect("write roadmap");
+    let out = run_canon(root, &["roadmap", "check", "--json"]);
+    let doc = parse_json(&out);
+    let health = doc["data"]["roadmapHealth"].as_str().expect("health");
+    let violations: Vec<(String, String)> = doc["data"]["violations"]
+        .as_array()
+        .expect("violations array")
+        .iter()
+        .map(|v| {
+            (
+                v["code"].as_str().expect("code").to_string(),
+                v["path"].as_str().expect("path").to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(out.status.success(), violations.is_empty(), "{doc}");
+    assert_eq!(health == "ok", violations.is_empty(), "{doc}");
+    violations
+}
+
+fn invalid_at(place: &str) -> (String, String) {
+    (
+        "ROADMAP_INVALID_SCHEMA".to_string(),
+        format!("spec/roadmap.json#/{place}"),
+    )
+}
+
+#[test]
+fn roadmap_check_03_stages_stage_lacks_and_held_pass_and_milestones_answer_the_same() {
+    let dir = init_stages_repo();
+    let root = dir.path();
+    let answers = || {
+        [
+            &["milestones", "list", "--json"][..],
+            &["milestones", "get", "m1", "--json"],
+        ]
+        .map(|args| {
+            let out = run_canon(root, args);
+            assert!(out.status.success(), "{}", parse_json(&out));
+            String::from_utf8(out.stdout).expect("utf-8")
+        })
+    };
+
+    assert_eq!(violations_of(root, &unstaged_roadmap()), []);
+    let without = answers();
+    assert_eq!(violations_of(root, &staged_roadmap()), []);
+    assert_eq!(answers(), without);
+}
+
+#[test]
+fn roadmap_check_04_none_of_the_three_and_an_empty_list_of_stages_pass() {
+    let dir = init_stages_repo();
+    let root = dir.path();
+    let mut empty = unstaged_roadmap();
+    empty["stages"] = json!([]);
+
+    assert_eq!(violations_of(root, &unstaged_roadmap()), []);
+    assert_eq!(violations_of(root, &empty), []);
+}
+
+#[test]
+fn roadmap_check_05_a_further_new_key_is_still_refused() {
+    let dir = init_stages_repo();
+    let mut roadmap = staged_roadmap();
+    roadmap["blockedBy"] = json!("s1");
+    roadmap["milestones"][0]["blockedBy"] = json!("m2");
+
+    assert_eq!(
+        violations_of(dir.path(), &roadmap),
+        [
+            invalid_at("blockedBy"),
+            invalid_at("milestones/0/blockedBy")
+        ]
+    );
+}
+
+#[test]
+fn roadmap_check_06_a_stage_no_stage_has_is_refused() {
+    let dir = init_stages_repo();
+    let root = dir.path();
+    let mut unknown = staged_roadmap();
+    unknown["milestones"][0]["stage"] = json!("s9");
+    let mut without_stages = staged_roadmap();
+    without_stages
+        .as_object_mut()
+        .expect("object")
+        .remove("stages");
+
+    let unknown_stage = [(
+        "ROADMAP_UNKNOWN_STAGE".to_string(),
+        "spec/roadmap.json#/milestones/0/stage".to_string(),
+    )];
+    assert_eq!(violations_of(root, &unknown), unknown_stage);
+    assert_eq!(violations_of(root, &without_stages), unknown_stage);
+}
+
+#[test]
+fn roadmap_check_07_two_stages_with_one_id_are_refused() {
+    let dir = init_stages_repo();
+    let mut roadmap = staged_roadmap();
+    roadmap["stages"][1]["id"] = json!("s1");
+
+    assert_eq!(
+        violations_of(dir.path(), &roadmap),
+        [(
+            "ROADMAP_DUPLICATE_ID".to_string(),
+            "spec/roadmap.json#/stages/1/id".to_string()
+        )]
+    );
+}
+
+#[test]
+fn roadmap_check_08_an_empty_lacks_and_a_lacks_of_two_lines_are_refused() {
+    let dir = init_stages_repo();
+    for lacks in [
+        json!(""),
+        json!("  "),
+        json!("one\ntwo"),
+        json!("one\r"),
+        json!(["one"]),
+    ] {
+        let mut roadmap = staged_roadmap();
+        roadmap["milestones"][0]["lacks"] = lacks.clone();
+        assert_eq!(
+            violations_of(dir.path(), &roadmap),
+            [invalid_at("milestones/0/lacks")],
+            "lacks {lacks}"
+        );
+    }
+}
+
+#[test]
+fn roadmap_check_09_a_held_other_than_a_basis_alone_is_refused() {
+    let dir = init_stages_repo();
+    for (held, place) in [
+        (json!("why"), "stages/0/held"),
+        (json!({}), "stages/0/held/basis"),
+        (json!({"basis": " "}), "stages/0/held/basis"),
+        (json!({"basis": true}), "stages/0/held/basis"),
+        (
+            json!({"basis": "why", "until": "spring"}),
+            "stages/0/held/until",
+        ),
+    ] {
+        let mut roadmap = staged_roadmap();
+        roadmap["stages"][0]["held"] = held.clone();
+        assert_eq!(
+            violations_of(dir.path(), &roadmap),
+            [invalid_at(place)],
+            "held {held}"
+        );
+    }
+}
+
+#[test]
+fn roadmap_check_10_a_stage_or_member_of_the_wrong_shape_is_refused_at_its_place() {
+    let dir = init_stages_repo();
+    for (stages, place) in [
+        (json!({}), "stages"),
+        (json!(["s1"]), "stages/0"),
+        (json!([{"title": "T"}]), "stages/0/id"),
+        (json!([{"id": "Not A Slug", "title": "T"}]), "stages/0/id"),
+        (json!([{"id": "s1"}]), "stages/0/title"),
+        (json!([{"id": "s1", "title": " "}]), "stages/0/title"),
+        (
+            json!([{"id": "s1", "title": "T", "order": 1}]),
+            "stages/0/order",
+        ),
+    ] {
+        let mut roadmap = unstaged_roadmap();
+        roadmap["stages"] = stages.clone();
+        assert_eq!(
+            violations_of(dir.path(), &roadmap),
+            [invalid_at(place)],
+            "stages {stages}"
+        );
+    }
+    let mut roadmap = staged_roadmap();
+    roadmap["milestones"][0]["stage"] = json!(1);
+    assert_eq!(
+        violations_of(dir.path(), &roadmap),
+        [invalid_at("milestones/0/stage")]
     );
 }

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="12" assertions="58" failures="0" skipped="11" time="12.817186051">
+  <testsuite name="test/smoke.test.ts" file="packages/dashboard/test/smoke.test.ts" tests="12" assertions="58" failures="0" skipped="11" time="12.796879573" timestamp="2026-12-26T15:37:22.065Z">
+    <testcase name="report.dashboard.17 six panels show rows and notes from the snapshot, light and dark" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="250" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.17 from 768 px up a wide table scrolls in its own frame and the note stays put" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="344" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.17 on a phone each row&apos;s values fold under its name, with no sideways scroll" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="379" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.29 on a phone what the columns count opens by tap and by keyboard" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="451" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.26 report.dashboard.27 a table of more than 200 rows is read a page at a time and finds a row in any page" classname="" time="12.114024" file="packages/dashboard/test/smoke.test.ts" line="541" assertions="58" />
+    <testcase name="report.dashboard.17 a page of rows walked by keyboard keeps the focused cell in sight" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="682" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.17 a panel with no row keeps its column heads and says so" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="747" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.18 in a Korean browser the words are English and no request leaves the app" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="772" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.19 Panels, Briefs, Panels ends on the live snapshot and Briefs loads no database engine" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="815" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.22 report.dashboard.04 no snapshot shows the reason and the fix and no panel" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="851" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.23 a load error shows in the banner and no panel is drawn" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="871" assertions="0">
+      <skipped />
+    </testcase>
+    <testcase name="report.dashboard.25 from Briefs, Panels without a snapshot shows why and never asks for demo data" classname="" time="0" file="packages/dashboard/test/smoke.test.ts" line="906" assertions="0">
+      <skipped />
+    </testcase>
+  </testsuite>
+</testsuites>

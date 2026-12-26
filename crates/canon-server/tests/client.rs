@@ -15,6 +15,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
+use canon_model::paths;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::import::{import, Request};
 use canon_server::run::{Records as _, Repository, Writer};
@@ -1356,8 +1357,16 @@ fn remote_release051_29_a_folder_of_a_server_refuses_migrate_and_no_file_changes
     let dir = server.folder("old");
     server.login(&dir);
     fs::create_dir_all(dir.join(".canon")).unwrap();
-    fs::write(dir.join(".gitignore"), ".canon/hot.db\n").unwrap();
-    fs::write(dir.join(".canon/hot.db"), "an old progress database").unwrap();
+    fs::write(
+        dir.join(".gitignore"),
+        format!("{}\n", paths::LEGACY_PROGRESS_DB_GITIGNORE),
+    )
+    .unwrap();
+    fs::write(
+        dir.join(paths::LEGACY_PROGRESS_DB),
+        "an old progress database",
+    )
+    .unwrap();
     let before = files(&dir, |_| true);
     for command in ["migrate", "migrate-revert"] {
         assert_refused(

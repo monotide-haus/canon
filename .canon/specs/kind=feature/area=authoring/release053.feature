@@ -14,5 +14,5 @@ Feature: authoring release053
   @case:happy
   @flow:canon-0-53.F1
   @authoring.release053.11
-  Scenario: The planner and reviewer guides carry the touches rule and the changes create scaffold writes no touches key
+  Scenario: The planner and reviewer guides carry the touches rule and the changes create scaffold writes the touches key with no value
     Given a step

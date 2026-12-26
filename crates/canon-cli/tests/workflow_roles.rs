@@ -422,6 +422,13 @@ fn workflow_roles_01_effective_shows_every_rule_with_its_version() {
             "{rule}: {human}"
         );
     }
+    // the child's narrowed rule and added group stand beside the parent's, under the child's name
+    for said in [
+        format!("  roles.implementer: actor impl-.* or bot-.*  (from {CHILD_WF})"),
+        format!("  separate: reviewer, owner  (from {CHILD_WF})"),
+    ] {
+        assert!(human.lines().any(|line| line == said), "{said}: {human}");
+    }
 }
 
 /// workflow.roles.02 (F1, failure path): each malformed rule fails `workflows check` at its pointer.

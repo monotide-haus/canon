@@ -1083,6 +1083,18 @@ fn remote_ci_jwt_05_a_ci_token_signed_es256_is_taken_for_the_repository_it_names
     let job = setup.issuer.job(REPOSITORY);
     let answer = server.repos(&job, "implementer", "status", None);
     assert_eq!(answer.0, 200, "{}", answer.1);
+    // the same header and signature over claims that were changed after signing
+    let mut claims = setup.issuer.job_claims(REPOSITORY);
+    claims["exp"] = json!(now() + 3600);
+    let parts: Vec<&str> = job.split('.').collect();
+    let changed = format!(
+        "{}.{}.{}",
+        parts[0],
+        b64(claims.to_string().as_bytes()),
+        parts[2]
+    );
+    let answer = server.repos(&changed, "implementer", "status", None);
+    assert_eq!(reason(&answer), (401, "INVALID"), "{}", answer.1);
     // the same job asks for another repository of the same owner
     let url = format!("{}/repos/acme/other/v2/status", server.base);
     let bearer = format!("Bearer {job}");

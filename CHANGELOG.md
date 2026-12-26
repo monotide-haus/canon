@@ -47,7 +47,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 - A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=item_event/`. `canon init` and `canon migrate` add it, and `canon init-check` says when it is missing.
 - A repository with `items.sources` whose CI runs `canon gate check --diff` now fails on a change that takes an item away without saying where it went. `canon items replace --moved --diff <base>..<head>` says it for sections that only moved.
-- A canon older than 0.66 refuses a roadmap that has `links.items` or `links.works`. Upgrade every checkout and CI that reads the roadmap first, and only then write the two members.
+- A canon older than 0.66 refuses a roadmap that has `links.items`, `links.works`, `stages`, `stage` or `lacks`. Upgrade every checkout and CI that reads the roadmap first, and only then write these members.
 - **Read the `missing_tests` advisory of `canon gate check`.** A repository that was green stays green: what 0.66 finds is an advisory until you ask for more. `canon gate check --json` lists every scenario; record fresh evidence or retire it.
 - **Then set `test_targets: {mode: require}`** in `.canon/policy.yaml` and run `canon policy approve`, to make a missing test `stale-evidence`. Upgrade every checkout and CI first: an older canon refuses a policy with this key.
 
@@ -61,6 +61,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 - `canon items replace --moved --diff <base>..<head>` writes the `same` lines of the sections that moved to exactly one place. With `--dry-run`, every form of `items replace` says what it would write and writes nothing.
 - `canon items replace --source <id> --back` says that the items of a dropped source that is in the settings again are back, in one call.
 - `canon milestones list` and `canon milestones get` compute the state of each milestone of `spec/roadmap.json` (`planned`, `in_progress`, `done`, `unknown`) from the first of these it names: items, works and chains, subjects and changes, a release. `get` names what is left with what each state stands on. The new members `links.items` and `links.works` are optional. `canon roadmap check` reports an item id that leads to no item, and calls a work id none only on a server that read every repository; elsewhere it lists it as not checked.
+- `spec/roadmap.json` may say the stages of a product (`stages`, each with `id`, `title` and an optional `held: {basis}`), the `stage` of a milestone and, in one line, what it `lacks`. All three are optional and canon computes nothing from them. `canon roadmap check` reports a `stage` that no stage has as `ROADMAP_UNKNOWN_STAGE`.
 - A test of a `cargo nextest` report, which names no file, is looked up by name among the `.rs` files of the package the report names. Until now such evidence was never checked.
 - The `untold_tests` advisory counts the scenarios whose test canon could not look up (another runner's report that names no file, a name only a macro writes, a test that moved to another package). It never fails the check.
 - A record that names a Rust file is also reported when its function's name is now only part of a longer one (`adds_items` renamed to `adds_items_twice`).

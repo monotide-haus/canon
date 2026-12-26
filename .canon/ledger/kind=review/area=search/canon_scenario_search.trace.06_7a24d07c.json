@@ -1,0 +1,43 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-066-last-b/search-trace.txt",
+      "sha256": "25217877cb34a307436eadc1b264a7db9a16288a4a20df5d8069c5b0d94c7e06"
+    }
+  ],
+  "at": "2026-12-26T16:02:49.989998773Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "digest": "sha256:aae48c15f13af8460632905d3f5b4d2db55480607090abfb1decf2e07a32cbd2",
+  "kind": "review",
+  "pin": "e8017cfe11e7e78132a288128180155f043ebcc2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:search_trace_06_a_fix_reviewed_again_and_a_fix_of_a_fix_chain_through_every_round_in_time_order"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "4fd2f4a7bea0e8de59016ede4e124848c85ff85ba22b5c0f8739dddd984d62fc",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "e8017cfe11e7e78132a288128180155f043ebcc2"
+  },
+  "review_id": "01MASHEB06KYT3YKQYMRBSDFJC",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "search.trace.06",
+  "schema": 3,
+  "worktree_dirty": false
+}

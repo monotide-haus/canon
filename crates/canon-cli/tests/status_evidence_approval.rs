@@ -253,6 +253,7 @@ fn atip_release050_12_a_relayed_approval_without_a_ref_is_refused() {
     let dir = repo();
     let repo = dir.path();
     assert!(relayed(repo, &["--relay-ref", "issue:1"]).status.success());
+    let before = std::fs::read(brief_path(repo)).unwrap();
     let missing = relayed(repo, &[]);
     assert_eq!(
         missing.status.code(),
@@ -262,6 +263,11 @@ fn atip_release050_12_a_relayed_approval_without_a_ref_is_refused() {
     );
     assert_eq!(json(&missing)["error"]["code"], "INPUT_INVALID");
     assert_eq!(json(&missing)["error"]["reason"], "QUOTE_REQUIRED");
+    assert_eq!(
+        std::fs::read(brief_path(repo)).unwrap(),
+        before,
+        "the brief is as it was"
+    );
     assert_eq!(
         subject_of(&status(repo))["approval"]["relay"]["ref"],
         "issue:1"

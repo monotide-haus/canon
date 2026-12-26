@@ -273,6 +273,51 @@ fn review_add_106_the_gate_names_only_the_review_that_clears_a_scenario() {
     );
 }
 
+/// review.add.03: a review that names both provenance refs is refused, and the refusal names the two as ones that exclude
+/// each other.
+#[test]
+fn review_add_03_both_provenance_refs_are_refused_as_mutually_exclusive() {
+    let dir = reviewed_repo();
+    let repo = dir.path();
+    let held = || {
+        let listed = ok(repo, &["query", "--kind", "review", "--json"]);
+        listed.matches("\"reviewer\"").count()
+    };
+    let before = held();
+    assert!(before > 0, "the fixture's reviews are listed");
+    let out = canon(
+        repo,
+        &[
+            "reviews",
+            "scenario",
+            "cart.add.01",
+            "--project",
+            "root",
+            "--upstream-ref",
+            "routes/cart",
+            "--original-spec-ref",
+            FEATURE,
+            "--actor",
+            "reviewer-3",
+            "--role",
+            "reviewer",
+            "--session",
+            "sess-review-3",
+            "--json",
+        ],
+    );
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    let refused: serde_json::Value =
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("JSON: {}", text(&out)));
+    assert_eq!(refused["error"]["code"], "INPUT_INVALID", "{refused}");
+    assert_eq!(refused["error"]["reason"], "CONSTRAINT", "{refused}");
+    assert_eq!(
+        refused["error"]["message"], "give only one of upstreamRef, originalSpecRef",
+        "{refused}"
+    );
+    assert_eq!(held(), before, "nothing was written");
+}
+
 #[test]
 fn editing_the_background_stales_every_scenario_that_inherits_it() {
     let dir = reviewed_repo();

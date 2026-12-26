@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-066-stages"
+  },
+  "at": "2026-12-26T16:56:02.373569789Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-roadmap-stages",
+  "code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "digest": "sha256:320dee4a906a53eb530ea1338c8210d8a8f36c26b35a96308667feeb14e7ae1e",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| `stages`의 어느 `id`도 아닌 `stage`. `stages`가 없을 때도 같다 | `ROADMAP_INVALID_SCHEMA` |",
+    "prefix": " 거절\n\n| 잘못 적은 것 | 코드 |\n|---|---|\n",
+    "suffix": "\n| 같은 `id`의 단계 둘 | `ROADMAP_DUPL"
+  },
+  "file_ref": ".canon/changes/canon-0-66-roadmap-stages/brief.md:50",
+  "introduced_by": "d0660dab25f55faca04f32ca13c7852ab3f1eb62",
+  "kind": "finding",
+  "review_id": "01MASMF5C9BFZFAE9QCFFMCMBE",
+  "reviewed_sha": "d0660dab25f55faca04f32ca13c7852ab3f1eb62",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A stage that no stage has is a dangling reference, and roadmap check gives every other one its own code (ROADMAP_UNKNOWN_DEPENDENCY, _SUBJECT, _CHANGE, _ITEM, _WORK), so a caller branching on codes would read ROADMAP_INVALID_SCHEMA as a malformed file; use a new ROADMAP_UNKNOWN_STAGE now, because changing the code after release breaks callers.",
+  "worktree_dirty": false
+}

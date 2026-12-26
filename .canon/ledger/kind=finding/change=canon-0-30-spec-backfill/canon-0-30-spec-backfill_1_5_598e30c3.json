@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T16:02:29.118381019Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-30-spec-backfill",
+  "code_tree": "f7ba8b5614b4f63b960ebc2269b5c555b5debc6d",
+  "digest": "sha256:09443cc3e267cacd61adf0f300be655eb8ce4e3824c3ba99a4ea5e73ae0f0ea9",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/spec030_storage_gate.rs:575",
+  "kind": "finding",
+  "resolution_code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "resolution_sha": "e8017cfe11e7e78132a288128180155f043ebcc2",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "7f9f15df9b2287e3743828cd184d6cdc3e83d05c",
+  "reviewer": "rev-030-sb",
+  "round": 1,
+  "scenario_ids": [
+    "tier.storage.16"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "summary": "[standards] tier.storage.16 checks 'only the record before the cutoff is gone' by git_file_count()==1; a purge that deleted new-session instead would pass. Assert the remaining file is the 2027 session.",
+  "worktree_dirty": false
+}

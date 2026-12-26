@@ -1,0 +1,37 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T16:04:25.137780825Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:36e79bc2fbde6f6a3e2b48a5ef8e929a9e17ab65d489dc9a8ed3c7786a00d060",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "    assert_eq!(RecordKind::ALL.len(), 18);",
+    "prefix": "    let reg = build_registry();\n",
+    "suffix": "\n    let pe = reg\n        .kinds"
+  },
+  "file_ref": "crates/canon-cli/tests/record_format_058b.rs:1746",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "The scenario text now says eighteen kinds, as the test does.",
+  "resolution_code_tree": "ae633aaeafb30d4b192a86e10e2dea97dfc4eb72",
+  "resolution_sha": "9c791375c1ddfd4d0130b4aa5a29d5d0ef28c0ae",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "format.compat.01"
+  ],
+  "schema": 3,
+  "seq": 7,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "The scenario says seventeen closed record kinds, the named test asserts eighteen. The scenario text is out of date.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,1 @@
+Read each scenario, its latest evidence and its one case in crates/canon-cli/tests/search.rs: every Then step, failure paths included, is asserted through the built binary. Passed in the JUnit reports of Test run 51966864572 at 0915fb28; the reviewer did not run any test.

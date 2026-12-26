@@ -1,0 +1,43 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-066-last-b/workflow-handoff-retire.txt",
+      "sha256": "c8216024d13a50183e21815524459f2bdd730a7e2d96e8d94674bd8963eacb63"
+    }
+  ],
+  "at": "2026-12-26T16:02:53.922515069Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "digest": "sha256:a77b55c7f23906a423cd05e0227d888c6aaaacbd079dff4c6ae5c7da3f2338cc",
+  "kind": "review",
+  "pin": "e8017cfe11e7e78132a288128180155f043ebcc2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_handoff_02_a_receiving_done_without_from_is_refused"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "4d6786f4751373d5d02a9e2ff432f4279d293ac2cb5551fe2c04d9325df20b20",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "e8017cfe11e7e78132a288128180155f043ebcc2"
+  },
+  "review_id": "01MASHEEV226AGA2WFS9NHKMD2",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "workflow.handoff.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

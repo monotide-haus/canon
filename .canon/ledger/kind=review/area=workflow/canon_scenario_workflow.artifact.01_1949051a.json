@@ -1,0 +1,43 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-066-last-b/gap-workflow.txt",
+      "sha256": "25230067b0ce46822b4f7e03056fd211a8fdd459e13f1154698b4d12a4413fe1"
+    }
+  ],
+  "at": "2026-12-26T16:59:32.327287167Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "a2042418488320c8aa27d964afdd5d86cfe3777e",
+  "digest": "sha256:072a3b19e4d43900100abf2bf185b23fe8a90414e4c3b99a492b347baba3d029",
+  "kind": "review",
+  "pin": "141055673d88a17dd39a63095c8e4586c458ffb5",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_artifact_01_hashes_json_yaml_and_verifies_required_keys"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "ecd9602e2bcdc09005a851f897f9601bf92e1d325aef8d3b715b599420a2bec8",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "141055673d88a17dd39a63095c8e4586c458ffb5"
+  },
+  "review_id": "01MASMP5K7BVT4QA1KP9HZYR7M",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "workflow.artifact.01",
+  "schema": 3,
+  "worktree_dirty": false
+}
