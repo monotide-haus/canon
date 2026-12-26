@@ -1,0 +1,43 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-066-last-b/workflow-gates.txt",
+      "sha256": "5c0128c4c4d114fea9ab340ac15949744d631d13bc69b8717ea926739a48d9cb"
+    }
+  ],
+  "at": "2026-12-26T16:02:52.979875228Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "digest": "sha256:b3483f0dc7cba2a4449e9e4a7967dfc1f34d2a6175096e4a43a3e6a9ae99d2c4",
+  "kind": "review",
+  "pin": "e8017cfe11e7e78132a288128180155f043ebcc2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_trigger_02_invalid_trigger_configs_and_unauthorized_waivers_refused"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "8ab9ac54bfb7da1939f6fb0b62528b6d29dddf8e2a2d2f04e19f056bfcac8687",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "e8017cfe11e7e78132a288128180155f043ebcc2"
+  },
+  "review_id": "01MASHEDXMYBVBKT37P9MABMDM",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "workflow.trigger.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

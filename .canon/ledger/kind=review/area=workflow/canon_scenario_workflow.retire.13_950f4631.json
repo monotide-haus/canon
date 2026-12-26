@@ -1,0 +1,44 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-066-last-b/workflow-handoff-retire.txt",
+      "sha256": "c8216024d13a50183e21815524459f2bdd730a7e2d96e8d94674bd8963eacb63"
+    }
+  ],
+  "at": "2026-12-26T16:02:53.922515069Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "digest": "sha256:d0ecaaa7ba4b50375a91ed491cbd7b98746b9297f41ccf9bfadb3c174bae5f4e",
+  "kind": "review",
+  "pin": "e8017cfe11e7e78132a288128180155f043ebcc2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:workflow_retire_13_evidence_tagged_with_a_retired_version_is_refused",
+          "junit:workflow_retire_13_nothing_is_recorded_under_a_retired_version"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "2e0b00c7413cf7ebf249b66174e628af9602d6369cf4a33d732f03869fffd8bb",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "e8017cfe11e7e78132a288128180155f043ebcc2"
+  },
+  "review_id": "01MASHEEV226AGA2WFS9NHKMD2",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "workflow.retire.13",
+  "schema": 3,
+  "worktree_dirty": false
+}
