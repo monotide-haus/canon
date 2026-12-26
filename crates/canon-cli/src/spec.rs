@@ -342,7 +342,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ),
     ("findings list", &["change"]),
     ("items defer", &["item", "until", "reason", "actor"]),
-    ("items mark", &["item", "actor"]),
+    ("items mark", &["item", "mark", "actor"]),
     ("items replace", &["actor"]),
     ("workflows get", &["id"]),
     ("workflows status", &["change"]),

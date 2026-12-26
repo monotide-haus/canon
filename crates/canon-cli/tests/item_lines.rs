@@ -223,6 +223,20 @@ fn a_line_that_nobody_could_follow_or_check_is_refused() {
     ] {
         refused(&shop, args, "ITEM_NOT_FOUND");
     }
+    // what is said of an item is one of three words, each with what it needs and nothing of another
+    for (args, field) in [
+        (&["--reason", "why"][..], "/mark"),
+        (&["note"], "/reason"),
+        (
+            &["note", "--reason", "why", "--decision", "#1"],
+            "/decision",
+        ),
+        (&["changed"], "/decision"),
+        (&["looked"], "/for"),
+    ] {
+        let args = [&["items", "mark", "design#payment"], args].concat();
+        assert_eq!(refused(&shop, &args, "INPUT_INVALID")["field"], field);
+    }
     let past = [
         "items",
         "defer",

@@ -227,7 +227,7 @@ What a work can be about, read from the files that hold it, and what became of e
 |---|---|---|---|---|
 | `canon items defer` | `<item-id>` | `--until <TIMESTAMP>`, `--reason <TEXT>`, `--actor <ACTOR_ID>` | 쓰기: Put an item off until a day is over; then it is open again | `canon items defer "design#login" --until 2099-01-31 --reason "after the release" --actor ada --session s-1 --json` |
 | `canon items list` | none | none | 읽기: List what a work can be about | `canon items list --json` |
-| `canon items mark` | `<item-id>` | `--actor <ACTOR_ID>`, one of `--note` or `--changed` or `--looked` | 쓰기: Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since | `canon items mark "design#login" --note --reason "it only explains" --actor ada --session s-1 --json` |
+| `canon items mark` | `<item-id>`, `<mark>` | `--actor <ACTOR_ID>` | 쓰기: Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since | `canon items mark "design#login" note --reason "it only explains" --actor ada --session s-1 --json` |
 | `canon items replace` | `<item-id>` (optional) | `--actor <ACTOR_ID>`, one of `--item` or `--source`, one of `--same` or `--changed` or `--split` or `--dropped` | 쓰기: Say where an item of a design went | `canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json` |
 {/* canon:generated cli-items end */}
 
