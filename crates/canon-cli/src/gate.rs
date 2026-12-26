@@ -837,7 +837,7 @@ pub fn run_check(
     };
     if !unlisted.is_empty() {
         let message = format!(
-            "{} entries of `items.sources` list a scenario there is none of, so they are not built — not failing the gate",
+            "{} entry(s) of `items.sources` list a scenario there is none of, and are not built — not failing the gate",
             unlisted.len()
         );
         let lines: String = unlisted.iter().map(|line| format!("  {line}\n")).collect();
