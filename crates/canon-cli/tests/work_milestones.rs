@@ -400,6 +400,14 @@ fn works_milestone_09_a_repository_that_is_not_read_is_unknown_and_one_that_may_
     for line in list["works"].as_array().unwrap() {
         assert_eq!(line["milestonesUnknown"], json!({"closedRepositories": 1}));
     }
+    // nor is a milestone of it called absent: whatever the id, its roadmap was not read
+    for wanted in ["acme/shop:first", "acme/shop:never"] {
+        let refused = server.run("acme/records", "ada", &of_milestone(wanted));
+        assert_eq!(
+            refused["error"]["code"], "ROADMAP_UNAVAILABLE",
+            "{refused:#}"
+        );
+    }
 }
 
 fn of_milestone(wanted: &str) -> [&str; 4] {
@@ -456,6 +464,7 @@ fn works_milestone_10_a_split_item_stays_of_its_milestone_and_its_parts_join_it(
     // one run reads each line about an item once, however many ask for them
     let folder = shop.repo().join(".canon/ledger/kind=item_event");
     let counts = shop.repo().join(".home/reads");
+    std::fs::create_dir_all(shop.repo().join(".home")).unwrap();
     let out = shop
         .command("ada", &["works", "get", &part, "--json"])
         .env("CANON_TEST_READS_UNDER", folder.canonicalize().unwrap())
