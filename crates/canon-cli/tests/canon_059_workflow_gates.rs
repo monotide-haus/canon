@@ -1055,6 +1055,34 @@ steps:
     assert_eq!(cdoc["error"]["code"], "WORKFLOW_ROLE_DENIED");
     assert_eq!(cdoc["error"]["reason"], "WORKFLOW_VERIFY_SESSION_COLLISION");
 
+    // and with no session at all, at write time: refused before anything is written.
+    let events = || std::fs::read_dir(repo.join(".canon/ledger/kind=workflow_event")).unwrap().count();
+    let before = events();
+    let unnamed = run(
+        repo,
+        &[
+            "workflows",
+            "verify",
+            "chg-one",
+            "--workflow",
+            "dual-gate@1.0.0",
+            "--step",
+            "review",
+            "--result",
+            "pass",
+            "--workflow-role",
+            "role-b",
+            "--actor",
+            "rev-b",
+            "--json",
+        ],
+    );
+    assert_eq!(unnamed.status.code(), Some(2), "{}", text(&unnamed));
+    let udoc = json(&unnamed);
+    assert_eq!(udoc["error"]["code"], "INPUT_INVALID", "{udoc}");
+    assert_eq!(udoc["error"]["field"], "/session", "{udoc}");
+    assert_eq!(events(), before, "nothing was written");
+
     // 4. Hand-crafted ledger session collision AND missing session_id fail `canon gate check` with malformed-evidence.
     let mut forged_coll = WorkflowEvent::new(
         Envelope::current(
@@ -1171,6 +1199,39 @@ steps:
     );
     write_file(repo, "artifacts/verdict.yaml", "verdict: pass\nnotes: ok\n");
 
+    // a file that lacks a required key is refused on `done`, and nothing of it is taken
+    write_file(repo, "artifacts/unwaived.json", r#"{"class":"A","refs":{"items":["ref-1"]},"meta":{"version":"1.0"},"blockersCount":0}"#);
+    let lacking = |operation: &[&str], evidence: &str, key: &str| {
+        let refused = run(
+            repo,
+            &[
+                &["workflows"][..],
+                operation,
+                &[
+                    "chg-one",
+                    "--workflow",
+                    "artifact-wf@1.0.0",
+                    "--step",
+                    "prepare",
+                    "--evidence",
+                    evidence,
+                    "--json",
+                ],
+            ]
+            .concat(),
+        );
+        assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
+        let doc = json(&refused);
+        assert_eq!(doc["error"]["reason"], "WORKFLOW_EVIDENCE_SCHEMA", "{doc}");
+        let message = doc["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.contains(key), "{message}");
+    };
+    lacking(
+        &["done", "--actor", "doer", "--session", "sess-1"],
+        "artifacts/unwaived.json",
+        "`waived`",
+    );
+
     let done = run(
         repo,
         &[
@@ -1202,6 +1263,24 @@ steps:
     assert!(
         digest.starts_with("sha256:") && digest.len() == 71,
         "bad digest: {digest}"
+    );
+
+    // and on `verify`, which has keys of its own
+    write_file(repo, "artifacts/unsaid.yaml", "notes: ok\n");
+    lacking(
+        &[
+            "verify",
+            "--result",
+            "pass",
+            "--workflow-role",
+            "verifier",
+            "--actor",
+            "rev",
+            "--session",
+            "sess-2",
+        ],
+        "artifacts/unsaid.yaml",
+        "`verdict`",
     );
 
     let verify = run(
@@ -1410,6 +1489,49 @@ steps:
     .status
     .success());
 
+    // An escaping path at gate time. A link out of the repository that holds the very bytes recorded: only where the file
+    // is stands against it.
+    #[cfg(unix)]
+    {
+        let receipt = repo.join("artifacts/receipt.json");
+        let outside = TempDir::new().expect("outside dir");
+        let copy = outside.path().join("receipt.json");
+        std::fs::copy(&receipt, &copy).unwrap();
+        std::fs::remove_file(&receipt).unwrap();
+        std::os::unix::fs::symlink(&copy, &receipt).unwrap();
+        assert_gate_says(
+            repo,
+            "stale-evidence",
+            "resolved path escapes the repository root",
+        );
+        std::fs::remove_file(&receipt).unwrap();
+        std::fs::copy(&copy, &receipt).unwrap();
+    }
+    // A record somebody wrote by hand with a path that climbs out.
+    let mut climbing = WorkflowEvent::new(
+        Envelope::current(
+            RecordKind::WorkflowEvent,
+            Utc::now(),
+            Actor::new("doer", RoleId::parse("implementer").unwrap())
+                .with_session(SessionId::parse("sess-1").unwrap()),
+        ),
+        WorkflowEventId::new(),
+        ChangeId::parse("chg-one").unwrap(),
+        2,
+        WorkflowEventKind::Done,
+    );
+    climbing.workflow = Some("artifact-wf@1.0.0".to_string());
+    climbing.step = Some("prepare".to_string());
+    climbing.evidence = Some("../outside.json".to_string());
+    climbing.evidence_digest = Some(format!("sha256:{}", "0".repeat(64)));
+    let forged = commit_event(repo, &climbing);
+    assert_gate_says(
+        repo,
+        "malformed-evidence",
+        "`../outside.json` is not a clean repository-relative path",
+    );
+    std::fs::remove_file(forged).unwrap();
+
     // Modify non-empty value -> digest mismatch -> stale-evidence.
     write_file(
         repo,
@@ -1459,6 +1581,19 @@ steps:
         "expected stale-evidence on deleted artifact: {}",
         text(&del_gate)
     );
+}
+
+/// `canon gate check` fails with a violation of `class` whose message holds `words`.
+fn assert_gate_says(repo: &Path, class: &str, words: &str) {
+    let gate = run(repo, &["gate", "check", "--json"]);
+    assert_eq!(gate.status.code(), Some(1), "{}", text(&gate));
+    let doc = json(&gate);
+    let said = doc["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v["class"] == class && v["message"].as_str().unwrap_or_default().contains(words));
+    assert!(said, "no {class} saying {words:?}: {}", text(&gate));
 }
 
 #[cfg(unix)]
