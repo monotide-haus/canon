@@ -471,7 +471,9 @@ The milestones of the roadmap, each with its state computed from what it names, 
 
 끝나지 않은 마일스톤은 센 것 가운데 하나라도 시작했거나 끝났으면 `in_progress`, 아니면 `planned`다. 읽지 못한 것이 있으면 `unknown`이고, 수에는 읽은 것만 들며 나머지는 `notRead`에 이름을 적는다. 다른 저장소의 항목은 읽지 않고, canon 서버는 릴리스 태그를 읽지 않는다. 읽을 수 없는 저장소의 열린 일이 센 항목을 부르면 상태는 역시 `unknown`이다. `closedRepositories`는 읽을 수 없는 저장소의 수만 말한다. `blocked`와 끝나지 않은 `dependsOn`은 상태 곁에 적을 뿐 상태를 바꾸지 않는다. 이름이 바뀌었거나 나뉜 항목은 로드맵을 고치지 않아도 지금의 항목으로 센다(`canon items replace`).
 
-0.66보다 낮은 canon은 `links.items`나 `links.works`가 있는 로드맵을 거절한다. 로드맵을 읽는 모든 체크아웃과 CI를 먼저 올린 다음에 두 칸을 파일에 적는다. `canon roadmap check`는 어느 항목에도 닿지 않는 항목 번호를 알린다. 일의 번호를 없다고 하는 것은 canon 서버가 모든 저장소를 읽었을 때뿐이고, 그 밖에서는 찾지 못한 번호를 확인하지 않았다고 적는다.
+로드맵에는 제품판이 보여 줄 제품의 단계도 적을 수 있다. `milestones` 곁의 `stages`는 단계의 목록이다. 단계마다 마일스톤 번호와 같은 모양의 `id`와 `title`을 적고, 멈춰 있으면 `held: {"basis": "…"}`에 까닭을 적는다. 마일스톤은 `stage`에 자기 단계를, `lacks`에 아직 모자란 것을 한 줄로 적는다. 셋 다 없어도 되고, canon은 이 값으로 아무것도 계산하지 않는다. `canon roadmap check`는 없는 단계를 부르는 `stage`(`ROADMAP_UNKNOWN_STAGE`)와 `id`가 같은 단계 둘(`ROADMAP_DUPLICATE_ID`)을 알린다.
+
+0.66보다 낮은 canon은 `links.items`, `links.works`, `stages`, `stage`, `lacks`가 있는 로드맵을 거절한다. 로드맵을 읽는 모든 체크아웃과 CI를 먼저 올린 다음에 이 칸들을 파일에 적는다. `canon roadmap check`는 어느 항목에도 닿지 않는 항목 번호를 알린다. 일의 번호를 없다고 하는 것은 canon 서버가 모든 저장소를 읽었을 때뿐이고, 그 밖에서는 찾지 못한 번호를 확인하지 않았다고 적는다.
 
 
 ### `canon records`

@@ -450,7 +450,10 @@ fn validate_roadmap_file(
     };
 
     for key in obj.keys() {
-        if !matches!(key.as_str(), "$schema" | "schemaVersion" | "milestones") {
+        if !matches!(
+            key.as_str(),
+            "$schema" | "schemaVersion" | "stages" | "milestones"
+        ) {
             violations.push(schema_violation(
                 "ROADMAP_INVALID_SCHEMA",
                 format!("{rel_label}#/{key}"),
@@ -475,6 +478,9 @@ fn validate_roadmap_file(
             "`schemaVersion` must be integer `2`",
         )),
     }
+    let stage_ids = obj.get("stages").map_or_else(BTreeSet::new, |stages| {
+        validate_stages(stages, &format!("{rel_label}#/stages"), violations)
+    });
 
     let Some(milestones_arr) = obj.get("milestones").and_then(Value::as_array) else {
         violations.push(schema_violation(
@@ -532,6 +538,8 @@ fn validate_roadmap_file(
                     | "priority"
                     | "dependsOn"
                     | "links"
+                    | "stage"
+                    | "lacks"
                     | "status"
             ) {
                 violations.push(schema_violation(
@@ -637,6 +645,33 @@ fn validate_roadmap_file(
             deps_map.entry(mid.clone()).or_default();
         }
 
+        if let Some(stage_val) = m_obj.get("stage") {
+            match stage_val.as_str() {
+                Some(s) if stage_ids.contains(s) => {}
+                Some(s) => violations.push(schema_violation(
+                    "ROADMAP_UNKNOWN_STAGE",
+                    format!("{base_ptr}/stage"),
+                    format!("`stage` names unknown stage `{s}`"),
+                )),
+                None => violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{base_ptr}/stage"),
+                    "`stage` must be the id of one of `stages`",
+                )),
+            }
+        }
+
+        if let Some(lacks_val) = m_obj.get("lacks") {
+            match lacks_val.as_str() {
+                Some(s) if is_non_empty_trimmed(s) && !s.contains(['\n', '\r']) => {}
+                _ => violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{base_ptr}/lacks"),
+                    "`lacks` must be a non-empty string of one line",
+                )),
+            }
+        }
+
         match m_obj.get("links") {
             Some(links_val) => validate_links(
                 links_val,
@@ -675,6 +710,102 @@ fn validate_roadmap_file(
         RoadmapHealth::Invalid
     };
     (health, milestones_arr.len())
+}
+
+/// The ids of `stages`, for the milestones' `stage` to be looked up in.
+fn validate_stages<'a>(
+    val: &'a Value,
+    ptr: &str,
+    violations: &mut Vec<RoadmapViolation>,
+) -> BTreeSet<&'a str> {
+    let mut ids = BTreeSet::new();
+    let Some(stages) = val.as_array() else {
+        violations.push(schema_violation(
+            "ROADMAP_INVALID_SCHEMA",
+            ptr,
+            "`stages` must be an array",
+        ));
+        return ids;
+    };
+    for (idx, stage) in stages.iter().enumerate() {
+        let ptr = format!("{ptr}/{idx}");
+        let Some(obj) = stage.as_object() else {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                ptr,
+                "stage entry must be a JSON object",
+            ));
+            continue;
+        };
+        for key in obj.keys() {
+            if !matches!(key.as_str(), "id" | "title" | "held") {
+                violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{ptr}/{key}"),
+                    format!("unknown stage key `{key}`"),
+                ));
+            }
+        }
+        match obj.get("id").and_then(Value::as_str) {
+            Some(id) if is_slug(id) => {
+                if !ids.insert(id) {
+                    violations.push(schema_violation(
+                        "ROADMAP_DUPLICATE_ID",
+                        format!("{ptr}/id"),
+                        format!("duplicate stage id `{id}`"),
+                    ));
+                }
+            }
+            _ => violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/id"),
+                "`id` must be a kebab-case slug (`^[a-z0-9][a-z0-9-]*$`)",
+            )),
+        }
+        if !obj
+            .get("title")
+            .and_then(Value::as_str)
+            .is_some_and(is_non_empty_trimmed)
+        {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/title"),
+                "`title` must be a non-empty string",
+            ));
+        }
+        let Some(held_val) = obj.get("held") else {
+            continue;
+        };
+        let Some(held) = held_val.as_object() else {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/held"),
+                "`held` must be an object with `basis`",
+            ));
+            continue;
+        };
+        for key in held.keys() {
+            if key != "basis" {
+                violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{ptr}/held/{key}"),
+                    format!("unknown key `{key}` in `held`"),
+                ));
+            }
+        }
+        if !held
+            .get("basis")
+            .and_then(Value::as_str)
+            .is_some_and(is_non_empty_trimmed)
+        {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/held/basis"),
+                "`held.basis` must be a non-empty string",
+            ));
+        }
+    }
+    ids
 }
 
 /// The ids of `links.items` and `links.works` of all milestones, to be looked up once.

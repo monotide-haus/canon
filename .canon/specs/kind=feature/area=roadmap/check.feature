@@ -20,3 +20,84 @@ Feature: roadmap check
     Given a repository with invalid or missing required spec/roadmap.json
     When canon roadmap check runs
     Then it fails closed with structured roadmap violation codes
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:00Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:happy
+  @flow:canon-0-66-roadmap-stages.F1
+  @roadmap.check.03
+  Scenario: A roadmap with stages, a milestone's stage, lacks and held passes, and the milestones answer the same
+    Given a roadmap with stages, one of them held, and a milestone that names a stage and says what it lacks
+    When canon roadmap check, milestones list and milestones get run
+    Then the check exits 0 with roadmapHealth ok
+    And the milestones answer as they do without the three members
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:01Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:happy
+  @flow:canon-0-66-roadmap-stages.F1
+  @roadmap.check.04
+  Scenario: A roadmap with none of the three members, or with an empty list of stages, is judged as before
+    Given a roadmap without stages, stage and lacks, and one whose stages are an empty list
+    When canon roadmap check runs on each
+    Then each exits 0 with roadmapHealth ok
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:01Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-66-roadmap-stages.F1
+  @roadmap.check.05
+  Scenario: A new key that is none of the three members is still refused
+    Given a roadmap with the three members and a further new key at the top and in a milestone
+    When canon roadmap check runs
+    Then it fails with ROADMAP_INVALID_SCHEMA at each of the further keys and at nothing else
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:02Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-66-roadmap-stages.F2
+  @roadmap.check.06
+  Scenario: A stage that no stage has is refused, also when the roadmap has no stages
+    Given a milestone whose stage is the id of no stage, with stages and without them
+    When canon roadmap check runs
+    Then it fails with ROADMAP_UNKNOWN_STAGE at the milestone's stage
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:03Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-66-roadmap-stages.F2
+  @roadmap.check.07
+  Scenario: Two stages with one id are refused
+    Given two stages with one id
+    When canon roadmap check runs
+    Then it fails with ROADMAP_DUPLICATE_ID at the id of the second stage
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:03Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-66-roadmap-stages.F2
+  @roadmap.check.08
+  Scenario: An empty lacks and a lacks of two lines are refused
+    Given milestones whose lacks is empty, blank, broken into two lines or no string
+    When canon roadmap check runs
+    Then it fails with ROADMAP_INVALID_SCHEMA at each lacks
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:04Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-66-roadmap-stages.F2
+  @roadmap.check.09
+  Scenario: A held that is not an object with a basis alone is refused
+    Given stages whose held is no object, has no basis, an empty basis, a basis that is no string or a further key
+    When canon roadmap check runs
+    Then it fails with ROADMAP_INVALID_SCHEMA at each held or at the member of it that is wrong
+
+  # canon: {"schema":1,"at":"2026-12-26T16:55:05Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-66-roadmap-stages.F2
+  @roadmap.check.10
+  Scenario: A stage or a member of the wrong shape is refused at its place
+    Given stages that are no list, an entry that is no object, a wrong id or title, an unknown key and a stage that is no string
+    When canon roadmap check runs
+    Then it fails with ROADMAP_INVALID_SCHEMA at each of these places
