@@ -1,0 +1,1 @@
+Read the case in crates/canon-cli/tests/item_rows.rs: scenarios alone build the entry and neither a finished work nor a survey row does (the row is checked on the entry that stays open). The named cases passed in the JUnit reports of Test run 51992258917 at 1cb602b3; the reviewer did not run any test.

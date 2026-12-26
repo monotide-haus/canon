@@ -1,0 +1,1 @@
+Read each scenario against its case in crates/canon-server/tests/works.rs and the server's reading code: get and list answer from what is held without waiting, and a fetch, an unreadable repository and a supersession show. The named cases passed in the JUnit reports of Test run 51992258917 at 1cb602b3; the reviewer did not run any test.

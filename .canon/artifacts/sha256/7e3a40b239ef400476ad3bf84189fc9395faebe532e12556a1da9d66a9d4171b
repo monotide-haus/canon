@@ -1,0 +1,1 @@
+Read the bound job record of Test run 51992258917: the two offline jobs ran side by side for 35.1 and 37.1 minutes, each within 70, and the start-cost step passed under valgrind. The reviewer did not run any test.
