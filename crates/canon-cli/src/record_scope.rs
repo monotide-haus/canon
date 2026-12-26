@@ -23,7 +23,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use canon_model::layout::{split_key, unescape};
-use canon_model::{paths, ChangeId, EvidenceViolation, RawRecord, RecordKind};
+use canon_model::{
+    paths, ChangeId, EvidenceViolation, ProjectId, RawRecord, RecordKind, ScenarioId,
+};
 use canon_store::evidence_files::{self, FileFacts};
 use canon_store::fold::fold_latest_by_key;
 use canon_store::git_tier::{GitTier, Listed, SharedRead};
@@ -35,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 2");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 3");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
@@ -59,7 +61,8 @@ const KINDS: [RecordKind; 14] = [
 ];
 
 /// The state of a file that must be unchanged for what was read from it to hold: length, time of change to its bytes and
-/// to its entry, and which file it is.
+/// to its entry, and which file it is. Off Unix there is no time of change to the entry and no file identity, so a
+/// rewrite in place that keeps the length and the modification time is not seen there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct Stamp(u64, i64, i64, u64);
 
@@ -155,6 +158,17 @@ impl Keys {
                 .filter_map(|value| value.as_str().map(str::to_string))
                 .collect()
         };
+        // a change written before 0.18 names its one subject as a string, which the model reads and a list does not
+        let subjects = (kind == RecordKind::Change)
+            .then(|| canon_model::Change::deserialize(&raw.0).ok())
+            .flatten()
+            .map_or_default(|change| {
+                change
+                    .subject_ids
+                    .iter()
+                    .map(|id| id.as_str().to_string())
+                    .collect()
+            });
         let indexed = (kind == RecordKind::Scenario)
             .then(|| canon_model::Scenario::deserialize(&raw.0).ok())
             .flatten()
@@ -172,7 +186,7 @@ impl Keys {
             scenario: text("scenario_id"),
             subject: text("subject_id"),
             changes: list("change_ids"),
-            subjects: list("subject_ids"),
+            subjects,
             removed: raw.0["removed"] == true,
         }
     }
@@ -356,6 +370,14 @@ pub(crate) fn flows(
 /// The evidence of a change: the records in force that name it, each with its file, and all that does not read.
 pub(crate) type Evidence = (Vec<(PathBuf, Arc<RawRecord>)>, Vec<EvidenceViolation>);
 
+/// A scenario the scenario index holds as live, whatever subject owns it.
+pub(crate) struct OnRecord {
+    pub project: ProjectId,
+    pub scenario: ScenarioId,
+    /// A closing record names it.
+    pub closed: bool,
+}
+
 /// What one change's read takes from the repository. A part that is `None` is read whole, as a read of every change does.
 pub(crate) struct Scope {
     /// The records [`canon_gate::GateContext`] loads over: of each kind those the change turns on, and every file that
@@ -366,6 +388,9 @@ pub(crate) struct Scope {
     pub states: Option<Vec<PathBuf>>,
     pub evidence: Option<Evidence>,
     pub features: Option<Features>,
+    /// Every scenario on record, of which the records picked hold only some: what an id is known by, and a new number
+    /// is taken beside.
+    pub on_record: Option<Vec<OnRecord>>,
 }
 
 /// Which records of a change a scope picks.
@@ -452,10 +477,23 @@ impl Picks<'_> {
             .collect();
         self.scenarios.extend(self.tagged.iter().cloned());
         if of == Of::Subjects {
+            // A dropped or deferred change sets the scenarios it made aside, which frees their numbers: the decisions on
+            // every change tagged on a surface of a picked scenario are asked about.
+            let surfaces: BTreeSet<&str> = self
+                .scenarios
+                .iter()
+                .filter_map(|id| id.rsplit_once('.'))
+                .map(|(surface, _)| surface)
+                .collect();
             self.named = features
                 .values()
                 .flatten()
-                .filter(|scenario| self.scenarios.contains(&scenario.id))
+                .filter(|scenario| {
+                    scenario
+                        .id
+                        .rsplit_once('.')
+                        .is_some_and(|(surface, _)| surfaces.contains(surface))
+                })
                 .flat_map(|scenario| &scenario.flows)
                 .filter_map(|tag| tag.rsplit_once('.'))
                 .map(|(change, _)| change.to_string())
@@ -624,6 +662,7 @@ impl Scope {
             states: None,
             evidence: None,
             features: None,
+            on_record: None,
         }
     }
 
@@ -637,7 +676,7 @@ impl Scope {
     /// it from every record.
     pub fn of_subjects(repo: &Path, ledger: &Path, change: &ChangeId) -> Option<Scope> {
         let (scope, picked) = Scope::read(repo, ledger, change, Of::Subjects);
-        picked.then_some(scope)
+        (picked && scope.on_record.is_some()).then_some(scope)
     }
 
     /// The scope, and whether its records were picked.
@@ -645,7 +684,6 @@ impl Scope {
         let tier = GitTier::new(ledger);
         let mut index = Index::open(repo);
         let mut scope = Scope::whole(ledger);
-        let mut swept = Vec::new();
         let mut picked = false;
 
         let features = sweep_features(repo, &mut index);
@@ -677,6 +715,9 @@ impl Scope {
             .into_iter()
             .map(|kind| (kind, sweep_kind(&mut index, &tier, "ledger", kind)))
             .collect();
+        // swept whether or not records can be picked, so that the index holds it for the next call
+        let mut evidence = sweep_evidence(&tier, &mut index);
+        scope.on_record = on_record(&ledger_kinds);
 
         // the next steps of some records are those of all of them only while the scenario index needs no refresh
         let usable = of == Of::Change
@@ -704,7 +745,10 @@ impl Scope {
             picks.join(of, records, &by_change, &found);
             scope.features = Some(found);
             if let Some((records, violations)) =
-                evidence_of(&tier, &mut index, &mut picks, &mut swept)
+                evidence.as_mut().and_then(|(files, violations)| {
+                    let records = evidence_picked(&tier, files, &mut picks, violations)?;
+                    Some((records, std::mem::take(violations)))
+                })
             {
                 picked = true;
                 scope.records.hold_ledger(
@@ -723,14 +767,12 @@ impl Scope {
             }
         }
 
-        swept.extend(features.into_iter().flatten());
-        swept.extend(
-            ledger_kinds
-                .into_iter()
-                .filter_map(|(_, files)| files)
-                .flatten(),
-        );
-        index.save(repo, swept.into_iter());
+        let swept = evidence
+            .into_iter()
+            .map(|(files, _)| files)
+            .chain(features)
+            .chain(ledger_kinds.into_iter().filter_map(|(_, files)| files));
+        index.save(repo, swept.flatten());
         (scope, picked)
     }
 
@@ -788,13 +830,14 @@ impl Scope {
     }
 }
 
-/// Whether the scenario index, whose record files are `records`, holds what the `.feature` files `features` say.
-fn index_current(repo: &Path, records: &[Swept], features: &[Swept]) -> bool {
+/// The latest generation of each scenario of `records`, those removed left out: what it is compared with its `.feature`
+/// file by, by `(project, scenario)`.
+fn live_scenarios(records: &[Swept]) -> BTreeMap<(&str, &str), &str> {
     let generations = records.iter().filter_map(keys).filter_map(|keys| {
         let key = (keys.project.as_deref()?, keys.scenario.as_deref()?);
         Some((key, keys.indexed.as_ref()?, keys.removed))
     });
-    let live: BTreeMap<(&str, &str), &str> = fold_latest_by_key(
+    fold_latest_by_key(
         generations,
         |(key, ..)| *key,
         |(_, indexed, _)| indexed.at,
@@ -804,7 +847,40 @@ fn index_current(repo: &Path, records: &[Swept], features: &[Swept]) -> bool {
     .into_iter()
     .filter(|(_, (_, _, removed))| !removed)
     .map(|(key, (_, indexed, _))| (key, indexed.shape.as_str()))
-    .collect();
+    .collect()
+}
+
+/// The scenarios on record; `None` unless every kind of `ledger_kinds` was swept, as one that was not may refuse a read
+/// of every record.
+fn on_record(ledger_kinds: &[(RecordKind, Option<Vec<Swept>>)]) -> Option<Vec<OnRecord>> {
+    let mut records: &[Swept] = &[];
+    let mut closed = BTreeSet::new();
+    for (kind, files) in ledger_kinds {
+        let files = files.as_deref()?;
+        match kind {
+            RecordKind::Scenario => records = files,
+            RecordKind::ScenarioState => closed.extend(
+                files
+                    .iter()
+                    .filter_map(keys)
+                    .filter_map(|keys| Some((keys.project.as_deref()?, keys.scenario.as_deref()?))),
+            ),
+            _ => {}
+        }
+    }
+    let on_record = live_scenarios(records).into_keys().filter_map(|key| {
+        Some(OnRecord {
+            project: ProjectId::parse(key.0).ok()?,
+            scenario: ScenarioId::parse(key.1).ok()?,
+            closed: closed.contains(&key),
+        })
+    });
+    Some(on_record.collect())
+}
+
+/// Whether the scenario index, whose record files are `records`, holds what the `.feature` files `features` say.
+fn index_current(repo: &Path, records: &[Swept], features: &[Swept]) -> bool {
+    let live = live_scenarios(records);
     let shapes: HashMap<PathBuf, &[(String, String)]> = features
         .iter()
         .filter_map(|file| match &file.entry.facts {
@@ -854,16 +930,14 @@ fn sweep_features(repo: &Path, index: &mut Index) -> Option<Vec<Swept>> {
     })
 }
 
-/// The evidence in force that names the change or its scenarios, read from the files that hold it alone.
-fn evidence_of(
+/// The evidence files of the ledger as the index has them, and what of them cannot be listed.
+fn sweep_evidence(
     tier: &GitTier,
     index: &mut Index,
-    picks: &mut Picks<'_>,
-    swept: &mut Vec<Swept>,
-) -> Option<Evidence> {
+) -> Option<(Vec<Swept>, Vec<EvidenceViolation>)> {
     // a root with no archive beside it counts every line, and holds no history worth an index
     tier.archive_tier()?;
-    let (listed, mut violations) = tier.evidence_listed().ok()?;
+    let (listed, violations) = tier.evidence_listed().ok()?;
     let files = index.sweep("ledger", tier.root(), listed, |paths| {
         Some(
             tier.evidence_facts(paths)
@@ -873,11 +947,10 @@ fn evidence_of(
                 .collect(),
         )
     })?;
-    let records = evidence_picked(tier, &files, picks, &mut violations);
-    swept.extend(files);
-    Some((records?, violations))
+    Some((files, violations))
 }
 
+/// The evidence in force that names the change or its scenarios, read from the files that hold it alone.
 fn evidence_picked(
     tier: &GitTier,
     files: &[Swept],

@@ -119,8 +119,8 @@ use canon_gate::{
     PolicyResolution, RequireReview, SpecCoverage,
 };
 use canon_model::{
-    AuditResult, ChangeId, EvidenceVerdict, Finding, ProjectId, RecordKind, Scenario, Subject,
-    SubjectStatus,
+    AuditResult, ChangeId, EvidenceVerdict, Finding, ProjectId, RecordKind, Scenario, ScenarioId,
+    Subject, SubjectStatus,
 };
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -1082,6 +1082,21 @@ fn resolve_with(
         code_warnings(repo, &ctx, &derived.code_tree, &mut warnings);
     }
     let scenarios = latest_scenarios(&ctx);
+    // the numbers in use: of picked records only those of the joined subjects are held, so every scenario on record
+    let taken: Vec<(&ProjectId, &ScenarioId)> = match picked
+        .as_ref()
+        .and_then(|picked| picked.on_record.as_deref())
+    {
+        Some(on_record) => on_record
+            .iter()
+            .filter(|s| !s.closed && !ctx.set_aside.is_set_aside(&s.project, &s.scenario))
+            .map(|s| (&s.project, &s.scenario))
+            .collect(),
+        None => scenarios
+            .iter()
+            .map(|s| (&s.project_id, &s.scenario_id))
+            .collect(),
+    };
     let scenario_owner: BTreeMap<String, String> = scenarios
         .iter()
         .filter_map(|s| {
@@ -1305,6 +1320,7 @@ fn resolve_with(
             ctx: &ctx,
             joins: &joins,
             all: &scenarios,
+            taken: &taken,
             roots: &roots,
             policy_never_approved: matches!(
                 crate::policy_approval::approval_state(repo),
@@ -2114,12 +2130,12 @@ pub(crate) fn reopen_command(id: &str) -> String {
     format!("canon subjects move {id} --to verifying --reason \"<why it reopens>\" --actor <unit> --session <session>")
 }
 
-/// The next scenario number free on `surface` within spec root `project`.
-fn next_number(scenarios: &[&Scenario], project: &str, surface: &str) -> String {
-    let max = scenarios
+/// The next scenario number free on `surface` within spec root `project`, beside the `(project, id)` in `taken`.
+fn next_number(taken: &[(&ProjectId, &ScenarioId)], project: &str, surface: &str) -> String {
+    let max = taken
         .iter()
-        .filter(|s| s.project_id.as_str() == project)
-        .filter_map(|s| s.scenario_id.as_str().rsplit_once('.'))
+        .filter(|(of, _)| of.as_str() == project)
+        .filter_map(|(_, id)| id.as_str().rsplit_once('.'))
         .filter(|(prefix, _)| *prefix == surface)
         .filter_map(|(_, n)| n.parse::<u32>().ok())
         .max()
@@ -2146,6 +2162,7 @@ fn project_flag(roots: &[ProjectId], project: Option<&str>) -> String {
 fn flow_step(
     id: &str,
     all: &[&Scenario],
+    taken: &[(&ProjectId, &ScenarioId)],
     roots: &[ProjectId],
     summary: &SubjectSummary,
     hint: Option<(String, String)>,
@@ -2173,7 +2190,7 @@ fn flow_step(
         })
         .or(hint);
     let (suggested, project) = match located {
-        Some((project, surface)) => (next_number(all, &project, &surface), Some(project)),
+        Some((project, surface)) => (next_number(taken, &project, &surface), Some(project)),
         None => ("<area>.<surface>.01".to_string(), None),
     };
     Some(NextStep {
@@ -2289,6 +2306,7 @@ struct StepInputs<'a> {
     ctx: &'a GateContext,
     joins: &'a Joins<'a>,
     all: &'a [&'a Scenario],
+    taken: &'a [(&'a ProjectId, &'a ScenarioId)],
     roots: &'a [ProjectId],
     /// One answer approves a brief and the policy only while the policy was never approved.
     policy_never_approved: bool,
@@ -2311,6 +2329,7 @@ fn subject_steps(
         ctx,
         joins,
         all,
+        taken,
         roots,
         policy_never_approved,
     } = *inputs;
@@ -2489,7 +2508,7 @@ fn subject_steps(
     }
 
     if summary.scenarios + summary.excluded == 0 {
-        if let Some(step) = flow_step(id, all, roots, summary, None) {
+        if let Some(step) = flow_step(id, all, taken, roots, summary, None) {
             next.push(step);
             return;
         }
@@ -2533,7 +2552,7 @@ fn subject_steps(
                     .map(|(surface, _)| (s.project_id.as_str().to_string(), surface.to_string()))
             })
         });
-    if let Some(step) = flow_step(id, all, roots, summary, hint) {
+    if let Some(step) = flow_step(id, all, taken, roots, summary, hint) {
         next.push(step);
     } else if let Some(gap) = summary.missing_cases.first() {
         next.push(NextStep {
@@ -2541,7 +2560,7 @@ fn subject_steps(
             role: Some(Role::Implementer),
             command: format!(
                 "canon scenarios create --id {} --title \"<what happens on this path>\" --subject {id} --case {} --actor <unit> --session <session>{}",
-                next_number(all, &gap.project_id, &gap.surface),
+                next_number(taken, &gap.project_id, &gap.surface),
                 gap.case,
                 project_flag(roots, Some(&gap.project_id))
             ),

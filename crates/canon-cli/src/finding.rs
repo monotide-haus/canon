@@ -852,7 +852,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         finding = finding.with_pointer(pointer);
     }
     if !args.scenario_ids.is_empty() {
-        if let Err(refusal) = check_scenarios_exist(&repo, &args.change_id, &args.scenario_ids) {
+        if let Err(refusal) = check_scenarios_exist(&repo, &scope, &args.scenario_ids) {
             return refusal.emit("canon findings create", args.json);
         }
         finding = finding.with_scenario_ids(args.scenario_ids.iter().cloned());
@@ -2105,34 +2105,25 @@ fn occupied_by(
 /// Refuse a `--scenario` the scenario index does not know, naming it,
 /// so a finding never scopes a re-verification to a scenario that cannot
 /// be evidenced. Matched by id across spec roots, as the finding keys it.
-fn check_scenarios_exist(
-    repo: &Path,
-    change: &ChangeId,
-    ids: &[ScenarioId],
-) -> Result<(), CliError> {
+fn check_scenarios_exist(repo: &Path, scope: &Scope, ids: &[ScenarioId]) -> Result<(), CliError> {
     let unreadable = |e: String| crate::read_cause::config_error(e);
-    let missing_from = |records: Option<Snapshot>| -> Result<Vec<String>, CliError> {
+    let unknown = |known: &dyn Fn(&ScenarioId) -> bool| -> Vec<String> {
+        ids.iter()
+            .filter(|id| !known(id))
+            .map(|id| format!("`{}`", id.as_str()))
+            .collect()
+    };
+    // the scope names every scenario on record (#374); without that, every record is asked
+    let missing = if let Some(on_record) = &scope.on_record {
+        unknown(&|id| on_record.iter().any(|s| &s.scenario == id))
+    } else {
         let ctx = crate::gate::checked_ctx(repo)?;
-        let records = records.unwrap_or_else(|| Snapshot::new(&ctx.ledger_root));
         let registry = canon_policy::SchemaRegistry::load();
-        let context = canon_gate::GateContext::load_over(ctx, records, &registry, Utc::now())
+        let context = canon_gate::GateContext::load(ctx, &registry, Utc::now())
             .map_err(|e| unreadable(e.to_string()))?;
         let indexed = canon_gate::spec_coverage::all_scenarios(&context);
-        Ok(ids
-            .iter()
-            .filter(|id| !indexed.iter().any(|s| &s.scenario_id == *id))
-            .map(|id| format!("`{}`", id.as_str()))
-            .collect())
+        unknown(&|id| indexed.iter().any(|s| &s.scenario_id == id))
     };
-    // among the scenarios of the change's subjects first (#374), and one that is none of theirs among all
-    let of_subjects = Scope::of_subjects(repo, &GateCtx::from_repo(repo).ledger_root, change);
-    let mut missing = match of_subjects {
-        Some(scope) => missing_from(Some(scope.records))?,
-        None => missing_from(None)?,
-    };
-    if !missing.is_empty() {
-        missing = missing_from(None)?;
-    }
     if missing.is_empty() {
         return Ok(());
     }
