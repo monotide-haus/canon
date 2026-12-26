@@ -21,6 +21,7 @@ use canon_server::checks::{Checks, Gate};
 use canon_server::config::Config;
 use canon_server::github::App;
 use canon_server::run::{Code, Folder, Found, Placed, Records, Repository, StoreError, Writer};
+use canon_server::works::Works;
 use fixture::{canon, canon_binary, files, finding, git, Fixture, CHANGE, REPOSITORY};
 use git_host::Host;
 use ring::{hmac, signature};
@@ -900,6 +901,8 @@ impl Code for Around {
     fn tip(&self, _: &Repository) -> Result<Option<String>, StoreError> {
         Ok(None)
     }
+
+    fn on_fetch(&self, _: &Arc<Works>) {}
 }
 
 impl Gate for Around {

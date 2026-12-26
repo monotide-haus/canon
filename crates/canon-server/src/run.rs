@@ -282,6 +282,9 @@ pub trait Code: Send + Sync {
     /// When the repository's clone cannot be used.
     fn tip(&self, repository: &Repository) -> Result<Option<String>, StoreError>;
 
+    /// Has `works` told of each fetch that may have moved the tip of a default branch.
+    fn on_fetch(&self, works: &Arc<Works>);
+
     /// Whether `repository` holds records and no code. Its [`Code::tip`] is then a commit the server made.
     fn is_without(&self, _repository: &Repository) -> bool {
         false
@@ -1163,7 +1166,9 @@ impl Operations {
             timeout: self.timeout,
             line: Arc::clone(&self.line),
         };
-        self.works = Some(Arc::new(Works::new(running, data, backup)));
+        let works = Arc::new(Works::new(running, data, backup));
+        self.code.on_fetch(&works);
+        self.works = Some(works);
         self
     }
 

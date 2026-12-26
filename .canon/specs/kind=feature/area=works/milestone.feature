@@ -170,3 +170,53 @@ Feature: works milestone
     Given a work about an item of a repository whose roadmap then comes with a push of code
     When the server fetches the code and catches up
     Then the work is of the milestone, though nothing was written
+
+  # canon: {"schema":1,"at":"2026-12-26T14:56:22Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-67-directives.F5
+  @works.milestone.18
+  Scenario: A list judges by the roadmap the server fetched
+    Given a work about an item of another repository, and a server that has read it
+    When the server fetches a push of code that brings a milestone, on its own or because a named commit was not there
+    Then a list asked afterwards names the work under that milestone, with no write and no catching up
+
+  # canon: {"schema":1,"at":"2026-12-26T14:56:22Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-67-directives.F5
+  @works.milestone.19
+  Scenario: A repository that cannot be read is not judged by what was read before
+    Given a work whose milestone the server read from a roadmap
+    When the server can no longer say at which commit that repository is
+    Then the milestones of the work are unknown, with the reason, and what was read before is not said
+
+  # canon: {"schema":1,"at":"2026-12-26T14:56:22Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.20
+  Scenario: A repeat says a reason is unused only where the record holds none
+    Given a work opened with a reason on an item no milestone counted, which the record holds
+    When a milestone counts the item and the same opening is run again
+    Then no warning says the reason was not used, while a repeat of an opening that recorded none still says it
+
+  # canon: {"schema":1,"at":"2026-12-26T14:56:22Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.21
+  Scenario: A superseded scenario is seen by a list of another repository
+    Given a milestone that counts an entry listing a scenario, and a work of another repository about a second scenario
+    When the first scenario is superseded by the second, with no line about an item
+    Then a list of the other repository names the work under the milestone
+
+  # canon: {"schema":1,"at":"2026-12-26T15:40:23Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.22
+  Scenario: A work about a retired or superseded scenario of an entry is of its milestone
+    Given works about scenarios an entry of a milestone lists, one then retired and one superseded
+    When the milestones of those works, and of the work about the successor, are asked
+    Then each is of the milestone, named once, and what the milestone itself counts is as before

@@ -244,6 +244,10 @@ impl Works {
                     asked.push((repository, self.ask(repository)));
                 }
                 Err(why) => {
+                    // what was read of it before cannot be told from what is there now
+                    let mut readings = self.readings();
+                    let reading = readings.entry((*repository).clone()).or_default();
+                    (reading.held, reading.failed) = (None, Some(why));
                     not_ready.insert(*repository, why);
                 }
             }
@@ -451,8 +455,8 @@ impl Works {
         self.ask(repository);
     }
 
-    /// A write that said nothing of works went into `repository`. When it moved what the database is to hold of it, a run is
-    /// asked for; nobody waits for that run.
+    /// A write that said nothing of works went into `repository`, or its code was fetched. When that moved what the database is
+    /// to hold of it, a run is asked for; nobody waits for that run.
     pub(crate) fn wrote(self: &Arc<Self>, repository: &Repository) {
         self.bring(&[repository], Duration::ZERO);
     }
@@ -931,6 +935,8 @@ mod tests {
         fn tip(&self, _: &Repository) -> Result<Option<String>, StoreError> {
             Ok(Some("0".repeat(40)))
         }
+
+        fn on_fetch(&self, _: &Arc<Works>) {}
     }
 
     #[test]

@@ -23,8 +23,8 @@ use canon_server::code::{Code, Credential, Credentials, Source, Sources};
 use canon_server::host::Host as RecordsHost;
 use canon_server::import::{import, Request};
 use canon_server::run::{
-    Acting, Caller, Invocation, Kind, Operations, Output, Placed, Repositories, Repository,
-    RECORDS_REF,
+    Acting, Caller, Code as _, Found, Invocation, Kind, Operations, Output, Placed, Repositories,
+    Repository, RECORDS_REF,
 };
 use canon_server::store::Store;
 use canon_server::{backup, works};
@@ -57,6 +57,7 @@ struct World {
     fixture: Fixture,
     host: Option<Host>,
     store: Arc<Store>,
+    code: Arc<Code>,
     operations: Operations,
     tools: PathBuf,
 }
@@ -164,7 +165,11 @@ impl World {
 
     /// `hosted`: the records of the first repository live on a git host. `backed_up`: the settings name a backup folder.
     fn with(hosted: bool, backed_up: bool) -> World {
-        let fixture = Fixture::new();
+        World::over(Fixture::new(), hosted, backed_up)
+    }
+
+    /// The same over the repository `fixture` made.
+    fn over(fixture: Fixture, hosted: bool, backed_up: bool) -> World {
         let of = |name: &str| fixture.hosts().join(format!("{name}.git"));
         let (from, to) = (of(REPOSITORY), of(OTHER));
         let (from, to) = (from.to_str().unwrap(), to.to_str().unwrap());
@@ -212,6 +217,7 @@ impl World {
             fixture,
             host,
             store,
+            code,
             operations,
             tools,
         }
@@ -1796,15 +1802,14 @@ fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
     assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
 
     // the roadmap comes with a push of code, which the server fetches on its own
-    let checkout = world.fixture.work();
-    let milestone = json!({"id": "first", "title": "First", "order": 1, "links": {"items": ["standing#tests"]}});
-    fs::create_dir_all(checkout.join("spec")).unwrap();
-    let roadmap = json!({"schemaVersion": 2, "milestones": [milestone]});
-    fs::write(checkout.join("spec/roadmap.json"), roadmap.to_string()).unwrap();
-    git(&checkout, &["add", "spec/roadmap.json"]);
-    git(&checkout, &["commit", "-q", "-m", "a roadmap"]);
+    push_code(
+        &world,
+        &[(
+            "spec/roadmap.json",
+            roadmap_of(&[("first", "standing#tests")]),
+        )],
+    );
     let host = world.fixture.host().display().to_string();
-    git(&checkout, &["push", "-q", &host, "main"]);
     let fetched = "+refs/heads/*:refs/remotes/origin/*";
     git(&world.folder(REPOSITORY), &["fetch", "-q", &host, fetched]);
 
@@ -1812,7 +1817,146 @@ fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
     let shown = world.ok("works.get", json!({"id": work}), from_other());
     assert_eq!(
         shown["milestones"],
-        json!([{"repository": REPOSITORY, "id": "first", "title": "First"}]),
+        json!([{"repository": REPOSITORY, "id": "first", "title": "first"}]),
         "{shown:#}"
     );
+}
+
+/// Commits `files` to the code of the first repository and pushes the commit to its code host.
+fn push_code(world: &World, files: &[(&str, String)]) {
+    let checkout = world.fixture.work();
+    for (path, text) in files {
+        let path = checkout.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    for (path, _) in files {
+        git(&checkout, &["add", path]);
+    }
+    git(&checkout, &["commit", "-q", "-m", "more code"]);
+    let host = world.fixture.host().display().to_string();
+    git(&checkout, &["push", "-q", &host, "main"]);
+}
+
+/// A roadmap of one milestone for each `(id, item)`.
+fn roadmap_of(milestones: &[(&str, &str)]) -> String {
+    let milestones: Vec<Value> = milestones
+        .iter()
+        .enumerate()
+        .map(|(n, (id, item))| {
+            json!({"id": id, "title": id, "order": n + 1, "links": {"items": [item]}})
+        })
+        .collect();
+    json!({"schemaVersion": 2, "milestones": milestones}).to_string()
+}
+
+/// Whether a list asked in the other repository names `work` under the milestone `id` of the first one.
+fn is_listed_under(world: &World, work: &str, id: &str) -> bool {
+    let input = json!({"milestone": format!("{REPOSITORY}:{id}")});
+    let answer = world.asked("works.list", input, from_other()).unwrap();
+    let works = answer["data"]["works"].as_array();
+    works.is_some_and(|works| works.iter().any(|listed| listed["id"] == work))
+}
+
+/// Waits until a `works get` from the other repository has read everything.
+fn until_judged(world: &World, work: &str) -> Value {
+    let mut shown = Value::Null;
+    until("every repository is read", || {
+        shown = world.ok("works.get", json!({"id": work}), from_other());
+        shown["milestonesUnknown"].is_null()
+    });
+    shown
+}
+
+#[test]
+fn works_milestone_18_a_list_judges_by_the_roadmap_the_server_fetched() {
+    let world = World::new();
+    let work = opened_across(&world);
+    until_judged(&world, &work);
+
+    // the periodic fetch
+    let first = roadmap_of(&[("first", "standing#tests")]);
+    push_code(&world, &[("spec/roadmap.json", first)]);
+    world.code.refresh(&named(REPOSITORY)).unwrap();
+    until("the milestone of the fetched roadmap is listed", || {
+        is_listed_under(&world, &work, "first")
+    });
+
+    // what a webhook and a named commit fetch: looking for a commit nobody has brings every branch
+    let both = roadmap_of(&[("first", "standing#tests"), ("second", "standing#tests")]);
+    push_code(&world, &[("spec/roadmap.json", both)]);
+    let nobody = "0123456789".repeat(4);
+    let found = world.code.ensure(&named(REPOSITORY), &nobody).unwrap();
+    assert!(matches!(found, Found::NotThere), "{found:?}");
+    until("the new milestone is listed", || {
+        is_listed_under(&world, &work, "second")
+    });
+}
+
+#[test]
+fn works_milestone_19_a_repository_that_cannot_be_read_is_not_judged_by_what_was_read_before() {
+    let world = World::new();
+    let work = opened_across(&world);
+    let first = roadmap_of(&[("first", "standing#tests")]);
+    push_code(&world, &[("spec/roadmap.json", first)]);
+    world.code.refresh(&named(REPOSITORY)).unwrap();
+    let works = world.operations.works().unwrap();
+    works.catch_up();
+    assert_eq!(until_judged(&world, &work)["milestones"][0]["id"], "first");
+
+    // its default branch is not there: nobody can say at which commit it is
+    let head = "refs/remotes/origin/HEAD";
+    git(
+        &world.folder(REPOSITORY),
+        &["symbolic-ref", "--delete", head],
+    );
+    works.catch_up();
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
+    assert_eq!(
+        shown["milestonesUnknown"]["notRead"],
+        json!([{"name": REPOSITORY, "reason": "its code was not fetched yet"}]),
+        "{shown:#}"
+    );
+}
+
+#[test]
+fn works_milestone_21_a_superseded_scenario_is_seen_by_a_list_of_another_repository() {
+    // a screen that lists the first scenario, and a milestone that counts the screen
+    let world = World::over(
+        Fixture::with(|work, reviewed| {
+            fixture::records(work, reviewed);
+            let settings = fs::read_to_string(work.join("canon.yaml")).unwrap();
+            let source = "items:\n  sources:\n    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
+            fs::write(work.join("canon.yaml"), format!("{settings}{source}")).unwrap();
+            let screen =
+                json!({"id": "sign-in", "title": "Sign in", "scenarios": ["auth.sign-in.01"]});
+            fs::write(
+                work.join("screens.json"),
+                json!({"items": [screen]}).to_string(),
+            )
+            .unwrap();
+            fs::create_dir_all(work.join("spec")).unwrap();
+            let roadmap = roadmap_of(&[("first", "screens#sign-in")]);
+            fs::write(work.join("spec/roadmap.json"), roadmap).unwrap();
+        }),
+        false,
+        true,
+    );
+    let second = format!("{REPOSITORY}:scenario#root/auth.sign-in.02");
+    let call = Call {
+        key: Some("second"),
+        ..from_other()
+    };
+    let work = id_of(&world.ok("works.open", json!({"items": [second]}), call));
+    world.operations.works().unwrap().catch_up();
+    let shown = until_judged(&world, &work);
+    assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
+
+    // the second stands in the place of the one the screen lists; no line about an item was ever written
+    let decision = json!({"id": "auth.sign-in.01", "by": ["auth.sign-in.02"], "reason": "one case", "approver": "sam", "relayedVia": "chat", "relayRef": "chat:2", "ref": ["chat:2"], "actor": "plan"});
+    world.ok("scenarios.supersede", decision, Call::default());
+    until("the work is of the milestone", || {
+        is_listed_under(&world, &work, "first")
+    });
 }

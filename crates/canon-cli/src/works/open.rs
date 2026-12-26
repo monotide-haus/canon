@@ -975,8 +975,14 @@ pub(crate) fn open(
         require_answers(&place, &comparison, &answers)?;
         check_answers(args, &answers, because.as_ref(), &comparison)?;
     }
-    // of a repeat without a reason nothing is left to judge; one with a reason says again what became of it
-    let off_roadmap = if !repeat || args.off_roadmap.is_some() {
+    // of a repeat the first record stands: only a reason it does not hold is judged again, to say that it was not used
+    let is_to_judge = !repeat
+        || args.off_roadmap.is_some()
+            && !find::here(&place, id.as_str())?.is_some_and(|held| {
+                let opening = held.work.opening();
+                opening.is_some_and(|(_, opening)| opening.off_roadmap.is_some())
+            });
+    let off_roadmap = if is_to_judge {
         kept_reason(&place, args, there.as_ref(), id.as_str(), &asked.targets)?
     } else {
         None
