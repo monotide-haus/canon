@@ -33,7 +33,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("items list", "canon items list"),
     ("items replace", "canon items replace design#login --same design#sign-in --actor ada --session s-1"),
     ("items defer", "canon items defer design#login --until 2099-01-31 --reason \"after the release\" --actor ada --session s-1"),
-    ("items mark", "canon items mark design#login --note --reason \"it only explains\" --actor ada --session s-1"),
+    ("items mark", "canon items mark design#login note --reason \"it only explains\" --actor ada --session s-1"),
     ("works search", "canon works search login"),
     ("works open", "canon works open design#login --actor ada --session s-1"),
     ("works describe", "canon works describe 5ad569a6 design#login --actor ada --session s-1"),

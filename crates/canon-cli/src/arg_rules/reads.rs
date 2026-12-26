@@ -229,7 +229,7 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["items replace"], "split"), Domain::matching(ITEM_ID))
             .inside(ITEM_INSIDE)
             .outside(ITEM_OUTSIDE),
-        DomainRow::new(Scope::Arguments(&["items replace"], "by"), Domain::matching(ITEM_ID))
+        DomainRow::new(Scope::Arguments(&["items replace"], "instead"), Domain::matching(ITEM_ID))
             .inside(ITEM_INSIDE)
             .outside(ITEM_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["items list"], "below"), Domain::matching(ITEM_ID))
