@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:45.350252772Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:420fa34f7603aad0f8eef19fcfdc6fdafba167555b6972ba2125e68514a6ff56",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "  | 됨 | 이 요구를 부르던 일이 하나 이상 결과를 내고 끝났다 |",
+    "prefix": ", 담김 | F2의 줄이 있다. 여럿이면 나중 것이다 |\n",
+    "suffix": "\n  | 열림 | 나머지 |\n\n- F2의 줄보다 나중에 연"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:60",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 16,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "60: `Delivered` is not defined. Stage 3 counts a building, documentation or fix that delivered code or text, and not a row passed to another work. Sequence: a work on 41/1 closes and passes its code to a second work, which is withdrawn; by line 60 the request is done, a reader expects open. Fix: use the rule of `built`: the work is a building, documentation or fix, and its code or text has a result that was not passed on.",
+  "worktree_dirty": false
+}

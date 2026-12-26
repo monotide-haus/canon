@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:45.779876729Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:90529eaedbf8416020511fbd6dcda27221a4e069b7fad2432c32010485aa151d",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "| `directives mark <번호> settled --into <항목>…` | 이 항목들이 그 요구다 |",
+    "prefix": " 필요 없는 요구\n\n| 명령 | 뜻 |\n|---|---|\n",
+    "suffix": "\n| `directives mark <번호> answere"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:72",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 21,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "72: `--into <item>...` reads as one option with several values. The command tree has no such option: one that takes several is written once for each (`--split <item> --split <item>`, `--instead`). It is also unsaid whether a second `settled` in the same repository adds items or replaces them, and whether `<owner/name>:<source>#<item>` of the own repository is taken. Fix: write `--into <item>`, once for each, of the type of `--split`; a second `settled` replaces the first, so all items are named again.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:44.574965521Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:375415d180bdd5fae9240aafa6cb3fe5921c9870aa5a011ed148fde5f16002cb",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 담긴 요구의 답에는 항목의 상태가 함께 나온다. 버린 것과 지을 것 없는 것을 빼고 모두 지어졌고 지어진 것이 하나 이상이면 「됨」이다. 하나라도 짓는 중이면 「하는 중」이다. 나머지는 「담김」이고, 열린 것의 목록에도 나온다.",
+    "prefix": "n --reason <까닭>` | 앞의 줄을 거둔다 |\n\n",
+    "suffix": "\n- 항목은 명령을 부른 저장소의 것이어야 한다. 다른 저"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:77",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the table of F2 and lines 95 and 96",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "77: An item that was built before the directive came makes the request done at once. Sequence: design#login was built in November; 41/1 of December asks to change it and is settled into design#login; nobody does anything. The item is `built` in stage 3, also after `items mark changed` (crates/canon-cli/src/works/item_state.rs, `state`: a change only adds `notLookedAtSince`), so the request is done and leaves the list; line 34 promises that what nobody does stays in it. Fix: say that an item counts as built for a request only when a ground of its state is later than the `settled` line; with older grounds alone the request stays settled and the answer names them. What exists already is said with `answered --decision`.",
+  "worktree_dirty": false
+}

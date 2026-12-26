@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:43.536892285Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:d1160590c272c5a79e7481fd60629f56538c11864d4cbf1f01a3fac83ad8f483",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 결과를 냈다는 것은 항목이 지어지는 것과 같은 규칙이다. 짓기, 문서, 고침이 코드나 글을 냈고, 다른 일에 넘긴 것이 아니어야 한다. 거둔 일, 끝난 조사와 훑는 일은 `done`으로 만들지 않는다. 답에는 나온다.",
+    "prefix": " 전체를 부르는 열린 일이 있으면 `in_work`다.\n\n",
+    "suffix": "\n- 다른 도구에서 옮겨 온 끝난 일은 무엇을 냈는지 ca"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:68",
+  "kind": "finding",
+  "review_id": "01MARJPV297WW8SEG7Y884P1CT",
+  "reviewed_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "reviewer": "plan-reviewer-067",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "59, 68, 80, 83, 90, 91, 95, 104, 122, 123, 129, 136: This line does not newly delete or end a person's data or credential, because each of them only says what is counted when a state is computed, while every record it speaks of stays where it is: a work that was withdrawn keeps its events (68, 104, 129), `open` and a later line are added after the earlier ones and rewrite none (80, 83, and line 82 says that lines are only added), a dropped item is one with a line about it and its file is not touched (90, 91, 95), an old number is read without its prefix and not rewritten (59), a retired scenario or a test that is not found is only left out or named (122, 123), and the cell of line 136 is emptied by the owner of the file and not by canon. No line speaks of a credential.",
+  "worktree_dirty": false
+}

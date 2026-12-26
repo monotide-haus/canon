@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:45.871975324Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:d65c1cad54f1c86ce27b36374335b18042d58fb6a0d53b6a3a76b77fc46177a9",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 이름이 바뀌거나 나뉜 항목은 끝까지 따라간다. 담았던 항목이 모두 버려지면 그 요구는 다시 열린 것이다.",
+    "prefix": "RE`로 거절하고 어느 저장소에서 불러야 하는지 적는다.\n",
+    "suffix": "\n- 근거나 까닭이 비었거나 보여 준 꼴의 빈자리 글자 그"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:79",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 22,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "79: Only renamed, split and all-dropped items are followed. Unsaid: an item that became another with a new meaning (`--changed`; stage 3 follows it), one dropped for another (`--instead`), one whose lines lead in a circle or whose source does not read, and a request whose items are all `note`, or dropped and `note` mixed, which line 77 leaves settled and in the list for ever. Fix: follow `--changed` like a rename; name the replacement of a dropped item beside the answer; answer `unknown` for what cannot be followed or read; and answer nothing to do when every item that is left is a note.",
+  "worktree_dirty": false
+}

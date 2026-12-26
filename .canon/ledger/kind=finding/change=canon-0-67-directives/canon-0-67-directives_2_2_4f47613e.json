@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:46.734179905Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:3fee842ae82d4d5d33650e48a1fbe12a1767aaf02181a1d98df95e728ca950bb",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- **지시 전체를 물으면** 전체를 부르는 일과 줄로 정한다. canon이 아는 요구 가운데 `open`, `settled`, `in_work`인 것이 있으면 이 순서로 먼저 있는 것이 전체의 상태다. 그 요구들의 번호를 곁에 적는다. canon이 모르는 요구가 더 있는지는 묻는 쪽이 안다.",
+    "prefix": "는지 canon이 알 수 없으므로 그 일을 곁에 보인다.\n",
+    "suffix": "\n\n### F2 일이 필요 없는 요구\n\n| 명령 | 뜻 |"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:69",
+  "introduced_by": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJJXG4NQMXMNSM5VJZP968",
+  "reviewed_sha": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "reviewer": "plan-reviewer-067",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "69: The whole does not hear a part that is `unknown`, and line 101 speaks of `this number` alone. Sequence 1: a work on the whole of 41 delivers here; a repository the caller may not read has an open work on 41/2. `list 41/2` is unknown, `list 41` is done with nothing beside it and is not in `--left`. Sequence 2: 41/2 is settled into an item whose lines lead in a circle, so it is unknown (line 90); 41 is done again. The other way round, 41/1 reads open while such a repository has an open work or a line on the whole of 41. Fix: put `unknown` into the states of line 69, after `open`; and say in line 101 that for a whole its parts count as this number, and for a part the works and lines on its whole.",
+  "worktree_dirty": false
+}

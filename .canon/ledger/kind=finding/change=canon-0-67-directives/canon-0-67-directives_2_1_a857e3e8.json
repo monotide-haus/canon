@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:46.649958472Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:28916a9dbe1ca5b4fa9593a926df975b2f82e93fb96d7687b955e948df8770e0",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- **요구 하나를 물으면** 그 요구의 일과 줄로 정한다. 하나도 없으면 지시 전체의 것을 본다. 전체를 부르는 열린 일이 있으면 `in_work`이고, 전체에 적은 줄이 있으면 그 상태다. ==**전체를 부르던 일이 끝나도 요구가 `done`이 되지는 않는다.**== 모두 했는지 canon이 알 수 없으므로 그 일을 곁에 보인다.",
+    "prefix": "무엇을 냈는지 canon이 모른다. 곁에 보이기만 한다.\n",
+    "suffix": "\n- **지시 전체를 물으면** 전체를 부르는 일과 줄로 "
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:68",
+  "introduced_by": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJJXG4NQMXMNSM5VJZP968",
+  "reviewed_sha": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "reviewer": "plan-reviewer-067",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "68: A part looks at the whole directive only when it has nothing of its own, so a later word on the whole does not reach it. Sequence 1: 41/2 is settled into an open item, then `mark 41 nothing`; 41/2 stays settled, and 41 as a whole too (line 69), for ever; a reader expects nothing to do. Sequence 2: 41/1 is done, then `mark 41 open`; 41/1 stays done and leaves the list; a reader expects open. Sequence 3: `mark 41/2 open`, then a work opens on the whole of 41; 41/2 and 41 read open while somebody is at it. A withdrawn work or a finished study on the part also leaves unclear whether it has `nothing of its own`. Fix, in place of the second and third sentence: among the lines of the part, the works on it that delivered and the lines on the whole, the latest decides; when that gives open, an open work on the whole makes it in_work. A finished work on the whole is only shown.",
+  "worktree_dirty": false
+}

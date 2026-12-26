@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:43.735363176Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:395c6250fdfc5fee6660c55f9536c362a0ea558c833057de57c8bf22a9f6c3a5",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 담은 뒤에 지어졌다는 것은 항목이나 그 아래의 하나가, 줄을 적은 뒤에 끝난 일이나 그 뒤에 나간 시나리오의 변경으로 지어졌다는 뜻이다. 증거를 다시 적거나 훑은 줄은 아니다. 버렸거나 지을 것 없는 항목은 묻지 않는다.",
+    "prefix": "`done` |\n  | 나머지 | `settled` |\n\n",
+    "suffix": "\n- 그래서 이미 지어져 있던 항목에 담기만 해서는 `do"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:95",
+  "kind": "finding",
+  "review_id": "01MARJPV297WW8SEG7Y884P1CT",
+  "reviewed_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "reviewer": "plan-reviewer-067",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "95: The last sentence, that a dropped item or one with nothing to build is not asked, can be read against line 96. Sequence: a chapter is marked `note`, its three sections were built in November, 41/1 is settled into the chapter; if the chapter is not asked, nothing is left to ask, and the request would be done at once. Line 96 says that this is not done, and it is right, so build it so. Suggested words: a named item is left out only when everything below it is dropped or has nothing to build too; else one below it has to be built after the line.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:45.267223252Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:cf7828731cd752f3469d80b6b99029b5103209a38440041ff2d9c3b005928476",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 일은 지금처럼 `directive:<번호>`를 대상이나 근거로 부른다. 뒤에 `/<몇째>`를 붙이면 그 요구 하나만이다. 몇째는 1부터 세는 수다. 다른 꼴은 거절한다.",
+    "prefix": "ETTLED_HERE`\n\n### F1 일이 부르는 지시\n\n",
+    "suffix": "\n- 상태는 하나다. 여럿에 맞으면 위의 것이 이긴다.\n\n"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:53",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 15,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "53: The brief says a work names `directive:<number>` as a target or as a ground, `as now`. Today it is two forms: `directive:<number>` is a target, taken only by a work of no repository (crates/canon-cli/src/works/target.rs), and a work of a repository uses `--directive <number>` without the prefix; `--directive directive:41` is accepted and is another number. Nor is it said which form `directives mark`, `list` and `get` take. Fix: say that both the target and `--directive` count, that the operand of the three commands is the bare number, and that a `directive:` prefix given to it or to `--directive` is refused with the right form.",
+  "worktree_dirty": false
+}
