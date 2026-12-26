@@ -131,3 +131,5 @@ delegation:
 - 심사 없이 승인하는 항목의 조건
 - 심사한 글과 지금 글의 줄마다의 비교를 보여 주는 일. 심사한 글의 본문은 기록에 없다
 - 코드 이름이 든 오래된 브리프를 심사가 통과시킨 일. 고치면 지금처럼 이름이 다시 막는다
+
+Approved: journey 2026-12-26T14:19:28Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAS8FK62GHMG2CGW7YK37RYF)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAS8FK62GHMG2CGW7YK37RYF) (code tree 8c66c837044528dc37ec726b6a4b91c923d9c958) (brief sha256:a835ddaa47858649056e0812b281b9c582a3cf0036c47cb51a33718dc58477e5)
