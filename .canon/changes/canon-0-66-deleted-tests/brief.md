@@ -68,3 +68,5 @@ User names: `canon gate check`, `canon evidence add`, `test_targets`, `mode`, `w
 - `canon evidence add`와 `add-all`이 파일을 채우는 일.
 - 다른 gate 검사, 서버, 워크플로.
 - 이미 있는 증거를 고치는 일.
+
+Approved: journey 2026-12-26T02:20:10Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAR254BXR6JN0G24GW841VD3)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAR254BXR6JN0G24GW841VD3) (code tree 10544c99ef134d3c3944e831a8b5bc6ecffafd81) (brief sha256:307a82ce7f861e5fc410305da3e41ea8b9da2af52d40436b25170514becb023c)
