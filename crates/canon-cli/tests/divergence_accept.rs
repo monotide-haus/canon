@@ -902,6 +902,7 @@ fn compacts_to_the_newer(older_sorts_first: bool) {
     let (dir, older, newer) = two_records(older_sorts_first);
     let root = dir.path();
     let kind = root.join(".canon/ledger/kind=divergence");
+    let older_bytes = std::fs::read(kind.join(&older)).unwrap();
 
     let preview = canon(root, &["ledger", "compact", "--json"]);
     let preview: Value = serde_json::from_slice(&preview.stdout).unwrap();
@@ -915,7 +916,13 @@ fn compacts_to_the_newer(older_sorts_first: bool) {
     assert!(commit.status.success(), "{}", out(&commit));
 
     assert!(kind.join(&newer).exists(), "the newer record stays");
-    assert!(!kind.join(&older).exists(), "the older one is archived");
+    assert!(!kind.join(&older).exists(), "the older one leaves the ledger");
+    let archived = root.join(".canon/archive/kind=divergence").join(&older);
+    assert_eq!(
+        std::fs::read(archived).ok(),
+        Some(older_bytes),
+        "the older one is archived as it was"
+    );
     let gate = canon(root, &["gate", "check"]);
     assert!(
         !out(&gate).contains(&format!("uncovered-cell {SCENARIO}")),
