@@ -2347,7 +2347,10 @@ fn works_list_01_a_row_says_when_the_work_moved_and_what_stands() {
     );
 
     let id = shop.opened("ada", &["design#login"]);
-    let asked = shop.ok("ada", &["works", "ask", &id, "--whom", "sam", "--note", "which one?"]);
+    let asked = shop.ok(
+        "ada",
+        &["works", "ask", &id, "--whom", "sam", "--note", "which one?"],
+    );
     let asked = asked["event"].as_str().unwrap();
     shop.ok("ada", &["works", "wait", &id, "--on", "the build"]);
     shop.ok(
