@@ -177,8 +177,8 @@ fn works_milestone_03_the_list_picks_the_works_of_a_milestone_of_none_and_those_
     let counted = shop.opened("ada", &["design#login"]);
     let apart = shop.opened("ada", &["design#payment"]);
 
-    assert_eq!(listed(&shop, "first"), [counted.clone()]);
-    assert_eq!(listed(&shop, "none"), [apart.clone()]);
+    assert_eq!(listed(&shop, "first"), std::slice::from_ref(&counted));
+    assert_eq!(listed(&shop, "none"), std::slice::from_ref(&apart));
     assert!(listed(&shop, "unknown").is_empty());
 
     write(shop.repo(), ROADMAP, "not a roadmap");
@@ -216,7 +216,7 @@ fn works_milestone_04_an_opening_on_no_milestone_is_refused_until_it_says_why() 
     assert_eq!(shop.event(&off, "open")["off_roadmap"], "a customer waits");
     let answer = get(&shop, &off);
     assert_eq!(answer["offRoadmap"], "a customer waits");
-    assert_eq!(listed(&shop, "none"), [off.clone()]);
+    assert_eq!(listed(&shop, "none"), std::slice::from_ref(&off));
 
     // a milestone that counts the item later has the work, and the reason stays
     roadmap(
@@ -409,7 +409,8 @@ fn of_milestone(wanted: &str) -> [&str; 4] {
 /// The code of the error a call answers with `--json`.
 fn code_of(shop: &Shop, args: &[&str]) -> Value {
     let out = shop.run("ada", &[args, &["--json"]].concat());
-    let answer: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", said(&out)));
+    let answer: Value =
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", said(&out)));
     answer["error"]["code"].clone()
 }
 
@@ -419,11 +420,17 @@ fn works_milestone_10_a_split_item_stays_of_its_milestone_and_its_parts_join_it(
     roadmap(&shop, &[("first", json!({"items": ["design#login"]}))]);
     let whole = shop.opened("ada", &["design#login"]);
     // nothing asks for an answer about a withdrawn work
-    shop.ok("ada", &["works", "withdraw", &whole, "--reason", "taken apart"]);
+    shop.ok(
+        "ada",
+        &["works", "withdraw", &whole, "--reason", "taken apart"],
+    );
     write(
         shop.repo(),
         "docs/design.md",
-        &DESIGN.replace("## Login {#login}", "## Sign in {#sign-in}\n\n## Sign up {#sign-up}"),
+        &DESIGN.replace(
+            "## Login {#login}",
+            "## Sign in {#sign-in}\n\n## Sign up {#sign-up}",
+        ),
     );
     shop.ok(
         "ada",
@@ -500,7 +507,8 @@ fn works_milestone_11_a_milestone_has_the_works_and_items_it_names_of_another_re
     assert_eq!(ids(&answer), Vec::<&str>::new(), "{answer:#}");
 
     // the milestone of another repository is named with it
-    let of = |wanted: &str| server.run("acme/web", "ada", &["works", "list", "--milestone", wanted]);
+    let of =
+        |wanted: &str| server.run("acme/web", "ada", &["works", "list", "--milestone", wanted]);
     for wanted in ["from-web", "acme/shop:by-name"] {
         let list = of(wanted);
         assert_eq!(list["data"]["works"][0]["id"], json!(across), "{list:#}");
@@ -508,8 +516,15 @@ fn works_milestone_11_a_milestone_has_the_works_and_items_it_names_of_another_re
     assert_eq!(of("by-name")["error"]["code"], "MILESTONE_NOT_FOUND");
 
     server.broken = Some("acme/shop");
-    let refused = server.run("acme/web", "ada", &["works", "list", "--milestone", "acme/shop:by-name"]);
-    assert_eq!(refused["error"]["code"], "ROADMAP_UNAVAILABLE", "{refused:#}");
+    let refused = server.run(
+        "acme/web",
+        "ada",
+        &["works", "list", "--milestone", "acme/shop:by-name"],
+    );
+    assert_eq!(
+        refused["error"]["code"], "ROADMAP_UNAVAILABLE",
+        "{refused:#}"
+    );
 }
 
 #[test]
@@ -565,9 +580,17 @@ fn works_milestone_13_a_repository_the_server_does_not_keep_is_a_count_and_a_wor
         "{answer:#}"
     );
     for (wanted, work) in [("none", &asked), ("unknown", &gone)] {
-        let list = served(&server, "acme/records", &["works", "list", "--milestone", wanted]);
+        let list = served(
+            &server,
+            "acme/records",
+            &["works", "list", "--milestone", wanted],
+        );
         let works = list["works"].as_array().unwrap();
-        assert_eq!((works.len(), &works[0]["id"]), (1, &json!(work)), "{list:#}");
+        assert_eq!(
+            (works.len(), &works[0]["id"]),
+            (1, &json!(work)),
+            "{list:#}"
+        );
     }
 }
 
@@ -577,7 +600,10 @@ fn works_milestone_14_a_reason_is_not_kept_for_a_work_a_milestone_has() {
     roadmap(&shop, &[("first", json!({"items": ["design#login"]}))]);
     require(&shop);
     let why = ["--off-roadmap", "a customer waits"];
-    let answer = shop.answer("ada", &[&["works", "open", "design#login"], &why[..]].concat());
+    let answer = shop.answer(
+        "ada",
+        &[&["works", "open", "design#login"], &why[..]].concat(),
+    );
     let warnings = answer["meta"]["warnings"].to_string();
     assert!(
         warnings.contains("WORK_OFF_ROADMAP_UNUSED") && warnings.contains("first"),
@@ -600,7 +626,13 @@ fn works_milestone_15_a_milestone_nobody_has_is_refused_and_so_is_one_of_a_roadm
     shop.opened("ada", &["design#login"]);
     shop.refused("ada", &of_milestone("another"), "MILESTONE_NOT_FOUND");
     // a repository this run cannot see
-    assert_eq!(code_of(&shop, &of_milestone("acme/web:first")), "ROADMAP_UNAVAILABLE");
+    assert_eq!(
+        code_of(&shop, &of_milestone("acme/web:first")),
+        "ROADMAP_UNAVAILABLE"
+    );
     write(shop.repo(), ROADMAP, "not a roadmap");
-    assert_eq!(code_of(&shop, &of_milestone("first")), "ROADMAP_UNAVAILABLE");
+    assert_eq!(
+        code_of(&shop, &of_milestone("first")),
+        "ROADMAP_UNAVAILABLE"
+    );
 }

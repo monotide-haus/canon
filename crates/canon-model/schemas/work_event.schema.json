@@ -1196,6 +1196,13 @@
             "$ref": "#/$defs/NotCompared"
           }
         },
+        "off_roadmap": {
+          "description": "Why it was opened although no milestone applied (0.67).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "reopens": {
           "anyOf": [
             {

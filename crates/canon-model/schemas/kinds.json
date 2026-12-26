@@ -79,7 +79,7 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:8a1cfadc65fa40f0f0b8789cb323a2273bffeb946b6702356df7544578110312",
+      "schema_digest": "sha256:c6926bdaca3cfba3f4d238bae553ab76cb69f28e998b23ddc042bf8e66b27fb3",
       "decision": "change:canon-0-67-directives"
     },
     {

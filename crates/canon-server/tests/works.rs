@@ -1770,7 +1770,10 @@ fn works_milestone_16_a_get_and_a_list_answer_while_another_repository_is_read()
     let shown = world.ok("works.get", json!({"id": work}), from_other());
     assert_eq!(shown["milestonesUnknown"]["notRead"], not_read, "{shown:#}");
     let list = world.ok("works.list", json!({}), from_other());
-    assert_eq!(list["works"][0]["milestonesUnknown"]["notRead"], not_read, "{list:#}");
+    assert_eq!(
+        list["works"][0]["milestonesUnknown"]["notRead"], not_read,
+        "{list:#}"
+    );
     world.hold("index", false);
     until("the repository is read", || {
         let shown = world.ok("works.get", json!({"id": work}), from_other());

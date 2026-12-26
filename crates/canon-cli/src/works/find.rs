@@ -154,12 +154,7 @@ impl Names {
     }
 
     /// The rows [`ids`] gives.
-    fn among(
-        &mut self,
-        place: &Place,
-        named: &[&str],
-        given: &str,
-    ) -> Result<Vec<i64>, DbError> {
+    fn among(&mut self, place: &Place, named: &[&str], given: &str) -> Result<Vec<i64>, DbError> {
         let mut found = Vec::new();
         for &name in named {
             if !self.read.contains_key(name) {

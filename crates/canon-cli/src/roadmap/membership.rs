@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::count::{count, Tree, Unread};
 use super::{load_roadmap_section, milestones};
-use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
+use crate::cli_error::{failed, refused, CliError};
 use crate::items::{scenarios, Fate, Lines};
 use crate::works::compare::ItemRef;
 use crate::works::db::DbError;
@@ -81,9 +81,12 @@ impl Membership {
         let mut said: Vec<String> = self
             .milestones
             .iter()
-            .map(|held| match held.repository == here {
-                true => format!("{} ({})", held.id, held.title),
-                false => format!("{}:{} ({})", held.repository, held.id, held.title),
+            .map(|held| {
+                if held.repository == here {
+                    format!("{} ({})", held.id, held.title)
+                } else {
+                    format!("{}:{} ({})", held.repository, held.id, held.title)
+                }
             })
             .collect();
         if let Some(unknown) = &self.milestones_unknown {
@@ -172,7 +175,7 @@ fn of_files(place: &Place, items: &Items, left_out: &[(String, String)]) -> Note
     noted.unread.extend(
         lines
             .unread()
-            .into_iter()
+            .iter()
             .map(|(file, why)| format!("the line `{file}` about an item does not read: {why}")),
     );
     noted.unread.extend(

@@ -2320,7 +2320,10 @@ fn works_list_01_a_row_says_when_the_work_moved_and_what_stands() {
         "asks": [{"whom": "the owner", "at": "2026-10-03T10:00:00Z"}], "waits": [{"what": "the release"}]
     });
     write(shop.repo(), ".home/works.ndjson", &format!("{line}\n"));
-    shop.ok("importer", &["works-import", "--file", ".home/works.ndjson"]);
+    shop.ok(
+        "importer",
+        &["works-import", "--file", ".home/works.ndjson"],
+    );
     let row = |work: &str| {
         let list = shop.ok("ada", &["works", "list"]);
         let mut rows = list["works"].as_array().unwrap().iter();

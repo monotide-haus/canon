@@ -30,6 +30,8 @@ pub struct Stop<'w> {
     pub reference: Option<&'w str>,
     pub note: Option<&'w str>,
     pub until: Option<DateTime<Utc>>,
+    /// When it was asked or began; `None` for one of another tool that said no time.
+    pub at: Option<DateTime<Utc>>,
 }
 
 fn end_of(event: &WorkEvent) -> Option<End<'_>> {
@@ -69,6 +71,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
             reference: question.reference.as_deref(),
             note: question.note.as_deref(),
             until: None,
+            at: Some(event.envelope.at),
         }],
         WorkContent::Wait(stop) | WorkContent::Block(stop) => vec![Stop {
             id,
@@ -77,6 +80,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
             reference: stop.reference.as_deref(),
             note: stop.note.as_deref(),
             until: stop.until,
+            at: Some(event.envelope.at),
         }],
         WorkContent::Import(import) => {
             let asks = import.asks.iter().map(|ask| Stop {
@@ -86,6 +90,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
                 reference: ask.question.reference.as_deref(),
                 note: ask.question.note.as_deref(),
                 until: None,
+                at: ask.at,
             });
             let waits = import.waits.iter().map(|wait| Stop {
                 id: wait.id,
@@ -94,6 +99,8 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
                 reference: wait.stop.reference.as_deref(),
                 note: wait.stop.note.as_deref(),
                 until: wait.stop.until,
+                // the file of another tool says no time of a wait
+                at: None,
             });
             asks.chain(waits).collect()
         }
