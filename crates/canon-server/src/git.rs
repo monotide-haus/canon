@@ -1,4 +1,4 @@
-//! The one way the server runs `git` (it cannot use `canon_store::git`: `tests/dependencies.rs`).
+//! The one way the server runs `git` (it cannot use `canon_store::git`: the layers of `.agent-packs.yaml`).
 //!
 //! A call sees no `GIT_*` variable and no git configuration of the host, never prompts, ends within its deadline and answers
 //! with stdout or a typed failure. Settings of one call travel in its environment (`GIT_CONFIG_*`), not on its command line.
