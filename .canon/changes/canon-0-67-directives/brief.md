@@ -55,7 +55,7 @@ Source: 저장소 소유자의 결정(2026-12-25, 설계를 이대로 짓는다)
 
 ## Step detail
 
-User names: `directives list`, `directives get`, `directives mark`, `works open`, `--directive`, `items list`, `milestones get`, `gate check`, `canon.yaml`, `research.json`, `built_by`, `scenarios`, `open_while`, `test_targets`, `require`, `not_applicable`, `unknown`, `DIRECTIVE_CONFLICT`, `NOT_SETTLED_HERE`, `directive_event`, `.gitignore`, `in_work`, `settled`, `answered`, `nothing`, `done`, `open`, `--left`, `--all`, `works list`, `works get`, `works describe`, `--milestone`, `--off-roadmap`, `WORK_MILESTONE_REQUIRED`, `roadmap`, `works`, `chains`
+User names: `directives list`, `directives get`, `directives mark`, `works open`, `--directive`, `items list`, `milestones get`, `gate check`, `canon.yaml`, `research.json`, `built_by`, `scenarios`, `open_while`, `test_targets`, `require`, `not_applicable`, `unknown`, `DIRECTIVE_CONFLICT`, `NOT_SETTLED_HERE`, `directive_event`, `.gitignore`, `in_work`, `settled`, `answered`, `nothing`, `done`, `open`, `--left`, `--all`, `works list`, `works get`, `works describe`, `--milestone`, `movedAt`, `waits`, `--off-roadmap`, `WORK_MILESTONE_REQUIRED`, `roadmap`, `works`, `chains`
 
 ### F1 지시와 요구의 상태
 
@@ -135,13 +135,15 @@ roadmap:
 ```
 
 - 일이 어느 마일스톤에 드는지는 두 길로 정한다. 마일스톤이 그 일을 이름으로 부르거나(`works`, `chains`), 마일스톤이 세는 항목 가운데 하나에 대한 일이다. 세는 항목은 적힌 항목과 그 아래의 모두이고, 이름이 바뀌거나 나뉜 것은 따라간다. 상태를 셀 때는 빼는 시나리오도 여기서는 든다. 여럿에 들면 모두 적는다.
-- `works list`와 `works get`이 일마다 마일스톤의 저장소, 번호, 제목을 답한다. `works list --milestone <번호>`는 그 마일스톤의 일만, `--milestone none`은 드는 곳이 없는 일만, `--milestone unknown`은 알 수 없는 일만 고른다.
+- `works list`와 `works get`이 일마다 마일스톤의 저장소, 번호, 제목을 답한다. `works list --milestone <번호>`는 그 마일스톤의 일만, `--milestone none`은 드는 곳이 없는 일만, `--milestone unknown`은 알 수 없는 일만 고른다. 번호만 적으면 이 저장소의 로드맵이고, 다른 저장소의 것은 `<저장소>:<번호>`로 적는다. 어느 로드맵에도 없는 번호는 빈 목록을 주지 않고 거절한다.
 - 로드맵은 항목이 있는 저장소의 것과 일의 기록이 있는 저장소의 것을 읽는다. 이름으로 부른 마일스톤도 그 로드맵들에서 찾는다.
 - 로드맵을 읽지 못했으면 드는 곳이 없다고 하지 않고 `unknown`이라고 답한다. 서버가 그 저장소를 모르거나, 설정이 가리키는 파일이 없거나 읽히지 않거나, 항목의 자리나 항목의 줄을 읽지 못했거나, 부르는 이가 볼 수 없는 저장소일 때다. 읽은 데서 찾은 마일스톤은 그대로 답한다. 볼 수 없는 저장소는 이름을 적지 않고 수만 말한다.
 - `works: require`를 적은 저장소의 항목에 대한 일은, 드는 마일스톤이 하나도 없으면 `works open`이 `WORK_MILESTONE_REQUIRED`로 거절한다. 거절은 두 길을 보인다. 마일스톤이 부르는 항목을 고르거나, `--off-roadmap <까닭>`을 적는다. 까닭을 적으면 열린다.
 - 읽지 못했으면 묻지 않고 연다. 저장소가 없는 일도 묻지 않는다. 로드맵이 없기 때문이다.
 - 다른 도구에서 옮겨 온 일은 `works describe`로 항목을 적을 때 같은 것을 묻는다. 이미 열린 일은 설정을 켜도 멈추지 않고, 거두거나 끝내는 데에도 묻지 않는다.
-- 까닭은 일의 기록에 남고 `works get`이 보인다. 나중에 마일스톤이 그 항목을 부르면 그 마일스톤의 일이 되고, 까닭은 그대로 곁에 남는다.
+- 까닭은 일의 기록에 남고 `works get`이 보인다. 드는 마일스톤이 있는데 까닭을 적으면 남기지 않고 그렇다고 알린다. 나중에 마일스톤이 그 항목을 부르면 그 마일스톤의 일이 되고, 까닭은 그대로 곁에 남는다.
+- `works get`과 `works list`는 다른 저장소를 새로 읽느라 기다리지 않는다. 아직 읽지 못한 저장소가 있으면 `unknown`이라고 바로 답한다.
+- `works list`의 줄은 일이 마지막으로 움직인 때와 서 있는 물음, 기다림, 막힘도 답한다. 초안을 저장한 것은 움직인 것으로 치지 않는다. 목록을 자주 읽는 화면이 바뀐 일만 다시 읽게 한다.
 - 설정을 적지 않은 저장소에서는 묻지 않는다. 마일스톤을 항목에 다 이은 뒤에 켠다고 문서에 적는다. 그 전에 켜면 거의 모든 일이 까닭을 적게 된다.
 
 ## Acceptance
@@ -159,7 +161,7 @@ roadmap:
 - F5: `works: require`인 저장소에서 어느 마일스톤도 부르지 않는 항목으로 일을 열면 거절되고, 까닭을 적으면 열려 `--milestone none`에 나온다.
 - F5: 기록이 다른 저장소에 있는 일도 같다. 그 로드맵을 읽지 못하면 일은 열리고 `unknown`으로 나온다. 볼 수 없는 저장소의 이름은 답 어디에도 없다.
 - F5: 일 4,000개와 마일스톤 200개에서 `works list`가 걸린 시간과 메모리를 0.66과 나란히 적는다.
-- 전체: 새 명령과 새 설정을 쓰지 않는 저장소에서 0.66과 달라지는 것은 둘이다. `--directive`에 `directive:`를 붙인 번호를 거절하고, 로드맵이 있으면 `works list`와 `works get`의 답에 마일스톤이 더해진다. 0.66은 새 설정이 있는 `canon.yaml`을 거절하므로, 모두 올린 뒤에 적는다고 문서에 있다.
+- 전체: 새 명령과 새 설정을 쓰지 않는 저장소에서 0.66과 달라지는 것은 둘이다. `--directive`에 `directive:`를 붙인 번호를 거절하고, 로드맵이 있으면 `works list`와 `works get`의 답에 마일스톤이, `works list`에 움직인 때와 서 있는 물음이 더해진다. 0.66은 새 설정이 있는 `canon.yaml`을 거절하므로, 모두 올린 뒤에 적는다고 문서에 있다.
 
 ## Questions and assumptions
 
