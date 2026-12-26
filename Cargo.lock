@@ -564,7 +564,7 @@ name = "canon-cli"
 version = "0.67.0"
 dependencies = [
  "atip",
- "base64 0.22.1",
+ "base64 0.23.1",
  "canon-fmt",
  "canon-gate",
  "canon-ingest",
@@ -623,7 +623,7 @@ dependencies = [
 name = "canon-gate"
 version = "0.67.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "canon-model",
  "canon-policy",
  "canon-store",
@@ -662,7 +662,7 @@ name = "canon-learn"
 version = "0.67.0"
 dependencies = [
  "arrow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "canon-gate",
  "canon-ingest",
  "canon-model",
@@ -683,7 +683,7 @@ dependencies = [
 name = "canon-model"
 version = "0.67.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "schemars",
  "serde",
@@ -748,7 +748,7 @@ name = "canon-server"
 version = "0.67.0"
 dependencies = [
  "atip",
- "base64 0.22.1",
+ "base64 0.23.1",
  "canon-model",
  "chrono",
  "parking_lot",
