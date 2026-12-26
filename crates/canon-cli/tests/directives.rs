@@ -284,7 +284,8 @@ fn directives_works_05_a_recorded_number_with_the_prefix_is_read_without_it_and_
         ],
     ] {
         let error = shop.refused("ada", args, "INPUT_INVALID");
-        let hint = "write the number alone, such as `41`, or `41/2` for the second thing it asks for";
+        let hint =
+            "write the number alone, such as `41`, or `41/2` for the second thing it asks for";
         assert_eq!(error["hint"]["text"], hint, "{args:?}: {error:#}");
     }
     let line = json!({"id": "w9", "title": "t", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "directives": ["directive:41"]});
@@ -622,8 +623,7 @@ fn directives_list_01_each_number_once_in_the_order_asked_and_a_long_list_in_a_d
     let got = shop.ok("ada", &["directives", "get", id]);
     assert_eq!(got["directive"]["directive"], "41/2");
     let error = shop.refused("ada", &["directives", "get", "41/2"], "INPUT_INVALID");
-    let hint =
-        "an id holds no `/`: write it `~`, as in `canon directives get 41~2` for `41/2`";
+    let hint = "an id holds no `/`: write it `~`, as in `canon directives get 41~2` for `41/2`";
     assert_eq!(
         (&error["field"], &error["hint"]["text"]),
         (&json!("/id"), &json!(hint))

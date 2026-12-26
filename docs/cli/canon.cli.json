@@ -14857,7 +14857,7 @@
               "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
             },
             "help": "The number of the directive as its ledger has it, `<number>/<n>` for the nth thing it asks for",
-            "name": "number",
+            "name": "directive",
             "required": true
           },
           {
@@ -15095,8 +15095,8 @@
           {
             "actor": "ada",
             "decision": "#412",
+            "directive": "41",
             "mark": "answered",
-            "number": "41",
             "session": "s-1"
           }
         ],
@@ -15125,7 +15125,7 @@
         "validators": [
           {
             "arguments": [
-              "number"
+              "directive"
             ],
             "code": "INPUT_INVALID",
             "description": "the number of a directive stands alone, without `directive:` before it."
@@ -15177,8 +15177,8 @@
           [
             {
               "actor": "ada",
+              "directive": "directive:41",
               "mark": "nothing",
-              "number": "directive:41",
               "reason": "it is so",
               "session": "s1"
             }
@@ -15187,23 +15187,23 @@
             {
               "actor": "ada",
               "decision": "decision:reference",
+              "directive": "41",
               "mark": "answered",
-              "number": "41",
               "session": "s1"
             }
           ],
           [
             {
               "actor": "ada",
+              "directive": "41",
               "mark": "nothing",
-              "number": "41",
               "reason": "<TEXT>",
               "session": "s1"
             },
             {
               "actor": "ada",
+              "directive": "41",
               "mark": "open",
-              "number": "41",
               "reason": "why",
               "session": "s1"
             }
@@ -15212,8 +15212,8 @@
             {
               "actor": "a b",
               "decision": "#412",
+              "directive": "41",
               "mark": "answered",
-              "number": "41",
               "session": "s1"
             }
           ],
@@ -15221,8 +15221,8 @@
             {
               "actor": "ada",
               "decision": "#412",
-              "mark": "answered",
-              "number": "41"
+              "directive": "41",
+              "mark": "answered"
             }
           ]
         ],
@@ -15416,6 +15416,11 @@
                 "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$",
                 "type": "string"
               },
+              "directive": {
+                "description": "The number of the directive as its ledger has it, `<number>/<n>` for the nth thing it asks for",
+                "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                "type": "string"
+              },
               "dryRun": {
                 "description": "Validate fully and report what would be written, without writing anything",
                 "type": "boolean"
@@ -15443,11 +15448,6 @@
                 ],
                 "type": "string"
               },
-              "number": {
-                "description": "The number of the directive as its ledger has it, `<number>/<n>` for the nth thing it asks for",
-                "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
-                "type": "string"
-              },
               "reason": {
                 "description": "Why, in one line and your own words. It stays in the records for good, so it is no place for what somebody said",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
@@ -15464,7 +15464,7 @@
               }
             },
             "required": [
-              "number",
+              "directive",
               "mark",
               "actor"
             ],
