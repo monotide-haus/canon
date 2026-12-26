@@ -98,10 +98,10 @@ Feature: remote any-worktree
   @flow:canon-0-62-remote-any-worktree.F3
   @remote.any-worktree.09
   Scenario: Two steps of one change at the same moment are both kept under their own numbers
-    Given two sessions completing different steps of one change at the same moment
-    When both pushes reach the server
+    Given two callers of one server completing different steps of one change
+    When both writes reach the server at the same moment
     Then both succeed, numbered 1 and 2
-    And the gate passes once evidence and review exist
+    And the repository holds one record of each step under its number
 
   # canon: {"schema":1,"at":"2026-12-23T05:50:19Z","actor":{"agent_id":"canon-owner"}}
   @subject:remote-mode
@@ -153,8 +153,8 @@ Feature: remote any-worktree
   @flow:canon-0-62-remote-any-worktree.F3
   @remote.any-worktree.14
   Scenario: Two approvals at the same moment leave one line of history
-    Given two sessions approving one brief at the same moment
-    When both pushes reach the server
+    Given two callers passing on two approvals of one brief
+    When both writes reach the server at the same moment
     Then both approvals are recorded, one naming the other as the one it replaces
 
   # canon: {"schema":1,"at":"2026-12-23T05:50:21Z","actor":{"agent_id":"canon-owner"}}
@@ -324,10 +324,10 @@ Feature: remote any-worktree
   @case:failure
   @flow:canon-0-62-remote-any-worktree.F3
   @remote.any-worktree.30
-  Scenario: The key of a batch killed before its push answers only once its record landed
-    Given a batch of two approvals under idempotency keys, killed before its push
-    When one approval runs again alone with its own key
-    Then the server holds that approval once
-    And the receipt of the other approval is gone
-    When the same command runs once more
-    Then it answers the same and records nothing
+  Scenario: A write killed before it is kept leaves nothing, and its key runs it once when sent again
+    Given an approval sent under an idempotency key, whose command is killed after it wrote and before the server kept it
+    When the server answers
+    Then the answer is a server failure and the repository holds nothing of the approval
+    When the same request is sent again under the same key
+    Then the approval is recorded once
+    And sent a third time it answers the same and records nothing
