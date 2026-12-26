@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-067-r4"
+  },
+  "at": "2026-12-26T11:08:23.865934893Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "3866f7d65c563e2780d796adcb410d7197931cf4",
+  "digest": "sha256:56e637d992fad3f845bf0febba09b6950416feb53276bb97b622ee58648d23be",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 일이 어느 마일스톤에 드는지는 두 길로 정한다. 마일스톤이 그 일을 이름으로 부르거나(`works`, `chains`), 마일스톤이 세는 항목 가운데 하나에 대한 일이다. 세는 항목은 마일스톤의 상태를 셀 때와 같다. 적힌 항목과 그 아래이고, 이름이 바뀌거나 나뉜 것은 따라간다. 여럿에 들면 모두 적는다.",
+    "prefix": "\nroadmap:\n  works: require\n```\n\n",
+    "suffix": "\n- `works list`와 `works get`이 일마"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:137",
+  "introduced_by": "975ab9fe19117b2ce5aa30657952f92f7ce0fe27",
+  "kind": "finding",
+  "review_id": "01MAS0JKJ3935YVHRNRVXGAYQD",
+  "reviewed_sha": "975ab9fe19117b2ce5aa30657952f92f7ce0fe27",
+  "reviewer": "plan-reviewer-067",
+  "round": 4,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A work about a scenario gets two answers: 'counted as for the state of a milestone' leaves out the scenarios below a named section (count.rs Tree and counted_items on the 0.66 branch), while the next sentence says the named items and all below them, and the design puts a scenario below the sections its brief links; under works: require such a work is refused or not, so say which.",
+  "worktree_dirty": false
+}

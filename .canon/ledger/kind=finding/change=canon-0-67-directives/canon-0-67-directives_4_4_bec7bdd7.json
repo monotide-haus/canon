@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-067-r4"
+  },
+  "at": "2026-12-26T11:08:36.225246388Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "3866f7d65c563e2780d796adcb410d7197931cf4",
+  "digest": "sha256:8846849d25ded3f739bfacca832af800d9da7304f9de633f8eed015b7adc5932",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 로드맵을 읽지 못했으면 드는 곳이 없다고 하지 않고 `unknown`이라고 답한다. 서버가 그 저장소를 모르거나, 파일이 읽히지 않거나, 부르는 이가 볼 수 없는 저장소일 때다. 볼 수 없는 저장소는 이름을 적지 않고 수만 말한다.\n- `works: require`를 적은 저장소의 항목에 대한 일은, 드는 마일스톤이 하나도 없으면 `works open`이 `WORK_MILESTONE_REQUIRED`로 거절한다. 거절은 두 길을 보인다. 마일스톤이 부르는 항목을 고르거나, `--off-roadmap <까닭>`을 적는다. 까닭을 적으면 열린다.\n- 읽지 못했으면 묻지 않고 연다. 저장소가 없는 일도 묻지 않는다. 로드맵이 없기 때문이다.",
+    "prefix": " 것을 읽는다. 일의 기록이 다른 저장소에 있어도 같다.\n",
+    "suffix": "\n- 다른 도구에서 옮겨 온 일은 `works descri"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:140-142",
+  "introduced_by": "975ab9fe19117b2ce5aa30657952f92f7ce0fe27",
+  "kind": "finding",
+  "review_id": "01MAS0JKJ3935YVHRNRVXGAYQD",
+  "reviewed_sha": "975ab9fe19117b2ce5aa30657952f92f7ce0fe27",
+  "reviewer": "plan-reviewer-067",
+  "round": 4,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "What counts as an unread roadmap is narrower than what makes a milestone unknown: a missing roadmap file reads as no milestones in the 0.66 reader, and a source or an item line that does not read leaves the counted set short, so both can answer 'none' and refuse under works: require, where the owner's rule is that what cannot be read is told as unread and stops nothing; say that these are unknown and open the work.",
+  "worktree_dirty": false
+}
