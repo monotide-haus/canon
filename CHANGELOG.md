@@ -27,7 +27,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
 
-`0.65.0-rc.1` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.1`, and `0.65.0-rc.1` as the version of the image and the chart. `latest` stays on the stable release.
+`0.65.0-rc.2` is a release candidate, and you get it only by its name: `npm install -g @monotide/canon@0.65.0-rc.2`, and `0.65.0-rc.2` as the version of the image and the chart. `latest` stays on the stable release.
 
 ### Before you upgrade
 
@@ -53,6 +53,7 @@ A team can bring the works of another tool into canon and go on with them (`cano
 ### Fixed
 
 - A canon server answers reads of a repository while several agents write into it without a gap. Before, a read waited until the writes stopped, and failed after 150 seconds.
+- A read waits for one or two writes of its repository, however many stand in the queue. With 33 works taken over at once a `canon works get` took half a minute.
 - `canon works save` on a server no longer keeps the other calls of its repository waiting. The server takes 128 calls at once, 32 before, so sessions that end together and each save and release many works are not told to come again.
 
 ## 0.64.0 (2026-12-25)
