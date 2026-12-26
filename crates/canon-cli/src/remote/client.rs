@@ -55,6 +55,7 @@ pub(crate) fn answers_anywhere(operation: &str) -> bool {
 /// The codes a call of a canon server is refused with by this side.
 const CODES: &[&str] = &[
     "CONFIG_INVALID",
+    "REMOTE_CALL_DENIED",
     "REMOTE_COPY_CONFLICT",
     "REMOTE_CREDENTIALS_INVALID",
     "REMOTE_FILE_TOO_LARGE",
