@@ -739,3 +739,51 @@ steps:
     evidence: {required: false, kind: path}
     next: []
 ";
+
+/// A call refused for its arguments builds no index: it read no record.
+#[test]
+fn a_write_refused_before_it_reads_a_record_leaves_no_index() {
+    let dir = repo();
+    let r = dir.path();
+    std::fs::remove_dir_all(r.join(".canon/index")).unwrap();
+    let ledger = records::files_below(&r.join(".canon/ledger"));
+    let create = [
+        "findings",
+        "create",
+        "--change",
+        SAVE,
+        "--round",
+        "1",
+        "--seq",
+        "2",
+        "--severity",
+        "note",
+        "--summary",
+        "a note",
+    ];
+    let no_file = [&create[..], &["--file-ref", "nope.rs:1"]].concat();
+    let half_a_tag = [&create[..], &["--step", "plan"]].concat();
+    let close = [
+        "findings",
+        "close",
+        "cart-save_1_1",
+        "--disposition",
+        "rejected",
+        "--reason",
+        "not so",
+        "--workflow",
+        "delivery@1.0.0",
+    ];
+    for args in [no_file.as_slice(), &half_a_tag, &close] {
+        let out = hermetic::canon()
+            .args(args)
+            .args(["--actor", "rev-1", "--session", "s-rev", "--json"])
+            .env("CANON_SESSION", "s-rev")
+            .current_dir(r)
+            .output()
+            .expect("spawn canon binary");
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(!r.join(".canon/index/records.json").exists(), "{args:?}");
+    }
+    assert_eq!(records::files_below(&r.join(".canon/ledger")), ledger);
+}
