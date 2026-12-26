@@ -1401,8 +1401,9 @@ fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     );
     let seen = || {
         world.ok("works.list", json!({}), Call::default());
-        let (_, place) = world.told().pop().unwrap();
-        place.seen
+        // the first run the call starts tells the database, and that may be one that reads another repository
+        let told = world.told().into_iter();
+        told.flat_map(|(_, place)| place.seen).collect::<Vec<_>>()
     };
     let first = seen();
     assert_eq!(first.len(), 1);

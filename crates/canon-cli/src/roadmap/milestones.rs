@@ -420,7 +420,7 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
 }
 
 /// The milestones of the roadmap of `repo`, by their order; `None` when there is no file.
-pub(super) fn roadmap(repo: &Path) -> Result<Option<Vec<Milestone>>, CliError> {
+pub(crate) fn roadmap(repo: &Path) -> Result<Option<Vec<Milestone>>, CliError> {
     let cfg = load_roadmap_section(repo)?.unwrap_or_default();
     let name = normalize_rel_str(&cfg.path);
     let invalid = |why: String| {
