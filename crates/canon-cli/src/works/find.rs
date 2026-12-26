@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use canon_model::work_event::WorkState;
 use rusqlite::params;
 
-use super::db::DbError;
+use super::db::{one_moment, DbError};
 use super::event::{works, Work};
 use super::place::Place;
 
@@ -217,6 +217,7 @@ pub(crate) fn load(place: &Place, key: i64) -> Result<Found, DbError> {
 
 /// The works of this repository that have `id`, now or in the tool they came from.
 pub(crate) fn known_as(place: &Place, id: &str) -> Result<Vec<Found>, DbError> {
+    let _moment = one_moment(place.db.conn())?;
     let mut known = Vec::new();
     for (key, ..) in exact(place, &[&place.here], id)? {
         known.push(load(place, key)?);
@@ -226,6 +227,7 @@ pub(crate) fn known_as(place: &Place, id: &str) -> Result<Vec<Found>, DbError> {
 
 /// The one work `given` names in a repository the caller may read, this one first.
 pub(crate) fn anywhere(place: &Place, given: &str) -> Result<Option<Found>, DbError> {
+    let _moment = one_moment(place.db.conn())?;
     let mut found = ids(place, &[&place.here], given)?;
     if found.is_empty() {
         found = ids(place, &others(place, &place.here), given)?;
@@ -238,6 +240,7 @@ pub(crate) fn anywhere(place: &Place, given: &str) -> Result<Option<Found>, DbEr
 
 /// The one work of this repository `given` names.
 pub(crate) fn here(place: &Place, given: &str) -> Result<Option<Found>, DbError> {
+    let _moment = one_moment(place.db.conn())?;
     match ids(place, &[&place.here], given)?.as_slice() {
         [(key, _, _)] => load(place, *key).map(Some),
         _ => Ok(None),
