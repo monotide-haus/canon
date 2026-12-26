@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.67.0 (unreleased)
+## 0.67.0 (2026-12-29)
 
 canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).
 
