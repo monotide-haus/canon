@@ -292,7 +292,7 @@ pub fn canon_command(repo: &Path, operation: &str, role: &str, actor: &str) -> C
 }
 
 /// Every record of the page, made in `repo` as an agent team makes them, about the commit `reviewed`.
-fn records(repo: &Path, reviewed: &str) {
+pub fn records(repo: &Path, reviewed: &str) {
     let run = |operation: &str, role: &str, actor: &str, input: Value| -> Value {
         let (code, answer) = canon(repo, &[], operation, role, actor, &input);
         assert_eq!(code, 0, "canon {operation} {input}: {answer}");

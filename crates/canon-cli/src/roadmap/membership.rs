@@ -209,18 +209,25 @@ fn of_files(place: &Place, items: &Items, left_out: &[(String, String)]) -> Note
             let became = lines.became(id).into_iter().map(|(from, _)| from);
             for name in lines.names(id).into_iter().chain(became) {
                 names.insert(name.to_string());
+                let row = items.rows.get(name);
+                // a retired or superseded scenario that an entry lists is not put below it, and counts here all the same
+                let listed = row.into_iter().flat_map(|row| &row.closed_listed);
                 let mut under: Vec<&str> = below
                     .get(name)
                     .into_iter()
                     .flatten()
+                    .chain(listed)
                     .map(String::as_str)
                     .collect();
+                // apart from `names`: a scenario the milestone also names itself has successors all the same
+                let mut walked = BTreeSet::new();
                 while let Some(scenario) = under.pop() {
-                    if !names.insert(scenario.to_string()) {
+                    if !walked.insert(scenario) {
                         continue;
                     }
+                    names.insert(scenario.to_string());
                     // what superseded a scenario of an entry stands in its place
-                    if items.rows.contains_key(name) {
+                    if row.is_some() {
                         under.extend(
                             items
                                 .closed

@@ -17,7 +17,7 @@ use std::fs::OpenOptions;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use serde_json::json;
@@ -26,6 +26,7 @@ use crate::config::{CodeSource, Config};
 use crate::git::{Git, GitError};
 use crate::run::{Found, Repository, StoreError, RECORDS_REF};
 use crate::store::{at, unavailable, unlock, Store};
+use crate::works::Works;
 
 /// How long a fetch for one request may take; with canon's own 60 s a client waits less than two minutes.
 const FETCH: Duration = Duration::from_secs(45);
@@ -409,6 +410,8 @@ pub struct Code {
     /// The repositories without code. Each has one commit in place of it, which the server made.
     without: BTreeSet<Repository>,
     lines: Mutex<HashMap<Repository, Arc<Mutex<LastFailure>>>>,
+    /// Who is told of a fetch.
+    works: Mutex<Weak<Works>>,
 }
 
 impl Code {
@@ -418,6 +421,7 @@ impl Code {
             sources,
             without: BTreeSet::new(),
             lines: Mutex::default(),
+            works: Mutex::default(),
         }
     }
 
@@ -458,6 +462,19 @@ impl Code {
         Arc::clone(lines.entry(repository.clone()).or_default())
     }
 
+    /// A fetch may have moved the tip of the default branch of `repository`.
+    fn fetched(&self, repository: &Repository) {
+        // the guard goes before git runs for the key, so that no fetch waits for another one
+        let works = self
+            .works
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .upgrade();
+        if let Some(works) = works {
+            works.wrote(repository);
+        }
+    }
+
     /// Fetch the branches of `repository` and the name of the default one.
     ///
     /// # Errors
@@ -468,14 +485,20 @@ impl Code {
         }
         let folder = self.store.folder(repository)?;
         let line = self.line(repository);
-        let _turn = line.lock().unwrap_or_else(PoisonError::into_inner);
+        let turn = line.lock().unwrap_or_else(PoisonError::into_inner);
         unlock(repository, &folder);
         let remote = self.remote(repository)?;
         fetch_refs(&folder, &remote, false, FETCH)?;
-        if let Some(branch) = default_branch(&folder, &remote, FETCH)? {
-            set_default_branch(&folder, &branch)?;
-        }
-        Ok(())
+        // the branches are there now, whether or not the host names the default one
+        let named = default_branch(&folder, &remote, FETCH)
+            .map_err(StoreError::from)
+            .and_then(|branch| match branch {
+                Some(branch) => set_default_branch(&folder, &branch),
+                None => Ok(()),
+            });
+        drop(turn);
+        self.fetched(repository);
+        named
     }
 
     /// Bring the branches of `repository` into `folder`, which has no place in the store yet.
@@ -585,11 +608,17 @@ impl crate::run::Code for Code {
         if let Found::Unreachable(why) = &found {
             *last = Some((Instant::now(), why.clone()));
         }
+        drop(last);
+        self.fetched(repository);
         Ok(found)
     }
 
     fn tip(&self, repository: &Repository) -> Result<Option<String>, StoreError> {
         tip(&self.store.folder(repository)?)
+    }
+
+    fn on_fetch(&self, works: &Arc<Works>) {
+        *self.works.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(works);
     }
 
     fn is_without(&self, repository: &Repository) -> bool {

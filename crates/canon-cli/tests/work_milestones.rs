@@ -645,3 +645,108 @@ fn works_milestone_15_a_milestone_nobody_has_is_refused_and_so_is_one_of_a_roadm
         "ROADMAP_UNAVAILABLE"
     );
 }
+
+#[test]
+fn works_milestone_20_a_repeat_says_a_reason_is_unused_only_where_the_record_holds_none() {
+    let shop = shop();
+    roadmap(&shop, &[("first", json!({"items": ["design#login"]}))]);
+    require(&shop);
+    // on a server a repeat runs the command again, where without one the first answer is kept and said
+    let place = works_shop::served(&shop, true);
+    let open = |item: &str, key: &str| {
+        let why = ["--off-roadmap", "a customer waits"];
+        let call = ["works", "open", item, "--idempotency-key", key];
+        shop.on_server(&place, "ada", &[&call[..], &why[..]].concat())
+    };
+    let is_unused = |answer: &Value| {
+        let warnings = answer["meta"]["warnings"].to_string();
+        warnings.contains("WORK_OFF_ROADMAP_UNUSED")
+    };
+    // recorded without the reason: the repeat says so again
+    assert!(is_unused(&open("design#login", "k1")));
+    assert!(is_unused(&open("design#login", "k1")));
+
+    // recorded with it, and a milestone names the item since: the record holds the reason
+    let first = open("design#payment", "k2");
+    assert!(!is_unused(&first), "{first:#}");
+    let both = ["design#login", "design#payment"];
+    roadmap(&shop, &[("first", json!({"items": both}))]);
+    let again = open("design#payment", "k2");
+    assert_eq!(again["data"]["id"], first["data"]["id"]);
+    assert!(!is_unused(&again), "{again:#}");
+}
+
+#[test]
+fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_is_of_its_milestone(
+) {
+    let shop = shop();
+    let screens = "    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
+    write(shop.repo(), "canon.yaml", &format!("{SETTINGS}{screens}"));
+    let listed = json!({"id": "sign-in", "title": "Sign in", "scenarios": ["auth.login.01", "auth.login.02"]});
+    write(
+        shop.repo(),
+        "screens.json",
+        &json!({"items": [listed]}).to_string(),
+    );
+    let scenarios: String = (1..=4)
+        .map(|n| format!("  @auth.login.0{n}\n  Scenario: Sign-in {n}\n    Given a visitor\n\n"))
+        .collect();
+    write(
+        shop.repo(),
+        ".canon/specs/kind=feature/area=auth/login.feature",
+        &format!("Feature: auth login\n\n{scenarios}"),
+    );
+    git(shop.repo(), &["add", "-A"]);
+    git(shop.repo(), &["commit", "-qm", "a screen"]);
+    let scenario = |n: u32| format!("scenario#root/auth.login.0{n}");
+    let [retired, superseded, successor, unlisted] =
+        [1, 2, 3, 4].map(|n| shop.opened("ada", &[&scenario(n)]));
+
+    let why = [
+        "--reason",
+        "one case",
+        "--approver",
+        "sam",
+        "--ref",
+        "chat:2",
+    ];
+    let relayed = [
+        "--relayed-via",
+        "chat",
+        "--relay-ref",
+        "chat:2",
+        "--as",
+        "planner",
+    ];
+    let decide = |what: &[&str]| {
+        shop.ok("ada", &[what, &why[..], &relayed[..]].concat());
+    };
+    decide(&["scenarios", "retire", "auth.login.01"]);
+    decide(&[
+        "scenarios",
+        "supersede",
+        "auth.login.02",
+        "--by",
+        "auth.login.03",
+    ]);
+    // the second milestone names the superseded scenario itself beside the entry that lists it
+    let named = scenario(2);
+    roadmap(
+        &shop,
+        &[
+            ("first", json!({"items": ["screens#sign-in"]})),
+            ("both", json!({"items": [named, "screens#sign-in"]})),
+        ],
+    );
+
+    for work in [&retired, &superseded, &successor] {
+        assert_eq!(ids(&get(&shop, work)), ["first", "both"], "{work}");
+    }
+    assert_eq!(ids(&get(&shop, &unlisted)), Vec::<&str>::new());
+    // what the milestone itself counts is the entry: no scenario adds to it
+    let milestone = shop.ok("ada", &["milestones", "get", "first"]);
+    assert_eq!(
+        milestone["milestone"]["counted"]["named"], 1,
+        "{milestone:#}"
+    );
+}
