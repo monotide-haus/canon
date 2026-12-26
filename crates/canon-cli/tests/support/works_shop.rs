@@ -4,7 +4,10 @@
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use canon_model::{paths, WorkEvent};
+use canon_model::{
+    paths, Actor, ChangeId, Envelope, RecordKind, RoleId, Subject, SubjectId, SubjectStatus,
+    WorkEvent,
+};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -296,5 +299,58 @@ impl Shop {
         let items = answer["items"].as_array().unwrap();
         assert_eq!(items.len(), elements.as_array().unwrap().len(), "{answer}");
         items.iter().map(|item| item["data"].clone()).collect()
+    }
+}
+
+/// Writes `record` as canon wrote it at `at`.
+pub fn envelope(kind: RecordKind, at: &str, who: &str, role: &str) -> Envelope {
+    let actor = Actor::new(who, RoleId::parse(role).unwrap());
+    Envelope::current(kind, at.parse().unwrap(), actor)
+}
+
+/// Records the review of the scenario `id` by another than whoever evidenced it.
+pub fn review(shop: &Shop, id: &str) {
+    shop.ok(
+        "rev",
+        &[
+            "reviews",
+            "scenario",
+            id,
+            "--actor",
+            "rev",
+            "--project",
+            "root",
+            "--original-spec-ref",
+            "docs/design.md",
+            "--role",
+            "reviewer",
+        ],
+    );
+}
+
+/// Ships the change `add-login`.
+pub fn ship(shop: &Shop) {
+    ship_at(shop, "2026-12-04T00:00:00Z");
+}
+
+/// [`ship`] at the time `shipped`.
+pub fn ship_at(shop: &Shop, shipped: &str) {
+    for (status, at) in [
+        (SubjectStatus::Building, "2026-12-01T00:00:00Z"),
+        (SubjectStatus::Shipped, shipped),
+    ] {
+        let subject = Subject::new(
+            envelope(RecordKind::Subject, at, "canon", "implementer"),
+            SubjectId::parse("shop").unwrap(),
+            "Shop",
+            "s",
+            "dev",
+            status,
+            RoleId::parse("implementer").unwrap(),
+        );
+        let subject = subject.with_change_ids(vec![ChangeId::parse("add-login").unwrap()]);
+        canon_store::store::Store::new(shop.repo(), false)
+            .persist(&subject)
+            .unwrap();
     }
 }

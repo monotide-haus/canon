@@ -552,6 +552,27 @@ fn directives_items_02_an_item_whose_source_does_not_read_makes_it_unknown() {
 }
 
 #[test]
+fn directives_items_04_no_work_ends_a_directive_settled_into_an_entry_built_by_scenarios_alone() {
+    let shop = shop();
+    let source = |more: &str| {
+        let settings = format!(
+            "storage: {{ mode: local }}\nitems:\n  sources:\n    - {{id: research, json: research.json, list: /items, item: id, title: title{more}}}\n"
+        );
+        write(shop.repo(), "canon.yaml", &settings);
+    };
+    let entries = json!({"items": [{"id": 1, "title": "One", "scenarios": []}]});
+    write(shop.repo(), "research.json", &entries.to_string());
+    source(", built_by: scenarios, scenarios: scenarios");
+    mark(&shop, "41", &["settled", "--into", "research#1"]);
+    build(&shop, "research#1");
+    let line = get(&shop, "41");
+    assert_eq!(line["state"], "settled", "{line:#}");
+    assert_eq!(line["into"][0]["counted"][0]["state"], "open", "{line:#}");
+    source("");
+    assert_eq!(state(&shop, "41"), "done", "a work builds any other entry");
+}
+
+#[test]
 fn directives_list_01_each_number_once_in_the_order_asked_and_a_long_list_in_a_document() {
     let shop = shop();
     mark(&shop, "41/2", &["answered", "--decision", "#12"]);

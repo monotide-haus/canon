@@ -676,6 +676,25 @@ pub(crate) fn linked_parts(brief_dir: &str, text: &str) -> Vec<(String, String)>
         .collect()
 }
 
+/// The words with a `#` in the `Source:` line and `## Materials` of the brief `text`: what may name an item as
+/// `<source>#<id>`.
+pub(crate) fn cited_words(text: &str) -> Vec<String> {
+    let brief = canon_ingest::brief::parse(text);
+    let source = canon_ingest::markdown::field_index(text, "Source:");
+    let materials = brief.sections.iter().filter(|s| s.key == "materials");
+    source
+        .and_then(|index| brief.lines.get(index))
+        .into_iter()
+        .chain(materials.flat_map(|section| brief.section_lines(section).iter().skip(1)))
+        .flat_map(|line| {
+            line.text
+                .split(|c: char| c.is_whitespace() || "()[]{}<>,;\"'`|*".contains(c))
+        })
+        .filter(|word| word.contains('#'))
+        .map(str::to_string)
+        .collect()
+}
+
 /// The `(line, target)` of every link in the line at `source` and in the `## Materials` sections.
 fn cited_targets(brief: &Brief, source: Option<usize>) -> Vec<(usize, String)> {
     let mut targets: Vec<(usize, String)> = Vec::new();

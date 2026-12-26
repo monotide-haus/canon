@@ -26927,7 +26927,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items` or `item_text_lost`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items`, `item_text_lost` or `unknown_scenarios`.",
                 "type": "string"
               },
               "message": {
@@ -31514,6 +31514,17 @@
                   "null"
                 ]
               },
+              "rowEvidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RowEvidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What an entry of a source with `built_by`, `scenarios` or `open_while` has to add to its state."
+              },
               "source": {
                 "type": "string"
               },
@@ -31607,6 +31618,61 @@
               }
             ]
           },
+          "RowEvidence": {
+            "description": "What an entry of a source with `built_by`, `scenarios` or `open_while` adds to its state.",
+            "properties": {
+              "beside": {
+                "description": "The finished works and the rows of surveys that are no ground: the entry is built by its scenarios alone, or\nsomething holds it open.",
+                "items": {
+                  "$ref": "#/schemas/Ground"
+                },
+                "type": "array"
+              },
+              "missingTests": {
+                "description": "The tests the evidence below it names that are not there; the gate says so and refuses nothing, and it counts.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "retiredScenarios": {
+                "description": "The scenarios that are left out because a person retired them.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "staleEvidence": {
+                "description": "The scenarios below it whose evidence the gate refuses as stale.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "stillOpen": {
+                "description": "The member `open_while` names, which says what is still missing.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "supersededScenarios": {
+                "description": "The scenarios that others stand in place of.",
+                "items": {
+                  "$ref": "#/schemas/Superseded"
+                },
+                "type": "array"
+              },
+              "unknownScenarios": {
+                "description": "The ids it lists that are no scenario.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "Source": {
             "description": "One source and how much it holds.",
             "properties": {
@@ -31657,6 +31723,25 @@
               "standing"
             ],
             "type": "string"
+          },
+          "Superseded": {
+            "description": "A scenario that others replaced.",
+            "properties": {
+              "by": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "by"
+            ],
+            "type": "object"
           }
         }
       }

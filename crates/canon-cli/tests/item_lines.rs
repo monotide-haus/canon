@@ -10,13 +10,13 @@ use std::path::{Path, PathBuf};
 use canon_cli::items::States;
 use canon_cli::works::items::Items;
 use canon_model::{
-    paths, Actor, ChangeDecision, ChangeId, ChangeState, Envelope, EvidenceRecord, EvidenceVerdict,
-    ItemEvent, ProjectId, RecordKind, RoleId, ScenarioId, Subject, SubjectId, SubjectStatus,
+    paths, ChangeDecision, ChangeId, ChangeState, EvidenceRecord, EvidenceVerdict, ItemEvent,
+    ProjectId, RecordKind, ScenarioId,
 };
 use canon_store::store::Store;
 use chrono::SecondsFormat;
 use serde_json::{json, Value};
-use works_shop::{git, said, served, shop, write, Shop};
+use works_shop::{envelope, git, review, said, served, ship, ship_at, shop, write, Shop};
 
 const LINES: &str = "kind=item_event";
 
@@ -772,12 +772,6 @@ fn milestones_lines_04_of_two_surveys_the_row_of_the_last_one_counts() {
     assert_eq!(state(&shop, "design#login"), "open");
 }
 
-/// Writes `record` as canon wrote it at `at`.
-fn envelope(kind: RecordKind, at: &str, who: &str, role: &str) -> Envelope {
-    let actor = Actor::new(who, RoleId::parse(role).unwrap());
-    Envelope::current(kind, at.parse().unwrap(), actor)
-}
-
 /// The scenarios of the change `add-login`, whose brief links the login of the design: `count` of them, each with evidence, and
 /// the change approved. None is reviewed yet and nothing shipped.
 fn with_scenarios(count: u32) -> Shop {
@@ -834,49 +828,6 @@ fn with_scenarios(count: u32) -> Shop {
     );
     store.persist(&approved).unwrap();
     shop
-}
-
-fn review(shop: &Shop, id: &str) {
-    shop.ok(
-        "rev",
-        &[
-            "reviews",
-            "scenario",
-            id,
-            "--actor",
-            "rev",
-            "--project",
-            "root",
-            "--original-spec-ref",
-            "docs/design.md",
-            "--role",
-            "reviewer",
-        ],
-    );
-}
-
-/// Ships the change `add-login`.
-fn ship(shop: &Shop) {
-    ship_at(shop, "2026-12-04T00:00:00Z");
-}
-
-fn ship_at(shop: &Shop, shipped: &str) {
-    for (status, at) in [
-        (SubjectStatus::Building, "2026-12-01T00:00:00Z"),
-        (SubjectStatus::Shipped, shipped),
-    ] {
-        let subject = Subject::new(
-            envelope(RecordKind::Subject, at, "canon", "implementer"),
-            SubjectId::parse("shop").unwrap(),
-            "Shop",
-            "s",
-            "dev",
-            status,
-            RoleId::parse("implementer").unwrap(),
-        );
-        let subject = subject.with_change_ids(vec![ChangeId::parse("add-login").unwrap()]);
-        Store::new(shop.repo(), false).persist(&subject).unwrap();
-    }
 }
 
 #[test]
@@ -1268,7 +1219,11 @@ fn an_item_was_built_when_the_last_work_that_delivered_ended() {
         Some("2026-12-12T10:00:00Z")
     );
     // one that is at it again is not built
-    shop.opened("ada", &["design#login"]);
+    shop.record(
+        "w4",
+        1,
+        &json!({"event": "open", "work_kind": "fix", "title": "t", "targets": ["design#login"]}),
+    );
     assert_eq!(built_at(&shop, "design#login"), None);
 }
 

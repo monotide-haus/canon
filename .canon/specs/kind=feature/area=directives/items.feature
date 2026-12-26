@@ -30,3 +30,13 @@ Feature: directives items
     Given a directive settled into a scenario
     When its change ships after the line, and another shipped before it and was evidenced again
     Then the first is done and the second stays settled
+
+  # canon: {"schema":1,"at":"2026-12-26T09:54:53Z","actor":{"agent_id":"canon-directives-067"}}
+  @subject:directives
+  @case:edge
+  @flow:canon-0-67-directives.F2
+  @directives.items.04
+  Scenario: No work ends a directive settled into an entry built by scenarios alone
+    Given a directive settled into an entry of a source with built_by: scenarios
+    When a work about the entry ends with a result
+    Then the directive stays settled, and it would be done if works could build the entry

@@ -44,6 +44,34 @@ a state is what the works say: an item built before canon knew works reads as op
 워크는 id로 항목을 가리킵니다. id를 바꾸거나 다른 제목에 다시 쓰지 마세요. 시나리오와 상설 주제 열 개는 `canon.yaml`에 적지 않아도
 항목입니다.
 
+## 증거로만 지어지는 항목
+
+JSON 파일의 목록도 항목의 자리가 됩니다. 권고처럼 시험으로만 보일 수 있는 항목이면, 시나리오로만 지어진다고 적습니다.
+
+```yaml
+items:
+  sources:
+    - {id: research, json: research.json, list: /items, item: id, title: title,
+       built_by: scenarios, scenarios: scenarios, open_while: lacks}
+```
+
+```json
+{"items": [{"id": 12, "title": "Retry a failed upload", "scenarios": ["upload.retry.01"], "lacks": "resuming after a restart"}]}
+```
+
+- `scenarios`는 항목의 시나리오 번호를 적은 칸의 이름입니다. 번호는 `canon items list`가 보이는 대로 적고, 시나리오의 뿌리가
+  하나인 저장소에서는 짧은 번호도 됩니다. 브리프가 `Source:` 줄이나 Materials에서 `research#12`를 부르면 그 브리프의 시나리오도
+  그 항목의 아래가 됩니다.
+- `built_by: scenarios`이면 아래 시나리오가 하나 이상이고 모두 증거와 심사를 갖추고 변경이 나갔을 때만 지어진 것입니다. 끝난 워크와
+  훑은 줄은 곁에 보이기만 합니다. `canon gate check`가 낡았다고 거절하는 증거는 세지 않습니다. 시험을 찾지 못했다고 알리기만 한
+  것은 세고, 목록에 그렇다고 적습니다.
+- 은퇴한 시나리오는 빼고, 대신하는 시나리오가 있으면 그것을 셉니다. 시나리오가 아닌 번호가 적혀 있으면 그 항목은 열림입니다.
+  목록이 그 번호를 적고, `canon gate check`는 실패 없이 알리기만 합니다.
+- `open_while`이 부르는 칸에 빈 것이 아닌 글, 목록, 묶음이 있으면 지어진 것이 아닙니다.
+
+설정 셋은 `json` 자리에만 적습니다. 0.67보다 낮은 canon은 이 가운데 하나라도 있는 `canon.yaml`을 거절하므로, 모든 체크아웃과 CI를
+먼저 올리세요.
+
 ## 설계가 바뀔 때
 
 CI에 변경의 범위를 주세요. 그러면 `canon gate check`가 두 커밋의 항목을 비교합니다. 아무 말 없이 사라진 항목이 있거나, 사라진 id를

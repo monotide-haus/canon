@@ -6,9 +6,13 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use canon_gate::freshness::{current_checks, latest_evidence, scenario_evidence};
+use canon_gate::policy::TestTargetsMode;
 use canon_gate::review_gate::{active_require_review, review_gap};
-use canon_gate::spec_coverage::latest_scenario;
-use canon_gate::{GateContext, GateCtx};
+use canon_gate::scenario_lifecycle::{test_targets, TestTargetCheck};
+use canon_gate::spec_coverage::{latest_scenario, SpecCoverageCheck};
+use canon_gate::{
+    ArtifactStoreCheck, FailureClass, GateCheck, GateContext, GateCtx, StalenessCheck,
+};
 use canon_model::{
     paths, ChangeId, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Scenario, ScenarioId,
 };
@@ -26,6 +30,11 @@ pub(crate) struct Scenarios {
     reviewed: HashMap<String, DateTime<Utc>>,
     /// Those a person retired or superseded: nobody builds them.
     closed: HashSet<String>,
+    /// Of the built ones, those whose evidence the gate refuses as stale: no ground for a row that is built by scenarios
+    /// alone. Found only where there is such a row.
+    stale: HashSet<String>,
+    /// Of the built ones, the tests their evidence names that are not there, which the gate only tells.
+    missing_tests: HashMap<String, Vec<String>>,
 }
 
 /// What is known of a scenario that is built.
@@ -204,6 +213,7 @@ impl Scenarios {
             .flat_map(|(_, _, changes)| changes.iter().cloned())
             .collect();
         let shipped = crate::change_state::shipped_of_many(repo, &ctx, &candidates);
+        let by_scenarios = items.rows.values().any(|row| row.is_by_scenarios);
         for (item, evidence, changes) in waiting {
             let times = changes.iter().map(|change| shipped.get(change).copied());
             let last = times
@@ -217,7 +227,52 @@ impl Scenarios {
                 found.built.insert(item.to_string(), built);
             }
         }
+        if by_scenarios && !found.built.is_empty() {
+            found.judge_as_the_gate(repo, ctx);
+        }
         Ok(found)
+    }
+
+    /// What `canon gate check` says of the evidence of the built ones: which it refuses as stale, and which tests it only
+    /// says are missing.
+    fn judge_as_the_gate(&mut self, repo: &Path, mut ctx: GateContext) {
+        let now = ctx.now;
+        ctx.code_tree = crate::reverify::CodeTreeMemo::lazy()
+            .get(repo)
+            .map(str::to_string);
+        // under advisory mode the gate only tells of a process problem
+        let warns = matches!(
+            crate::advisory::mode(repo, now),
+            crate::advisory::Mode::On(_)
+        );
+        let checks: [&dyn GateCheck; 4] = [
+            &StalenessCheck,
+            &TestTargetCheck,
+            &ArtifactStoreCheck,
+            &SpecCoverageCheck,
+        ];
+        let refused: HashSet<String> = checks
+            .iter()
+            .flat_map(|check| check.run(&ctx))
+            .filter(|violation| violation.class == FailureClass::StaleEvidence)
+            .filter(|violation| !(warns && violation.is_process()))
+            .map(|violation| violation.subject)
+            .collect();
+        let missing = match ctx.policy.test_targets {
+            TestTargetsMode::Warn => Some(&test_targets(&ctx).missing),
+            TestTargetsMode::Require => None,
+        };
+        for item in self.built.keys() {
+            let Some((_, id)) = key(item) else {
+                continue;
+            };
+            if refused.contains(id.as_str()) {
+                self.stale.insert(item.clone());
+            } else if let Some(tests) = missing.and_then(|missing| missing.get(id.as_str())) {
+                let tests = tests.iter().cloned().collect();
+                self.missing_tests.insert(item.clone(), tests);
+            }
+        }
     }
 
     /// The digest of the evidence that shows that the scenario `item` is built.
@@ -228,6 +283,16 @@ impl Scenarios {
     /// When the scenario `item` was built: when its change shipped, however often it was evidenced since.
     pub(crate) fn shipped_at(&self, item: &str) -> Option<DateTime<Utc>> {
         self.built.get(item).map(|built| built.shipped_at)
+    }
+
+    /// Whether the gate refuses the evidence of the built scenario `item` as stale.
+    pub(crate) fn is_stale(&self, item: &str) -> bool {
+        self.stale.contains(item)
+    }
+
+    /// The tests the evidence of the built scenario `item` names that are not there, while the gate only says so.
+    pub(crate) fn missing_tests(&self, item: &str) -> &[String] {
+        self.missing_tests.get(item).map_or(&[], Vec::as_slice)
     }
 
     pub(crate) fn is_closed(&self, item: &str) -> bool {

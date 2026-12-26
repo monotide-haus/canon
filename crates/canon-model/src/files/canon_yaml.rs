@@ -86,6 +86,7 @@ pub struct ItemsSection {
 }
 
 /// One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.
+/// A canon older than 0.67 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ItemSource {
@@ -111,6 +112,12 @@ pub struct ItemSource {
     /// The members that hold retired ids, on a row of the list before the `*` or at the top of the file: a list of ids, a
     /// list of entries with the member `item` names, or an object by id.
     pub retired: Option<MemberNames>,
+    /// `scenarios`, the one value: an entry is built by the evidence of the scenarios below it, and by nothing else.
+    pub built_by: Option<String>,
+    /// The member of an entry that lists the ids of its scenarios.
+    pub scenarios: Option<String>,
+    /// The member of an entry that says what is still missing: while it holds something, the entry is not built.
+    pub open_while: Option<String>,
 }
 
 /// `items.sources[].ids`.
