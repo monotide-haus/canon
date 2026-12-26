@@ -5,7 +5,7 @@
 //!
 //! | state | when |
 //! |---|---|
-//! | `dropped` | the last line that says where it went drops it, or the whole of its source |
+//! | `dropped` | the last line that says where it went drops it, or the whole of its source; without a line, its source retired it and names no other id |
 //! | `note` | the last word about it is that there is nothing to build |
 //! | `in_work` | an open work is about it |
 //! | `built` | one of the grounds below |
@@ -27,7 +27,7 @@ use std::path::Path;
 
 use canon_model::envelope::RecordKind;
 use canon_model::work_event::NotCompared;
-use canon_model::{paths, ItemContent, ItemEvent, ItemEventId};
+use canon_model::{paths, ItemContent, ItemEvent};
 use chrono::{DateTime, NaiveDate, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -102,6 +102,8 @@ pub enum Ground {
         #[serde(skip_serializing_if = "Option::is_none")]
         repository: Option<String>,
     },
+    /// The files of the source `source`, which say that it has retired the item and name no other id for it.
+    Retired { source: String },
     /// A scenario that is built, with the digest of its last evidence.
     Scenario { id: String, evidence: String },
     /// The row of a finished survey that says that the item is done.
@@ -265,7 +267,7 @@ impl States {
                 states.not_compared.push(not_read(reason));
             }
         }
-        states.lines = lines;
+        states.lines = lines.marked(items);
         Ok(states)
     }
 
@@ -287,6 +289,14 @@ impl States {
             return Judged {
                 state: ItemState::Dropped,
                 grounds: vec![Ground::of_line(line)],
+                not_looked_at_since: Vec::new(),
+            };
+        }
+        if self.lines.is_retired(item) {
+            let source = item.split('#').next().unwrap_or_default().to_string();
+            return Judged {
+                state: ItemState::Dropped,
+                grounds: vec![Ground::Retired { source }],
                 not_looked_at_since: Vec::new(),
             };
         }
@@ -380,7 +390,13 @@ impl States {
     }
 
     fn not_looked_at(&self, item: &str, names: &[&str], works: &BTreeSet<&About>) -> Vec<Ref> {
-        let became = self.lines.became(item);
+        // what a retired mark split has no date, so nobody can say who looked since
+        let became: Vec<(&str, &ItemEvent)> = self
+            .lines
+            .became(item)
+            .into_iter()
+            .filter_map(|(from, line)| Some((from, line?)))
+            .collect();
         let changed = self.lines.last(item, |content| {
             matches!(content, ItemContent::Changed { .. })
         });
@@ -403,11 +419,11 @@ impl States {
                 }
             }
         }
-        let looked: Vec<(&str, (u32, DateTime<Utc>, ItemEventId))> = names
+        let looked: Vec<(&str, &ItemEvent)> = names
             .iter()
             .flat_map(|name| self.lines.of(name))
             .filter_map(|line| match &line.content {
-                ItemContent::Looked { work, .. } => Some((work.as_str(), line.place())),
+                ItemContent::Looked { work, .. } => Some((work.as_str(), line)),
                 _ => None,
             })
             .collect();
@@ -418,7 +434,7 @@ impl States {
             .filter(|(about, line)| {
                 !looked
                     .iter()
-                    .any(|(work, place)| *work == about.id && *place > line.place())
+                    .any(|(work, looked)| *work == about.id && looked.place() > line.place())
             })
             .map(|(about, _)| Ref::Work {
                 id: about.id.clone(),

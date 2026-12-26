@@ -85,10 +85,7 @@ fn refuse_ignored_file(repo: &Path, event: &str, what: &str, kept: &str) -> Resu
         return Ok(());
     }
     let hint = if pattern == paths::LEDGER_IGNORED {
-        format!(
-            "add the line `{}` to `.gitignore` below that one, or let `canon migrate` do it, then run this again",
-            kept
-        )
+        format!("add the line `{kept}` to `.gitignore` below that one, or let `canon migrate` do it, then run this again")
     } else {
         format!("take the rule `{pattern}` out of `{file}`, or let it leave `{}/` alone, then run this again", paths::LEDGER_DIR)
     };

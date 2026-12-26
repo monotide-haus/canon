@@ -606,6 +606,59 @@ fn a_built_item_with_a_new_open_work_is_in_work_and_a_new_name_keeps_what_was_bu
 }
 
 #[test]
+fn an_id_a_source_has_retired_hands_its_results_on_until_a_line_says_otherwise() {
+    let shop = shop();
+    write(
+        shop.repo(),
+        "canon.yaml",
+        "storage: { mode: local }\nitems:\n  sources:\n    - {id: screens, json: docs/screens.json, list: /screens, retired: old}\n",
+    );
+    write(
+        shop.repo(),
+        "docs/screens.json",
+        r#"{"screens": [{"id": "sign-in"}, {"id": "help"}], "old": {"login": "sign-in", "about": null}}"#,
+    );
+    shop.record(
+        "w1",
+        1,
+        &json!({"event": "open", "work_kind": "fix", "title": "t", "targets": ["screens#login"]}),
+    );
+    shop.record(
+        "w1",
+        2,
+        &json!({"event": "close", "results": [{"row": "code", "commit": "3f2a91bc"}]}),
+    );
+    assert_eq!(state(&shop, "screens#sign-in"), "built");
+    // nobody can put off what is not built any more, and a retired id is an old id a line may speak of
+    let later = [
+        "items",
+        "defer",
+        "screens#about",
+        "--until",
+        "2099-01-31",
+        "--reason",
+        "later",
+    ];
+    refused(&shop, &later, "ITEM_NOT_FOUND");
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "replace",
+            "screens#login",
+            "--changed",
+            "screens#help",
+        ],
+    );
+    assert_eq!(state(&shop, "screens#sign-in"), "open");
+    let help = item(&shop, "screens#help");
+    assert_eq!(
+        help["notLookedAtSince"],
+        json!([{"kind": "work", "id": "w1"}])
+    );
+}
+
+#[test]
 fn of_two_surveys_the_row_of_the_last_one_counts() {
     let shop = shop();
     let survey = |id: &str, day: u32, state: &str| {

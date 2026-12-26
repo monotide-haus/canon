@@ -389,6 +389,16 @@
         "paths"
       ]
     },
+    "HeadingIds": {
+      "description": "`items.sources[].ids`.",
+      "oneOf": [
+        {
+          "description": "The name has to be unique in its file, and the item is `<id>#<path>/<name>`.",
+          "type": "string",
+          "const": "file"
+        }
+      ]
+    },
     "ImportRefs": {
       "description": "`briefs.require_refs.imports`.",
       "type": "object",
@@ -403,7 +413,7 @@
       "additionalProperties": false
     },
     "ItemSource": {
-      "description": "One `items.sources` entry: `headings` or `json`, never both. The other keys belong to `json`.",
+      "description": "One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.",
       "type": "object",
       "properties": {
         "headings": {
@@ -420,6 +430,17 @@
           "minLength": 1,
           "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
         },
+        "ids": {
+          "description": "Where the name of a heading has to be unique; absent: in the whole source, and the item is `<id>#<name>`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeadingIds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "item": {
           "description": "The member with an entry's id (default `id`).",
           "type": [
@@ -435,17 +456,28 @@
           ]
         },
         "list": {
-          "description": "The JSON pointer of the list (`/screens`); absent: the document is the list.",
+          "description": "The JSON pointer of the list (`/screens`); absent: the document is the list. One part of it may be `*`\n(`/screens/*/states`): the list inside every row of the list before the `*`.",
           "type": [
             "string",
             "null"
           ]
         },
         "parent": {
-          "description": "The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`.",
+          "description": "The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`. Not\nwith a `*` in `list`.",
           "type": [
             "string",
             "null"
+          ]
+        },
+        "retired": {
+          "description": "The members that hold retired ids, on a row of the list before the `*` or at the top of the file: a list of ids, a\nlist of entries with the member `item` names, or an object by id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemberNames"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "title": {
@@ -507,6 +539,20 @@
         }
       },
       "additionalProperties": false
+    },
+    "MemberNames": {
+      "description": "One name of a member, or a list of names.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "ModuleRefs": {
       "description": "`briefs.require_refs.modules`.",

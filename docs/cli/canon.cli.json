@@ -29421,6 +29421,23 @@
                 "type": "object"
               },
               {
+                "description": "The files of the source `source`, which say that it has retired the item and name no other id for it.",
+                "properties": {
+                  "kind": {
+                    "const": "retired",
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source"
+                ],
+                "type": "object"
+              },
+              {
                 "description": "A scenario that is built, with the digest of its last evidence.",
                 "properties": {
                   "evidence": {
@@ -29749,6 +29766,15 @@
               },
               "kind": {
                 "$ref": "#/schemas/SourceKind"
+              },
+              "retired": {
+                "description": "How many ids it has retired, which are no items; for a source with `retired`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [

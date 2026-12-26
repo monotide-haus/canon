@@ -27,7 +27,9 @@ pub(crate) fn check_split(given: &[String]) -> Result<(), CliError> {
 
 /// What an `items replace` of the item `item` says.
 fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemContent, CliError> {
-    if !call.is_item(item) && !call.lines.knows(item) {
+    let is_known =
+        call.is_item(item) || call.lines.knows(item) || call.items.retired.contains_key(item);
+    if !is_known {
         let was_there = call
             .before()?
             .is_some_and(|before| before.items.iter().any(|held| held.id == item));

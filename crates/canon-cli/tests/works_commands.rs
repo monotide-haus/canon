@@ -2296,8 +2296,7 @@ fn an_id_with_the_path_of_its_file_is_taken_like_any_other() {
     );
     let deferred = shop.ok("ada", &["items", "list", "--item-state", "deferred"]);
     assert_eq!(
-        deferred["items"][0]["id"],
-        "design#docs/design.md/payment",
+        deferred["items"][0]["id"], "design#docs/design.md/payment",
         "{deferred}"
     );
 }

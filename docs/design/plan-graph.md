@@ -106,7 +106,7 @@ kind=item_event/<source>_<item>_<event>_<digest>.json
 | `changed` | a decision | it kept its id and means something else |
 | `looked` | a work | whoever works on it looked at the changed item |
 
-Lines are followed to their end, so an item renamed twice is found under each of its names. The order is the counter of the item, then the time, then the id, as for the events of a work. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
+Lines are followed to their end, so an item renamed twice is found under each of its names. The order is the counter of the item, then the time, then the id, as for the events of a work. What a source says of the ids it has retired is followed in the same way, without a line; a line outweighs it. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
 
 ## Directives {#directives}
 

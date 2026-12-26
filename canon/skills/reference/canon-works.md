@@ -60,7 +60,7 @@ The entry's `id` member is its name (`item:` names another one), and `parent:` t
 - `retired` names the members that hold retired ids, on the entries of the list before the `*` or at the top of the file. A
   member holds a list of ids, a list of entries with an `id`, or an object by id. An id that names another one of the source, as
   its value or under `to`, `movedTo` or `newId`, went there; several, and it is split; none, and it is dropped. Retired ids
-  are no items; `items list` counts them.
+  are no items; `items list` counts them. A line of `canon items replace` outweighs what is said here.
 
 | state | when |
 | --- | --- |

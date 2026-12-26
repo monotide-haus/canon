@@ -134,7 +134,7 @@ impl<'a> Call<'a> {
         let (items, left_out) = Items::read_apart(&repo)?;
         let place = Place::enter_with(&repo, &items, &left_out, &caller)?;
         Ok(Call {
-            lines: Lines::read(&repo)?,
+            lines: Lines::read(&repo)?.marked(&items),
             place,
             items,
             left_out,

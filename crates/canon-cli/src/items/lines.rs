@@ -17,6 +17,7 @@ use canon_store::tier::TierQuery;
 use serde::Deserialize as _;
 
 use crate::cli_error::CliError;
+use crate::works::items::Items;
 
 /// Where an id went, following every line to its end.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,9 +45,61 @@ pub struct Lines {
     /// Of those about a whole source.
     by_source: HashMap<String, Vec<usize>>,
     /// The items whose way leads to an item, each with the place of the line that says so.
-    into: HashMap<String, Vec<(String, usize)>>,
+    into: HashMap<String, Vec<Origin>>,
+    /// The ids the sources of items say they have retired, each with where it went ([`Items::retired`]).
+    marks: BTreeMap<String, Vec<String>>,
     /// The files that hold no line, each with the reason.
     unread: BTreeMap<String, String>,
+}
+
+/// An item whose way leads to another.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Origin {
+    item: String,
+    /// The place of the line that says so; `None` for a retired mark, which has no date.
+    place: Option<usize>,
+    /// Whether only the name or the place changed.
+    is_same: bool,
+}
+
+/// What says where an item went.
+#[derive(Clone, Copy)]
+enum Way<'l> {
+    Line(&'l ItemContent),
+    Mark(&'l [String]),
+}
+
+impl<'l> Way<'l> {
+    fn leads_to(self) -> &'l [String] {
+        match self {
+            Way::Line(content) => content.leads_to(),
+            Way::Mark(to) => to,
+        }
+    }
+
+    fn is_drop(self) -> bool {
+        match self {
+            Way::Line(content) => matches!(
+                content,
+                ItemContent::Dropped { .. } | ItemContent::SourceDropped { .. }
+            ),
+            Way::Mark(to) => to.is_empty(),
+        }
+    }
+
+    fn is_same(self) -> bool {
+        match self {
+            Way::Line(content) => matches!(content, ItemContent::Same { .. }),
+            Way::Mark(to) => to.len() == 1,
+        }
+    }
+
+    fn is_split(self) -> bool {
+        match self {
+            Way::Line(content) => matches!(content, ItemContent::Split { .. }),
+            Way::Mark(to) => to.len() > 1,
+        }
+    }
 }
 
 /// Whether a line says where its item went.
@@ -188,26 +241,49 @@ impl Lines {
             held.entry(key.to_string()).or_default().push(place);
         }
         lines.events = events;
-        let mut into: HashMap<String, Vec<(String, usize)>> = HashMap::new();
-        for item in lines.by_item.keys() {
-            let Some(place) = lines.way_at(item) else {
+        lines.join();
+        lines
+    }
+
+    /// These lines with what the sources of `items` say of the ids they have retired. A line outweighs such a mark, and an id
+    /// that is on an item is not gone.
+    #[must_use]
+    pub fn marked(mut self, items: &Items) -> Lines {
+        if items.retired.is_empty() {
+            return self;
+        }
+        let here: HashSet<&str> = items.items.iter().map(|item| item.id.as_str()).collect();
+        self.marks = items
+            .retired
+            .iter()
+            .filter(|(id, _)| !here.contains(id.as_str()) && self.way_at(id).is_none())
+            .map(|(id, to)| (id.clone(), to.clone()))
+            .collect();
+        self.join();
+        self
+    }
+
+    /// Finds for each item those whose way leads to it.
+    fn join(&mut self) {
+        let mut into: HashMap<String, Vec<Origin>> = HashMap::new();
+        for item in self.by_item.keys().chain(self.marks.keys()) {
+            let Some(way) = self.way(item).filter(|way| !way.is_drop()) else {
                 continue;
             };
-            let content = &lines.events[place].content;
-            if matches!(content, ItemContent::Dropped { .. }) {
-                continue;
-            }
-            for to in content.leads_to().iter().filter(|to| *to != item) {
-                into.entry(to.clone())
-                    .or_default()
-                    .push((item.clone(), place));
+            for to in way.leads_to().iter().filter(|to| *to != item) {
+                into.entry(to.clone()).or_default().push(Origin {
+                    item: item.clone(),
+                    place: self.way_at(item),
+                    is_same: way.is_same(),
+                });
             }
         }
         for from in into.values_mut() {
             from.sort_unstable();
+            // an item with a line about something else and a mark is met twice
+            from.dedup();
         }
-        lines.into = into;
-        lines
+        self.into = into;
     }
 
     /// The lines with one more.
@@ -299,6 +375,18 @@ impl Lines {
             .find(|place| is_way(&self.events[*place].content))
     }
 
+    fn way(&self, item: &str) -> Option<Way<'_>> {
+        match self.way_at(item) {
+            Some(place) => Some(Way::Line(&self.events[place].content)),
+            None => self.marks.get(item).map(|to| Way::Mark(to)),
+        }
+    }
+
+    /// Whether a source says that it has retired `item` and names no other id for it, and no line says anything else.
+    pub fn is_retired(&self, item: &str) -> bool {
+        matches!(self.way(item), Some(Way::Mark([])))
+    }
+
     /// The line that says that `item` is dropped.
     pub fn dropped(&self, item: &str) -> Option<&ItemEvent> {
         self.way_at(item)
@@ -313,12 +401,12 @@ impl Lines {
 
     /// Where `item` went. An item that is dropped on the way ends the way.
     pub fn fate(&self, item: &str) -> Fate {
-        let Some(line) = self.way_at(item).map(|place| &self.events[place]) else {
+        let Some(way) = self.way(item) else {
             return Fate::Here;
         };
-        if self.dropped(item).is_some() {
+        if way.is_drop() {
             return Fate::Dropped {
-                by: self.replaced_by(line),
+                by: self.replaced_by(way),
             };
         }
         let mut walk = Walk::default();
@@ -331,9 +419,9 @@ impl Lines {
         let Some(end) = walk.ends.pop().filter(|end| end != item) else {
             return Fate::Here;
         };
-        if let Some(line) = self.dropped(&end) {
+        if let Some(way) = self.way(&end).filter(|way| way.is_drop()) {
             return Fate::Dropped {
-                by: self.replaced_by(line),
+                by: self.replaced_by(way),
             };
         }
         if walk.is_changed {
@@ -343,10 +431,10 @@ impl Lines {
         }
     }
 
-    /// The items that take the place of the one `line` drops, as they are now.
-    fn replaced_by(&self, line: &ItemEvent) -> Vec<String> {
+    /// The items that take the place of the one `way` drops, as they are now.
+    fn replaced_by(&self, way: Way<'_>) -> Vec<String> {
         let mut walk = Walk::default();
-        for by in line.content.leads_to() {
+        for by in way.leads_to() {
             // a way that leads back says nothing, so the item stands as the line names it
             if self.walk(by, &mut Vec::new(), &mut walk).is_err() && !walk.ends.contains(by) {
                 walk.ends.push(by.clone());
@@ -362,13 +450,12 @@ impl Lines {
         if !walk.seen.insert(item.to_string()) {
             return Ok(());
         }
-        let content = self.way_at(item).map(|place| &self.events[place].content);
-        let to = match content {
-            None | Some(ItemContent::Dropped { .. } | ItemContent::SourceDropped { .. }) => &[][..],
-            Some(content) => {
-                walk.is_changed |= matches!(content, ItemContent::ChangedInto { .. });
-                walk.is_split |= matches!(content, ItemContent::Split { .. });
-                content.leads_to()
+        let to = match self.way(item).filter(|way| !way.is_drop()) {
+            None => &[][..],
+            Some(way) => {
+                walk.is_changed |= !way.is_same() && !way.is_split();
+                walk.is_split |= way.is_split();
+                way.leads_to()
             }
         };
         if to.is_empty() {
@@ -396,8 +483,7 @@ impl Lines {
                 return true;
             }
             if seen.insert(at) {
-                let way = self.way_at(at).map(|place| &self.events[place].content);
-                let next = way.map_or(&[][..], ItemContent::leads_to);
+                let next = self.way(at).map_or(&[][..], Way::leads_to);
                 open.extend(next.iter().map(String::as_str).filter(|next| *next != at));
             }
         }
@@ -410,10 +496,9 @@ impl Lines {
         let mut at = 0;
         while let Some(name) = names.get(at).copied() {
             at += 1;
-            for (from, place) in self.into.get(name).into_iter().flatten() {
-                let is_same = matches!(self.events[*place].content, ItemContent::Same { .. });
-                if is_same && !names.contains(&from.as_str()) {
-                    names.push(from);
+            for from in self.into.get(name).into_iter().flatten() {
+                if from.is_same && !names.contains(&from.item.as_str()) {
+                    names.push(&from.item);
                 }
             }
         }
@@ -421,29 +506,28 @@ impl Lines {
     }
 
     /// The items that became `item` with another meaning or as one part of several, each with the last line on its way that
-    /// said so.
-    pub(crate) fn became<'l>(&'l self, item: &'l str) -> Vec<(&'l str, &'l ItemEvent)> {
-        let mut found: Vec<(&str, usize)> = Vec::new();
-        // an item, and the place of the last line after it that changed the meaning
-        let mut open: Vec<(&str, Option<usize>)> = vec![(item, None)];
+    /// said so; none where a retired mark did.
+    pub(crate) fn became<'l>(&'l self, item: &'l str) -> Vec<(&'l str, Option<&'l ItemEvent>)> {
+        let mut found: Vec<(&str, Option<usize>)> = Vec::new();
+        // an item, and what changed the meaning last after it, if anything did
+        let mut open: Vec<(&str, Option<Option<usize>>)> = vec![(item, None)];
         let mut seen: HashSet<&str> = HashSet::from([item]);
         while let Some((at, changed)) = open.pop() {
-            for (from, place) in self.into.get(at).into_iter().flatten() {
-                if !seen.insert(from) {
+            for from in self.into.get(at).into_iter().flatten() {
+                if !seen.insert(&from.item) {
                     continue;
                 }
-                let is_same = matches!(self.events[*place].content, ItemContent::Same { .. });
-                let changed = changed.or((!is_same).then_some(*place));
+                let changed = changed.or((!from.is_same).then_some(from.place));
                 if let Some(changed) = changed {
-                    found.push((from, changed));
+                    found.push((&from.item, changed));
                 }
-                open.push((from, changed));
+                open.push((&from.item, changed));
             }
         }
         found.sort_unstable();
         found
             .into_iter()
-            .map(|(from, place)| (from, &self.events[place]))
+            .map(|(from, place)| (from, place.map(|place| &self.events[place])))
             .collect()
     }
 
@@ -648,6 +732,41 @@ mod tests {
             .with(line(3, 1, &same("d#a", "d#number")))
             .with(line(2, 9, &same("d#a", "d#time")));
         assert_eq!(lines.fate("d#a"), Fate::Same("d#number".into()));
+    }
+
+    #[test]
+    fn a_retired_id_is_followed_until_a_line_says_something_else() {
+        let retired = |marks: &[(&str, &[&str])]| Items {
+            retired: marks
+                .iter()
+                .map(|(id, to)| (id.to_string(), to.iter().map(ToString::to_string).collect()))
+                .collect(),
+            ..Items::default()
+        };
+        let marks = retired(&[
+            ("d#gone", &[]),
+            ("d#old", &["d#new"]),
+            ("d#both", &["d#new", "d#other"]),
+            ("d#round", &["d#trip"]),
+            ("d#trip", &["d#round"]),
+        ]);
+        let lines = written(&[same("d#older", "d#old")]).marked(&marks);
+        assert_eq!(lines.fate("d#gone"), Fate::Dropped { by: vec![] });
+        assert!(lines.is_retired("d#gone") && !lines.is_retired("d#old"));
+        assert_eq!(lines.fate("d#older"), Fate::Same("d#new".into()));
+        assert_eq!(lines.names("d#new"), ["d#new", "d#old", "d#older"]);
+        assert_eq!(
+            lines.fate("d#both"),
+            Fate::Split(vec!["d#new".into(), "d#other".into()])
+        );
+        assert_eq!(lines.fate("d#round"), Fate::Unknown);
+        let became = lines.became("d#other");
+        assert_eq!(became.len(), 1);
+        assert!(became[0].0 == "d#both" && became[0].1.is_none());
+
+        let lines = written(&[same("d#gone", "d#new"), same("d#old", "d#old")]).marked(&marks);
+        assert_eq!(lines.fate("d#gone"), Fate::Same("d#new".into()));
+        assert_eq!(lines.fate("d#old"), Fate::Here);
     }
 
     #[test]
