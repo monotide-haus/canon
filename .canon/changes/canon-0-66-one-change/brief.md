@@ -97,9 +97,9 @@ A command that names one change opens every record of the repository. In canon's
   - Failure path: a damaged record that refuses the write today refuses it, and nothing is written.
 - Answers: each read command of F1, F2 and F4 prints the same bytes as before, as text and with `--json`. That holds for every change of canon's repository and of a generated one with 26,000 record files.
 - Time: in both repositories each command of the flow returns within one second once indexed.
-- Measured, `changes get`, load 6 to 8, canon's and generated: clean 0.4 and 0.8 s. After one edit: 0.7 and 1.3 s. After 200: 0.7 and 2.5 s. With uncommitted code the generated one misses.
-- At 26,000 record files outside the archive, reading and rewriting the index after one write takes at most 0.2 seconds.
-- Time, peak memory and files opened, before and after, go to #374.
+- Measured, `changes get`, canon's and generated, load 6 to 8: clean 0.4 and 0.8 s. One edit: 0.7 and 1.3 s, CPU 0.4 and 0.9. 200 edits: 0.7 and 2.5 s, CPU 0.5 and 1.6. At 200 the generated one misses.
+- At 26,000 record files outside the archive, reading and rewriting the index takes at most 0.2 seconds.
+- Time, memory and opened files, before and after, go to #374.
 
 ## Questions and assumptions
 
