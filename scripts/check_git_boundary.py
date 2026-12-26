@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 # Files that may start git: the one path itself, and the canon server's own (0.51): the server depends on canon-model and
-# atip only, never on canon-store (the layers of `.agent-packs.yaml`).
+# atip only, never on canon-store (`crates/canon-server/tests/dependencies.rs`).
 ALLOWED = {
     "crates/canon-server/src/git.rs",
     "crates/canon-store/src/git.rs",
