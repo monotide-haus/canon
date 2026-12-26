@@ -212,7 +212,11 @@ impl<'a> Call<'a> {
         &mut self,
         say: impl FnOnce(&Self) -> Result<ItemContent, CliError>,
     ) -> Result<(ItemEvent, bool), CliError> {
-        if let Some(earlier) = (!self.dry_run).then(|| self.earlier()).transpose()?.flatten() {
+        if let Some(earlier) = (!self.dry_run)
+            .then(|| self.earlier())
+            .transpose()?
+            .flatten()
+        {
             self.place.answered()?;
             return Ok((earlier, false));
         }

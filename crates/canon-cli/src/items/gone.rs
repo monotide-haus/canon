@@ -1226,7 +1226,11 @@ fn moved(args: &ItemReplaceArgs) -> Result<(ItemMovedReport, bool), CliError> {
     }
     // on a server a repeat is of a call that wrote all it had to, or nothing
     let is_repeat = each.call.place.repeat;
-    let answered: HashSet<String> = report.moved.iter().map(|moved| moved.item.clone()).collect();
+    let answered: HashSet<String> = report
+        .moved
+        .iter()
+        .map(|moved| moved.item.clone())
+        .collect();
     for Unsaid { item, place, .. } in found.unsaid {
         if answered.contains(&item.id) {
             continue;

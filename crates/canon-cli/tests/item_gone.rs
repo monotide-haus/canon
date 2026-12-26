@@ -220,7 +220,13 @@ fn milestones_gone_03_a_source_that_leaves_the_settings_needs_one_line_which_doe
     changed(&shop, &[("docs/design.md", &more)]);
     passes(&shop);
     merged(&shop);
-    changed(&shop, &[("docs/design.md", &more.replace("### Lockout {#lockout}\n", ""))]);
+    changed(
+        &shop,
+        &[(
+            "docs/design.md",
+            &more.replace("### Lockout {#lockout}\n", ""),
+        )],
+    );
     assert_eq!(refused_for(&shop, "ITEM_GONE_UNSAID"), ["design#lockout"]);
     // a source that is not there cannot be said to be back
     shop.refused(
@@ -426,19 +432,32 @@ fn milestones_gone_08_what_the_default_branch_gained_since_the_fork_is_not_the_c
     // the branch deletes one section, then another
     changed(
         &shop,
-        &[("docs/design.md", "# Shop {#shop}\n\n## Login {#login}\n\n### Lockout {#lockout}\n")],
+        &[(
+            "docs/design.md",
+            "# Shop {#shop}\n\n## Login {#login}\n\n### Lockout {#lockout}\n",
+        )],
     );
     let before = at("HEAD");
-    changed_on(&shop, &[("docs/design.md", "# Shop {#shop}\n\n## Login {#login}\n")]);
+    changed_on(
+        &shop,
+        &[("docs/design.md", "# Shop {#shop}\n\n## Login {#login}\n")],
+    );
     // the default branch of `origin` moves on after the fork, with an item the branch never had
     git(shop.repo(), &["switch", "-q", "main"]);
     write(shop.repo(), "docs/other.md", "## Refund {#refund}\n");
     commit(&shop);
     git(shop.repo(), &["remote", "add", "origin", "."]);
-    git(shop.repo(), &["update-ref", "refs/remotes/origin/main", "main"]);
     git(
         shop.repo(),
-        &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"],
+        &["update-ref", "refs/remotes/origin/main", "main"],
+    );
+    git(
+        shop.repo(),
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
     );
     git(shop.repo(), &["switch", "-q", "design"]);
     for range in ["origin/main..HEAD", "origin/main...HEAD", "origin/main"] {
@@ -469,7 +488,10 @@ fn milestones_gone_09_the_lines_of_one_keyed_move_are_all_read_and_a_repeat_answ
     assert_eq!(wrote["moved"].as_array().unwrap().len(), 4, "{wrote}");
     passes(&shop);
     let again = replace(&shop, &keyed);
-    assert_eq!((again["moved"].clone(), lines(&shop)), (wrote["moved"].clone(), 4));
+    assert_eq!(
+        (again["moved"].clone(), lines(&shop)),
+        (wrote["moved"].clone(), 4)
+    );
 }
 
 #[test]
@@ -548,7 +570,14 @@ fn milestones_gone_13_a_dry_run_of_any_form_says_the_line_and_writes_nothing() {
     // it is refused as the call that writes is
     shop.refused(
         "ada",
-        &["items", "replace", "design#nothing", "--same", "design#sign-in", "--dry-run"],
+        &[
+            "items",
+            "replace",
+            "design#nothing",
+            "--same",
+            "design#sign-in",
+            "--dry-run",
+        ],
         "ITEM_NOT_FOUND",
     );
     changed(&shop, &[("canon.yaml", "storage: { mode: local }\n")]);
@@ -559,5 +588,8 @@ fn milestones_gone_13_a_dry_run_of_any_form_says_the_line_and_writes_nothing() {
     changed(&shop, &[("canon.yaml", works_shop::SETTINGS)]);
     let back = dry(&["--source", "design", "--back"]);
     assert_eq!(back["moved"].as_array().unwrap().len(), 4, "{back}");
-    assert_eq!((back["moved"][0]["id"].clone(), lines(&shop)), (Value::Null, 1));
+    assert_eq!(
+        (back["moved"][0]["id"].clone(), lines(&shop)),
+        (Value::Null, 1)
+    );
 }
