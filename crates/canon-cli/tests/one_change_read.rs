@@ -570,3 +570,76 @@ fn a_damaged_record_of_another_change_still_refuses_a_write() {
         assert_eq!(records::files_below(&ledger), held, "{args:?}");
     }
 }
+
+#[test]
+fn closing_a_finding_opens_no_other_changes_readable_finding() {
+    let dir = with_another_subject();
+    let r = dir.path();
+    // an earlier call indexed the records
+    canon(r, &["changes", "get", SAVE]);
+    let close = [
+        "findings",
+        "close",
+        "cart-save_1_1",
+        "--disposition",
+        "rejected",
+        "--reason",
+        "not so",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--promote",
+    ];
+    here(r, &close);
+    assert_eq!(
+        reads_under(&r.join(".canon/ledger/kind=finding/change=cart-tax")).files,
+        0
+    );
+    let change = canon(r, &["changes", "get", SAVE]);
+    assert_eq!(
+        change["data"]["findings"]["items"][0]["record"]["disposition"], "rejected",
+        "{change}"
+    );
+}
+
+/// What refuses a close when every finding is read refuses it still, though the finding is another change's.
+#[cfg(unix)]
+#[test]
+fn a_damaged_finding_of_another_change_still_refuses_a_close() {
+    let dir = with_another_subject();
+    let r = dir.path();
+    canon(r, &["changes", "get", SAVE]);
+    let link = r.join(".canon/ledger/kind=finding/change=cart-tax/cart-tax_1_9_00000000.json");
+    std::os::unix::fs::symlink(r.join("canon.yaml"), link).unwrap();
+    let ledger = r.join(".canon/ledger");
+    let held = records::files_below(&ledger);
+
+    let out = hermetic::canon()
+        .args([
+            "findings",
+            "close",
+            "cart-save_1_1",
+            "--disposition",
+            "rejected",
+            "--reason",
+            "not so",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--json",
+        ])
+        .env("CANON_SESSION", "s-rev")
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(answer["error"]["code"], "REPO_INVALID", "{answer}");
+    assert_eq!(
+        answer["error"]["message"],
+        "policy: refusing to traverse symlink `kind=finding/change=cart-tax/cart-tax_1_9_00000000.json`",
+        "{answer}"
+    );
+    assert_eq!(records::files_below(&ledger), held);
+}

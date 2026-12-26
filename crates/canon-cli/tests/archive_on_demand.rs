@@ -208,11 +208,48 @@ fn asking_about_one_change_opens_no_archived_record() {
         "--session",
         "s-rev",
     ];
+    let raised = canon(
+        dir.path(),
+        &[
+            "findings",
+            "create",
+            "--change",
+            CHANGE,
+            "--round",
+            "1",
+            "--seq",
+            "9",
+            "--severity",
+            "note",
+            "--summary",
+            "a note",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--promote",
+        ],
+    );
+    assert!(raised.status.success(), "{raised:?}");
+    let close = [
+        "findings",
+        "close",
+        "cart-save_1_9",
+        "--disposition",
+        "rejected",
+        "--reason",
+        "not so",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+    ];
     // the brief is unwritten, so the check says so
     for (args, exit) in [
         (&["briefs", "get", CHANGE][..], ExitCode::SUCCESS),
         (&["briefs", "check", CHANGE][..], ExitCode::from(1)),
         (&review[..], ExitCode::SUCCESS),
+        (&close[..], ExitCode::SUCCESS),
     ] {
         assert_eq!(archive_reads(dir.path(), args), (exit, 0), "canon {args:?}");
     }
