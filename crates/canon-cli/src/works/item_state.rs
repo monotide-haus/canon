@@ -33,7 +33,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::db::DbError;
-use super::items::{Items, LeftOut};
+use super::items::{Items, LeftOut, SourceRow, Superseded};
 use super::place::Place;
 use crate::cli_error::CliError;
 use crate::items::scenarios::{self, Scenarios};
@@ -155,6 +155,36 @@ pub struct Judged {
     pub grounds: Vec<Ground>,
     /// The works about it and the scenarios below it that nobody has looked at since its meaning changed.
     pub not_looked_at_since: Vec<Ref>,
+    /// What an entry of a source with `built_by`, `scenarios` or `open_while` has to add; `None` when nothing.
+    pub row_evidence: Option<Box<RowEvidence>>,
+}
+
+/// What an entry of a source with `built_by`, `scenarios` or `open_while` adds to its state.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RowEvidence {
+    /// The finished works and the rows of surveys that are no ground: the entry is built by its scenarios alone, or
+    /// something holds it open.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<Ground>,
+    /// The member `open_while` names, which says what is still missing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub still_open: Option<String>,
+    /// The ids it lists that are no scenario.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unknown_scenarios: Vec<String>,
+    /// The scenarios that are left out because a person retired them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub retired_scenarios: Vec<String>,
+    /// The scenarios that others stand in place of.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub superseded_scenarios: Vec<Superseded>,
+    /// The scenarios below it whose evidence the gate refuses as stale.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale_evidence: Vec<String>,
+    /// The tests the evidence below it names that are not there; the gate says so and refuses nothing, and it counts.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub missing_tests: Vec<String>,
 }
 
 /// What every list of items says of their states, once.
@@ -193,6 +223,8 @@ pub struct States {
     /// The last row about each item.
     rows: HashMap<String, Surveyed>,
     scenarios: Scenarios,
+    /// What the entries of the sources with `built_by`, `scenarios` or `open_while` say of themselves.
+    sources: HashMap<String, SourceRow>,
     /// The scenarios right below an id ([`scenarios::below`]).
     below: HashMap<String, Vec<String>>,
     today: NaiveDate,
@@ -234,6 +266,7 @@ impl States {
         };
         let lines = lines.marked(items);
         states.below = scenarios::below(items, &lines);
+        states.sources.clone_from(&items.rows);
         if let Some(place) = place {
             for held in place.covered.iter().filter(|held| held.readable) {
                 let out = super::compare::not_compared(place.db.conn(), held)?;
@@ -290,10 +323,12 @@ impl States {
         }
         let works = self.about(&self.lines.names(item));
         let at = |ground: &Ground| match ground {
-            Ground::Work { id, repository } => works
-                .iter()
-                .find(|about| about.id == *id && about.repository == *repository)?
-                .ended_at,
+            Ground::Work { id, repository } => {
+                works
+                    .iter()
+                    .find(|about| about.id == *id && about.repository == *repository)?
+                    .ended_at
+            }
             Ground::Scenario { id, .. } => self.scenarios.shipped_at(id),
             Ground::Line { .. } | Ground::Retired { .. } | Ground::Row { .. } => None,
         };
@@ -306,7 +341,7 @@ impl States {
             return Judged {
                 state: ItemState::Dropped,
                 grounds: vec![Ground::of_line(line)],
-                not_looked_at_since: Vec::new(),
+                ..Judged::default()
             };
         }
         if self.lines.is_retired(item) {
@@ -314,7 +349,7 @@ impl States {
             return Judged {
                 state: ItemState::Dropped,
                 grounds: vec![Ground::Retired { source }],
-                not_looked_at_since: Vec::new(),
+                ..Judged::default()
             };
         }
         let names = self.lines.names(item);
@@ -324,7 +359,71 @@ impl States {
             state,
             grounds,
             not_looked_at_since: self.not_looked_at(item, &names),
+            row_evidence: self.row_evidence(item, &names, &works).map(Box::new),
         }
+    }
+
+    /// Whether a finished work or the row of a survey can be a ground of `built` for `item` at all.
+    pub(crate) fn is_built_by_works(&self, item: &str) -> bool {
+        self.sources
+            .get(item)
+            .is_none_or(|source| !source.is_by_scenarios && !is_held_open(source))
+    }
+
+    /// The finished works among `works`, and the row of the last survey that lists one of `names`.
+    fn worked(&self, names: &[&str], works: &BTreeSet<&About>) -> Vec<Ground> {
+        let delivered = works.iter().filter(|about| about.has_delivered);
+        let mut found: Vec<Ground> = delivered.map(|about| of_work(about)).collect();
+        let surveyed = names.iter().filter_map(|name| self.rows.get(*name));
+        if let Some(row) = surveyed.max_by_key(|row| row.order) {
+            found.extend(row.proof.as_ref().map(|proof| Ground::Row {
+                work: row.work.clone(),
+                repository: row.repository.clone(),
+                proof: proof.clone(),
+            }));
+        }
+        found
+    }
+
+    fn row_evidence(
+        &self,
+        item: &str,
+        names: &[&str],
+        works: &BTreeSet<&About>,
+    ) -> Option<RowEvidence> {
+        let source = self.sources.get(item)?;
+        let beside = if self.is_built_by_works(item) {
+            Vec::new()
+        } else {
+            self.worked(names, works)
+        };
+        let below = if source.is_by_scenarios {
+            self.scenarios_below(names)
+        } else {
+            BTreeSet::new()
+        };
+        let stale_evidence = below
+            .iter()
+            .filter(|id| self.scenarios.is_stale(id))
+            .map(ToString::to_string)
+            .collect();
+        let missing_tests = below
+            .iter()
+            .flat_map(|id| {
+                let tests = self.scenarios.missing_tests(id).iter();
+                tests.map(move |test| format!("{id}: {test}"))
+            })
+            .collect();
+        let evidence = RowEvidence {
+            beside,
+            still_open: source.still_open.clone(),
+            unknown_scenarios: source.unknown.clone(),
+            retired_scenarios: source.retired.clone(),
+            superseded_scenarios: source.superseded.clone(),
+            stale_evidence,
+            missing_tests,
+        };
+        (evidence != RowEvidence::default()).then_some(evidence)
     }
 
     fn state(
@@ -344,28 +443,28 @@ impl States {
                 return (ItemState::Note, vec![Ground::of_line(line)]);
             }
         }
-        let work = |about: &&About| Ground::Work {
-            id: about.id.clone(),
-            repository: about.repository.clone(),
-        };
         let became = self.lines.became(item);
         let before: Vec<&str> = became.iter().map(|(from, _)| *from).collect();
         let mut open = works.clone();
         open.extend(self.about(&before));
         open.retain(|about| about.is_open);
         if !open.is_empty() {
-            return (ItemState::InWork, open.iter().map(work).collect());
+            return (
+                ItemState::InWork,
+                open.iter().map(|about| of_work(about)).collect(),
+            );
         }
-        let delivered = works.iter().filter(|about| about.has_delivered);
-        let mut built: Vec<Ground> = delivered.map(work).collect();
-        built.extend(self.proven(item, names));
-        let surveyed = names.iter().filter_map(|name| self.rows.get(*name));
-        if let Some(row) = surveyed.max_by_key(|row| row.order) {
-            built.extend(row.proof.as_ref().map(|proof| Ground::Row {
-                work: row.work.clone(),
-                repository: row.repository.clone(),
-                proof: proof.clone(),
-            }));
+        let source = self.sources.get(item);
+        let mut built = Vec::new();
+        if !source.is_some_and(is_held_open) {
+            let by_scenarios = source.is_some_and(|source| source.is_by_scenarios);
+            if !by_scenarios {
+                built = self.worked(names, works);
+            }
+            // the scenarios stand between the works and the row of a survey
+            let row = built.pop_if(|ground| matches!(ground, Ground::Row { .. }));
+            built.extend(self.proven(item, names, by_scenarios));
+            built.extend(row);
         }
         if !built.is_empty() {
             return (ItemState::Built, built);
@@ -378,10 +477,13 @@ impl States {
         }
     }
 
-    /// The scenarios that show that `item` is built: itself, or all of those right below it.
-    fn proven(&self, item: &str, names: &[&str]) -> Vec<Ground> {
+    /// The scenarios that show that `item` is built: itself, or all of those right below it. With `refuses_stale`, evidence
+    /// the gate refuses as stale shows nothing.
+    fn proven(&self, item: &str, names: &[&str], refuses_stale: bool) -> Vec<Ground> {
         let proof = |id: &str| {
-            self.scenarios.proof(id).map(|evidence| Ground::Scenario {
+            let proof = self.scenarios.proof(id);
+            let proof = proof.filter(|_| !(refuses_stale && self.scenarios.is_stale(id)));
+            proof.map(|evidence| Ground::Scenario {
                 id: id.to_string(),
                 evidence: evidence.to_string(),
             })
@@ -454,6 +556,18 @@ impl States {
             );
         }
         found
+    }
+}
+
+/// Whether an entry says itself that it is not built: something is still missing, or it lists an id that is no scenario.
+fn is_held_open(source: &SourceRow) -> bool {
+    source.still_open.is_some() || !source.unknown.is_empty()
+}
+
+fn of_work(about: &About) -> Ground {
+    Ground::Work {
+        id: about.id.clone(),
+        repository: about.repository.clone(),
     }
 }
 
@@ -559,7 +673,7 @@ fn rows(place: &Place) -> Result<HashMap<String, Surveyed>, DbError> {
 }
 
 /// How many private works were not counted. Without the folder of the private works nobody can read what one is about.
-fn private_not_counted(place: &Place) -> Result<usize, DbError> {
+pub(crate) fn private_not_counted(place: &Place) -> Result<usize, DbError> {
     let mut private = place.db.conn().prepare_cached(
         "SELECT repository.name, work.kind IS NULL FROM work JOIN repository ON repository.id = work.repository WHERE work.private",
     )?;

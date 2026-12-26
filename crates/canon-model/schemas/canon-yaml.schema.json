@@ -413,9 +413,16 @@
       "additionalProperties": false
     },
     "ItemSource": {
-      "description": "One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.",
+      "description": "One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.\nA canon older than 0.67 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.",
       "type": "object",
       "properties": {
+        "built_by": {
+          "description": "`scenarios`, the one value: an entry is built by the evidence of the scenarios below it, and by nothing else.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "headings": {
           "description": "A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.",
           "type": [
@@ -462,6 +469,13 @@
             "null"
           ]
         },
+        "open_while": {
+          "description": "The member of an entry that says what is still missing: while it holds something, the entry is not built.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "parent": {
           "description": "The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`. Not\nwith a `*` in `list`.",
           "type": [
@@ -478,6 +492,13 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "scenarios": {
+          "description": "The member of an entry that lists the ids of its scenarios.",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "title": {

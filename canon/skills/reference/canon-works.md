@@ -62,6 +62,10 @@ The entry's `id` member is its name (`item:` names another one), and `parent:` t
   its value or under `to`, `movedTo` or `newId`, went there; several, and it is split; none, and it is dropped. Retired ids
   are no items; `items list` counts them. A line of `canon items replace` outweighs what is said here.
 
+A `json` source can say what its entries are built by: `scenarios: <member>` lists the scenarios of an entry, `built_by: scenarios`
+lets nothing but their evidence build it (finished works and survey rows are only shown), and `open_while: <member>` keeps it open
+while that member says what is still missing. A canon older than 0.67 refuses a `canon.yaml` with these settings.
+
 | state | when |
 | --- | --- |
 | `dropped`, `note` | a line says that it is not built, or that there is nothing to build |

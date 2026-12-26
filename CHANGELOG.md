@@ -2,6 +2,18 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.67.0 (unreleased)
+
+A list of recommendations is counted as built by evidence alone (`canon-0-67-directives`).
+
+### Before you upgrade
+
+- A canon older than 0.67 refuses a `canon.yaml` whose `items.sources` has `built_by`, `scenarios` or `open_while`. Upgrade every checkout and CI first, and only then write them.
+
+### Added
+
+- A `json` source of `items.sources` can say what its entries are built by. `scenarios: <member>` lists the scenarios of an entry, and a brief that names `<source>#<id>` puts its scenarios below it. `built_by: scenarios` builds an entry by the evidence of its scenarios alone: finished works and survey rows are shown and are no ground, evidence the gate refuses as stale is none, and a test the gate only says is missing counts. `open_while: <member>` keeps an entry open while that member says what is still missing. `canon items list` names what holds such an entry back as `rowEvidence`, and `canon gate check` tells, without failing, of an id that is no scenario (`unknown_scenarios`).
+
 ## 0.66.0 (unreleased)
 
 canon knows where an item of a design went when the design changes (`canon-0-66-milestones`).
