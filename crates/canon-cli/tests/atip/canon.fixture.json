@@ -344,8 +344,8 @@
       "ok": [{"operation": "items.defer", "arguments": {"item": "standing#budget", "until": "2099-01-31", "reason": "After the release", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "items.mark": {
-      "batchFailsAt": [{"input":[{"item":"standing#budget","note":true,"reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session"},{"item":"standing#budget","note":true,"reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
-      "ok": [{"operation": "items.mark", "arguments": {"item": "standing#budget", "note": true, "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+      "batchFailsAt": [{"input":[{"item":"standing#budget","mark":"note","reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session"},{"item":"standing#budget","mark":"note","reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "works.open": {
       "batchFailsAt": [{"input":[{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session"},{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
