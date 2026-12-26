@@ -16,6 +16,8 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 ### Added
 
+- The holder of a work about an item that was marked changed or dropped is told once, with its next answer; a holder whose work is recorded in another repository of the server is told when the line is written, and one who claims such a work later is not.
+- `briefs check`, `briefs get` and the approval record show a line of `Decisions this replaces` that does not read `<record>: <the answer then>`, and `works hand` names which of `Next`, `Facts`, `Changes` and `References` the brief lacks. Neither refuses anything.
 - `canon items replace` says where an item went: `--same` when only its name or place changed, `--changed`, `--split` or `--dropped` with a decision. `--source` drops a whole source that is gone. `--diff <base>..<head>` names the range an item left in when the default branch has that change already. `canon items defer` puts an item off until a day is over. `canon items mark` says that there is nothing to build, that an item means something else now, or that somebody looked at it since. Each is one record of the new kind `item_event`.
 - `canon items list` knows six states instead of three: `dropped`, `note` and `deferred` are new, for the option `--item-state` too. `grounds` names what a state stands on, and `notLookedAtSince` the works and scenarios nobody looked at since the item changed.
 - A test of a `cargo nextest` report, which names no file, is looked up by name among the `.rs` files of the package the report names. Until now such evidence was never checked.

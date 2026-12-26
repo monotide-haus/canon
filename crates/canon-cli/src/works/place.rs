@@ -19,7 +19,7 @@ use chrono::Utc;
 use super::compare::Covered;
 use super::db::{Db, DbError};
 use super::hold::{self, Caller};
-use super::index::{index, index_with, IndexError, Indexed};
+use super::index::{index_with, IndexError, Indexed};
 use super::items::{Items, LeftOut};
 use super::notices;
 use crate::cli::AuthorArgs;
@@ -306,15 +306,18 @@ impl Place {
     }
 
     fn read_records(&mut self) -> Result<(Indexed, Items), CliError> {
-        let read = index(
+        let (items, left_out) = Items::read_apart(&self.repo)?;
+        let indexed = index_with(
             &mut self.db,
             &self.here,
             &self.repo,
             self.private.as_deref(),
+            &items,
+            &left_out,
         )
         .map_err(index_error)?;
         self.note_seen()?;
-        Ok(read)
+        Ok((indexed, items))
     }
 
     /// Notes the sessions that called the server lately.

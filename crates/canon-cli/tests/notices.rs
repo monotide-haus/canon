@@ -367,6 +367,21 @@ fn milestones_notices_07_a_server_tells_once_also_who_works_in_another_repositor
 }
 
 #[test]
+fn milestones_notices_09_a_database_of_an_earlier_build_gets_what_it_lacks_and_the_holder_hears() {
+    let shop = shop();
+    let work = shop.opened("ada", &["design#login"]);
+    // as an earlier build of this version left it, which noted nothing of what a holder heard
+    let earlier = format!(
+        "DROP TABLE heard; UPDATE schema SET made_by = 'canon {}';",
+        env!("CARGO_PKG_VERSION")
+    );
+    shop.database().execute_batch(&earlier).unwrap();
+    run(&shop, "cy", &mark("design#login", "#1"));
+    let answer = shop.answer("ada", &["works", "get", &work]);
+    assert_eq!(warned(&answer, "WORK_ITEM_CHANGED").len(), 1, "{answer}");
+}
+
+#[test]
 fn milestones_notices_08_a_repository_that_says_nothing_of_items_hears_nothing() {
     let shop = shop();
     let work = shop.opened("ada", &["design#login"]);

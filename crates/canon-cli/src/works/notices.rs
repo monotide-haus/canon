@@ -12,6 +12,7 @@ use rusqlite::{params, Params};
 use super::db::DbError;
 use super::find::Found;
 use super::hold::{self, Caller};
+use super::item_state::unlooked;
 use super::items::Items;
 use super::place::Place;
 use crate::cli_error::CliError;
@@ -39,18 +40,6 @@ struct Moved {
     line: Option<ItemEvent>,
 }
 
-/// Whether somebody looked at `item` for the work after `line`.
-fn is_looked(lines: &Lines, item: &str, work: &str, line: &ItemEvent) -> bool {
-    lines
-        .names(item)
-        .iter()
-        .flat_map(|name| lines.of(name))
-        .any(|later| {
-            matches!(&later.content, ItemContent::Looked { work: of, .. } if of.as_str() == work)
-                && later.place() > line.place()
-        })
-}
-
 /// What happened to `target` that the work `work`, opened at `opened_at`, has not taken in.
 fn moved(lines: &Lines, target: &str, work: &str, opened_at: Option<DateTime<Utc>>) -> Vec<Moved> {
     let ends = match lines.fate(target) {
@@ -76,18 +65,7 @@ fn moved(lines: &Lines, target: &str, work: &str, opened_at: Option<DateTime<Utc
                     line,
                 });
             }
-            let changed = lines.changed(&item);
-            let line = lines
-                .became(&item)
-                .into_iter()
-                .filter(|(from, _)| *from == target)
-                .filter_map(|(_, line)| line)
-                .chain(changed)
-                .max_by_key(|line| line.place())
-                // a work that was opened later is about what the item means now
-                .filter(|line| opened_at.is_none_or(|at| at <= line.envelope.at))
-                .filter(|line| !is_looked(lines, &item, work, line))
-                .cloned()?;
+            let line = unlooked(lines, &item, target, work, opened_at)?.clone();
             Some(Moved {
                 item,
                 dropped_for: None,

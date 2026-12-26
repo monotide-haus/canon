@@ -64,8 +64,10 @@ CREATE TABLE IF NOT EXISTS heard (repository TEXT NOT NULL, work TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS request (repository TEXT NOT NULL, key TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (repository, key)) WITHOUT ROWID;
 ";
 
-/// What a file has to say of itself for its derived tables to be read: this version of canon made these.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"));
+/// What a file has to say of itself to be taken as it is: this version of canon made its tables, in this schema of the
+/// database. Two builds of one version can differ in [`KEPT`], which the derived text does not show: the number is raised
+/// with every change of it.
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), ", schema 2");
 
 /// Why the database could not be used.
 #[derive(Debug, thiserror::Error)]

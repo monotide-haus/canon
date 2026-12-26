@@ -22,7 +22,7 @@
 //! several, does not: what was finished is to be looked at again ([`Judged::not_looked_at_since`]), and only a work that is
 //! still open goes on with it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use canon_model::envelope::RecordKind;
@@ -302,7 +302,7 @@ impl States {
         Judged {
             state,
             grounds,
-            not_looked_at_since: self.not_looked_at(item, &names, &works),
+            not_looked_at_since: self.not_looked_at(item, &names),
         }
     }
 
@@ -386,7 +386,7 @@ impl States {
             .collect()
     }
 
-    fn not_looked_at(&self, item: &str, names: &[&str], works: &BTreeSet<&About>) -> Vec<Ref> {
+    fn not_looked_at(&self, item: &str, names: &[&str]) -> Vec<Ref> {
         // what a retired mark split has no date, so nobody can say who looked since
         let became: Vec<(&str, &ItemEvent)> = self
             .lines
@@ -398,45 +398,25 @@ impl States {
         if changed.is_none() && became.is_empty() {
             return Vec::new();
         }
-        // each work with the last change of what it is about
-        let mut since: BTreeMap<&About, &ItemEvent> = BTreeMap::new();
-        if let Some(changed) = changed {
-            since.extend(works.iter().map(|about| (*about, changed)));
-        }
-        for (from, line) in &became {
-            for about in self.about(&[from]) {
-                let last = since.entry(about).or_insert(line);
-                if last.place() < line.place() {
-                    *last = line;
-                }
-                if let Some(changed) = changed.filter(|changed| changed.place() > last.place()) {
-                    *last = changed;
-                }
-            }
-        }
-        let looked: Vec<(&str, &ItemEvent)> = names
+        let froms = became.iter().map(|(from, _)| *from);
+        let mut found: Vec<Ref> = names
             .iter()
-            .flat_map(|name| self.lines.of(name))
-            .filter_map(|line| match &line.content {
-                ItemContent::Looked { work, .. } => Some((work.as_str(), line)),
-                _ => None,
+            .copied()
+            .chain(froms)
+            .flat_map(|target| {
+                let about = self.about(&[target]).into_iter();
+                about.map(move |about| (target, about))
             })
-            .collect();
-        let mut found: Vec<Ref> = since
-            .into_iter()
-            // a work that was opened later is about what the item means now
-            .filter(|(about, line)| about.opened_at.is_none_or(|at| at <= line.envelope.at))
-            .filter(|(about, line)| {
-                !looked
-                    .iter()
-                    .any(|(work, looked)| *work == about.id && looked.place() > line.place())
+            .filter(|(target, about)| {
+                unlooked(&self.lines, item, target, &about.id, about.opened_at).is_some()
             })
-            .map(|(about, _)| Ref::Work {
+            .map(|(_, about)| Ref::Work {
                 id: about.id.clone(),
                 repository: about.repository.clone(),
             })
             .collect();
         found.sort_unstable();
+        found.dedup();
         let last = changed
             .into_iter()
             .chain(became.iter().map(|(_, line)| *line))
@@ -454,6 +434,39 @@ impl States {
         }
         found
     }
+}
+
+/// The line since which nobody has looked at `item` for the work `work`, opened at `opened_at`, which is about `target`: the
+/// id the item has or had, or that of what turned into it. `None` when somebody has looked, or nothing changed for that work.
+pub(crate) fn unlooked<'l>(
+    lines: &'l Lines,
+    item: &'l str,
+    target: &str,
+    work: &str,
+    opened_at: Option<DateTime<Utc>>,
+) -> Option<&'l ItemEvent> {
+    let names = lines.names(item);
+    let became = lines
+        .became(item)
+        .into_iter()
+        .filter(|(from, _)| *from == target)
+        .find_map(|(_, line)| line);
+    let changed = (became.is_some() || names.contains(&target))
+        .then(|| lines.changed(item))
+        .flatten();
+    let since = became
+        .into_iter()
+        .chain(changed)
+        .max_by_key(|line| line.place())?;
+    // a work that was opened later is about what the item means now
+    if opened_at.is_some_and(|at| at > since.envelope.at) {
+        return None;
+    }
+    let is_looked = names.iter().flat_map(|name| lines.of(name)).any(|line| {
+        matches!(&line.content, ItemContent::Looked { work: of, .. } if of.as_str() == work)
+            && line.place() > since.place()
+    });
+    (!is_looked).then_some(since)
 }
 
 /// The repository of a work, when it is not that of the items.

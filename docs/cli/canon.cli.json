@@ -35507,6 +35507,7 @@
                 "relay",
                 "removed",
                 "reopen",
+                "replaced_unrecorded",
                 "resolution_code_tree",
                 "resolution_sha",
                 "resolution_worktree_dirty",
@@ -36093,6 +36094,9 @@
               },
               "reopen": {
                 "description": "a member of the records of: subject"
+              },
+              "replaced_unrecorded": {
+                "description": "a member of the records of: change_state"
               },
               "resolution_code_tree": {
                 "description": "a member of the records of: finding"
@@ -66883,7 +66887,8 @@
         "operation": "works.get",
         "outputs": [
           {
-            "schemaRef": "#/schemas/WorkGetReport"
+            "schemaRef": "#/schemas/WorkGetReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "Show one work: its state, who holds it, its draft and brief, what it waits for, its results",
@@ -68267,6 +68272,13 @@
                     "type": "null"
                   }
                 ]
+              },
+              "notLookedAtSince": {
+                "description": "The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> --looked\n--for <work>` says so. Those of the repository the command runs in.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "openedAt": {
                 "type": [
@@ -79184,6 +79196,11 @@
             "meaning": "an evidence record was attested while its brief was not approved, under `--override-reason`; the waiver stays on the record"
           },
           {
+            "code": "BRIEF_REPLACED_UNRECORDED",
+            "fix": "Write the line as the reference of the decision, a colon and what was answered then.",
+            "meaning": "a line of the brief's `Decisions this replaces` does not read `<record>: <the answer then>`: `briefs get` and `briefs approve` show it to whoever reviews and approves, and the approval record keeps it. It blocks nothing"
+          },
+          {
             "code": "BRIEF_SAVED_WITH_BLOCKERS",
             "fix": "Run `canon briefs check <change>`, fix each blocker and save the brief again.",
             "meaning": "`texts put` saved a brief that has blockers of `canon briefs check`: it is a draft until they are fixed"
@@ -79559,9 +79576,19 @@
             "meaning": "`workflows waive --one-pr` was recorded on a change that already has a waiver of the trigger without `--one-pr`: that one still covers the change in every pull request"
           },
           {
+            "code": "WORK_BRIEF_INCOMPLETE",
+            "fix": "Nothing is asked; tell the receiver what is missing when it matters.",
+            "meaning": "the brief of a `works hand` has no `Next`, `Facts`, `Changes` or `References`, or nothing under it, as a heading or a front-matter member; the message names which. The work is handed over"
+          },
+          {
             "code": "WORK_COPY",
             "fix": "Go on with the work. `canon works get <id>` gives the work as it is once the server answers.",
             "meaning": "the canon server is away, and the answer is the copy this machine has of a work the caller holds; the message says from when it is, and what others did since is not in it"
+          },
+          {
+            "code": "WORK_ITEM_CHANGED",
+            "fix": "Look at the work against the item as it is now, then `canon items mark <item> --looked --for <work>`.",
+            "meaning": "an item that a work this session holds is about means something else now, or is dropped; the message names the item and the work. It is said once, with the next `canon works` or `canon items` answer"
           },
           {
             "code": "WORK_KEPT",

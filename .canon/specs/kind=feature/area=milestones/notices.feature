@@ -75,3 +75,12 @@ Feature: milestones notices
     Given a repository without a line about an item
     When a holder reads its work
     Then the answer has no notice and no item that was not looked at
+
+  # canon: {"schema":1,"at":"2026-12-26T04:36:39Z","actor":{"agent_id":"Notices"}}
+  @case:edge
+  @flow:canon-0-66-milestones.F4
+  @milestones.notices.09
+  Scenario: A database of an earlier build gets what it lacks and the holder hears
+    Given a works database that an earlier build of the same version left without the notes of what was told
+    When an item of a held work is marked changed and its holder calls
+    Then the database is made whole and the holder is told
