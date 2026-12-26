@@ -181,4 +181,4 @@ roadmap:
 - 권고 목록의 줄을 시나리오와 잇는 일. 그 목록을 가진 이가 한다
 - 마일스톤을 항목에 잇는 일. 로드맵을 가진 이가 한다
 
-Approved: journey 2026-12-26T09:02:56Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MARJPV297WW8SEG7Y884P1CT)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MARJPV297WW8SEG7Y884P1CT) (code tree 6cfd4bc54f665dba2ce85215a17d537465fcce4c) (brief sha256:d175617832ee2dfe346395f30a1489d218f13b88943e919c0afe6d1223ac542c)
+Approved: journey 2026-12-26T12:37:02Z (approval) — "clean plan review: round 5 approve, no open blocker (review 01MAS4ZY13HX5BR9R98XM7DN2T)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAS4ZY13HX5BR9R98XM7DN2T) (code tree 3866f7d65c563e2780d796adcb410d7197931cf4) (brief sha256:a86f202dcf57d1a76b3ec6300d9838d960ac5da5a13723f72cc3ebdda8a0757e)
