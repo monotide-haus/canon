@@ -677,8 +677,8 @@ fn works_milestone_20_a_repeat_says_a_reason_is_unused_only_where_the_record_hol
 }
 
 #[test]
-fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_is_of_its_milestone()
-{
+fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_is_of_its_milestone(
+) {
     let shop = shop();
     let screens = "    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
     write(shop.repo(), "canon.yaml", &format!("{SETTINGS}{screens}"));
@@ -702,8 +702,22 @@ fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_
     let [retired, superseded, successor, unlisted] =
         [1, 2, 3, 4].map(|n| shop.opened("ada", &[&scenario(n)]));
 
-    let why = ["--reason", "one case", "--approver", "sam", "--ref", "chat:2"];
-    let relayed = ["--relayed-via", "chat", "--relay-ref", "chat:2"];
+    let why = [
+        "--reason",
+        "one case",
+        "--approver",
+        "sam",
+        "--ref",
+        "chat:2",
+    ];
+    let relayed = [
+        "--relayed-via",
+        "chat",
+        "--relay-ref",
+        "chat:2",
+        "--as",
+        "planner",
+    ];
     let decide = |what: &[&str]| {
         shop.ok("ada", &[what, &why[..], &relayed[..]].concat());
     };
@@ -731,5 +745,8 @@ fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_
     assert_eq!(ids(&get(&shop, &unlisted)), Vec::<&str>::new());
     // what the milestone itself counts is the entry: no scenario adds to it
     let milestone = shop.ok("ada", &["milestones", "get", "first"]);
-    assert_eq!(milestone["milestone"]["counted"]["named"], 1, "{milestone:#}");
+    assert_eq!(
+        milestone["milestone"]["counted"]["named"], 1,
+        "{milestone:#}"
+    );
 }
