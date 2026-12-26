@@ -464,8 +464,13 @@ impl Code {
 
     /// A fetch may have moved the tip of the default branch of `repository`.
     fn fetched(&self, repository: &Repository) {
-        let works = self.works.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(works) = works.upgrade() {
+        // the guard goes before git runs for the key, so that no fetch waits for another one
+        let works = self
+            .works
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .upgrade();
+        if let Some(works) = works {
             works.wrote(repository);
         }
     }
