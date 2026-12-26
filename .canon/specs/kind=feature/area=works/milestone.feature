@@ -210,3 +210,13 @@ Feature: works milestone
     Given a milestone that counts an entry listing a scenario, and a work of another repository about a second scenario
     When the first scenario is superseded by the second, with no line about an item
     Then a list of the other repository names the work under the milestone
+
+  # canon: {"schema":1,"at":"2026-12-26T15:40:23Z","actor":{"agent_id":"canon-roadmap-067","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-67-directives.F5
+  @works.milestone.22
+  Scenario: A work about a retired or superseded scenario of an entry is of its milestone
+    Given works about scenarios an entry of a milestone lists, one then retired and one superseded
+    When the milestones of those works, and of the work about the successor, are asked
+    Then each is of the milestone, named once, and what the milestone itself counts is as before
