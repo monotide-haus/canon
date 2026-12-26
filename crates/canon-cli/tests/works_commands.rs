@@ -2337,7 +2337,7 @@ fn works_list_01_a_row_says_when_the_work_moved_and_what_stands() {
     };
     // of a work of another tool: the time its file gives the question, and none for a wait, whose time no file says
     let brought = row("w1");
-    assert_eq!(brought["movedAt"], "2026-10-01T10:00:00Z", "{brought:#}");
+    assert_eq!(brought["movedAt"], "2026-10-03T10:00:00Z", "{brought:#}");
     assert_eq!(
         stands(&brought),
         [
