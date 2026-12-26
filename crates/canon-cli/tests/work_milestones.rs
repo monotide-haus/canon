@@ -645,3 +645,33 @@ fn works_milestone_15_a_milestone_nobody_has_is_refused_and_so_is_one_of_a_roadm
         "ROADMAP_UNAVAILABLE"
     );
 }
+
+#[test]
+fn works_milestone_20_a_repeat_says_a_reason_is_unused_only_where_the_record_holds_none() {
+    let shop = shop();
+    roadmap(&shop, &[("first", json!({"items": ["design#login"]}))]);
+    require(&shop);
+    // on a server a repeat runs the command again, where without one the first answer is kept and said
+    let place = works_shop::served(&shop, true);
+    let open = |item: &str, key: &str| {
+        let why = ["--off-roadmap", "a customer waits"];
+        let call = ["works", "open", item, "--idempotency-key", key];
+        shop.on_server(&place, "ada", &[&call[..], &why[..]].concat())
+    };
+    let is_unused = |answer: &Value| {
+        let warnings = answer["meta"]["warnings"].to_string();
+        warnings.contains("WORK_OFF_ROADMAP_UNUSED")
+    };
+    // recorded without the reason: the repeat says so again
+    assert!(is_unused(&open("design#login", "k1")));
+    assert!(is_unused(&open("design#login", "k1")));
+
+    // recorded with it, and a milestone names the item since: the record holds the reason
+    let first = open("design#payment", "k2");
+    assert!(!is_unused(&first), "{first:#}");
+    let both = ["design#login", "design#payment"];
+    roadmap(&shop, &[("first", json!({"items": both}))]);
+    let again = open("design#payment", "k2");
+    assert_eq!(again["data"]["id"], first["data"]["id"]);
+    assert!(!is_unused(&again), "{again:#}");
+}

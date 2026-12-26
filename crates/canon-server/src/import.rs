@@ -32,6 +32,7 @@ use crate::store::{
     at, commit_tree, differing, entries, folder_tree, history, init, inside, is_left_out,
     record_places, records_tip, revision, unavailable, Entry, Note, Store, CANON_YAML,
 };
+use crate::works::Works;
 
 /// The file at the top of an old records repository, and the only layout there is.
 const OLD_LAYOUT_FILE: &str = "canon-layout.json";
@@ -817,6 +818,9 @@ impl Commits for Unfinished {
     fn tip(&self, _repository: &Repository) -> Result<Option<String>, StoreError> {
         Ok(Some(self.commit.clone()))
     }
+
+    // nothing is fetched while a repository is moved in
+    fn on_fetch(&self, _works: &Arc<Works>) {}
 }
 
 /// Build the scenario index with `canon inventory sync`, run as every operation of the server is.
