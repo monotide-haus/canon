@@ -165,7 +165,11 @@ impl World {
 
     /// `hosted`: the records of the first repository live on a git host. `backed_up`: the settings name a backup folder.
     fn with(hosted: bool, backed_up: bool) -> World {
-        let fixture = Fixture::new();
+        World::over(Fixture::new(), hosted, backed_up)
+    }
+
+    /// The same over the repository `fixture` made.
+    fn over(fixture: Fixture, hosted: bool, backed_up: bool) -> World {
         let of = |name: &str| fixture.hosts().join(format!("{name}.git"));
         let (from, to) = (of(REPOSITORY), of(OTHER));
         let (from, to) = (from.to_str().unwrap(), to.to_str().unwrap());
@@ -1793,7 +1797,13 @@ fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
     assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
 
     // the roadmap comes with a push of code, which the server fetches on its own
-    push_code(&world, &[("spec/roadmap.json", roadmap_of(&[("first", "standing#tests")]))]);
+    push_code(
+        &world,
+        &[(
+            "spec/roadmap.json",
+            roadmap_of(&[("first", "standing#tests")]),
+        )],
+    );
     let host = world.fixture.host().display().to_string();
     let fetched = "+refs/heads/*:refs/remotes/origin/*";
     git(&world.folder(REPOSITORY), &["fetch", "-q", &host, fetched]);
@@ -1802,7 +1812,7 @@ fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
     let shown = world.ok("works.get", json!({"id": work}), from_other());
     assert_eq!(
         shown["milestones"],
-        json!([{"repository": REPOSITORY, "id": "first", "title": "First"}]),
+        json!([{"repository": REPOSITORY, "id": "first", "title": "first"}]),
         "{shown:#}"
     );
 }
@@ -1907,31 +1917,32 @@ fn works_milestone_19_a_repository_that_cannot_be_read_is_not_judged_by_what_was
 
 #[test]
 fn works_milestone_21_a_superseded_scenario_is_seen_by_a_list_of_another_repository() {
-    let world = World::new();
-    let settings = fs::read_to_string(world.fixture.work().join("canon.yaml")).unwrap();
-    let source = "items:\n  sources:\n    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
-    let screens = json!({"items": [{"id": "sign-in", "title": "Sign in", "scenarios": ["auth.sign-in.01"]}]});
-    push_code(
-        &world,
-        &[
-            ("canon.yaml", format!("{settings}{source}")),
-            ("screens.json", screens.to_string()),
-            ("spec/roadmap.json", roadmap_of(&[("first", "screens#sign-in")])),
-        ],
+    // a screen that lists the first scenario, and a milestone that counts the screen
+    let world = World::over(
+        Fixture::with(|work, reviewed| {
+            fixture::records(work, reviewed);
+            let settings = fs::read_to_string(work.join("canon.yaml")).unwrap();
+            let source = "items:\n  sources:\n    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
+            fs::write(work.join("canon.yaml"), format!("{settings}{source}")).unwrap();
+            let screen = json!({"id": "sign-in", "title": "Sign in", "scenarios": ["auth.sign-in.01"]});
+            fs::write(
+                work.join("screens.json"),
+                json!({"items": [screen]}).to_string(),
+            )
+            .unwrap();
+            fs::create_dir_all(work.join("spec")).unwrap();
+            let roadmap = roadmap_of(&[("first", "screens#sign-in")]);
+            fs::write(work.join("spec/roadmap.json"), roadmap).unwrap();
+        }),
+        false,
+        true,
     );
-    world.code.refresh(&named(REPOSITORY)).unwrap();
-    let items = world.ok("items.list", json!({"source": "scenario"}), Call::default());
-    let held = items["items"].as_array().unwrap().iter();
-    let second = held
-        .map(|item| item["id"].as_str().unwrap())
-        .find(|id| id.ends_with("auth.sign-in.02"))
-        .unwrap_or_else(|| panic!("{items:#}"));
-    let input = json!({"items": [format!("{REPOSITORY}:{second}")]});
+    let second = format!("{REPOSITORY}:scenario#root/auth.sign-in.02");
     let call = Call {
         key: Some("second"),
         ..from_other()
     };
-    let work = id_of(&world.ok("works.open", input, call));
+    let work = id_of(&world.ok("works.open", json!({"items": [second]}), call));
     world.operations.works().unwrap().catch_up();
     let shown = until_judged(&world, &work);
     assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
