@@ -124,6 +124,11 @@ AUDIT_PATHS = (
 
 # Contract tests that assert `.github/workflows/test.yml` and the ATIP fixture agree.
 ATIP_CONTRACT_TESTS = ("atip_catalog_contract", "atip_batch_element_refusal")
+# The guard of released record kinds (crates/canon-model/tests/kind_stability.rs) holds this tree against every release
+# tag: it runs whenever canon-model can have changed, in `rust-pr-tests`, the one pull request job that checks out the tags.
+KIND_GUARD = "kind_stability"
+# What runs when the change cannot be read.
+FALLBACK_TESTS = (*ATIP_CONTRACT_TESTS, KIND_GUARD)
 
 # Non-crate paths verified by specific Rust integration test targets. Touching
 # any of these both fails closed to the full workspace unit suite and adds the
@@ -267,7 +272,7 @@ def decide(
         return _format_result(
             all_crates=all_crates,
             affected=list(all_crates),
-            changed_tests=list(ATIP_CONTRACT_TESTS),
+            changed_tests=list(FALLBACK_TESTS),
             tests_duckdb=False,
             atip_changed=True,
             launcher_changed=True,
@@ -300,7 +305,7 @@ def decide(
         affected = expand_reverse_deps(direct, reverse_deps) if direct else []
 
     cli_affected = "canon-cli" in affected
-    selected_tests: set[str] = set()
+    selected_tests: set[str] = {KIND_GUARD} if "canon-model" in affected else set()
     tests_duckdb = False
 
     # Include any directly modified top-level integration test file across crates.
@@ -402,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         result = _format_result(
             all_crates=[],
             affected=["workspace"],
-            changed_tests=list(ATIP_CONTRACT_TESTS),
+            changed_tests=list(FALLBACK_TESTS),
             tests_duckdb=False,
             atip_changed=True,
             launcher_changed=True,

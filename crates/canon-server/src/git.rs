@@ -142,7 +142,7 @@ impl Git {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(&broken)?;
+            .map_err(broken)?;
         if let Some(mut pipe) = child.stdin.take() {
             let bytes = std::mem::take(&mut self.stdin);
             // git may end without reading it all; its exit status says whether that is a failure
@@ -152,9 +152,9 @@ impl Git {
         let stderr = collect(child.stderr.take());
         let stopped = |command: String, limit| GitError::Stopped { command, limit };
         let deadline = Instant::now() + self.limit;
-        let Some(ended) = wait(&mut child, deadline).map_err(&broken)? else {
+        let Some(ended) = wait(&mut child, deadline).map_err(broken)? else {
             // only git itself is killed: its transport helper ends when the pipe between them closes
-            child.kill().and_then(|()| child.wait()).map_err(&broken)?;
+            child.kill().and_then(|()| child.wait()).map_err(broken)?;
             return Err(stopped(self.name, self.limit));
         };
         let left = || deadline.saturating_duration_since(Instant::now()) + Duration::from_secs(1);
