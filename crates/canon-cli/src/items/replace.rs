@@ -150,5 +150,8 @@ fn replace(args: &ItemReplaceArgs) -> Result<(ItemLineReport, bool), CliError> {
 }
 
 pub(crate) fn run_replace(args: &ItemReplaceArgs) -> u8 {
+    if args.moved {
+        return super::gone::run_moved(args);
+    }
     act::emit("canon items replace", args.json, replace(args), say)
 }

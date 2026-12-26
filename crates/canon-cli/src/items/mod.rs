@@ -5,6 +5,7 @@
 //! [`States`] says with them and with the works which of the six states an item has. No opening of a work reads a line.
 
 pub(crate) mod defer;
+pub(crate) mod gone;
 mod lines;
 pub(crate) mod mark;
 pub(crate) mod replace;

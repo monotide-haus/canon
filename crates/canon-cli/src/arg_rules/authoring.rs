@@ -94,8 +94,11 @@ pub(crate) static TABLES: Tables = Tables {
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
         ("works search", &[Rule::at_least_one(&["word", "item"])]),
         ("items replace", &[
-            Rule::exactly_one(&["item", "source"]),
-            Rule::exactly_one(&["same", "changed", "split", "dropped"]),
+            Rule::exactly_one(&["item", "source", "moved"]),
+            Rule::exactly_one(&["same", "changed", "split", "dropped", "moved"]),
+            Rule::requires("moved", &["diff"]),
+            Rule::requires("dry-run", &["moved"]),
+            Rule::forbids("moved", &["idempotency-key"]),
             Rule::requires("source", &["dropped"]),
             Rule::forbids("source", &["by"]),
             Rule::requires("dropped", &["decision"]),

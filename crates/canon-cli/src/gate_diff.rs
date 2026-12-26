@@ -81,6 +81,23 @@ pub fn start(repo: &Path, range: &str) -> Result<String, CliError> {
     commit(right)?;
     commit(left)
 }
+/// The two commits whose items a range is compared by: where it begins, moved to the fork as in [`read`] because what left
+/// the default branch before the fork is not this change's loss, and where it ends; `None` for the working tree.
+pub(crate) fn ends(repo: &Path, range: &str) -> Result<(String, Option<String>), CliError> {
+    let trimmed = &*checked(range)?;
+    if let Begins::AtFork(ends) = begins(repo, trimmed) {
+        return Ok(ends);
+    }
+    let base = start(repo, trimmed)?;
+    let Some((_, head)) = trimmed
+        .split_once("...")
+        .or_else(|| trimmed.split_once(".."))
+    else {
+        return Ok((base, None));
+    };
+    let head = crate::git_rev::resolve_rev(repo, if head.is_empty() { "HEAD" } else { head })?;
+    Ok((base, Some(head)))
+}
 
 /// Read the changes of `range` via `GitCall`.
 pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
