@@ -16,7 +16,7 @@ use rusqlite::{params, OptionalExtension as _};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::count::{counted_named, Tree, Unread};
+use super::count::{count, Tree, Unread};
 use super::{load_roadmap_section, milestones};
 use crate::cli_error::{failed, CliError};
 use crate::items::{scenarios, Fate, Lines};
@@ -177,14 +177,20 @@ fn of_files(repo: &Path, here: &str, items: &Items, left_out: &[(String, String)
     let is_dropped = |id: &str| lines.dropped(id).is_some() || lines.is_retired(id);
     for milestone in roadmap {
         let links = &milestone.links;
+        let mut counted = Vec::new();
         for name in &links.items {
-            if matches!(lines.fate(name), Fate::Unknown) {
+            let item = ItemRef::parse(name, here);
+            // as for its state, a milestone counts the items of its own repository
+            if item.repository != here {
+                continue;
+            }
+            if matches!(lines.fate(&item.item), Fate::Unknown) {
                 noted.unread.push(format!(
                     "`{name}`: the lines about it lead back to where they began"
                 ));
             }
+            counted.extend(count(&item.item, &tree, &lines, &is_dropped).0);
         }
-        let (counted, _) = counted_named(&links.items, here, &tree, &lines, &is_dropped);
         let mut names = BTreeSet::new();
         for id in &counted {
             let became = lines.became(id).into_iter().map(|(from, _)| from);
@@ -455,8 +461,7 @@ impl<'p> Roadmaps<'p> {
             .flat_map(|(_, opening)| &opening.targets)
             .map(|target| ItemRef::parse(target, &found.repository))
             .collect();
-        let mut membership =
-            self.judge(&found.repository, Some(found.key), &found.id, &targets)?;
+        let mut membership = self.judge(&found.repository, Some(found.key), &found.id, &targets)?;
         if found.hidden {
             let unknown = membership.milestones_unknown.get_or_insert_default();
             unknown.not_read.push(Unread {

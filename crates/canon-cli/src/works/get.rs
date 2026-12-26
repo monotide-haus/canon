@@ -231,7 +231,10 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
         "milestones",
         report.membership.text(here).unwrap_or_default(),
     );
-    part("off the roadmap", report.off_roadmap.clone().unwrap_or_default());
+    part(
+        "off the roadmap",
+        report.off_roadmap.clone().unwrap_or_default(),
+    );
     part("delivers", report.deliverables.join(", "));
     part("directives", report.directives.join(", "));
     part("for", report.given.receiver.clone().unwrap_or_default());

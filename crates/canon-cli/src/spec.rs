@@ -133,6 +133,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("ITEM_ID", ValueType::String),
     ("KEY", ValueType::String),
     ("MEANING", ValueType::String),
+    ("MILESTONE_ID", ValueType::String),
     ("NAME", ValueType::String),
     ("NAME@VERSION", ValueType::String),
     ("PATH_OR_EFFECT", ValueType::String),

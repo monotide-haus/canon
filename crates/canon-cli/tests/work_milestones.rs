@@ -128,7 +128,13 @@ fn works_milestone_01_a_work_on_an_item_a_milestone_counts_is_of_that_milestone(
     );
     shop.ok(
         "ada",
-        &["items", "replace", "design#login", "--same", "design#sign-in"],
+        &[
+            "items",
+            "replace",
+            "design#login",
+            "--same",
+            "design#sign-in",
+        ],
     );
     assert_eq!(ids(&get(&shop, &below)), ["first"]);
 
@@ -217,7 +223,10 @@ fn works_milestone_04_an_opening_on_no_milestone_is_refused_until_it_says_why() 
     // a milestone that counts the item later has the work, and the reason stays
     roadmap(
         &shop,
-        &[("first", json!({"items": ["design#login", "design#payment"]}))],
+        &[(
+            "first",
+            json!({"items": ["design#login", "design#payment"]}),
+        )],
     );
     let answer = get(&shop, &off);
     assert_eq!(ids(&answer), ["first"]);
@@ -237,10 +246,7 @@ fn works_milestone_05_only_an_opening_asks_and_only_where_the_setting_is() {
     shop.ok("ada", &["works", "release", &open]);
     shop.ok("bo", &["works", "claim", &open]);
     write(shop.repo(), ".home/draft.md", "## Next\n\nGo on.\n");
-    shop.ok(
-        "bo",
-        &["works", "save", &open, "--file", ".home/draft.md"],
-    );
+    shop.ok("bo", &["works", "save", &open, "--file", ".home/draft.md"]);
     shop.ok(
         "bo",
         &[
@@ -300,7 +306,10 @@ fn works_milestone_07_what_cannot_be_read_is_unknown_never_none_and_asks_nothing
     let unknown = |work: &str| {
         let answer = get(&shop, work);
         let out = answer["milestonesUnknown"]["notRead"].clone();
-        assert!(out.as_array().is_some_and(|out| !out.is_empty()), "{answer:#}");
+        assert!(
+            out.as_array().is_some_and(|out| !out.is_empty()),
+            "{answer:#}"
+        );
         answer
     };
     unknown(&missing);
@@ -356,7 +365,8 @@ fn works_milestone_08_a_work_recorded_elsewhere_is_judged_by_the_roadmap_of_its_
 }
 
 #[test]
-fn works_milestone_09_a_repository_that_is_not_read_is_unknown_and_one_that_may_not_be_is_a_count() {
+fn works_milestone_09_a_repository_that_is_not_read_is_unknown_and_one_that_may_not_be_is_a_count()
+{
     let mut server = Server::of(["acme/records".to_string(), "acme/shop".to_string()]);
     server.without_code = Some("acme/records");
     let shop = server.shop("acme/shop");
