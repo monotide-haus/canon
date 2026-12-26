@@ -321,6 +321,8 @@ impl Host {
 
 impl Drop for Host {
     fn drop(&mut self) {
+        // a test that failed while a push was held: the server's thread waits for this
+        self.manner.release();
         self.server.unblock();
         if let Some(thread) = self.thread.take() {
             thread.join().unwrap();
