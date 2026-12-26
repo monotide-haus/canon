@@ -14,7 +14,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use fixture::{canon_binary, git};
-use git_host::Host;
+use git_host::{Host, Push};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -143,7 +143,13 @@ impl Place {
     }
 
     fn serve(&self) -> Served<'_> {
-        let home = self.folder("home");
+        let served = self.start();
+        self.log_in(&served);
+        served
+    }
+
+    /// The server, once it listens; nobody is logged in to it yet.
+    fn start(&self) -> Served<'_> {
         let mut child = self
             .command(&["serve", "--listen", "127.0.0.1:0"])
             .stderr(Stdio::piped())
@@ -163,17 +169,20 @@ impl Place {
                 eprintln!("{line}");
             }
         });
-        let served = Served {
+        Served {
             place: self,
             child,
             url: format!("http://{address}"),
-        };
-        let name = format!("host-{}", address.rsplit(':').next().unwrap());
+        }
+    }
+
+    fn log_in(&self, served: &Served<'_>) {
+        let name = format!("host-{}", served.url.rsplit(':').next().unwrap());
         let token = self.done(&["tokens", "create", "--name", &name, "--repositories", "*"]);
         let mut login = served
             .command(WORK, ADA)
             .args(["login", "--token-stdin"])
-            .current_dir(&home)
+            .current_dir(self.folder("home"))
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .spawn()
@@ -183,7 +192,43 @@ impl Place {
             .unwrap();
         drop(pipe);
         assert!(login.wait().unwrap().success());
-        served
+    }
+
+    /// Runs `canon-server <args>`, which makes [`WORK`], up to the point where the git host has its records and the folder is
+    /// not in place yet. The host keeps its answer until the test releases it, and answers nobody else meanwhile, so from
+    /// here on the settings name a second host over the same records: the call, and the first host.
+    fn making_held(&mut self, args: &[&str]) -> (Child, Host) {
+        let first = self.host.as_ref().unwrap();
+        first
+            .manner
+            .next
+            .lock()
+            .unwrap()
+            .push_back(Push::AnswerHeld);
+        let mut making = self
+            .command(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let sent = self.folder("records/acme-work.git").join("refs/heads/main");
+        let since = Instant::now();
+        while !sent.exists() {
+            if making.try_wait().unwrap().is_some() || since.elapsed() > Duration::from_secs(60) {
+                drop(making.kill());
+                let out = making.wait_with_output().unwrap();
+                panic!(
+                    "{args:?}: the host never had the records: {}{}",
+                    String::from_utf8_lossy(&out.stdout),
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let beside = Host::start(self.folder("records"), |user, secret| {
+            (user, secret) == ("canon", "secret")
+        });
+        (making, self.host.replace(beside).unwrap())
     }
 }
 
@@ -298,6 +343,71 @@ fn problems(answer: &Value) -> Vec<(u64, &str)> {
             )
         })
         .collect()
+}
+
+/// The serving process looks at the git host at its start and every minute, and fetches a repository it does not have. A
+/// closed one whose records are on the host and whose folder is not in place yet must stay the business of who makes it.
+#[test]
+fn server_moving_a_closed_repository_is_not_opened_by_the_server_that_runs_while_it_is_made() {
+    for restores in [false, true] {
+        let mut place = Place::hosted();
+        let out = place.folder("backup").display().to_string();
+        let mut args = vec!["create", "--repository", WORK, "--closed"];
+        if restores {
+            place.done(&args);
+            place.done(&["backup", "--out", &out]);
+            place.aside(WORK, "work");
+            // a backup is brought back when the host lost the records
+            let bare = place.folder("records/acme-work.git");
+            fs::remove_dir_all(&bare).unwrap();
+            let init = ["init", "-q", "--bare", "--initial-branch=main", "."];
+            git(&place.folder("records/acme-work.git"), &init);
+            args = vec!["restore", "--repository", WORK, "--from", &out];
+        }
+        let (making, first) = place.making_held(&args);
+        // git gives a push up after 20 s without an answer, so nothing slow happens while this one is held
+        let served = place.start();
+        let folder = place.folder("data").join("repos").join(WORK);
+        // the server's first look at the host, which takes well under a second here, comes while the push is held
+        let since = Instant::now();
+        while since.elapsed() < Duration::from_secs(5) {
+            assert!(!folder.exists(), "{args:?}: the server made it, open");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        first.manner.release();
+        let (ok, made) = answer(&making.wait_with_output().unwrap());
+        assert!(ok, "{args:?}: {made:#}");
+        assert_eq!(made["data"]["closed"], true, "{args:?}: {made:#}");
+        place.log_in(&served);
+        let refused = served.no(WORK, ADA, &["works", "list"], "UPSTREAM_UNAVAILABLE");
+        assert_eq!(refused["reason"], "MOVING_IN", "{args:?}: {refused:#}");
+    }
+}
+
+#[test]
+fn server_moving_a_making_that_is_killed_after_the_host_has_the_records_leaves_it_closed() {
+    let mut place = Place::hosted();
+    let create = ["create", "--repository", WORK, "--closed"];
+    let (mut making, first) = place.making_held(&create);
+    making.kill().unwrap();
+    making.wait().unwrap();
+    first.manner.release();
+    // the one that is gone holds up nobody
+    let refusal = place.refused(&create);
+    assert!(refusal.to_string().contains("git host"), "{refusal}");
+    let served = place.serve();
+    let since = Instant::now();
+    loop {
+        let answer = served.say(WORK, ADA, &["works", "list"]);
+        assert!(answer["ok"] != true, "open: {answer:#}");
+        if answer["error"]["reason"] == "MOVING_IN" {
+            break;
+        }
+        assert!(since.elapsed() < Duration::from_secs(60), "{answer:#}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    place.done(&["open", "--repository", WORK]);
+    served.ok(WORK, ADA, &["works", "list"]);
 }
 
 #[test]

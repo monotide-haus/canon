@@ -38,8 +38,9 @@ use crate::run::{
     Repositories, Repository, StoreError, Writer, RECORDS_REF,
 };
 use crate::store::{
-    at, commit_object, entries, history, init, record_places, records_tip, refill, revision,
-    set_aside, settle, unavailable, unlock, Note, Store, CANON_YAML, REVISION,
+    at, commit_object, entries, history, init, is_closed, record_places, records_tip, refill,
+    revision, set_aside, set_closed, settle, unavailable, unlock, Note, Store, CANON_YAML,
+    REVISION,
 };
 
 /// The branch of the records on the host.
@@ -1486,6 +1487,10 @@ impl Store {
         let remote = host.remote(repository).map_err(unavailable)?;
         let tips = host_tips(folder, &remote).map_err(unavailable)?;
         no_records(&tips)?;
+        // before the records are there for another process to fetch
+        let making = self.making(repository);
+        let note = if is_closed(folder)? { "closed" } else { "" };
+        at("write", &making, fs::write(&making, note))?;
         self.know_pins(repository, folder, &remote, tips.pins)
             .map_err(unavailable)?;
         let local = records_tip(folder)?;
@@ -1664,6 +1669,11 @@ impl Store {
             // without the code host the records are there all the same; its branches come with the next refresh
             if let Err(why) = code.fetch_into(repository, folder) {
                 log("refresh", repository, &json!({"error": why.to_string()}));
+            }
+            // a closed repository that was cut off in its making stays closed
+            let making = self.making(repository);
+            if at("read", &making, fs::metadata(&making))?.len() > 0 {
+                set_closed(folder, true)?;
             }
             settle(folder)?;
             unchanged(folder, folder, &entries(folder, RECORDS_REF, &[])?)?;

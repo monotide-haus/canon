@@ -85,7 +85,7 @@ fn rewritten() -> Shop {
 }
 
 #[test]
-fn an_item_that_left_the_files_gets_a_line_that_says_where_it_went() {
+fn milestones_lines_10_an_item_that_left_the_files_gets_a_line_that_says_where_it_went() {
     let shop = rewritten();
     let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
     let said = shop.ok(
@@ -138,8 +138,19 @@ fn an_item_that_left_the_files_gets_a_line_that_says_where_it_went() {
         "design#link",
     ];
     assert_eq!(
-        shop.ok("ada", &split)["to"],
+        shop.ok("bo", &split)["to"],
         json!(["design#code", "design#link"])
+    );
+    // an id that is gone is in no list; a word about it is refused with where it leads
+    let leads_to = || {
+        let note = ["items", "mark", "design#lockout", "note", "--reason", "why"];
+        let error = refused(&shop, &note, "ITEM_LINE_CONFLICT");
+        error["message"].as_str().unwrap().to_string()
+    };
+    let said = leads_to();
+    assert!(
+        said.contains("is split into `design#code`, `design#link`"),
+        "{said}"
     );
     // a later line wins, and every line stays
     let dropped = [
@@ -152,12 +163,47 @@ fn an_item_that_left_the_files_gets_a_line_that_says_where_it_went() {
         "--instead",
         "design#code",
     ];
-    assert_eq!(shop.ok("ada", &dropped)["event"], "dropped");
-    assert_eq!(files(shop.repo()).len(), 3);
+    let dropped = shop.ok("cy", &dropped);
+    assert_eq!(dropped["event"], "dropped");
+    let said = leads_to();
+    assert!(said.contains("is dropped for `design#code`"), "{said}");
+    assert!(!said.contains("design#link"), "{said}");
+    // each record says who wrote it, and on which commit
+    let mut written: Vec<[Value; 3]> = files(shop.repo())
+        .iter()
+        .map(|file| {
+            let record: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+            [
+                record["event"].clone(),
+                record["actor"]["agent_id"].clone(),
+                record["code_commit"].clone(),
+            ]
+        })
+        .collect();
+    written.sort_by_key(|[event, ..]| event.to_string());
+    let by = |event: &str, who: &str| [json!(event), json!(who), json!(commit)];
+    assert_eq!(
+        written,
+        [by("dropped", "cy"), by("same", "ada"), by("split", "bo")]
+    );
+    // when the section is in the file again, the list shows the state its last line gave it
+    write(
+        shop.repo(),
+        "docs/design.md",
+        &format!("{REWRITTEN}\n## Lockout {{#lockout}}\n"),
+    );
+    let listed = item(&shop, "design#lockout");
+    assert_eq!(
+        (&listed["state"], &listed["grounds"]),
+        (
+            &json!("dropped"),
+            &json!([{"kind": "line", "id": dropped["id"], "event": "dropped"}])
+        )
+    );
 }
 
 #[test]
-fn a_line_that_nobody_could_follow_or_check_is_refused() {
+fn milestones_lines_11_a_line_that_nobody_could_follow_or_check_is_refused() {
     let shop = rewritten();
     let replace = |more: &[&'static str], code: &str| {
         refused(
@@ -256,7 +302,7 @@ fn a_line_that_nobody_could_follow_or_check_is_refused() {
 }
 
 #[test]
-fn a_line_that_leads_back_is_refused_until_the_old_item_is_said_to_be_back() {
+fn milestones_lines_12_a_line_that_leads_back_is_refused_until_the_old_item_is_said_to_be_back() {
     let shop = shop();
     write(shop.repo(), "docs/more.md", "## Sign in {#sign-in}\n");
     let replace = |from: &'static str, to: &'static str| ["items", "replace", from, "--same", to];
@@ -293,7 +339,7 @@ fn a_line_that_leads_back_is_refused_until_the_old_item_is_said_to_be_back() {
 }
 
 #[test]
-fn a_source_that_leaves_the_settings_is_dropped_in_one_line() {
+fn milestones_lines_14_a_source_that_leaves_the_settings_is_dropped_in_one_line() {
     let shop = shop();
     let one = shop.opened("ada", &["design#login"]);
     git(shop.repo(), &["switch", "-qc", "design"]);
@@ -322,7 +368,7 @@ fn a_source_that_leaves_the_settings_is_dropped_in_one_line() {
 }
 
 #[test]
-fn the_same_key_records_one_line_and_another_call_with_it_is_refused() {
+fn milestones_lines_17_the_same_key_records_one_line_and_another_call_with_it_is_refused() {
     let shop = shop();
     let note = |reason: &'static str| {
         [
@@ -353,7 +399,7 @@ fn the_same_key_records_one_line_and_another_call_with_it_is_refused() {
 }
 
 #[test]
-fn a_repeat_on_a_server_finds_its_line_and_records_nothing() {
+fn milestones_lines_17_a_repeat_on_a_server_finds_its_line_and_records_nothing() {
     let shop = shop();
     let mut place = served(&shop, true);
     let args = [
@@ -376,7 +422,8 @@ fn a_repeat_on_a_server_finds_its_line_and_records_nothing() {
 }
 
 #[test]
-fn a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_it_looks_again() {
+fn milestones_lines_20_and_21_a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_it_looks_again(
+) {
     let shop = shop();
     write(
         shop.repo(),
@@ -454,7 +501,7 @@ fn a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_
 }
 
 #[test]
-fn each_word_shows_in_the_state_with_the_line_it_stands_on() {
+fn milestones_lines_01_each_word_shows_in_the_state_with_the_line_it_stands_on() {
     let shop = shop();
     let defer = |item: &'static str| {
         [
@@ -541,7 +588,7 @@ fn each_word_shows_in_the_state_with_the_line_it_stands_on() {
 }
 
 #[test]
-fn a_deferral_that_ran_out_leaves_the_item_open() {
+fn milestones_lines_02_a_deferral_that_ran_out_leaves_the_item_open() {
     let shop = shop();
     line(
         &shop,
@@ -556,7 +603,8 @@ fn a_deferral_that_ran_out_leaves_the_item_open() {
 }
 
 #[test]
-fn a_built_item_with_a_new_open_work_is_in_work_and_a_new_name_keeps_what_was_built() {
+fn milestones_lines_03_a_built_item_with_a_new_open_work_is_in_work_and_a_new_name_keeps_what_was_built(
+) {
     let shop = shop();
     let build = |id: &str, item: &str, seq: u32| {
         shop.record(
@@ -622,7 +670,8 @@ fn a_built_item_with_a_new_open_work_is_in_work_and_a_new_name_keeps_what_was_bu
 }
 
 #[test]
-fn an_id_a_source_has_retired_hands_its_results_on_until_a_line_says_otherwise() {
+fn milestones_lines_16_an_id_a_source_has_retired_hands_its_results_on_until_a_line_says_otherwise()
+{
     let shop = shop();
     write(
         shop.repo(),
@@ -675,7 +724,7 @@ fn an_id_a_source_has_retired_hands_its_results_on_until_a_line_says_otherwise()
 }
 
 #[test]
-fn of_two_surveys_the_row_of_the_last_one_counts() {
+fn milestones_lines_04_of_two_surveys_the_row_of_the_last_one_counts() {
     let shop = shop();
     let survey = |id: &str, day: u32, state: &str| {
         let list = json!([{"id": "design#login"}, {"id": "scenario#root/auth.login.01"}, {"id": "standing#tests"}]);
@@ -782,7 +831,8 @@ fn with_scenarios(count: u32) -> Shop {
 }
 
 #[test]
-fn a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_shipped() {
+fn milestones_lines_05_a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_shipped(
+) {
     let shop = with_scenarios(2);
     review(&shop, "auth.login.01");
     // proven and reviewed, and not shipped
@@ -807,7 +857,7 @@ fn a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_
 }
 
 #[test]
-fn a_section_that_moved_keeps_the_scenarios_whose_brief_links_its_old_place() {
+fn milestones_lines_06_a_section_that_moved_keeps_the_scenarios_whose_brief_links_its_old_place() {
     let shop = with_scenarios(1);
     let repo = shop.repo();
     review(&shop, "auth.login.01");
@@ -860,7 +910,7 @@ fn a_section_that_moved_keeps_the_scenarios_whose_brief_links_its_old_place() {
 }
 
 #[test]
-fn a_word_about_an_id_that_went_elsewhere_is_refused_with_the_id_it_has_now() {
+fn milestones_lines_13_a_word_about_an_id_that_went_elsewhere_is_refused_with_the_id_it_has_now() {
     let shop = shop();
     write(
         shop.repo(),
@@ -917,7 +967,7 @@ fn a_word_about_an_id_that_went_elsewhere_is_refused_with_the_id_it_has_now() {
 }
 
 #[test]
-fn the_last_row_counts_under_whichever_name_a_survey_had_the_item() {
+fn milestones_lines_04_the_last_row_counts_under_whichever_name_a_survey_had_the_item() {
     let shop = shop();
     write(shop.repo(), "docs/more.md", "## Sign in {#sign-in}\n");
     let survey = |id: &str, day: u32, item: &str, state: &str| {
@@ -945,7 +995,7 @@ fn the_last_row_counts_under_whichever_name_a_survey_had_the_item() {
 }
 
 #[test]
-fn a_dropped_source_drops_what_is_gone_and_nothing_that_stands_in_the_design() {
+fn milestones_lines_15_a_dropped_source_drops_what_is_gone_and_nothing_that_stands_in_the_design() {
     let shop = shop();
     let settings = std::fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
     let drop = [
@@ -988,7 +1038,7 @@ fn a_dropped_source_drops_what_is_gone_and_nothing_that_stands_in_the_design() {
 }
 
 #[test]
-fn an_item_that_left_the_default_branch_is_found_where_the_range_begins() {
+fn milestones_lines_18_an_item_that_left_the_default_branch_is_found_where_the_range_begins() {
     let shop = shop();
     let repo = shop.repo();
     write(repo, "docs/design.md", REWRITTEN);
@@ -1016,7 +1066,7 @@ fn an_item_that_left_the_default_branch_is_found_where_the_range_begins() {
 }
 
 #[test]
-fn a_part_that_keeps_the_id_of_what_was_split_is_looked_at_again_too() {
+fn milestones_lines_22_a_part_that_keeps_the_id_of_what_was_split_is_looked_at_again_too() {
     let shop = shop();
     write(shop.repo(), "docs/more.md", "## Link {#link}\n");
     shop.record(
@@ -1054,7 +1104,7 @@ fn a_part_that_keeps_the_id_of_what_was_split_is_looked_at_again_too() {
 }
 
 #[test]
-fn a_repository_without_lines_answers_as_before() {
+fn milestones_lines_07_a_repository_without_lines_answers_as_before() {
     let shop = shop();
     let listed = item(&shop, "design#login");
     assert_eq!(
@@ -1068,7 +1118,7 @@ fn a_repository_without_lines_answers_as_before() {
 }
 
 #[test]
-fn a_line_that_does_not_read_is_named_and_hides_no_other() {
+fn milestones_lines_08_a_line_that_does_not_read_is_named_and_hides_no_other() {
     let shop = shop();
     shop.ok(
         "ada",
@@ -1088,7 +1138,7 @@ fn a_line_that_does_not_read_is_named_and_hides_no_other() {
 }
 
 #[test]
-fn a_line_git_would_ignore_is_refused_with_the_rule_to_change() {
+fn milestones_lines_19_a_line_git_would_ignore_is_refused_with_the_rule_to_change() {
     let shop = shop();
     write(shop.repo(), ".gitignore", ".canon/ledger/*\n");
     let args = ["items", "mark", "design#shop", "note", "--reason", "why"];
@@ -1099,7 +1149,7 @@ fn a_line_git_would_ignore_is_refused_with_the_rule_to_change() {
 
 /// Counted by the binary itself: a clock would tell the machine, not the command.
 #[test]
-fn opening_a_work_reads_no_line_however_many_there_are() {
+fn milestones_lines_09_opening_a_work_reads_no_line_however_many_there_are() {
     let shop = shop();
     for n in 0..30 {
         line(
