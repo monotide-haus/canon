@@ -773,10 +773,10 @@ fn warnings_of(run: &Run, output: &str) -> Vec<Warning> {
             .and_then(|envelope| serde_json::from_value(envelope["meta"]["warnings"].clone()).ok())
             .unwrap_or_default();
     }
-    // a run about works warns of one thing
+    // what a run about works says beside its answer is what its caller was told
     run.stderr
         .lines()
-        .map(|line| Warning::new("WORK_TAKEN_OVER", line))
+        .map(|line| Warning::new(crate::works::notices::code_of(line), line))
         .collect()
 }
 

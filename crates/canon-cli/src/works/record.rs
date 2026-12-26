@@ -376,7 +376,7 @@ pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError
     crate::write_mode::check_kinds_writable(&config, &[RecordKind::ItemEvent])?;
     let store = crate::stores::open_store(&config)
         .map_err(|error| crate::read_cause::store_cli_error(&error))?;
-    store.persist(line).map(drop).map_err(|error| {
+    store.persist(line).map_err(|error| {
         crate::cli_error::failed(
             "WRITE_FAILED",
             format!("the line could not be recorded: {error}; no record of this call is left"),
@@ -384,5 +384,9 @@ pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError
         .hint(atip::Hint::text(crate::served::operators(
             "check that `.canon/ledger` is writable and has space, then run the command again",
         )))
-    })
+    })?;
+    if place.served {
+        super::notices::of_others(place, line)?;
+    }
+    Ok(())
 }

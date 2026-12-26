@@ -8,7 +8,7 @@ use super::db::DbError;
 use super::find::{self, Found};
 use super::place::{reader, Place};
 use super::report::{Answered, Branch, WorkReport};
-use super::{claim, found, hold, merged, view};
+use super::{claim, found, hold, merged, notices, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -185,6 +185,11 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         answers: answers(&found),
         unanswered: unanswered(&place, &found)?,
         said_twice: found.work.said_twice(),
+        not_looked_at_since: if found.hidden {
+            Vec::new()
+        } else {
+            notices::not_looked_at(&place, &found)?
+        },
         events: found.work.events.len(),
         record: args.events.then(|| found.work.events.clone()),
         work: line,
@@ -237,6 +242,10 @@ pub(crate) fn say(report: &WorkReport) {
         );
     }
     part("rows left", claim::some(&report.rows_left));
+    part(
+        "not looked at since it changed",
+        report.not_looked_at_since.join(", "),
+    );
     for wait in &report.waits {
         let mut said = format!("{} ({})", wait.on, wait.event);
         for more in [&wait.note, &wait.reference].into_iter().flatten() {

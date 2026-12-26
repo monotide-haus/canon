@@ -60,6 +60,7 @@ CREATE INDEX IF NOT EXISTS hold_session ON hold (actor, session);
 CREATE TABLE IF NOT EXISTS draft (repository TEXT NOT NULL, work TEXT NOT NULL, number INTEGER NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, at TEXT NOT NULL, body TEXT NOT NULL, states TEXT NOT NULL, PRIMARY KEY (repository, work, number)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS notice (id INTEGER PRIMARY KEY, actor TEXT NOT NULL, session TEXT NOT NULL, said TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS notice_session ON notice (actor, session);
+CREATE TABLE IF NOT EXISTS heard (repository TEXT NOT NULL, work TEXT NOT NULL, actor TEXT NOT NULL, session TEXT NOT NULL, item TEXT NOT NULL, line TEXT NOT NULL, PRIMARY KEY (repository, work, actor, session, item, line)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS request (repository TEXT NOT NULL, key TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (repository, key)) WITHOUT ROWID;
 ";
 
@@ -106,7 +107,7 @@ impl Db {
             [name],
         )?;
         tx.execute("DELETE FROM repository WHERE name = ?1", [name])?;
-        for kept in ["opening", "hold", "draft", "request"] {
+        for kept in ["opening", "hold", "draft", "request", "heard"] {
             tx.execute(&format!("DELETE FROM {kept} WHERE repository = ?1"), [name])?;
         }
         tx.commit()?;
@@ -150,7 +151,7 @@ impl Db {
         )?;
         if renamed {
             let tx = self.write()?;
-            for table in ["opening", "hold", "draft", "request"] {
+            for table in ["opening", "hold", "draft", "request", "heard"] {
                 tx.execute(
                     &format!(
                         "UPDATE OR REPLACE {table} SET repository = ?1 WHERE repository <> ?1"

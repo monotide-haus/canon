@@ -267,6 +267,10 @@ pub struct WorkReport {
     /// What two clones both did, where the first counts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub said_twice: Vec<String>,
+    /// The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> --looked
+    /// --for <work>` says so. Those of the repository the command runs in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_looked_at_since: Vec<String>,
     /// How many events the work has.
     pub events: usize,
     /// Every event whole; with `--events`.
@@ -274,7 +278,10 @@ pub struct WorkReport {
     pub record: Option<Vec<WorkEvent>>,
 }
 
-impl Report for WorkReport {}
+impl Report for WorkReport {
+    /// 1.1: `notLookedAtSince`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// The brief of the last hand-over.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

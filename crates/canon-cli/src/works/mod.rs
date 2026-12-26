@@ -23,6 +23,7 @@ pub(crate) mod list;
 pub(crate) mod look;
 pub(crate) mod machine;
 mod merged;
+pub(crate) mod notices;
 pub(crate) mod open;
 mod open_state;
 mod own;

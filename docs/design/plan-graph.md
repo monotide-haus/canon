@@ -76,13 +76,16 @@ A work about a list has a state for each row, done, open or not applicable, with
 - Each hold has a number that only grows. A late save with an older number is refused.
 - The draft of the next brief is saved while the work is held. A client keeps a copy on its machine.
 - Handing over is an event with a brief. Closing names the result of each deliverable, or says who took it over. For a merged branch canon offers the commit, or says that it found none. It asks no code host: it looks for the merge, and for a squash compares the whole change of the branch with the commits of the default branch. A branch that came in by a fast-forward looks like one without a commit of its own, and nothing is offered.
+- A hand-over names which of `Next`, `Facts`, `Changes` and `References` its brief has neither as a heading with text nor as a filled front-matter member, in English or in the language of the repository. It is made either way.
 - Asking a person, waiting for something and blocking another work are events too, and so is what ends them.
 
 ## Replacing a design {#replacement}
 
 When an edition of a design is replaced, or something is built anew, canon lists every item of the old one. Its author says of each: same, changed, split into others, or dropped. "Same" keeps its result and is not done again. "Dropped" names the decision. A merge that makes an item disappear without a line is refused.
 
-A decision that changes an item lists the places that name the item, and their holders are told.
+A decision that changes an item lists the places that name the item, and their holders are told. So are they when an item is dropped. A session is told once of each such line, in the answer of its next command, and `works get` names the changed items that nobody looked at for the work. A holder whose work is recorded in another repository of the server is told when the line is written.
+
+A brief lists the decisions it replaces under `Decisions this replaces`, one a line, as `<record>: <the answer then>`, the record as `items replace --decision` takes it. A line without a record or an answer is shown to whoever reviews and approves, and the record of the approval keeps it. It blocks nothing.
 
 A changed wording asks for nothing. A changed meaning is marked by whoever changes it, and the works and scenarios of that item show "not looked at since" until somebody looks.
 

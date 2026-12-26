@@ -101,8 +101,8 @@ impl ReadFolder {
     }
 }
 
-/// Brings what `db` holds of the repository `name`, whose folder is `repo`, up to date. The events of private works are read from
-/// the folder `private`; without one only their states are known.
+/// Brings what `db` holds of the repository `name`, whose folder is `repo`, up to date, and gives the items it read for it. The
+/// events of private works are read from the folder `private`; without one only their states are known.
 ///
 /// # Errors
 /// The records or the settings cannot be read, or the database cannot be used.
@@ -111,9 +111,10 @@ pub fn index(
     name: &str,
     repo: &Path,
     private: Option<&Path>,
-) -> Result<Indexed, IndexError> {
+) -> Result<(Indexed, Items), IndexError> {
     let (items, left_out) = Items::read_apart(repo).map_err(IndexError::Items)?;
-    index_with(db, name, repo, private, &items, &left_out)
+    let indexed = index_with(db, name, repo, private, &items, &left_out)?;
+    Ok((indexed, items))
 }
 
 /// [`index`] with the items of the repository, which the caller has read.

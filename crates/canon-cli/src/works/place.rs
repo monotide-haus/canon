@@ -6,7 +6,7 @@
 //! Without a server a run reads and checks on a copy of that database in memory. It goes on with the file ([`Place::settle`])
 //! when every check has passed and it writes, so a refused call leaves nothing behind. A read has nothing to keep, unless its
 //! session holds a work or lost one: that a holder is not silent, and that a former one was told, is known by the note alone
-//! ([`Place::answered`]).
+//! ([`Place::answered`]). So is what a holder was told of the items of its works ([`super::notices`]).
 
 use std::path::{Path, PathBuf};
 
@@ -21,6 +21,7 @@ use super::db::{Db, DbError};
 use super::hold::{self, Caller};
 use super::index::{index, index_with, IndexError, Indexed};
 use super::items::{Items, LeftOut};
+use super::notices;
 use crate::cli::AuthorArgs;
 use crate::cli_error::{refused, CliError};
 
@@ -48,6 +49,8 @@ pub(crate) struct Place {
     caller: Option<Caller>,
     /// What the caller was told by this run.
     told: Vec<String>,
+    /// The items of `here`, as the run that entered read them ([`Place::enter`]).
+    pub(crate) items: Items,
     /// Whether the call of `caller` has to be noted in the file.
     is_due: bool,
 }
@@ -185,6 +188,7 @@ impl Place {
                 is_copy: false,
                 caller: None,
                 told: Vec::new(),
+                items: Items::default(),
                 is_due: false,
             }
         } else {
@@ -212,6 +216,7 @@ impl Place {
                 is_copy: as_copy,
                 caller: None,
                 told: Vec::new(),
+                items: Items::default(),
                 is_due: false,
             }
         };
@@ -222,21 +227,23 @@ impl Place {
     /// is said as a warning.
     pub(crate) fn enter(repo: &Path, caller: Option<&Caller>) -> Result<Place, CliError> {
         let mut place = Place::open(repo, true)?;
-        place.read_records()?;
+        let (_, items) = place.read_records()?;
         place.caller = caller.cloned();
-        place.note_call()?;
+        place.note_call(&items)?;
+        place.items = items;
         Ok(place)
     }
 
-    fn note_call(&mut self) -> Result<(), CliError> {
+    fn note_call(&mut self, items: &Items) -> Result<(), CliError> {
         let Some(caller) = &self.caller else {
             return Ok(());
         };
+        notices::of_caller(self, caller, items)?;
         let called = hold::called(self.db.conn(), caller, Utc::now())?;
         self.is_due = called.noted || !called.told.is_empty();
         for said in called.told {
             if !self.told.contains(&said) {
-                crate::json_out::warn("WORK_TAKEN_OVER", said.clone());
+                crate::json_out::warn(notices::code_of(&said), said.clone());
                 self.told.push(said);
             }
         }
@@ -251,8 +258,9 @@ impl Place {
         }
         self.db = Db::of_repository(&self.repo, &self.here)?;
         self.is_copy = false;
-        self.read_records()?;
-        self.note_call()?;
+        let (_, items) = self.read_records()?;
+        self.note_call(&items)?;
+        self.items = items;
         Ok(true)
     }
 
@@ -293,12 +301,12 @@ impl Place {
         let mut place = Place::with_items(repo, items, left_out)?;
         place.note_seen()?;
         place.caller = Some(caller.clone());
-        place.note_call()?;
+        place.note_call(items)?;
         Ok(place)
     }
 
-    fn read_records(&mut self) -> Result<Indexed, CliError> {
-        let indexed = index(
+    fn read_records(&mut self) -> Result<(Indexed, Items), CliError> {
+        let read = index(
             &mut self.db,
             &self.here,
             &self.repo,
@@ -306,7 +314,7 @@ impl Place {
         )
         .map_err(index_error)?;
         self.note_seen()?;
-        Ok(indexed)
+        Ok(read)
     }
 
     /// Notes the sessions that called the server lately.
@@ -354,7 +362,7 @@ impl Place {
                 .forget(&place.here)
                 .map_err(|error| db_error(&error))?;
         }
-        let indexed = place.read_records()?;
+        let (indexed, _) = place.read_records()?;
         let changed = place.db.conn().total_changes() > before;
         Ok((place, indexed, changed))
     }

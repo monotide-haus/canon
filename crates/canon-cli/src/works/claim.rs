@@ -77,7 +77,8 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<Taken, CliE
             let by = &caller.actor;
             hold::tell(
                 &tx,
-                held,
+                &held.actor,
+                &held.session,
                 &format!("{by} holds the work {id} now, which you held: no call had come from your session for {} hours", silent_after / 3600),
             )?;
         }
