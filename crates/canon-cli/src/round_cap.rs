@@ -182,8 +182,8 @@ pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str)
     }
 }
 
-/// Whether the record named `key` can be a review or a finding of one of `changes`: one of theirs, or a name that tells no
-/// change.
+/// Whether the record named `key` can be a review, a finding or a decision (`change_state`) of one of `changes`: one of theirs,
+/// or a name that tells no change.
 pub(crate) fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
     match (kind, split_key(key)) {
         // `<project>_change_<id>` and `<project>_scenario_<id>`
@@ -192,6 +192,10 @@ pub(crate) fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
             Some(("scenario", _)) => false,
             _ => true,
         },
+        // `<change>`
+        (RecordKind::ChangeState, _) => {
+            canon_model::layout::unescape(key).is_none_or(|id| changes.contains(&id.as_str()))
+        }
         // `<change>_<round>_<seq>`
         (_, Some((id, rest)))
             if rest.split('_').count() == 2
@@ -203,7 +207,7 @@ pub(crate) fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
     }
 }
 
-/// The review and finding records of `repo` that do not read and can be of one of `changes`: each file's path from the
+/// The review, finding and `change_state` records of `repo` that do not read and can be of one of `changes`: each file's path from the
 /// repository's root, and why.
 pub(crate) fn unread_records(
     repo: &Path,
@@ -218,7 +222,11 @@ pub(crate) fn unread_records(
     let staging = GitTier::new(&staging_root);
     let archive_root = canon_store::archive::archive_root_of(&ledger_root);
     let mut found = Vec::new();
-    for kind in [RecordKind::Review, RecordKind::Finding] {
+    for kind in [
+        RecordKind::Review,
+        RecordKind::Finding,
+        RecordKind::ChangeState,
+    ] {
         let query = TierQuery::kind(kind);
         let archived = ledger
             .archive_names(kind)
@@ -272,7 +280,7 @@ pub(crate) fn whole_history(ctx: &GateContext, changes: &[&str]) -> Result<(), C
         &path,
         &path,
         &detail,
-        "a delegated decision is judged on every review and finding record of the change",
+        "a delegated decision is judged on every review, finding and approval record of the change",
     ))
 }
 
