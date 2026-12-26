@@ -206,6 +206,14 @@ impl Db {
             .transaction_with_behavior(TransactionBehavior::Immediate)?)
     }
 
+    /// [`Self::write`] only when nobody holds the write lock at this moment, for what a later run can write as well.
+    pub(crate) fn write_if_free(&self) -> rusqlite::Result<Transaction<'_>> {
+        self.conn.busy_timeout(Duration::ZERO)?;
+        let taken = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate);
+        self.conn.busy_timeout(BUSY)?;
+        taken
+    }
+
     /// [`Self::write`] for a run that asks its questions through [`Self::conn`]: what they say stays true until it commits.
     pub fn write_as_read(&self) -> Result<Transaction<'_>, DbError> {
         Ok(Transaction::new_unchecked(
