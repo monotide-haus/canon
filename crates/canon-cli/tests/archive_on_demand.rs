@@ -250,6 +250,7 @@ fn asking_about_one_change_opens_no_archived_record() {
         (&["briefs", "check", CHANGE][..], ExitCode::from(1)),
         (&review[..], ExitCode::SUCCESS),
         (&close[..], ExitCode::SUCCESS),
+        (&["workflows", "status", CHANGE][..], ExitCode::SUCCESS),
     ] {
         assert_eq!(archive_reads(dir.path(), args), (exit, 0), "canon {args:?}");
     }
