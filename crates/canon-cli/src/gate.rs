@@ -745,7 +745,7 @@ pub fn run_check(
     );
     // What the range takes away from the items of the design. It is of the diff, whichever changes are judged.
     let items = match diff.map(|range| crate::items::gone::judge(&repo, range)) {
-        None => Default::default(),
+        None => crate::items::gone::Judged::default(),
         Some(Ok(items)) => items,
         Some(Err(error)) => return error.emit("canon gate check", json),
     };

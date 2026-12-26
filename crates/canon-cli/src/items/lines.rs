@@ -355,7 +355,6 @@ impl Lines {
         self.events.is_empty()
     }
 
-
     /// The places of the lines about `item` and about the whole of its source, in order.
     fn places(&self, item: &str) -> Vec<usize> {
         let source = item.split('#').next().unwrap_or_default();
@@ -486,7 +485,12 @@ impl Lines {
         walk.ends
     }
 
-    fn walk(&self, item: &str, on_the_way: &mut Vec<String>, walk: &mut Walk) -> Result<(), Untold> {
+    fn walk(
+        &self,
+        item: &str,
+        on_the_way: &mut Vec<String>,
+        walk: &mut Walk,
+    ) -> Result<(), Untold> {
         if on_the_way.iter().any(|before| before == item) {
             return Err(Untold);
         }
@@ -853,16 +857,24 @@ mod tests {
     }
 
     #[test]
-    fn a_mark_that_names_an_id_that_is_no_item_is_followed_by_the_lines_and_never_reads_as_dropped() {
+    fn a_mark_that_names_an_id_that_is_no_item_is_followed_by_the_lines_and_never_reads_as_dropped()
+    {
         let marks = retired(
             &["d#c"],
-            &[("d#a", &["d#b"]), ("d#x", &["d#nowhere"]), ("d#two", &["d#c", "d#nowhere"])],
+            &[
+                ("d#a", &["d#b"]),
+                ("d#x", &["d#nowhere"]),
+                ("d#two", &["d#c", "d#nowhere"]),
+            ],
         );
         let lines = written(&[same("d#b", "d#c")]).marked(&marks);
         assert_eq!(lines.fate("d#a"), Fate::Same("d#c".into()));
         for unsaid in ["d#x", "d#two"] {
             assert_eq!(lines.fate(unsaid), Fate::Unknown, "{unsaid}");
-            assert!(!lines.is_retired(unsaid) && lines.dropped(unsaid).is_none(), "{unsaid}");
+            assert!(
+                !lines.is_retired(unsaid) && lines.dropped(unsaid).is_none(),
+                "{unsaid}"
+            );
         }
         // a line about where the named id went that drops it drops the old one too
         let lines = written(&[dropped("d#nowhere", &[])]).marked(&marks);

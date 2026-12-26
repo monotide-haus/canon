@@ -12,7 +12,8 @@ use serde_json::{json, Value};
 use works_shop::{git, said, shop, write, Shop};
 
 /// The design of the shop without `lockout`, with a sign-in beside the login.
-const CUT: &str = "# Shop {#shop}\n\n## Login {#login}\n\n## Sign in {#sign-in}\n\n## Payment {#payment}\n";
+const CUT: &str =
+    "# Shop {#shop}\n\n## Login {#login}\n\n## Sign in {#sign-in}\n\n## Payment {#payment}\n";
 
 /// Commits the design and the settings, not the records.
 fn commit(shop: &Shop) {
@@ -66,7 +67,10 @@ fn refused_for(shop: &Shop, reason: &str) -> Vec<String> {
     for (_, of, message) in &violations {
         assert_eq!(of, reason, "{message}");
     }
-    violations.into_iter().map(|(subject, ..)| subject).collect()
+    violations
+        .into_iter()
+        .map(|(subject, ..)| subject)
+        .collect()
 }
 
 /// The items of the advisory `kind`; none when there is none.
@@ -76,7 +80,9 @@ fn told(data: &Value, kind: &str) -> Vec<String> {
         return Vec::new();
     };
     let items = advisory["items"].as_array().unwrap().iter();
-    items.map(|item| item.as_str().unwrap().to_string()).collect()
+    items
+        .map(|item| item.as_str().unwrap().to_string())
+        .collect()
 }
 
 fn replace(shop: &Shop, args: &[&str]) -> Value {
@@ -165,7 +171,8 @@ fn milestones_gone_02_a_gone_id_is_refused_on_another_item_and_is_said_to_be_bac
 }
 
 #[test]
-fn milestones_gone_03_a_source_that_leaves_the_settings_needs_one_line_which_does_not_speak_for_a_later_loss() {
+fn milestones_gone_03_a_source_that_leaves_the_settings_needs_one_line_which_does_not_speak_for_a_later_loss(
+) {
     let shop = shop();
     let without = "storage: { mode: local }\n";
     changed(&shop, &[("canon.yaml", without)]);
@@ -180,7 +187,10 @@ fn milestones_gone_03_a_source_that_leaves_the_settings_needs_one_line_which_doe
     ] {
         assert!(message.contains(part), "{message}");
     }
-    replace(&shop, &["--source", "design", "--dropped", "--decision", "#1"]);
+    replace(
+        &shop,
+        &["--source", "design", "--dropped", "--decision", "#1"],
+    );
     passes(&shop);
     merged(&shop);
     // the source is configured again, and later an item leaves it
@@ -206,7 +216,9 @@ fn milestones_gone_04_moved_sections_pass_with_one_call_and_a_section_in_two_pla
         .unwrap();
     let call = message.split('`').nth(5).unwrap();
     assert!(
-        call.starts_with("canon items replace 'design#shop' --same 'design#docs/design.md/shop' --diff "),
+        call.starts_with(
+            "canon items replace 'design#shop' --same 'design#docs/design.md/shop' --diff "
+        ),
         "{subject}: {message}"
     );
     let words = canon_cli::shell::split_argv(call);
@@ -218,7 +230,10 @@ fn milestones_gone_04_moved_sections_pass_with_one_call_and_a_section_in_two_pla
     assert_eq!(shown["moved"].as_array().unwrap().len(), 3, "{shown}");
     assert_eq!((lines(&shop), shown["left"].clone()), (1, json!([])));
     let wrote = replace(&shop, &moved);
-    assert_eq!((lines(&shop), wrote["moved"].as_array().unwrap().len()), (4, 3));
+    assert_eq!(
+        (lines(&shop), wrote["moved"].as_array().unwrap().len()),
+        (4, 3)
+    );
     passes(&shop);
     // a second run finds nothing to write
     assert_eq!(replace(&shop, &moved)["moved"], json!([]));
@@ -241,7 +256,11 @@ fn milestones_gone_04_moved_sections_pass_with_one_call_and_a_section_in_two_pla
     for wrong in [
         &["items", "replace", "--moved"][..],
         &[&item[..], &moved].concat(),
-        &[&item[..], &["--dry-run", "--same", "design#docs/book.md/payment"]].concat(),
+        &[
+            &item[..],
+            &["--dry-run", "--same", "design#docs/book.md/payment"],
+        ]
+        .concat(),
     ] {
         let out = shop.run("ada", wrong);
         assert_eq!(out.status.code(), Some(2), "{wrong:?}: {}", said(&out));
@@ -267,7 +286,11 @@ fn milestones_gone_05_lost_sentences_and_unnamed_milestone_items_are_told_and_re
     let after = "# Shop {#shop}\n\n## Sign in {#sign-in}\n\nA code is sent\nby mail.\n\n## Payment {#payment}\n\nCards are taken. It is used once.\n";
     git(shop.repo(), &["switch", "-qC", "design"]);
     write(shop.repo(), "docs/design.md", after);
-    write(shop.repo(), "spec/roadmap.json", &roadmap(&["design#sign-in"]));
+    write(
+        shop.repo(),
+        "spec/roadmap.json",
+        &roadmap(&["design#sign-in"]),
+    );
     git(shop.repo(), &["add", "-A", "--", "docs", "spec"]);
     git(shop.repo(), &["commit", "-qm", "less"]);
     replace(&shop, &["design#login", "--same", "design#sign-in"]);
@@ -288,7 +311,11 @@ fn milestones_gone_05_lost_sentences_and_unnamed_milestone_items_are_told_and_re
         "{text}"
     );
     // the same words rewrapped are not lost
-    write(shop.repo(), "docs/design.md", &before.replace(". It", ".\nIt"));
+    write(
+        shop.repo(),
+        "docs/design.md",
+        &before.replace(". It", ".\nIt"),
+    );
     write(
         shop.repo(),
         "spec/roadmap.json",
@@ -321,7 +348,10 @@ fn milestones_gone_06_a_missing_base_fails_and_a_source_that_does_not_read_there
     let data = passes(&shop);
     let [unread] = told(&data, "items_not_compared").try_into().unwrap();
     assert!(unread.starts_with("screens: "), "{unread}");
-    let out = shop.run("ada", &["gate", "check", "--diff", "no-such..HEAD", "--json"]);
+    let out = shop.run(
+        "ada",
+        &["gate", "check", "--diff", "no-such..HEAD", "--json"],
+    );
     assert_eq!(out.status.code(), Some(2), "{}", said(&out));
     assert!(said(&out).contains("GATE_DIFF_INVALID"), "{}", said(&out));
     merged(&shop);

@@ -25128,7 +25128,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable` or `concurrent_events`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items` or `item_text_lost`.",
                 "type": "string"
               },
               "message": {
@@ -30718,10 +30718,26 @@
             "cli": {
               "valueName": "REF"
             },
-            "help": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
+            "help": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one; with --moved, the range whose items are compared",
             "name": "diff",
             "x-canon": {
               "option": "--diff"
+            }
+          },
+          {
+            "help": "Instead of one item: write the `same` line of every section of the range of --diff that has exactly one place at its end",
+            "name": "moved",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--moved"
+            }
+          },
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--dry-run"
             }
           },
           {
@@ -30773,7 +30789,8 @@
           {
             "names": [
               "item",
-              "source"
+              "source",
+              "moved"
             ],
             "rule": "exactlyOne"
           },
@@ -30782,9 +30799,37 @@
               "same",
               "changed",
               "split",
-              "dropped"
+              "dropped",
+              "moved"
             ],
             "rule": "exactlyOne"
+          },
+          {
+            "if": {
+              "name": "moved"
+            },
+            "require": [
+              "diff"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "dryRun"
+            },
+            "require": [
+              "moved"
+            ],
+            "rule": "requires"
+          },
+          {
+            "forbid": [
+              "idempotencyKey"
+            ],
+            "if": {
+              "name": "moved"
+            },
+            "rule": "forbids"
           },
           {
             "if": {
@@ -30895,7 +30940,13 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/ItemReplaceReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.1",
+            "when": "--moved is not given"
+          },
+          {
+            "schemaRef": "#/schemas/ItemMovedReport",
+            "schemaVersion": "1.1",
+            "when": "--moved is given"
           },
           {
             "batch": true,
@@ -31108,11 +31159,15 @@
                 "type": "string"
               },
               "diff": {
-                "description": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one",
+                "description": "Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one; with --moved, the range whose items are compared",
                 "type": "string"
               },
               "dropped": {
                 "description": "It is not built; goes with --decision",
+                "type": "boolean"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
                 "type": "boolean"
               },
               "idempotencyKey": {
@@ -31124,6 +31179,10 @@
                 "description": "The item that went, as `<source>#<item>`",
                 "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
                 "type": "string"
+              },
+              "moved": {
+                "description": "Instead of one item: write the `same` line of every section of the range of --diff that has exactly one place at its end",
+                "type": "boolean"
               },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
@@ -31215,6 +31274,60 @@
               "id",
               "event"
             ],
+            "type": "object"
+          },
+          "ItemMovedReport": {
+            "description": "What `items replace --moved` did.",
+            "properties": {
+              "dryRun": {
+                "description": "Whether nothing was written because of `--dry-run`.",
+                "type": "boolean"
+              },
+              "left": {
+                "description": "The other items the range takes away with no word, which their author says.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "moved": {
+                "description": "The sections that have exactly one place at the end of the range.",
+                "items": {
+                  "$ref": "#/schemas/MovedItem"
+                },
+                "type": "array"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "notCompared": {
+                "description": "The sources that do not read at the base, whose items were not compared.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "dryRun",
+              "moved",
+              "left"
+            ],
+            "title": "ItemMovedReport",
             "type": "object"
           },
           "ItemReplaceReport": {
@@ -31319,6 +31432,30 @@
                 "type": "string"
               }
             ]
+          },
+          "MovedItem": {
+            "description": "A `same` line `items replace --moved` writes, or would write.",
+            "properties": {
+              "id": {
+                "description": "The id of the line's record; absent with `--dry-run`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "item": {
+                "type": "string"
+              },
+              "to": {
+                "description": "The item it is at the end of the range.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "to"
+            ],
+            "type": "object"
           },
           "WorkKind": {
             "enum": [

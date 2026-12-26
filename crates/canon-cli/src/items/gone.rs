@@ -131,10 +131,9 @@ pub(crate) fn compare<'a>(
     let returned: HashMap<&str, _> = left
         .iter()
         .map(|source| {
-            let of_source = lines.ids().filter(|id| {
-                id.split_once('#')
-                    .is_some_and(|(held, _)| held == *source)
-            });
+            let of_source = lines
+                .ids()
+                .filter(|id| id.split_once('#').is_some_and(|(held, _)| held == *source));
             let back = of_source
                 .flat_map(|id| lines.of(id))
                 .filter(|line| is_return(&line.content))
@@ -608,8 +607,16 @@ fn held(files: &[(bool, String)]) -> HashSet<String> {
     fn strings(value: &Value, held: &mut HashSet<String>) {
         match value {
             Value::String(text) => held.extend(units(text).iter().map(|(_, unit)| bare(unit))),
-            Value::Array(values) => values.iter().for_each(|value| strings(value, held)),
-            Value::Object(members) => members.values().for_each(|value| strings(value, held)),
+            Value::Array(values) => {
+                for value in values {
+                    strings(value, held);
+                }
+            }
+            Value::Object(members) => {
+                for value in members.values() {
+                    strings(value, held);
+                }
+            }
             _ => {}
         }
     }
@@ -895,7 +902,11 @@ fn moved(args: &ItemReplaceArgs) -> Result<(ItemMovedReport, bool), CliError> {
             ),
         ));
     }
-    report.not_compared = sides.unread.iter().map(|left| left.source.clone()).collect();
+    report.not_compared = sides
+        .unread
+        .iter()
+        .map(|left| left.source.clone())
+        .collect();
     let apart = sides.apart();
     let found = compare(&sides.base, &sides.head, &sides.lines, &apart);
     let asked = serde_json::json!({"call": "items replace --moved", "diff": range});
@@ -943,7 +954,10 @@ fn say(report: &ItemMovedReport) {
         crate::say!(false, "left to say: {item}");
     }
     for source in &report.not_compared {
-        crate::say!(false, "not compared, it does not read at the base: {source}");
+        crate::say!(
+            false,
+            "not compared, it does not read at the base: {source}"
+        );
     }
     if report.moved.is_empty() && report.left.is_empty() {
         crate::say!(false, "no item of the range is gone with no word");
@@ -1055,12 +1069,7 @@ mod tests {
     fn a_gone_id_needs_a_line_or_a_mark_and_the_kept_ones_are_counted() {
         let base = d(&["d#a", "d#b", "d#c", "d#kept"]);
         let head = retiring(d(&["d#kept", "d#new"]), &["d#c"]);
-        let found = compare(
-            &base,
-            &head,
-            &lines(&[dropped("d#b")]),
-            &HashSet::new(),
-        );
+        let found = compare(&base, &head, &lines(&[dropped("d#b")]), &HashSet::new());
         assert_eq!((found.kept, found.said), (1, 2));
         assert_eq!(unsaid(&found), [("d#a", None)]);
         assert_eq!(reused(&found), [""; 0]);
