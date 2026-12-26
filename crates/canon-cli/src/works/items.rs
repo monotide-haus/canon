@@ -170,8 +170,11 @@ pub struct Items {
     pub items: Vec<Item>,
     pub sources: Vec<Source>,
     /// The ids the sources have retired, each with where it went: nowhere when it is dropped, one id when it is the same
-    /// item under that name, several when it is split. An id here can be on an item too.
+    /// item under that name, several when it is split. An id here can be on an item too, and an id named here need be none.
     pub retired: BTreeMap<String, Vec<String>>,
+    /// The plain values of a retired id that name no item and no retired id of its source: a line may know one as an id,
+    /// and else it is a reason.
+    pub(crate) retired_words: BTreeMap<String, Vec<String>>,
     /// The changes the flow tags of a scenario name, by the id of its item.
     pub(crate) changes: HashMap<String, Vec<String>>,
     /// The places the brief of a change links where nothing is now, by the change.
@@ -512,8 +515,17 @@ fn at_star<'l>(list: &'l str, place: &str) -> Result<Option<(&'l str, &'l str)>,
     }
 }
 
+/// What the source says of one retired id.
+#[derive(Debug, Default)]
+struct Named {
+    /// The texts of `to`, `movedTo` and `newId`: they say where it went, so each that can be an id is one, item or not.
+    moved: Vec<String>,
+    /// The plain value: an id when it names an item, a retired id or an id a line knows, else a reason.
+    plain: Vec<String>,
+}
+
 /// The retired ids of one source, by name, each with the words it names.
-type Marks = BTreeMap<String, Vec<String>>;
+type Marks = BTreeMap<String, Named>;
 
 /// Adds what the member `name` of the holder at `at` says: a list of ids, a list of entries whose member `key` is the id,
 /// or an object by id. An id that can be no item's, one with white space for example, is passed over.
@@ -524,9 +536,9 @@ fn read_marks(
     at: &str,
     marks: &mut Marks,
 ) -> Result<(), CliError> {
-    let mut mark = |id: String, named: &Value| {
+    let mut mark = |id: String, entry: &Value| {
         if is_item_name(&id) {
-            marks.entry(id).or_default().extend(named_by(named));
+            named_by(entry, marks.entry(id).or_default());
         }
     };
     match held {
@@ -568,21 +580,22 @@ fn read_marks(
     Ok(())
 }
 
-/// What the entry of a retired id names: its plain value, or its `to`, `movedTo` and `newId`; text or a list of texts.
-fn named_by(entry: &Value) -> Vec<String> {
-    fn texts(value: &Value) -> Vec<String> {
-        match value {
-            Value::Array(values) => values.iter().filter_map(text_of).collect(),
-            value => text_of(value).into_iter().collect(),
-        }
+/// Adds to `named` what the entry of a retired id names: its `to`, `movedTo` and `newId`, or its plain value; text or a list
+/// of texts.
+fn named_by(entry: &Value, named: &mut Named) {
+    fn texts(value: &Value) -> impl Iterator<Item = String> + '_ {
+        let values = value
+            .as_array()
+            .map_or(std::slice::from_ref(value), Vec::as_slice);
+        values.iter().filter_map(text_of)
     }
     match entry {
-        Value::Object(held) => ["to", "movedTo", "newId"]
-            .iter()
-            .filter_map(|member| held.get(*member))
-            .flat_map(texts)
-            .collect(),
-        value => texts(value),
+        Value::Object(held) => {
+            let members = ["to", "movedTo", "newId"].iter();
+            let members = members.filter_map(|member| held.get(*member));
+            named.moved.extend(members.flat_map(texts));
+        }
+        value => named.plain.extend(texts(value)),
     }
 }
 
@@ -608,6 +621,9 @@ impl Reading<'_> {
         }
         self.found
             .retired
+            .retain(|id, _| id.split_once('#').is_none_or(|(of, _)| of != source));
+        self.found
+            .retired_words
             .retain(|id, _| id.split_once('#').is_none_or(|(of, _)| of != source));
         left_out.push(LeftOut {
             source: source.to_string(),
@@ -899,8 +915,9 @@ impl Reading<'_> {
         Ok(())
     }
 
-    /// Says where each id of `marks` went. It goes to the ids it names that the source `source` knows: its items, which are
-    /// those from `before` on, and the ids it has retired. Another word names no id. How many ids are retired.
+    /// Says where each id of `marks` went: the ids its `to`, `movedTo` or `newId` name, and of its plain value those that the
+    /// source `source` knows, which are its items (those from `before` on) and the ids it has retired. A plain value that
+    /// could be an id and is neither is kept in [`Items::retired_words`] for the lines to say. How many ids are retired.
     fn retire(&mut self, source: &str, before: usize, marks: &Marks) -> usize {
         let prefix = format!("{source}#");
         let items: HashSet<&str> = self.found.items[before..]
@@ -908,15 +925,35 @@ impl Reading<'_> {
             .filter_map(|item| item.id.strip_prefix(&prefix))
             .collect();
         for (name, named) in marks {
-            let mut to: Vec<String> = Vec::new();
-            for target in named {
+            let (mut to, mut words) = (Vec::new(), Vec::new());
+            let moved = named.moved.iter().map(|target| (target, true));
+            let plain = named.plain.iter().map(|target| (target, false));
+            for (target, is_moved) in moved.chain(plain) {
                 let target = target.strip_prefix(&prefix).unwrap_or(target);
-                if target != name && (items.contains(target) || marks.contains_key(target)) {
-                    let target = format!("{prefix}{target}");
-                    if !to.contains(&target) {
-                        to.push(target);
-                    }
+                if target == name {
+                    continue;
                 }
+                let is_known = items.contains(target) || marks.contains_key(target);
+                let full = if is_known || is_item_name(target) {
+                    format!("{prefix}{target}")
+                } else if parse_item_id(target).is_ok() {
+                    target.to_string()
+                } else {
+                    continue;
+                };
+                let held = if is_known || is_moved {
+                    &mut to
+                } else {
+                    &mut words
+                };
+                if !held.contains(&full) {
+                    held.push(full);
+                }
+            }
+            if !words.is_empty() {
+                self.found
+                    .retired_words
+                    .insert(format!("{prefix}{name}"), words);
             }
             self.found.retired.insert(format!("{prefix}{name}"), to);
         }

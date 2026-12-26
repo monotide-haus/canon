@@ -660,7 +660,7 @@ fn retired_ids_are_counted_and_say_where_they_went() {
             ("y3", &[]),
             ("y4", &["b"]),
             ("y5", &["y1"]),
-            ("y6", &["a"]),
+            ("y6", &["a", "nothing"]),
             ("y7", &[]),
             ("y8", &[]),
             ("z", &["b"]),

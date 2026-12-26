@@ -56,30 +56,69 @@ fn failed(what: String) -> CliError {
         ))
 }
 
+fn run_git(repo: &Path, range: &str, args: &[&str]) -> Result<String, CliError> {
+    let run = GitCall::new(repo).args(args).run();
+    run.map(|out| out.stdout_trimmed())
+        .map_err(|e| failed(format!("git cannot tell where `{range}` begins: {e}")))
+}
+
+/// The commits the sides of the checked `range` name: the left one, and the right one when the range has two sides.
+fn named(repo: &Path, range: &str) -> Result<(String, Option<String>), CliError> {
+    let commit = |name: &str| {
+        let name = if name.is_empty() { "HEAD" } else { name };
+        let name = format!("{name}^{{commit}}");
+        run_git(
+            repo,
+            range,
+            &["rev-parse", "--verify", "--end-of-options", &name],
+        )
+    };
+    let Some((left, right)) = range.split_once("...").or_else(|| range.split_once("..")) else {
+        return Ok((commit(range)?, None));
+    };
+    let right = commit(right)?;
+    Ok((commit(left)?, Some(right)))
+}
+
 /// The commit where `range` begins, as it is written: its left side, or for `...` the commit both sides share. It is not moved to
 /// the fork as in [`read`]: what left the default branch before the fork is what is looked for.
 pub fn start(repo: &Path, range: &str) -> Result<String, CliError> {
     let range = checked(range)?;
-    let git = |args: &[&str]| {
-        let run = GitCall::new(repo).args(args).run();
-        run.map(|out| out.stdout_trimmed())
-            .map_err(|e| failed(format!("git cannot tell where `{range}` begins: {e}")))
-    };
-    let commit = |name: &str| {
-        let name = if name.is_empty() { "HEAD" } else { name };
-        git(&[
-            "rev-parse",
-            "--verify",
-            "--end-of-options",
-            &format!("{name}^{{commit}}"),
-        ])
-    };
-    if let Some((left, right)) = range.split_once("...") {
-        return git(&["merge-base", &commit(left)?, &commit(right)?]);
+    match named(repo, &range)? {
+        (left, Some(right)) if range.contains("...") => {
+            run_git(repo, &range, &["merge-base", &left, &right])
+        }
+        (left, _) => Ok(left),
     }
-    let (left, right) = range.split_once("..").unwrap_or((&range, ""));
-    commit(right)?;
-    commit(left)
+}
+
+/// The two commits whose items a range is compared by.
+pub(crate) struct Ends {
+    /// The last commit the two sides of the range share, so that what one side lost since they parted is not the other's
+    /// loss; the left side as it is written when git finds none, which `shared` says.
+    pub base: String,
+    /// Where the range ends; `None` for the working tree, whose side of the history is that of `HEAD`.
+    pub head: Option<String>,
+    pub shared: bool,
+}
+
+pub(crate) fn ends(repo: &Path, range: &str) -> Result<Ends, CliError> {
+    let range = checked(range)?;
+    let (left, head) = named(repo, &range)?;
+    let other = head.as_deref().unwrap_or("HEAD");
+    let base = run_git(repo, &range, &["merge-base", &left, other]).ok();
+    Ok(Ends {
+        shared: base.is_some(),
+        base: base.unwrap_or(left),
+        head,
+    })
+}
+
+/// The refusal of a range whose two sides share no commit git can find, where there are items to compare.
+pub(crate) fn unshared(range: &str) -> CliError {
+    failed(format!(
+        "git finds no commit that the two sides of `{range}` share, so nobody can tell what the change takes away from the items (fetch the history between them)"
+    ))
 }
 
 /// Read the changes of `range` via `GitCall`.

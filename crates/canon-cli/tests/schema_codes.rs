@@ -293,6 +293,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("links.rs", &["changes link", "changes unlink"]),
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
+    // `gate check --diff` and `items replace --moved` compare the items of a range.
+    ("items/gone.rs", &["gate check", "items replace"]),
     (
         "items/lines.rs",
         &["items list", "items replace", "items defer", "items mark"],

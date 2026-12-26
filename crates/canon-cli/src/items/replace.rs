@@ -139,6 +139,7 @@ fn replace(args: &ItemReplaceArgs) -> Result<(ItemLineReport, bool), CliError> {
         "split": args.split, "dropped": args.dropped, "decision": args.decision, "instead": args.instead, "diff": args.diff,
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
+    call.dry_run = args.dry.dry_run;
     if let Some(range) = &args.diff {
         call.compare_with(range)?;
     }
@@ -150,5 +151,11 @@ fn replace(args: &ItemReplaceArgs) -> Result<(ItemLineReport, bool), CliError> {
 }
 
 pub(crate) fn run_replace(args: &ItemReplaceArgs) -> u8 {
+    if args.moved {
+        return super::gone::run_moved(args);
+    }
+    if args.back {
+        return super::gone::run_back(args);
+    }
     act::emit("canon items replace", args.json, replace(args), say)
 }
