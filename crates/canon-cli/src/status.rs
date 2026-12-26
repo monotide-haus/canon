@@ -931,7 +931,7 @@ pub fn split_by_role(steps: Vec<NextStep>, role: Role) -> (Vec<NextStep>, BTreeM
 /// refreshed a stale scenario index (a writer that reports does, first);
 /// `canon status` itself reads it in memory, as [`resolve_for_next`] does.
 pub fn resolve(repo: &Path) -> StatusReport {
-    resolve_with(repo, false, false, None)
+    resolve_with(repo, false, false, None, None)
 }
 
 /// The report behind the `next:` of a write that touched `scope` ([`crate::next`]). The write may have changed `.feature`
@@ -940,14 +940,22 @@ pub fn resolve(repo: &Path) -> StatusReport {
 /// subjects the write joins to are summarised, and what only a status prints (warnings, audits, roadmap) is not worked out:
 /// [`crate::next::scoped`] keeps the same steps of this report as of one that summarises every subject.
 pub fn resolve_for_next(repo: &Path, scope: &Scope) -> StatusReport {
-    resolve_with(repo, true, false, Some(scope))
+    // one that cannot be picked is answered from every record
+    let picked = match scope {
+        Scope::ChangeAlone(change) => ChangeId::parse(change).ok().and_then(|change| {
+            let ledger = GateCtx::from_repo(repo).ledger_root;
+            crate::record_scope::Scope::of_subjects(repo, &ledger, &change)
+        }),
+        _ => None,
+    };
+    resolve_with(repo, true, false, Some(scope), picked)
 }
 
 /// The report of `canon status` itself: it also checks the references of findings, evidence and subjects against the
 /// committed sources ([`crate::references`]) and counts the plugin overlays that do not read, which the commands that only
 /// need the next steps do not pay for: neither names a step.
 fn resolve_for_status(repo: &Path) -> StatusReport {
-    resolve_with(repo, true, true, None)
+    resolve_with(repo, true, true, None, None)
 }
 
 fn resolve_with(
@@ -955,6 +963,8 @@ fn resolve_with(
     pending_index: bool,
     whole: bool,
     next_of: Option<&Scope>,
+    // the records the steps of `next_of` turn on, when they were picked: the scenario index is then current
+    picked: Option<crate::record_scope::Scope>,
 ) -> StatusReport {
     // The report reads the repository and writes nothing.
     let _one_answer = crate::one_answer::hold();
@@ -980,8 +990,16 @@ fn resolve_with(
         });
     }
 
-    let loaded = GateContext::load(GateCtx::from_repo(repo), &registry, Utc::now())
-        .map_err(|e| e.to_string());
+    let loaded = match &picked {
+        Some(picked) => GateContext::load_over(
+            GateCtx::from_repo(repo),
+            picked.records.clone(),
+            &registry,
+            Utc::now(),
+        ),
+        None => GateContext::load(GateCtx::from_repo(repo), &registry, Utc::now()),
+    }
+    .map_err(|e| e.to_string());
     let mut ctx = match loaded {
         Ok(ctx) => ctx,
         Err(e) => {
@@ -1011,7 +1029,7 @@ fn resolve_with(
         }
     };
 
-    if pending_index {
+    if pending_index && picked.is_none() {
         crate::inventory::overlay_stale_index(&mut ctx);
     } else {
         crate::set_aside::attach(&mut ctx);
@@ -1048,7 +1066,14 @@ fn resolve_with(
         code_tree,
         flow_changes: &flow_changes,
         workflows: crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
-        flow_scenarios: crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
+        flow_scenarios: match picked.as_ref().and_then(|picked| picked.features.as_ref()) {
+            Some(features) => crate::brief_check::FlowScenarios::made(
+                repo,
+                &ctx.scenario_states,
+                crate::record_scope::flows(repo, &ctx.scenario_states, features),
+            ),
+            None => crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
+        },
         junit_evidence: junit_index(&ctx),
         junit_totals: std::cell::RefCell::new(BTreeMap::new()),
         unreadable: std::cell::RefCell::new(BTreeSet::new()),
@@ -1126,7 +1151,11 @@ fn resolve_with(
     // every count below would describe specs the files no longer say, so
     // the step that unblocks it is the only step. A root still on the
     // pre-0.17 layout is never read: `canon migrate` moves it (0.17 D1).
-    let unrefreshable = crate::inventory::unrefreshable_roots(repo, ctx.records());
+    let unrefreshable = if picked.is_some() {
+        Vec::new()
+    } else {
+        crate::inventory::unrefreshable_roots(repo, ctx.records())
+    };
     if !unrefreshable.is_empty() {
         let quote = |roots: &[&crate::inventory::UnrefreshableRoot]| {
             roots
@@ -1239,7 +1268,8 @@ fn resolve_with(
         Ok(canon_model::files::canon_yaml::PromoteMode::Auto)
     );
     let mut owners: Vec<(std::ops::Range<usize>, String)> = Vec::new();
-    if scenarios.is_empty() && !subjects.is_empty() && corpus_has_scenarios() {
+    // picked records hold no scenario of other subjects, and a current index none only where the files hold none
+    if picked.is_none() && scenarios.is_empty() && !subjects.is_empty() && corpus_has_scenarios() {
         warnings.push(Warning::new(
             "LEDGER_NO_SCENARIOS",
             "the ledger holds no scenario records, so every subject reads as owning none",

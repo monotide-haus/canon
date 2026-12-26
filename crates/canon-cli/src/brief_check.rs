@@ -3492,11 +3492,12 @@ fn check_file(
     )
 }
 
-/// [`check_file`] on the records the change turns on (#374), for `briefs get` and `briefs check`, and those records.
+/// [`check_file`] on the records the change turns on (#374), and those records.
 fn check_one(
     repo: &Path,
     requested: Option<&ChangeId>,
     words: &Words,
+    tolerance: &mut Tolerance<'_>,
 ) -> Result<(Checked, record_scope::Scope), CliError> {
     let (change, path) = resolve_change(repo, requested)?;
     let text = read_brief(repo, &path)?;
@@ -3508,10 +3509,19 @@ fn check_one(
         words,
         (None, None),
         &scope,
-        &mut Tolerance::none(),
+        tolerance,
         true,
     )?;
     Ok((checked, scope))
+}
+
+/// [`check_for`] on the records the change turns on (#374), for a plan review, and those records.
+pub(crate) fn check_change_for(
+    repo: &Path,
+    change: &ChangeId,
+    tolerance: &mut Tolerance<'_>,
+) -> Result<(Checked, record_scope::Scope), CliError> {
+    check_one(repo, Some(change), &Words::read(repo)?, tolerance)
 }
 
 fn read_brief(repo: &Path, path: &Path) -> Result<String, CliError> {
@@ -3904,7 +3914,9 @@ impl Report for BriefCheckReport<'_> {}
 /// `canon briefs check [--change <slug>] [--json]`.
 pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
-    let checked = match Words::read(&repo).and_then(|words| check_one(&repo, change, &words)) {
+    let checked = match Words::read(&repo)
+        .and_then(|words| check_one(&repo, change, &words, &mut Tolerance::none()))
+    {
         Ok((checked, _)) => checked,
         Err(e) => return fail("canon briefs check", json, &e),
     };
@@ -4318,7 +4330,7 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
     crate::old_briefs::announce(&repo);
     let words = Words::read(&repo).unwrap_or_default();
-    let (checked, scope) = match check_one(&repo, change, &words) {
+    let (checked, scope) = match check_one(&repo, change, &words, &mut Tolerance::none()) {
         Ok(checked) => checked,
         Err(e) => return fail("canon briefs get", json, &e),
     };

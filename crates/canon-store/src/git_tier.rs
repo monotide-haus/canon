@@ -269,7 +269,7 @@ struct Candidate {
 /// record through [`RecordNames::read`] and leaves every other file closed (#374). A record's file name starts with its name key
 /// ([`canon_model::layout`]), and a scan accepts a record at no other path (`validate_file`), so the names alone say which files
 /// can hold a given record.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct RecordNames {
     kind: RecordKind,
     root: PathBuf,
@@ -287,6 +287,15 @@ impl RecordNames {
             one_file_a_record: false,
             files: Vec::new(),
         }
+    }
+
+    /// Keeps the names whose key `wanted` accepts.
+    pub fn retain(&mut self, wanted: impl Fn(&str) -> bool) {
+        self.files.retain(|(path, _)| {
+            path.file_name()
+                .and_then(|name| name_key(name.to_str()?))
+                .is_some_and(&wanted)
+        });
     }
 
     /// The records of the files whose name key `wanted` accepts, validated and cached as [`Tier::read`]'s scan does it, in path

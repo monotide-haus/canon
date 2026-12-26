@@ -25,14 +25,17 @@ use std::sync::Arc;
 use canon_model::layout::{split_key, unescape};
 use canon_model::{paths, ChangeId, EvidenceViolation, RawRecord, RecordKind};
 use canon_store::evidence_files::{self, FileFacts};
+use canon_store::fold::fold_latest_by_key;
 use canon_store::git_tier::{GitTier, Listed, SharedRead};
+use canon_store::partition::content_digest;
 use canon_store::snapshot::Snapshot;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 1");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 2");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
@@ -54,9 +57,6 @@ const KINDS: [RecordKind; 14] = [
     RecordKind::WorkflowEvent,
     RecordKind::FindingSettlement,
 ];
-
-/// The kinds whose archived versions say whether a change shipped.
-const HISTORY: [RecordKind; 2] = [RecordKind::Subject, RecordKind::ChangeState];
 
 /// The state of a file that must be unchanged for what was read from it to hold: length, time of change to its bytes and
 /// to its entry, and which file it is.
@@ -119,10 +119,24 @@ struct Keys {
     /// A scenario's tombstone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     removed: bool,
+    /// What a scenario's index record is compared with its `.feature` file by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    indexed: Option<Indexed>,
+}
+
+/// One generation of a scenario in the scenario index: what says which is the latest, and whether that one is as the
+/// `.feature` files have the scenario.
+#[derive(Debug, Serialize, Deserialize)]
+struct Indexed {
+    at: DateTime<Utc>,
+    schema: u32,
+    digest: String,
+    /// [`crate::inventory::record_shape`].
+    shape: String,
 }
 
 impl Keys {
-    fn of(read: Result<Arc<RawRecord>, EvidenceViolation>) -> Keys {
+    fn of(kind: RecordKind, read: Result<Arc<RawRecord>, EvidenceViolation>) -> Keys {
         let raw = match read {
             Ok(raw) => raw,
             Err(violation) => {
@@ -141,7 +155,17 @@ impl Keys {
                 .filter_map(|value| value.as_str().map(str::to_string))
                 .collect()
         };
+        let indexed = (kind == RecordKind::Scenario)
+            .then(|| canon_model::Scenario::deserialize(&raw.0).ok())
+            .flatten()
+            .map(|scenario| Indexed {
+                at: scenario.envelope.at,
+                schema: scenario.envelope.schema,
+                digest: content_digest(&raw.0),
+                shape: crate::inventory::record_shape(&scenario),
+            });
         Keys {
+            indexed,
             violation: None,
             change: text("change_id"),
             project: text("project_id"),
@@ -155,10 +179,23 @@ impl Keys {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nearly every entry is a record's keys: a box would allocate once per record to shrink the few others"
+)]
 enum Facts {
     Record(Keys),
     Evidence(FileFacts),
-    Feature(Vec<TaggedScenario>),
+    Feature(FeatureFacts),
+}
+
+/// What one `.feature` file says.
+#[derive(Debug, Serialize, Deserialize)]
+struct FeatureFacts {
+    /// The scenarios that point at a flow step.
+    tagged: Vec<TaggedScenario>,
+    /// [`crate::inventory::file_shapes`].
+    shapes: Vec<(String, String)>,
 }
 
 impl Facts {
@@ -331,57 +368,155 @@ pub(crate) struct Scope {
     pub features: Option<Features>,
 }
 
-/// The change and the scenarios its records are picked by.
+/// Which records of a change a scope picks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Of {
+    /// Those its view shows and its checks turn on.
+    Change,
+    /// Those of every subject it belongs to: what its next steps are worked out from.
+    Subjects,
+}
+
+/// The changes, scenarios and subjects records are picked by.
+#[derive(Default)]
 struct Picks<'a> {
+    /// The change asked about.
     change: &'a str,
-    /// The scenarios tagged with a flow step of the change, retired ones included.
+    /// It, and for [`Of::Subjects`] every change of its subjects.
+    changes: BTreeSet<String>,
+    /// Changes of which only the decisions are picked: named by a `@flow:` tag of a picked scenario, since a closed one
+    /// sets the scenario aside.
+    named: BTreeSet<String>,
+    /// The scenarios tagged with a flow step of [`Self::changes`], retired ones included.
     tagged: BTreeSet<String>,
-    /// [`Self::tagged`] and those the change's evidence names.
+    /// [`Self::tagged`], those the picked subjects own and those the changes' evidence names.
     scenarios: BTreeSet<String>,
+    /// The scenarios whose reviews are picked.
+    reviewed: BTreeSet<String>,
     /// The subjects that list the change, or that it lists.
     subjects: BTreeSet<String>,
+    /// Other subjects of [`Self::changes`]: whether one of those shipped is read off their versions too.
+    history: BTreeSet<String>,
+}
+
+fn among(held: Option<&String>, set: &BTreeSet<String>) -> bool {
+    held.is_some_and(|value| set.contains(value))
 }
 
 impl Picks<'_> {
+    /// Fills the sets but those the evidence adds to, from what `records` says of each other.
+    fn join<'k>(
+        &mut self,
+        of: Of,
+        records: impl Iterator<Item = (RecordKind, &'k Keys)> + Clone,
+        flows: &BTreeMap<String, FlowIndex>,
+        features: &Features,
+    ) {
+        let change = self.change;
+        self.changes.insert(change.to_string());
+        for (kind, keys) in records.clone() {
+            match kind {
+                RecordKind::Change if keys.change.as_deref() == Some(change) => {
+                    self.subjects.extend(keys.subjects.iter().cloned());
+                }
+                RecordKind::Subject if keys.changes.iter().any(|id| id == change) => {
+                    self.subjects.extend(keys.subject.iter().cloned());
+                }
+                _ => {}
+            }
+        }
+        if of == Of::Subjects {
+            for (kind, keys) in records.clone() {
+                match kind {
+                    RecordKind::Subject if among(keys.subject.as_ref(), &self.subjects) => {
+                        self.changes.extend(keys.changes.iter().cloned());
+                    }
+                    RecordKind::Change
+                        if keys.subjects.iter().any(|id| self.subjects.contains(id)) =>
+                    {
+                        self.changes.extend(keys.change.iter().cloned());
+                    }
+                    RecordKind::Scenario if among(keys.subject.as_ref(), &self.subjects) => {
+                        self.scenarios.extend(keys.scenario.iter().cloned());
+                    }
+                    _ => {}
+                }
+            }
+        }
+        self.tagged = self
+            .changes
+            .iter()
+            .filter_map(|change| flows.get(change))
+            .flat_map(|steps| steps.values().flatten())
+            .map(|scenario| scenario.id.clone())
+            .collect();
+        self.scenarios.extend(self.tagged.iter().cloned());
+        if of == Of::Subjects {
+            self.named = features
+                .values()
+                .flatten()
+                .filter(|scenario| self.scenarios.contains(&scenario.id))
+                .flat_map(|scenario| &scenario.flows)
+                .filter_map(|tag| tag.rsplit_once('.'))
+                .map(|(change, _)| change.to_string())
+                .collect();
+            for (kind, keys) in records {
+                match kind {
+                    RecordKind::Subject
+                        if keys.changes.iter().any(|id| self.changes.contains(id)) =>
+                    {
+                        self.history.extend(keys.subject.iter().cloned());
+                    }
+                    RecordKind::Change if among(keys.change.as_ref(), &self.changes) => {
+                        self.history.extend(keys.subjects.iter().cloned());
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
     fn takes(&self, kind: RecordKind, keys: &Keys) -> bool {
-        let change = keys.change.as_deref() == Some(self.change);
-        let among = |held: &Option<String>, set: &BTreeSet<String>| {
-            held.as_ref().is_some_and(|value| set.contains(value))
-        };
+        let change = among(keys.change.as_ref(), &self.changes);
         match kind {
             RecordKind::Change
-            | RecordKind::ChangeState
             | RecordKind::Finding
-            | RecordKind::WorkflowEvent => change,
-            RecordKind::Review => change || among(&keys.scenario, &self.tagged),
-            RecordKind::ScenarioState | RecordKind::Scenario => {
-                among(&keys.scenario, &self.scenarios)
+            | RecordKind::WorkflowEvent
+            | RecordKind::FindingSettlement => change,
+            RecordKind::ChangeState => change || among(keys.change.as_ref(), &self.named),
+            RecordKind::Review => change || among(keys.scenario.as_ref(), &self.reviewed),
+            RecordKind::ScenarioState | RecordKind::Scenario | RecordKind::Divergence => {
+                among(keys.scenario.as_ref(), &self.scenarios)
             }
-            RecordKind::Subject => among(&keys.subject, &self.subjects),
+            RecordKind::Subject => {
+                among(keys.subject.as_ref(), &self.subjects)
+                    || among(keys.subject.as_ref(), &self.history)
+            }
             _ => false,
         }
     }
 
-    /// Whether the archived review or finding named `key` can be one a question about the change reads: a review of it or
-    /// of its scenarios, a finding of its, or a name that tells no owner.
+    /// Whether the archived review or finding named `key` can be one a question about the changes reads: a review of one
+    /// or of a picked scenario, a finding of one, or a name that tells no owner.
     fn takes_archived(&self, kind: RecordKind, key: &str) -> bool {
-        crate::round_cap::may_be_of(kind, key, &[self.change])
+        let changes: Vec<&str> = self.changes.iter().map(String::as_str).collect();
+        crate::round_cap::may_be_of(kind, key, &changes)
             || (kind == RecordKind::Review
                 && split_key(key)
                     .and_then(|(_, rest)| split_key(rest))
                     .is_some_and(|(axis, id)| {
                         axis == "scenario"
-                            && unescape(id).is_some_and(|id| self.tagged.contains(&id))
+                            && unescape(id).is_some_and(|id| self.reviewed.contains(&id))
                     }))
     }
 }
 
 /// Whether every review that a finding of `findings` takes its stage from is among `reviews`. A finding written before
 /// 0.61 states no stage and names a review, which may be another change's.
-fn stages_told(findings: &[&SharedRead], reviews: &[&SharedRead]) -> bool {
+fn stages_told(findings: Option<&SharedRead>, reviews: Option<&SharedRead>) -> bool {
     let id = |raw: &Arc<RawRecord>| raw.0["review_id"].as_str().map(str::to_string);
     let mut named = findings
-        .iter()
+        .into_iter()
         .flat_map(|read| &read.records)
         .filter(|raw| raw.0.get("stage").is_none())
         .filter_map(id)
@@ -390,7 +525,7 @@ fn stages_told(findings: &[&SharedRead], reviews: &[&SharedRead]) -> bool {
         return true;
     }
     let held: HashSet<String> = reviews
-        .iter()
+        .into_iter()
         .flat_map(|read| &read.records)
         .filter_map(id)
         .collect();
@@ -494,52 +629,38 @@ impl Scope {
 
     /// What the read of `change` takes from `repo`, whose ledger is `ledger`.
     pub fn of(repo: &Path, ledger: &Path, change: &ChangeId) -> Scope {
+        Scope::read(repo, ledger, change, Of::Change).0
+    }
+
+    /// What the next steps after a write about `change` are worked out from: the records of the subjects it belongs to.
+    /// `None` when they cannot be told apart, or the scenario index lags the `.feature` files: the status then refreshes
+    /// it from every record.
+    pub fn of_subjects(repo: &Path, ledger: &Path, change: &ChangeId) -> Option<Scope> {
+        let (scope, picked) = Scope::read(repo, ledger, change, Of::Subjects);
+        picked.then_some(scope)
+    }
+
+    /// The scope, and whether its records were picked.
+    fn read(repo: &Path, ledger: &Path, change: &ChangeId, of: Of) -> (Scope, bool) {
         let tier = GitTier::new(ledger);
         let mut index = Index::open(repo);
-        let mut picks = Picks {
-            change: change.as_str(),
-            tagged: BTreeSet::new(),
-            scenarios: BTreeSet::new(),
-            subjects: BTreeSet::new(),
-        };
         let mut scope = Scope::whole(ledger);
         let mut swept = Vec::new();
+        let mut picked = false;
 
         let features = sweep_features(repo, &mut index);
-        if let Some(files) = &features {
-            let found: Features = files
+        let found: Option<Features> = features.as_ref().map(|files| {
+            files
                 .iter()
                 .filter_map(|file| match &file.entry.facts {
-                    Facts::Feature(tagged) => Some((repo.join(&file.path), tagged.clone())),
+                    Facts::Feature(facts) => Some((repo.join(&file.path), facts.tagged.clone())),
                     _ => None,
                 })
-                .collect();
-            if let Ok(mut by_change) = flows(repo, &[], &found) {
-                picks.tagged = by_change
-                    .remove(change.as_str())
-                    .unwrap_or_default()
-                    .into_values()
-                    .flatten()
-                    .map(|scenario| scenario.id)
-                    .collect();
-                scope.features = Some(found);
-            }
-        }
-        picks.scenarios.clone_from(&picks.tagged);
-
-        // without the change's scenarios no record can be told to be another change's
-        if scope.features.is_some() {
-            scope.evidence = evidence_of(&tier, &mut index, &mut picks, &mut swept);
-        }
-        if let Some((records, violations)) = &scope.evidence {
-            scope.records.hold_ledger(
-                RecordKind::Evidence,
-                SharedRead {
-                    records: records.iter().map(|(_, raw)| Arc::clone(raw)).collect(),
-                    violations: violations.clone(),
-                },
-            );
-        }
+                .collect()
+        });
+        let by_change = found
+            .as_ref()
+            .and_then(|found| flows(repo, &[], found).ok());
 
         let sweep_kind = |index: &mut Index, tier: &GitTier, side: &str, kind: RecordKind| {
             index.sweep(side, tier.root(), tier.listed(kind).ok()?, |paths| {
@@ -547,7 +668,7 @@ impl Scope {
                     tier.read_files(kind, paths)
                         .ok()?
                         .into_iter()
-                        .map(|read| Facts::Record(Keys::of(read)))
+                        .map(|read| Facts::Record(Keys::of(kind, read)))
                         .collect(),
                 )
             })
@@ -556,93 +677,49 @@ impl Scope {
             .into_iter()
             .map(|kind| (kind, sweep_kind(&mut index, &tier, "ledger", kind)))
             .collect();
-        let archive = tier.archive_tier();
-        let archive_kinds: Vec<(RecordKind, Option<Vec<Swept>>)> = archive
-            .iter()
-            .flat_map(|archive| {
-                HISTORY.map(|kind| (kind, sweep_kind(&mut index, archive, "archive", kind)))
-            })
-            .collect();
 
-        for (kind, files) in ledger_kinds.iter().chain(&archive_kinds) {
-            for keys in files.iter().flatten().filter_map(keys) {
-                match kind {
-                    RecordKind::Change if keys.change.as_deref() == Some(picks.change) => {
-                        picks.subjects.extend(keys.subjects.iter().cloned());
-                    }
-                    RecordKind::Subject if keys.changes.iter().any(|id| id == picks.change) => {
-                        picks.subjects.extend(keys.subject.iter().cloned());
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        if scope.evidence.is_some() {
-            let mut ledger_reads = Vec::new();
-            for (kind, files) in &ledger_kinds {
-                let Some(files) = files else {
-                    continue;
-                };
-                let scenarios =
-                    (*kind == RecordKind::Scenario).then(|| picked_scenarios(files, &picks));
-                let read = read_picked(&tier, *kind, files, |at, keys| match &scenarios {
-                    Some(picked) => picked.contains(&at),
-                    None => picks.takes(*kind, keys),
-                });
-                if let Some(read) = read {
-                    ledger_reads.push((*kind, read));
-                }
-                match kind {
-                    RecordKind::Review => {
-                        scope.reviews = Some(viewed(&tier, *kind, files, &picks));
-                    }
-                    RecordKind::Finding => {
-                        scope.findings = Some(viewed(&tier, *kind, files, &picks));
-                    }
-                    RecordKind::ChangeState => {
-                        scope.states = Some(viewed(&tier, *kind, files, &picks));
-                    }
-                    _ => {}
-                }
-            }
-            let mut archive_reads = Vec::new();
-            for (kind, files) in &archive_kinds {
-                let (Some(archive), Some(files)) = (&archive, files) else {
-                    continue;
-                };
-                if let Some(read) =
-                    read_picked(archive, *kind, files, |_, keys| picks.takes(*kind, keys))
-                {
-                    archive_reads.push((*kind, read));
-                }
-            }
-            // the archive's superseded reviews and findings are told apart by name, and are not in the index
-            for kind in [RecordKind::Review, RecordKind::Finding] {
-                let read = tier
-                    .archive_names(kind)
-                    .and_then(|names| names.read(|key| picks.takes_archived(kind, key)));
-                if let Ok(read) = read {
-                    archive_reads.push((kind, read));
-                }
-            }
-            let of = |wanted: RecordKind| {
-                ledger_reads
-                    .iter()
-                    .chain(&archive_reads)
-                    .filter(|(kind, _)| *kind == wanted)
-                    .map(|(_, read)| read)
-                    .collect::<Vec<_>>()
+        // the next steps of some records are those of all of them only while the scenario index needs no refresh
+        let usable = of == Of::Change
+            || features.as_deref().is_some_and(|features| {
+                ledger_kinds.iter().any(|(kind, files)| {
+                    *kind == RecordKind::Scenario
+                        && files
+                            .as_deref()
+                            .is_some_and(|files| index_current(repo, files, features))
+                })
+            });
+        // without the change's scenarios no record can be told to be another change's
+        if let (true, Some(found), Some(by_change)) = (usable, found, by_change) {
+            let mut picks = Picks {
+                change: change.as_str(),
+                ..Picks::default()
             };
-            if !stages_told(&of(RecordKind::Finding), &of(RecordKind::Review)) {
-                ledger_reads.retain(|(kind, _)| *kind != RecordKind::Review);
-                archive_reads.retain(|(kind, _)| *kind != RecordKind::Review);
-            }
-            for (kind, read) in ledger_reads {
-                scope.records.hold_ledger(kind, read);
-            }
-            for (kind, read) in archive_reads {
-                scope.records.hold_archive(kind, read);
+            let records = ledger_kinds.iter().flat_map(|(kind, files)| {
+                files
+                    .iter()
+                    .flatten()
+                    .filter_map(keys)
+                    .map(move |keys| (*kind, keys))
+            });
+            picks.join(of, records, &by_change, &found);
+            scope.features = Some(found);
+            if let Some((records, violations)) =
+                evidence_of(&tier, &mut index, &mut picks, &mut swept)
+            {
+                picked = true;
+                scope.records.hold_ledger(
+                    RecordKind::Evidence,
+                    SharedRead {
+                        records: records.iter().map(|(_, raw)| Arc::clone(raw)).collect(),
+                        violations: violations.clone(),
+                    },
+                );
+                scope.evidence = Some((records, violations));
+                picks.reviewed = match of {
+                    Of::Change => picks.tagged.clone(),
+                    Of::Subjects => picks.scenarios.clone(),
+                };
+                scope.hold(&tier, &picks, &ledger_kinds);
             }
         }
 
@@ -650,13 +727,92 @@ impl Scope {
         swept.extend(
             ledger_kinds
                 .into_iter()
-                .chain(archive_kinds)
                 .filter_map(|(_, files)| files)
                 .flatten(),
         );
         index.save(repo, swept.into_iter());
-        scope
+        (scope, picked)
     }
+
+    /// Reads the picked records of the swept kinds into [`Self::records`], and notes the files the view reads.
+    fn hold(
+        &mut self,
+        tier: &GitTier,
+        picks: &Picks<'_>,
+        ledger_kinds: &[(RecordKind, Option<Vec<Swept>>)],
+    ) {
+        let mut reads = Vec::new();
+        for (kind, files) in ledger_kinds {
+            let Some(files) = files else {
+                continue;
+            };
+            let scenarios = (*kind == RecordKind::Scenario).then(|| picked_scenarios(files, picks));
+            let read = read_picked(tier, *kind, files, |at, keys| match &scenarios {
+                Some(picked) => picked.contains(&at),
+                None => picks.takes(*kind, keys),
+            });
+            if let Some(read) = read {
+                reads.push((*kind, read));
+            }
+            match kind {
+                RecordKind::Review => self.reviews = Some(viewed(tier, *kind, files, picks)),
+                RecordKind::Finding => self.findings = Some(viewed(tier, *kind, files, picks)),
+                RecordKind::ChangeState => self.states = Some(viewed(tier, *kind, files, picks)),
+                _ => {}
+            }
+        }
+        let of = |wanted: RecordKind| {
+            reads
+                .iter()
+                .find(|(kind, _)| *kind == wanted)
+                .map(|(_, read)| read)
+        };
+        let told = stages_told(of(RecordKind::Finding), of(RecordKind::Review));
+        if !told {
+            reads.retain(|(kind, _)| *kind != RecordKind::Review);
+        }
+        for (kind, read) in reads {
+            self.records.hold_ledger(kind, read);
+        }
+        // The archive is opened only when a check asks for a kind. Its superseded reviews and findings are told apart by
+        // name; its other kinds are read as a read of every change reads them.
+        for kind in [RecordKind::Review, RecordKind::Finding] {
+            if kind == RecordKind::Review && !told {
+                continue;
+            }
+            if let Ok(mut names) = tier.archive_names(kind) {
+                names.retain(|key| picks.takes_archived(kind, key));
+                self.records.keep_archive_to(kind, names);
+            }
+        }
+    }
+}
+
+/// Whether the scenario index, whose record files are `records`, holds what the `.feature` files `features` say.
+fn index_current(repo: &Path, records: &[Swept], features: &[Swept]) -> bool {
+    let generations = records.iter().filter_map(keys).filter_map(|keys| {
+        let key = (keys.project.as_deref()?, keys.scenario.as_deref()?);
+        Some((key, keys.indexed.as_ref()?, keys.removed))
+    });
+    let live: BTreeMap<(&str, &str), &str> = fold_latest_by_key(
+        generations,
+        |(key, ..)| *key,
+        |(_, indexed, _)| indexed.at,
+        |(_, indexed, _)| indexed.schema,
+        |(_, indexed, _)| indexed.digest.as_str(),
+    )
+    .into_iter()
+    .filter(|(_, (_, _, removed))| !removed)
+    .map(|(key, (_, indexed, _))| (key, indexed.shape.as_str()))
+    .collect();
+    let shapes: HashMap<PathBuf, &[(String, String)]> = features
+        .iter()
+        .filter_map(|file| match &file.entry.facts {
+            Facts::Feature(facts) => Some((repo.join(&file.path), facts.shapes.as_slice())),
+            _ => None,
+        })
+        .collect();
+    crate::inventory::index_is_current(repo, &live, &shapes)
 }
 
 /// The `.feature` files of the spec roots of `repo`, swept; `None` when the roots cannot be told, which the flow rules
@@ -687,7 +843,13 @@ fn sweep_features(repo: &Path, index: &mut Index) -> Option<Vec<Swept>> {
     index.sweep("spec", repo, listed, |paths| {
         paths
             .iter()
-            .map(|path| TaggedScenario::of_file(&repo.join(path)).map(Facts::Feature))
+            .map(|path| {
+                let path = repo.join(path);
+                Some(Facts::Feature(FeatureFacts {
+                    tagged: TaggedScenario::of_file(&path)?,
+                    shapes: crate::inventory::file_shapes(&path),
+                }))
+            })
             .collect()
     })
 }
@@ -731,14 +893,16 @@ fn evidence_picked(
         .collect::<Option<_>>()?;
     let in_force = evidence_files::in_force_of(&facts).ok()?;
     violations.extend(in_force.violations);
+    // those of the scenarios picked so far; what they name is added below
+    let wanted_scenarios = picks.scenarios.clone();
     let owned: Vec<(usize, &evidence_files::LineFacts)> = in_force
         .lines
         .into_iter()
         .filter(|(_, line)| {
             let (task, scenario) = line.subjects();
             task.and_then(|task| task.split_once('#'))
-                .is_some_and(|(change, _)| change == picks.change)
-                || scenario.is_some_and(|id| picks.tagged.contains(id))
+                .is_some_and(|(change, _)| picks.changes.contains(change))
+                || scenario.is_some_and(|id| wanted_scenarios.contains(id))
         })
         .collect();
     let mut records = Vec::with_capacity(owned.len());

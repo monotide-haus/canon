@@ -2397,9 +2397,22 @@ pub fn check_tag(
     changes: &[ChangeId],
     tolerance: &mut Tolerance<'_>,
 ) -> Result<Option<(String, String)>, CliError> {
+    let records = Snapshot::new(&repo.join(LEDGER_ROOT));
+    check_tag_over(repo, &records, workflow, step, changes, tolerance)
+}
+
+/// [`check_tag`] over `records` of the repository's ledger, for who holds those the changes turn on (#374).
+pub(crate) fn check_tag_over(
+    repo: &Path,
+    records: &Snapshot,
+    workflow: Option<&str>,
+    step: Option<&str>,
+    changes: &[ChangeId],
+    tolerance: &mut Tolerance<'_>,
+) -> Result<Option<(String, String)>, CliError> {
     super::record::check_tag(
         repo,
-        &Snapshot::new(&repo.join(LEDGER_ROOT)),
+        records,
         &Tag {
             workflow: workflow.map(str::to_string),
             step: step.map(str::to_string),

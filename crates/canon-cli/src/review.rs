@@ -1011,11 +1011,14 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         return error.emit(COMMAND, args.json);
     }
     let mut tolerance = Tolerance::of(&repo);
-    let checked = match crate::brief_check::check_for(&repo, Some(&args.change), &mut tolerance) {
-        Ok(checked) => checked,
-        Err(error) => return error.emit(COMMAND, args.json),
-    };
-    let states = crate::change_state::local_states(&repo);
+    // judged on the records the change turns on (#374)
+    let (checked, scope_of_change) =
+        match crate::brief_check::check_change_for(&repo, &args.change, &mut tolerance) {
+            Ok(checked) => checked,
+            Err(error) => return error.emit(COMMAND, args.json),
+        };
+    let records = &scope_of_change.records;
+    let states = crate::change_state::states_in(records);
     if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return error.emit(COMMAND, args.json);
     }
@@ -1077,8 +1080,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(sha) => sha,
         Err(error) => return error.emit(COMMAND, args.json),
     };
-    let tag = match crate::workflow::commands::check_tag(
+    let tag = match crate::workflow::commands::check_tag_over(
         &repo,
+        records,
         args.workflow.as_deref(),
         args.step.as_deref(),
         std::slice::from_ref(&checked.change),
@@ -1103,7 +1107,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         &args.actor_id,
         "REVIEW_ARGUMENT_INVALID",
         |cap| {
-            crate::round_cap::RoundState::read(&gate_ctx.ledger_root, &checked.change, cap, false)
+            let ledger_root = &gate_ctx.ledger_root;
+            crate::round_cap::RoundState::read(ledger_root, records, &checked.change, cap, false)
         },
     ) {
         Ok(escalation) => escalation,
@@ -1153,20 +1158,20 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
 
     let ledger_root = &gate_ctx.ledger_root;
     let body = serde_json::to_value(&review).expect("a Review always serializes");
-    let repeat = crate::retry::repeats_latest(
-        ledger_root,
-        None,
-        RecordKind::Review,
-        &body,
-        |stored| {
-            ["project_id", "scenario_id", "change_id", "reviewer"]
-                .iter()
-                .all(|key| stored.get(key) == body.get(key))
-                && same_review_kind(stored, &body)
-        },
-        None,
-    );
-    let scope = crate::next::Scope::Change(checked.change.as_str().to_string());
+    let same_subject = |stored: &serde_json::Value| {
+        ["project_id", "scenario_id", "change_id", "reviewer"]
+            .iter()
+            .all(|key| stored.get(key) == body.get(key))
+            && same_review_kind(stored, &body)
+    };
+    let kind = RecordKind::Review;
+    let repeat = match &scope_of_change.reviews {
+        Some(files) => {
+            crate::retry::repeats_latest_in(files, ledger_root, None, kind, &body, same_subject)
+        }
+        None => crate::retry::repeats_latest(ledger_root, None, kind, &body, same_subject, None),
+    };
+    let scope = crate::next::Scope::ChangeAlone(checked.change.as_str().to_string());
     let title = crate::brief_approve::brief_title(&text);
     let report = |entry: ReviewEntry, review_id: Option<String>| ReviewBriefReport {
         report: ReviewReport {
@@ -1230,7 +1235,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let state = match cap {
         // No finding promote follows a plan review, so a staged finding that does not read refuses it.
         Some(cap) => {
-            match crate::round_cap::RoundState::read(ledger_root, ask.change, cap, false) {
+            match crate::round_cap::RoundState::read(ledger_root, records, ask.change, cap, false) {
                 Ok(state) => Some(state),
                 Err(error) => return error.emit(COMMAND, args.json),
             }

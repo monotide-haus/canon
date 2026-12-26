@@ -1,4 +1,4 @@
-//! `canon changes get` opens the record files of the change it names and no other change's (#374), and answers from the
+//! A command about one change opens the record files of that change and no other change's (#374), and answers from the
 //! records as they stand: what was added or damaged since an earlier call indexed them is in the answer.
 
 #[path = "support/hermetic.rs"]
@@ -16,6 +16,7 @@ use tempfile::TempDir;
 
 const SAVE: &str = "cart-save";
 const PAY: &str = "cart-pay";
+const TAX: &str = "cart-tax";
 
 fn canon(repo: &Path, args: &[&str]) -> Value {
     let out = hermetic::canon()
@@ -330,4 +331,242 @@ fn a_named_commits_tree_is_kept() {
     let kept: Value =
         serde_json::from_slice(&std::fs::read(r.join(".canon/index/code.json")).unwrap()).unwrap();
     assert!(kept["commits"][&head].is_string(), "{kept}");
+}
+
+/// [`repo`], with a subject of its own for a third change, and that change's finding.
+fn with_another_subject() -> TempDir {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "tax", "--domain", "dev", "--title", "tax",
+        ],
+    );
+    canon(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            TAX,
+            "--subject",
+            "tax",
+            "--title",
+            TAX,
+        ],
+    );
+    note(r, TAX, "1");
+    settle(r);
+    dir
+}
+
+#[test]
+fn a_write_about_one_change_opens_no_record_outside_its_subjects() {
+    let dir = with_another_subject();
+    let r = dir.path();
+    // an earlier call indexed the records
+    canon(r, &["changes", "get", SAVE]);
+    let shown = canon(r, &["briefs", "get", SAVE, "--body"]);
+    let digest = format!("{SAVE}={}", shown["data"]["digest"].as_str().unwrap());
+    let others = r.join(".canon/ledger/kind=finding/change=cart-tax");
+    let reviewer = ["--actor", "rev-1", "--session", "s-rev"];
+
+    let finding = [
+        "findings",
+        "create",
+        "--change",
+        SAVE,
+        "--round",
+        "1",
+        "--seq",
+        "2",
+        "--severity",
+        "note",
+        "--summary",
+        "a note",
+        "--promote",
+    ];
+    here(r, &[&finding[..], &reviewer[..]].concat());
+    assert_eq!(reads_under(&others).files, 0);
+
+    let review = [
+        "reviews",
+        "brief",
+        SAVE,
+        "--round",
+        "1",
+        "--verdict",
+        "revise",
+        "--digest",
+        &digest,
+    ];
+    here(r, &[&review[..], &reviewer[..]].concat());
+    assert_eq!(reads_under(&others).files, 0);
+    // both wrote
+    let change = canon(r, &["changes", "get", SAVE]);
+    assert_eq!(findings_of(&change), 2);
+    assert_eq!(
+        change["data"]["reviews"]["items"].as_array().unwrap().len(),
+        1
+    );
+}
+
+/// The next steps worked out from the records of a change's subjects are those worked out from every record.
+#[test]
+fn next_steps_from_the_subjects_records_are_those_from_every_record() {
+    use canon_cli::next::{scoped, Scope};
+    use canon_cli::status::resolve_for_next;
+
+    let dir = with_another_subject();
+    let r = dir.path();
+    // one change of two subjects, a subject of several changes, and a blocker on one of them
+    canon(r, &["subjects", "adopt", "tax", "--change", SAVE]);
+    canon(
+        r,
+        &[
+            "findings",
+            "create",
+            "--change",
+            PAY,
+            "--round",
+            "1",
+            "--seq",
+            "2",
+            "--severity",
+            "blocker",
+            "--summary",
+            "it loses the cart",
+            "--introduced-unknown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--promote",
+        ],
+    );
+    canon(
+        r,
+        &[
+            "features",
+            "create",
+            "--id",
+            "world.cart",
+            "--title",
+            "Cart",
+        ],
+    );
+    canon(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "world.cart.01",
+            "--title",
+            "It is saved",
+            "--subject",
+            "shop",
+            "--case",
+            "happy",
+        ],
+    );
+    let spec = r.join(".canon/specs/kind=feature/area=world/cart.feature");
+    let written = std::fs::read_to_string(&spec).unwrap();
+    let tagged = written.replace("@subject:shop", "@subject:shop @flow:cart-save.F1");
+    std::fs::write(&spec, tagged).unwrap();
+    canon(r, &["inventory", "sync"]);
+    settle(r);
+
+    let steps = |change: &str, scope: fn(String) -> Scope| {
+        let scope = scope(change.to_string());
+        let report = resolve_for_next(r, &scope);
+        format!("{:?}", scoped(&report, &scope))
+    };
+    let agree = |when: &str| {
+        for change in [SAVE, PAY, TAX] {
+            let picked = steps(change, Scope::ChangeAlone);
+            assert_eq!(picked, steps(change, Scope::Change), "{when}: {change}");
+        }
+    };
+    agree("with briefs to write");
+    // a brief that waits for its answer is the subject's only step
+    for change in [SAVE, PAY] {
+        std::fs::remove_file(r.join(format!(".canon/changes/{change}/brief.md"))).unwrap();
+    }
+    agree("with an open blocker");
+    assert!(steps(PAY, Scope::ChangeAlone).contains("open blocker"));
+
+    // a step that blocks every subject
+    let policy = r.join(".canon/policy.yaml");
+    let held = std::fs::read_to_string(&policy).unwrap();
+    assert!(held.contains("require_evidence: true"), "{held}");
+    let invalid = held.replace("require_evidence: true", "require_evidence: 7");
+    std::fs::write(&policy, invalid).unwrap();
+    agree("with a policy the gate refuses");
+    assert!(steps(TAX, Scope::ChangeAlone).contains("canon gate check"));
+    std::fs::write(&policy, held).unwrap();
+
+    // a `.feature` file the scenario index lags behind
+    append(
+        &spec,
+        "\n  @subject:tax\n  @case:happy\n  @world.cart.02\n  Scenario: It is taxed\n    Given a step\n",
+    );
+    agree("with a stale scenario index");
+}
+
+/// What refuses a write when every record is read refuses it still, though the record is another subject's.
+#[test]
+fn a_damaged_record_of_another_change_still_refuses_a_write() {
+    let dir = with_another_subject();
+    let r = dir.path();
+    let shown = canon(r, &["briefs", "get", SAVE, "--body"]);
+    let digest = format!("{SAVE}={}", shown["data"]["digest"].as_str().unwrap());
+    let theirs = records::record_files(&r.join(".canon/ledger/kind=finding/change=cart-tax"));
+    std::fs::write(&theirs[0], "{}\n").unwrap();
+    let ledger = r.join(".canon/ledger");
+    let held = records::files_below(&ledger);
+
+    for args in [
+        &[
+            "findings",
+            "create",
+            "--change",
+            SAVE,
+            "--round",
+            "1",
+            "--seq",
+            "2",
+            "--severity",
+            "note",
+            "--summary",
+            "a note",
+            "--promote",
+        ][..],
+        &[
+            "reviews",
+            "brief",
+            SAVE,
+            "--round",
+            "1",
+            "--verdict",
+            "revise",
+            "--digest",
+            &digest,
+        ][..],
+    ] {
+        let out = hermetic::canon()
+            .args(args)
+            .args(["--actor", "rev-1", "--session", "s-rev", "--json"])
+            .env("CANON_SESSION", "s-rev")
+            .current_dir(r)
+            .output()
+            .expect("spawn canon binary");
+        let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            answer["error"]["code"], "RECORD_CORRUPT",
+            "{args:?}: {answer}"
+        );
+        assert_eq!(records::files_below(&ledger), held, "{args:?}");
+    }
 }

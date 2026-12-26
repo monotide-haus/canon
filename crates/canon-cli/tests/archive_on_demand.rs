@@ -190,9 +190,31 @@ fn damage(repo: &Path) {
 #[test]
 fn asking_about_one_change_opens_no_archived_record() {
     let dir = repo();
-    for args in [["briefs", "get", CHANGE], ["briefs", "check", CHANGE]] {
-        let (_, reads) = archive_reads(dir.path(), &args);
-        assert_eq!(reads, 0, "canon {args:?}");
+    let shown = canon(dir.path(), &["briefs", "get", CHANGE, "--body", "--json"]);
+    let shown: Value = serde_json::from_slice(&shown.stdout).unwrap();
+    let digest = format!("{CHANGE}={}", shown["data"]["digest"].as_str().unwrap());
+    let review = [
+        "reviews",
+        "brief",
+        CHANGE,
+        "--round",
+        "1",
+        "--verdict",
+        "revise",
+        "--digest",
+        &digest,
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+    ];
+    // the brief is unwritten, so the check says so
+    for (args, exit) in [
+        (&["briefs", "get", CHANGE][..], ExitCode::SUCCESS),
+        (&["briefs", "check", CHANGE][..], ExitCode::from(1)),
+        (&review[..], ExitCode::SUCCESS),
+    ] {
+        assert_eq!(archive_reads(dir.path(), args), (exit, 0), "canon {args:?}");
     }
 }
 
