@@ -1,14 +1,16 @@
 schema: agent-packs/1
 packs:
   docs:
-    version: 3.4.0
+    version: 12.1.4
     config:
       baseline: .docs-baseline.json
       exclude:
         - "docs/design/schemas/**"
         - "docs/research/**"
+        # an ATIP document generated from the clap tree: its shape is ATIP's, and `atip check` judges it
+        - "docs/cli/canon.cli.json"
   writing:
-    version: 1.2.0
+    version: 2.4.6
     config:
       baseline: .writing-baseline.json
       exclude:
@@ -21,10 +23,11 @@ packs:
         - "**/.canon/**"
         - "**/*.gen.md"
   rust:
-    version: 2.0.1
+    version: 8.1.7
     # the lints canon allows repo-wide, one row each with its reason
     decisions: docs/rust-lint-decisions.md
     config:
+      baseline: .rust-baseline.json
       # Crate layers, read from the normal and build dependencies of `cargo metadata` (dev-dependencies are not in the graph).
       # Crates of one layer may depend on each other. `store` holds the crates that rest on the model alone. `gate`, `report` and
       # `plugin` are one layer each, so canon-gate cannot depend on canon-report or canon-plugin and canon-report cannot depend
@@ -56,7 +59,7 @@ packs:
           paths: ["crates/canon-server"]
           mayImport: [model]
   cli-design:
-    version: 3.1.0
+    version: 3.1.6
     config:
       # The binary built from this tree (`cargo build -p canon-cli`), so the check reads the surface under review.
       tool: ["target/debug/canon"]
@@ -65,10 +68,12 @@ packs:
       baseline: .cli-design-baseline.json
       # Verbs canon has besides list, get, create, update and delete.
       verbs: [
-        accept, adapter-authorize, adapter-validate, add, add-all, adopt, approval-payload, approve, archive, attribute,
-        audit, brief, build, change, check, close, compact, completion, context, dashboard, defer, demo-init, demo-review,
-        diff, disable, done, drop, enable, end, exchange, export, format, ingest-plans, ingest-records, init, init-check,
-        install-hooks, judge, land, lock, login, logout, migrate, migrate-revert, move, promote, prune, publish, purge, query,
-        regime-show, reopen, resolve, retire, retrieve, rollback, scenario, search, selftest, skills-check, skills-doctor,
-        skills-install, skip, snapshot, status, store, supersede, sync, trace, unadopt, verify, waive
+        accept, adapter-authorize, adapter-validate, add, add-all, adopt, approval-payload, approve, archive, ask, attribute,
+        audit, block, brief, build, change, check, claim, close, compact, completion, context, dashboard, defer, demo-init,
+        demo-review, describe, diff, disable, done, drop, enable, end, exchange, export, format, hand, ingest-plans,
+        ingest-records, init, init-check, install-hooks, judge, land, link, lock, login, logout, look, mark, migrate,
+        migrate-revert, missing, move, open, promote, prune, publish, purge, put, query, regime-show, release, reopen, replace,
+        resolve, retire, retrieve, rollback, save, scenario, search, selftest, settle, skills-check, skills-doctor,
+        skills-install, skip, snapshot, status, store, supersede, sync, take-over, trace, unadopt, unlink, verify, wait, waive,
+        withdraw, works-backup, works-import, works-index
       ]
