@@ -287,11 +287,11 @@ pub struct BriefRead {
     /// plan review of a brief that had any. A delegated approval counts only an answer written here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answers: Option<Vec<Waiver>>,
-    /// `sha256:<hex>` of each contract line that held a word of deleting or contacting (0.67): present, also when empty,
-    /// on an approving plan review recorded under a delegation with `review_holds: later-edits`. What tells such a line
-    /// an edit added from one the review read.
+    /// Contract section name → `sha256:<hex>` of each of its lines that held a word of deleting or contacting (0.67):
+    /// present, also when empty, on an approving plan review recorded under a delegation with `review_holds:
+    /// later-edits`. What tells such a line an edit added to a section from one the review read there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub risk_lines: Option<Vec<String>>,
+    pub risk_lines: Option<BTreeMap<String, Vec<String>>>,
 }
 
 /// The `imports` frontmatter key.

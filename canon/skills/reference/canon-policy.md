@@ -168,13 +168,13 @@ delegation:
 - The approval record keeps `edits_since_review`: the digest of the text reviewed and the sections changed, beside
   `brief_digest`, the text approved. The `Approved:` line names the sections.
 - **An edit that adds a risk needs a new review** (`EDITS_NEED_REVIEW`): `touches` lists a value the review did not read, the
-  brief has or had no `touches`, or a changed section has a line about deleting or contacting that the reviewed text did not
-  have. Those lines are found by the words of `briefs.risk_words` (below), whether or not the entry has `untouched`, and an
+  brief has or had no `touches`, or a changed section has a line about deleting or contacting that it did not have when
+  reviewed (one moved there from another section counts). Those lines are found by the words of `briefs.risk_words` (below), whether or not the entry has `untouched`, and an
   edited line counts as a new one. Dropping a value the review read, where `untouched` holds it, stays `SCOPE_UNTOUCHED`.
 - **canon does not search the text for spending or for a step only a person can do.** There is no word list for them: only
   `touches` says so. Read the sections named before you approve.
 - A `blocker` of a brief review that a later approving review settled stays settled through such edits, so `canon gate check`
-  does not ask for another round. An edit that adds a risk brings it back.
+  does not ask for another round. An edit that adds a risk, a value of `touches` alone included, brings it back.
 - A review recorded before the line was in the policy does not say which lines about deleting or contacting it read, so a changed
   section that has one needs a new review. A review of canon before 0.62 counts for its own text alone.
 - `requires: approver-reading` takes no `review_holds`: `canon policy approve` refuses the policy (`CONFIG_INVALID`, reason

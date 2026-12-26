@@ -67,7 +67,7 @@
 //! over. What changed since it read the brief comes back as [`Met::edits`]: [`evaluate`] refuses with `EDITS_UNSHOWN` until the call
 //! names the digest of the text read (`--digest`), and the approval records the edits. An edit that adds a risk needs a new review
 //! ([`new_risk`]): a value in `touches` the review did not read, a `touches` that is or was missing, or a line about deleting or
-//! contacting that the reviewed text did not have. Spending and a person's hands have no word list, so `touches` alone says them.
+//! contacting that its section did not have when reviewed. Spending and a person's hands have no word list, so `touches` alone says them.
 //! What the review read of `touches` is held as before ([`held_touches`]). A review of canon before 0.62 stored no contract and
 //! counts for its own text alone.
 //!
@@ -1033,7 +1033,8 @@ fn counted<'a>(
 }
 
 /// The plan review among `reviews` ([`plan_reviews`]) that settles a blocker of the brief `text` in `repo`: the one an approval
-/// would count, an edit that added no risk allowed for where the policy in force says a review holds through it (0.67).
+/// would count. Where the policy in force says a review holds through later edits (0.67), one that added no risk is allowed for,
+/// and one that did, a value of `touches` alone included, is not.
 pub(crate) fn settling_review<'a>(
     repo: &Path,
     judge: &Judge,
@@ -1041,13 +1042,12 @@ pub(crate) fn settling_review<'a>(
     text: &str,
 ) -> Option<&'a Review> {
     let (review, changes) = counted(judge, reviews, text, true)?;
-    let Some(changes) = changes else {
-        return Some(review);
+    let Some(read) = review.brief_read.as_ref().filter(|_| reviews_hold(repo)) else {
+        return changes.is_none().then_some(review);
     };
-    let read = review.brief_read.as_ref()?;
-    (reviews_hold(repo)
-        && Words::read(repo).is_ok_and(|words| new_risk(text, &words, read, &changes).is_none()))
-    .then_some(review)
+    Words::read(repo)
+        .is_ok_and(|words| new_risk(text, &words, read, changes.as_ref()).is_none())
+        .then_some(review)
 }
 
 /// What an edit added that the plan review did not read, so that a new one is needed (0.67).
@@ -1057,17 +1057,21 @@ struct NewRisk {
     why: String,
 }
 
-/// The risk the edits `changes` gave the brief `text` since a plan review read `read` of it; `None` when they gave none. What it
-/// can tell is what `touches` lists and, by `words`, the lines about deleting or contacting in a changed section.
+/// The risk the brief `text` was given since a plan review read `read` of it; `None` when it was given none. `changes` are the
+/// edits of its contract: without one only `touches`, which is outside it, can have gained a risk. What can be told is what
+/// `touches` lists and, by `words`, the lines about deleting or contacting in a changed section that the section did not have.
 fn new_risk(
     text: &str,
     words: &Words,
     read: &BriefRead,
-    changes: &ContractChanges,
+    changes: Option<&ContractChanges>,
 ) -> Option<NewRisk> {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let brief = canon_ingest::brief::parse(&text);
     let listed = contract::touches_of(&brief);
+    if changes.is_none() && listed == read.touches {
+        return None;
+    }
     let undeclared = listed.is_none();
     let mut why = Vec::new();
     match (&read.touches, &listed) {
@@ -1089,15 +1093,16 @@ fn new_risk(
     let mut lines: Vec<brief_words::RiskLine> =
         brief_words::risk_lines(&text, &brief, words, &read.required);
     lines.retain(|line| {
-        changes.sections.contains(&line.section)
-            && read
-                .risk_lines
-                .as_ref()
-                .is_none_or(|known| !known.contains(&line.digest))
+        changes.is_some_and(|changes| changes.sections.contains(&line.section))
+            && read.risk_lines.as_ref().is_none_or(|known| {
+                known
+                    .get(&line.section)
+                    .is_none_or(|digests| !digests.contains(&line.digest))
+            })
     });
     if !lines.is_empty() {
         let what = if read.risk_lines.is_some() {
-            "line(s) about deleting or contacting that review did not read"
+            "line(s) about deleting or contacting that review did not read there"
         } else {
             "line(s) about deleting or contacting in a changed section, and that review, recorded before the policy had `review_holds: later-edits`, does not say which it read"
         };
@@ -1614,18 +1619,7 @@ pub fn check(
     }
     let mut edits = None;
     if let (true, Some(read)) = (later_edits, &latest.brief_read) {
-        // `touches` is outside the contract: a value added to it alone is a risk that review did not read as well.
-        let risk = if changes.is_some() || brief.listed != read.touches {
-            new_risk(
-                &brief.text,
-                &brief.words,
-                read,
-                changes.as_ref().unwrap_or(&ContractChanges::default()),
-            )
-        } else {
-            None
-        };
-        if let Some(risk) = risk {
+        if let Some(risk) = new_risk(&brief.text, &brief.words, read, changes.as_ref()) {
             let what = changes
                 .as_ref()
                 .map_or_else(|| "`touches`".to_string(), ToString::to_string);
@@ -1973,8 +1967,6 @@ pub struct BriefFacts {
     asked: Vec<Asked>,
     answers: Vec<Waiver>,
     no_kind: bool,
-    /// The frontmatter's `touches` as the brief lists them now.
-    listed: Option<Vec<TouchEntry>>,
     words: Words,
     text: String,
     judge: Judge,
@@ -1988,7 +1980,6 @@ impl BriefFacts {
         let kind = now.contract.kind;
         let judge = Judge::with_required(repo, change, now.required);
         let held = held_touches(&ctx.change_states, &ctx.reviews, &judge, change, text);
-        let listed = now.touches.clone();
         let (entries, released, declared_since) = match held {
             Held::Nothing => (now.touches, Vec::new(), false),
             Held::Read(held) => {
@@ -2014,7 +2005,6 @@ impl BriefFacts {
             asked: brief_words::asked(&unix, &parsed, &words),
             answers: brief_words::answers(&parsed),
             no_kind: brief_words::names_no_kind(&parsed),
-            listed,
             words,
             text: text.to_string(),
             judge,

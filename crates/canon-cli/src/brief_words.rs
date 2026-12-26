@@ -10,6 +10,7 @@
 //! ([`risk_lines`]), whether or not the entry has an `untouched`. There is no list for spending or for a person's hands:
 //! only `touches` says those.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_ingest::brief::Brief;
@@ -223,20 +224,21 @@ pub fn risk_lines(text: &str, brief: &Brief, words: &Words, required: &[String])
         .collect()
 }
 
-/// [`risk_lines`] as a plan review records them: the digest of each line, once.
+/// [`risk_lines`] as a plan review records them: the digests of each section's lines, each once.
 pub fn recorded_lines(
     text: &str,
     brief: &Brief,
     words: &Words,
     required: &[String],
-) -> Vec<String> {
-    let mut digests: Vec<String> = risk_lines(text, brief, words, required)
-        .into_iter()
-        .map(|line| line.digest)
-        .collect();
-    digests.sort_unstable();
-    digests.dedup();
-    digests
+) -> BTreeMap<String, Vec<String>> {
+    let mut sections: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for line in risk_lines(text, brief, words, required) {
+        let digests = sections.entry(line.section).or_default();
+        if !digests.contains(&line.digest) {
+            digests.push(line.digest);
+        }
+    }
+    sections
 }
 
 /// The lines of `text` that hold a word of one of the kinds `wanted`, in file order.

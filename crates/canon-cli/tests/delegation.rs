@@ -4153,18 +4153,34 @@ fn gate_review_holds_07_a_deleting_line_the_review_read_is_no_new_risk() {
 /// of the text clears it.
 #[test]
 fn gate_review_holds_08_an_edit_that_adds_a_risk_waits_for_a_new_review() {
+    const DELETING_SCOPE: &str = "Deleting the saved draft.";
+    const SUBMIT: &str = "### F1 Submit\n\n";
     let outcome = (SEES, "finds the saved cart");
+    let above = format!("{SUBMIT}{DELETING_SCOPE}\n\n");
+    let reviewed = untouching(&[("Social sign-in.", DELETING_SCOPE)]);
     for (text, names) in [
         (edited(&declaring("touches: [money]"), &[outcome]), "money"),
-        (declaring("touches: [money]"), "money"),
+        (
+            edited(&reviewed, &[("touches: []", "touches: [money]")]),
+            "money",
+        ),
         (edited(&brief(), &[outcome]), "`touches`"),
         (untouching(&[(ISSUES, DELETES)]), "deletes the saved draft"),
         (
             untouching(&[(ISSUES, "The server emails the visitor.")]),
             "emails the visitor",
         ),
+        // A line the review read under Out of scope, moved into Step detail and copied there.
+        (
+            untouching(&[(SUBMIT, &above)]),
+            "Step detail line",
+        ),
+        (
+            edited(&reviewed, &[(SUBMIT, &above)]),
+            "Step detail line",
+        ),
     ] {
-        let dir = later_with(&untouching(&[]));
+        let dir = later_with(&reviewed);
         let r = dir.path();
         put(r, "a", &text);
         let before = state(r);

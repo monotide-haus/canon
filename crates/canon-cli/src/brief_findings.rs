@@ -16,7 +16,8 @@
 //! review that raised it, and is by a reviewer and session no author record made up to that review names. So what keeps a
 //! plan review valid keeps the finding settled: an edit outside the contract does, and an edit of a contract section or a
 //! later `revise` opens it again. Where the policy in force says a review holds through later edits (0.67, `review_holds:
-//! later-edits`), an edit that adds no risk keeps the finding settled too ([`crate::delegation::settling_review`]).
+//! later-edits`), an edit that adds no risk keeps the finding settled too, and one that adds
+//! a risk, a value of `touches` alone included, opens it again ([`crate::delegation::settling_review`]).
 //!
 //! Once the change shipped, as the history proves it ([`crate::change_state::ship_proof`]), any brief
 //! review that meets those conditions settles it for good, whatever text it was of and whatever was recorded since.

@@ -1044,8 +1044,8 @@ fn gate_review_holds_11_a_settled_blocker_stays_settled_through_later_edits() {
     assert_settled(repo, "the edit");
 }
 
-/// gate.review-holds.12 (F4, failure path): without the setting, without the policy's approval, and when the edit adds a risk, the
-/// gate asks for the next round.
+/// gate.review-holds.12 (F4, failure path): without the setting, without the policy's approval, and when the edit adds a risk (a line, or a
+/// value of `touches` alone), the gate asks for the next round.
 #[test]
 fn gate_review_holds_12_the_gate_asks_again_without_the_setting_and_for_a_new_risk() {
     let fixture = settled_under(POLICY);
@@ -1057,6 +1057,16 @@ fn gate_review_holds_12_the_gate_asks_again_without_the_setting_and_for_a_new_ri
     let fixture = settled_under(&later);
     let repo = fixture.repo();
     edit_untouching(repo, "Deleting the account.");
+    waits_for_review(repo, 3);
+
+    // The value alone: the contract is the one the review read.
+    let text = std::fs::read_to_string(change_file(repo, "brief.md")).unwrap();
+    std::fs::write(
+        change_file(repo, "brief.md"),
+        text.replace("touches: []", "touches: [money]")
+            .replace("Deleting the account.", "Social sign-in and passkeys."),
+    )
+    .unwrap();
     waits_for_review(repo, 3);
 
     edit_untouching(repo, "Social sign-in, passkeys and one-time codes.");
