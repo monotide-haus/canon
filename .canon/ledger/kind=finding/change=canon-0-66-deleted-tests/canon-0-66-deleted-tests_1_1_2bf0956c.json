@@ -1,0 +1,29 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer",
+    "session_id": "b21f5ef5-397d-42f7-8782-1736434233de"
+  },
+  "at": "2026-12-26T02:16:26.727999179Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "c272a2f5e2f3e083045e3449914ec0261f248e36",
+  "digest": "sha256:555458f1245e077cea8468945af360dcffe4f2d8c7a5a402b2de37fd1fa7235c",
+  "disposition": "fixed",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "c272a2f5e2f3e083045e3449914ec0261f248e36",
+  "resolution_sha": "f52112fe88c3d8b27fc6693cedf1d931f59df13e",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAQYMF29XE8RMD3ZB42ZB1X3",
+  "reviewed_sha": "1b72663f29437977f700efec95b9858c488aba60",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Brief (Materials, row 4): #417's third expected item (evidence add fills in the file) is not built. Disclosed, and the 0.66.0 comment on #417 names only the other two, so not blocking. The reason 'the filled file adds nothing' is overstated: a file would catch a deleted test whose name another module of the package still has. Correct the sentence and say on #417 that the item is not done.",
+  "worktree_dirty": false
+}

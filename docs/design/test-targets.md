@@ -46,14 +46,16 @@ canon does not expand macros and runs nothing. It says it cannot tell, and count
   package and a generating function may be either;
 - files of the package are not in the tree that is judged: it holds a submodule, or a `.rs` file that is a symbolic
   link, or a sparse checkout leaves one of its files out. Links are followed neither in the working tree nor at a named
-  commit, so both answer alike and nothing outside the repository is read;
+  commit, so both answer alike and nothing outside the repository is read. Where a `Cargo.toml` itself is a link or is
+  left out, no package can be told from another, and this is the whole tree;
 - the test function is in the tree but not in the package the report names, as after a move or a renamed crate, or the
   package is not in a tree that has submodules;
 - the report is not one of a cargo package (another runner, a doc test, a name that is no Rust path), or the report
   or the tree cannot be read, or the tree holds no cargo package.
 
 What is counted never fails the check, and is never read as found. A name that a macro of another package composes
-from parts is reported as gone; `--test-file` on a new record is the way past it.
+from parts is reported as gone, and so is a name that is generated in a file reached by `#[path]`; `--test-file` on a new
+record is the way past both.
 
 ## What is reported {#test-targets-severity}
 
@@ -80,4 +82,4 @@ another file, its name and body unchanged, would make it stale.
 One run lists the tree once and reads each `.rs` file once, however many records it judges. A file is looked through
 for what it defines, stepping over everything but `fn`, `mod`, attributes, the ends of items and what may make names
 (`include`, `concat_idents`). Only when a name has no
-test function are the files that hold such a name cut whole. Their texts are held for that until the run ends.
+test function are the files that hold such a name cut whole. Their texts are held until every record is judged.
