@@ -202,14 +202,18 @@ impl Work {
             .map(|number| crate::directives::bare(number))
     }
 
-    /// When something was last said of the work. Of what another tool knew, when it ended there, else when its brief was
-    /// written or it was opened: that it was brought in moved nothing.
+    /// When something was last said of the work. Of what another tool knew, when it ended there, else the latest of when it was
+    /// opened, when its brief was written and when its questions were asked: that it was brought in moved nothing.
     pub fn moved_at(&self) -> Option<DateTime<Utc>> {
         let moved = self.events.iter().map(|event| match &event.content {
             WorkContent::Import(import) => import.ended.as_ref().map_or_else(
                 || {
-                    let brief = import.brief.as_ref();
-                    brief.map_or(import.opened_at, |brief| brief.at.max(import.opened_at))
+                    let brief = import.brief.as_ref().map(|brief| brief.at);
+                    let asked = import.asks.iter().filter_map(|ask| ask.at);
+                    brief
+                        .into_iter()
+                        .chain(asked)
+                        .fold(import.opened_at, Ord::max)
                 },
                 |ended| ended.at,
             ),
