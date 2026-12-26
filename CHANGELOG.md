@@ -42,6 +42,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 - With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
 - `canon-server create --closed`, and `canon-server restore` of a closed repository, no longer leave it open when the server that runs finds its records on the git host while it is being made.
 - Reads of works on a volume that was just filled from the git host no longer stay about four times slower until somebody writes there. There is nothing to do: the server's first read after the upgrade puts an older volume right.
+- `canon briefs approve` refuses a read-only `.canon/ledger/kind=change_state/` before anything is written, with `WRITE_DENIED` (exit 2), as it does a read-only `brief.md`. Before, the write itself failed with `BRIEF_WRITE_FAILED` (exit 1).
 
 ## 0.65.0 (unreleased)
 

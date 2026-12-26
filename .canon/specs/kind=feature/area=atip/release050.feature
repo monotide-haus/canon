@@ -116,10 +116,10 @@ Feature: atip release050
   @case:failure
   @flow:canon-0-50-atip-0-7.F6
   @atip.release050.12
-  Scenario: A ref without --relayed-via, a ref with a space and an unwritable relay file are refused and leave the brief as it was
+  Scenario: A ref without --relayed-via, a ref with a space, a relayed approval with no ref and an approval record that cannot be written are refused and leave the brief as it was
     Given a change with a clean brief
-    When --relay-ref is given without --relayed-via or with a space in it, or approval-relay.json is read-only
-    Then the refusals are INPUT_INVALID (CONSTRAINT, INVALID_VALUE) and WRITE_DENIED exit 2, and brief.md is as it was; an approval with no ref drops the earlier ref and creates no file
+    When --relay-ref is given without --relayed-via or with a space in it, a relayed approval of an approved brief names no ref, or the folder of the change_state records is read-only
+    Then the refusals are INPUT_INVALID (CONSTRAINT, INVALID_VALUE, QUOTE_REQUIRED) and WRITE_DENIED exit 2, brief.md is as it was and the earlier ref stays; a direct approval with no ref creates no approval-relay.json and shows no relay
 
   # canon: {"schema":1,"at":"2026-12-05T06:22:50Z","actor":{"agent_id":"Plan050","role":"implementer","session_id":"s-0-50-impl"}}
   @subject:atip-contract
