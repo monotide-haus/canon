@@ -19,6 +19,10 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 - An item is `built` also when every scenario right below it has evidence and a review and its change shipped, or when the last survey says it is done and gives a proof. Before, only a finished work counted.
 
+### Fixed
+
+- With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
+
 ## 0.65.0 (unreleased)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
