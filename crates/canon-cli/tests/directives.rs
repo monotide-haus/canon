@@ -1,0 +1,924 @@
+//! `canon directives list`, `get` and `mark` through the real binary, in one repository and in those of a server. A test named
+//! `directives_<area>_NN_…` proves the scenario `directives.<area>.NN`; those of the rule itself are beside it
+//! (`src/directives/rule.rs`).
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+#[path = "support/works_shop.rs"]
+mod works_shop;
+
+use std::process::Output;
+
+use canon_model::paths;
+use serde_json::{json, Value};
+use works_shop::{git, said, shop, write, Server, Shop};
+
+fn get(shop: &Shop, number: &str) -> Value {
+    let id = number.replace('/', "~");
+    shop.ok("ada", &["directives", "get", &id])["directive"].clone()
+}
+
+fn state(shop: &Shop, number: &str) -> String {
+    get(shop, number)["state"].as_str().unwrap().to_string()
+}
+
+fn mark(shop: &Shop, number: &str, more: &[&str]) -> Value {
+    shop.ok("ada", &[&["directives", "mark", number], more].concat())
+}
+
+/// The lines about directives in the records.
+fn lines(shop: &Shop) -> Vec<Value> {
+    let folder = shop
+        .repo()
+        .join(paths::LEDGER_DIR)
+        .join("kind=directive_event");
+    let files = std::fs::read_dir(folder).into_iter().flatten();
+    files
+        .map(|file| serde_json::from_slice(&std::fs::read(file.unwrap().path()).unwrap()).unwrap())
+        .collect()
+}
+
+/// The error of a refused `directives mark`, which writes no line.
+fn refused(shop: &Shop, number: &str, more: &[&str], code: &str) -> Value {
+    let before = lines(shop).len();
+    let args = [&["directives", "mark", number], more].concat();
+    let error = shop.refused("ada", &args, code);
+    assert_eq!(lines(shop).len(), before);
+    error
+}
+
+/// Opens a fix of `item` that answers `number`.
+fn open(shop: &Shop, item: &str, number: &str) -> String {
+    shop.opened("ada", &[item, "--directive", number])
+}
+
+fn close(shop: &Shop, work: &str) {
+    let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
+    let code = format!("code={commit}");
+    shop.ok("ada", &["works", "close", work, "--delivered", &code]);
+}
+
+/// Builds `item` with a work that names no directive.
+fn build(shop: &Shop, item: &str) {
+    let work = shop.opened("ada", &[item]);
+    close(shop, &work);
+}
+
+/// A work of another canon that was finished on the tenth of December: `kind`, what it answers, and the rows it gave.
+fn finished(shop: &Shop, id: &str, kind: &str, directives: &[&str], results: &Value) {
+    let about = "standing#tests";
+    shop.record(
+        id,
+        1,
+        &json!({"event": "open", "at": "2026-12-09T10:00:00Z", "work_kind": kind, "title": "t", "targets": [about], "directives": directives}),
+    );
+    shop.record(
+        id,
+        2,
+        &json!({"event": "close", "at": "2026-12-10T10:00:00Z", "results": results}),
+    );
+}
+
+fn ids(works: &Value) -> Vec<&str> {
+    let works = works.as_array().map(Vec::as_slice).unwrap_or_default();
+    works
+        .iter()
+        .map(|work| work["id"].as_str().unwrap())
+        .collect()
+}
+
+fn states(answer: &Value) -> Vec<(&str, &str)> {
+    let lines = answer["directives"].as_array().unwrap();
+    lines
+        .iter()
+        .map(|line| {
+            (
+                line["directive"].as_str().unwrap(),
+                line["state"].as_str().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn directives_works_01_a_work_on_one_part_moves_that_part_alone() {
+    let shop = shop();
+    assert_eq!(
+        (state(&shop, "41/1"), state(&shop, "41/2")),
+        ("open".into(), "open".into())
+    );
+    let work = open(&shop, "design#login", "41/1");
+    let part = get(&shop, "41/1");
+    assert_eq!(part["state"], "in_work");
+    assert_eq!(ids(&part["works"]), [&work]);
+    assert_eq!(state(&shop, "41/2"), "open");
+    close(&shop, &work);
+    let part = get(&shop, "41/1");
+    assert_eq!(
+        (&part["state"], ids(&part["works"])),
+        (&json!("done"), vec![&*work])
+    );
+    assert_eq!(part["movedAt"], part["works"][0]["endedAt"], "{part:#}");
+    assert_eq!(state(&shop, "41/2"), "open");
+}
+
+#[test]
+fn directives_works_02_a_work_on_the_whole_finishes_no_part_and_is_shown_beside_it() {
+    let shop = shop();
+    let gone = open(&shop, "design#payment", "41/2");
+    let work = shop.opened("ada", &["directive:41"]);
+    shop.ok("ada", &["works", "withdraw", &gone, "--reason", "not now"]);
+    assert_eq!(
+        state(&shop, "41/2"),
+        "in_work",
+        "it is in work with the whole"
+    );
+    close(&shop, &work);
+    let part = get(&shop, "41/2");
+    assert_eq!(part["state"], "open", "{part:#}");
+    assert_eq!(ids(&part["beside"]), [&*gone, &*work]);
+    assert_eq!(part["beside"][1]["directive"], "41");
+    let whole = get(&shop, "41");
+    assert_eq!(whole["state"], "open", "a part of it is open: {whole:#}");
+    assert_eq!(
+        whole["parts"],
+        json!([{"directive": "41/2", "state": "open"}])
+    );
+    // a directive whose parts nobody named is done by the work on it
+    let other = shop.opened("ada", &["directive:42"]);
+    close(&shop, &other);
+    assert_eq!(state(&shop, "42"), "done");
+}
+
+#[test]
+fn directives_works_03_only_a_build_a_documentation_or_a_fix_that_delivered_makes_it_done() {
+    let shop = shop();
+    let code = json!([{"row": "code", "commit": "3f2a91bc"}]);
+    let text = json!([{"row": "text", "file": "docs/a.md"}]);
+    finished(&shop, "w1", "documentation", &["1"], &text);
+    finished(&shop, "w2", "research", &["2"], &text);
+    finished(&shop, "w3", "survey", &["3"], &text);
+    finished(
+        &shop,
+        "w4",
+        "fix",
+        &["4"],
+        &json!([{"row": "code", "passed_to": "w1"}]),
+    );
+    finished(&shop, "w5", "build", &["5"], &code);
+    let brought = json!({
+        "id": "w6", "title": "Lantern repair", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "directives": ["6"], "lastNumber": 1,
+        "ended": {"at": "2026-10-04T10:00:00Z", "how": "closed", "results": ["acme/shop#12"]}
+    });
+    write(shop.repo(), ".home/works.ndjson", &format!("{brought}\n"));
+    shop.ok("ada", &["works-import", "--file", ".home/works.ndjson"]);
+    for (number, wanted) in [
+        ("1", "done"),
+        ("2", "open"),
+        ("3", "open"),
+        ("4", "open"),
+        ("5", "done"),
+        ("6", "open"),
+    ] {
+        let line = get(&shop, number);
+        assert_eq!(line["state"], wanted, "{line:#}");
+        let shown = if wanted == "done" { "works" } else { "beside" };
+        assert_eq!(ids(&line[shown]), [format!("w{number}")], "{line:#}");
+    }
+    assert_eq!(
+        get(&shop, "6")["movedAt"],
+        "2026-10-04T10:00:00Z",
+        "that it was brought in moved nothing"
+    );
+}
+
+#[test]
+fn directives_works_04_the_last_thing_that_happened_decides_and_open_forgets_what_came_before() {
+    let shop = shop();
+    let work = open(&shop, "design#login", "41/1");
+    mark(&shop, "41/1", &["nothing", "--reason", "it is so already"]);
+    assert_eq!(state(&shop, "41/1"), "in_work", "a work that is open wins");
+    close(&shop, &work);
+    assert_eq!(state(&shop, "41/1"), "done");
+    let line = mark(
+        &shop,
+        "41/1",
+        &["open", "--reason", "the second screen is missing"],
+    );
+    let part = get(&shop, "41/1");
+    assert_eq!(part["state"], "open");
+    assert_eq!(part["line"]["id"], line["id"]);
+    assert_eq!(part["line"]["reason"], "the second screen is missing");
+    assert_eq!(
+        ids(&part["beside"]),
+        [&work],
+        "what no longer counts is shown"
+    );
+    mark(&shop, "41/1", &["answered", "--decision", "#12"]);
+    assert_eq!(state(&shop, "41/1"), "answered");
+    mark(&shop, "41", &["open", "--reason", "all of it again"]);
+    let part = get(&shop, "41/1");
+    assert_eq!(part["state"], "open", "{part:#}");
+    assert_eq!(part["line"]["directive"], "41");
+}
+
+#[test]
+fn directives_works_05_a_recorded_number_with_the_prefix_is_read_without_it_and_none_is_written() {
+    let shop = shop();
+    let code = json!([{"row": "code", "commit": "3f2a91bc"}]);
+    finished(&shop, "w1", "fix", &["directive:41"], &code);
+    assert_eq!(state(&shop, "41"), "done");
+    let listed = shop.ok("ada", &["works", "list", "--directive", "41"]);
+    assert_eq!(
+        listed["works"][0]["directives"],
+        json!(["41"]),
+        "{listed:#}"
+    );
+    for args in [
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--directive",
+            "directive:41",
+        ][..],
+        &[
+            "works",
+            "describe",
+            "w1",
+            "design#login",
+            "--directive",
+            "directive:41",
+        ],
+        &["works", "list", "--directive", "directive:41"],
+        &["directives", "list", "40", "directive:41"],
+        &["directives", "get", "directive:41"],
+        &[
+            "directives",
+            "mark",
+            "directive:41",
+            "nothing",
+            "--reason",
+            "it is so",
+        ],
+    ] {
+        let error = shop.refused("ada", args, "INPUT_INVALID");
+        assert_eq!(error["hint"]["text"], "write `41`", "{args:?}: {error:#}");
+    }
+    let line = json!({"id": "w9", "title": "t", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "directives": ["directive:41"]});
+    write(shop.repo(), ".home/works.ndjson", &format!("{line}\n"));
+    let out = shop.run(
+        "ada",
+        &["works-import", "--file", ".home/works.ndjson", "--json"],
+    );
+    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        answer["data"]["problems"][0]["field"], "directives.0",
+        "{answer:#}"
+    );
+}
+
+#[test]
+fn directives_mark_01_a_settled_directive_is_done_once_its_item_is_built() {
+    let shop = shop();
+    let line = mark(&shop, "41/1", &["settled", "--into", "design#login"]);
+    assert_eq!(
+        (&line["event"], &line["into"]),
+        (&json!("settled"), &json!(["design#login"]))
+    );
+    assert!(line.get("builtBefore").is_none(), "{line:#}");
+    let record = &lines(&shop)[0];
+    assert_eq!(
+        (&record["event_id"], &record["directive"]),
+        (&line["id"], &json!("41/1"))
+    );
+    assert_eq!(
+        record["code_commit"],
+        git(shop.repo(), &["rev-parse", "HEAD"])
+    );
+    let part = get(&shop, "41/1");
+    assert_eq!(part["state"], "settled", "{part:#}");
+    assert_eq!(part["into"][0]["counted"][0]["state"], "open");
+
+    // the chapter counts the section below it
+    build(&shop, "design#login");
+    assert_eq!(state(&shop, "41/1"), "settled");
+    build(&shop, "design#lockout");
+    let part = get(&shop, "41/1");
+    assert_eq!(part["state"], "done", "{part:#}");
+    assert_eq!(part["into"][0]["builtSince"], true);
+    assert_eq!(part["into"][0]["counted"].as_array().unwrap().len(), 2);
+    assert_eq!(lines(&shop).len(), 1, "nobody wrote a line for it");
+}
+
+#[test]
+fn directives_mark_02_an_item_of_another_repository_is_refused_with_the_repository_to_call_it_in() {
+    let shop = shop();
+    let into = [
+        "settled",
+        "--into",
+        "design#login",
+        "--into",
+        "acme/api:design#login",
+    ];
+    let error = refused(&shop, "41/1", &into, "DIRECTIVE_CONFLICT");
+    assert_eq!(
+        (&error["reason"], &error["field"]),
+        (&json!("NOT_SETTLED_HERE"), &json!("/into/1"))
+    );
+    let hint = error["hint"]["text"].as_str().unwrap();
+    assert!(
+        hint.starts_with(
+            "in `acme/api` run `canon directives mark 41/1 settled --into design#login`"
+        ),
+        "{hint}"
+    );
+}
+
+#[test]
+fn directives_mark_03_each_word_asks_for_what_it_rests_on_and_for_nothing_else() {
+    let shop = shop();
+    for more in [
+        &["answered"][..],
+        &["answered", "--decision", ""],
+        &["answered", "--decision", "decision:reference"],
+        &["answered", "--decision", "we said so"],
+        &["answered", "--decision", "#12", "--reason", "it is so"],
+        &["nothing"],
+        &["nothing", "--reason", " "],
+        &["nothing", "--reason", "<TEXT>"],
+        &["nothing", "--reason", "it is so", "--decision", "#12"],
+        &["open"],
+        &["open", "--reason", "why"],
+        &["settled"],
+        &["settled", "--into", "login"],
+        &["settled", "--into", "design#login", "--reason", "it is so"],
+        &["done"],
+    ] {
+        let args = [&["directives", "mark", "41"], more].concat();
+        let out = shop.run("ada", &[&args[..], &["--json"]].concat());
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {}", said(&out));
+        assert_eq!(lines(&shop).len(), 0, "{args:?}");
+    }
+}
+
+#[test]
+fn directives_mark_04_an_item_that_was_built_before_is_named_with_the_call_that_ends_it() {
+    let shop = shop();
+    build(&shop, "design#payment");
+    let into = [
+        "settled",
+        "--into",
+        "design#payment",
+        "--into",
+        "design#login",
+    ];
+    let line = mark(&shop, "41/1", &into);
+    assert_eq!(line["builtBefore"], json!(["design#payment"]), "{line:#}");
+    assert_eq!(
+        line["ifEnough"],
+        "canon directives mark 41/1 answered --decision <REF>"
+    );
+    build(&shop, "design#login");
+    build(&shop, "design#lockout");
+    let part = get(&shop, "41/1");
+    assert_eq!(
+        part["state"], "settled",
+        "one of the two was built before: {part:#}"
+    );
+    assert_eq!(
+        (
+            &part["into"][0]["builtSince"],
+            &part["into"][1]["builtSince"]
+        ),
+        (&json!(false), &json!(true))
+    );
+    // settled again, the login keeps the time of the first line
+    let again = mark(&shop, "41/1", &["settled", "--into", "design#login"]);
+    assert!(again.get("builtBefore").is_none(), "{again:#}");
+    assert_eq!(state(&shop, "41/1"), "done");
+}
+
+#[test]
+fn directives_mark_06_a_line_git_would_ignore_is_refused_with_the_line_that_keeps_it() {
+    let shop = shop();
+    let ignored = format!("{}\n{}\n", paths::LEDGER_IGNORED, paths::WORK_EVENTS_KEPT);
+    write(shop.repo(), ".gitignore", &ignored);
+    let nothing = ["nothing", "--reason", "it is so"];
+    let error = refused(&shop, "41", &nothing, "WORK_RECORD_CONFLICT");
+    let hint = error["hint"]["text"].as_str().unwrap();
+    assert!(
+        hint.contains("!.canon/ledger/kind=directive_event/"),
+        "{hint}"
+    );
+    let dry = [&nothing[..], &["--dry-run"]].concat();
+    refused(&shop, "41", &dry, "WORK_RECORD_CONFLICT");
+    write(
+        shop.repo(),
+        ".gitignore",
+        &format!("{ignored}{}\n", paths::DIRECTIVE_EVENTS_KEPT),
+    );
+    mark(&shop, "41", &nothing);
+    assert_eq!(state(&shop, "41"), "nothing");
+}
+
+#[test]
+fn directives_mark_07_a_repeat_records_nothing_new_and_a_dry_run_nothing_at_all() {
+    let shop = shop();
+    let nothing = ["nothing", "--reason", "it is so"];
+    let dry = mark(&shop, "41", &[&nothing[..], &["--dry-run"]].concat());
+    assert_eq!((&dry["dryRun"], dry.get("id")), (&json!(true), None));
+    assert_eq!(lines(&shop).len(), 0);
+    let keyed = [&nothing[..], &["--idempotency-key", "k1"]].concat();
+    let first = mark(&shop, "41", &keyed);
+    assert_eq!(mark(&shop, "41", &keyed)["id"], first["id"]);
+    assert_eq!(lines(&shop).len(), 1);
+}
+
+#[test]
+fn directives_mark_08_an_item_that_is_not_there_or_went_elsewhere_is_refused() {
+    let shop = shop();
+    let into = |item| ["settled", "--into", item];
+    let error = refused(&shop, "41", &into("design#logout"), "ITEM_NOT_FOUND");
+    assert_eq!(error["field"], "/into/0");
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "replace",
+            "design#payment",
+            "--dropped",
+            "--decision",
+            "#7",
+        ],
+    );
+    refused(&shop, "41", &into("design#payment"), "ITEM_LINE_CONFLICT");
+}
+
+#[test]
+fn directives_items_01_a_split_item_is_followed_to_its_parts_and_a_dropped_one_opens_the_directive()
+{
+    let shop = shop();
+    mark(&shop, "41", &["settled", "--into", "design#payment"]);
+    let design =
+        "# Shop {#shop}\n\n## Login {#login}\n\n## Card {#card}\n\n## Invoice {#invoice}\n";
+    write(shop.repo(), "docs/design.md", design);
+    git(shop.repo(), &["add", "-A"]);
+    git(shop.repo(), &["commit", "-qm", "two"]);
+    let split = [
+        "items",
+        "replace",
+        "design#payment",
+        "--split",
+        "design#card",
+        "--split",
+        "design#invoice",
+        "--diff",
+        "HEAD~1..HEAD",
+    ];
+    shop.ok("ada", &split);
+    assert_eq!(state(&shop, "41"), "settled");
+    build(&shop, "design#card");
+    assert_eq!(state(&shop, "41"), "settled", "the invoice is not built");
+    build(&shop, "design#invoice");
+    assert_eq!(state(&shop, "41"), "done");
+
+    mark(&shop, "42", &["settled", "--into", "design#login"]);
+    let note = [
+        "items",
+        "mark",
+        "design#login",
+        "note",
+        "--reason",
+        "it only explains",
+    ];
+    shop.ok("ada", &note);
+    assert_eq!(state(&shop, "42"), "nothing");
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "replace",
+            "design#login",
+            "--dropped",
+            "--decision",
+            "#7",
+            "--instead",
+            "design#card",
+        ],
+    );
+    let line = get(&shop, "42");
+    assert_eq!(line["state"], "open", "{line:#}");
+    assert_eq!(line["into"][0]["instead"], json!(["design#card"]));
+}
+
+#[test]
+fn directives_items_02_an_item_whose_source_does_not_read_makes_it_unknown() {
+    let shop = shop();
+    mark(&shop, "41", &["settled", "--into", "design#login"]);
+    mark(&shop, "42", &["answered", "--decision", "#12"]);
+    write(shop.repo(), "docs/more.md", "## Login again {#login}\n");
+    let line = get(&shop, "41");
+    assert_eq!(line["state"], "unknown", "{line:#}");
+    assert!(
+        line["notRead"][0]["name"]
+            .as_str()
+            .unwrap()
+            .contains("design#login"),
+        "{line:#}"
+    );
+    assert_eq!(state(&shop, "42"), "answered", "it rests on no item");
+}
+
+#[test]
+fn directives_list_01_each_number_once_in_the_order_asked_and_a_long_list_in_a_document() {
+    let shop = shop();
+    mark(&shop, "41/2", &["answered", "--decision", "#12"]);
+    let answer = shop.ok("ada", &["directives", "list", "42", "41/2", "42", "41/1"]);
+    assert_eq!(
+        states(&answer),
+        [("42", "open"), ("41/2", "answered"), ("41/1", "open")]
+    );
+    let line = &answer["directives"][1];
+    assert_eq!(line["line"]["decision"], "#12");
+    assert_eq!(line["movedAt"], line["line"]["at"]);
+    assert!(answer["directives"][0].get("movedAt").is_none());
+    let id = line["id"].as_str().unwrap();
+    assert_eq!(id, "41~2");
+    let got = shop.ok("ada", &["directives", "get", id]);
+    assert_eq!(got["directive"]["directive"], "41/2");
+    let error = shop.refused("ada", &["directives", "get", "41/2"], "INPUT_INVALID");
+    let hint = "an id holds no `/`: run `canon directives get 41~2`";
+    assert_eq!(
+        (&error["field"], &error["hint"]["text"]),
+        (&json!("/id"), &json!(hint))
+    );
+
+    let numbers: Vec<String> = (1..=130).map(|n| format!("{n}")).collect();
+    write(
+        shop.repo(),
+        ".home/numbers.json",
+        &json!({"directives": numbers}).to_string(),
+    );
+    let document = ["directives", "list", "--input", ".home/numbers.json"];
+    let answer = shop.answer("ada", &document);
+    assert_eq!(answer["data"]["directives"].as_array().unwrap().len(), 100);
+    assert_eq!(answer["meta"]["page"]["total"], 130, "{}", answer["meta"]);
+    let all = shop.ok("ada", &[&document[..], &["--all"]].concat());
+    assert_eq!(all["directives"].as_array().unwrap().len(), 130);
+}
+
+#[test]
+fn directives_list_02_a_call_without_a_number_is_refused() {
+    let shop = shop();
+    let refusal = |out: Output| -> Value {
+        assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+        let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+        answer["error"].clone()
+    };
+    let none = refusal(shop.run("ada", &["directives", "list", "--left", "--json"]));
+    assert_eq!(none["field"], "/directives", "{none:#}");
+    write(shop.repo(), ".home/numbers.json", "{\"directives\": []}");
+    let empty = refusal(shop.run(
+        "ada",
+        &[
+            "directives",
+            "list",
+            "--input",
+            ".home/numbers.json",
+            "--json",
+        ],
+    ));
+    assert_eq!(empty["field"], "/directives", "{empty:#}");
+}
+
+#[test]
+fn directives_list_03_left_shows_open_settled_and_unknown_and_a_state_shows_itself() {
+    let shop = shop();
+    open(&shop, "design#login", "1");
+    mark(&shop, "2", &["settled", "--into", "design#payment"]);
+    mark(&shop, "3", &["answered", "--decision", "#12"]);
+    mark(&shop, "4", &["nothing", "--reason", "it is so"]);
+    let list = |more: &[&str]| {
+        let numbers = ["directives", "list", "1", "2", "3", "4", "5"];
+        shop.ok("ada", &[&numbers[..], more].concat())
+    };
+    assert_eq!(
+        states(&list(&["--left"])),
+        [("2", "settled"), ("5", "open")]
+    );
+    for (state, number) in [
+        ("in_work", "1"),
+        ("settled", "2"),
+        ("answered", "3"),
+        ("nothing", "4"),
+        ("open", "5"),
+    ] {
+        assert_eq!(
+            states(&list(&["--directive-state", state])),
+            [(number, state)]
+        );
+    }
+    assert_eq!(states(&list(&["--directive-state", "done"])), []);
+    // a work that does not read could be about any of them
+    let folder = shop
+        .repo()
+        .join(paths::LEDGER_DIR)
+        .join("kind=work_event/work=broken");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("1.json"), "{").unwrap();
+    let left = list(&["--left"]);
+    assert_eq!(
+        states(&left),
+        [
+            ("2", "unknown"),
+            ("3", "unknown"),
+            ("4", "unknown"),
+            ("5", "unknown")
+        ]
+    );
+    assert!(!left["directives"][1]["notRead"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        left["directives"][1]["line"]["decision"], "#12",
+        "what was read is shown"
+    );
+}
+
+#[test]
+fn directives_list_04_a_line_that_does_not_read_makes_every_state_but_in_work_unknown() {
+    let shop = shop();
+    open(&shop, "design#login", "1");
+    mark(&shop, "2", &["answered", "--decision", "#12"]);
+    let folder = shop
+        .repo()
+        .join(paths::LEDGER_DIR)
+        .join("kind=directive_event");
+    std::fs::write(folder.join("2_answered_x_00000000.json"), "{").unwrap();
+    let answer = shop.ok("ada", &["directives", "list", "1", "2", "3"]);
+    assert_eq!(
+        states(&answer),
+        [("1", "in_work"), ("2", "unknown"), ("3", "unknown")]
+    );
+    let reason = answer["directives"][2]["notRead"][0]["reason"]
+        .as_str()
+        .unwrap();
+    assert!(reason.contains("2_answered_x_00000000.json"), "{reason}");
+}
+
+#[test]
+fn directives_list_05_without_a_server_the_answer_names_the_one_repository_that_was_read() {
+    let shop = shop();
+    let list = ["directives", "list", "41"];
+    assert_eq!(shop.ok("ada", &list)["onlyRepository"], "this repository");
+    git(
+        shop.repo(),
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://example.com/acme/shop.git",
+        ],
+    );
+    assert_eq!(shop.ok("ada", &list)["onlyRepository"], "acme/shop");
+    let text = said(&shop.run("ada", &list));
+    assert!(text.contains("only acme/shop was read"), "{text}");
+    let server = Server::of(["acme/shop".to_string()]);
+    let answer = server.run("acme/shop", "ada", &list);
+    assert!(answer["data"].get("onlyRepository").is_none(), "{answer:#}");
+}
+
+/// Two repositories of one server, `acme/shop` and `acme/api`, each with the same design.
+fn two() -> Server {
+    Server::of(["acme/shop".to_string(), "acme/api".to_string()])
+}
+
+fn on(server: &Server, repository: &str, args: &[&str]) -> Value {
+    let answer = server.run(repository, "ada", args);
+    assert_eq!(answer["ok"], true, "{args:?}: {answer:#}");
+    answer["data"].clone()
+}
+
+fn state_in(server: &Server, repository: &str, number: &str) -> Value {
+    let id = number.replace('/', "~");
+    on(server, repository, &["directives", "get", &id])["directive"].clone()
+}
+
+/// Builds `item` of `repository` on the server.
+fn build_in(server: &Server, repository: &str, item: &str) {
+    let opened = on(server, repository, &["works", "open", item]);
+    let work = opened["id"].as_str().unwrap();
+    let commit = git(server.shop(repository).repo(), &["rev-parse", "HEAD"]);
+    let code = format!("code={commit}");
+    on(
+        server,
+        repository,
+        &["works", "close", work, "--delivered", &code],
+    );
+}
+
+#[test]
+fn directives_server_01_items_of_two_repositories_count_together_wherever_it_is_asked() {
+    let server = two();
+    for repository in ["acme/shop", "acme/api"] {
+        let into = [
+            "directives",
+            "mark",
+            "41/1",
+            "settled",
+            "--into",
+            "design#payment",
+        ];
+        on(&server, repository, &into);
+    }
+    build_in(&server, "acme/api", "design#payment");
+    let line = state_in(&server, "acme/shop", "41/1");
+    assert_eq!(line["state"], "settled", "{line:#}");
+    let into = line["into"].as_array().unwrap();
+    let of = |repository: Value| {
+        into.iter()
+            .find(|item| item["repository"] == repository)
+            .unwrap()
+    };
+    assert_eq!(of(json!("acme/api"))["builtSince"], true);
+    assert_eq!(of(Value::Null)["builtSince"], false);
+    build_in(&server, "acme/shop", "design#payment");
+    for repository in ["acme/shop", "acme/api"] {
+        assert_eq!(state_in(&server, repository, "41/1")["state"], "done");
+    }
+    // the later word of either ends what both said
+    on(
+        &server,
+        "acme/api",
+        &[
+            "directives",
+            "mark",
+            "41/1",
+            "open",
+            "--reason",
+            "it falls short",
+        ],
+    );
+    let line = state_in(&server, "acme/shop", "41/1");
+    assert_eq!(
+        (&line["state"], &line["line"]["repository"]),
+        (&json!("open"), &json!("acme/api"))
+    );
+}
+
+#[test]
+fn directives_server_02_a_work_of_another_repository_builds_the_item_and_names_the_number() {
+    let server = two();
+    on(
+        &server,
+        "acme/shop",
+        &[
+            "directives",
+            "mark",
+            "41",
+            "settled",
+            "--into",
+            "design#payment",
+        ],
+    );
+    let opened = on(
+        &server,
+        "acme/api",
+        &[
+            "works",
+            "open",
+            "acme/shop:design#payment",
+            "--directive",
+            "42",
+        ],
+    );
+    let work = opened["id"].as_str().unwrap();
+    for number in ["41", "42"] {
+        assert_eq!(
+            state_in(&server, "acme/shop", number)["state"],
+            "in_work",
+            "{number}"
+        );
+    }
+    assert_eq!(
+        state_in(&server, "acme/shop", "42")["works"][0]["repository"],
+        "acme/api"
+    );
+    on(
+        &server,
+        "acme/api",
+        &["works", "close", work, "--delivered", "code=3f2a91bc"],
+    );
+    for number in ["41", "42"] {
+        assert_eq!(
+            state_in(&server, "acme/api", number)["state"],
+            "done",
+            "{number}"
+        );
+    }
+}
+
+#[test]
+fn directives_server_03_a_repository_that_was_not_read_makes_it_unknown_and_left() {
+    let mut server = two();
+    on(
+        &server,
+        "acme/shop",
+        &["works", "open", "design#login", "--directive", "1"],
+    );
+    on(
+        &server,
+        "acme/shop",
+        &["directives", "mark", "2", "nothing", "--reason", "it is so"],
+    );
+    server.broken = Some("acme/api");
+    let list = ["directives", "list", "1", "2", "3", "--left"];
+    let answer = on(&server, "acme/shop", &list);
+    assert_eq!(states(&answer), [("2", "unknown"), ("3", "unknown")]);
+    let unread = &answer["directives"][0]["notRead"][0];
+    assert_eq!(
+        unread,
+        &json!({"name": "acme/api", "reason": "its host did not answer"})
+    );
+    assert_eq!(state_in(&server, "acme/shop", "1")["state"], "in_work");
+}
+
+#[test]
+fn directives_server_04_a_closed_repository_is_counted_only_where_it_names_the_number_or_its_whole()
+{
+    let mut server = two();
+    on(
+        &server,
+        "acme/api",
+        &["works", "open", "design#login", "--directive", "41/1"],
+    );
+    on(
+        &server,
+        "acme/api",
+        &["directives", "mark", "42", "answered", "--decision", "#12"],
+    );
+    let gone = on(
+        &server,
+        "acme/api",
+        &["works", "open", "design#payment", "--directive", "43"],
+    );
+    on(
+        &server,
+        "acme/api",
+        &[
+            "works",
+            "withdraw",
+            gone["id"].as_str().unwrap(),
+            "--reason",
+            "not now",
+        ],
+    );
+    server.closed = Some("acme/api");
+    let answer = on(
+        &server,
+        "acme/shop",
+        &["directives", "list", "41/1", "41", "41/2", "42/7", "43"],
+    );
+    assert_eq!(
+        states(&answer),
+        [
+            ("41/1", "unknown"),
+            ("41", "unknown"),
+            ("41/2", "open"),
+            ("42/7", "unknown"),
+            ("43", "open")
+        ]
+    );
+    assert_eq!(answer["directives"][0]["closedRepositories"], 1);
+    assert!(
+        !answer.to_string().contains("acme/api"),
+        "it is not named: {answer:#}"
+    );
+}
+
+#[test]
+fn directives_server_05_a_private_work_counts_for_whoever_may_write_there_and_is_counted_for_the_others(
+) {
+    let mut server = two();
+    server.private = true;
+    server.read_only = Some("acme/api");
+    on(
+        &server,
+        "acme/api",
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--directive",
+            "41",
+            "--private",
+        ],
+    );
+    assert_eq!(state_in(&server, "acme/shop", "41")["state"], "in_work");
+    let answer = server.run("acme/shop", "bo", &["directives", "list", "41"]);
+    let answer = &answer["data"];
+    assert_eq!(states(answer), [("41", "open")], "{answer:#}");
+    assert_eq!(answer["privateNotCounted"], 1);
+}

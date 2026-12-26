@@ -153,7 +153,7 @@ fn skeleton_yaml() -> String {
 
 /// The [`GITIGNORE_LINES`] entries `<repo>/.gitignore` lacks, as
 /// `(comment, line)`, in order. A missing or unreadable file lacks all. A repository on a canon server lacks none: canon writes
-/// no record there. Where the file leaves the whole ledger out and names the kinds it keeps, those of the works and of the lines about items are two more.
+/// no record there. Where the file leaves the whole ledger out and names the kinds it keeps, those of the works and of the lines about items and directives are three more.
 pub(crate) fn missing_gitignore_lines(repo: &Path) -> Vec<(&'static str, &'static str)> {
     if crate::remote::address::points(repo) {
         return Vec::new();
@@ -168,6 +168,10 @@ pub(crate) fn missing_gitignore_lines(repo: &Path) -> Vec<(&'static str, &'stati
         (
             "# the lines about items -- records, always committed.",
             paths::ITEM_EVENTS_KEPT,
+        ),
+        (
+            "# the lines about directives -- records, always committed.",
+            paths::DIRECTIVE_EVENTS_KEPT,
         ),
     ];
     let kept = kept.into_iter().filter(|_| has(paths::LEDGER_IGNORED));
@@ -191,7 +195,14 @@ pub(crate) fn gitignore_gap(repo: &Path) -> Option<String> {
     let (kept, local): (Vec<&str>, Vec<&str>) = missing_gitignore_lines(repo)
         .into_iter()
         .map(|(_, line)| line)
-        .partition(|line| [paths::WORK_EVENTS_KEPT, paths::ITEM_EVENTS_KEPT].contains(line));
+        .partition(|line| {
+            [
+                paths::WORK_EVENTS_KEPT,
+                paths::ITEM_EVENTS_KEPT,
+                paths::DIRECTIVE_EVENTS_KEPT,
+            ]
+            .contains(line)
+        });
     let mut gaps = Vec::new();
     if !local.is_empty() {
         gaps.push(format!(
@@ -201,7 +212,7 @@ pub(crate) fn gitignore_gap(repo: &Path) -> Option<String> {
     }
     if !kept.is_empty() {
         gaps.push(format!(
-            "{}, so git ignores the works or the lines about items",
+            "{}, so git ignores the works or the lines about items or directives",
             kept.join(", ")
         ));
     }

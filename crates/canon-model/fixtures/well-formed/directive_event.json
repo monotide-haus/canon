@@ -1,0 +1,19 @@
+{
+  "actor": {
+    "agent_id": "impl-1",
+    "role": "implementer",
+    "session_id": "0f3a9c"
+  },
+  "at": "2026-12-27T10:00:00Z",
+  "authority": "unapproved-policy",
+  "code_commit": "3f2a91bc3f2a91bc3f2a91bc3f2a91bc3f2a91bc",
+  "directive": "41/2",
+  "event": "settled",
+  "event_id": "01M9ZZN98KG7C8RR2WP9J5VPKA",
+  "into": [
+    "design#login",
+    "design#code"
+  ],
+  "kind": "directive_event",
+  "schema": 1
+}

@@ -808,9 +808,13 @@ fn review(shop: &Shop, id: &str) {
 
 /// Ships the change `add-login`.
 fn ship(shop: &Shop) {
+    ship_at(shop, "2026-12-04T00:00:00Z");
+}
+
+fn ship_at(shop: &Shop, shipped: &str) {
     for (status, at) in [
         (SubjectStatus::Building, "2026-12-01T00:00:00Z"),
-        (SubjectStatus::Shipped, "2026-12-04T00:00:00Z"),
+        (SubjectStatus::Shipped, shipped),
     ] {
         let subject = Subject::new(
             envelope(RecordKind::Subject, at, "canon", "implementer"),
@@ -1230,7 +1234,12 @@ fn a_scenario_keeps_the_time_its_change_shipped_when_it_is_evidenced_again() {
     assert_eq!(built_at(&shop, "design#login"), shipped);
 
     let again = EvidenceRecord::new(
-        envelope(RecordKind::Evidence, "2026-12-20T00:00:00Z", "impl", "implementer"),
+        envelope(
+            RecordKind::Evidence,
+            "2026-12-20T00:00:00Z",
+            "impl",
+            "implementer",
+        ),
         None,
         Some(ScenarioId::parse("auth.login.01").unwrap()),
         None,
@@ -1301,4 +1310,48 @@ fn a_renamed_item_keeps_its_time_and_a_split_one_has_none() {
         &json!({"event": "changed", "item": "design#sign-in", "decision": "#2"}),
     );
     assert_eq!(built_at(&shop, "design#sign-in"), ten);
+}
+
+/// Proves the scenario `directives.items.03`; it is here for the scenarios this file makes.
+#[test]
+fn directives_items_03_a_directive_is_done_when_the_change_of_a_scenario_ships_after_the_line() {
+    let settle = [
+        "directives",
+        "mark",
+        "41",
+        "settled",
+        "--into",
+        "scenario#root/auth.login.01",
+    ];
+    let state =
+        |shop: &Shop| shop.ok("ada", &["directives", "get", "41"])["directive"]["state"].clone();
+    let shop = with_scenarios(1);
+    review(&shop, "auth.login.01");
+    shop.ok("ada", &settle);
+    assert_eq!(state(&shop), "settled");
+    ship_at(&shop, &chrono::Utc::now().to_rfc3339());
+    assert_eq!(state(&shop), "done");
+
+    // one that shipped before stays settled, however often it is evidenced and reviewed again
+    let shop = with_scenarios(1);
+    review(&shop, "auth.login.01");
+    ship(&shop);
+    let line = shop.ok("ada", &settle);
+    assert_eq!(
+        line["builtBefore"],
+        json!(["scenario#root/auth.login.01"]),
+        "{line:#}"
+    );
+    let now = chrono::Utc::now().to_rfc3339();
+    let again = EvidenceRecord::new(
+        envelope(RecordKind::Evidence, &now, "impl", "implementer"),
+        None,
+        Some(ScenarioId::parse("auth.login.01").unwrap()),
+        None,
+        EvidenceVerdict::Faithful,
+    )
+    .with_project_id(ProjectId::parse("root").unwrap());
+    Store::new(shop.repo(), false).persist(&again).unwrap();
+    review(&shop, "auth.login.01");
+    assert_eq!(state(&shop), "settled");
 }

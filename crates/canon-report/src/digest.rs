@@ -146,8 +146,10 @@ const fn digest_side(kind: RecordKind) -> DigestSide {
         // reviewer, which is the module doc's own membership test.
         RecordKind::Run => DigestSide::Neither,
         // Who works on what, and what a team says of the items of its
-        // design: no claim about what was verified, and no mart reads them.
-        RecordKind::WorkEvent | RecordKind::ItemEvent => DigestSide::Neither,
+        // design and of the directives it was given: no claim about what was verified, and no mart reads them.
+        RecordKind::WorkEvent | RecordKind::ItemEvent | RecordKind::DirectiveEvent => {
+            DigestSide::Neither
+        }
         // The `canon-learn` memory tier the module doc excludes by
         // name: a trajectory is raw reward-eligible telemetry, and a
         // strategy item is re-derived FROM trajectories. Neither
@@ -498,6 +500,7 @@ mod tests {
                 RecordKind::Trajectory,
                 RecordKind::StrategyItem,
                 RecordKind::ItemEvent,
+                RecordKind::DirectiveEvent,
             ],
             "an exclusion is a decision with a reason in `digest_side`, never a kind nobody classified"
         );

@@ -280,6 +280,11 @@ impl States {
             .collect()
     }
 
+    /// Whether a finished work or a row of a survey can be what `item` is built by.
+    pub(crate) fn is_built_by_works(&self, _item: &str) -> bool {
+        true
+    }
+
     /// When the last of what `item` is built by came about: the end of the work that delivered, or the shipping of the change
     /// of a scenario below it. `None` when it is not built, or stands on a survey row alone. A scenario that is evidenced
     /// again keeps the time its change shipped.
@@ -290,10 +295,12 @@ impl States {
         }
         let works = self.about(&self.lines.names(item));
         let at = |ground: &Ground| match ground {
-            Ground::Work { id, repository } => works
-                .iter()
-                .find(|about| about.id == *id && about.repository == *repository)?
-                .ended_at,
+            Ground::Work { id, repository } => {
+                works
+                    .iter()
+                    .find(|about| about.id == *id && about.repository == *repository)?
+                    .ended_at
+            }
             Ground::Scenario { id, .. } => self.scenarios.shipped_at(id),
             Ground::Line { .. } | Ground::Retired { .. } | Ground::Row { .. } => None,
         };
@@ -559,7 +566,7 @@ fn rows(place: &Place) -> Result<HashMap<String, Surveyed>, DbError> {
 }
 
 /// How many private works were not counted. Without the folder of the private works nobody can read what one is about.
-fn private_not_counted(place: &Place) -> Result<usize, DbError> {
+pub(crate) fn private_not_counted(place: &Place) -> Result<usize, DbError> {
     let mut private = place.db.conn().prepare_cached(
         "SELECT repository.name, work.kind IS NULL FROM work JOIN repository ON repository.id = work.repository WHERE work.private",
     )?;

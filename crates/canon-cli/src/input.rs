@@ -246,6 +246,17 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             {
                 error = crate::finding_settle::reason_required();
             }
+            if operation == "directives.get"
+                && error.reason_name() == Some("INVALID_VALUE")
+                && error.field_pointer() == Some("/id")
+            {
+                let given = leaf.matches.get_one::<String>("id");
+                if let Some(id) = given.and_then(|number| crate::directives::id_of(number)) {
+                    error = error.hint(atip::Hint::text(format!(
+                        "an id holds no `/`: run `canon directives get {id}`"
+                    )));
+                }
+            }
             fail(error, &label)
         }
         Ok(atip::Received::One(mut request)) => {

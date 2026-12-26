@@ -80,6 +80,7 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
         crate::scaffold::one_line("title", title)?;
     }
     super::arguments::check_answers(&args.answer)?;
+    crate::directives::check_numbers("/directive", &args.directive)?;
     if args.for_repository.len() > 1 && args.for_repository.iter().any(|name| name == target::NONE)
     {
         return Err(refused(
@@ -1009,6 +1010,12 @@ pub(crate) fn open(
         let numbers = there.work.events.iter().map(|event| event.seq);
         numbers.max().unwrap_or(0)
     });
+    let directives_of_import: Option<Vec<String>> = import.map(|import| {
+        let numbers = import.directives.iter();
+        numbers
+            .map(|number| crate::directives::bare(number).to_string())
+            .collect()
+    });
     let opening = Box::new(WorkOpening {
         work_kind: kind,
         title,
@@ -1018,7 +1025,7 @@ pub(crate) fn open(
         deliverables,
         search,
         trial,
-        directives: joined(import.map(|import| &*import.directives), &args.directive),
+        directives: joined(directives_of_import.as_deref(), &args.directive),
         branches: joined(import.map(|import| &*import.branches), &args.branch),
         reopens: because.and_then(|(reason, _, work)| {
             let result = WorkId::parse(&work?.id).ok()?;

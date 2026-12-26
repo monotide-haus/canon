@@ -1643,3 +1643,90 @@ fn works_open_19_an_opening_killed_before_the_index_opens_once() {
 fn works_open_19_an_opening_the_host_took_before_the_kill_opens_once() {
     an_opening_killed(Killed::Answer);
 }
+
+/// The state of the directive `number`, asked in the first repository.
+fn directive(world: &World, number: &str, caller: Caller) -> Value {
+    let call = Call {
+        caller,
+        ..Call::default()
+    };
+    world.ok("directives.get", json!({"id": number}), call)["directive"].clone()
+}
+
+fn settle(world: &World, number: &str, key: &str) -> Value {
+    let input = json!({"number": number, "mark": "settled", "into": ["standing#tests"]});
+    let call = Call {
+        repository: OTHER,
+        key: Some(key),
+        ..Call::default()
+    };
+    world.ok("directives.mark", input, call)
+}
+
+#[test]
+fn directives_server_06_what_another_repository_settled_is_read_before_the_answer() {
+    let world = World::new();
+    assert_eq!(directive(&world, "41", agent())["state"], "open");
+    let line = settle(&world, "41", "k1");
+    let tip = world.tip();
+    assert_eq!(settle(&world, "41", "k1")["id"], line["id"]);
+    assert_eq!(world.tip(), tip, "a repeat records nothing");
+    let settled = directive(&world, "41", agent());
+    assert_eq!(settled["state"], "settled", "{settled:#}");
+    assert_eq!(settled["into"][0]["repository"], OTHER);
+    // a token for the first repository alone hears that another one names it, and not which
+    let closed = directive(&world, "41", widget_alone());
+    assert_eq!(
+        (&closed["state"], &closed["closedRepositories"]),
+        (&json!("unknown"), &json!(1))
+    );
+    assert!(!closed.to_string().contains(OTHER), "{closed:#}");
+
+    let id = world.open(&format!("{OTHER}:standing#tests"), "k2");
+    assert_eq!(directive(&world, "41", agent())["state"], "in_work");
+    let result = json!({"work": id, "delivered": ["code=decision:issue-7"]});
+    let call = Call {
+        key: Some("k3"),
+        ..Call::default()
+    };
+    world.ok("works.close", result, call);
+    let done = directive(&world, "41", agent());
+    assert_eq!(done["state"], "done", "{done:#}");
+}
+
+#[test]
+fn directives_server_07_only_a_repository_with_a_settled_line_is_read_again_after_a_record_of_another_kind(
+) {
+    let world = World::new();
+    let subject = |id: &str| {
+        let input = json!({"id": id, "domain": "dev", "title": "A subject"});
+        let call = Call {
+            repository: OTHER,
+            key: Some(id),
+            ..Call::default()
+        };
+        world.ok("subjects.create", input, call);
+        directive(&world, "41", agent());
+        world.read_again()
+    };
+    directive(&world, "41", agent());
+    world.told();
+    assert!(!subject("one"), "no line about a directive is there");
+    let answered = json!({"number": "41", "mark": "answered", "decision": "#12"});
+    let call = Call {
+        repository: OTHER,
+        key: Some("k1"),
+        ..Call::default()
+    };
+    world.ok("directives.mark", answered, call);
+    directive(&world, "41", agent());
+    world.told();
+    assert!(!subject("two"), "no line settles one into an item");
+    settle(&world, "42", "k2");
+    directive(&world, "41", agent());
+    world.told();
+    assert!(
+        subject("three"),
+        "the state of the item can rest on the record"
+    );
+}

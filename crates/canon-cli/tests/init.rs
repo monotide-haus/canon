@@ -1540,6 +1540,9 @@ const WORK_LINE: &str = "!.canon/ledger/kind=work_event/";
 const ITEM_RECORD: &str =
     ".canon/ledger/kind=item_event/design_login_01m9zzn98kg7c8rr2wp9j5vpk9_0123abcd.json";
 const ITEM_LINE: &str = "!.canon/ledger/kind=item_event/";
+const DIRECTIVE_RECORD: &str =
+    ".canon/ledger/kind=directive_event/41_settled_01m9zzn98kg7c8rr2wp9j5vpka_0123abcd.json";
+const DIRECTIVE_LINE: &str = "!.canon/ledger/kind=directive_event/";
 
 /// A `.gitignore` that names the kinds it keeps gets the kind of the works, by `canon init` and by `canon migrate`; this
 /// repository's own has it.
@@ -1562,7 +1565,7 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
             .unwrap_or_else(|| panic!("{checked}"));
         assert!(
             warned.contains(&format!(
-                "{WORK_LINE}, {ITEM_LINE}, so git ignores the works"
+                "{WORK_LINE}, {ITEM_LINE}, {DIRECTIVE_LINE}, so git ignores the works"
             )),
             "{warned}"
         );
@@ -1580,8 +1583,11 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
         assert!(text.starts_with(old), "{text}");
         assert_eq!(text.lines().filter(|line| *line == WORK_LINE).count(), 1);
         assert_eq!(text.lines().filter(|line| *line == ITEM_LINE).count(), 1);
+        let kept = text.lines().filter(|line| *line == DIRECTIVE_LINE);
+        assert_eq!(kept.count(), 1);
         assert!(!ignored(repo, WORK_RECORD), "{command}: {text}");
         assert!(!ignored(repo, ITEM_RECORD), "{command}: {text}");
+        assert!(!ignored(repo, DIRECTIVE_RECORD), "{command}: {text}");
     }
 
     let own =
@@ -1591,4 +1597,5 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
     write(dir.path(), ".gitignore", &own.unwrap());
     assert!(!ignored(dir.path(), WORK_RECORD));
     assert!(!ignored(dir.path(), ITEM_RECORD));
+    assert!(!ignored(dir.path(), DIRECTIVE_RECORD));
 }

@@ -62,6 +62,7 @@ pub mod dashboard_briefs;
 pub mod decision;
 pub mod delegation;
 pub mod demo;
+pub mod directives;
 pub mod dispatch;
 pub mod divergence;
 pub mod evidence;

@@ -24,7 +24,7 @@ use canon_model::{WorkContent, WorkEvent};
 use canon_store::git_tier::{FileStamp, GitTier};
 use rusqlite::{params, OptionalExtension as _, Transaction};
 
-use super::compare::ItemRef;
+use super::compare::{ItemRef, DIRECTIVE};
 use super::db::{Db, DbError};
 use super::event::{works, Work};
 use super::items::{Items, LeftOut};
@@ -33,6 +33,10 @@ use crate::cli_error::CliError;
 
 /// How many folders are written in one transaction, so that other runs get their turn while a repository is read from nothing.
 const FOLDERS_A_WRITE: usize = 500;
+
+/// Whether the work of a row of `work` delivered, as the state of an item counts it: a building, documentation or fix that
+/// ended with a result for its code or its text, which no other work took over.
+pub(crate) const DELIVERED: &str = "work.state = 'closed' AND work.kind IN ('build', 'fix', 'documentation') AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row IN ('code', 'text') AND result.place <> 'passed_to')";
 
 /// Why a repository could not be indexed. What the database held of it before is still there.
 #[derive(Debug, thiserror::Error)]
@@ -125,7 +129,7 @@ pub(crate) fn index_with(
     items: &Items,
     left_out: &[LeftOut],
 ) -> Result<Indexed, IndexError> {
-    let mut listed = folders(&repo.join(paths::LEDGER_DIR))?;
+    let mut listed = folders(&repo.join(paths::LEDGER_DIR), RecordKind::WorkEvent)?;
     if private.is_some() {
         // what was read without the folder is read again with it
         for folder in listed.values_mut().filter(|held| !held.stamp.is_empty()) {
@@ -165,7 +169,7 @@ fn index_listed(
         .collect();
     if !gone.is_empty() {
         // one that is there now came after the listing, and the run that indexed it took its opening away
-        let there = folders(&ledger)?;
+        let there = folders(&ledger, RecordKind::WorkEvent)?;
         gone.retain(|folder| !there.contains_key(*folder));
     }
     for folder in &gone {
@@ -239,6 +243,7 @@ fn index_listed(
         }
         tx.commit()?;
     }
+    crate::directives::lines::index(db, repository, &tier)?;
     db.conn().execute(
         "UPDATE repository SET indexed = 1 WHERE id = ?1 AND indexed = 0",
         [repository],
@@ -246,9 +251,27 @@ fn index_listed(
     Ok(indexed)
 }
 
-/// The folders below `kind=work_event/` of `ledger`, by name; a file that lies in none of them is under the empty name.
-fn folders(ledger: &Path) -> Result<BTreeMap<String, Folder>, IndexError> {
-    let kind = PathBuf::from(format!("kind={}", RecordKind::WorkEvent.as_str()));
+/// The files of a kind that has no folders.
+pub(crate) struct ListedFiles {
+    /// The names, sizes and times of the files. `None` when one is so young that a rewrite could keep them, or when there is none.
+    pub(crate) stamp: Option<String>,
+    /// Below the ledger's root.
+    pub(crate) files: Vec<PathBuf>,
+}
+
+impl ListedFiles {
+    pub(crate) fn of(ledger: &Path, kind: RecordKind) -> Result<ListedFiles, IndexError> {
+        let folder = folders(ledger, kind)?.remove("").unwrap_or_default();
+        Ok(ListedFiles {
+            stamp: Some(folder.stamp).filter(|stamp| !stamp.is_empty()),
+            files: folder.files,
+        })
+    }
+}
+
+/// The folders below `kind=<kind>/` of `ledger`, by name; a file that lies in none of them is under the empty name.
+fn folders(ledger: &Path, kind: RecordKind) -> Result<BTreeMap<String, Folder>, IndexError> {
+    let kind = PathBuf::from(format!("kind={}", kind.as_str()));
     let unlisted = |path: &Path, error: &std::io::Error| {
         IndexError::Records(format!("`{}`: {error}", path.display()))
     };
@@ -382,7 +405,7 @@ fn is_gone(file: &Path) -> bool {
     std::fs::symlink_metadata(file).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
 }
 
-fn shown(file: &Path) -> String {
+pub(crate) fn shown(file: &Path) -> String {
     format!("{}/{}", paths::LEDGER_DIR, file.display())
 }
 
@@ -514,7 +537,7 @@ fn write_work(
             .ended
             .get_or_insert((row.state, row.proof.as_deref()));
     }
-    tx.prepare_cached("INSERT INTO work (folder, repository, id, state, kind, title, opened_at, ended_at, highest_hold, listed, private) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")?
+    tx.prepare_cached("INSERT INTO work (folder, repository, id, state, kind, title, opened_at, ended_at, moved_at, highest_hold, listed, private) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)")?
         .execute(params![
             folder,
             repository,
@@ -524,6 +547,7 @@ fn write_work(
             title,
             work.opened_at().map(|at| at.to_rfc3339()),
             work.end().map(|end| end.at.to_rfc3339()),
+            work.moved_at().map(|at| at.to_rfc3339()),
             work.highest_hold(),
             number(rows.len())?,
             private,
@@ -570,6 +594,19 @@ fn write_work(
                 deliverable.execute(params![key, assignment.row.as_str(), performer])?;
             }
         }
+    }
+    let mut directive = tx.prepare_cached(
+        "INSERT INTO directive (work, number) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+    )?;
+    let targets = opening
+        .into_iter()
+        .flat_map(|(_, opening)| &opening.targets);
+    let targets = targets.filter(|target| !ItemRef::parse(target, name).is_item());
+    let targets = targets
+        .filter(|target| target.starts_with(DIRECTIVE))
+        .map(|target| crate::directives::bare(target));
+    for number in targets.chain(work.directives()) {
+        directive.execute(params![key, number])?;
     }
     let mut row = tx.prepare_cached(
         "INSERT INTO row (work, repository, id, version, state, proof) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -643,21 +680,21 @@ mod tests {
         let (items, none) = (Items::default(), Vec::new());
         // this run lists, another one opens a work and indexes it, and this run goes on
         open(repo, "w1");
-        let before = folders(&ledger).unwrap();
+        let before = folders(&ledger, RecordKind::WorkEvent).unwrap();
         open(repo, "w2");
         index(&mut db, REPOSITORY, repo, None).unwrap();
         index_listed(&mut db, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         assert_eq!(held(&db), [is_open("w1"), is_open("w2")]);
 
         // the other order: the folder goes after it was listed, and is not read
-        let before = folders(&ledger).unwrap();
+        let before = folders(&ledger, RecordKind::WorkEvent).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w2")).unwrap();
         index_listed(&mut db, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         index(&mut db, REPOSITORY, repo, None).unwrap();
         assert_eq!(held(&db), [is_open("w1")]);
 
         let mut new = Db::open(&repo.join("new.db")).unwrap();
-        let before = folders(&ledger).unwrap();
+        let before = folders(&ledger, RecordKind::WorkEvent).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w1")).unwrap();
         index_listed(&mut new, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         assert!(held(&new).is_empty(), "{:?}", held(&new));

@@ -1,0 +1,477 @@
+//! `canon directives list` and `canon directives get`.
+
+use std::collections::HashSet;
+
+use canon_model::work_event::WorkState;
+use canon_model::DirectiveContent;
+use chrono::{DateTime, Utc};
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use super::read::{read, Read};
+use super::rule::{Counted, DirectiveState, Judged, Line, SettledInto, Work};
+use crate::cli::directives::{DirectiveGetArgs, DirectiveListArgs};
+use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::context::resolve_repo_root;
+use crate::items::ItemState;
+use crate::paging::PageMeta;
+use crate::reports::Report;
+use crate::roadmap::count::Unread;
+
+/// A work that names a directive.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveWork {
+    pub id: String,
+    /// The repository it was opened in; absent for the one the command works on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// The number it names, when that is the whole of the one asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directive: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Absent for one that came from another tool and that nobody described.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    pub state: WorkState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<DateTime<Utc>>,
+}
+
+/// The line a state stands on.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveSaid {
+    /// The id of its record.
+    pub id: String,
+    /// The repository it was written in; absent for the one the command works on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// The number it is about, when that is the whole of the one asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directive: Option<String>,
+    /// `settled`, `answered`, `nothing` or `open`.
+    pub event: String,
+    pub actor: String,
+    pub at: DateTime<Utc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// What a settled item counts: itself, or one below it.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveItem {
+    pub id: String,
+    pub state: ItemState,
+    /// Absent for one that is not built, or that only a survey says is done.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub built_at: Option<DateTime<Utc>>,
+    /// The works its state stands on; `<owner/name>:<id>` in another repository.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub works: Vec<String>,
+}
+
+/// An item a directive is settled into.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveInto {
+    pub item: String,
+    /// The repository of the item; absent for the one the command works on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// What is built after this counts for the directive.
+    pub since: DateTime<Utc>,
+    /// Whether it, or something below it, was built since then.
+    pub built_since: bool,
+    /// The items that take the place of what is dropped of it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub instead: Vec<String>,
+    /// It and all below it, one by one; `directives get` alone shows them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub counted: Option<Vec<DirectiveItem>>,
+}
+
+/// One of the things a directive asks for.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectivePart {
+    pub directive: String,
+    pub state: DirectiveState,
+}
+
+/// One directive, its state and what that stands on.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveLine {
+    /// The number as `directives get` takes it, with `/` written `~`; absent for one that holds a character an id cannot hold.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub directive: String,
+    pub state: DirectiveState,
+    /// The line that decides.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<DirectiveSaid>,
+    /// The works that decide.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub works: Vec<DirectiveWork>,
+    /// The other works that name it, or the whole of it: they finish nothing here.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<DirectiveWork>,
+    /// The items it is settled into.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub into: Vec<DirectiveInto>,
+    /// The things it asks for that a work or a line names. Whether there are more is in its ledger.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<DirectivePart>,
+    /// When something last happened to it; absent when nothing did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved_at: Option<DateTime<Utc>>,
+    /// What could not be read; with one or more every state but `in_work` is `unknown`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_read: Vec<Unread>,
+    /// How many repositories that the caller may not read name it. The state is then `unknown` as well.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_repositories: Option<usize>,
+}
+
+/// The `directives list` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveListReport {
+    /// In the order they were asked for, each once.
+    pub directives: Vec<DirectiveLine>,
+    /// How many private works there are that the caller may not read; no state counts them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub private_not_counted: Option<usize>,
+    /// The one repository that was read, where no server knows the others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub only_repository: Option<String>,
+}
+
+impl Report for DirectiveListReport {}
+
+/// The `directives get` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveReport {
+    pub directive: DirectiveLine,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub private_not_counted: Option<usize>,
+    /// The one repository that was read, where no server knows the others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub only_repository: Option<String>,
+}
+
+impl Report for DirectiveReport {}
+
+/// Writes what was judged of the directive `number` for a reader in the repository `here`.
+struct Writer<'w> {
+    here: &'w str,
+    number: &'w str,
+    /// Whether the counted items are shown one by one.
+    whole: bool,
+}
+
+impl Writer<'_> {
+    fn elsewhere(&self, repository: &str) -> Option<String> {
+        (repository != self.here).then(|| repository.to_string())
+    }
+
+    fn other(&self, number: &str) -> Option<String> {
+        (number != self.number).then(|| number.to_string())
+    }
+
+    fn work(&self, work: &Work, number: Option<&str>) -> DirectiveWork {
+        DirectiveWork {
+            id: work.id.clone(),
+            repository: self.elsewhere(&work.repository),
+            directive: number.and_then(|number| self.other(number)),
+            title: work.title.clone(),
+            kind: work.kind.clone(),
+            state: work.state,
+            ended_at: work.ended_at,
+        }
+    }
+
+    fn said(&self, line: &Line) -> DirectiveSaid {
+        let event = &line.event;
+        let (decision, reason) = match &event.content {
+            DirectiveContent::Settled { .. } => (None, None),
+            DirectiveContent::Answered { decision } => (Some(decision.clone()), None),
+            DirectiveContent::Nothing { reason } | DirectiveContent::Open { reason } => {
+                (None, Some(reason.clone()))
+            }
+        };
+        DirectiveSaid {
+            id: event.event_id.to_string(),
+            repository: self.elsewhere(&line.repository),
+            directive: self.other(super::bare(&event.directive)),
+            event: event.content.name().to_string(),
+            actor: event.envelope.actor.agent_id.clone(),
+            at: event.envelope.at,
+            decision,
+            reason,
+        }
+    }
+
+    fn item(&self, counted: &Counted) -> DirectiveItem {
+        let works = counted.works.iter();
+        DirectiveItem {
+            id: counted.id.clone(),
+            state: counted.state,
+            built_at: counted.built_at,
+            works: works
+                .map(|(repository, id)| match self.elsewhere(repository) {
+                    Some(repository) => format!("{repository}:{id}"),
+                    None => id.clone(),
+                })
+                .collect(),
+        }
+    }
+
+    fn into(&self, into: &SettledInto<'_>) -> DirectiveInto {
+        let mut instead: Vec<String> = Vec::new();
+        for item in into.counted.iter().flat_map(|counted| &counted.instead) {
+            if !instead.contains(item) {
+                instead.push(item.clone());
+            }
+        }
+        DirectiveInto {
+            item: into.item.to_string(),
+            repository: self.elsewhere(into.repository),
+            since: into.since,
+            built_since: into.is_built_since,
+            instead,
+            counted: self
+                .whole
+                .then(|| into.counted.iter().map(|held| self.item(held)).collect()),
+        }
+    }
+
+    fn line(&self, judged: Judged<'_>) -> DirectiveLine {
+        let beside = judged.beside.iter();
+        let parts = judged.parts.iter();
+        DirectiveLine {
+            id: super::id_of(self.number),
+            directive: self.number.to_string(),
+            state: judged.state,
+            line: judged.line.map(|line| self.said(line)),
+            works: judged
+                .works
+                .iter()
+                .map(|work| self.work(work, None))
+                .collect(),
+            beside: beside
+                .map(|(number, work)| self.work(work, Some(number)))
+                .collect(),
+            into: judged.into.iter().map(|item| self.into(item)).collect(),
+            parts: parts
+                .map(|(part, state)| DirectivePart {
+                    directive: (*part).to_string(),
+                    state: *state,
+                })
+                .collect(),
+            moved_at: judged.moved_at,
+            not_read: judged.not_read,
+            closed_repositories: Some(judged.closed).filter(|closed| *closed > 0),
+        }
+    }
+}
+
+fn list(args: &DirectiveListArgs) -> Result<(DirectiveListReport, PageMeta), CliError> {
+    let page = args.page.page();
+    crate::paging::resume("directives list", &page)?;
+    let repo = resolve_repo_root(&args.repo);
+    let mut seen = HashSet::new();
+    let asked = args.directives.iter().map(String::as_str);
+    let asked: Vec<&str> = asked.filter(|number| seen.insert(*number)).collect();
+    let Read {
+        known,
+        private_not_counted,
+        here,
+        alone,
+    } = read(&repo, asked.iter().copied())?;
+    let is_wanted = |state: DirectiveState| {
+        args.directive_state.is_none_or(|wanted| wanted == state) && (!args.left || state.is_left())
+    };
+    let lines = asked
+        .into_iter()
+        .map(|number| (number, known.judge(number)))
+        .filter(|(_, judged)| is_wanted(judged.state))
+        .map(|(number, judged)| {
+            let writer = Writer {
+                here: &here,
+                number,
+                whole: false,
+            };
+            writer.line(judged)
+        })
+        .collect();
+    let (directives, meta) = crate::paging::paginate(
+        "directives list",
+        lines,
+        |line: &DirectiveLine| line.directive.clone(),
+        &page,
+    )?;
+    let report = DirectiveListReport {
+        directives,
+        private_not_counted: Some(private_not_counted).filter(|count| *count > 0),
+        only_repository: alone.then_some(here),
+    };
+    Ok((report, meta))
+}
+
+fn get(args: &DirectiveGetArgs) -> Result<DirectiveReport, CliError> {
+    let repo = resolve_repo_root(&args.repo);
+    let number = args.id.replace('~', "/");
+    let number = number.as_str();
+    let read = read(&repo, [number])?;
+    let writer = Writer {
+        here: &read.here,
+        number,
+        whole: true,
+    };
+    Ok(DirectiveReport {
+        directive: writer.line(read.known.judge(number)),
+        private_not_counted: Some(read.private_not_counted).filter(|count| *count > 0),
+        only_repository: read.alone.then_some(read.here),
+    })
+}
+
+fn work_text(work: &DirectiveWork) -> String {
+    let mut text = work.id.clone();
+    if let Some(repository) = &work.repository {
+        text = format!("{text} in {repository}");
+    }
+    if let Some(title) = &work.title {
+        text = format!("{text}  {title}");
+    }
+    text = format!("{text}  {}", work.state.as_str());
+    if let Some(number) = &work.directive {
+        text = format!("{text}, names {number}");
+    }
+    text
+}
+
+fn say(line: &DirectiveLine) {
+    let day = |at: &DateTime<Utc>| at.format("%Y-%m-%d").to_string();
+    let moved = line.moved_at.as_ref().map_or_else(
+        || "nothing happened yet".to_string(),
+        |at| format!("last moved {}", day(at)),
+    );
+    println!("{}  {}  {moved}", line.directive, line.state.as_str());
+    if let Some(said) = &line.line {
+        let why = said.decision.as_ref().or(said.reason.as_ref());
+        println!(
+            "  {} by {} on {}{}{}",
+            said.event,
+            said.actor,
+            day(&said.at),
+            said.repository
+                .as_ref()
+                .map_or_else(String::new, |repository| format!(" in {repository}")),
+            why.map_or_else(String::new, |why| format!(": {why}"))
+        );
+    }
+    for work in &line.works {
+        println!("  work {}", work_text(work));
+    }
+    for item in &line.into {
+        let place = item
+            .repository
+            .as_ref()
+            .map_or_else(String::new, |repository| format!("{repository}:"));
+        println!(
+            "  into {place}{}{}{}",
+            item.item,
+            if item.built_since {
+                "  built since"
+            } else {
+                "  not built since"
+            },
+            if item.instead.is_empty() {
+                String::new()
+            } else {
+                format!("  dropped for {}", item.instead.join(", "))
+            }
+        );
+        for counted in item.counted.iter().flatten() {
+            let works = if counted.works.is_empty() {
+                String::new()
+            } else {
+                format!("  work {}", counted.works.join(", "))
+            };
+            println!("    {}  {}{works}", counted.id, counted.state.as_str());
+        }
+    }
+    for part in &line.parts {
+        println!("  {}  {}", part.directive, part.state.as_str());
+    }
+    for work in &line.beside {
+        println!("  beside: work {}", work_text(work));
+    }
+    for unread in &line.not_read {
+        println!("  not read: {}: {}", unread.name, unread.reason);
+    }
+    if let Some(closed) = line.closed_repositories {
+        println!("  {closed} repositories you may not read name it");
+    }
+}
+
+/// What is said once, below all lines.
+fn say_once(private: Option<usize>, only: Option<&str>) {
+    if let Some(count) = private {
+        println!("{count} private work(s) you may not read are not counted");
+    }
+    if let Some(repository) = only {
+        println!("only {repository} was read: no canon server says what other repositories know");
+    }
+}
+
+pub(crate) fn run_list(args: &DirectiveListArgs) -> u8 {
+    match list(args) {
+        Ok((report, meta)) => {
+            if args.json {
+                crate::json_out::data_with_meta("directives list", &report, meta.to_json());
+                return 0;
+            }
+            for line in &report.directives {
+                say(line);
+            }
+            if report.directives.is_empty() {
+                println!("none of them");
+            }
+            if let Some(line) = meta.human_line() {
+                println!("{line}");
+            }
+            say_once(
+                report.private_not_counted,
+                report.only_repository.as_deref(),
+            );
+            0
+        }
+        Err(e) => e.emit("canon directives list", args.json),
+    }
+}
+
+pub(crate) fn run_get(args: &DirectiveGetArgs) -> u8 {
+    match get(args) {
+        Ok(report) => {
+            if args.json {
+                crate::json_out::data("directives get", &report);
+                return 0;
+            }
+            say(&report.directive);
+            say_once(
+                report.private_not_counted,
+                report.only_repository.as_deref(),
+            );
+            0
+        }
+        Err(e) => e.emit("canon directives get", args.json),
+    }
+}

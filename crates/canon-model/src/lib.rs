@@ -4,8 +4,9 @@
 //! (`{schema, kind, at, actor}`, never a bare `by` string); the nine
 //! join-spine keys ([`ids`]) tie every kind together; [`evidence`]
 //! implements "malformed evidence is no evidence" (skip + violation,
-//! never panic); [`work_event`] holds the events of a work, and
-//! [`item_event`] the lines about an item.
+//! never panic); [`work_event`] holds the events of a work,
+//! [`item_event`] the lines about an item, and [`directive_event`]
+//! those about a directive.
 //!
 //! JSON-schema export ([`schema_export`]) and the generated join-spine
 //! doc ([`join_spine_doc`]) are both driven by [`gen`], which the
@@ -16,6 +17,7 @@
 //! easy-to-forget CI step.
 
 pub mod approval;
+pub mod directive_event;
 pub mod envelope;
 pub mod envelope_check;
 pub mod evidence;
@@ -50,6 +52,7 @@ pub use approval::{
     ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
     STRATEGY_ROLLBACK_PAYLOAD_TYPE,
 };
+pub use directive_event::{DirectiveContent, DirectiveEvent};
 pub use envelope::{
     Actor, AdvisoryMark, CanonRecord, Envelope, PassedRefusal, RecordActivity, RecordKind,
 };
@@ -58,9 +61,9 @@ pub use evidence::{
 };
 pub use fold::{fold_to_current_state, BindingSnapshot, FoldedState};
 pub use ids::{
-    regime_key, ChangeId, ItemEventId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId,
-    RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder,
-    WorkEventId, WorkId, WorkflowEventId,
+    regime_key, ChangeId, DirectiveEventId, ItemEventId, JoinKeyError, PrNumber, ProjectId,
+    RegimeKey, ReviewId, RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId,
+    TotalOrder, WorkEventId, WorkId, WorkflowEventId,
 };
 pub use item_event::{ItemContent, ItemEvent};
 pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};

@@ -147,6 +147,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("items replace", Holds::Always, RECORD_WRITER),
     ("items defer", Holds::Always, RECORD_WRITER),
     ("items mark", Holds::Always, RECORD_WRITER),
+    ("directives mark", Holds::Always, RECORD_WRITER),
     ("works open", Holds::Always, RECORD_WRITER),
     ("works describe", Holds::Always, RECORD_WRITER),
     ("works claim", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),

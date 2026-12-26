@@ -245,7 +245,8 @@ pub trait Records: Send + Sync {
     }
 
     /// What the last commit of `repository` holds of its works, its scenarios and its settings, as one text that changes when they
-    /// do. A review or evidence does not change it. It is read without the repository's lock.
+    /// do. A review or evidence changes it only where a line settles a directive into an item, whose state rests on both. It is
+    /// read without the repository's lock.
     ///
     /// # Errors
     /// When the repository is not there or cannot be read.
@@ -1178,6 +1179,7 @@ impl Operations {
         let reads_works = is_about_works(call.operation)
             || call.operation.starts_with("items.")
             || call.operation.starts_with("milestones.")
+            || call.operation.starts_with("directives.")
             || call.operation == "roadmap.check";
         if !reads_works {
             return Ok(None);
@@ -1186,7 +1188,11 @@ impl Operations {
             .works
             .as_ref()
             .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
-        let compares = matches!(call.operation, "works.open" | "works.search");
+        // a state of a directive is judged from the works and the lines of every repository
+        let compares = matches!(
+            call.operation,
+            "works.open" | "works.search" | "directives.list" | "directives.get"
+        );
         works
             .place(call.repository, call.caller, compares)
             .map(Some)

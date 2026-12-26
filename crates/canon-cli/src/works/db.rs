@@ -24,9 +24,11 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension as _, Transaction, Trans
 /// How long a run waits for another one that writes.
 const BUSY: Duration = Duration::from_secs(5);
 
-/// The tables read from the records and the code. `repository.indexed` says that a repository was read to its end once.
+/// The tables read from the records and the code. `repository.indexed` says that a repository was read to its end once, and
+/// `repository.directive_lines` which files its lines about directives were read from. `settled` holds, of the items those lines
+/// name, what the files of their repository say ([`crate::directives::note`]).
 const DERIVED: &str = "
-CREATE TABLE repository (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, items TEXT, indexed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE repository (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, items TEXT, directive_lines TEXT, indexed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE left_out (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, source TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (repository, source)) WITHOUT ROWID;
 CREATE TABLE item (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, id TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY (repository, id)) WITHOUT ROWID;
 CREATE TABLE above (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, item TEXT NOT NULL, above TEXT NOT NULL, PRIMARY KEY (repository, item, above)) WITHOUT ROWID;
@@ -34,7 +36,7 @@ CREATE INDEX above_up ON above (repository, above);
 CREATE TABLE folder (id INTEGER PRIMARY KEY, repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, name TEXT NOT NULL, stamp TEXT NOT NULL, UNIQUE (repository, name));
 CREATE TABLE broken (folder INTEGER NOT NULL REFERENCES folder ON DELETE CASCADE, path TEXT NOT NULL, reason TEXT NOT NULL);
 CREATE INDEX broken_folder ON broken (folder);
-CREATE TABLE work (key INTEGER PRIMARY KEY, folder INTEGER NOT NULL REFERENCES folder ON DELETE CASCADE, repository INTEGER NOT NULL, id TEXT NOT NULL, state TEXT NOT NULL, kind TEXT, title TEXT, opened_at TEXT, ended_at TEXT, highest_hold INTEGER NOT NULL, listed INTEGER NOT NULL, private INTEGER NOT NULL);
+CREATE TABLE work (key INTEGER PRIMARY KEY, folder INTEGER NOT NULL REFERENCES folder ON DELETE CASCADE, repository INTEGER NOT NULL, id TEXT NOT NULL, state TEXT NOT NULL, kind TEXT, title TEXT, opened_at TEXT, ended_at TEXT, moved_at TEXT, highest_hold INTEGER NOT NULL, listed INTEGER NOT NULL, private INTEGER NOT NULL);
 CREATE INDEX work_id ON work (repository, id);
 CREATE INDEX work_folder ON work (folder);
 CREATE TABLE former (repository INTEGER NOT NULL, id TEXT NOT NULL, work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, PRIMARY KEY (repository, id, work)) WITHOUT ROWID;
@@ -48,6 +50,10 @@ CREATE INDEX row_id ON row (repository, id);
 CREATE TABLE deliverable (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, row TEXT NOT NULL, performer TEXT NOT NULL, PRIMARY KEY (work, row, performer)) WITHOUT ROWID;
 CREATE TABLE result (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, event TEXT NOT NULL, row TEXT NOT NULL, place TEXT NOT NULL, value TEXT NOT NULL, current INTEGER NOT NULL);
 CREATE INDEX result_work ON result (work);
+CREATE TABLE directive (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, number TEXT NOT NULL, PRIMARY KEY (work, number)) WITHOUT ROWID;
+CREATE TABLE directive_line (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, id TEXT NOT NULL, event TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (repository, id)) WITHOUT ROWID;
+CREATE TABLE directive_broken (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, path TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (repository, path)) WITHOUT ROWID;
+CREATE TABLE settled (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, item TEXT NOT NULL, noted TEXT NOT NULL, PRIMARY KEY (repository, item)) WITHOUT ROWID;
 CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize='trigram');
 ";
 

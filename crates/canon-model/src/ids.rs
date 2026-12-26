@@ -790,6 +790,13 @@ ulid_key!(
     joins: "item event ↔ the state of its item"
 );
 
+ulid_key!(
+    /// `event_id` of one `directive_event` record: what the state of a
+    /// directive names as its ground.
+    DirectiveEventId,
+    joins: "directive event ↔ the state of its directive"
+);
+
 /// `pr`: a GitHub pull-request number. Half of the combined `sha`/`pr`
 /// join-spine row (`["Joins": "reward signals ↔ trajectory"]` on
 /// [`Sha`]) — a positive integer, never a bare `u32` threaded through

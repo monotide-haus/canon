@@ -333,17 +333,26 @@ impl Place {
 
     fn read_records(&mut self) -> Result<(Indexed, Items), CliError> {
         let (items, left_out) = Items::read_apart(&self.repo)?;
+        let indexed = self.read_records_with(&items, &left_out)?;
+        Ok((indexed, items))
+    }
+
+    fn read_records_with(
+        &mut self,
+        items: &Items,
+        left_out: &[LeftOut],
+    ) -> Result<Indexed, CliError> {
         let indexed = index_with(
             &mut self.db,
             &self.here,
             &self.repo,
             self.private.as_deref(),
-            &items,
-            &left_out,
+            items,
+            left_out,
         )
         .map_err(index_error)?;
         self.note_seen()?;
-        Ok((indexed, items))
+        Ok(indexed)
     }
 
     /// Notes the sessions that called the server lately.
@@ -380,7 +389,8 @@ impl Place {
             .any(|held| held.name == repository && held.shows(private))
     }
 
-    /// The place on the file itself, what was read of the records of this repository, and whether that changed the file.
+    /// The place on the file itself, what was read of the records of this repository, and whether that changed the file. Of the
+    /// items a line settles a directive into, what only the files of this repository say is noted for the others.
     /// `afresh`: nothing the file had of the repository counts any more.
     pub(crate) fn indexed(repo: &Path, afresh: bool) -> Result<(Place, Indexed, bool), CliError> {
         let mut place = Place::open(repo, false)?;
@@ -391,7 +401,9 @@ impl Place {
                 .forget(&place.here)
                 .map_err(|error| db_error(&error))?;
         }
-        let (indexed, _) = place.read_records()?;
+        let (items, left_out) = Items::read_apart(repo)?;
+        let indexed = place.read_records_with(&items, &left_out)?;
+        crate::directives::note::bring(&mut place, &items, &left_out)?;
         let changed = place.db.conn().total_changes() > before;
         Ok((place, indexed, changed))
     }

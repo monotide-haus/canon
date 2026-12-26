@@ -108,8 +108,8 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
         let wanted = held.as_ref().is_none_or(|held| held.contains(&found.id))
             && item.as_ref().is_none_or(is_about)
             && (args.directive.is_empty() || {
-                let mut answered = found.work.directives().iter();
-                answered.any(|directive| args.directive.contains(directive))
+                let mut answered = found.work.directives();
+                answered.any(|number| args.directive.iter().any(|wanted| wanted == number))
             })
             && args
                 .receiver
@@ -123,7 +123,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
                 given: view::given(&place, &found)?,
                 former_ids: view::former_ids(&found),
                 opened_at: view::opened_at(&found),
-                directives: found.work.directives().to_vec(),
+                directives: found.work.directives().map(str::to_string).collect(),
                 branches: found.work.branches().to_vec(),
                 overdue: overdue(&found, now),
             });

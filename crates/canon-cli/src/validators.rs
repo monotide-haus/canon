@@ -24,7 +24,7 @@ use crate::cli::scenario::ScenarioCommand;
 use crate::cli::text::TextCommand;
 use crate::cli::workflow::WorkflowCommand;
 use crate::cli::DivergenceCliCommand;
-use crate::cli::{AuthorArgs, Cli, Command, ItemCommand, WorkCommand};
+use crate::cli::{AuthorArgs, Cli, Command, DirectiveCommand, ItemCommand, WorkCommand};
 use crate::cli_error::{CliError, CliErrorExt as _};
 
 /// The first parse of `args`: on the relaxed tree (built), which requires nothing and reads a value with a domain as text
@@ -439,6 +439,34 @@ pub fn refusal(
             };
             (label, own.and_then(|()| author()))
         }
+        Command::Directive { action } => match action {
+            DirectiveCommand::List(args) => (
+                "canon directives list",
+                crate::directives::check_numbers("/directives", &args.directives),
+            ),
+            DirectiveCommand::Get(args) => (
+                "canon directives get",
+                crate::directives::check_numbers("/id", [&args.id]),
+            ),
+            DirectiveCommand::Mark(args) => (
+                "canon directives mark",
+                crate::directives::check_numbers("/number", [&args.number])
+                    .and_then(|()| crate::items::say::check_decision(args.decision.as_deref()))
+                    .and_then(|()| crate::directives::mark::check_reason(args.reason.as_deref()))
+                    .and_then(|()| {
+                        crate::authors::check_arguments(
+                            args.author.actor.as_deref(),
+                            args.author.session_id.as_ref(),
+                        )
+                    }),
+            ),
+        },
+        Command::Work {
+            action: WorkCommand::List(args),
+        } => (
+            "canon works list",
+            crate::directives::check_numbers("/directive", &args.directive),
+        ),
         Command::Work {
             action: WorkCommand::Open(args),
         } => ("canon works open", crate::works::open::check(args)),

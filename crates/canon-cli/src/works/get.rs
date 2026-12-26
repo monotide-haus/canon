@@ -181,7 +181,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         as_of: closing.and_then(|closing| closing.as_of.clone()),
         waits: view::waits(&found),
         branches,
-        directives: found.work.directives().to_vec(),
+        directives: found.work.directives().map(str::to_string).collect(),
         answers: answers(&found),
         unanswered: unanswered(&place, &found)?,
         said_twice: found.work.said_twice(),

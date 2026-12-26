@@ -8,4 +8,6 @@ pub const SAMPLES: &[(&str, &str, &str)] = &[
     ("items replace", "instead", "design#sign-in"),
     ("items replace", "decision", "#412"),
     ("items mark", "decision", "#412"),
+    ("directives mark", "decision", "#412"),
+    ("directives mark", "into", "design#login"),
 ];
