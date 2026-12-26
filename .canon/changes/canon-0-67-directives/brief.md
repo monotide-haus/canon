@@ -51,7 +51,7 @@ Source: 저장소 소유자의 결정(2026-12-25, 설계를 이대로 짓는다)
 
 ## Step detail
 
-User names: `directives list`, `directives get`, `directives mark`, `works open`, `--directive`, `items list`, `milestones get`, `gate check`, `canon.yaml`, `research.json`, `built_by`, `scenarios`, `open_while`, `test_targets`, `require`, `not_applicable`, `unknown`, `DIRECTIVE_NOT_SETTLED_HERE`, `directive_event`, `.gitignore`, `in_work`, `settled`, `answered`, `nothing`, `done`, `open`, `--left`, `--all`
+User names: `directives list`, `directives get`, `directives mark`, `works open`, `--directive`, `items list`, `milestones get`, `gate check`, `canon.yaml`, `research.json`, `built_by`, `scenarios`, `open_while`, `test_targets`, `require`, `not_applicable`, `unknown`, `DIRECTIVE_CONFLICT`, `NOT_SETTLED_HERE`, `directive_event`, `.gitignore`, `in_work`, `settled`, `answered`, `nothing`, `done`, `open`, `--left`, `--all`
 
 ### F1 지시와 요구의 상태
 
@@ -80,7 +80,7 @@ User names: `directives list`, `directives get`, `directives mark`, `works open`
 | `directives mark <번호> open --reason <까닭>` | 다시 연다. 앞의 줄과 앞서 끝난 일은 더 세지 않는다 |
 
 - 줄은 `directive_event`라는 한 종류의 기록으로, 명령을 부른 저장소에 남는다. 저장소가 여럿이면 적은 시각으로, 같으면 기록의 번호로 앞뒤를 가린다. 줄은 고치지 않고 더하기만 한다. 기록을 git에서 빼 둔 저장소는 `.gitignore`에 한 줄을 더해야 하고, 그러지 않으면 0.66의 항목의 줄처럼 거절하고 그 줄을 보인다.
-- `--into`의 항목은 명령을 부른 저장소의 것이어야 한다. 아니면 `DIRECTIVE_NOT_SETTLED_HERE`로 거절하고 어느 저장소에서 부를지 적는다. 같은 저장소에서 다시 담으면 앞의 담은 줄을 바꾼다. 여러 저장소에서 담은 항목은 함께 센다. 그 뒤에 `answered`, `nothing`, `open`을 적으면 앞의 담은 줄은 어느 저장소의 것이든 더 세지 않는다.
+- `--into`의 항목은 명령을 부른 저장소의 것이어야 한다. 아니면 `DIRECTIVE_CONFLICT`(reason `NOT_SETTLED_HERE`)로 거절하고 어느 저장소에서 부를지 적는다. 같은 저장소에서 다시 담으면 앞의 담은 줄을 바꾼다. 여러 저장소에서 담은 항목은 함께 센다. 그 뒤에 `answered`, `nothing`, `open`을 적으면 앞의 담은 줄은 어느 저장소의 것이든 더 세지 않는다.
 - 담은 항목은 마일스톤과 똑같이 그 아래의 절과 줄까지 센다. 이름이 바뀐 것, 뜻이 바뀌어 새 항목이 된 것, 나뉜 것은 끝까지 따라간다.
 
   | 담은 항목(위의 줄부터 처음 맞는 것) | 요구의 상태 |
@@ -104,7 +104,7 @@ User names: `directives list`, `directives get`, `directives mark`, `works open`
 - 읽지 못한 것이 있으면 `in_work` 말고는 모두 `unknown`이고, 읽은 근거와 까닭을 곁에 적는다. 저장소를 그때 읽지 못했으면 그 이름을 적는다. 부르는 이가 읽을 수 없는 저장소는 거기에 이 번호를 부르는 거두지 않은 일이나 줄이 있을 때만 그렇고, 그런 저장소의 수만 말한다. 전체를 물으면 요구를 부르는 것도, 요구를 물으면 전체를 부르는 것도 여기에 든다.
 - 비공개인 일은 그 저장소에 쓸 수 있는 이에게만 센다. 다른 이에게는 세지 않은 수를 적는다.
 - 서버가 없으면 이 저장소 하나만 읽었다고 답에 적는다.
-- `directives get <번호>`는 하나의 근거를 모두 보인다.
+- `directives get <번호>`는 하나의 근거를 모두 보인다. 요구 하나는 목록이 적어 주는 id로 부른다. 지시 41의 둘째 요구는 `directives get 41~2`이다.
 
 ### F4 증거로만 지어지는 줄
 
