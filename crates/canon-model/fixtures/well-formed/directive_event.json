@@ -7,6 +7,7 @@
   "at": "2026-12-27T10:00:00Z",
   "authority": "unapproved-policy",
   "code_commit": "3f2a91bc3f2a91bc3f2a91bc3f2a91bc3f2a91bc",
+  "digest": "sha256:4ea8e69565158187cc8c3d9572cb36df8bd875b792b60c2b6e8f9e5d3873faee",
   "directive": "41/2",
   "event": "settled",
   "event_id": "01M9ZZN98KG7C8RR2WP9J5VPKA",

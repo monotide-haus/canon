@@ -12,19 +12,19 @@ respect.
 
 ## The record-kind set is closed — review before extending
 
-`RecordKind` (`src/envelope.rs`) has exactly eighteen variants (design
+`RecordKind` (`src/envelope.rs`) has exactly nineteen variants (design
 D1): `Change`, `Task`, `Scenario`, `Run`, `WorkEvent` (0.64, one event of a
 work), `Review`, `Divergence`, `Trajectory`, `StrategyItem`, `Evidence`,
 `Subject`, `Finding`, `ChangeState`, `WorkflowEvent` (a change's progress
 through a repository's workflow definitions), `PreservationEvent`,
-`ScenarioState`, `FindingSettlement` and `ItemEvent` (0.66, one line about an
-item of a design).
+`ScenarioState`, `FindingSettlement`, `ItemEvent` (0.66, one line about an
+item of a design) and `DirectiveEvent` (0.67, one line about a directive).
 This is deliberate friction, not an oversight — an open `kind: String` +
 untyped `payload` escape hatch is exactly what let an internal monorepo accumulate three
 uncoordinated management systems before canon existed (design D1's
 rejected alternative).
 
-Before adding a nineteenth kind:
+Before adding a twentieth kind:
 
 1. Confirm the new artifact family genuinely doesn't fit an existing
    kind's fields (extending an existing kind's `schema` version, below,
@@ -33,7 +33,7 @@ Before adding a nineteenth kind:
    `canon-model` change — not a drive-by addition inside an unrelated
    spec's implementation. Add the variant to `RecordKind` AND to
    `RecordKind::ALL` (both are asserted in sync by
-   `envelope::tests::all_eighteen_kinds_present_exactly_once`), add the
+   `envelope::tests::all_nineteen_kinds_present_exactly_once`), add the
    struct in `src/records.rs` (or its own module, for something
    `WorkEvent`-sized), implement `CanonRecord` for it, add it to
    `schema_export::record_schemas()`, and add a well-formed fixture
