@@ -345,23 +345,12 @@ pub(crate) fn count(
 
 /// The items `named` counts.
 pub(crate) fn counted_items(named: &[String], known: &Known<'_>) -> (Vec<String>, Vec<Unread>) {
-    let is_dropped = |id: &str| (known.judged)(id).state == ItemState::Dropped;
-    counted_named(named, known.here, &known.tree, known.lines, &is_dropped)
-}
-
-/// [`counted_items`] of the roadmap of the repository `here`.
-pub(crate) fn counted_named(
-    named: &[String],
-    here: &str,
-    tree: &Tree<'_>,
-    lines: &Lines,
-    is_dropped: &dyn Fn(&str) -> bool,
-) -> (Vec<String>, Vec<Unread>) {
     let mut counting = Counting::default();
+    let is_dropped = |id: &str| (known.judged)(id).state == ItemState::Dropped;
     for name in named {
-        let item = ItemRef::parse(name, here);
-        if item.repository == here {
-            counting.add(name, item.item, (tree, lines), is_dropped);
+        let item = ItemRef::parse(name, known.here);
+        if item.repository == known.here {
+            counting.add(name, item.item, (&known.tree, known.lines), &is_dropped);
         } else {
             counting.not_read.push(unread(
                 name,
