@@ -30,6 +30,7 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 
 ### Fixed
 
+- A canon server reads several files named in one `Canon-File` header with commas between them. A proxy may join the lines of one header like that, and the call was refused with `INPUT_INVALID`.
 - A refusal by a relay in front of a canon server is told in the relay's own words, as `REMOTE_CALL_DENIED` with its hint. canon said before that another version had to be installed.
 - With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
 

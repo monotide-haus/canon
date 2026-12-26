@@ -437,7 +437,9 @@ impl Front {
         headers
             .iter()
             .filter(|(name, _)| name.eq_ignore_ascii_case(FILE_HEADER))
-            .map(|(_, value)| {
+            // what stands between may join the lines of one name with a comma (RFC 9110 5.3); in a path it is `%2C`
+            .flat_map(|(_, value)| value.split(','))
+            .map(|value| {
                 let (sha256, path) = value
                     .trim()
                     .split_once(' ')
