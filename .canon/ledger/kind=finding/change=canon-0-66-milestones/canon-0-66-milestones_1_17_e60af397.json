@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T09:08:32.850538993Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "3c64a6a30398b033588fd7c24391f87379fa2994",
+  "digest": "sha256:8c54455397c157662286418f375552f06b01f5311bae0e4f6bb761817919717b",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/item_gone.rs",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "98894ace7350ac2533160c6da3261bf0c7f17887",
+  "resolution_sha": "cc9ac953b20684ee7ed24b624a9d8c5ef05115bd",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "6d530d139aaf80568cc7c934b989fb5dd50b0003",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "milestones.gone.13"
+  ],
+  "schema": 3,
+  "seq": 17,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "milestones.gone.13: for the dropped source the test asserts only dryRun, not the line it would write nor that it has no id, and no dry run of the dropped-source or --back form is shown refused as the real call is.",
+  "worktree_dirty": false
+}
