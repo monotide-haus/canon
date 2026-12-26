@@ -670,21 +670,22 @@ pub fn shipped_among(
         .collect()
 }
 
-/// [`shipped_among`] for many changes. An approval that the ledger or the brief itself shows is no earlier than the first one, so
-/// where it is no later than the ship, the history of the brief is not read: that takes git a while for each change.
+/// [`shipped_among`] for many changes, each with the time it shipped. An approval that the ledger or the brief itself shows is
+/// no earlier than the first one, so where it is no later than the first ship, the history of the brief is not read: that takes
+/// git a while for each change.
 pub(crate) fn shipped_of_many(
     repo: &Path,
     ctx: &GateContext,
     candidates: &BTreeSet<ChangeId>,
-) -> BTreeSet<ChangeId> {
+) -> BTreeMap<ChangeId, DateTime<Utc>> {
     let versions = subject_versions(ctx);
     let Ok(moves) = &*versions else {
-        return BTreeSet::new();
+        return BTreeMap::new();
     };
-    let is_shipped = |change: &&ChangeId| {
+    let shipped_at = |change: &ChangeId| {
         let shown = || {
             let recorded = ctx.change_states.iter().filter(|state| {
-                &state.change_id == *change && state.state == ChangeDecision::Approved
+                &state.change_id == change && state.state == ChangeDecision::Approved
             });
             let in_brief = crate::brief::canon_brief(repo, change)
                 .and_then(|path| std::fs::read_to_string(path).ok())
@@ -696,16 +697,21 @@ pub(crate) fn shipped_of_many(
                 .map_or(FirstApproval::Never, FirstApproval::AtMost)
         };
         let decisions = || change_decisions(ctx, change);
-        !ship_moves(moves, change).is_empty()
-            && (matches!(
-                shipped(moves, change, decisions, shown),
-                Shipped::Yes { .. }
-            ) || matches!(
-                ship_state(repo, ctx, &versions, change),
-                Shipped::Yes { .. }
-            ))
+        let first = ship_moves(moves, change).first()?.1;
+        let by_what_is_shown = match shipped(moves, change, decisions, shown) {
+            Shipped::Yes { at, .. } if at == first => return Some(at),
+            Shipped::Yes { at, .. } => Some(at),
+            Shipped::No | Shipped::Unknown(_) => None,
+        };
+        match ship_state(repo, ctx, &versions, change) {
+            Shipped::Yes { at, .. } => Some(at),
+            Shipped::No | Shipped::Unknown(_) => by_what_is_shown,
+        }
     };
-    candidates.iter().filter(is_shipped).cloned().collect()
+    candidates
+        .iter()
+        .filter_map(|change| Some((change.clone(), shipped_at(change)?)))
+        .collect()
 }
 
 /// Whether the history proves that a change shipped.

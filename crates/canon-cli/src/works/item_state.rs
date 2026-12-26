@@ -171,6 +171,7 @@ struct About {
     /// Whether it is finished and delivered code or text.
     has_delivered: bool,
     opened_at: Option<DateTime<Utc>>,
+    ended_at: Option<DateTime<Utc>>,
 }
 
 /// What a finished survey says of an item.
@@ -277,6 +278,26 @@ impl States {
             .filter_map(|name| self.works.get(*name))
             .flatten()
             .collect()
+    }
+
+    /// When the last of what `item` is built by came about: the end of the work that delivered, or the shipping of the change
+    /// of a scenario below it. `None` when it is not built, or stands on a survey row alone. A scenario that is evidenced
+    /// again keeps the time its change shipped.
+    pub fn built_at(&self, item: &str) -> Option<DateTime<Utc>> {
+        let judged = self.judged(item);
+        if judged.state != ItemState::Built {
+            return None;
+        }
+        let works = self.about(&self.lines.names(item));
+        let at = |ground: &Ground| match ground {
+            Ground::Work { id, repository } => works
+                .iter()
+                .find(|about| about.id == *id && about.repository == *repository)?
+                .ended_at,
+            Ground::Scenario { id, .. } => self.scenarios.shipped_at(id),
+            Ground::Line { .. } | Ground::Retired { .. } | Ground::Row { .. } => None,
+        };
+        judged.grounds.iter().filter_map(at).max()
     }
 
     /// The state of `item`. One that went elsewhere is asked for by the id it has now ([`Lines::fate`]).
@@ -479,7 +500,7 @@ fn elsewhere(place: &Place, repository: String) -> Option<String> {
 fn works(place: &Place) -> Result<HashMap<String, Vec<About>>, DbError> {
     let mut found = place.db.conn().prepare_cached(
         "SELECT target.item, repository.name, work.private, work.id, work.state = 'open', work.state = 'closed' AND work.kind IN ('build', 'fix', 'documentation')
-           AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row IN ('code', 'text') AND result.place <> 'passed_to'), work.opened_at
+           AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row IN ('code', 'text') AND result.place <> 'passed_to'), work.opened_at, work.ended_at
          FROM target JOIN work ON work.key = target.work JOIN repository ON repository.id = work.repository
          WHERE target.repository = ?1 AND work.state <> 'withdrawn'",
     )?;
@@ -490,15 +511,18 @@ fn works(place: &Place) -> Result<HashMap<String, Vec<About>>, DbError> {
         if !place.shows(&repository, row.get(2)?) {
             continue;
         }
-        let opened_at: Option<String> = row.get(6)?;
+        let time = |column| -> rusqlite::Result<Option<DateTime<Utc>>> {
+            let text: Option<String> = row.get(column)?;
+            let at = text.and_then(|at| DateTime::parse_from_rfc3339(&at).ok());
+            Ok(at.map(|at| at.to_utc()))
+        };
         works.entry(row.get(0)?).or_default().push(About {
             repository: elsewhere(place, repository),
             id: row.get(3)?,
             is_open: row.get(4)?,
             has_delivered: row.get::<_, Option<bool>>(5)?.unwrap_or_default(),
-            opened_at: opened_at
-                .and_then(|at| DateTime::parse_from_rfc3339(&at).ok())
-                .map(|at| at.to_utc()),
+            opened_at: time(6)?,
+            ended_at: time(7)?,
         });
     }
     Ok(works)
@@ -575,6 +599,7 @@ mod tests {
             is_open,
             has_delivered: !is_open,
             opened_at: Some("2026-12-01T10:00:00Z".parse().unwrap()),
+            ended_at: (!is_open).then(|| "2026-12-02T10:00:00Z".parse().unwrap()),
         }
     }
 

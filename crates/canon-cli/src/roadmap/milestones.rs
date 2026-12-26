@@ -285,7 +285,7 @@ impl Ledger {
             .into_iter()
             .map(|change| {
                 let seen = ChangeSeen {
-                    shipped: shipped.contains(&change),
+                    shipped: shipped.contains_key(&change),
                     started: change_subjects(&ctx, &change).iter().any(|subject| {
                         matches!(
                             subject.status,

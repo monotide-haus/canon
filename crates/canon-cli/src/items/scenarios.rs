@@ -22,11 +22,19 @@ use crate::works::items::{Items, OldPlace, SCENARIOS};
 /// What the records say of the scenarios, by the ids of their items.
 #[derive(Debug, Default)]
 pub(crate) struct Scenarios {
-    /// The digest of the last evidence of each one that is built.
-    built: HashMap<String, String>,
+    built: HashMap<String, Built>,
     reviewed: HashMap<String, DateTime<Utc>>,
     /// Those a person retired or superseded: nobody builds them.
     closed: HashSet<String>,
+}
+
+/// What is known of a scenario that is built.
+#[derive(Debug)]
+struct Built {
+    /// The digest of its last evidence.
+    evidence: String,
+    /// When the last of the changes its flow tags name shipped.
+    shipped_at: DateTime<Utc>,
 }
 
 /// The project and the scenario of an item's id, `scenario#<root>/<id>`.
@@ -196,9 +204,17 @@ impl Scenarios {
             .flat_map(|(_, _, changes)| changes.iter().cloned())
             .collect();
         let shipped = crate::change_state::shipped_of_many(repo, &ctx, &candidates);
-        for (item, proof, changes) in waiting {
-            if changes.iter().all(|change| shipped.contains(change)) {
-                found.built.insert(item.to_string(), proof);
+        for (item, evidence, changes) in waiting {
+            let times = changes.iter().map(|change| shipped.get(change).copied());
+            let last = times
+                .collect::<Option<Vec<_>>>()
+                .and_then(|times| times.into_iter().max());
+            if let Some(shipped_at) = last {
+                let built = Built {
+                    evidence,
+                    shipped_at,
+                };
+                found.built.insert(item.to_string(), built);
             }
         }
         Ok(found)
@@ -206,7 +222,12 @@ impl Scenarios {
 
     /// The digest of the evidence that shows that the scenario `item` is built.
     pub(crate) fn proof(&self, item: &str) -> Option<&str> {
-        self.built.get(item).map(String::as_str)
+        self.built.get(item).map(|built| built.evidence.as_str())
+    }
+
+    /// When the scenario `item` was built: when its change shipped, however often it was evidenced since.
+    pub(crate) fn shipped_at(&self, item: &str) -> Option<DateTime<Utc>> {
+        self.built.get(item).map(|built| built.shipped_at)
     }
 
     pub(crate) fn is_closed(&self, item: &str) -> bool {
