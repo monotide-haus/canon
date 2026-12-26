@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer",
+    "session_id": "plan-reviewer-067-r4"
+  },
+  "at": "2026-12-26T12:25:21.846630725Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "3866f7d65c563e2780d796adcb410d7197931cf4",
+  "digest": "sha256:8aaf97311f74473d8ec12146255abbb4ad3b53f23b83017a23bfe46e0d697778",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 까닭은 일의 기록에 남고 `works get`이 보인다. 드는 마일스톤이 있는데 까닭을 적으면 남기지 않고 그렇다고 알린다. 나중에 마일스톤이 그 항목을 부르면 그 마일스톤의 일이 되고, 까닭은 그대로 곁에 남는다.",
+    "prefix": "켜도 멈추지 않고, 거두거나 끝내는 데에도 묻지 않는다.\n",
+    "suffix": "\n- `works get`과 `works list`는 다른"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:144",
+  "kind": "finding",
+  "review_id": "01MAS4ZY13HX5BR9R98XM7DN2T",
+  "reviewed_sha": "73677350db209bc4aa46ccd352b41939f0be4140",
+  "reviewer": "plan-reviewer-067",
+  "round": 5,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Line 144: This line does not newly delete or end a person's data or credential, because the reason it does not keep is one given in the very call that finds a milestone, so it was never stored, the caller is told so and still holds the text, and a reason already recorded stays beside the milestone.",
+  "worktree_dirty": false
+}
