@@ -29,7 +29,7 @@ Source: 제품판이 보여 주는 세 칸. 다른 도구 둘이 같은 모양�
 
 ## Step detail
 
-User names: `canon roadmap check`, `canon milestones list`, `canon milestones get`, `spec/roadmap.json`, `schemaVersion`, `stages`, `stage`, `lacks`, `held`, `basis`, `id`, `title`, `ROADMAP_INVALID_SCHEMA`, `ROADMAP_DUPLICATE_ID`, `ROADMAP_UNKNOWN_DEPENDENCY`, `dependsOn`
+User names: `canon roadmap check`, `canon milestones list`, `canon milestones get`, `spec/roadmap.json`, `schemaVersion`, `stages`, `stage`, `lacks`, `held`, `basis`, `id`, `title`, `ROADMAP_INVALID_SCHEMA`, `ROADMAP_DUPLICATE_ID`, `ROADMAP_UNKNOWN_STAGE`, `ROADMAP_UNKNOWN_DEPENDENCY`, `dependsOn`
 
 ### F1 받는 모양
 
@@ -47,7 +47,7 @@ User names: `canon roadmap check`, `canon milestones list`, `canon milestones ge
 
 | 잘못 적은 것 | 코드 |
 |---|---|
-| `stages`의 어느 `id`도 아닌 `stage`. `stages`가 없을 때도 같다 | `ROADMAP_INVALID_SCHEMA` |
+| `stages`의 어느 `id`도 아닌 `stage`. `stages`가 없을 때도 같다 | `ROADMAP_UNKNOWN_STAGE` |
 | 같은 `id`의 단계 둘 | `ROADMAP_DUPLICATE_ID` |
 | 빈 `lacks`, 두 줄인 `lacks` | `ROADMAP_INVALID_SCHEMA` |
 | `basis` 하나만 있는 묶음이 아닌 `held`, 모르는 키, 틀린 타입 | `ROADMAP_INVALID_SCHEMA` |
@@ -61,7 +61,7 @@ User names: `canon roadmap check`, `canon milestones list`, `canon milestones ge
 
 ## Questions and assumptions
 
-- 결정: 새 코드는 만들지 않는다. 없는 단계를 부르는 것은 파일의 모양이 틀린 것으로 본다. `ROADMAP_UNKNOWN_DEPENDENCY`는 `dependsOn`의 코드라 맞지 않는다.
+- 결정: 새 코드 하나 `ROADMAP_UNKNOWN_STAGE`를 더한다. 없는 단계를 부르는 `stage`는 가리키는 대상이 없는 것이다. `dependsOn`의 `ROADMAP_UNKNOWN_DEPENDENCY`처럼, 이 파일의 다른 없는 대상도 따로 코드가 있다. 모양 오류와 같은 코드로 답하면 부르는 쪽이 파일이 깨진 것으로 읽고, 릴리스 뒤에 코드를 바꾸면 호환이 깨진다.
 - Assumption: 빈칸만 있는 글은 빈 것으로 본다. 이 파일의 다른 글 칸과 같다.
 - Assumption: 어느 마일스톤도 부르지 않는 단계는 받는다.
 - Assumption: 0.66보다 낮은 canon은 세 칸이 있는 로드맵을 거절한다. 변경 기록의 Before you upgrade에 적는다.
