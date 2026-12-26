@@ -45,7 +45,7 @@
 {"id": "dialect", "valueName": "NAME", "concept": "plan dialect"}
 {"id": "diff", "valueName": "REF", "concept": "git revision range whose changed paths activate workflow triggers"}
 {"id": "digest", "valueName": "DIGEST", "concept": "the digest of a brief the human was shown or a reviewer read, as <change>=<sha256:digest>"}
-{"id": "directive", "valueName": "N", "concept": "number of a directive a work answers"}
+{"id": "directive", "valueName": "N", "concept": "number of a directive, as its ledger has it"}
 {"id": "directive-state", "valueName": "STATE", "concept": "state of the directives listed"}
 {"id": "disposition", "valueName": "DISPOSITION", "concept": "what became of a finding"}
 {"id": "domain", "valueName": "NAME", "concept": "subject domain"}
