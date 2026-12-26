@@ -11,7 +11,7 @@ use canon_model::{
 };
 use canon_store::store::Store;
 use serde_json::{json, Value};
-use works_shop::{git, said, shop, write, Server, Shop};
+use works_shop::{git, said, shop, write, Server, Shop, SETTINGS};
 
 const ROADMAP: &str = "spec/roadmap.json";
 
@@ -228,18 +228,49 @@ fn milestones_state_15_an_open_work_of_a_repository_that_is_not_read_makes_an_it
     assert_eq!(first(&server)["state"], "done");
 
     server.closed = None;
+    // one more item, open here, that a work of the other repository is about
+    let both = json!({"items": ["design#payment", "design#login"]});
+    roadmap(server.shop("acme/shop"), &[("first", both)]);
+    opened(&server, "acme/other", &["acme/shop:design#login"]);
     let because = format!("wrong:{work}");
     let again = ["acme/shop:design#payment", "--because", &because];
     opened(&server, "acme/other", &again);
     assert_eq!(first(&server)["state"], "in_progress");
     server.closed = Some("acme/other");
-    let milestone = first(&server);
+    let get = server.run("acme/shop", "ada", &["milestones", "get", "first"]);
+    assert_eq!(get["data"]["left"][0]["id"], "design#login", "{get:#}");
+    let list = server.run("acme/shop", "ada", &["milestones", "list"]);
+    for (answer, milestone) in [
+        (&get, &get["data"]["milestone"]),
+        (&list, &list["data"]["milestones"][0]),
+    ] {
+        assert_eq!(
+            (&milestone["state"], &milestone["closedRepositories"]),
+            (&json!("unknown"), &json!(1)),
+            "{answer:#}"
+        );
+        assert!(!answer.to_string().contains("acme/other"), "{answer:#}");
+    }
+}
+
+#[test]
+fn milestones_state_05_a_source_that_does_not_read_makes_the_state_unknown() {
+    let shop = shop();
+    let screens = "    - {id: screens, json: screens.json, list: /screens, item: id}\n";
+    write(shop.repo(), "canon.yaml", &format!("{SETTINGS}{screens}"));
+    write(shop.repo(), "screens.json", "{\"screens\": [");
+    let links = json!({"items": ["design#payment", "screens#home"]});
+    roadmap(&shop, &[("first", links)]);
+    let answer = get(&shop, "first");
+    assert_eq!(answer["milestone"]["state"], "unknown", "{answer:#}");
+    let not_read = answer["milestone"]["notRead"].as_array().unwrap();
+    let is_named = not_read.iter().any(|held| held["name"] == "screens");
+    assert!(is_named, "{answer:#}");
+    let counted = sum(&answer);
     assert_eq!(
-        (&milestone["state"], &milestone["closedRepositories"]),
-        (&json!("unknown"), &json!(1)),
-        "{milestone:#}"
+        (&counted["named"], &counted["open"]),
+        (&json!(1), &json!(1))
     );
-    assert!(!milestone.to_string().contains("acme/other"), "{milestone}");
 }
 
 #[test]
