@@ -3,8 +3,8 @@ name: canon-remote
 description: The canon server. It keeps the canon records of the repositories it serves; clients need no checkout and no git.
 type: application
 # the chart and the image are released with the canon CLI of the same version, from the same tag
-version: 0.65.0-rc.1
-appVersion: "0.65.0-rc.1"
+version: 0.65.0-rc.2
+appVersion: "0.65.0-rc.2"
 home: https://github.com/monotide-haus/canon
 sources:
   - https://github.com/monotide-haus/canon/tree/main/deploy/chart/canon-remote
