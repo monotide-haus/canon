@@ -40,3 +40,13 @@ Feature: directives items
     Given a directive settled into an entry of a source with built_by: scenarios
     When a work about the entry ends with a result
     Then the directive stays settled, and it would be done if works could build the entry
+
+  # canon: {"schema":1,"at":"2026-12-26T11:02:15Z","actor":{"agent_id":"canon-directives-067"}}
+  @subject:directives
+  @case:happy
+  @flow:canon-0-67-directives.F3
+  @directives.items.05
+  Scenario: A state that comes from items names their works and when they moved
+    Given a directive settled into two items
+    When works about the items open and end
+    Then its line names the works its state stands on, each once, and moved when the last of them did

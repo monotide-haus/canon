@@ -1544,6 +1544,35 @@ const DIRECTIVE_RECORD: &str =
     ".canon/ledger/kind=directive_event/41_settled_01m9zzn98kg7c8rr2wp9j5vpka_0123abcd.json";
 const DIRECTIVE_LINE: &str = "!.canon/ledger/kind=directive_event/";
 
+/// Proves the scenario `directives.mark.09`.
+#[test]
+fn directives_mark_09_only_a_repository_with_a_line_about_a_directive_is_told_to_keep_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q"]);
+    let init = ["init", "--repo", ".", "--no-policy"];
+    assert!(run_canon(&init, repo).status.success());
+    let kept = format!(".canon/ledger/*\n{WORK_LINE}\n{ITEM_LINE}\n");
+    let mut text = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+    text.push_str(&kept);
+    write(repo, ".gitignore", &text);
+    let check = || {
+        let checked = stdout(&run_canon(&["init-check", "--repo", "."], repo));
+        let mut lines = checked.lines();
+        let said = lines.find(|line| line.contains("gitignore"));
+        said.unwrap_or_default().to_string()
+    };
+    assert!(!check().contains(DIRECTIVE_LINE), "{}", check());
+    assert!(run_canon(&init, repo).status.success());
+    let read = || std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+    assert_eq!(read(), text, "nothing is added");
+
+    write(repo, DIRECTIVE_RECORD, "{}");
+    assert!(check().contains(DIRECTIVE_LINE), "{}", check());
+    assert!(run_canon(&init, repo).status.success());
+    assert!(!ignored(repo, DIRECTIVE_RECORD), "{}", read());
+}
+
 /// A `.gitignore` that names the kinds it keeps gets the kind of the works, by `canon init` and by `canon migrate`; this
 /// repository's own has it.
 #[test]
@@ -1565,7 +1594,7 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
             .unwrap_or_else(|| panic!("{checked}"));
         assert!(
             warned.contains(&format!(
-                "{WORK_LINE}, {ITEM_LINE}, {DIRECTIVE_LINE}, so git ignores the works"
+                "{WORK_LINE}, {ITEM_LINE}, so git ignores the works"
             )),
             "{warned}"
         );
@@ -1583,11 +1612,8 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
         assert!(text.starts_with(old), "{text}");
         assert_eq!(text.lines().filter(|line| *line == WORK_LINE).count(), 1);
         assert_eq!(text.lines().filter(|line| *line == ITEM_LINE).count(), 1);
-        let kept = text.lines().filter(|line| *line == DIRECTIVE_LINE);
-        assert_eq!(kept.count(), 1);
         assert!(!ignored(repo, WORK_RECORD), "{command}: {text}");
         assert!(!ignored(repo, ITEM_RECORD), "{command}: {text}");
-        assert!(!ignored(repo, DIRECTIVE_RECORD), "{command}: {text}");
     }
 
     let own =

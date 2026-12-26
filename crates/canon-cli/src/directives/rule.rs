@@ -20,7 +20,7 @@
 //!
 //! When something was not read, every state but `in_work` is `unknown`: what was read cannot say that nobody is at it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use canon_model::work_event::WorkState;
 use canon_model::{DirectiveContent, DirectiveEvent};
@@ -76,8 +76,8 @@ const OF_PARTS: [DirectiveState; 4] = [
     DirectiveState::InWork,
 ];
 
-/// A work that names a directive, as its target or as what it answers.
-#[derive(Debug, Clone)]
+/// A work that names a directive, as its target or as what it answers, or that is about an item one is settled into.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Work {
     pub(crate) repository: String,
     pub(crate) id: String,
@@ -90,6 +90,13 @@ pub(crate) struct Work {
     pub(crate) ended_at: Option<DateTime<Utc>>,
     /// When something was last said of it.
     pub(crate) moved_at: Option<DateTime<Utc>>,
+}
+
+impl Work {
+    /// What tells it from every other work.
+    fn key(&self) -> (&str, &str) {
+        (&self.repository, &self.id)
+    }
 }
 
 /// A line about a directive and the repository it was written in.
@@ -119,8 +126,8 @@ pub(crate) struct Counted {
     pub(crate) state: ItemState,
     /// When the last of what it is built by came about. None for one that is not built or stands on a survey row alone.
     pub(crate) built_at: Option<DateTime<Utc>>,
-    /// The works its state stands on: repository and id.
-    pub(crate) works: Vec<(String, String)>,
+    /// The works its state stands on.
+    pub(crate) works: Vec<Work>,
     /// What takes the place of a dropped one.
     pub(crate) instead: Vec<String>,
 }
@@ -131,7 +138,7 @@ pub(crate) struct Settled {
     /// The id it has now, when only its name or its place changed since; else the id the line names.
     pub(crate) now: String,
     pub(crate) counted: Vec<Counted>,
-    /// Why nobody can say all of it.
+    /// Why nobody can say all of it. What was not read of its whole repository is in [`Known::unsure`].
     pub(crate) not_read: Vec<Unread>,
 }
 
@@ -144,7 +151,9 @@ pub(crate) struct SettledInto<'k> {
     /// From when on something built counts for the directive.
     pub(crate) since: DateTime<Utc>,
     pub(crate) counted: &'k [Counted],
-    pub(crate) not_read: Vec<Unread>,
+    not_read: &'k [Unread],
+    /// Whether all was read that its state can rest on.
+    pub(crate) is_read: bool,
     /// Whether it, or something below it, was built since then.
     pub(crate) is_built_since: bool,
 }
@@ -160,6 +169,8 @@ pub(crate) struct Known {
     pub(crate) items: HashMap<(String, String), Settled>,
     /// What was not read of the repositories the caller may read, so that no answer can be sure.
     pub(crate) unread: Vec<Unread>,
+    /// What was not read of a repository that the state of each item settled there can rest on, by repository.
+    pub(crate) unsure: BTreeMap<String, Vec<Unread>>,
     /// The repositories the caller may not read, by the number that a work not withdrawn or a line of theirs names.
     pub(crate) closed: BTreeMap<String, BTreeSet<String>>,
 }
@@ -179,7 +190,9 @@ pub(crate) struct Judged<'k> {
     /// The parts canon knows, each with its state.
     pub(crate) parts: Vec<(&'k str, DirectiveState)>,
     pub(crate) moved_at: Option<DateTime<Utc>>,
-    pub(crate) not_read: Vec<Unread>,
+    /// What was not read of the items it and its parts are settled into, each once. What no answer can be sure without is in
+    /// [`Known::unread`].
+    pub(crate) not_read: Vec<&'k Unread>,
     /// How many repositories the caller may not read that name it.
     pub(crate) closed: usize,
 }
@@ -188,7 +201,7 @@ pub(crate) struct Judged<'k> {
 struct Own<'k> {
     state: DirectiveState,
     line: Option<&'k Line>,
-    works: Vec<usize>,
+    works: Vec<&'k Work>,
     into: Vec<SettledInto<'k>>,
 }
 
@@ -224,19 +237,32 @@ fn items_of(line: &Line) -> &[String] {
     }
 }
 
+/// The works that gave the items `into` the state `state`, each once.
+fn works_of<'k>(into: &[SettledInto<'k>], state: DirectiveState) -> Vec<&'k Work> {
+    let counted = into.iter().flat_map(|item| item.counted);
+    let deciding =
+        counted.filter(|held| state != DirectiveState::InWork || held.state == ItemState::InWork);
+    let mut seen = HashSet::new();
+    let works = deciding.flat_map(|held| &held.works);
+    works.filter(|work| seen.insert(work.key())).collect()
+}
+
 /// From when on something built counts for `item`, which the last of `settled` of the repository `repository` names: the time
-/// of the first line of the unbroken row that names it. `is_same` says whether two ids are one item.
+/// of the first line of the unbroken row that names it. `is_same` says whether another id is that item too.
 pub(crate) fn counts_from(
     settled: &[&Line],
     repository: &str,
     item: &str,
-    is_same: impl Fn(&str, &str) -> bool,
+    is_same: impl Fn(&str) -> bool,
 ) -> Option<DateTime<Utc>> {
+    let is_named = |named: &[String]| {
+        named.iter().any(|named| named == item) || named.iter().any(|named| is_same(named))
+    };
     settled
         .iter()
         .rev()
         .filter(|line| line.repository == repository)
-        .take_while(|line| items_of(line).iter().any(|named| is_same(named, item)))
+        .take_while(|line| is_named(items_of(line)))
         .last()
         .map(|line| line.event.envelope.at)
 }
@@ -266,8 +292,17 @@ impl Known {
         parts_in(&self.named, number)
     }
 
-    fn works_of(&self, number: &str) -> &[usize] {
-        self.named.get(number).map_or(&[], |named| &named.works)
+    fn works_of(&self, number: &str) -> impl Iterator<Item = &Work> {
+        let works = self.named.get(number).into_iter();
+        works.flat_map(|named| named.works.iter().map(|work| &self.works[*work]))
+    }
+
+    /// Whether a work or a line names `number` or a part of it, letter for letter.
+    pub(crate) fn is_named(&self, number: &str) -> bool {
+        self.named.contains_key(number)
+            || self.closed.contains_key(number)
+            || self.parts(number).next().is_some()
+            || parts_in(&self.closed, number).next().is_some()
     }
 
     /// The lines about `number` and about the wholes it is a part of, in order.
@@ -318,30 +353,17 @@ impl Known {
             if is_replaced {
                 continue;
             }
-            let now = |item: &'k str| {
-                self.item(repository, item)
-                    .map_or(item, |settled| settled.now.as_str())
-            };
             for item in items_of(line) {
-                let is_same = |one: &str, other: &str| {
-                    one == other
-                        || self
-                            .item(repository, one)
-                            .is_some_and(|settled| settled.now == now(item))
+                let known = self.item(repository, item);
+                let now = known.map_or(item.as_str(), |settled| settled.now.as_str());
+                let is_same = |named: &str| {
+                    let named = self.item(repository, named);
+                    named.is_some_and(|settled| settled.now == now)
                 };
                 let since = counts_from(settled, repository, item, is_same)
                     .unwrap_or(line.event.envelope.at);
-                let known = self.item(repository, item);
                 let counted = known.map_or(&[][..], |settled| &settled.counted);
-                let not_read = known.map_or_else(
-                    || {
-                        vec![Unread {
-                            name: format!("{repository}: {item}"),
-                            reason: "its state was not computed yet".to_string(),
-                        }]
-                    },
-                    |settled| settled.not_read.clone(),
-                );
+                let not_read = known.map_or(&[][..], |settled| &settled.not_read);
                 let is_built_since = counted.iter().any(|held| {
                     held.state == ItemState::Built && held.built_at.is_some_and(|at| at > since)
                 });
@@ -351,6 +373,9 @@ impl Known {
                     since,
                     counted,
                     not_read,
+                    is_read: known.is_some()
+                        && not_read.is_empty()
+                        && !self.unsure.contains_key(repository),
                     is_built_since,
                 });
             }
@@ -376,7 +401,7 @@ impl Known {
         };
         if has(ItemState::InWork) {
             DirectiveState::InWork
-        } else if into.iter().any(|item| !item.not_read.is_empty()) {
+        } else if into.iter().any(|item| !item.is_read) {
             DirectiveState::Unknown
         } else if states.iter().all(|state| *state == ItemState::Dropped) {
             DirectiveState::Open
@@ -394,16 +419,16 @@ impl Known {
     }
 
     /// The open ones of the works that name `number`.
-    fn open_works<'s>(&'s self, number: &str) -> impl Iterator<Item = usize> + 's {
-        let works = self.works_of(number).iter().copied();
-        works.filter(|work| self.works[*work].state == WorkState::Open)
+    fn open_works(&self, number: &str) -> impl Iterator<Item = &Work> {
+        let works = self.works_of(number);
+        works.filter(|work| work.state == WorkState::Open)
     }
 
     fn own(&self, number: &str) -> Own<'_> {
         let lines = self.lines_of(number);
         let last = lines.last().copied();
         let into = self.into(settled_since(&lines));
-        let open: Vec<usize> = self.open_works(number).collect();
+        let open: Vec<&Work> = self.open_works(number).collect();
         if !open.is_empty() {
             return Own {
                 state: DirectiveState::InWork,
@@ -413,19 +438,21 @@ impl Known {
             };
         }
         let mut own = match last {
-            Some(line) if matches!(line.event.content, DirectiveContent::Settled { .. }) => Own {
-                state: Self::settled(&into),
-                line: last,
-                works: Vec::new(),
-                into,
-            },
+            Some(line) if matches!(line.event.content, DirectiveContent::Settled { .. }) => {
+                let state = Self::settled(&into);
+                Own {
+                    state,
+                    line: last,
+                    works: works_of(&into, state),
+                    into,
+                }
+            }
             _ => {
                 let since = last.map(|line| line.event.envelope.at);
-                let delivered = self.works_of(number).iter().copied().filter(|work| {
-                    let work = &self.works[*work];
-                    work.has_delivered && work.ended_at > since
-                });
-                let works: Vec<usize> = delivered.collect();
+                let works = self.works_of(number);
+                let works: Vec<&Work> = works
+                    .filter(|work| work.has_delivered && work.ended_at > since)
+                    .collect();
                 let (state, line) = match last.map(|line| &line.event.content) {
                     _ if !works.is_empty() => (DirectiveState::Done, None),
                     Some(DirectiveContent::Answered { .. }) => (DirectiveState::Answered, last),
@@ -441,7 +468,7 @@ impl Known {
             }
         };
         if own.state == DirectiveState::Open {
-            let of_wholes: Vec<usize> = wholes(number)
+            let of_wholes: Vec<&Work> = wholes(number)
                 .flat_map(|whole| self.open_works(whole))
                 .collect();
             if !of_wholes.is_empty() {
@@ -474,25 +501,41 @@ impl Known {
 
     /// When something last happened to `number` by itself: to the works that name it, in the lines about it, to its items.
     fn moved_at(&self, number: &str, own: &Own<'_>) -> Option<DateTime<Utc>> {
-        let works = self.works_of(number).iter().chain(&own.works);
-        let works = works.filter_map(|work| self.works[*work].moved_at);
+        let counted = own.into.iter().flat_map(|item| item.counted);
+        let of_items = counted.clone().flat_map(|held| &held.works);
+        let works = self.works_of(number).chain(own.works.iter().copied());
+        let works = works.chain(of_items).filter_map(|work| work.moved_at);
         let lines = self.lines_of(number);
         let lines = lines.iter().map(|line| line.event.envelope.at);
-        let built = own.into.iter().flat_map(|item| item.counted);
         works
             .chain(lines)
-            .chain(built.filter_map(|held| held.built_at))
+            .chain(counted.filter_map(|held| held.built_at))
             .max()
+    }
+
+    /// Adds to `not_read` what was not read of the items `into`, unless it is there.
+    fn add_not_read<'k>(&'k self, into: &[SettledInto<'k>], not_read: &mut Vec<&'k Unread>) {
+        for item in into {
+            let of_repository = self.unsure.get(item.repository).into_iter().flatten();
+            for unread in of_repository.chain(item.not_read) {
+                if !not_read.contains(&unread) {
+                    not_read.push(unread);
+                }
+            }
+        }
     }
 
     /// The state of `number` and what it stands on.
     pub(crate) fn judge<'k>(&'k self, number: &str) -> Judged<'k> {
         let own = self.own(number);
         let mut moved_at = self.moved_at(number, &own);
+        let mut not_read = Vec::new();
+        self.add_not_read(&own.into, &mut not_read);
         let mut parts = Vec::new();
         for part in self.parts(number) {
             let of_part = self.own(part);
             moved_at = moved_at.max(self.moved_at(part, &of_part));
+            self.add_not_read(&of_part.into, &mut not_read);
             parts.push((part, self.if_all_was_read(of_part.state, self.closed(part))));
         }
         parts.sort_by_cached_key(|(part, _)| counts_of(number, part));
@@ -506,20 +549,20 @@ impl Known {
         } else {
             (own.line, own.works)
         };
+        let decides: HashSet<_> = deciding.iter().map(|work| work.key()).collect();
         let beside = std::iter::once(number)
             .chain(wholes(number))
             .filter_map(|number| self.named.get_key_value(number))
             .flat_map(|(number, named)| {
-                let works = named.works.iter().filter(|work| !deciding.contains(work));
-                works.map(|work| (number.as_str(), &self.works[*work]))
+                let works = named.works.iter().map(|work| &self.works[*work]);
+                works.map(|work| (number.as_str(), work))
             })
+            .filter(|(_, work)| !decides.contains(&work.key()))
             .collect();
-        let mut not_read = self.unread.clone();
-        not_read.extend(own.into.iter().flat_map(|item| item.not_read.clone()));
         Judged {
             state,
             line,
-            works: deciding.iter().map(|work| &self.works[*work]).collect(),
+            works: deciding,
             beside,
             into: own.into,
             parts,
@@ -1148,6 +1191,37 @@ mod tests {
                 lines.reverse();
             }
         }
+    }
+
+    #[test]
+    fn directives_state_07_a_whole_says_what_of_its_parts_was_not_read() {
+        let mut world = World::default();
+        world.item("app:d#a");
+        world.lost.insert("app:d#a".into());
+        let of_part = |number: &str| {
+            let event = json!({
+                "schema": 1, "kind": "directive_event", "at": "2026-12-26T10:00:00Z", "actor": {"agent_id": "ada"},
+                "event_id": ulid::Ulid::new().to_string(), "directive": number, "event": "settled", "into": ["d#a"]
+            });
+            Line {
+                repository: "app".into(),
+                event: serde_json::from_value(event).unwrap(),
+            }
+        };
+        world.lines = vec![of_part("41/1"), of_part("41/2")];
+        let mut known = world.known();
+        let judged = known.judge("41");
+        assert_eq!(judged.state, Unknown);
+        assert_eq!(judged.not_read, [&unread("app:d#a")], "once for both parts");
+        // what was not read of the whole repository is said once too
+        known.unsure.insert("app".into(), vec![unread("app")]);
+        let judged = known.judge("41");
+        assert_eq!(judged.not_read, [&unread("app"), &unread("app:d#a")]);
+        known
+            .items
+            .values_mut()
+            .for_each(|item| item.not_read.clear());
+        assert_eq!(known.judge("41/1").state, Unknown);
     }
 
     #[test]

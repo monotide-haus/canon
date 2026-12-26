@@ -539,15 +539,15 @@ fn directives_items_02_an_item_whose_source_does_not_read_makes_it_unknown() {
     mark(&shop, "41", &["settled", "--into", "design#login"]);
     mark(&shop, "42", &["answered", "--decision", "#12"]);
     write(shop.repo(), "docs/more.md", "## Login again {#login}\n");
-    let line = get(&shop, "41");
-    assert_eq!(line["state"], "unknown", "{line:#}");
-    assert!(
-        line["notRead"][0]["name"]
-            .as_str()
-            .unwrap()
-            .contains("design#login"),
+    let answer = shop.ok("ada", &["directives", "get", "41"]);
+    let line = &answer["directive"];
+    assert_eq!(
+        (&line["state"], &line["notReadCount"]),
+        (&json!("unknown"), &json!(1)),
         "{line:#}"
     );
+    let name = answer["notRead"][0]["name"].as_str().unwrap();
+    assert!(name.contains("design#login"), "{answer:#}");
     assert_eq!(state(&shop, "42"), "answered", "it rests on no item");
 }
 
@@ -570,6 +570,37 @@ fn directives_items_04_no_work_ends_a_directive_settled_into_an_entry_built_by_s
     assert_eq!(line["into"][0]["counted"][0]["state"], "open", "{line:#}");
     source("");
     assert_eq!(state(&shop, "41"), "done", "a work builds any other entry");
+}
+
+#[test]
+fn directives_items_05_a_state_that_comes_from_items_names_their_works_and_when_they_moved() {
+    let shop = shop();
+    let into = ["design#payment", "design#lockout"];
+    let settle = ["settled", "--into", into[0], "--into", into[1]];
+    mark(&shop, "41", &settle);
+    let list = || shop.ok("ada", &["directives", "list", "41"])["directives"][0].clone();
+    let first = shop.opened("ada", &[into[0]]);
+    let line = list();
+    assert_eq!(
+        (&line["state"], ids(&line["works"])),
+        (&json!("in_work"), vec![&*first])
+    );
+    let opened = shop.event(&first, "open");
+    assert_eq!(line["movedAt"], opened["at"], "{line:#}");
+    close(&shop, &first);
+    // it names the number too, and is shown once
+    let second = open(&shop, into[1], "41");
+    close(&shop, &second);
+    let line = list();
+    assert_eq!(line["state"], "done", "{line:#}");
+    let mut works = ids(&line["works"]);
+    works.sort_unstable();
+    let mut both = [&*first, &*second];
+    both.sort_unstable();
+    assert_eq!(works, both);
+    assert!(line.get("beside").is_none(), "{line:#}");
+    assert_eq!(line["movedAt"], shop.event(&second, "close")["at"]);
+    assert!(line["works"][0]["endedAt"].is_string(), "{line:#}");
 }
 
 #[test]
@@ -679,10 +710,8 @@ fn directives_list_03_left_shows_open_settled_and_unknown_and_a_state_shows_itse
             ("5", "unknown")
         ]
     );
-    assert!(!left["directives"][1]["notRead"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert_eq!(left["directives"][1]["notReadCount"], 1);
+    assert_eq!(left["notRead"].as_array().unwrap().len(), 1, "{left:#}");
     assert_eq!(
         left["directives"][1]["line"]["decision"], "#12",
         "what was read is shown"
@@ -704,9 +733,7 @@ fn directives_list_04_a_line_that_does_not_read_makes_every_state_but_in_work_un
         states(&answer),
         [("1", "in_work"), ("2", "unknown"), ("3", "unknown")]
     );
-    let reason = answer["directives"][2]["notRead"][0]["reason"]
-        .as_str()
-        .unwrap();
+    let reason = answer["notRead"][0]["reason"].as_str().unwrap();
     assert!(reason.contains("2_answered_x_00000000.json"), "{reason}");
 }
 
@@ -730,6 +757,87 @@ fn directives_list_05_without_a_server_the_answer_names_the_one_repository_that_
     let server = Server::of(["acme/shop".to_string()]);
     let answer = server.run("acme/shop", "ada", &list);
     assert!(answer["data"].get("onlyRepository").is_none(), "{answer:#}");
+}
+
+#[test]
+fn directives_list_06_what_was_not_read_is_named_once_however_many_lines_it_concerns() {
+    let shop = shop();
+    for number in ["1", "2", "3/1", "3/2"] {
+        mark(&shop, number, &["settled", "--into", "design#login"]);
+    }
+    let works = shop
+        .repo()
+        .join(paths::LEDGER_DIR)
+        .join("kind=work_event/work=broken");
+    std::fs::create_dir_all(&works).unwrap();
+    std::fs::write(works.join("1.json"), "{").unwrap();
+    write(shop.repo(), "docs/more.md", "## Login again {#login}\n");
+    let numbers = ["directives", "list", "1", "2", "3", "4"];
+    let answer = shop.ok("ada", &numbers);
+    let named = answer["notRead"].as_array().unwrap();
+    assert_eq!(named.len(), 2, "{answer:#}");
+    let lines = answer["directives"].as_array().unwrap();
+    let counts: Vec<&Value> = lines.iter().map(|line| &line["notReadCount"]).collect();
+    assert_eq!(counts, [2, 2, 2, 1], "the last is settled into nothing");
+    let text = said(&shop.run("ada", &numbers));
+    for unread in named {
+        let reason = unread["reason"].as_str().unwrap();
+        assert_eq!(text.matches(reason).count(), 1, "{text}");
+    }
+}
+
+#[test]
+fn directives_list_07_a_page_looks_only_at_its_own_lines() {
+    let shop = shop();
+    mark(&shop, "3", &["settled", "--into", "design#login"]);
+    write(shop.repo(), "docs/more.md", "## Login again {#login}\n");
+    let list = ["directives", "list", "1", "2", "3", "--limit", "2"];
+    let first = shop.answer("ada", &list);
+    assert_eq!(states(&first["data"]), [("1", "open"), ("2", "open")]);
+    assert!(first["data"].get("notRead").is_none(), "{first:#}");
+    assert_eq!(first["meta"]["page"]["total"], 3);
+    let cursor = first["meta"]["page"]["nextCursor"].as_str().unwrap();
+    let last = shop.ok("ada", &[&list[..], &["--cursor", cursor]].concat());
+    assert_eq!(states(&last), [("3", "unknown")]);
+    assert_eq!(last["notRead"].as_array().unwrap().len(), 1, "{last:#}");
+    // to choose by the state all of them are looked at
+    let chosen = [&list[..], &["--directive-state", "unknown"]].concat();
+    assert_eq!(states(&shop.ok("ada", &chosen)), [("3", "unknown")]);
+}
+
+#[test]
+fn directives_list_08_a_number_that_holds_a_tilde_is_found_by_its_own_letters() {
+    let shop = shop();
+    mark(&shop, "a~b", &["answered", "--decision", "#12"]);
+    mark(&shop, "a/b", &["nothing", "--reason", "it is so"]);
+    mark(&shop, "c/d", &["nothing", "--reason", "it is so"]);
+    let answer = shop.ok("ada", &["directives", "list", "a~b", "a/b", "c/d"]);
+    let lines = answer["directives"].as_array().unwrap();
+    let ids: Vec<&Value> = lines.iter().map(|line| &line["id"]).collect();
+    assert_eq!(ids, [&json!("a~b"), &Value::Null, &json!("c~d")]);
+    for (id, number, state) in [("a~b", "a~b", "answered"), ("c~d", "c/d", "nothing")] {
+        let got = shop.ok("ada", &["directives", "get", id])["directive"].clone();
+        assert_eq!(
+            (&got["directive"], &got["state"]),
+            (&json!(number), &json!(state))
+        );
+    }
+}
+
+#[test]
+fn directives_list_09_a_number_no_id_can_hold_is_shown_in_full_by_the_list() {
+    let shop = shop();
+    mark(&shop, "#41", &["settled", "--into", "design#login"]);
+    mark(&shop, "41", &["settled", "--into", "design#login"]);
+    let error = shop.refused("ada", &["directives", "get", "#41"], "INPUT_INVALID");
+    let hint = error["hint"]["text"].as_str().unwrap();
+    assert!(hint.contains("run `canon directives list '#41'`"), "{hint}");
+    let answer = shop.ok("ada", &["directives", "list", "#41", "41"]);
+    let lines = &answer["directives"];
+    assert!(lines[0].get("id").is_none(), "{answer:#}");
+    let counted = lines[0]["into"][0]["counted"].as_array().unwrap();
+    assert_eq!(counted.len(), 2, "the login and the lockout: {answer:#}");
+    assert!(lines[1]["into"][0].get("counted").is_none(), "{answer:#}");
 }
 
 /// Two repositories of one server, `acme/shop` and `acme/api`, each with the same design.
@@ -881,10 +989,9 @@ fn directives_server_03_a_repository_that_was_not_read_makes_it_unknown_and_left
     let list = ["directives", "list", "1", "2", "3", "--left"];
     let answer = on(&server, "acme/shop", &list);
     assert_eq!(states(&answer), [("2", "unknown"), ("3", "unknown")]);
-    let unread = &answer["directives"][0]["notRead"][0];
     assert_eq!(
-        unread,
-        &json!({"name": "acme/api", "reason": "its host did not answer"})
+        answer["notRead"],
+        json!([{"name": "acme/api", "reason": "its host did not answer"}])
     );
     assert_eq!(state_in(&server, "acme/shop", "1")["state"], "in_work");
 }

@@ -4,9 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_model::work_event::WorkState;
+use rusqlite::Row;
 
 use super::note::{self, time};
-use super::rule::{Known, Line, Work};
+use super::rule::{Known, Line, Settled, Work};
 use crate::cli_error::{failed, CliError};
 use crate::roadmap::count::Unread;
 use crate::works::compare;
@@ -59,6 +60,30 @@ pub(crate) fn lines(
     Ok(lines)
 }
 
+/// The columns [`work`] reads.
+pub(crate) fn work_columns() -> String {
+    format!("repository.name, work.private, work.id, work.title, work.kind, work.state, {DELIVERED}, work.ended_at, work.moved_at")
+}
+
+/// The work in the [`work_columns`] of `row`, of which the first is the column `from`, and whether it is private.
+pub(crate) fn work(row: &Row<'_>, from: usize) -> rusqlite::Result<(Work, bool)> {
+    let work = Work {
+        repository: row.get(from)?,
+        id: row.get(from + 2)?,
+        title: row.get(from + 3)?,
+        kind: row.get(from + 4)?,
+        state: match row.get_ref(from + 5)?.as_str()? {
+            "open" => WorkState::Open,
+            "closed" => WorkState::Closed,
+            _ => WorkState::Withdrawn,
+        },
+        has_delivered: row.get::<_, Option<bool>>(from + 6)?.unwrap_or_default(),
+        ended_at: time(row, from + 7)?,
+        moved_at: time(row, from + 8)?,
+    };
+    Ok((work, row.get(from + 1)?))
+}
+
 /// The works that name a directive, each with the numbers it names. A work that is private to the caller is left out, and so is
 /// one of a repository he may not read: when it is neither private nor withdrawn, its numbers go to `closed`.
 fn works(
@@ -66,9 +91,10 @@ fn works(
     closed: &mut BTreeMap<String, BTreeSet<String>>,
 ) -> Result<Vec<(Vec<String>, Work)>, DbError> {
     let mut found = place.db.conn().prepare_cached(&format!(
-        "SELECT directive.number, work.key, repository.name, work.private, work.id, work.title, work.kind, work.state, {DELIVERED}, work.ended_at, work.moved_at
+        "SELECT directive.number, work.key, {}
          FROM directive JOIN work ON work.key = directive.work JOIN repository ON repository.id = work.repository
-         ORDER BY work.opened_at, work.key"
+         ORDER BY work.opened_at, work.key",
+        work_columns()
     ))?;
     let mut found = found.query([])?;
     let mut works: Vec<(Vec<String>, Work)> = Vec::new();
@@ -82,32 +108,18 @@ fn works(
             }
             continue;
         }
-        let repository: String = row.get(2)?;
-        let is_private: bool = row.get(3)?;
-        let state = match row.get::<_, String>(7)?.as_str() {
-            "open" => WorkState::Open,
-            "closed" => WorkState::Closed,
-            _ => WorkState::Withdrawn,
-        };
-        let covered = place.covered.iter().find(|held| held.name == repository);
+        let (work, is_private) = work(row, 2)?;
+        let mut covered = place.covered.iter();
+        let covered = covered.find(|held| held.name == work.repository);
         if !covered.is_some_and(|held| held.shows(is_private)) {
             let is_closed = covered.is_some_and(|held| !held.readable);
-            if is_closed && !is_private && state != WorkState::Withdrawn {
-                closed.entry(number).or_default().insert(repository);
+            if is_closed && !is_private && work.state != WorkState::Withdrawn {
+                let named = closed.entry(number).or_default();
+                named.insert(work.repository);
             }
             continue;
         }
         last = Some(key);
-        let work = Work {
-            repository,
-            id: row.get(4)?,
-            title: row.get(5)?,
-            kind: row.get(6)?,
-            state,
-            has_delivered: row.get::<_, Option<bool>>(8)?.unwrap_or_default(),
-            ended_at: time(row, 9)?,
-            moved_at: time(row, 10)?,
-        };
         works.push((vec![number], work));
     }
     Ok(works)
@@ -166,10 +178,24 @@ pub(crate) fn read<'n>(
     known.closed = closed;
     known.unread = unread(&place)?;
     for (repository, item) in known.items_named(numbers) {
-        if let Some(noted) = note::noted(&place, &repository, &item)? {
-            let settled = note::join(&place, &repository, noted)?;
-            known.items.insert((repository, item), settled);
+        if !known.unsure.contains_key(&repository) {
+            let unsure = note::unsure(&place, &repository)?;
+            if !unsure.is_empty() {
+                known.unsure.insert(repository.clone(), unsure);
+            }
         }
+        let settled = match note::noted(&place, &repository, &item)? {
+            Some(noted) => note::join(&place, &repository, noted)?,
+            None => Settled {
+                now: item.clone(),
+                counted: Vec::new(),
+                not_read: vec![Unread {
+                    name: format!("{repository}: {item}"),
+                    reason: "its state was not computed yet".to_string(),
+                }],
+            },
+        };
+        known.items.insert((repository, item), settled);
     }
     Ok(Read {
         known,

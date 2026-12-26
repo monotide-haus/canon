@@ -153,7 +153,8 @@ fn skeleton_yaml() -> String {
 
 /// The [`GITIGNORE_LINES`] entries `<repo>/.gitignore` lacks, as
 /// `(comment, line)`, in order. A missing or unreadable file lacks all. A repository on a canon server lacks none: canon writes
-/// no record there. Where the file leaves the whole ledger out and names the kinds it keeps, those of the works and of the lines about items and directives are three more.
+/// no record there. Where the file leaves the whole ledger out and names the kinds it keeps, those of the works and of the lines about items are two more,
+/// and that of the lines about directives where there are any: `canon directives mark` asks for it before it writes the first.
 pub(crate) fn missing_gitignore_lines(repo: &Path) -> Vec<(&'static str, &'static str)> {
     if crate::remote::address::points(repo) {
         return Vec::new();
@@ -174,7 +175,10 @@ pub(crate) fn missing_gitignore_lines(repo: &Path) -> Vec<(&'static str, &'stati
             paths::DIRECTIVE_EVENTS_KEPT,
         ),
     ];
-    let kept = kept.into_iter().filter(|_| has(paths::LEDGER_IGNORED));
+    let directives = repo.join(paths::LEDGER_DIR).join("kind=directive_event");
+    let kept = kept.into_iter().filter(|(_, line)| {
+        has(paths::LEDGER_IGNORED) && (*line != paths::DIRECTIVE_EVENTS_KEPT || directives.exists())
+    });
     GITIGNORE_LINES
         .iter()
         .copied()

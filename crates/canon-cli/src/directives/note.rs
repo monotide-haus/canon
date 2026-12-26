@@ -10,17 +10,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use canon_model::work_event::WorkState;
 use canon_model::DirectiveContent;
 use chrono::{DateTime, NaiveDate, Utc};
-use rusqlite::Row;
+use rusqlite::{params, OptionalExtension as _, Row};
 use serde::{Deserialize, Serialize};
 
-use super::rule::{Counted, Settled};
+use super::read::{work, work_columns};
+use super::rule::{Counted, Settled, Work};
 use crate::cli_error::{failed, CliError};
 use crate::items::{Fate, Ground, ItemState, Lines, States};
 use crate::roadmap::count::{count, Tree, Unread};
 use crate::works::db::DbError;
-use crate::works::index::DELIVERED;
 use crate::works::items::{Items, LeftOut};
 use crate::works::place::Place;
 
@@ -61,6 +62,13 @@ pub(crate) struct Noted {
     counted: Vec<NotedItem>,
     /// Name and reason.
     not_read: Vec<(String, String)>,
+}
+
+/// What is noted of the items that the lines of a repository name.
+pub(crate) struct Notes {
+    pub(crate) items: BTreeMap<String, Noted>,
+    /// Why no state of an item of this repository is sure.
+    pub(crate) unsure: Vec<String>,
 }
 
 fn broken(error: &serde_json::Error) -> CliError {
@@ -131,15 +139,12 @@ pub(crate) fn notes(
     items: &Items,
     left_out: &[LeftOut],
     named: BTreeSet<String>,
-) -> Result<BTreeMap<String, Noted>, CliError> {
+) -> Result<Notes, CliError> {
     let states = States::of(&place.repo, items, Lines::read(&place.repo)?, None)?;
     let lines = states.lines();
     let tree = Tree::of(&items.items);
-    let unsure: Vec<(String, String)> = states
-        .not_compared
-        .iter()
-        .map(|out| (place.here.clone(), out.reason.clone()))
-        .collect();
+    let unsure = states.not_compared.iter();
+    let unsure = unsure.map(|out| out.reason.clone()).collect();
     let is_dropped = |id: &str| states.judged(id).state == ItemState::Dropped;
     let named: Vec<_> = named
         .into_iter()
@@ -152,13 +157,13 @@ pub(crate) fn notes(
     states.ask(counted.map(String::as_str));
     let mut noted = BTreeMap::new();
     for (item, (counted, unread)) in named {
-        let mut not_read = unsure.clone();
-        not_read.extend(unread.into_iter().map(|out| {
+        let not_read = unread.into_iter().map(|out| {
             let source = out.name.split('#').next().unwrap_or_default();
             let left = left_out.iter().find(|left| left.source == source);
             let reason = left.map_or(out.reason, |left| left.error.to_string());
             (format!("{}: {}", place.here, out.name), reason)
-        }));
+        });
+        let not_read = not_read.collect();
         let now = match lines.fate(&item) {
             Fate::Same(to) => to,
             _ => item.clone(),
@@ -173,7 +178,10 @@ pub(crate) fn notes(
             },
         );
     }
-    Ok(noted)
+    Ok(Notes {
+        items: noted,
+        unsure,
+    })
 }
 
 /// Brings what is noted of the items of this repository up to date with its files. A repository without a `settled` line pays
@@ -200,23 +208,52 @@ pub(crate) fn bring(
         return Ok(());
     }
     let mut now: BTreeMap<String, String> = BTreeMap::new();
+    let mut unsure = None;
     if !named.is_empty() {
-        for (item, noted) in notes(place, items, left_out, named)? {
+        let notes = notes(place, items, left_out, named)?;
+        for (item, noted) in notes.items {
             let noted = serde_json::to_string(&noted).map_err(|error| broken(&error))?;
             now.insert(item, noted);
         }
+        if !notes.unsure.is_empty() {
+            let reasons = serde_json::to_string(&notes.unsure).map_err(|error| broken(&error))?;
+            unsure = Some(reasons);
+        }
     }
-    if now == held {
+    if now == held && unsure == held_unsure(place, &place.here)? {
         return Ok(());
     }
-    write(place, &held, &now)?;
+    write(place, &held, &now, unsure.as_deref())?;
     Ok(())
+}
+
+fn held_unsure(place: &Place, repository: &str) -> Result<Option<String>, DbError> {
+    let mut unsure = place
+        .db
+        .conn()
+        .prepare_cached("SELECT settled_unsure FROM repository WHERE name = ?1")?;
+    let unsure = unsure.query_row([repository], |row| row.get(0));
+    Ok(unsure.optional()?.flatten())
+}
+
+/// What was not read of `repository` that the state of each item settled there can rest on.
+pub(crate) fn unsure(place: &Place, repository: &str) -> Result<Vec<Unread>, CliError> {
+    let Some(reasons) = held_unsure(place, repository)? else {
+        return Ok(Vec::new());
+    };
+    let reasons: Vec<String> = serde_json::from_str(&reasons).map_err(|error| broken(&error))?;
+    let of_repository = |reason| Unread {
+        name: repository.to_string(),
+        reason,
+    };
+    Ok(reasons.into_iter().map(of_repository).collect())
 }
 
 fn write(
     place: &mut Place,
     held: &BTreeMap<String, String>,
     now: &BTreeMap<String, String>,
+    unsure: Option<&str>,
 ) -> Result<(), DbError> {
     let here = place.here.clone();
     let tx = place.db.write()?;
@@ -230,6 +267,8 @@ fn write(
                 .execute([&here, item, noted])?;
         }
     }
+    tx.prepare_cached("UPDATE repository SET settled_unsure = ?2 WHERE name = ?1")?
+        .execute(params![here, unsure])?;
     tx.commit()?;
     Ok(())
 }
@@ -240,7 +279,6 @@ pub(crate) fn noted(
     repository: &str,
     item: &str,
 ) -> Result<Option<Noted>, CliError> {
-    use rusqlite::OptionalExtension as _;
     let noted: Option<String> = place
         .db
         .conn()
@@ -263,34 +301,33 @@ pub(crate) fn time(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Date
     Ok(at.map(|at| at.to_utc()))
 }
 
-/// The works of every repository about the item `id` of `repository`.
+/// The works of every repository about an item: those that are open, and those that delivered.
 #[derive(Default)]
 struct Works {
-    /// Repository and id.
-    open: Vec<(String, String)>,
-    delivered: Vec<(String, String, Option<DateTime<Utc>>)>,
+    open: Vec<Work>,
+    delivered: Vec<Work>,
 }
 
 impl Works {
     fn read(place: &Place, repository: &str, ids: &[String]) -> Result<Works, DbError> {
         let mut about = place.db.conn().prepare_cached(&format!(
-            "SELECT repository.name, work.private, work.id, work.state = 'open', {DELIVERED}, work.ended_at
+            "SELECT {}
              FROM target JOIN work ON work.key = target.work JOIN repository ON repository.id = work.repository
-             WHERE target.repository = ?1 AND target.item = ?2 AND work.state <> 'withdrawn'"
+             WHERE target.repository = ?1 AND target.item = ?2 AND work.state <> 'withdrawn'",
+            work_columns()
         ))?;
         let mut works = Works::default();
         for id in ids {
             let mut rows = about.query([repository, id])?;
             while let Some(row) = rows.next()? {
-                let of: String = row.get(0)?;
-                if !place.shows(&of, row.get(1)?) {
+                let (work, is_private) = work(row, 0)?;
+                if !place.shows(&work.repository, is_private) {
                     continue;
                 }
-                let work: String = row.get(2)?;
-                if row.get(3)? {
-                    works.open.push((of, work));
-                } else if row.get::<_, Option<bool>>(4)?.unwrap_or_default() {
-                    works.delivered.push((of, work, time(row, 5)?));
+                if work.state == WorkState::Open {
+                    works.open.push(work);
+                } else if work.has_delivered {
+                    works.delivered.push(work);
                 }
             }
         }
@@ -298,34 +335,37 @@ impl Works {
     }
 }
 
+/// Orders `works` and leaves each once.
+fn once(works: &mut Vec<Work>) {
+    works.sort_unstable_by(|a, b| (&a.repository, &a.id).cmp(&(&b.repository, &b.id)));
+    works.dedup_by(|a, b| a.repository == b.repository && a.id == b.id);
+}
+
 /// Whether the last finished survey that lists one of `ids` says that it is done, with a proof: the survey.
-fn surveyed(
-    place: &Place,
-    repository: &str,
-    ids: &[String],
-) -> Result<Option<(String, String)>, DbError> {
-    let mut rows = place.db.conn().prepare_cached(
-        "SELECT repository.name, work.private, work.id, row.state = 'done' AND row.proof IS NOT NULL, work.ended_at
+fn surveyed(place: &Place, repository: &str, ids: &[String]) -> Result<Option<Work>, DbError> {
+    let mut rows = place.db.conn().prepare_cached(&format!(
+        "SELECT row.state = 'done' AND row.proof IS NOT NULL, {}
          FROM row JOIN work ON work.key = row.work JOIN repository ON repository.id = work.repository
          WHERE row.repository = ?1 AND row.id = ?2 AND row.state IS NOT NULL AND work.state = 'closed' AND work.kind = 'survey'",
-    )?;
-    let mut last: Option<((Option<String>, String), String, bool)> = None;
+        work_columns()
+    ))?;
+    let mut last: Option<(Work, bool)> = None;
     for id in ids {
         let mut rows = rows.query([repository, id])?;
         while let Some(row) = rows.next()? {
-            let of: String = row.get(0)?;
-            if !place.shows(&of, row.get(1)?) {
+            let (work, is_private) = work(row, 1)?;
+            if !place.shows(&work.repository, is_private) {
                 continue;
             }
-            let order = (row.get(4)?, row.get(2)?);
-            if last.as_ref().is_none_or(|(held, ..)| *held < order) {
-                last = Some((order, of, row.get(3)?));
+            let is_later = last.as_ref().is_none_or(|(held, _)| {
+                (held.ended_at, held.id.as_str()) < (work.ended_at, work.id.as_str())
+            });
+            if is_later {
+                last = Some((work, row.get(0)?));
             }
         }
     }
-    Ok(last
-        .filter(|(.., is_done)| *is_done)
-        .map(|((_, work), of, _)| (of, work)))
+    Ok(last.filter(|(_, is_done)| *is_done).map(|(work, _)| work))
 }
 
 /// The state of one noted item with the works there are now, as [`States::judged`] orders them.
@@ -354,8 +394,7 @@ fn judged(place: &Place, repository: &str, noted: NotedItem) -> Result<Counted, 
         .open
         .extend(Works::read(place, repository, &noted.before)?.open);
     if !works.open.is_empty() {
-        works.open.sort_unstable();
-        works.open.dedup();
+        once(&mut works.open);
         counted.state = ItemState::InWork;
         counted.works = works.open;
         return Ok(counted);
@@ -366,17 +405,16 @@ fn judged(place: &Place, repository: &str, noted: NotedItem) -> Result<Counted, 
         counted.built_at = at;
     }
     if noted.is_built_by_works {
-        for (of, work, ended_at) in works.delivered {
+        for work in works.delivered {
             is_built = true;
-            counted.built_at = counted.built_at.max(ended_at);
-            counted.works.push((of, work));
+            counted.built_at = counted.built_at.max(work.ended_at);
+            counted.works.push(work);
         }
         if let Some(survey) = surveyed(place, repository, &noted.names)? {
             is_built = true;
             counted.works.push(survey);
         }
-        counted.works.sort_unstable();
-        counted.works.dedup();
+        once(&mut counted.works);
     }
     counted.state = match noted.said {
         _ if is_built => ItemState::Built,

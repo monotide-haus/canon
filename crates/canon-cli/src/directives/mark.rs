@@ -188,14 +188,19 @@ fn built_before(call: &Call<'_>, event: &DirectiveEvent) -> Result<Vec<String>, 
         .filter(|(repository, _)| *repository == here)
         .map(|(_, item)| item)
         .collect();
-    for (item, noted) in note::notes(&call.place, &call.items, &call.left_out, named)? {
+    let notes = note::notes(&call.place, &call.items, &call.left_out, named)?;
+    if !notes.unsure.is_empty() {
+        // no state is sure, so none is said to be built
+        return Ok(Vec::new());
+    }
+    for (item, noted) in notes.items {
         let settled = note::join(&call.place, &here, noted)?;
         known.items.insert((here.clone(), item), settled);
     }
     let is_built_before = |item: &SettledInto<'_>| {
         let is = |state| item.counted.iter().any(|held| held.state == state);
         item.repository == here
-            && item.not_read.is_empty()
+            && item.is_read
             && !item.is_built_since
             && is(ItemState::Built)
             && ![ItemState::Open, ItemState::Deferred, ItemState::InWork]
@@ -218,9 +223,21 @@ fn mark(args: &DirectiveMarkArgs) -> Result<(DirectiveMarkReport, bool), CliErro
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     call.dry_run = args.dry.dry_run;
     let (event, new) = record(&mut call, args)?;
-    let (into, built_before) = match &event.content {
-        DirectiveContent::Settled { into } => (into.clone(), built_before(&call, &event)?),
-        _ => (Vec::new(), Vec::new()),
+    let into = match &event.content {
+        DirectiveContent::Settled { into } => into.clone(),
+        _ => Vec::new(),
+    };
+    let built_before = if into.is_empty() {
+        Vec::new()
+    } else {
+        // the line is there, whatever fails from here on
+        built_before(&call, &event).unwrap_or_else(|error| {
+            crate::warn_err!(
+                "DIRECTIVE_ITEMS_UNCHECKED",
+                "whether an item was built before this line could not be told: {error}"
+            );
+            Vec::new()
+        })
     };
     let if_enough = (!built_before.is_empty()).then(|| {
         format!(

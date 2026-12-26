@@ -150,7 +150,7 @@ In work, done and open are computed, and written by nobody. The first of these i
 - Ended with a result means what it means for an item: a building, documentation or fix that delivered its code or text and did not pass it on. A study, a survey, a withdrawn work and one that another tool finished are shown beside.
 - A finished work on the whole finishes no part, since nobody can say that it did them all. An open one makes the parts that are open `in_work`.
 - A whole is as far as the least of the parts canon knows: the first of `open`, `unknown`, `settled` and `in_work` that one is in. It is judged by itself only when none is in one of them.
-- When something was not read, every state but `in_work` is `unknown`, with what was read beside it. A repository the caller may not read counts so only when a work or a line there names the number, its whole or a part of it; the answer says how many there are and names none.
+- When something was not read, every state but `in_work` is `unknown`, with what was read beside it. Each line says how many things that concerns, and the answer names each of them once. A repository the caller may not read counts so only when a work or a line there names the number, its whole or a part of it; the answer says how many there are and names none.
 
 ### What no work can say {#directive-lines}
 

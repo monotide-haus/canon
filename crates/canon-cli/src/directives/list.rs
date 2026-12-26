@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::read::{read, Read};
-use super::rule::{Counted, DirectiveState, Judged, Line, SettledInto, Work};
+use super::rule::{Counted, DirectiveState, Judged, Known, Line, SettledInto, Work};
 use crate::cli::directives::{DirectiveGetArgs, DirectiveListArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -18,7 +18,7 @@ use crate::paging::PageMeta;
 use crate::reports::Report;
 use crate::roadmap::count::Unread;
 
-/// A work that names a directive.
+/// A work that names a directive, or that is about an item one is settled into.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DirectiveWork {
@@ -90,7 +90,8 @@ pub struct DirectiveInto {
     /// The items that take the place of what is dropped of it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub instead: Vec<String>,
-    /// It and all below it, one by one; `directives get` alone shows them.
+    /// It and all below it, one by one. `directives list` shows them only for a number without an `id`, which `directives get`
+    /// cannot take.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub counted: Option<Vec<DirectiveItem>>,
 }
@@ -107,7 +108,8 @@ pub struct DirectivePart {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DirectiveLine {
-    /// The number as `directives get` takes it, with `/` written `~`; absent for one that holds a character an id cannot hold.
+    /// The number as `directives get` takes it, with `/` written `~`; absent for one that `get` cannot take, because it holds a
+    /// character an id cannot hold or because that id is another number. The line then shows all that `get` would.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub directive: String,
@@ -115,7 +117,7 @@ pub struct DirectiveLine {
     /// The line that decides.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<DirectiveSaid>,
-    /// The works that decide.
+    /// The works that decide: those that name it, or those that the items it is settled into owe their states to.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub works: Vec<DirectiveWork>,
     /// The other works that name it, or the whole of it: they finish nothing here.
@@ -130,9 +132,10 @@ pub struct DirectiveLine {
     /// When something last happened to it; absent when nothing did.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub moved_at: Option<DateTime<Utc>>,
-    /// What could not be read; with one or more every state but `in_work` is `unknown`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub not_read: Vec<Unread>,
+    /// How many of the things under the answer's `notRead` leave this state unsure; with one or more every state but `in_work`
+    /// is `unknown`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_read_count: Option<usize>,
     /// How many repositories that the caller may not read name it. The state is then `unknown` as well.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub closed_repositories: Option<usize>,
@@ -144,6 +147,9 @@ pub struct DirectiveLine {
 pub struct DirectiveListReport {
     /// In the order they were asked for, each once.
     pub directives: Vec<DirectiveLine>,
+    /// What could not be read, each thing once, whichever of the lines it concerns.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_read: Vec<Unread>,
     /// How many private works there are that the caller may not read; no state counts them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub private_not_counted: Option<usize>,
@@ -159,6 +165,9 @@ impl Report for DirectiveListReport {}
 #[serde(rename_all = "camelCase")]
 pub struct DirectiveReport {
     pub directive: DirectiveLine,
+    /// What could not be read, each thing once.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_read: Vec<Unread>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub private_not_counted: Option<usize>,
     /// The one repository that was read, where no server knows the others.
@@ -170,8 +179,11 @@ impl Report for DirectiveReport {}
 
 /// Writes what was judged of the directive `number` for a reader in the repository `here`.
 struct Writer<'w> {
+    known: &'w Known,
     here: &'w str,
     number: &'w str,
+    /// The number as an id, when it has one.
+    id: Option<String>,
     /// Whether the counted items are shown one by one.
     whole: bool,
 }
@@ -219,15 +231,16 @@ impl Writer<'_> {
     }
 
     fn item(&self, counted: &Counted) -> DirectiveItem {
-        let works = counted.works.iter();
         DirectiveItem {
             id: counted.id.clone(),
             state: counted.state,
             built_at: counted.built_at,
-            works: works
-                .map(|(repository, id)| match self.elsewhere(repository) {
-                    Some(repository) => format!("{repository}:{id}"),
-                    None => id.clone(),
+            works: counted
+                .works
+                .iter()
+                .map(|work| match self.elsewhere(&work.repository) {
+                    Some(repository) => format!("{repository}:{}", work.id),
+                    None => work.id.clone(),
                 })
                 .collect(),
         }
@@ -252,11 +265,12 @@ impl Writer<'_> {
         }
     }
 
-    fn line(&self, judged: Judged<'_>) -> DirectiveLine {
+    fn line(&self, judged: &Judged<'_>) -> DirectiveLine {
         let beside = judged.beside.iter();
         let parts = judged.parts.iter();
+        let not_read = self.known.unread.len() + judged.not_read.len();
         DirectiveLine {
-            id: super::id_of(self.number),
+            id: self.id.clone(),
             directive: self.number.to_string(),
             state: judged.state,
             line: judged.line.map(|line| self.said(line)),
@@ -276,67 +290,98 @@ impl Writer<'_> {
                 })
                 .collect(),
             moved_at: judged.moved_at,
-            not_read: judged.not_read,
+            not_read_count: Some(not_read).filter(|count| *count > 0),
             closed_repositories: Some(judged.closed).filter(|closed| *closed > 0),
         }
     }
 }
 
+/// The id that `directives get` takes for `number`. None when there is none, or when a work or a line names another number that
+/// is letter for letter this id.
+fn id_in(known: &Known, number: &str) -> Option<String> {
+    if number.contains('~') && super::is_id(number) && known.is_named(number) {
+        return Some(number.to_string());
+    }
+    super::id_of(number).filter(|id| id == number || !known.is_named(id))
+}
+
+/// The lines of `numbers`, and what could not be read, each thing once. A line that nothing else shows in full is `whole` in any
+/// case.
+fn lines(read: &Read, numbers: &[&str], whole: bool) -> (Vec<DirectiveLine>, Vec<Unread>) {
+    let known = &read.known;
+    let mut not_read = known.unread.clone();
+    let mut seen: HashSet<(&str, &str)> = HashSet::new();
+    let mut lines = Vec::with_capacity(numbers.len());
+    for number in numbers {
+        let judged = known.judge(number);
+        for unread in &judged.not_read {
+            if seen.insert((&unread.name, &unread.reason)) {
+                not_read.push((*unread).clone());
+            }
+        }
+        let id = id_in(known, number);
+        let writer = Writer {
+            known,
+            here: &read.here,
+            number,
+            whole: whole || id.is_none(),
+            id,
+        };
+        lines.push(writer.line(&judged));
+    }
+    (lines, not_read)
+}
+
 fn list(args: &DirectiveListArgs) -> Result<(DirectiveListReport, PageMeta), CliError> {
     let page = args.page.page();
     crate::paging::resume("directives list", &page)?;
+    let cut = |numbers| {
+        let key = |number: &&str| (*number).to_string();
+        crate::paging::paginate("directives list", numbers, key, &page)
+    };
     let repo = resolve_repo_root(&args.repo);
     let mut seen = HashSet::new();
     let asked = args.directives.iter().map(String::as_str);
     let asked: Vec<&str> = asked.filter(|number| seen.insert(*number)).collect();
-    let Read {
-        known,
-        private_not_counted,
-        here,
-        alone,
-    } = read(&repo, asked.iter().copied())?;
-    let is_wanted = |state: DirectiveState| {
-        args.directive_state.is_none_or(|wanted| wanted == state) && (!args.left || state.is_left())
+    // a state has to be known before it is chosen by; else nothing beyond the page is looked at
+    let (read, numbers, meta) = if args.left || args.directive_state.is_some() {
+        let read = read(&repo, asked.iter().copied())?;
+        let is_wanted = |number: &&str| {
+            let state = read.known.judge(number).state;
+            args.directive_state.is_none_or(|wanted| wanted == state)
+                && (!args.left || state.is_left())
+        };
+        let (numbers, meta) = cut(asked.into_iter().filter(is_wanted).collect())?;
+        (read, numbers, meta)
+    } else {
+        let (numbers, meta) = cut(asked)?;
+        let read = read(&repo, numbers.iter().copied())?;
+        (read, numbers, meta)
     };
-    let lines = asked
-        .into_iter()
-        .map(|number| (number, known.judge(number)))
-        .filter(|(_, judged)| is_wanted(judged.state))
-        .map(|(number, judged)| {
-            let writer = Writer {
-                here: &here,
-                number,
-                whole: false,
-            };
-            writer.line(judged)
-        })
-        .collect();
-    let (directives, meta) = crate::paging::paginate(
-        "directives list",
-        lines,
-        |line: &DirectiveLine| line.directive.clone(),
-        &page,
-    )?;
+    let (directives, not_read) = lines(&read, &numbers, false);
     let report = DirectiveListReport {
         directives,
-        private_not_counted: Some(private_not_counted).filter(|count| *count > 0),
-        only_repository: alone.then_some(here),
+        not_read,
+        private_not_counted: Some(read.private_not_counted).filter(|count| *count > 0),
+        only_repository: read.alone.then_some(read.here),
     };
     Ok((report, meta))
 }
 
 fn get(args: &DirectiveGetArgs) -> Result<DirectiveReport, CliError> {
     let repo = resolve_repo_root(&args.repo);
-    let number = args.id.replace('~', "/");
-    let number = number.as_str();
-    let read = read(&repo, [number])?;
-    let writer = Writer {
-        here: &read.here,
-        number,
-        whole: true,
+    let part = args.id.replace('~', "/");
+    let read = read(&repo, [args.id.as_str(), &part])?;
+    // a number can hold a `~` itself
+    let number = if read.known.is_named(&args.id) {
+        &args.id
+    } else {
+        &part
     };
+    let (mut lines, not_read) = lines(&read, &[number], true);
     Ok(DirectiveReport {
-        directive: writer.line(read.known.judge(number)),
+        directive: lines.remove(0),
+        not_read,
         private_not_counted: Some(read.private_not_counted).filter(|count| *count > 0),
         only_repository: read.alone.then_some(read.here),
     })
@@ -414,8 +459,8 @@ fn say(line: &DirectiveLine) {
     for work in &line.beside {
         println!("  beside: work {}", work_text(work));
     }
-    for unread in &line.not_read {
-        println!("  not read: {}: {}", unread.name, unread.reason);
+    if let Some(count) = line.not_read_count {
+        println!("  not sure: {count} not read, named below");
     }
     if let Some(closed) = line.closed_repositories {
         println!("  {closed} repositories you may not read name it");
@@ -423,7 +468,10 @@ fn say(line: &DirectiveLine) {
 }
 
 /// What is said once, below all lines.
-fn say_once(private: Option<usize>, only: Option<&str>) {
+fn say_once(not_read: &[Unread], private: Option<usize>, only: Option<&str>) {
+    for unread in not_read {
+        println!("not read: {}: {}", unread.name, unread.reason);
+    }
     if let Some(count) = private {
         println!("{count} private work(s) you may not read are not counted");
     }
@@ -449,6 +497,7 @@ pub(crate) fn run_list(args: &DirectiveListArgs) -> u8 {
                 println!("{line}");
             }
             say_once(
+                &report.not_read,
                 report.private_not_counted,
                 report.only_repository.as_deref(),
             );
@@ -467,6 +516,7 @@ pub(crate) fn run_get(args: &DirectiveGetArgs) -> u8 {
             }
             say(&report.directive);
             say_once(
+                &report.not_read,
                 report.private_not_counted,
                 report.only_repository.as_deref(),
             );

@@ -60,3 +60,13 @@ Feature: directives state
     Given two repositories that said different things of one directive at the same moment
     When the directive is asked for
     Then the line with the later record id decides, whichever repository is read first
+
+  # canon: {"schema":1,"at":"2026-12-26T11:02:15Z","actor":{"agent_id":"canon-directives-067"}}
+  @subject:directives
+  @case:edge
+  @flow:canon-0-67-directives.F1
+  @directives.state.07
+  Scenario: A whole says what of its parts was not read
+    Given a directive with two parts settled into an item whose source does not read
+    When the whole directive is asked for
+    Then it is unknown and the answer names the item once

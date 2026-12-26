@@ -80,3 +80,13 @@ Feature: directives mark
     Given a design with a dropped item
     When a directive is settled into it, and into one that never was
     Then both calls are refused at the item
+
+  # canon: {"schema":1,"at":"2026-12-26T11:02:15Z","actor":{"agent_id":"canon-directives-067"}}
+  @subject:directives
+  @case:edge
+  @flow:canon-0-67-directives.F2
+  @directives.mark.09
+  Scenario: Only a repository with a line about a directive is told to keep them
+    Given a repository whose gitignore names the kinds of records it keeps
+    When canon init-check and canon init run before there is a line about a directive and after
+    Then only after is the line of the gitignore asked for and added

@@ -237,8 +237,11 @@ canon directives get 41~2 --json
 
 `get` takes an id, and an id holds no `/`: write `41~2` for `41/2`, as the list prints it under `id`.
 
-`--left` shows what is `open`, `settled` or `unknown`. `unknown` says that something was not read, and `notRead` names it: never
-take it for done.
+`--left` shows what is `open`, `settled` or `unknown`. `unknown` says that something was not read: never take it for done.
+`notRead` of the answer names each such thing once, and `notReadCount` of a line says how many of them concern it.
+
+A number that holds a character no id can hold, such as `#41`, has no `id`. The list then shows everything about it: run
+`canon directives list '#41'`.
 
 ## A repository without code
 

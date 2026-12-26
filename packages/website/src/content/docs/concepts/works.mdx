@@ -242,7 +242,7 @@ canon directives list 41/1 41/2 41/3 41/4 42 --left
 canon directives get 41~2
 ```
 
-`get` shows everything a state stands on. It takes an id, which holds no `/`, so `41/2` is `41~2` there.
+`get` shows everything a state stands on. It takes an id, which holds no `/`, so `41/2` is `41~2` there. A number like `#41` has no id: `list` shows everything about it.
 
 | State | What it means |
 |---|---|
@@ -256,7 +256,7 @@ canon directives get 41~2
 `--left` shows `open`, `settled` and `unknown`. A work on all of directive 41 does not finish `41/1`: canon cannot tell whether it did
 everything, and shows the work beside it. For a long list, pass a file: `--input numbers.json` with `{"directives": ["41/1", "42"]}`.
 
-In a repository whose `.gitignore` leaves out `.canon/ledger/*`, `canon migrate` adds the line that keeps these records.
+In a repository whose `.gitignore` leaves out `.canon/ledger/*`, add the line `!.canon/ledger/kind=directive_event/` before the first `canon directives mark`. Without it the command refuses and names the line.
 
 ## Where works are kept
 

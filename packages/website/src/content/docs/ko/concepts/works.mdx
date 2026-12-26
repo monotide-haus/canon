@@ -242,7 +242,8 @@ canon directives list 41/1 41/2 41/3 41/4 42 --left
 canon directives get 41~2
 ```
 
-`get`은 상태의 근거를 모두 보여 줍니다. id에는 `/`를 쓸 수 없으므로 `41/2`는 `41~2`로 적습니다.
+`get`은 상태의 근거를 모두 보여 줍니다. id에는 `/`를 쓸 수 없으므로 `41/2`는 `41~2`로 적습니다. `#41`처럼 id로 쓸 수 없는 번호는
+`list`가 근거를 모두 보여 줍니다.
 
 | 상태 | 뜻 |
 |---|---|
@@ -257,7 +258,8 @@ canon directives get 41~2
 canon이 알 수 없으므로 그 워크를 곁에 보여 줍니다. 번호가 많으면 `{"directives": ["41/1", "42"]}` 꼴의 파일을 `--input numbers.json`으로
 줍니다.
 
-`.gitignore`에서 `.canon/ledger/*`를 뺀 레포라면 `canon migrate`가 이 레코드를 남기는 줄을 더합니다.
+`.gitignore`에서 `.canon/ledger/*`를 뺀 레포라면 `canon directives mark`를 처음 쓰기 전에 `!.canon/ledger/kind=directive_event/`를
+더합니다. 이 줄이 없으면 명령이 거절하고 더할 줄을 알려 줍니다.
 
 ## 저장되는 곳
 

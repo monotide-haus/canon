@@ -49,13 +49,16 @@ pub(crate) fn check_numbers<'n>(
     })))
 }
 
+/// Whether an id can be `text`.
+pub(crate) fn is_id(text: &str) -> bool {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || "._:@-~".contains(c);
+    !text.is_empty() && text.chars().all(is_plain)
+}
+
 /// The id of a number: `/` written `~`. Of a number that holds a `~` itself, or a character an id cannot hold, there is none.
 pub(crate) fn id_of(number: &str) -> Option<String> {
-    let is_plain = |c: char| c.is_ascii_alphanumeric() || "._:@-/".contains(c);
-    number
-        .chars()
-        .all(is_plain)
-        .then(|| number.replace('/', "~"))
+    let id = number.replace('/', "~");
+    (!number.contains('~') && is_id(&id)).then_some(id)
 }
 
 /// The directive that `number` is a part of: `41` of `41/2`. None for a number of any other form, which is one directive

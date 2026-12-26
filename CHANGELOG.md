@@ -10,14 +10,14 @@ canon says what became of the directives a team was given, from the works and it
 
 - **Upgrade every checkout and every CI before you write the new settings.** A canon older than 0.67 refuses a `canon.yaml` whose `items.sources` has `built_by`, `scenarios` or `open_while`. It does not know the new kind of record either, so upgrade before the first `canon directives mark` too.
 - `--directive directive:41` is refused: the number stands alone, `--directive 41`. Records that have the prefix are read without it.
-- A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=directive_event/` before it can use `canon directives mark`. `canon init` and `canon migrate` add it, and `canon init-check` says when it is missing.
+- A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=directive_event/` before it can use `canon directives mark`, which refuses and names the line until it is there. A repository that uses no such line is told nothing.
 
 ### Added
 
 - `canon directives list <number>…` says of each directive you name whether it is `in_work`, `done`, `settled`, `answered`, `nothing`, `open` or `unknown`, with the works and the line that say so and when it last moved. `--left` shows those that are `open`, `settled` or `unknown`, and `--directive-state` those in one state. A long list goes into a request document. canon keeps no list of directives and no word of what they say. `canon directives get` shows all that one state stands on; it takes `41/2` as the id `41~2`.
 - A number that ends in `/<n>` is the nth thing a directive asks for, and is followed on its own. A finished work on the whole directive finishes none of them.
 - `canon directives mark` says what no work can say: `settled --into <item>`, `answered --decision <reference>`, `nothing --reason <why>`, and `open --reason <why>` to open it again. A settled directive is done by itself once each item is built after that line. Each is one record of the new kind `directive_event`.
-- On a canon server the works, lines and items of all repositories count. Where a repository could not be read the state is `unknown`, and the answer names it; of one the caller may not read it says only that there is one, and only when that repository names the number.
+- On a canon server the works, lines and items of all repositories count. Where something could not be read the state is `unknown`: each line says how many things that are, and the answer names each once; of one the caller may not read it says only that there is one, and only when that repository names the number.
 - A `json` source of `items.sources` can say what its entries are built by. `scenarios: <member>` lists the scenarios of an entry, and a brief that names `<source>#<id>` puts its scenarios below it. `built_by: scenarios` builds an entry by the evidence of its scenarios alone: finished works and survey rows are shown and are no ground, evidence the gate refuses as stale is none, and a test the gate only says is missing counts. `open_while: <member>` keeps an entry open while that member says what is still missing. `canon items list` names what holds such an entry back as `rowEvidence`, and `canon gate check` tells, without failing, of an id that is no scenario (`unknown_scenarios`).
 
 ## 0.66.0 (unreleased)
