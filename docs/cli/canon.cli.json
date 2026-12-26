@@ -2899,7 +2899,7 @@
             "domain": {
               "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$"
             },
-            "help": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it. A person who approves in their own name may give it, as a click on a page does: the approval is refused (BRIEF_PAGE_STALE) when the brief has changed since",
+            "help": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is needed only when the brief changed since the plan review the approval rests on (`review_holds: later-edits`): the refusal (EDITS_UNSHOWN) names the sections and the digest to pass; nothing is noted for it. A person who approves in their own name may give it, as a click on a page does: the approval is refused (BRIEF_PAGE_STALE) when the brief has changed since",
             "name": "digest",
             "repeatable": true,
             "x-canon": {
@@ -2907,7 +2907,7 @@
             }
           },
           {
-            "help": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
+            "help": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding, of the text as it is now or, with `review_holds: later-edits`, of an older one no edit added a risk to; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref, and does not replace a person's own approval that holds; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
             "name": "delegated",
             "valueType": "boolean",
             "x-canon": {
@@ -3070,12 +3070,12 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/BriefApproveReport",
-            "schemaVersion": "1.2",
+            "schemaVersion": "1.3",
             "when": "one change is approved"
           },
           {
             "schemaRef": "#/schemas/BriefApproveManyReport",
-            "schemaVersion": "1.2",
+            "schemaVersion": "1.3",
             "when": "several changes are approved in one answer"
           },
           {
@@ -3157,7 +3157,7 @@
               "changes"
             ],
             "code": "INPUT_INVALID",
-            "description": "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then."
+            "description": "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it), and has to when the brief changed since the plan review it rests on (`EDITS_UNSHOWN`). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then."
           },
           {
             "arguments": [
@@ -3464,6 +3464,17 @@
               "approver": {
                 "description": "The policy entry's `approver`: the owner who delegated.",
                 "type": "string"
+              },
+              "editsSinceReview": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/EditsSinceReview"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What changed in the brief between that review and the approval (0.67); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
               },
               "policyDigest": {
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
@@ -3834,6 +3845,31 @@
             "title": "Approved",
             "type": "object"
           },
+          "EditsSinceReview": {
+            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+            "properties": {
+              "kind": {
+                "description": "The brief went from feature to chore, or back.",
+                "type": "boolean"
+              },
+              "reviewed": {
+                "description": "The digest of the text the plan review read (`sha256:<hex>`).",
+                "type": "string"
+              },
+              "sections": {
+                "description": "The sections edited, added or removed since, in a brief's order.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "reviewed",
+              "sections"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -3866,11 +3902,11 @@
                 "type": "array"
               },
               "delegated": {
-                "description": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
+                "description": "Approve under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a human's answer: the declared role (--as or CANON_ROLE) must hold a `brief-approve` entry. Under `requires: clean-plan-review` the latest plan review of each brief (`canon reviews brief`) must be an `approve` by another actor with no open blocker finding, of the text as it is now or, with `review_holds: later-edits`, of an older one no edit added a risk to; under `requires: approver-reading` your own reading is enough, said with --note. Takes no --approver, --relayed-via or --relay-ref, and does not replace a person's own approval that holds; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
                 "type": "boolean"
               },
               "digest": {
-                "description": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is optional, and nothing is noted for it. A person who approves in their own name may give it, as a click on a page does: the approval is refused (BRIEF_PAGE_STALE) when the brief has changed since",
+                "description": "The digest of the text read, as `<change>=<sha256:digest>`, in full or by its first eight or more hex digits (with or without `sha256:`) where it is a text shown here or committed, once per change; a brief whose digest differs is refused. With --relayed-via it is needed only for a text shown elsewhere: without it the text `canon briefs get <change> --body` showed this session stands, else the only text of the brief this work tree was shown. With --delegated it is needed only when the brief changed since the plan review the approval rests on (`review_holds: later-edits`): the refusal (EDITS_UNSHOWN) names the sections and the digest to pass; nothing is noted for it. A person who approves in their own name may give it, as a click on a page does: the approval is refused (BRIEF_PAGE_STALE) when the brief has changed since",
                 "items": {
                   "pattern": "^[^=]+=(sha256:[^\u0000]*|[0-9a-fA-F]{8,63})$",
                   "type": "string"
@@ -4879,7 +4915,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/BriefShowReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           }
         ],
         "summary": "Show where the change stands and the next one to three steps; never edits",
@@ -4910,6 +4946,17 @@
               "approver": {
                 "description": "The policy entry's `approver`: the owner who delegated.",
                 "type": "string"
+              },
+              "editsSinceReview": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/EditsSinceReview"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What changed in the brief between that review and the approval (0.67); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
               },
               "policyDigest": {
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
@@ -5129,6 +5176,31 @@
             ],
             "type": "object"
           },
+          "EditsSinceReview": {
+            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+            "properties": {
+              "kind": {
+                "description": "The brief went from feature to chore, or back.",
+                "type": "boolean"
+              },
+              "reviewed": {
+                "description": "The digest of the text the plan review read (`sha256:<hex>`).",
+                "type": "string"
+              },
+              "sections": {
+                "description": "The sections edited, added or removed since, in a brief's order.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "reviewed",
+              "sections"
+            ],
+            "type": "object"
+          },
           "EmptySection": {
             "description": "A section not yet written and what goes in it.",
             "properties": {
@@ -5153,6 +5225,17 @@
           "Entry": {
             "description": "One entry's readiness for one brief, as `briefs get --json` says it (`data.delegation[]`).",
             "properties": {
+              "editsSinceReview": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/EditsSinceReview"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What changed in the brief since that review read it (0.67), when the entry is ready all the same (`review_holds:\nlater-edits`): the approval names the digest of the text read."
+              },
               "ready": {
                 "description": "Whether the brief may be approved under the entry now.",
                 "type": "boolean"
@@ -38691,6 +38774,7 @@
                 "directive",
                 "disposition",
                 "domain",
+                "edits_since_review",
                 "ended_at",
                 "environment",
                 "escalation",
@@ -39168,6 +39252,9 @@
               },
               "domain": {
                 "description": "a member of the records of: subject"
+              },
+              "edits_since_review": {
+                "description": "a member of the records of: change_state"
               },
               "ended_at": {
                 "description": "a member of the records of: run"
@@ -48312,6 +48399,17 @@
                 "description": "The policy entry's `approver`: the owner who delegated.",
                 "type": "string"
               },
+              "editsSinceReview": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/EditsSinceReview"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What changed in the brief between that review and the approval (0.67); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
+              },
               "policyDigest": {
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
                 "type": "string"
@@ -48734,6 +48832,31 @@
             "required": [
               "count",
               "byReference"
+            ],
+            "type": "object"
+          },
+          "EditsSinceReview": {
+            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+            "properties": {
+              "kind": {
+                "description": "The brief went from feature to chore, or back.",
+                "type": "boolean"
+              },
+              "reviewed": {
+                "description": "The digest of the text the plan review read (`sha256:<hex>`).",
+                "type": "string"
+              },
+              "sections": {
+                "description": "The sections edited, added or removed since, in a brief's order.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "reviewed",
+              "sections"
             ],
             "type": "object"
           },
@@ -79943,19 +80066,34 @@
             "meaning": "`workflows retire --delegated` or `findings settle --delegated` found no usable entry (`NO_GRANT`, `POLICY_UNAPPROVED`, a scope reason, `SELF_APPROVAL`) and wrote nothing; or `briefs approve --delegated` found a condition of the policy's delegation not met, so it approved nothing and wrote nothing: `reason` names the first condition not met, in the order the role's entry, the entry's scope (the brief's kind, its declared `touches`, the entry's `when`), the approved policy, a plan review bound to the brief now, that review's verdict, its reviewer against the approving actor, and its open blocker findings",
             "reasons": [
               {
+                "fix": "Write `touches` in the brief's frontmatter when it has none, then an independent reviewer reads the brief and records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`).",
+                "meaning": "the role's entry has `review_holds: later-edits`, and the edits made since the latest plan review need a new one: `touches` lists a value that review did not read, or is or was missing, or a changed section has a line about deleting or contacting (canon's words or those of `briefs.risk_words`) that it did not have when reviewed; the message names each",
+                "reason": "EDITS_NEED_REVIEW"
+              },
+              {
+                "fix": "Read the sections the message names (`canon briefs get <change> --body`), then run the call again with `--digest <change>=<digest>`; when an edit spends money, needs a person's hands or changes what the reviewer agreed to, have an independent reviewer record a new plan review instead.",
+                "meaning": "the brief changed since the plan review the approval rests on (`review_holds: later-edits`), and the call named no digest of the text it approves; the message names the review, the text it read, the sections changed since and the `--digest` to pass",
+                "reason": "EDITS_UNSHOWN"
+              },
+              {
                 "fix": "The owner writes the entry for your role and approves the policy (`canon policy approve`); until then a person decides, or you relay their answer. `canon status` names invalid entries (DELEGATION_INVALID).",
                 "meaning": "the declared role (--as or CANON_ROLE) holds no valid entry for the act in `delegation:` of .canon/policy.yaml (`brief-approve`, `finding-settle` or `workflow-retire`): no entry, an entry for another act only, or an invalid entry (a key missing or unknown, an act or condition this release does not know or the act does not take, more than one act, a `to` that is no canon role, a blank `approver`, or two entries for the same role and act)",
                 "reason": "NO_GRANT"
               },
               {
                 "fix": "An independent reviewer reads `canon briefs get <change> --body` and records `canon reviews brief <change> --actor <reviewer id> --round <n> --verdict approve|revise`.",
-                "meaning": "no plan review (`canon reviews brief`) is bound to the brief as it is now; after an edit, a review of the older text does not count",
+                "meaning": "no plan review (`canon reviews brief`) is bound to the brief as it is now; after an edit, a review of the older text does not count, unless the role's entry has `review_holds: later-edits` and the review was recorded by canon 0.62 or later",
                 "reason": "NO_REVIEW"
               },
               {
                 "fix": "Fix and close each blocker finding (`canon findings close`), or have the reviewer close it as rejected with a reason, then run the call again.",
                 "meaning": "a finding of any plan review of the change, of this text of the brief or an older one (any reviewer's), is still an open `blocker` (its latest version is not `fixed` or `rejected`; `deferred` counts as open); each `error.details[].message` names the finding as `<change>_<round>_<seq>`",
                 "reason": "OPEN_BLOCKER"
+              },
+              {
+                "fix": "Nothing: the brief is approved, so go on with the change. Only a person replaces their answer (`canon briefs approve <change> --approver <name> --note <words>`).",
+                "meaning": "a person approved the brief, in their own name or through an agent that relayed their answer, and that approval holds for the brief as it is: a delegated approval would take its place; the message names the person and the time",
+                "reason": "PERSON_APPROVED"
               },
               {
                 "fix": "A human reads `delegation:` and runs `canon policy approve --approver <human>`; `canon briefs approve` never approves a changed `delegation:` itself.",
@@ -82607,6 +82745,11 @@
             "code": "BRIEF_DRAFT_PENDING",
             "fix": "Tag a scenario for the draft change or have the human approve its brief if it belongs to this transition; otherwise ignore the note.",
             "meaning": "a subject transition ran while a change of the subject is a pending draft (never approved, not a chore, no scenario tagged for it), so the transition does not judge that change"
+          },
+          {
+            "code": "BRIEF_EDITED_SINCE_REVIEW",
+            "fix": "Read the sections named, then approve with `canon briefs approve <change> --delegated --digest <change>=<digest>`, or have an independent reviewer record a new plan review.",
+            "meaning": "`briefs get --body` shows a brief that changed since the plan review a delegated approval of it would rest on (`review_holds: later-edits` in the policy); the message names the review, the sections changed since and the digest the approval names"
           },
           {
             "code": "BRIEF_OVERRIDE_ON_RECORD",

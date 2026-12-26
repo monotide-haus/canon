@@ -2304,8 +2304,40 @@ fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_an
     assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
 }
 
+/// The delegated approval canon before 0.67 recorded over a person's of `change`, resting on its one plan review.
+fn plant_delegated_over(r: &Path, change: &str) {
+    let mut approval = record_of(r, "change_state", change);
+    let review = record_of(r, "review", change);
+    let policy = std::fs::read(r.join(".canon/policy.yaml")).unwrap();
+    approval["supersedes"] = approval["digest"].clone();
+    approval["at"] = Utc::now()
+        .to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
+        .into();
+    approval["actor"] = serde_json::json!({ "agent_id": "orch-1", "role": "orchestrator", "session_id": "orch-session" });
+    approval["authority"] = format!(
+        "delegation:{}#orchestrator",
+        canon_cli::policy_approval::policy_digest(&policy)
+    )
+    .into();
+    approval["review_id"] = review["review_id"].clone();
+    approval["brief_digest"] = review["plan"]["digest"].clone();
+    approval["brief_read"] = review["brief_read"].clone();
+    approval["untouched"] = serde_json::json!([]);
+    canon_store::seal_record(RecordKind::ChangeState, &mut approval).unwrap();
+    let name = canon_store::partition::resolve_name(RecordKind::ChangeState, &approval).unwrap();
+    std::fs::write(
+        r.join(format!(
+            ".canon/ledger/kind=change_state/{}_{}.json",
+            name.key, name.digest
+        )),
+        serde_json::to_string_pretty(&approval).unwrap(),
+    )
+    .unwrap();
+}
+
 /// brief.contract.53 (failure path): a delegated approval after a person's does not stand in for it: the scope the person
-/// agreed to is still asked again.
+/// agreed to is still asked again. Since 0.67 canon records no such approval (#416), so the one here is planted as an
+/// older canon left it.
 #[test]
 fn brief_contract_53_a_delegated_approval_does_not_replace_a_persons_scope() {
     let dir = repo_with(Some(ENTRY));
@@ -2324,7 +2356,13 @@ fn brief_contract_53_a_delegated_approval_does_not_replace_a_persons_scope() {
     );
     put(r, "a", &read(r, "a").replace("issues the", "opens the"));
     clean(r, "a");
-    approved_under_scope(r, "a");
+    refused_with(r, &["a"], "orchestrator", "orch-1", "PERSON_APPROVED");
+    plant_delegated_over(r, "a");
+    let shown = json(&ok(r, &["briefs", "get", "a", "--json"]));
+    assert!(
+        shown["data"]["approval"]["delegation"].is_object(),
+        "{shown}"
+    );
     let state = |text: &str| {
         std::fs::write(brief_path(r, "a"), text).unwrap();
         json(&ok(r, &["briefs", "get", "a", "--json"]))["data"]["state"].clone()
@@ -4171,14 +4209,8 @@ fn gate_review_holds_08_an_edit_that_adds_a_risk_waits_for_a_new_review() {
             "emails the visitor",
         ),
         // A line the review read under Out of scope, moved into Step detail and copied there.
-        (
-            untouching(&[(SUBMIT, &above)]),
-            "Step detail line",
-        ),
-        (
-            edited(&reviewed, &[(SUBMIT, &above)]),
-            "Step detail line",
-        ),
+        (untouching(&[(SUBMIT, &above)]), "Step detail line"),
+        (edited(&reviewed, &[(SUBMIT, &above)]), "Step detail line"),
     ] {
         let dir = later_with(&reviewed);
         let r = dir.path();
@@ -4228,10 +4260,7 @@ fn gate_review_holds_10_a_review_from_before_the_setting_cannot_vouch_for_a_dele
     put(
         r,
         "a",
-        &edited(
-            &deleting("touches: []"),
-            &[(SEES, "finds the saved cart")],
-        ),
+        &edited(&deleting("touches: []"), &[(SEES, "finds the saved cart")]),
     );
     let out = approve_as_read(r);
     assert!(out.status.success(), "{}", text(&out));
@@ -4248,10 +4277,7 @@ fn gate_review_holds_13_without_the_setting_the_records_keep_their_shape() {
     let review = record_of(r, "review", "a");
     assert!(review["brief_read"].get("risk_lines").is_none(), "{review}");
     let approval = record_of(r, "change_state", "a");
-    assert!(
-        approval.get("edits_since_review").is_none(),
-        "{approval}"
-    );
+    assert!(approval.get("edits_since_review").is_none(), "{approval}");
 }
 
 /// gate.persons-approval.01 (F5): a person replaces their own answer and a delegated one.

@@ -438,15 +438,12 @@ fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
     let review_holds = map
         .get(HOLDS_KEY)
         .map(|value| {
-            value
-                .as_str()
-                .and_then(ReviewHolds::parse)
-                .ok_or_else(|| {
-                    format!(
-                        "`{HOLDS_KEY}` is not one of {}",
-                        ReviewHolds::ALL.map(ReviewHolds::as_str).join(", ")
-                    )
-                })
+            value.as_str().and_then(ReviewHolds::parse).ok_or_else(|| {
+                format!(
+                    "`{HOLDS_KEY}` is not one of {}",
+                    ReviewHolds::ALL.map(ReviewHolds::as_str).join(", ")
+                )
+            })
         })
         .transpose()?;
     // No plan review reads a settlement or a retirement, and the scope keys limit briefs, which a lost change lacks.
@@ -1428,12 +1425,9 @@ pub fn check(
             ),
         ));
     };
-    if let Some(person) = crate::brief::persons_standing(
-        &ctx.ctx.repo,
-        &ctx.change_states,
-        change,
-        &brief.text,
-    ) {
+    if let Some(person) =
+        crate::brief::persons_standing(&ctx.ctx.repo, &ctx.change_states, change, &brief.text)
+    {
         let when = person
             .envelope
             .at
@@ -1802,10 +1796,7 @@ pub struct Granted {
 /// records, or the refusal. `named` says the call gave the digest of the text it approves: without it a brief edited since its plan
 /// review is refused (`EDITS_UNSHOWN`), the edits named. The note is the approver's under `requires: approver-reading` and refused
 /// under `clean-plan-review`, whose words are canon's.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the parts of one delegated call"
-)]
+#[expect(clippy::too_many_arguments, reason = "the parts of one delegated call")]
 pub fn evaluate(
     ctx: &GateContext,
     standing: &Standing,
@@ -1942,7 +1933,8 @@ pub(crate) fn edits_note(repo: &Path, change: &ChangeId, text: &str) -> Option<S
     }
     let facts = BriefFacts::read(&ctx, change, text).ok()?;
     let standing = Standing::read(repo);
-    standing.brief_grants().find_map(|grant| {
+    let mut grants = standing.brief_grants();
+    grants.find_map(|grant| {
         let met = check(&ctx, &standing, change, &facts, Some(grant), None).ok()?;
         let (review, edits) = (met.review?, met.edits?);
         Some(format!("the brief of `{change}` changed since its plan review (review {}, round {} by `{}`, of the text {}): {edits}; a delegated approval of it names the digest of this text (`--digest {change}={}`)", review.review_id, review.round, review.reviewer, edits.reviewed, facts.digest))
