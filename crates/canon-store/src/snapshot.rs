@@ -27,7 +27,7 @@ use crate::tier::{StoreError, TierQuery};
 const KINDS: usize = RecordKind::ALL.len();
 
 /// The kinds of one tier root, each read on first use.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Side {
     tier: GitTier,
     kinds: [OnceLock<SharedRead>; KINDS],
@@ -64,7 +64,7 @@ impl Side {
 }
 
 /// The ledger and the archive of one repository, as they stood when each kind was first asked for (module doc).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Snapshot {
     ledger: Side,
     archive: Option<Side>,

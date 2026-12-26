@@ -183,7 +183,7 @@ pub fn store_unreadable(error: canon_store::tier::StoreError, consequence: &str)
 
 /// Whether the record named `key` can be a review or a finding of one of `changes`: one of theirs, or a name that tells no
 /// change.
-fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
+pub(crate) fn may_be_of(kind: RecordKind, key: &str, changes: &[&str]) -> bool {
     match (kind, split_key(key)) {
         // `<project>_change_<id>` and `<project>_scenario_<id>`
         (RecordKind::Review, Some((_, rest))) => match split_key(rest) {

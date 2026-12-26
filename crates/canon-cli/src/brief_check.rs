@@ -130,6 +130,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
 use crate::language::{Language, Resolved, Shipped, Tally};
+use crate::record_scope;
 
 /// Exit code for blocker findings (D4: a finding is exit 1).
 const EXIT_BLOCKERS: u8 = crate::cli_error::EXIT_FAILED;
@@ -3326,20 +3327,18 @@ fn change_shipped(repo: &Path, ctx: &GateContext, change: &ChangeId) -> bool {
         .contains(change)
 }
 
-/// The ledger of `repo`, loaded into `ledger` when first asked for, over `read` when a caller already walked a kind of
-/// it; `None` when it cannot be read.
+/// The ledger of `repo`, loaded into `ledger` when first asked for, over `records` as far as they have been read;
+/// `None` when it cannot be read.
 fn ledger_in<'a>(
     repo: &Path,
     ledger: &'a std::cell::OnceCell<Option<GateContext>>,
-    read: Option<Snapshot>,
+    records: &Snapshot,
 ) -> Option<&'a GateContext> {
     ledger
         .get_or_init(|| {
-            let ctx = GateCtx::from_repo(repo);
-            let records = read.unwrap_or_else(|| Snapshot::new(&ctx.ledger_root));
             GateContext::load_over(
-                ctx,
-                records,
+                GateCtx::from_repo(repo),
+                records.clone(),
                 &canon_policy::SchemaRegistry::load(),
                 chrono::Utc::now(),
             )
@@ -3480,21 +3479,53 @@ fn check_file(
     tolerance: &mut Tolerance<'_>,
 ) -> Result<Checked, CliError> {
     let (change, path) = resolve_change(repo, requested)?;
-    let text = canon_store::eio::read_to_string(&path).map_err(|e| {
-        crate::read_cause::brief_read_error(&e, format!("cannot read `{}`: {e}", rel(repo, &path)))
-            .hint(atip::Hint::text(crate::served::operators(
-                "check that brief.md is a readable UTF-8 file, then run the command again",
-            )))
-    })?;
+    let text = read_brief(repo, &path)?;
     judge_text(
         repo,
         change,
         (&path, &text),
         words,
         (None, None),
+        &whole_of(repo),
         tolerance,
         true,
     )
+}
+
+/// [`check_file`] on the records the change turns on (#374), for `briefs get` and `briefs check`, and those records.
+fn check_one(
+    repo: &Path,
+    requested: Option<&ChangeId>,
+    words: &Words,
+) -> Result<(Checked, record_scope::Scope), CliError> {
+    let (change, path) = resolve_change(repo, requested)?;
+    let text = read_brief(repo, &path)?;
+    let scope = record_scope::Scope::of(repo, &GateCtx::from_repo(repo).ledger_root, &change);
+    let checked = judge_text(
+        repo,
+        change,
+        (&path, &text),
+        words,
+        (None, None),
+        &scope,
+        &mut Tolerance::none(),
+        true,
+    )?;
+    Ok((checked, scope))
+}
+
+fn read_brief(repo: &Path, path: &Path) -> Result<String, CliError> {
+    canon_store::eio::read_to_string(path).map_err(|e| {
+        crate::read_cause::brief_read_error(&e, format!("cannot read `{}`: {e}", rel(repo, path)))
+            .hint(atip::Hint::text(crate::served::operators(
+                "check that brief.md is a readable UTF-8 file, then run the command again",
+            )))
+    })
+}
+
+/// Every record of `repo`, none read yet.
+fn whole_of(repo: &Path) -> record_scope::Scope {
+    record_scope::Scope::whole(&GateCtx::from_repo(repo).ledger_root)
 }
 
 /// Judges `text`, the brief of `change` read from `path`: [`check`] for a
@@ -3516,35 +3547,46 @@ pub fn check_text(
         (path, text),
         &Words::read(repo).unwrap_or_default(),
         (held, scanned),
+        &whole_of(repo),
         &mut Tolerance::none(),
         false,
     )
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one brief, judged in one place: what a caller holds, what it may let pass, and how"
+)]
 fn judge_text(
     repo: &Path,
     change: ChangeId,
     (path, text): (&Path, &str),
     words: &Words,
     (held, scanned): (Option<&GateContext>, Option<&FlowScenarios<'_>>),
+    scope: &record_scope::Scope,
     tolerance: &mut Tolerance<'_>,
     check_paths: bool,
 ) -> Result<Checked, CliError> {
     let resolved = crate::language::for_brief(repo, text)
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
+    let records = held.map_or(&scope.records, GateContext::records);
     // The phase of a brief that carries an `Approved:` line needs the subjects: without a `held` ledger one is loaded for
     // it, once, and what follows is answered from the records it holds.
     let ledger = std::cell::OnceCell::new();
     let loaded =
-        held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger, None)));
+        held.or_else(|| field(text, "Approved:").and_then(|_| ledger_in(repo, &ledger, records)));
     let phase = phase_of(loaded, &change, text);
     let walked_flows;
     let flows = match (phase, loaded) {
         (Phase::Building, Some(ctx)) if !is_chore(text) => Some(if let Some(scanned) = scanned {
             scanned.of(&change).map_err(flow_refusal)?
         } else {
-            walked_flows = flow_scenarios_among(repo, &ctx.scenario_states, &change)
-                .map_err(|e| flow_refusal(&e))?;
+            walked_flows = match &scope.features {
+                Some(features) => record_scope::flows(repo, &ctx.scenario_states, features)
+                    .map(|mut by_change| by_change.remove(change.as_str()).unwrap_or_default()),
+                None => flow_scenarios_among(repo, &ctx.scenario_states, &change),
+            }
+            .map_err(|e| flow_refusal(&e))?;
             &walked_flows
         }),
         _ => None,
@@ -3552,14 +3594,11 @@ fn judge_text(
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records
     // (`brief::approval_in`), never from a hand-added `Approved:` display line alone. Without a ledger at hand they are
     // read alone, and a draft that then has to be asked whether it shipped loads the ledger over that read.
-    let walked = std::cell::Cell::new(None);
     let read;
     let states: &[canon_model::ChangeState] = if let Some(ctx) = loaded {
         &ctx.change_states
     } else {
-        let records = Snapshot::new(&GateCtx::from_repo(repo).ledger_root);
-        read = crate::change_state::states_in(&records);
-        walked.set(Some(records));
+        read = crate::change_state::states_in(records);
         &read
     };
     let approval = crate::brief::approval_in(repo, states, &change, text);
@@ -3584,7 +3623,7 @@ fn judge_text(
         false,
         &|| {
             loaded
-                .or_else(|| ledger_in(repo, &ledger, walked.take()))
+                .or_else(|| ledger_in(repo, &ledger, records))
                 .is_some_and(|ctx| change_shipped(repo, ctx, &change))
         },
     );
@@ -3592,6 +3631,7 @@ fn judge_text(
     if !evaluation.legacy && !evaluation.old_format {
         crate::workflow::commands::check_brief_tag(
             repo,
+            records,
             &change,
             text,
             evaluation.approved,
@@ -3864,8 +3904,8 @@ impl Report for BriefCheckReport<'_> {}
 /// `canon briefs check [--change <slug>] [--json]`.
 pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
-    let checked = match check(&repo, change) {
-        Ok(checked) => checked,
+    let checked = match Words::read(&repo).and_then(|words| check_one(&repo, change, &words)) {
+        Ok((checked, _)) => checked,
         Err(e) => return fail("canon briefs check", json, &e),
     };
     let ev = &checked.evaluation;
@@ -4109,7 +4149,11 @@ pub struct ApprovalView {
 
 /// What a standing delegation says about the brief just checked: the steps it gives, and an entry per valid policy entry. Nothing without an
 /// entry (the ledger is not read), and no steps for a brief that is approved, has blockers or is in an old format.
-fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::delegation::Entry>) {
+fn delegation_view(
+    repo: &Path,
+    checked: &Checked,
+    records: &Snapshot,
+) -> (Vec<Step>, Vec<crate::delegation::Entry>) {
     let standing = crate::delegation::Standing::read(repo);
     if standing.declared.grants.is_empty() {
         return (Vec::new(), Vec::new());
@@ -4121,7 +4165,7 @@ fn delegation_view(repo: &Path, checked: &Checked) -> (Vec<Step>, Vec<crate::del
         Some(ctx) if crate::gate::checked_ctx(repo).is_ok() => ctx,
         Some(_) => return (Vec::new(), Vec::new()),
         None => {
-            let Ok(ctx) = crate::delegation::load_context(repo) else {
+            let Ok(ctx) = crate::delegation::load_context_over(repo, records.clone()) else {
                 return (Vec::new(), Vec::new());
             };
             loaded = ctx;
@@ -4273,7 +4317,8 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
 pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
     crate::old_briefs::announce(&repo);
-    let checked = match check_to_read(&repo, change) {
+    let words = Words::read(&repo).unwrap_or_default();
+    let (checked, scope) = match check_one(&repo, change, &words) {
         Ok(checked) => checked,
         Err(e) => return fail("canon briefs get", json, &e),
     };
@@ -4306,7 +4351,7 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         }
         _ => (None, None),
     };
-    let (delegated_steps, delegation) = delegation_view(&repo, &checked);
+    let (delegated_steps, delegation) = delegation_view(&repo, &checked, &scope.records);
     let mut next = next_steps(ev, delegated_steps);
     for step in &mut next {
         if matches!(

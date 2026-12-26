@@ -159,7 +159,7 @@ impl PlannedWrite {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct GitTier {
     root: PathBuf,
     /// [`GitTier::before_0631`].

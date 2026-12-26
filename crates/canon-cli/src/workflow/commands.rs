@@ -2399,6 +2399,7 @@ pub fn check_tag(
 ) -> Result<Option<(String, String)>, CliError> {
     super::record::check_tag(
         repo,
+        &Snapshot::new(&repo.join(LEDGER_ROOT)),
         &Tag {
             workflow: workflow.map(str::to_string),
             step: step.map(str::to_string),
@@ -2415,6 +2416,7 @@ pub fn check_tag(
 /// write the brief is read for (`canon reviews brief`); checking or approving a brief lets nothing through.
 pub fn check_brief_tag(
     repo: &Path,
+    records: &Snapshot,
     change: &ChangeId,
     text: &str,
     approved: bool,
@@ -2452,7 +2454,13 @@ pub fn check_brief_tag(
     if !approved {
         return tolerance
             .spelled(spell, |tolerance| {
-                super::record::check_tag(repo, &tag, std::slice::from_ref(change), tolerance)
+                super::record::check_tag(
+                    repo,
+                    records,
+                    &tag,
+                    std::slice::from_ref(change),
+                    tolerance,
+                )
             })
             .map(drop)
             .map_err(in_brief);

@@ -4427,6 +4427,7 @@
           "as"
         ],
         "effect": "read",
+        "effectNote": "keeps the derived index of the record files and `.feature` files so that it opens only the change's own records: writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing; a current file is not written, and one that cannot be written changes no answer",
         "errors": [
           "ACTOR_DENIED",
           "BRIEF_CHECK_FAILED",
@@ -4780,7 +4781,7 @@
           "as"
         ],
         "effect": "read",
-        "effectNote": "`--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing in the work tree changes, and a refused call writes nothing",
+        "effectNote": "keeps the derived index of the record files and `.feature` files (writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing) so that it opens only the change's own records; `--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing else in the work tree changes, and a refused call writes no record",
         "errors": [
           "ACTOR_DENIED",
           "BRIEF_DENIED",

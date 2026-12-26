@@ -1,4 +1,4 @@
-//! What the read of one change turns on (#374), found through a derived index so that no other change's file is opened.
+//! What a command about one change turns on (#374), found through a derived index so that no other change's file is opened.
 //!
 //! # What the index holds
 //! [`paths::RECORD_INDEX_FILE`] keeps, for every record file and every `.feature` file, the file system state it had when
@@ -22,6 +22,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use canon_model::layout::{split_key, unescape};
 use canon_model::{paths, ChangeId, EvidenceViolation, RawRecord, RecordKind};
 use canon_store::evidence_files::{self, FileFacts};
 use canon_store::git_tier::{GitTier, Listed, SharedRead};
@@ -348,7 +349,10 @@ impl Picks<'_> {
             held.as_ref().is_some_and(|value| set.contains(value))
         };
         match kind {
-            RecordKind::Change | RecordKind::ChangeState | RecordKind::Finding => change,
+            RecordKind::Change
+            | RecordKind::ChangeState
+            | RecordKind::Finding
+            | RecordKind::WorkflowEvent => change,
             RecordKind::Review => change || among(&keys.scenario, &self.tagged),
             RecordKind::ScenarioState | RecordKind::Scenario => {
                 among(&keys.scenario, &self.scenarios)
@@ -357,6 +361,40 @@ impl Picks<'_> {
             _ => false,
         }
     }
+
+    /// Whether the archived review or finding named `key` can be one a question about the change reads: a review of it or
+    /// of its scenarios, a finding of its, or a name that tells no owner.
+    fn takes_archived(&self, kind: RecordKind, key: &str) -> bool {
+        crate::round_cap::may_be_of(kind, key, &[self.change])
+            || (kind == RecordKind::Review
+                && split_key(key)
+                    .and_then(|(_, rest)| split_key(rest))
+                    .is_some_and(|(axis, id)| {
+                        axis == "scenario"
+                            && unescape(id).is_some_and(|id| self.tagged.contains(&id))
+                    }))
+    }
+}
+
+/// Whether every review that a finding of `findings` takes its stage from is among `reviews`. A finding written before
+/// 0.61 states no stage and names a review, which may be another change's.
+fn stages_told(findings: &[&SharedRead], reviews: &[&SharedRead]) -> bool {
+    let id = |raw: &Arc<RawRecord>| raw.0["review_id"].as_str().map(str::to_string);
+    let mut named = findings
+        .iter()
+        .flat_map(|read| &read.records)
+        .filter(|raw| raw.0.get("stage").is_none())
+        .filter_map(id)
+        .peekable();
+    if named.peek().is_none() {
+        return true;
+    }
+    let held: HashSet<String> = reviews
+        .iter()
+        .flat_map(|read| &read.records)
+        .filter_map(id)
+        .collect();
+    named.all(|review| held.contains(&review))
 }
 
 /// The records of `files` that `takes` picks and every violation the sweep holds of the others, as one scan of `kind`
@@ -541,6 +579,7 @@ impl Scope {
         }
 
         if scope.evidence.is_some() {
+            let mut ledger_reads = Vec::new();
             for (kind, files) in &ledger_kinds {
                 let Some(files) = files else {
                     continue;
@@ -552,7 +591,7 @@ impl Scope {
                     None => picks.takes(*kind, keys),
                 });
                 if let Some(read) = read {
-                    scope.records.hold_ledger(*kind, read);
+                    ledger_reads.push((*kind, read));
                 }
                 match kind {
                     RecordKind::Review => {
@@ -567,6 +606,7 @@ impl Scope {
                     _ => {}
                 }
             }
+            let mut archive_reads = Vec::new();
             for (kind, files) in &archive_kinds {
                 let (Some(archive), Some(files)) = (&archive, files) else {
                     continue;
@@ -574,8 +614,35 @@ impl Scope {
                 if let Some(read) =
                     read_picked(archive, *kind, files, |_, keys| picks.takes(*kind, keys))
                 {
-                    scope.records.hold_archive(*kind, read);
+                    archive_reads.push((*kind, read));
                 }
+            }
+            // the archive's superseded reviews and findings are told apart by name, and are not in the index
+            for kind in [RecordKind::Review, RecordKind::Finding] {
+                let read = tier
+                    .archive_names(kind)
+                    .and_then(|names| names.read(|key| picks.takes_archived(kind, key)));
+                if let Ok(read) = read {
+                    archive_reads.push((kind, read));
+                }
+            }
+            let of = |wanted: RecordKind| {
+                ledger_reads
+                    .iter()
+                    .chain(&archive_reads)
+                    .filter(|(kind, _)| *kind == wanted)
+                    .map(|(_, read)| read)
+                    .collect::<Vec<_>>()
+            };
+            if !stages_told(&of(RecordKind::Finding), &of(RecordKind::Review)) {
+                ledger_reads.retain(|(kind, _)| *kind != RecordKind::Review);
+                archive_reads.retain(|(kind, _)| *kind != RecordKind::Review);
+            }
+            for (kind, read) in ledger_reads {
+                scope.records.hold_ledger(kind, read);
+            }
+            for (kind, read) in archive_reads {
+                scope.records.hold_archive(kind, read);
             }
         }
 

@@ -160,6 +160,72 @@ fn a_record_added_or_damaged_after_the_index_was_built_is_in_the_next_answer() {
     assert_eq!(findings_of(&answer), 1);
 }
 
+/// Runs a command in this process, so that [`reads_under`] counts what it opens.
+fn here(repo: &Path, args: &[&str]) {
+    let line = ["canon"].into_iter().chain(args.iter().copied()).chain([
+        "--json",
+        "--repo",
+        repo.to_str().unwrap(),
+    ]);
+    let _answer = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
+}
+
+fn append(file: &Path, text: &str) {
+    let mut held = std::fs::read_to_string(file).unwrap();
+    held.push_str(text);
+    std::fs::write(file, held).unwrap();
+}
+
+/// What `briefs get` and `briefs check` open whatever the change, and [`reads_under`] does not count: the policy,
+/// `canon.yaml`, and every change's `brief.md`, which `briefs get` reads for the warning about briefs in an old format
+/// (they are no records, and few).
+#[test]
+fn a_brief_judged_for_one_change_opens_no_other_changes_record() {
+    let dir = repo();
+    let r = dir.path();
+    // under a delegation `briefs get` asks the ledger about a brief that waits for its answer, and an `Approved:` line
+    // makes every check ask it which subjects the change belongs to
+    append(
+        &r.join(".canon/policy.yaml"),
+        "\ndelegation:\n  - approver: kim\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n",
+    );
+    canon(r, &["briefs", "get", SAVE]);
+    let others = r.join(".canon/ledger/kind=finding/change=cart-pay");
+    here(r, &["briefs", "get", SAVE]);
+    assert_eq!(reads_under(&others).files, 0);
+
+    append(
+        &r.join(".canon/changes/cart-save/brief.md"),
+        "\nApproved: kim 2026-01-01\n",
+    );
+    here(r, &["briefs", "check", SAVE]);
+    here(r, &["briefs", "get", SAVE]);
+    assert_eq!(reads_under(&others).files, 0);
+    assert!(reads_under(&r.join(".canon/ledger/kind=finding/change=cart-save")).files > 0);
+}
+
+#[test]
+fn a_brief_read_names_another_changes_old_brief_and_passes_its_damaged_record() {
+    let dir = repo();
+    let r = dir.path();
+    let before = canon(r, &["briefs", "get", SAVE]);
+
+    let other = records::record_files(&r.join(".canon/ledger/kind=finding/change=cart-pay"));
+    std::fs::write(&other[0], "{}\n").unwrap();
+    assert_eq!(canon(r, &["briefs", "get", SAVE])["data"], before["data"]);
+
+    append(
+        &r.join(".canon/changes/cart-pay/brief.md"),
+        "\n<!-- canon:section intent -->\n",
+    );
+    let answer = canon(r, &["briefs", "get", SAVE]);
+    let said = answer.to_string();
+    assert!(
+        said.contains("OLD_BRIEF_FORMAT_FOUND") && said.contains(PAY),
+        "{answer}"
+    );
+}
+
 /// The word after git's own options, each `-c` with the setting it takes.
 #[cfg(unix)]
 fn subcommand(line: &str) -> &str {
