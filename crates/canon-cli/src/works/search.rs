@@ -7,7 +7,7 @@ use canon_model::work_event::NotCompared;
 use rusqlite::params;
 
 use super::compare::{not_compared, works_with, ItemRef};
-use super::db::DbError;
+use super::db::{one_moment, DbError};
 use super::find;
 use super::place::{reader, Place};
 use super::report::{RepositoryAnswer, WordAnswer, WorkSearchReport};
@@ -65,6 +65,7 @@ fn trouble(out: &[NotCompared]) -> (bool, Option<String>) {
 
 fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
     let mut place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
+    let moment = one_moment(place.db.conn())?;
     let mut hits: BTreeMap<i64, Hit> = BTreeMap::new();
     if let Some(given) = &args.item {
         let item = ItemRef::parse(given, &place.here);
@@ -147,6 +148,7 @@ fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
         .map(|(key, _)| view::line(&place, &find::load(&place, *key)?))
         .collect::<Result<Vec<_>, _>>()?;
     let closed_repositories = count(place.covered.iter().filter(|held| !held.readable).count());
+    drop(moment);
     place.answered()?;
     Ok(WorkSearchReport {
         words,

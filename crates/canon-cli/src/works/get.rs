@@ -4,7 +4,7 @@ use canon_model::work_event::{AnswerKind, LookVerdict, ReopenReason, WorkState};
 use canon_model::WorkContent;
 use rusqlite::params;
 
-use super::db::DbError;
+use super::db::{one_moment, DbError};
 use super::find::{self, Found};
 use super::place::{reader, Place};
 use super::report::{Answered, Branch, WorkReport};
@@ -115,6 +115,7 @@ fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
 
 fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
     let mut place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
+    let moment = one_moment(place.db.conn())?;
     let found = found::readable(&place, "/id", &args.id)?;
     let opening = found.work.opening();
     let line = view::line(&place, &found)?;
@@ -189,6 +190,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
         record: args.events.then(|| found.work.events.clone()),
         work: line,
     };
+    drop(moment);
     place.answered()?;
     Ok(report)
 }
