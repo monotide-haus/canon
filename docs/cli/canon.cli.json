@@ -29868,28 +29868,17 @@
             "required": true
           },
           {
-            "help": "There is nothing to build; goes with --reason",
-            "name": "note",
-            "valueType": "boolean",
-            "x-canon": {
-              "option": "--note"
-            }
-          },
-          {
-            "help": "It kept its id and means something else now; goes with --decision",
-            "name": "changed",
-            "valueType": "boolean",
-            "x-canon": {
-              "option": "--changed"
-            }
-          },
-          {
-            "help": "Whoever works on it looked at the changed item; goes with --for",
-            "name": "looked",
-            "valueType": "boolean",
-            "x-canon": {
-              "option": "--looked"
-            }
+            "cli": {
+              "position": 1
+            },
+            "help": "`note`: there is nothing to build, with --reason; `changed`: it kept its id and means something else now, with --decision; `looked`: whoever works on it looked at the changed item, with --for",
+            "name": "mark",
+            "possibleValues": [
+              "note",
+              "changed",
+              "looked"
+            ],
+            "valueType": "enum"
           },
           {
             "cli": {
@@ -29977,16 +29966,11 @@
         ],
         "constraints": [
           {
-            "names": [
-              "note",
-              "changed",
-              "looked"
-            ],
-            "rule": "exactlyOne"
-          },
-          {
             "if": {
-              "name": "note"
+              "in": [
+                "note"
+              ],
+              "name": "mark"
             },
             "require": [
               "reason"
@@ -29995,16 +29979,10 @@
           },
           {
             "if": {
-              "name": "reason"
-            },
-            "require": [
-              "note"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
-              "name": "changed"
+              "in": [
+                "changed"
+              ],
+              "name": "mark"
             },
             "require": [
               "decision"
@@ -30013,16 +29991,10 @@
           },
           {
             "if": {
-              "name": "decision"
-            },
-            "require": [
-              "changed"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
-              "name": "looked"
+              "in": [
+                "looked"
+              ],
+              "name": "mark"
             },
             "require": [
               "for"
@@ -30030,13 +30002,43 @@
             "rule": "requires"
           },
           {
-            "if": {
-              "name": "for"
-            },
-            "require": [
-              "looked"
+            "forbid": [
+              "reason"
             ],
-            "rule": "requires"
+            "if": {
+              "in": [
+                "changed",
+                "looked"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "decision"
+            ],
+            "if": {
+              "in": [
+                "note",
+                "looked"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "for"
+            ],
+            "if": {
+              "in": [
+                "note",
+                "changed"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
           }
         ],
         "effect": "write",
@@ -30087,7 +30089,7 @@
           {
             "actor": "ada",
             "item": "design#login",
-            "note": true,
+            "mark": "note",
             "reason": "it only explains",
             "session": "s-1"
           }
@@ -30155,9 +30157,9 @@
           [
             {
               "actor": "ada",
-              "changed": true,
               "decision": "decision:reference",
               "item": "design#login",
+              "mark": "changed",
               "session": "s1"
             }
           ],
@@ -30165,7 +30167,7 @@
             {
               "actor": "a b",
               "item": "design#login",
-              "note": true,
+              "mark": "note",
               "reason": "why",
               "session": "s1"
             }
@@ -30174,7 +30176,7 @@
             {
               "actor": "ada",
               "item": "design#login",
-              "note": true,
+              "mark": "note",
               "reason": "why"
             }
           ]
@@ -30283,10 +30285,6 @@
                 ],
                 "type": "string"
               },
-              "changed": {
-                "description": "It kept its id and means something else now; goes with --decision",
-                "type": "boolean"
-              },
               "decision": {
                 "description": "The decision, as something that can be opened: `decision:<reference>`, an address, `#<number>`, `<owner/name>#<number>`, a commit or `evidence:<id>`",
                 "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$",
@@ -30307,13 +30305,14 @@
                 "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
                 "type": "string"
               },
-              "looked": {
-                "description": "Whoever works on it looked at the changed item; goes with --for",
-                "type": "boolean"
-              },
-              "note": {
-                "description": "There is nothing to build; goes with --reason",
-                "type": "boolean"
+              "mark": {
+                "description": "`note`: there is nothing to build, with --reason; `changed`: it kept its id and means something else now, with --decision; `looked`: whoever works on it looked at the changed item, with --for",
+                "enum": [
+                  "note",
+                  "changed",
+                  "looked"
+                ],
+                "type": "string"
               },
               "reason": {
                 "description": "Why there is nothing to build, in one line",
@@ -30708,10 +30707,10 @@
               "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$"
             },
             "help": "An item that takes the place of a dropped one; several times for several",
-            "name": "by",
+            "name": "instead",
             "repeatable": true,
             "x-canon": {
-              "option": "--by"
+              "option": "--instead"
             }
           },
           {
@@ -30797,7 +30796,7 @@
           },
           {
             "forbid": [
-              "by"
+              "instead"
             ],
             "if": {
               "name": "source"
@@ -30824,7 +30823,7 @@
           },
           {
             "if": {
-              "name": "by"
+              "name": "instead"
             },
             "require": [
               "dropped"
@@ -31089,14 +31088,6 @@
                 ],
                 "type": "string"
               },
-              "by": {
-                "description": "An item that takes the place of a dropped one; several times for several",
-                "items": {
-                  "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
-                  "type": "string"
-                },
-                "type": "array"
-              },
               "changed": {
                 "description": "Its meaning changed: the item it became",
                 "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
@@ -31119,6 +31110,14 @@
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
+              },
+              "instead": {
+                "description": "An item that takes the place of a dropped one; several times for several",
+                "items": {
+                  "pattern": "^[^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+$",
+                  "type": "string"
+                },
+                "type": "array"
               },
               "item": {
                 "description": "The item that went, as `<source>#<item>`",
@@ -68274,7 +68273,7 @@
                 ]
               },
               "notLookedAtSince": {
-                "description": "The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> --looked\n--for <work>` says so. Those of the repository the command runs in.",
+                "description": "The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> looked\n--for <work>` says so. Those of the repository the command runs in.",
                 "items": {
                   "type": "string"
                 },
@@ -79587,8 +79586,8 @@
           },
           {
             "code": "WORK_ITEM_CHANGED",
-            "fix": "Look at the work against the item as it is now, then `canon items mark <item> --looked --for <work>`.",
-            "meaning": "an item that a work this session holds is about means something else now, or is dropped; the message names the item and the work. It is said once, with the next `canon works` or `canon items` answer"
+            "fix": "Look at the work against the item as it is now, then `canon items mark <item> looked --for <work>`.",
+            "meaning": "an item that a work this session holds is about means something else now, or is dropped; the message names the item and the work. It is said once, with the next answer of a `canon works` command other than `open` and `list`, or of an `items` command that writes"
           },
           {
             "code": "WORK_KEPT",

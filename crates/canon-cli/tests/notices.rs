@@ -428,9 +428,7 @@ fn a_holder_who_may_not_read_the_repository_of_the_item_is_told_nothing_of_it() 
     let get = ["works", "get", &work];
     let asked = |server: &Server| {
         let place = server.place("acme/records", "ada");
-        let answer = server
-            .shop("acme/records")
-            .on_server(&place, "ada", &get);
+        let answer = server.shop("acme/records").on_server(&place, "ada", &get);
         warned(&answer, "WORK_ITEM_CHANGED")
     };
     server.closed = Some("acme/web");
@@ -449,7 +447,11 @@ fn a_language_that_cannot_be_used_fails_neither_a_hand_over_nor_a_reading_of_the
         &format!("language: korean language\n{settings}"),
     );
     let answer = shop.answer("bo", &["briefs", "get", "add-login", "--body"]);
-    assert_eq!(warned(&answer, "BRIEF_REPLACED_UNRECORDED").len(), 1, "{answer}");
+    assert_eq!(
+        warned(&answer, "BRIEF_REPLACED_UNRECORDED").len(),
+        1,
+        "{answer}"
+    );
 
     let holding = works_shop::shop();
     let work = holding.opened("ada", &["design#login"]);
@@ -464,7 +466,11 @@ fn a_language_that_cannot_be_used_fails_neither_a_hand_over_nor_a_reading_of_the
         "ada",
         &["works", "hand", &work, "--receiver", "bo", "--file", &file],
     );
-    assert_eq!(warned(&answer, "WORK_BRIEF_INCOMPLETE").len(), 1, "{answer}");
+    assert_eq!(
+        warned(&answer, "WORK_BRIEF_INCOMPLETE").len(),
+        1,
+        "{answer}"
+    );
 }
 
 #[test]

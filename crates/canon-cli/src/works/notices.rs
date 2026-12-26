@@ -338,8 +338,10 @@ pub(crate) fn of_others(place: &Place, line: &ItemEvent) -> Result<(), CliError>
 fn keep_for_others(place: &Place, lines: &Lines, about: &[About]) -> Result<(), DbError> {
     let tx = place.db.write_as_read()?;
     for about in about {
-        tx.prepare_cached("DELETE FROM pending WHERE repository = ?1 AND work = ?2 AND about = ?3")?
-            .execute([&about.repository, &about.work, &place.here])?;
+        tx.prepare_cached(
+            "DELETE FROM pending WHERE repository = ?1 AND work = ?2 AND about = ?3",
+        )?
+        .execute([&about.repository, &about.work, &place.here])?;
     }
     for (about, moved) in found(lines, about) {
         let Some(line) = &moved.line else {

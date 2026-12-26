@@ -879,7 +879,11 @@ fn a_claim_through_a_server_says_that_an_item_of_the_work_changed() {
     let marked = server.works(ADA, &mark).output().unwrap();
     assert!(marked.status.success(), "{}", said(&marked));
     let claimed = server.done(BO, &["claim", id]);
-    assert_eq!(warned(&claimed, "WORK_ITEM_CHANGED").len(), 1, "{claimed:#}");
+    assert_eq!(
+        warned(&claimed, "WORK_ITEM_CHANGED").len(),
+        1,
+        "{claimed:#}"
+    );
 }
 
 /// A draft that is refused while its holder waits for the answer stays as well.
