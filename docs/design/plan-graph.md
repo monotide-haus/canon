@@ -103,13 +103,13 @@ kind=item_event/<source>_<item>_<event>_<digest>.json
 | `changed_into` | one item | another meaning, so another item |
 | `split` | two or more items | it is several now |
 | `dropped` | a decision, and what takes its place | it is not built |
-| `source_dropped` | a source and a decision | every item of that source is gone |
+| `source_dropped` | a source and a decision | every item of that source is gone; it says nothing of one that stands in the design |
 | `deferred` | a day and a reason | it is put off until that day is over |
 | `note` | a reason | there is nothing to build |
 | `changed` | a decision | it kept its id and means something else |
 | `looked` | a work | whoever works on it looked at the changed item |
 
-Lines are followed to their end, so an item renamed twice is found under each of its names. The order is the counter of the item, then the time, then the id, as for the events of a work. What a source says of the ids it has retired is followed in the same way, without a line; a line outweighs it. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
+Lines are followed to their end, so an item renamed twice is found under each of its names, and a scenario whose brief links one of its old places stays below it. A word about an id that went elsewhere is refused with the id it has now. The order is the counter of the item, then the time, then the id, as for the events of a work. What a source says of the ids it has retired is followed in the same way, without a line; a line outweighs it. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
 
 ## Directives {#directives}
 

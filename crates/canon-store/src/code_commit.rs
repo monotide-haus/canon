@@ -158,6 +158,63 @@ fn blob(answer: &[u8]) -> Option<Vec<u8>> {
     answer.get(end + 1..end + 1 + size).map(<[u8]>::to_vec)
 }
 
+/// Give `read` what the named commit holds at each of `paths` that is a file there, in their order, as a slice of git's
+/// answer. The paths are asked a few hundred at a time, so no more than their bytes are held at once. A link is not
+/// followed: the file it points at is listed under its own path. `false` in local mode, where `read` is not called.
+pub fn read_committed<'p>(
+    repo: &Path,
+    paths: &[&'p str],
+    mut read: impl FnMut(&'p str, &[u8]),
+) -> io::Result<bool> {
+    let Some(commit) = named() else {
+        return Ok(false);
+    };
+    let askable = |path: &str| !path.is_empty() && !path.contains(['\n', '\r', '\0']);
+    for some in paths.chunks(256) {
+        let mut asked = String::new();
+        for path in some.iter().filter(|path| askable(path)) {
+            asked.push_str(commit);
+            asked.push_str(":./");
+            asked.push_str(path);
+            asked.push('\n');
+        }
+        let answer = GitCall::new(repo)
+            .args(["cat-file", "--batch"])
+            .stdin(asked.as_bytes())
+            .tree_listing()
+            .run()
+            .map_err(io::Error::other)?
+            .stdout;
+        let mut rest = answer.as_slice();
+        for &path in some.iter().filter(|path| askable(path)) {
+            if let Some(bytes) = next_object(&mut rest) {
+                read(path, bytes);
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// The first object of an answer of `git cat-file --batch` over several names, taken off `rest`; `None` when it is no
+/// file.
+fn next_object<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let answer = std::mem::take(rest);
+    let end = answer.iter().position(|&b| b == b'\n')?;
+    let header = std::str::from_utf8(&answer[..end]).ok()?;
+    let after = &answer[end + 1..];
+    // `<id> <type> <size>`, then the bytes and a line feed; `<name> missing` has neither.
+    let Some((head, size)) = header
+        .rsplit_once(' ')
+        .and_then(|(head, size)| Some((head, size.parse::<usize>().ok()?)))
+    else {
+        *rest = after;
+        return None;
+    };
+    let bytes = after.get(..size)?;
+    *rest = after.get(size + 1..).unwrap_or_default();
+    head.ends_with(" blob").then_some(bytes)
+}
+
 /// Every file of the named commit, relative to `repo` with `/` separators, its `.canon/` left out. `None` in local mode
 /// and when git cannot list them.
 pub fn files(repo: &Path) -> Option<Vec<String>> {
@@ -180,23 +237,42 @@ pub fn files(repo: &Path) -> Option<Vec<String>> {
 /// The symbolic links of the named commit, relative to `repo` with `/` separators. `None` in local mode and when git cannot
 /// list them.
 pub fn links(repo: &Path) -> Option<Vec<String>> {
+    Some(links_in(&listing(repo)?))
+}
+
+/// [`files`], each with whether it is a symbolic link, whose bytes in git are the path it points at and no file's.
+pub fn files_and_links(repo: &Path) -> Option<Vec<(String, bool)>> {
+    Some(
+        entries(&listing(repo)?)
+            .map(|(path, link)| (String::from_utf8_lossy(path).into_owned(), link))
+            .filter(|(path, _)| !is_record(path))
+            .collect(),
+    )
+}
+
+/// What `git ls-tree -r -z` says of the named commit.
+fn listing(repo: &Path) -> Option<Vec<u8>> {
     let listed = GitCall::new(repo)
         .args(["ls-tree", "-r", "-z", named()?])
         .tree_listing()
         .run()
         .ok()?;
-    Some(links_in(&listed.stdout))
+    Some(listed.stdout)
 }
 
-/// The paths of the entries of `git ls-tree -r -z` whose mode is a symbolic link's.
+/// The entries of `git ls-tree -r -z`: each path, with whether its mode is a symbolic link's.
+fn entries(listed: &[u8]) -> impl Iterator<Item = (&[u8], bool)> {
+    listed.split(|&b| b == 0).filter_map(|entry| {
+        let tab = entry.iter().position(|&b| b == b'\t')?;
+        Some((&entry[tab + 1..], entry.starts_with(b"120000 ")))
+    })
+}
+
+/// The paths of the links among [`entries`].
 fn links_in(listed: &[u8]) -> Vec<String> {
-    listed
-        .split(|&b| b == 0)
-        .filter(|entry| entry.starts_with(b"120000 "))
-        .filter_map(|entry| {
-            let tab = entry.iter().position(|&b| b == b'\t')?;
-            Some(String::from_utf8_lossy(&entry[tab + 1..]).into_owned())
-        })
+    entries(listed)
+        .filter(|&(_, link)| link)
+        .map(|(path, _)| String::from_utf8_lossy(path).into_owned())
         .collect()
 }
 

@@ -174,6 +174,20 @@ pub struct Items {
     pub retired: BTreeMap<String, Vec<String>>,
     /// The changes the flow tags of a scenario name, by the id of its item.
     pub(crate) changes: HashMap<String, Vec<String>>,
+    /// The places the brief of a change links where nothing is now, by the change.
+    pub(crate) old_places: HashMap<String, Vec<OldPlace>>,
+}
+
+/// A section a brief links that is not there any more: it moved, was renamed or is gone. Only a line, or the same id at another
+/// place, says which item it is now.
+#[derive(Debug)]
+pub(crate) struct OldPlace {
+    pub(crate) path: String,
+    pub(crate) anchor: String,
+    /// The ids it had if it was an item, by the sources that read its file now.
+    pub(crate) ids: Vec<String>,
+    /// Whether its file is gone too.
+    pub(crate) is_file_gone: bool,
 }
 
 /// A source that could not be read.
@@ -723,11 +737,10 @@ impl Reading<'_> {
             }
             for (anchor, line) in anchors_of(&text) {
                 let at = item_at.partition_point(|(heading, _)| *heading <= line);
+                // an anchor outside every item is held too: a link to it is no link to an old place
+                let section = self.sections.entry((path.clone(), anchor)).or_default();
                 if let Some((_, Some(item))) = at.checked_sub(1).and_then(|at| item_at.get(at)) {
-                    self.sections
-                        .entry((path.clone(), anchor))
-                        .or_default()
-                        .push(item.clone());
+                    section.push(item.clone());
                 }
             }
         }
@@ -910,8 +923,62 @@ impl Reading<'_> {
         marks.len()
     }
 
-    /// Reads the scenarios of every spec root.
-    fn scenarios(&mut self) -> Result<(), CliError> {
+    /// The items whose sections the brief of `change` links, and the places it links where nothing is now; none for a change
+    /// without a brief. `all` are the configured sources.
+    fn linked(
+        &self,
+        change: &str,
+        all: &[ItemSource],
+    ) -> Result<(Vec<String>, Vec<OldPlace>), CliError> {
+        let (mut sections, mut old) = (Vec::new(), Vec::new());
+        if all.is_empty() || canon_model::ChangeId::parse(change).is_err() {
+            return Ok((sections, old));
+        }
+        let directory = format!("{}/{change}", paths::CHANGES_DIR);
+        let path = format!("{directory}/brief.md");
+        let text = match canon_store::eio::read_to_string(self.files.repo.join(&path)) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((sections, old)),
+            Err(e) => return Err(crate::change_read::read_failed(&path, &e)),
+        };
+        for part in linked_parts(&directory, &text) {
+            match self.sections.get(&part) {
+                Some(items) => sections.extend(items.iter().cloned()),
+                None => old.push(self.old_place(part, all)),
+            }
+        }
+        Ok((sections, old))
+    }
+
+    fn old_place(&self, (path, anchor): (String, String), all: &[ItemSource]) -> OldPlace {
+        let ids: Vec<String> = all
+            .iter()
+            .filter(|source| {
+                source
+                    .headings
+                    .as_deref()
+                    .is_some_and(|glob| glob_matches(glob, &path))
+            })
+            .map(|source| match source.ids {
+                None => format!("{}#{anchor}", source.id),
+                Some(HeadingIds::File) => format!("{}#{path}/{anchor}", source.id),
+            })
+            .collect();
+        let is_file_gone = ids.is_empty()
+            && self
+                .files
+                .text(&path)
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        OldPlace {
+            path,
+            anchor,
+            ids,
+            is_file_gone,
+        }
+    }
+
+    /// Reads the scenarios of every spec root. `all` are the configured sources.
+    fn scenarios(&mut self, all: &[ItemSource]) -> Result<(), CliError> {
         let repo = self.files.repo;
         let before = self.found.items.len();
         let roots = crate::inventory::load_spec_roots(&repo.join("canon.yaml"))
@@ -936,8 +1003,11 @@ impl Reading<'_> {
                             continue;
                         };
                         if !linked.contains_key(change) {
-                            let sections = sections_of_brief(repo, change, &self.sections)?;
+                            let (sections, old) = self.linked(change, all)?;
                             linked.insert(change.to_string(), sections);
+                            if !old.is_empty() {
+                                self.found.old_places.insert(change.to_string(), old);
+                            }
                         }
                         for section in &linked[change] {
                             if !above.contains(section) {
@@ -999,30 +1069,6 @@ impl Reading<'_> {
     }
 }
 
-/// The items whose sections the brief of `change` links; none for a change without a brief.
-fn sections_of_brief(
-    repo: &Path,
-    change: &str,
-    sections: &Sections,
-) -> Result<Vec<String>, CliError> {
-    if sections.is_empty() || canon_model::ChangeId::parse(change).is_err() {
-        return Ok(Vec::new());
-    }
-    let directory = format!("{}/{change}", paths::CHANGES_DIR);
-    let path = format!("{directory}/brief.md");
-    let text = match canon_store::eio::read_to_string(repo.join(&path)) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(crate::change_read::read_failed(&path, &e)),
-    };
-    Ok(linked_parts(&directory, &text)
-        .iter()
-        .filter_map(|part| sections.get(part))
-        .flatten()
-        .cloned()
-        .collect())
-}
-
 impl Items {
     /// The items of the repository at `repo`.
     ///
@@ -1081,7 +1127,7 @@ impl Items {
                 reading.leave_out(&source.id, error, &mut left_out);
             }
         }
-        if let Err(error) = reading.scenarios() {
+        if let Err(error) = reading.scenarios(&configured) {
             reading.leave_out(SCENARIOS, error, &mut left_out);
         }
         reading.standing();

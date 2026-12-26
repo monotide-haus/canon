@@ -15,7 +15,7 @@ pub enum ItemCommand {
     List(ItemListArgs),
     /// Say where an item of a design went: only its name changed, it became another one, several, or is not built
     #[command(
-        after_help = "Examples:\n  canon items replace design#login --same design#sign-in\n  canon items replace design#login --changed design#sign-in\n  canon items replace design#login --split design#code --split design#link\n  canon items replace design#login --dropped --decision '#412' --by design#sign-in\n  canon items replace --source screens --dropped --decision decision:77\n\nThe old id may be gone from the files: it is known when it stood where this branch left the default one, or when a line speaks\nof it. A new one is there. `--same` with the old id itself says that the item came back. A later line wins over an earlier one."
+        after_help = "Examples:\n  canon items replace design#login --same design#sign-in\n  canon items replace design#login --changed design#sign-in\n  canon items replace design#login --split design#code --split design#link\n  canon items replace design#login --dropped --decision '#412' --by design#sign-in\n  canon items replace --source screens --dropped --decision decision:77\n  canon items replace design#login --same design#sign-in --diff 3f2a91bc..HEAD\n\nThe old id may be gone from the files: it is known when it stood where this branch left the default one, or at the\nbase of --diff, or when a line speaks of it. A new one is there. `--same` with the old id itself says that the item came back. A later line wins over an earlier one."
     )]
     Replace(ItemReplaceArgs),
     /// Put an item off until a day is over; then it is open again
@@ -72,6 +72,9 @@ pub struct ItemReplaceArgs {
     /// An item that takes the place of a dropped one; several times for several
     #[arg(long, value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
     pub by: Vec<String>,
+    /// Git revision range (`<base>..<head>`) the item left in: the old id is read at its base, not where this branch left the default one
+    #[arg(long, value_name = "REF")]
+    pub diff: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]

@@ -33,10 +33,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::db::DbError;
-use super::items::{Items, LeftOut, SCENARIOS};
+use super::items::{Items, LeftOut};
 use super::place::Place;
 use crate::cli_error::CliError;
-use crate::items::scenarios::Scenarios;
+use crate::items::scenarios::{self, Scenarios};
 use crate::items::Lines;
 
 /// The state of an item, in the order in which one wins over another.
@@ -192,7 +192,7 @@ pub struct States {
     /// The last row about each item.
     rows: HashMap<String, Surveyed>,
     scenarios: Scenarios,
-    /// The scenarios right below an item.
+    /// The scenarios right below an id ([`scenarios::below`]).
     below: HashMap<String, Vec<String>>,
     today: NaiveDate,
     /// The repositories the caller may read, in them the folders of works, and the lines, that were not read, so that no state
@@ -231,12 +231,8 @@ impl States {
             today: Utc::now().date_naive(),
             ..States::default()
         };
-        for item in items.items.iter().filter(|item| item.source == SCENARIOS) {
-            for above in &item.above {
-                let below = states.below.entry(above.clone()).or_default();
-                below.push(item.id.clone());
-            }
-        }
+        let lines = lines.marked(items);
+        states.below = scenarios::below(items, &lines);
         if let Some(place) = place {
             for held in place.covered.iter().filter(|held| held.readable) {
                 let out = super::compare::not_compared(place.db.conn(), held)?;
@@ -267,7 +263,7 @@ impl States {
                 states.not_compared.push(not_read(reason));
             }
         }
-        states.lines = lines.marked(items);
+        states.lines = lines;
         Ok(states)
     }
 
@@ -341,7 +337,7 @@ impl States {
         }
         let delivered = works.iter().filter(|about| about.has_delivered);
         let mut built: Vec<Ground> = delivered.map(work).collect();
-        built.extend(self.proven(item));
+        built.extend(self.proven(item, names));
         let surveyed = names.iter().filter_map(|name| self.rows.get(*name));
         if let Some(row) = surveyed.max_by_key(|row| row.order) {
             built.extend(row.proof.as_ref().map(|proof| Ground::Row {
@@ -362,14 +358,14 @@ impl States {
     }
 
     /// The scenarios that show that `item` is built: itself, or all of those right below it.
-    fn proven(&self, item: &str) -> Vec<Ground> {
+    fn proven(&self, item: &str, names: &[&str]) -> Vec<Ground> {
         let proof = |id: &str| {
             self.scenarios.proof(id).map(|evidence| Ground::Scenario {
                 id: id.to_string(),
                 evidence: evidence.to_string(),
             })
         };
-        let below = self.scenarios_below(item);
+        let below = self.scenarios_below(names);
         if below.is_empty() {
             return proof(item).into_iter().collect();
         }
@@ -380,10 +376,11 @@ impl States {
             .unwrap_or_default()
     }
 
-    /// The scenarios right below `item` that nobody retired.
-    pub(crate) fn scenarios_below(&self, item: &str) -> Vec<&str> {
-        let below = self.below.get(item).into_iter().flatten();
+    /// The scenarios right below the ids `names` that nobody retired.
+    fn scenarios_below(&self, names: &[&str]) -> BTreeSet<&str> {
+        let below = names.iter().filter_map(|name| self.below.get(*name));
         below
+            .flatten()
             .map(String::as_str)
             .filter(|id| !self.scenarios.is_closed(id))
             .collect()
@@ -397,9 +394,7 @@ impl States {
             .into_iter()
             .filter_map(|(from, line)| Some((from, line?)))
             .collect();
-        let changed = self.lines.last(item, |content| {
-            matches!(content, ItemContent::Changed { .. })
-        });
+        let changed = self.lines.changed(item);
         if changed.is_none() && became.is_empty() {
             return Vec::new();
         }
@@ -448,9 +443,11 @@ impl States {
             .map(|line| line.envelope.at)
             .max();
         if let Some(at) = last {
-            let below = self.scenarios_below(item).into_iter();
+            let mut all = names.to_vec();
+            all.extend(became.iter().map(|(from, _)| *from));
             found.extend(
-                below
+                self.scenarios_below(&all)
+                    .into_iter()
                     .filter(|id| !self.scenarios.is_reviewed_since(id, at))
                     .map(|id| Ref::Scenario { id: id.to_string() }),
             );
@@ -504,6 +501,7 @@ fn rows(place: &Place) -> Result<HashMap<String, Surveyed>, DbError> {
     )?;
     let mut found = found.query([&place.here])?;
     let mut rows = HashMap::new();
+    let mut order = 0;
     while let Some(row) = found.next()? {
         let repository: String = row.get(1)?;
         if !place.shows(&repository, row.get(2)?) {
@@ -512,12 +510,13 @@ fn rows(place: &Place) -> Result<HashMap<String, Surveyed>, DbError> {
         let state: String = row.get(4)?;
         let proof: Option<String> = row.get(5)?;
         let surveyed = Surveyed {
-            order: rows.len(),
+            order,
             repository: elsewhere(place, repository),
             work: row.get(3)?,
             proof: proof.filter(|_| state == "done"),
         };
         rows.insert(row.get::<_, String>(0)?, surveyed);
+        order += 1;
     }
     Ok(rows)
 }

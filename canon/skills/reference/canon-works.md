@@ -82,12 +82,20 @@ canon items replace "design#login" --changed "design#sign-in" --actor ada
 canon items replace "design#login" --split "design#code" --split "design#link" --actor ada
 canon items replace "design#login" --dropped --decision "#412" --by "design#sign-in" --actor ada
 canon items replace --source screens --dropped --decision "decision:77" --actor ada
+canon items replace "design#login" --same "design#sign-in" --diff 3f2a91bc..HEAD --actor ada
 ```
 
 `--same` is for a new name or place alone: the item keeps its results. Anything else is another item, and what was finished for
 the old one has to be looked at again. A decision is something that can be opened: `decision:<reference>`, an address, `#<number>`,
 `<owner/name>#<number>`, a commit or `evidence:<id>`. A later line wins over an earlier one, and `--same` with the old id says that
 the item came back.
+
+The old id is read where this branch left the default one. When the default branch has the change already, give the range the item
+left in with `--diff <base>..<head>`. `--source` is for a source that is gone: take it out of `items.sources` first. An item that
+stands in the design is never dropped by such a line.
+
+A brief that links the old place of an item keeps its scenarios below the item, wherever the item is now. `defer` and `mark` take
+only an id that is still there; for any other the refusal names the id it has now.
 
 ```bash
 canon items defer "design#payment" --until 2027-01-31 --reason "after the first release" --actor ada

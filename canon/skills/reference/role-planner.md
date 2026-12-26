@@ -196,7 +196,7 @@ canon items mark "design#login" --note --reason "it only explains" --actor ada -
 ```
 ```text
 # Say where an item of a design went
-usage: canon items replace [<ITEM_ID>] --actor <ACTOR_ID> (--source <SOURCE_ID>) (--same <ITEM_ID> | --changed <ITEM_ID> | --split <ITEM_ID> | --dropped) [--decision <REF> (with --dropped)] [--by <ITEM_ID> (with --dropped)]* [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon items replace [<ITEM_ID>] --actor <ACTOR_ID> (--source <SOURCE_ID>) (--same <ITEM_ID> | --changed <ITEM_ID> | --split <ITEM_ID> | --dropped) [--decision <REF> (with --dropped)] [--by <ITEM_ID> (with --dropped)]* [--diff <REF>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json

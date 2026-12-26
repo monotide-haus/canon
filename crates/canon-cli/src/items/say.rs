@@ -4,6 +4,7 @@
 //! left is found among the lines themselves.
 
 use std::cell::OnceCell;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use canon_model::{ItemContent, ItemEvent, SessionId, Sha};
@@ -14,7 +15,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::Lines;
+use super::{scenarios, Fate, Lines};
 use crate::cli::works::KeyArgs;
 use crate::cli::{AuthorArgs, RepoArgs};
 use crate::cli_error::{failed, refused, CliError};
@@ -118,6 +119,8 @@ pub(crate) struct Call<'a> {
     session: SessionId,
     key: Option<&'a str>,
     asked: Value,
+    /// The commit where the range of `--diff` begins.
+    base: Option<String>,
     /// [`Self::before`], read at most once.
     before: OnceCell<Option<Items>>,
 }
@@ -142,8 +145,27 @@ impl<'a> Call<'a> {
             session,
             key: key.idempotency_key.as_deref(),
             asked,
+            base: None,
             before: OnceCell::new(),
         })
+    }
+
+    /// Takes the items there were where `range` begins for those there were before.
+    ///
+    /// # Errors
+    /// `GATE_DIFF_INVALID` for a range git cannot resolve.
+    pub(crate) fn compare_with(&mut self, range: &str) -> Result<(), CliError> {
+        self.base = Some(crate::gate_diff::start(self.repo(), range)?);
+        Ok(())
+    }
+
+    /// Where the items there were before are read, for a message.
+    pub(crate) fn before_is(&self) -> &'static str {
+        if self.base.is_some() {
+            "where the range begins"
+        } else {
+            "where this branch left the default one"
+        }
     }
 
     fn repo(&self) -> &Path {
@@ -222,7 +244,7 @@ impl<'a> Call<'a> {
     }
 
     /// Refuses an item that is neither in the files nor in a line.
-    pub(crate) fn require_known(&self, id: &str) -> Result<(), CliError> {
+    fn require_known(&self, id: &str) -> Result<(), CliError> {
         if self.is_item(id) || self.lines.knows(id) {
             return Ok(());
         }
@@ -234,27 +256,49 @@ impl<'a> Call<'a> {
         ))
     }
 
-    /// Refuses a word that would change nothing: the item is dropped, and that comes before it.
-    pub(crate) fn require_not_dropped(&self, id: &str) -> Result<(), CliError> {
-        match self.lines.dropped(id) {
-            None => Ok(()),
-            Some(line) => Err(conflict(
-                "/item",
-                format!(
-                    "`{id}` is dropped since {}, so this would change nothing",
-                    line.envelope.at.date_naive()
-                ),
-                &format!("when it is to be built after all, say first that it came back: `canon items replace {id} --same {id}`"),
-            )),
-        }
+    /// Refuses a word about an id that is not there under this id any more: it would be lost beside what is said of the item it
+    /// became. A part of a split that kept the id is there.
+    pub(crate) fn require_here(&self, id: &str) -> Result<(), CliError> {
+        let listed = |ids: &[String]| {
+            let ids: Vec<String> = ids.iter().map(|id| format!("`{id}`")).collect();
+            ids.join(", ")
+        };
+        let (why, instead) = match self.lines.fate(id) {
+            Fate::Here => return self.require_known(id),
+            Fate::Split(parts) if parts.iter().any(|part| part == id) => return Ok(()),
+            Fate::Same(to) | Fate::Became(to) => {
+                (format!("`{id}` is `{to}` now"), format!("say it of `{to}`; "))
+            }
+            Fate::Split(parts) => (
+                format!("`{id}` is split into {}", listed(&parts)),
+                "say it of the part it is about; ".to_string(),
+            ),
+            Fate::Dropped { by } if by.is_empty() => {
+                (format!("`{id}` is dropped"), String::new())
+            }
+            Fate::Dropped { by } => (
+                format!("`{id}` is dropped for {}", listed(&by)),
+                "say it of what takes its place; ".to_string(),
+            ),
+            Fate::Unknown => (
+                format!("the lines about `{id}` lead back to where they began, so nobody can say which item it is now"),
+                String::new(),
+            ),
+        };
+        Err(conflict(
+            "/item",
+            format!("{why}, so this would change nothing"),
+            &format!("{instead}when `{id}` itself is there again, say that first: `canon items replace {id} --same {id}`"),
+        ))
     }
 
-    /// The items as they were where this branch left the default one; none when git shows no such commit.
+    /// The items as they were where the range of `--diff` begins, or else where this branch left the default one; none when git
+    /// shows no such commit.
     pub(crate) fn before(&self) -> Result<Option<&Items>, CliError> {
         if let Some(before) = self.before.get() {
             return Ok(before.as_ref());
         }
-        let before = match fork(self.repo()) {
+        let before = match self.base.clone().or_else(|| fork(self.repo())) {
             Some(commit) => Some(Items::read_apart_at(self.repo(), &commit)?.0),
             None => None,
         };
@@ -312,14 +356,11 @@ impl<'a> Call<'a> {
             | ItemContent::Note { .. }
             | ItemContent::Looked { .. } => return Ok(report),
             ItemContent::SourceDropped { source, .. } => {
-                let gone = self.before()?.into_iter().flat_map(|gone| &gone.items);
-                let mut names: Vec<&str> = Vec::new();
-                for item in self.items.items.iter().chain(gone) {
-                    if item.source == *source && !names.contains(&item.id.as_str()) {
-                        names.push(&item.id);
-                    }
-                }
-                names
+                let before = self.before()?.into_iter().flat_map(|before| &before.items);
+                before
+                    .filter(|item| item.source == *source && !self.is_item(&item.id))
+                    .map(|item| item.id.as_str())
+                    .collect()
             }
             _ => self.lines.names(content.item().unwrap_or_default()),
         };
@@ -330,14 +371,16 @@ impl<'a> Call<'a> {
         } else {
             self.before()?
         };
-        for items in [Some(&self.items), before].into_iter().flatten() {
-            for scenario in items.items.iter().filter(|item| item.source == SCENARIOS) {
-                let is_below = scenario.above.iter().any(|up| names.contains(&up.as_str()));
-                if is_below && !report.scenarios.contains(&scenario.id) {
-                    report.scenarios.push(scenario.id.clone());
-                }
+        let mut below = scenarios::below(&self.items, &self.lines);
+        let now = names.iter().filter_map(|name| below.remove(*name));
+        let mut scenarios: BTreeSet<String> = now.flatten().collect();
+        let then = before.into_iter().flat_map(|before| &before.items);
+        for scenario in then.filter(|item| item.source == SCENARIOS) {
+            if scenario.above.iter().any(|up| names.contains(&up.as_str())) {
+                scenarios.insert(scenario.id.clone());
             }
         }
+        report.scenarios = scenarios.into_iter().collect();
         report.milestones = milestones(self.repo(), &names);
         Ok(report)
     }
