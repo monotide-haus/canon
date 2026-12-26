@@ -373,7 +373,8 @@ fn milestones_lines_17_a_repeat_on_a_server_finds_its_line_and_records_nothing()
 }
 
 #[test]
-fn milestones_lines_20_and_21_a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_it_looks_again() {
+fn milestones_lines_20_and_21_a_changed_item_names_its_works_scenarios_and_milestones_and_whoever_works_on_it_looks_again(
+) {
     let shop = shop();
     write(
         shop.repo(),
@@ -553,7 +554,8 @@ fn milestones_lines_02_a_deferral_that_ran_out_leaves_the_item_open() {
 }
 
 #[test]
-fn milestones_lines_03_a_built_item_with_a_new_open_work_is_in_work_and_a_new_name_keeps_what_was_built() {
+fn milestones_lines_03_a_built_item_with_a_new_open_work_is_in_work_and_a_new_name_keeps_what_was_built(
+) {
     let shop = shop();
     let build = |id: &str, item: &str, seq: u32| {
         shop.record(
@@ -619,7 +621,8 @@ fn milestones_lines_03_a_built_item_with_a_new_open_work_is_in_work_and_a_new_na
 }
 
 #[test]
-fn milestones_lines_16_an_id_a_source_has_retired_hands_its_results_on_until_a_line_says_otherwise() {
+fn milestones_lines_16_an_id_a_source_has_retired_hands_its_results_on_until_a_line_says_otherwise()
+{
     let shop = shop();
     write(
         shop.repo(),
@@ -824,7 +827,8 @@ fn ship(shop: &Shop) {
 }
 
 #[test]
-fn milestones_lines_05_a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_shipped() {
+fn milestones_lines_05_a_section_is_built_when_every_scenario_right_below_it_is_proven_reviewed_and_shipped(
+) {
     let shop = with_scenarios(2);
     review(&shop, "auth.login.01");
     // proven and reviewed, and not shipped
