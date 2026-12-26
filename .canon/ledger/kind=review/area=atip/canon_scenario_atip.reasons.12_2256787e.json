@@ -1,0 +1,51 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-067",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-067-b/r2-reasons.txt",
+      "sha256": "fc50e708ff801ff969ecd7982e497b7b8e598566fb95fbe402d9dd5b608756b5"
+    }
+  ],
+  "at": "2026-12-26T20:21:26.786787296Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "3c13321421300dba908f1403daf5930063fdcf54",
+  "digest": "sha256:ce797253478737ee43cb7d0e26b6d0f5ffcc761d21c67153371e6c834510021f",
+  "kind": "review",
+  "pin": "d65f6cb44ae6a094a54c68fcf0e01cd2601e44fc",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_reasons_12_a_detached_signature_the_system_fails_to_read_is_strategy_signature_unavailable",
+          "junit:atip_reasons_12_a_policy_approval_the_system_fails_to_read_refuses_the_ship_as_unavailable",
+          "junit:atip_reasons_12_a_roadmap_the_system_fails_to_read_is_roadmap_unavailable",
+          "junit:atip_reasons_12_every_call_site_that_reads_answers_its_subjects_unavailable_code_for_an_eio",
+          "junit:atip_reasons_12_every_reader_of_the_plan_corpus_answers_by_the_cause_of_an_unreadable_canon_yaml",
+          "junit:atip_reasons_12_every_unavailable_code_is_driven_by_a_test_here_or_is_no_read",
+          "junit:atip_reasons_12_the_dispatch_manifest_the_plan_corpus_and_the_run_lock_are_unavailable_for_a_repeat",
+          "junit:atip_reasons_12_the_files_a_migrate_plan_and_its_preview_read_are_migration_unavailable_for_an_eio",
+          "junit:atip_reasons_12_the_local_artifact_store_the_system_fails_to_read_is_artifacts_store_unavailable"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7b7caede09ee4f6570604311bae74751ba0f133e403c09f9645cee1d80c3cdb3",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "d65f6cb44ae6a094a54c68fcf0e01cd2601e44fc"
+  },
+  "review_id": "01MAT07W43M80ZE7YVK1JQHT29",
+  "reviewer": "scenario-reviewer-067",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.reasons.12",
+  "schema": 3,
+  "worktree_dirty": false
+}
