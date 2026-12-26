@@ -15,7 +15,7 @@ pub enum ItemCommand {
     List(ItemListArgs),
     /// Say where an item of a design went: only its name changed, it became another one, several, or is not built
     #[command(
-        after_help = "Examples:\n  canon items replace design#login --same design#sign-in\n  canon items replace design#login --changed design#sign-in\n  canon items replace design#login --split design#code --split design#link\n  canon items replace design#login --dropped --decision '#412' --by design#sign-in\n  canon items replace --source screens --dropped --decision decision:77\n  canon items replace design#login --same design#sign-in --diff 3f2a91bc..HEAD\n  canon items replace --moved --diff origin/main..HEAD --dry-run\n\nThe old id may be gone from the files: it is known when it stood where this branch left the default one, or at the\nbase of --diff, or when a line speaks of it. A new one is there. `--same` with the old id itself says that the item came back. A later line wins over an earlier one.\n\n`--moved` writes the `same` line of every section the range takes away that stands at exactly one place at its end,\nunder a new id with the same name and title, the same file before any other. The others are named and left to say."
+        after_help = "Examples:\n  canon items replace design#login --same design#sign-in\n  canon items replace design#login --changed design#sign-in\n  canon items replace design#login --split design#code --split design#link\n  canon items replace design#login --dropped --decision '#412' --by design#sign-in\n  canon items replace --source screens --dropped --decision decision:77\n  canon items replace design#login --same design#sign-in --diff 3f2a91bc..HEAD\n  canon items replace --moved --diff origin/main..HEAD --dry-run\n  canon items replace --source screens --back\n\nThe old id may be gone from the files: it is known when it stood where this branch left the default one, or at the\nbase of --diff, or when a line speaks of it. A new one is there. `--same` with the old id itself says that the item came back. A later line wins over an earlier one.\n\n`--moved` writes the `same` line of every section the range takes away that stands at exactly one place at its end,\nunder a new id with the same name and title, the same file before any other. The others are named and left to say.\n\n`--back` says of a dropped source that is in the settings again that its items are the same ones come back: one `same`\nline for each, to itself."
     )]
     Replace(ItemReplaceArgs),
     /// Put an item off until a day is over; then it is open again
@@ -51,7 +51,7 @@ pub struct ItemReplaceArgs {
     /// The item that went, as `<source>#<item>`
     #[arg(id = "item", value_name = "ITEM_ID", value_parser = crate::works::items::parse_item_id)]
     pub item: Option<String>,
-    /// Every item of this source instead of one; goes with --dropped
+    /// Every item of this source instead of one; goes with --dropped or --back
     #[arg(long, value_name = "SOURCE_ID")]
     pub source: Option<String>,
     /// Only the name or the place changed: the item it is now, which keeps its results
@@ -78,6 +78,9 @@ pub struct ItemReplaceArgs {
     /// Instead of one item: write the `same` line of every section of the range of --diff that has exactly one place at its end
     #[arg(long)]
     pub moved: bool,
+    /// With --source: the source that was dropped is there again; write the `same` line of each of its items that says so
+    #[arg(long)]
+    pub back: bool,
     #[command(flatten)]
     pub dry: crate::cli::DryRunArgs,
     #[command(flatten)]

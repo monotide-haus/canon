@@ -132,8 +132,8 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("files list").out(&[report("FileListReport")]),
     leaf("items list").out(&[report("ItemListReport")]),
     leaf("items replace").idem(Appends).out(&[
-        when(report("ItemReplaceReport"), "--moved is not given"),
-        when(report("ItemMovedReport"), "--moved is given"),
+        when(report("ItemReplaceReport"), "neither --moved nor --back is given"),
+        when(report("ItemMovedReport"), "--moved or --back is given"),
     ]),
     leaf("items defer").idem(Appends).out(&[report("ItemDeferReport")]),
     leaf("items mark").idem(Appends).out(&[report("ItemMarkReport")]),

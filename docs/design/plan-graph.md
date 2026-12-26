@@ -110,13 +110,16 @@ Lines are followed to their end, so an item renamed twice is found under each of
 
 ### What a change takes away {#gone}
 
-`canon gate check --diff <base>..<head>` compares the items of the two commits, each read with the `canon.yaml` it has, from where the branch left the default one. Scenarios are not compared. A check without a range compares nothing.
+`canon gate check --diff <base>..<head>` compares the items of two commits, each read with the `canon.yaml` it has. The first is the last one the two sides of the range share (`git merge-base`), with `..` as with `...`, and `HEAD` takes the other side when the range ends in the working tree. So what the default branch gained or lost after a branch left it is not the branch's loss, and a push is judged from the commit before it. Scenarios are not compared. A check without a range compares nothing.
 
-- An id of the base that is gone needs a line that says where it went, or a retired mark in the file (`ITEM_GONE_UNSAID`). The line is the last one about the id that says where it went: a later `same` of the id to itself, or a split that keeps it, asks for a new one. A line that drops a source speaks for its items only while the settings do not name the source.
+- An id of the base that is gone needs a line that says where it went, or a retired mark in the file (`ITEM_GONE_UNSAID`).
+- Which line counts: the last one about the id that says where it went, when it takes the id elsewhere or drops it. A later `same` of the id to itself, or a split that keeps it, asks for a new one. Following the lines and marks from it has to end at items that are there, or at a drop: an id nobody has, or a circle, says nothing.
+- A line need not be new in the change that removes the item. A section can be said to be dropped while it still stands, and be deleted by a later change: it was said. And where a server keeps the records, the base of a change already holds the line that the change itself wrote before it was merged. So the order of the lines decides, never which change wrote one.
 - An id that was gone and is on an item again is refused (`ITEM_ID_REUSED`) until `items replace <id> --same <id>` says that it came back.
-- `items replace --moved` writes the `same` line of every section that stands at exactly one place at the head: a new id with the same name and title, the same file before any other. The others are named.
+- A line that drops a source speaks for its items only while the settings do not name the source. When a source none of whose items was there at the base is on items again, each of those ids was gone: `items replace --source <id> --back` says of all of them at once that they are back, one `same` line each. From then on the old line is spent: a new item of the source is new, and one that leaves needs its own word.
+- `items replace --moved` writes the `same` line of every section that stands at exactly one place at the head: a new id with the same name and title, the same file before any other, and of the same source unless that source left. A section whose name and title also stand under an id that was there and still is has no such place. When the lines lead from that place back to the old id, as for a chapter that moves back, it first writes that the id there came back. The others are named.
 - A source that does not read at the head fails the check. One that does not read at the base is named and passed over.
-- Told and never refused: the items a milestone names no more, and of each section that stayed, the sentences and table rows of the base that no item file of the head has. White space and markup are not compared, so a rewritten sentence is told as one that is gone.
+- Told and never refused: the items a milestone names no more, and of each section that stayed, the sentences and table rows of the base that no item file of the head has. White space, well-formed tags and comments, and the marks of links, emphasis, highlight and code are not compared, so a rewritten sentence is told as one that is gone. A roadmap that does not read costs that notice alone, which says so.
 
 ## Directives {#directives}
 

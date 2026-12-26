@@ -29,7 +29,7 @@ Feature: milestones gone
   Scenario: A source that leaves the settings needs one line, which speaks for no later loss
     Given a source of items that a branch takes out of the settings
     When one line drops the source, the source is configured again and then loses an item
-    Then the whole source passes with its one line, and the later loss is refused
+    Then the whole source passes with its one line, its return is refused until one call says the items are back, a new item is just new, and the later loss is refused
 
   # canon: {"schema":1,"at":"2026-12-26T03:13:05Z","actor":{"agent_id":"canon-gone-066"}}
   @subject:milestones
@@ -70,3 +70,63 @@ Feature: milestones gone
     Given a change that writes items.sources for the first time
     When gate check --diff is run
     Then nothing is gone and nothing is said of the items
+
+  # canon: {"schema":1,"at":"2026-12-26T05:08:11Z","actor":{"agent_id":"canon-gone-066"}}
+  @subject:milestones
+  @case:edge
+  @flow:canon-0-66-milestones.F3
+  @milestones.gone.08
+  Scenario: What the default branch gained since the fork is not the change's loss
+    Given a branch that deletes sections and a default branch of origin that gained one since the fork
+    When gate check --diff is run with two dots, with three dots, against the working tree and for a push
+    Then only what the branch deleted is refused, and a push is judged from the commit before it
+
+  # canon: {"schema":1,"at":"2026-12-26T05:08:11Z","actor":{"agent_id":"canon-gone-066"}}
+  @subject:milestones
+  @case:failure
+  @flow:canon-0-66-milestones.F3
+  @milestones.gone.09
+  Scenario: The lines of one keyed move are all read and a repeat answers them
+    Given sections that get a new id
+    When items replace --moved is run with an idempotency key, the gate is run, and the same call is repeated
+    Then every line is read, the gate passes, and the repeat answers the same lines and writes none
+
+  # canon: {"schema":1,"at":"2026-12-26T05:08:11Z","actor":{"agent_id":"canon-gone-066"}}
+  @subject:milestones
+  @case:failure
+  @flow:canon-0-66-milestones.F3
+  @milestones.gone.10
+  Scenario: A word that ends at no item is not said
+    Given an id said to be the same as another in a branch
+    When the other id is renamed once more in that branch
+    Then the first id is refused because what is said of it leads to no item, until a line names one that is there
+
+  # canon: {"schema":1,"at":"2026-12-26T05:08:11Z","actor":{"agent_id":"canon-gone-066"}}
+  @subject:milestones
+  @case:edge
+  @flow:canon-0-66-milestones.F3
+  @milestones.gone.11
+  Scenario: A chapter that moves back passes with one call
+    Given a chapter that moved to another file with its lines merged
+    When a change moves it back and items replace --moved is run
+    Then the refusal names the call that says the old ids are back first, and the one run writes both lines of each section
+
+  # canon: {"schema":1,"at":"2026-12-26T05:08:11Z","actor":{"agent_id":"canon-gone-066"}}
+  @subject:milestones
+  @case:edge
+  @flow:canon-0-66-milestones.F3
+  @milestones.gone.12
+  Scenario: A roadmap that does not read at the base costs the notice alone
+    Given a roadmap that does not read at the base of the range
+    When gate check --diff is run
+    Then it passes and says once that the items of milestones were not compared
+
+  # canon: {"schema":1,"at":"2026-12-26T05:18:31Z","actor":{"agent_id":"canon-gone-066"}}
+  @subject:milestones
+  @case:edge
+  @flow:canon-0-66-milestones.F3
+  @milestones.gone.13
+  Scenario: A dry run of any form says the line and writes nothing
+    Given a branch that takes items away
+    When items replace is run with --dry-run for one item, for a dropped source and for a source that came back
+    Then each says the lines it would write without an id, writes nothing, and is refused as the real call is

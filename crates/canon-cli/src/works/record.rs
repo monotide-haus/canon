@@ -357,6 +357,23 @@ pub(crate) fn write(
 
 /// Records one line about an item.
 pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError> {
+    check_line(place)?;
+    let config = place.repo.join("canon.yaml");
+    let store = crate::stores::open_store(&config)
+        .map_err(|error| crate::read_cause::store_cli_error(&error))?;
+    store.persist(line).map(drop).map_err(|error| {
+        crate::cli_error::failed(
+            "WRITE_FAILED",
+            format!("the line could not be recorded: {error}; no record of this call is left"),
+        )
+        .hint(atip::Hint::text(crate::served::operators(
+            "check that `.canon/ledger` is writable and has space, then run the command again",
+        )))
+    })
+}
+
+/// What the write of a line about an item is refused for before anything is written.
+pub(crate) fn check_line(place: &Place) -> Result<(), CliError> {
     let file = format!(
         "{}/kind={}/event.json",
         paths::LEDGER_DIR,
@@ -373,16 +390,5 @@ pub(crate) fn write_line(place: &Place, line: &ItemEvent) -> Result<(), CliError
         refused("WORK_RECORD_CONFLICT", why).hint(atip::Hint::text(ignored.hint))
     })?;
     let config = place.repo.join("canon.yaml");
-    crate::write_mode::check_kinds_writable(&config, &[RecordKind::ItemEvent])?;
-    let store = crate::stores::open_store(&config)
-        .map_err(|error| crate::read_cause::store_cli_error(&error))?;
-    store.persist(line).map(drop).map_err(|error| {
-        crate::cli_error::failed(
-            "WRITE_FAILED",
-            format!("the line could not be recorded: {error}; no record of this call is left"),
-        )
-        .hint(atip::Hint::text(crate::served::operators(
-            "check that `.canon/ledger` is writable and has space, then run the command again",
-        )))
-    })
+    crate::write_mode::check_kinds_writable(&config, &[RecordKind::ItemEvent])
 }

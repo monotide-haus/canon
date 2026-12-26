@@ -61,6 +61,12 @@ canon items replace --moved --diff origin/main..HEAD --dry-run
 canon items replace --moved --diff origin/main..HEAD
 ```
 
+`--source`와 `--dropped`로 버린 자리를 설정에 다시 넣으면, 그 항목들이 돌아왔다고 명령 한 번으로 적습니다.
+
+```bash
+canon items replace --source screens --back
+```
+
 절에서 빠져 어느 항목 파일에도 없는 문장과 표의 줄, 마일스톤이 더는 부르지 않는 항목도 알려 줍니다. 이 알림으로는 실패하지 않습니다.
 `--diff` 없이 실행하면 비교하지 않습니다.
 

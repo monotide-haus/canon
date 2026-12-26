@@ -1,15 +1,17 @@
 //! What a range of commits takes away from the items of a design, and what the change has to say of it
 //! (`docs/design/plan-graph.md`, "Replacing a design"). [`compare`] is the rule and reads nothing; [`judge`] is what
-//! `canon gate check --diff` says of a range, and [`run_moved`] writes what `canon items replace --moved` can say of it.
+//! `canon gate check --diff` says of a range; [`run_moved`] and [`run_back`] write the lines of `canon items replace --moved`
+//! and `--back`.
 //!
-//! The range is compared from where its branch left the default one ([`crate::gate_diff::ends`]): an item that left the
-//! default branch before that is not this change's loss. Scenarios are not compared: the gate has its own rules for them.
+//! The range is compared from the last commit its two sides share ([`crate::gate_diff::ends`]): an item that one side lost
+//! since they parted is not the other's loss. Scenarios are not compared: the gate has its own rules for them.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use canon_gate::{FailureClass, Violation};
-use canon_model::{ItemContent, ItemEvent};
+use canon_model::{ItemContent, ItemEvent, ItemEventId};
+use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -26,22 +28,26 @@ use crate::shell::quote;
 use crate::works::act;
 use crate::works::items::{Item, Items, LeftOut, SourceKind, SCENARIOS};
 
-/// An item of the base that no id of the head is, and that nothing says anything of.
+/// An item of the base that no id of the head is, and of which nothing tells where it went.
 pub(crate) struct Unsaid<'a> {
     pub item: &'a Item,
     /// The one place at the head where its section stands.
     pub place: Option<&'a Item>,
+    /// Whether a line or a mark speaks of it and leads to no item there is.
+    pub led_nowhere: bool,
 }
 
 /// How the items of the head stand to those of the base.
 pub(crate) struct Compared<'a> {
     /// How many ids of the base are still there: they count as the same.
     pub kept: usize,
-    /// How many are gone and have a line or a retired mark.
+    /// How many are gone and have a line or a retired mark that leads to items there are, or to a drop.
     pub said: usize,
     pub unsaid: Vec<Unsaid<'a>>,
     /// The items of the head under an id that was gone, with no line that says it came back.
     pub reused: Vec<&'a Item>,
+    /// The same for a source that was dropped and comes back with this change: its items by source.
+    pub returning: BTreeMap<&'a str, Vec<&'a Item>>,
     /// The sources of the base that the settings of the head do not name.
     pub left: BTreeSet<&'a str>,
 }
@@ -75,27 +81,42 @@ fn takes_away(line: &ItemEvent, id: &str) -> bool {
     !line.content.leads_to().iter().any(|to| to == id)
 }
 
+/// What a section is called, wherever it stands.
+fn called(item: &Item) -> (&str, &str) {
+    (section_name(item), &item.title)
+}
+
 /// The place at the head of each gone section that has exactly one, when no other gone section has the same: a section
-/// under a new id with the same name and title, the one in the same file before any other.
-fn places<'a>(gone: &[&'a Item], new: &[&'a Item]) -> HashMap<&'a str, &'a Item> {
+/// under a new id with the same name and title, the one in the same file before any other. It is of the same source, unless
+/// the source left. A section whose name and title also stand under an id that was there and still is has no such place.
+fn places<'a>(
+    gone: &[&'a Item],
+    new: &[&'a Item],
+    stayed: &HashSet<(&str, &str)>,
+    left: &BTreeSet<&str>,
+) -> HashMap<&'a str, &'a Item> {
     let mut by_name: HashMap<(&str, &str), Vec<&Item>> = HashMap::new();
     for item in new.iter().filter(|item| item.line.is_some()) {
-        by_name
-            .entry((section_name(item), &item.title))
-            .or_default()
-            .push(item);
+        by_name.entry(called(item)).or_default().push(item);
     }
     let mut places: HashMap<&str, &Item> = HashMap::new();
     let mut claims: HashMap<&str, usize> = HashMap::new();
     for item in gone.iter().filter(|item| item.line.is_some()) {
-        let Some(named) = by_name.get(&(section_name(item), item.title.as_str())) else {
+        let name = called(item);
+        let Some(named) = by_name.get(&name).filter(|_| !stayed.contains(&name)) else {
             continue;
         };
-        let mut here = named.iter().filter(|to| to.path == item.path);
-        let place = match (here.next(), here.next()) {
-            (Some(only), None) => *only,
-            (None, _) if named.len() == 1 => named[0],
-            _ => continue,
+        let any_source = left.contains(item.source.as_str());
+        let named = named
+            .iter()
+            .copied()
+            .filter(|to| any_source || to.source == item.source);
+        let mut here = named.clone().filter(|to| to.path == item.path);
+        let mut anywhere = named;
+        let ((Some(place), None, ..) | (None, _, Some(place), None)) =
+            (here.next(), here.next(), anywhere.next(), anywhere.next())
+        else {
+            continue;
         };
         places.insert(&item.id, place);
         *claims.entry(&place.id).or_default() += 1;
@@ -104,13 +125,106 @@ fn places<'a>(gone: &[&'a Item], new: &[&'a Item]) -> HashMap<&'a str, &'a Item>
     places
 }
 
-/// Compares the items of two commits: which ids are gone and which of them `lines` or a retired mark of the head says
-/// something of, and which ids that were gone are used again. The sources in `apart` did not read on one side.
+/// Where a line stands among the lines of an item ([`ItemEvent::place`]).
+type LineAt = (u32, DateTime<Utc>, ItemEventId);
+
+/// Where the lines and retired marks of the head take an id, and whether that way ends.
+struct Ways<'w> {
+    lines: &'w Lines,
+    head: &'w Items,
+    /// The ids of the head.
+    there: HashSet<&'w str>,
+    /// The sources that did not read on one side: nobody can say what of them is there.
+    apart: &'w HashSet<&'w str>,
+    /// Of each source that left, the last time one of its items was said to have come back.
+    returned: HashMap<&'w str, Option<LineAt>>,
+}
+
+impl<'w> Ways<'w> {
+    fn is_there(&self, id: &str) -> bool {
+        let source = id.split_once('#').map_or(id, |(source, _)| source);
+        self.there.contains(id) || self.apart.contains(source)
+    }
+
+    /// The last line that counts as saying where `id` went. A line that drops a source counts only while the source is not
+    /// in the settings and no item of it was said to have come back since.
+    fn line(&self, id: &str) -> Option<&'w ItemEvent> {
+        let lines: &'w Lines = self.lines;
+        lines
+            .of(id)
+            .filter(|line| match &line.content {
+                ItemContent::SourceDropped { source, .. } => self
+                    .returned
+                    .get(source.as_str())
+                    .is_some_and(|back| back.is_none_or(|back| line.place() > back)),
+                content => is_way(content),
+            })
+            .last()
+    }
+
+    /// Where the retired mark of `id` takes it.
+    fn mark(&self, id: &str) -> Option<&'w [String]> {
+        let (lines, head): (&'w Lines, &'w Items) = (self.lines, self.head);
+        lines
+            .mark(id)
+            .or_else(|| head.retired.get(id).map(Vec::as_slice))
+    }
+
+    /// The ids `id` goes to; none of them for a drop.
+    fn to(&self, id: &str) -> Option<&'w [String]> {
+        match self.line(id) {
+            Some(line) if matches!(line.content, ItemContent::Dropped { .. }) => Some(&[]),
+            Some(line) => Some(line.content.leads_to()),
+            None => self.mark(id),
+        }
+    }
+
+    /// Whether every way from `id` by `to` ends at an item that is there, or at a drop. A circle ends nowhere.
+    fn arrives<'i>(
+        &self,
+        id: &'i str,
+        to: &'w [String],
+        path: &mut Vec<&'i str>,
+        arrived: &mut HashSet<&'i str>,
+    ) -> bool
+    where
+        'w: 'i,
+    {
+        path.push(id);
+        let all = to.iter().all(|next| {
+            let next = next.as_str();
+            if next == id {
+                // a part that kept the id
+                return self.is_there(id);
+            }
+            if path.contains(&next) {
+                return false;
+            }
+            if arrived.contains(next) {
+                return true;
+            }
+            match self.to(next) {
+                // what was said before an id came back does not take it away again
+                Some(to) if !self.is_there(next) || to.iter().any(|to| to == next) => {
+                    self.arrives(next, to, path, arrived)
+                }
+                _ => self.is_there(next),
+            }
+        });
+        path.pop();
+        if all {
+            arrived.insert(id);
+        }
+        all
+    }
+}
+
+/// Compares the items of two commits: which ids are gone and of which of them `lines` or a retired mark of the head tell
+/// where they went, and which ids that were gone are used again. The sources in `apart` did not read on one side.
 ///
 /// A line speaks of a gone id when it is the last that says where the id went, and takes it elsewhere or drops it: a later
-/// `same` of the id to itself, or a split that keeps it, says it was there again, so that it needs a new line. A line that
-/// drops a source speaks of its items only when the settings of the head do not name the source, and no item of it was
-/// said to have come back since.
+/// `same` of the id to itself, or a split that keeps it, says it was there again, so that it needs a new line. It tells
+/// where the id went when following the lines and marks ends at items there are, or at drops.
 pub(crate) fn compare<'a>(
     base: &'a Items,
     head: &'a Items,
@@ -127,8 +241,7 @@ pub(crate) fn compare<'a>(
         .map(|held| held.id.as_str())
         .filter(|id| !configured.contains(id) && !apart.contains(id))
         .collect();
-    // of each source that left, the last time one of its items was said to have come back
-    let returned: HashMap<&str, _> = left
+    let returned = left
         .iter()
         .map(|source| {
             let of_source = lines
@@ -142,20 +255,26 @@ pub(crate) fn compare<'a>(
             (*source, back)
         })
         .collect();
-    let is_said = |id: &str| {
-        let way = lines
-            .of(id)
-            .filter(|line| match &line.content {
-                ItemContent::SourceDropped { source, .. } => returned
-                    .get(source.as_str())
-                    .is_some_and(|back| back.is_none_or(|back| line.place() > back)),
-                content => is_way(content),
-            })
-            .last();
-        way.is_some_and(|line| takes_away(line, id))
-            || head.retired.contains_key(id)
-                && !(base.retired.contains_key(id)
-                    && lines.of(id).any(|line| is_return(&line.content)))
+    let ways = Ways {
+        lines,
+        head,
+        there: head.items.iter().map(|item| item.id.as_str()).collect(),
+        apart,
+        returned,
+    };
+    // whether something is said of a gone id, and if so whether it leads somewhere
+    let word = |id: &str| -> Option<bool> {
+        let to = match ways.line(id).filter(|line| takes_away(line, id)) {
+            Some(line) if matches!(line.content, ItemContent::Dropped { .. }) => return Some(true),
+            Some(line) => line.content.leads_to(),
+            None => {
+                let is_marked = head.retired.contains_key(id)
+                    && !(base.retired.contains_key(id)
+                        && lines.of(id).any(|line| is_return(&line.content)));
+                ways.mark(id).filter(|_| is_marked)?
+            }
+        };
+        Some(ways.arrives(id, to, &mut Vec::new(), &mut HashSet::new()))
     };
 
     let gone: Vec<&Item> = compared(base, apart)
@@ -164,35 +283,53 @@ pub(crate) fn compare<'a>(
     let new: Vec<&Item> = compared(head, apart)
         .filter(|item| !was.contains(item.id.as_str()))
         .collect();
-    let mut places = places(&gone, &new);
+    let stayed: HashSet<(&str, &str)> = compared(base, apart)
+        .filter(|item| item.line.is_some() && is.contains(item.id.as_str()))
+        .map(called)
+        .collect();
+    let mut places = places(&gone, &new, &stayed, &left);
     let kept = was.len() - gone.len();
     let unsaid: Vec<Unsaid<'a>> = gone
         .iter()
         .copied()
-        .filter(|item| !is_said(&item.id))
-        .map(|item| Unsaid {
-            item,
-            place: places.remove(item.id.as_str()),
+        .filter_map(|item| {
+            let said = word(&item.id);
+            (said != Some(true)).then(|| Unsaid {
+                item,
+                place: places.remove(item.id.as_str()),
+                led_nowhere: said.is_some(),
+            })
         })
         .collect();
-    let reused = new
-        .into_iter()
-        .filter(|item| {
-            let way = lines
-                .of(&item.id)
-                .filter(|line| line.content.item().is_some() && is_way(&line.content))
-                .last();
-            match way {
-                Some(line) => takes_away(line, &item.id),
-                None => base.retired.contains_key(&item.id),
+    // a source none of whose items was there at the base comes back with this change, so a line that once dropped it says
+    // that each of its ids was gone
+    let held: HashSet<&str> = compared(base, apart)
+        .map(|item| item.source.as_str())
+        .collect();
+    let mut reused: Vec<&Item> = Vec::new();
+    let mut returning: BTreeMap<&str, Vec<&Item>> = BTreeMap::new();
+    for item in new {
+        let is_back = !held.contains(item.source.as_str());
+        let way = lines
+            .of(&item.id)
+            .filter(|line| (is_back || line.content.item().is_some()) && is_way(&line.content))
+            .last();
+        match way {
+            Some(line) if !takes_away(line, &item.id) => {}
+            Some(line) if line.content.item().is_none() => {
+                returning.entry(&item.source).or_default().push(item);
             }
-        })
-        .collect();
+            Some(_) => reused.push(item),
+            None if base.retired.contains_key(&item.id) => reused.push(item),
+            None => {}
+        }
+    }
     Compared {
         kept,
         said: gone.len() - unsaid.len(),
         unsaid,
         reused,
+        returning,
         left,
     }
 }
@@ -226,7 +363,11 @@ fn has_sources(items: &Items) -> bool {
 
 impl Sides {
     fn read(repo: &Path, range: &str) -> Result<Range, CliError> {
-        let (base_commit, head_commit) = crate::gate_diff::ends(repo, range)?;
+        let crate::gate_diff::Ends {
+            base: base_commit,
+            head: head_commit,
+            shared,
+        } = crate::gate_diff::ends(repo, range)?;
         let (base, mut unread) = match Items::read_apart_at(repo, &base_commit) {
             Ok(read) => read,
             Err(error) if error.code() == "CONFIG_INVALID" => return Ok(Range::NoBase(error)),
@@ -245,6 +386,9 @@ impl Sides {
         broken.retain(|left| left.source != SCENARIOS);
         if !has_sources(&base) && !has_sources(&head) && unread.is_empty() && broken.is_empty() {
             return Ok(Range::Nothing);
+        }
+        if !shared {
+            return Err(crate::gate_diff::unshared(range));
         }
         Ok(Range::Compare(Box::new(Sides {
             lines: lines.marked(&head),
@@ -322,22 +466,41 @@ fn refusals(sides: &Sides, found: &Compared<'_>) -> Vec<Violation> {
         .collect();
     // of a source that left the settings, the items whose section stands nowhere else: one line says the source is dropped
     let mut whole: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for Unsaid { item, place } in &found.unsaid {
+    for Unsaid {
+        item,
+        place,
+        led_nowhere,
+    } in &found.unsaid
+    {
         let replace = format!("canon items replace {}", quote(&item.id));
+        let is_gone = if *led_nowhere {
+            format!(
+                "`{}` is gone and what is said of it leads to no item there is",
+                item.id
+            )
+        } else {
+            format!("`{}` is gone and nothing says where it went", item.id)
+        };
         let why = match place {
-            Some(place) => format!(
-                "`{}` is gone and nothing says where it went. Its section stands at `{}` only: `{replace} --same {} --diff {range}`; `canon items replace --moved --diff {range}` writes every such line at once",
-                item.id,
-                place.id,
-                quote(&place.id)
-            ),
+            Some(place) => {
+                let to = quote(&place.id);
+                // the lines lead from there back to this id: the old id is said to be back before anything goes to it
+                let first = if sides.lines.leads(&place.id, &item.id) {
+                    format!("first `canon items replace {to} --same {to}`, then ")
+                } else {
+                    String::new()
+                };
+                format!(
+                    "{is_gone}. Its section stands at `{}` only: {first}`{replace} --same {to} --diff {range}`; `canon items replace --moved --diff {range}` writes every such line at once",
+                    place.id
+                )
+            }
             None if found.left.contains(item.source.as_str()) => {
                 whole.entry(&item.source).or_default().push(&item.id);
                 continue;
             }
             None => format!(
-                "`{}` is gone and nothing says where it went. Say which with `{replace} --diff {range}` and one of `--same <item>`, `--changed <item>`, `--split <item> --split <item>`, `--dropped --decision <reference>`",
-                item.id
+                "{is_gone}. Say which with `{replace} --diff {range}` and one of `--same <item>`, `--changed <item>`, `--split <item> --split <item>`, `--dropped --decision <reference>`"
             ),
         };
         violations.push(unsaid(&item.id, &why));
@@ -351,13 +514,25 @@ fn refusals(sides: &Sides, found: &Compared<'_>) -> Vec<Violation> {
         );
         violations.push(unsaid(source, &why));
     }
+    let used_again = |subject: &str, why: &str| {
+        refusal(FailureClass::UncoveredCell, subject, "ITEM_ID_REUSED", why)
+    };
+    violations.extend(found.returning.iter().map(|(source, items)| {
+        let ids: Vec<&str> = items.iter().map(|item| item.id.as_str()).collect();
+        let why = format!(
+            "the source `{source}` was dropped and is back. When its items are the same ones come back, one call says so: `canon items replace --source {} --back`; an item that is another one gets another id. The ids that were gone and are on items again: {}",
+            quote(source),
+            ids.join(", ")
+        );
+        used_again(source, &why)
+    }));
     violations.extend(found.reused.iter().map(|item| {
         let why = format!(
             "`{}` was gone and is on an item again, and an id is never another item's. When it is the same item come back, say so once: `canon items replace {id} --same {id}`; else give the new item another id",
             item.id,
             id = quote(&item.id)
         );
-        refusal(FailureClass::UncoveredCell, &item.id, "ITEM_ID_REUSED", &why)
+        used_again(&item.id, &why)
     }));
     violations
 }
@@ -427,34 +602,52 @@ impl Texts<'_> {
     }
 }
 
-/// The milestones that name an item no more, when the repository has a roadmap that reads on both sides. What is wrong with
-/// one is for `canon roadmap check` to say.
-fn milestone_notice(sides: &Sides, texts: &mut Texts<'_>) -> Result<Option<Notice>, CliError> {
+/// The milestones that name an item no more, when the repository has a roadmap where the range begins. It refuses nothing,
+/// so a roadmap that does not read costs this notice and says so; what is wrong with it is for `canon roadmap check`.
+fn milestone_notice(sides: &Sides, texts: &mut Texts<'_>) -> Option<Notice> {
     let Ok(section) = crate::roadmap::load_roadmap_section(texts.repo) else {
-        return Ok(None);
+        return None;
     };
     let path = crate::roadmap::normalize_rel_str(&section.unwrap_or_default().path);
-    let mut roadmap = |commit: Option<&str>| -> Result<Value, CliError> {
-        let text = texts.read(commit, &path)?;
-        Ok(text
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default())
+    let mut roadmap = |commit: Option<&str>| -> Result<Option<Value>, String> {
+        let text = texts
+            .read(commit, &path)
+            .map_err(|error| error.message().to_string())?;
+        text.map(|text| serde_json::from_str(&text).map_err(|error| format!("{path}: {error}")))
+            .transpose()
     };
-    let before = roadmap(Some(&sides.base_commit))?;
-    if before.is_null() {
-        return Ok(None);
-    }
-    let now = roadmap(sides.head_commit.as_deref())?;
-    let items = unnamed(&before, &now, &sides.lines);
-    Ok((!items.is_empty()).then(|| Notice {
-        kind: "milestone_items",
-        message: format!(
-            "{} item(s) a milestone named it names no more — not failing the gate",
-            items.len()
+    let sides_read = roadmap(Some(&sides.base_commit)).and_then(|before| {
+        let Some(before) = before else {
+            return Ok(None);
+        };
+        let now = roadmap(sides.head_commit.as_deref())?;
+        Ok(Some((before, now.unwrap_or_default())))
+    });
+    let (kind, message, items) = match sides_read {
+        Ok(None) => return None,
+        Ok(Some((before, now))) => {
+            let items = unnamed(&before, &now, &sides.lines);
+            if items.is_empty() {
+                return None;
+            }
+            let message = format!(
+                "{} item(s) a milestone named it names no more — not failing the gate",
+                items.len()
+            );
+            ("milestone_items", message, items)
+        }
+        Err(why) => (
+            "items_not_compared",
+            "the items the milestones name were not compared: the roadmap does not read — not failing the gate".into(),
+            vec![why],
         ),
+    };
+    Some(Notice {
+        kind,
+        message,
         shown: items.clone(),
         items,
-    }))
+    })
 }
 
 /// A heading of a base file that is an item: its line, from 0.
@@ -545,29 +738,93 @@ fn units(text: &str) -> Vec<(usize, String)> {
     units
 }
 
-/// `unit` without white space and markup: the address of a link, an `{#id}`, a tag and the marks of emphasis and code.
+/// Where the tag or comment that begins `text` ends, when it is a well-formed one: a name, then attributes that have a
+/// quoted value. A `<` of any other kind is a word of the sentence.
+fn tag_end(text: &str) -> Option<usize> {
+    if let Some(comment) = text.strip_prefix("<!--") {
+        return comment.find("-->").map(|at| at + 6);
+    }
+    let is_name = |c: char| c.is_ascii_alphanumeric() || "-_:.".contains(c);
+    let after = text.strip_prefix('<')?;
+    let closes = after.strip_prefix('/');
+    let mut rest = closes.unwrap_or(after);
+    if !rest.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    rest = rest.trim_start_matches(is_name);
+    loop {
+        let next = rest.trim_start();
+        let end = match closes {
+            Some(_) => next.strip_prefix('>'),
+            None => next.strip_prefix("/>").or_else(|| next.strip_prefix('>')),
+        };
+        if let Some(after) = end {
+            return Some(text.len() - after.len() - 1);
+        }
+        // an attribute stands apart from what is before it
+        if closes.is_some() || next.len() == rest.len() {
+            return None;
+        }
+        let value = next.trim_start_matches(is_name);
+        if value.len() == next.len() {
+            return None;
+        }
+        let value = value.trim_start().strip_prefix('=')?.trim_start();
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        rest = value[1..].split_once(quote)?.1;
+    }
+}
+
+/// Where the `==` that closes a highlight stands in `after`, which follows the one that opens it.
+fn highlight_end(after: &str) -> Option<usize> {
+    if after.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let mut pairs = after.match_indices("==");
+    pairs
+        .find(|(at, _)| *at > 0 && !after[..*at].ends_with(char::is_whitespace))
+        .map(|(at, _)| at)
+}
+
+/// `unit` without white space and markup: the address of a link, an `{#id}`, a tag, and the marks of emphasis, highlight
+/// and code. What stands in code is kept as written, and so is a `<`, `>` or `=` of the sentence.
 fn bare(unit: &str) -> String {
     let mut bare = String::with_capacity(unit.len());
     let mut rest = unit;
+    let mut before = ' ';
+    let mut in_code = false;
+    // how much of the unit is left where the open highlight closes
+    let mut highlight: Option<usize> = None;
     while let Some(c) = rest.chars().next() {
-        let skipped = if rest.starts_with("](") {
-            rest.find(')')
+        let skipped = if in_code {
+            None
+        } else if rest.starts_with("](") {
+            rest.find(')').map(|end| end + 1)
         } else if rest.starts_with("{#") {
-            rest.find('}')
-        } else if c == '<'
-            && rest[1..].starts_with(|c: char| c.is_ascii_alphabetic() || c == '/' || c == '!')
-        {
-            rest.find('>')
+            rest.find('}').map(|end| end + 1)
+        } else if c == '<' {
+            tag_end(rest).map(|end| end + 1)
+        } else if highlight == Some(rest.len()) {
+            highlight = None;
+            Some(2)
+        } else if highlight.is_none() && rest.starts_with("==") && !before.is_ascii_alphanumeric() {
+            highlight_end(&rest[2..]).map(|end| {
+                highlight = Some(rest.len() - 2 - end);
+                2
+            })
         } else {
             None
         };
-        if let Some(end) = skipped {
-            rest = &rest[end + 1..];
+        if let Some(skipped) = skipped {
+            before = ' ';
+            rest = &rest[skipped..];
             continue;
         }
-        if !c.is_whitespace() && !"*_`~=#[]\\".contains(c) {
+        in_code ^= c == '`';
+        if !c.is_whitespace() && !"*_`~#[]\\".contains(c) {
             bare.push(c);
         }
+        before = c;
         rest = &rest[c.len_utf8()..];
     }
     let end = bare.trim_end_matches(['.', '!', '?', '\u{3002}']).len();
@@ -842,32 +1099,32 @@ pub(crate) fn judge(repo: &Path, range: &str) -> Result<Judged, CliError> {
     let objects = CatFile::spawn(repo)
         .map_err(|error| crate::read_cause::repo_error(format!("git cannot be run: {error}")))?;
     let mut texts = Texts { repo, objects };
-    judged.notices.extend(milestone_notice(&sides, &mut texts)?);
+    judged.notices.extend(milestone_notice(&sides, &mut texts));
     judged
         .notices
         .extend(text_notice(&sides, &found, &mut texts)?);
     Ok(judged)
 }
 
-/// A `same` line `items replace --moved` writes, or would write.
+/// A `same` line `items replace --moved` or `--back` writes, or would write.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MovedItem {
     pub item: String,
-    /// The item it is at the end of the range.
+    /// The item it is at the end of the range; itself when it came back.
     pub to: String,
     /// The id of the line's record; absent with `--dry-run`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
 }
 
-/// What `items replace --moved` did.
-#[derive(Debug, Serialize, JsonSchema)]
+/// What `items replace --moved` or `--back` did.
+#[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemMovedReport {
     /// Whether nothing was written because of `--dry-run`.
     pub dry_run: bool,
-    /// The sections that have exactly one place at the end of the range.
+    /// The lines: a section that has exactly one place at the end of the range, or an item of a source that came back.
     pub moved: Vec<MovedItem>,
     /// The other items the range takes away with no word, which their author says.
     pub left: Vec<String>,
@@ -878,14 +1135,57 @@ pub struct ItemMovedReport {
 
 impl Report for ItemMovedReport {}
 
+/// One call that writes a line for each of several items. Each line has its id from the key and its item, so that a repeat
+/// finds the lines the first call left and answers them. A dry run writes none and gives no id.
+struct Each<'a> {
+    call: Call<'a>,
+    /// Whether a line was written by this run.
+    wrote: bool,
+}
+
+impl<'a> Each<'a> {
+    fn begin(args: &'a ItemReplaceArgs, asked: Value) -> Result<Each<'a>, CliError> {
+        let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
+        call.dry_run = args.dry.dry_run;
+        Ok(Each { call, wrote: false })
+    }
+
+    /// The line an earlier call with the same key left for `item`, as it is answered again.
+    fn kept(&mut self, item: &str) -> Result<Option<MovedItem>, CliError> {
+        if self.call.dry_run {
+            return Ok(None);
+        }
+        self.call.about(item);
+        Ok(self.call.kept()?.map(|line| MovedItem {
+            item: item.to_string(),
+            to: line.content.leads_to().first().cloned().unwrap_or_default(),
+            id: Some(line.event_id.to_string()),
+        }))
+    }
+
+    /// Writes `same item to`.
+    fn same(&mut self, item: &str, to: &str) -> Result<MovedItem, CliError> {
+        self.call.about(item);
+        let line = ItemContent::Same {
+            item: item.to_string(),
+            to: to.to_string(),
+        };
+        let (event, new) = self.call.record(|_| Ok(line))?;
+        self.wrote |= new;
+        Ok(MovedItem {
+            item: item.to_string(),
+            to: to.to_string(),
+            id: (!self.call.dry_run).then(|| event.event_id.to_string()),
+        })
+    }
+}
+
 fn moved(args: &ItemReplaceArgs) -> Result<(ItemMovedReport, bool), CliError> {
     let repo = resolve_repo_root(&args.repo);
     let range = args.diff.as_deref().unwrap_or_default();
     let mut report = ItemMovedReport {
         dry_run: args.dry.dry_run,
-        moved: Vec::new(),
-        left: Vec::new(),
-        not_compared: Vec::new(),
+        ..ItemMovedReport::default()
     };
     let sides = match Sides::read(&repo, range)? {
         Range::Compare(sides) => sides,
@@ -910,45 +1210,102 @@ fn moved(args: &ItemReplaceArgs) -> Result<(ItemMovedReport, bool), CliError> {
     let apart = sides.apart();
     let found = compare(&sides.base, &sides.head, &sides.lines, &apart);
     let asked = serde_json::json!({"call": "items replace --moved", "diff": range});
-    let mut call = if report.dry_run {
-        None
-    } else {
-        Some(Call::begin(&args.repo, &args.author, &args.key, asked)?)
-    };
-    for Unsaid { item, place } in found.unsaid {
-        // a line that would lead back to where it began is for the author, who says first that the old id came back
-        let lines = call.as_ref().map_or(&sides.lines, |call| &call.lines);
-        let place = place.filter(|to| {
-            !lines.leads(&to.id, &item.id) && call.as_ref().is_none_or(|call| call.is_item(&to.id))
-        });
-        let Some(to) = place else {
+    let mut each = Each::begin(args, asked)?;
+    // what an earlier call with this key wrote is answered again: those items are said of by now
+    let is: HashSet<&str> = compared(&sides.head, &apart)
+        .map(|item| item.id.as_str())
+        .collect();
+    let was: HashSet<&str> = compared(&sides.base, &apart)
+        .map(|item| item.id.as_str())
+        .collect();
+    // the ids that came back first, as they were written
+    let back = compared(&sides.head, &apart).filter(|item| !was.contains(item.id.as_str()));
+    let gone = compared(&sides.base, &apart).filter(|item| !is.contains(item.id.as_str()));
+    for item in back.chain(gone) {
+        report.moved.extend(each.kept(&item.id)?);
+    }
+    // on a server a repeat is of a call that wrote all it had to, or nothing
+    let is_repeat = each.call.place.repeat;
+    let answered: HashSet<String> = report.moved.iter().map(|moved| moved.item.clone()).collect();
+    for Unsaid { item, place, .. } in found.unsaid {
+        if answered.contains(&item.id) {
+            continue;
+        }
+        let Some(to) = place.filter(|to| !is_repeat && each.call.is_item(&to.id)) else {
             report.left.push(item.id.clone());
             continue;
         };
-        let id = match &mut call {
-            None => None,
-            Some(call) => {
-                let line = ItemContent::Same {
-                    item: item.id.clone(),
-                    to: to.id.clone(),
-                };
-                Some(call.record(|_| Ok(line))?.0.event_id.to_string())
-            }
-        };
-        report.moved.push(MovedItem {
-            item: item.id.clone(),
-            to: to.id.clone(),
-            id,
-        });
+        // the lines lead from there back to this id: the old id is said to be back before anything goes to it
+        if sides.lines.leads(&to.id, &item.id) && !answered.contains(&to.id) {
+            report.moved.push(each.same(&to.id, &to.id)?);
+        }
+        report.moved.push(each.same(&item.id, &to.id)?);
     }
-    let wrote = !report.dry_run && !report.moved.is_empty();
+    Ok((report, each.wrote))
+}
+
+/// `items replace --source <id> --back`: a `same` line of each item that is there of a source a line dropped, to itself.
+fn back(args: &ItemReplaceArgs) -> Result<(ItemMovedReport, bool), CliError> {
+    let source = args.source.as_deref().unwrap_or_default();
+    let asked = serde_json::json!({"call": "items replace --back", "source": source});
+    let mut each = Each::begin(args, asked)?;
+    let call = &each.call;
+    if let Some(left) = call.left_out.iter().find(|left| left.source == source) {
+        return Err(crate::cli_error::with_message(
+            &left.error,
+            format!(
+                "the items of `{source}` do not read, so nothing was written: {}",
+                left.error.message()
+            ),
+        ));
+    }
+    let items: Vec<String> = call
+        .items
+        .items
+        .iter()
+        .filter(|item| item.source == source)
+        .map(|item| item.id.clone())
+        .collect();
+    if items.is_empty() {
+        return Err(super::say::conflict(
+            "/source",
+            format!("the source `{source}` is not back: no item of it is in the design"),
+            "put the source back into `items.sources` in canon.yaml and its files into the design first; `canon items list` shows the items there are",
+        ));
+    }
+    let mut report = ItemMovedReport {
+        dry_run: args.dry.dry_run,
+        ..ItemMovedReport::default()
+    };
+    for item in &items {
+        if let Some(kept) = each.kept(item)? {
+            report.moved.push(kept);
+            continue;
+        }
+        // the last that says where it went, when that is that its source was dropped
+        let is_dropped = each
+            .call
+            .lines
+            .of(item)
+            .filter(|line| is_way(&line.content))
+            .last()
+            .is_some_and(|line| matches!(line.content, ItemContent::SourceDropped { .. }));
+        if is_dropped && !each.call.place.repeat {
+            report.moved.push(each.same(item, item)?);
+        }
+    }
+    let wrote = each.wrote;
     Ok((report, wrote))
 }
 
 fn say(report: &ItemMovedReport) {
     let is = if report.dry_run { "would be" } else { "is" };
     for moved in &report.moved {
-        crate::say!(false, "{}: it {is} {} now", moved.item, moved.to);
+        if moved.item == moved.to {
+            crate::say!(false, "{}: it {is} back", moved.item);
+        } else {
+            crate::say!(false, "{}: it {is} {} now", moved.item, moved.to);
+        }
     }
     for item in &report.left {
         crate::say!(false, "left to say: {item}");
@@ -960,12 +1317,16 @@ fn say(report: &ItemMovedReport) {
         );
     }
     if report.moved.is_empty() && report.left.is_empty() {
-        crate::say!(false, "no item of the range is gone with no word");
+        crate::say!(false, "nothing was left to say");
     }
 }
 
 pub(crate) fn run_moved(args: &ItemReplaceArgs) -> u8 {
     act::emit("canon items replace", args.json, moved(args), say)
+}
+
+pub(crate) fn run_back(args: &ItemReplaceArgs) -> u8 {
+    act::emit("canon items replace", args.json, back(args), say)
 }
 
 #[cfg(test)]
@@ -1226,5 +1587,62 @@ mod tests {
             [("login".to_string(), vec!["| late | refused |".to_string()])]
         );
         assert!(lost_of(base, &[base]).is_empty());
+    }
+
+    #[test]
+    fn a_word_that_ends_at_no_item_says_nothing() {
+        let base = d(&["d#a"]);
+        let head = d(&["d#c"]);
+        let is_said = |said: &[Value]| of(&base, &head, said).0.is_empty();
+        let split = json!({"event": "split", "item": "d#a", "to": ["d#c", "d#b"]});
+        assert!(!is_said(&[same("d#a", "d#b")]));
+        assert!(is_said(&[same("d#a", "d#b"), same("d#b", "d#c")]));
+        assert!(is_said(&[same("d#a", "d#b"), dropped("d#b")]));
+        assert!(!is_said(std::slice::from_ref(&split)));
+        assert!(is_said(&[split, dropped("d#b")]));
+        // a circle
+        assert!(!is_said(&[same("d#a", "d#b"), same("d#b", "d#a")]));
+        // a retired mark that names an id nobody has
+        let marked = |to: &str| {
+            let mut head = d(&["d#c"]);
+            head.retired.insert("d#a".into(), vec![to.into()]);
+            of(&base, &head, &[]).0.is_empty()
+        };
+        assert!(!marked("d#typo"));
+        assert!(marked("d#c"));
+    }
+
+    #[test]
+    fn no_place_where_the_section_also_stayed_or_in_another_source_that_did_not_leave() {
+        let c = section("d#c.md/open", "c.md");
+        let base = items(&["d"], vec![c.clone(), section("d#a.md/open", "a.md")]);
+        let head = items(&["d"], vec![c, section("d#b.md/open", "b.md")]);
+        let found = compare(&base, &head, &Lines::default(), &HashSet::new());
+        assert_eq!(unsaid(&found), [("d#a.md/open", None)]);
+        let base = items(&["d", "e"], vec![section("d#x", "a.md")]);
+        let other = vec![section("e#x", "b.md")];
+        let place = |sources: &[&str]| {
+            let head = items(sources, other.clone());
+            let found = compare(&base, &head, &Lines::default(), &HashSet::new());
+            found.unsaid[0].place.is_some()
+        };
+        assert!(!place(&["d", "e"]));
+        assert!(place(&["e"]));
+    }
+
+    #[test]
+    fn only_well_formed_markup_is_no_part_of_a_sentence() {
+        let differ = |one: &str, other: &str| bare(one) != bare(other);
+        assert!(differ(
+            "n<max tries and when m>0",
+            "n<min tries and when m>0"
+        ));
+        assert!(differ("x >= 5", "x > 5"));
+        assert!(differ("a == b", "a b"));
+        assert!(differ("The list is `Vec<u8>`.", "The list is `Vec<u16>`."));
+        assert!(!differ(
+            "A ==**marked**== word<br/> <a href=\"x\">here</a> <!-- note -->.",
+            "A marked word here"
+        ));
     }
 }

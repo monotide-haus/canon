@@ -424,6 +424,11 @@ impl Lines {
         }
     }
 
+    /// Where the retired mark of `id` takes it, when no line says where it went: nowhere for a drop.
+    pub(crate) fn mark(&self, id: &str) -> Option<&[String]> {
+        self.marks.get(id).map(Vec::as_slice)
+    }
+
     /// Whether a source says that it has retired `item` and names no other id for it, and no line says anything else.
     pub fn is_retired(&self, item: &str) -> bool {
         matches!(self.way(item), Some(Way::Mark([])))

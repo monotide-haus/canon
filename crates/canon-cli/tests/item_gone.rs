@@ -24,6 +24,11 @@ fn commit(shop: &Shop) {
 /// A shop on a branch whose `files` are changed and committed.
 fn changed(shop: &Shop, files: &[(&str, &str)]) {
     git(shop.repo(), &["switch", "-qC", "design"]);
+    changed_on(shop, files);
+}
+
+/// Commits `files` on top of the branch that is there.
+fn changed_on(shop: &Shop, files: &[(&str, &str)]) {
     for (path, text) in files {
         write(shop.repo(), path, text);
     }
@@ -193,12 +198,36 @@ fn milestones_gone_03_a_source_that_leaves_the_settings_needs_one_line_which_doe
     );
     passes(&shop);
     merged(&shop);
-    // the source is configured again, and later an item leaves it
+    // the source is configured again: its ids were gone, and one call says that they are back
     changed(&shop, &[("canon.yaml", works_shop::SETTINGS)]);
+    let [(subject, reason, message)] = fails(&shop).try_into().unwrap();
+    assert_eq!(
+        (subject.as_str(), reason.as_str()),
+        ("design", "ITEM_ID_REUSED")
+    );
+    let call = message.find("`canon items replace --source design --back`");
+    assert!(
+        call.is_some() && call < message.find("design#shop"),
+        "{message}"
+    );
+    let back = ["--source", "design", "--back"];
+    assert_eq!(replace(&shop, &back)["moved"].as_array().unwrap().len(), 4);
+    assert_eq!(replace(&shop, &back)["moved"], json!([]));
     passes(&shop);
     merged(&shop);
-    changed(&shop, &[("docs/design.md", CUT)]);
+    // there again, a new item is just new, and one that leaves needs its own word: the old line spent itself
+    let more = format!("{}\n## Refund {{#refund}}\n", works_shop::DESIGN);
+    changed(&shop, &[("docs/design.md", &more)]);
+    passes(&shop);
+    merged(&shop);
+    changed(&shop, &[("docs/design.md", &more.replace("### Lockout {#lockout}\n", ""))]);
     assert_eq!(refused_for(&shop, "ITEM_GONE_UNSAID"), ["design#lockout"]);
+    // a source that is not there cannot be said to be back
+    shop.refused(
+        "ada",
+        &["items", "replace", "--source", "screens", "--back"],
+        "ITEM_LINE_CONFLICT",
+    );
 }
 
 #[test]
@@ -256,11 +285,6 @@ fn milestones_gone_04_moved_sections_pass_with_one_call_and_a_section_in_two_pla
     for wrong in [
         &["items", "replace", "--moved"][..],
         &[&item[..], &moved].concat(),
-        &[
-            &item[..],
-            &["--dry-run", "--same", "design#docs/book.md/payment"],
-        ]
-        .concat(),
     ] {
         let out = shop.run("ada", wrong);
         assert_eq!(out.status.code(), Some(2), "{wrong:?}: {}", said(&out));
@@ -393,4 +417,147 @@ fn milestones_gone_07_the_change_that_first_names_a_source_has_nothing_gone() {
             .all(|advisory| !advisory["kind"].as_str().unwrap().starts_with("item")),
         "{data}"
     );
+}
+
+#[test]
+fn milestones_gone_08_what_the_default_branch_gained_since_the_fork_is_not_the_changes_loss() {
+    let shop = shop();
+    let at = |rev: &str| git(shop.repo(), &["rev-parse", rev]);
+    // the branch deletes one section, then another
+    changed(
+        &shop,
+        &[("docs/design.md", "# Shop {#shop}\n\n## Login {#login}\n\n### Lockout {#lockout}\n")],
+    );
+    let before = at("HEAD");
+    changed_on(&shop, &[("docs/design.md", "# Shop {#shop}\n\n## Login {#login}\n")]);
+    // the default branch of `origin` moves on after the fork, with an item the branch never had
+    git(shop.repo(), &["switch", "-q", "main"]);
+    write(shop.repo(), "docs/other.md", "## Refund {#refund}\n");
+    commit(&shop);
+    git(shop.repo(), &["remote", "add", "origin", "."]);
+    git(shop.repo(), &["update-ref", "refs/remotes/origin/main", "main"]);
+    git(
+        shop.repo(),
+        &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"],
+    );
+    git(shop.repo(), &["switch", "-q", "design"]);
+    for range in ["origin/main..HEAD", "origin/main...HEAD", "origin/main"] {
+        let data = check(&shop, range, 1);
+        let mut gone: Vec<&str> = data["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|violation| violation["subject"].as_str().unwrap())
+            .collect();
+        gone.sort_unstable();
+        assert_eq!(gone, ["design#lockout", "design#payment"], "{range}");
+    }
+    // a push is judged from the commit before it
+    let data = check(&shop, &format!("{before}..{}", at("HEAD")), 1);
+    let violations = data["violations"].as_array().unwrap();
+    assert_eq!(violations.len(), 1, "{data}");
+    assert_eq!(violations[0]["subject"], "design#lockout");
+}
+
+#[test]
+fn milestones_gone_09_the_lines_of_one_keyed_move_are_all_read_and_a_repeat_answers_them() {
+    let shop = shop();
+    let per_file = works_shop::SETTINGS.replace("docs/*.md\"", "docs/*.md\", ids: file");
+    changed(&shop, &[("canon.yaml", &per_file)]);
+    let keyed = ["--moved", "--diff", "main..HEAD", "--idempotency-key", "k1"];
+    let wrote = replace(&shop, &keyed);
+    assert_eq!(wrote["moved"].as_array().unwrap().len(), 4, "{wrote}");
+    passes(&shop);
+    let again = replace(&shop, &keyed);
+    assert_eq!((again["moved"].clone(), lines(&shop)), (wrote["moved"].clone(), 4));
+}
+
+#[test]
+fn milestones_gone_10_a_word_that_ends_at_no_item_is_not_said() {
+    let shop = shop();
+    let renamed = |to: &str| works_shop::DESIGN.replace("{#lockout}", &format!("{{#{to}}}"));
+    changed(&shop, &[("docs/design.md", &renamed("lock-out"))]);
+    replace(&shop, &["design#lockout", "--same", "design#lock-out"]);
+    passes(&shop);
+    // renamed once more in the same branch: the line now leads to an id nobody has
+    changed_on(&shop, &[("docs/design.md", &renamed("account-lock"))]);
+    let [(subject, reason, message)] = fails(&shop).try_into().unwrap();
+    assert_eq!(
+        (subject.as_str(), reason.as_str()),
+        ("design#lockout", "ITEM_GONE_UNSAID")
+    );
+    assert!(message.contains("leads to no item there is"), "{message}");
+    replace(&shop, &["design#lockout", "--same", "design#account-lock"]);
+    passes(&shop);
+}
+
+#[test]
+fn milestones_gone_11_a_chapter_that_moves_back_passes_with_one_call() {
+    let shop = shop();
+    let per_file = works_shop::SETTINGS.replace("docs/*.md\"", "docs/*.md\", ids: file");
+    let moved = ["--moved", "--diff", "main..HEAD"];
+    write(shop.repo(), "canon.yaml", &per_file);
+    commit(&shop);
+    git(shop.repo(), &["switch", "-qC", "design"]);
+    git(shop.repo(), &["mv", "docs/design.md", "docs/book.md"]);
+    commit(&shop);
+    replace(&shop, &moved);
+    merged(&shop);
+    git(shop.repo(), &["switch", "-qC", "design"]);
+    git(shop.repo(), &["mv", "docs/book.md", "docs/design.md"]);
+    commit(&shop);
+    let violations = fails(&shop);
+    let (_, _, message) = violations
+        .iter()
+        .find(|(subject, ..)| subject == "design#docs/book.md/shop")
+        .unwrap();
+    let first = "first `canon items replace 'design#docs/design.md/shop' --same 'design#docs/design.md/shop'`";
+    assert!(message.contains(first), "{message}");
+    let wrote = replace(&shop, &moved);
+    assert_eq!(wrote["moved"].as_array().unwrap().len(), 8, "{wrote}");
+    assert_eq!(wrote["left"], json!([]));
+    passes(&shop);
+}
+
+#[test]
+fn milestones_gone_12_a_roadmap_that_does_not_read_at_the_base_costs_the_notice_alone() {
+    let shop = shop();
+    std::fs::create_dir_all(shop.repo().join("spec")).unwrap();
+    std::fs::write(shop.repo().join("spec/roadmap.json"), [0xff, 0xfe]).unwrap();
+    git(shop.repo(), &["add", "-A", "--", "spec"]);
+    git(shop.repo(), &["commit", "-qm", "unread"]);
+    git(shop.repo(), &["switch", "-qC", "design"]);
+    write(shop.repo(), "spec/roadmap.json", "{\"milestones\": []}");
+    git(shop.repo(), &["add", "-A", "--", "spec"]);
+    git(shop.repo(), &["commit", "-qm", "mended"]);
+    let data = passes(&shop);
+    assert_eq!(told(&data, "items_not_compared").len(), 1, "{data}");
+}
+
+#[test]
+fn milestones_gone_13_a_dry_run_of_any_form_says_the_line_and_writes_nothing() {
+    let shop = shop();
+    changed(&shop, &[("docs/design.md", CUT)]);
+    let dry = |args: &[&str]| replace(&shop, &[args, &["--dry-run"]].concat());
+    let said_of = dry(&["design#lockout", "--same", "design#sign-in"]);
+    assert_eq!(
+        (&said_of["event"], &said_of["dryRun"], &said_of["id"]),
+        (&json!("same"), &json!(true), &Value::Null),
+        "{said_of}"
+    );
+    // it is refused as the call that writes is
+    shop.refused(
+        "ada",
+        &["items", "replace", "design#nothing", "--same", "design#sign-in", "--dry-run"],
+        "ITEM_NOT_FOUND",
+    );
+    changed(&shop, &[("canon.yaml", "storage: { mode: local }\n")]);
+    let source = ["--source", "design", "--dropped", "--decision", "#1"];
+    assert_eq!(dry(&source)["dryRun"], true);
+    assert_eq!(lines(&shop), 0);
+    replace(&shop, &source);
+    changed(&shop, &[("canon.yaml", works_shop::SETTINGS)]);
+    let back = dry(&["--source", "design", "--back"]);
+    assert_eq!(back["moved"].as_array().unwrap().len(), 4, "{back}");
+    assert_eq!((back["moved"][0]["id"].clone(), lines(&shop)), (Value::Null, 1));
 }

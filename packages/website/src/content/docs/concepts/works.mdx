@@ -61,6 +61,12 @@ canon items replace --moved --diff origin/main..HEAD --dry-run
 canon items replace --moved --diff origin/main..HEAD
 ```
 
+When a source that was dropped with `--source` and `--dropped` is in the settings again, one call says that its items are back:
+
+```bash
+canon items replace --source screens --back
+```
+
 The check also tells, without failing, which sentences and table rows of a section are in no item file any more, and which items a
 milestone names no more. A check without `--diff` compares nothing.
 
