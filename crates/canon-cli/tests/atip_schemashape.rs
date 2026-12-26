@@ -45,6 +45,8 @@ const ALL_ROLES: [&str; 45] = [
     "items replace",
     "login",
     "logout",
+    "milestones get",
+    "milestones list",
     "query",
     "records missing",
     "retrieve",

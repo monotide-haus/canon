@@ -580,16 +580,16 @@ pub(crate) fn run_get(args: &MilestoneGetArgs) -> u8 {
 }
 
 /// An id a roadmap names, with its place in the document.
-pub(super) struct Mention {
-    pub(super) pointer: String,
-    pub(super) name: String,
+pub(crate) struct Mention {
+    pub(crate) pointer: String,
+    pub(crate) name: String,
 }
 
 /// Why an id of `links.items` or `links.works` is none.
-pub(super) struct Missing {
-    pub(super) code: &'static str,
-    pub(super) pointer: String,
-    pub(super) message: String,
+pub(crate) struct Missing {
+    pub(crate) code: &'static str,
+    pub(crate) pointer: String,
+    pub(crate) message: String,
 }
 
 /// Which of the named items and works are none. An item whose place a line or a retired mark tells is there. Where canon
@@ -597,7 +597,7 @@ pub(super) struct Missing {
 ///
 /// # Errors
 /// The items, the lines or the works cannot be read.
-pub(super) fn missing(
+pub(crate) fn missing(
     repo: &Path,
     items: &[Mention],
     works: &[Mention],

@@ -1226,7 +1226,9 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let needles: Vec<String> = codes.iter().map(|c| format!("\"{c}\"")).collect();
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
-    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow", "works", "items"]
+    let mut files: Vec<PathBuf> = [
+        "", "run", "search", "remote", "workflow", "works", "items", "roadmap",
+    ]
         .iter()
         .flat_map(|dir| {
             fs::read_dir(src_dir().join(dir))
