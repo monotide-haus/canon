@@ -155,3 +155,5 @@ User names: `status`, `gate check`, `subjects move`, `subjects get`, `findings c
 - #379: 일부만 닿는다. F3에서 하니스의 세션을 읽으므로 `--session`을 빠뜨리기만 해서는 피할 수 없다. 역할을 지어내거나 `--session`에 다른 값을 적는 것은 하니스 안에서도 밖에서도 그대로 된다.
 - blocker가 아닌 finding을 고친 뒤의 리뷰.
 - 위임 승인과 브리프 리뷰의 규칙.
+
+Approved: journey 2026-12-26T22:41:44Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAT7MPRH0ZTJTDQ50YH49KDP)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAT7MPRH0ZTJTDQ50YH49KDP) (code tree 11526e2af7cb0fc2637aed86e90e76610b9916d5) (brief sha256:3da1be8370375dbd5a536c45e351ae8170f3ff5ac048dc1eeab41f0f5926f15c)
