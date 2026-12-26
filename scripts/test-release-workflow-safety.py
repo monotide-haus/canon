@@ -996,6 +996,21 @@ class ScopeTests(unittest.TestCase):
         for condition in ("needs.scope.outputs.mode == 'release'", "needs.scope.outputs.skip == 'true'", "false"):
             self.assertTrue(self.check(with_job_field(build, "follow", "if", condition)), condition)
 
+    def test_rejects_a_followed_build_that_cannot_fail(self) -> None:
+        build = workflow("build-native.yml")
+        step = "      - name: Wait for the run that builds this code\n"
+        command = '        run: python3 scripts/release-build.py find --repo "$GITHUB_REPOSITORY"\n'
+        job = "    name: The build of this code, followed\n"
+        for old, new in (
+            (step, step + "        continue-on-error: true\n"),
+            (step, step + "        if: false\n"),
+            (command, command.rstrip() + " || true\n"),
+            (command, command + "          || true\n"),
+            (command, "        run: |\n  " + command.replace("run: ", "") + "          true\n"),
+            (job, job + "    continue-on-error: true\n"),
+        ):
+            self.assertTrue(self.check(mutate(build, old, new)), new)
+
     def test_rejects_a_workflow_that_cannot_be_run_by_hand(self) -> None:
         self.assertTrue(self.check(mutate(workflow("build-native.yml"), "  workflow_dispatch:\n", "", 1)))
 

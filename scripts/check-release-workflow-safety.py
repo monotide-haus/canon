@@ -1186,6 +1186,9 @@ def _triggers(text: str) -> dict[str, str]:
     return triggers
 
 
+FOLLOW_COMMAND = 'python3 scripts/release-build.py find --repo "$GITHUB_REPOSITORY"'
+
+
 def scope_errors(text: str, workflow: str) -> list[str]:
     """build-native.yml runs on a push to main or to a `release/` branch and by hand, for no pull request (a release build takes
     longer than a pull request's verdict may), and builds when its `scope` job says so, never by a `paths:` filter (GitHub reads
@@ -1217,9 +1220,14 @@ def scope_errors(text: str, workflow: str) -> list[str]:
             if not re.search(rf"^    outputs:\n(?:      .*\n)*?      {output}:", scope + "\n", re.MULTILINE):
                 errors.append(f"{workflow}: the `scope` job must output `{output}`")
     follow = _job_block(text, "follow")
-    if not follow or "scope" not in _needs(follow) or "release-build.py find" not in follow:
-        errors.append(f"{workflow}: a `follow` job must wait for `scope` and run scripts/release-build.py find: a commit that follows another's build shows how it ends")
+    code = "\n".join(_uncommented(follow))
+    # The whole `run:`: one line, and no line indented under it that would continue it.
+    command = re.search(rf"^        run: {re.escape(FOLLOW_COMMAND)}[ \t]*$(?!(?:\n[ \t]*)*\n {{9}})", code, re.MULTILINE)
+    if not follow or "scope" not in _needs(follow) or not command:
+        errors.append(f"{workflow}: a `follow` job must wait for `scope` and have a step with `run: {FOLLOW_COMMAND}` and nothing else: a commit that follows another's build shows how it ends")
     else:
+        if re.search(r"^(?:      - |        )if[ \t]*:|^[ \t]*(?:- )?continue-on-error[ \t]*:", code, re.MULTILINE):
+            errors.append(f"{workflow}: job `follow` has no `continue-on-error` and its steps no `if:`: it fails when the build it follows did")
         condition = _field(follow, "if") or ""
         for mode in ("follow", "release", "skip", None):
             try:
