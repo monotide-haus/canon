@@ -135,8 +135,19 @@ fn milestones_lines_10_an_item_that_left_the_files_gets_a_line_that_says_where_i
         "design#link",
     ];
     assert_eq!(
-        shop.ok("ada", &split)["to"],
+        shop.ok("bo", &split)["to"],
         json!(["design#code", "design#link"])
+    );
+    // an id that is gone is in no list; a word about it is refused with where it leads
+    let leads_to = || {
+        let note = ["items", "mark", "design#lockout", "note", "--reason", "why"];
+        let error = refused(&shop, &note, "ITEM_LINE_CONFLICT");
+        error["message"].as_str().unwrap().to_string()
+    };
+    let said = leads_to();
+    assert!(
+        said.contains("is split into `design#code`, `design#link`"),
+        "{said}"
     );
     // a later line wins, and every line stays
     let dropped = [
@@ -149,8 +160,43 @@ fn milestones_lines_10_an_item_that_left_the_files_gets_a_line_that_says_where_i
         "--instead",
         "design#code",
     ];
-    assert_eq!(shop.ok("ada", &dropped)["event"], "dropped");
-    assert_eq!(files(shop.repo()).len(), 3);
+    let dropped = shop.ok("cy", &dropped);
+    assert_eq!(dropped["event"], "dropped");
+    let said = leads_to();
+    assert!(said.contains("is dropped for `design#code`"), "{said}");
+    assert!(!said.contains("design#link"), "{said}");
+    // each record says who wrote it, and on which commit
+    let mut written: Vec<[Value; 3]> = files(shop.repo())
+        .iter()
+        .map(|file| {
+            let record: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+            [
+                record["event"].clone(),
+                record["actor"]["agent_id"].clone(),
+                record["code_commit"].clone(),
+            ]
+        })
+        .collect();
+    written.sort_by_key(|[event, ..]| event.to_string());
+    let by = |event: &str, who: &str| [json!(event), json!(who), json!(commit)];
+    assert_eq!(
+        written,
+        [by("dropped", "cy"), by("same", "ada"), by("split", "bo")]
+    );
+    // when the section is in the file again, the list shows the state its last line gave it
+    write(
+        shop.repo(),
+        "docs/design.md",
+        &format!("{REWRITTEN}\n## Lockout {{#lockout}}\n"),
+    );
+    let listed = item(&shop, "design#lockout");
+    assert_eq!(
+        (&listed["state"], &listed["grounds"]),
+        (
+            &json!("dropped"),
+            &json!([{"kind": "line", "id": dropped["id"], "event": "dropped"}])
+        )
+    );
 }
 
 #[test]
