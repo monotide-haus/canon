@@ -115,8 +115,15 @@ const REPEATABLE_DIFFERS: &[&str] = &["scenario", "kind", "ref", "digest", "chan
 /// An option name a leaf uses for its own meaning, with a value set the other leaves of the name do not share (0.46): `review brief --verdict` is
 /// the plan review's `approve|revise`, where `evidence add --verdict` is the evidence's `faithful|not-applicable|divergent`. The leaf keeps the
 /// value name (`VERDICT`) and is left out of the shared value set. `--digest` (`brief approve` repeats it, once per change; `review brief`
-/// takes the one) is in [`REPEATABLE_DIFFERS`].
-const OWN_MEANING: &[(&str, &str)] = &[("verdict", "reviews brief")];
+/// takes the one) is in [`REPEATABLE_DIFFERS`]. The words for an item (0.66: `canon-0-66-milestones`) are named by that brief: `--note`,
+/// `--changed` and `--looked` of `items mark` are what the line says and take no value, and `--by` of `items replace` is an item.
+const OWN_MEANING: &[(&str, &str)] = &[
+    ("verdict", "reviews brief"),
+    ("by", "items replace"),
+    ("changed", "items mark"),
+    ("looked", "items mark"),
+    ("note", "items mark"),
+];
 
 fn all_options() -> Vec<(String, &'static Value)> {
     let mut out = Vec::new();

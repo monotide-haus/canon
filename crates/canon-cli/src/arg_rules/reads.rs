@@ -87,6 +87,7 @@ const NOT_CHANGE_KINDS: &[&str] = &[
     "subject",
     "finding",
     "finding_settlement",
+    "item_event",
 ];
 const NOT_STATUS_KINDS: &[&str] = &[
     "scenario",
@@ -99,6 +100,7 @@ const NOT_STATUS_KINDS: &[&str] = &[
     "evidence",
     "finding",
     "finding_settlement",
+    "item_event",
 ];
 const NOT_DOMAIN_KINDS: &[&str] = &[
     "change",
@@ -115,6 +117,7 @@ const NOT_DOMAIN_KINDS: &[&str] = &[
     "finding",
     "finding_settlement",
     "change_state",
+    "item_event",
 ];
 
 pub(crate) static TABLES: Tables = Tables {

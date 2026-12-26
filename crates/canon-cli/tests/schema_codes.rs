@@ -293,7 +293,21 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("links.rs", &["changes link", "changes unlink"]),
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
-    ("works/items.rs", &["items list"]),
+    (
+        "items/lines.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "items/say.rs",
+        &["items replace", "items defer", "items mark"],
+    ),
+    ("items/replace.rs", &["items replace"]),
+    ("items/defer.rs", &["items defer"]),
+    ("items/mark.rs", &["items mark"]),
+    (
+        "works/items.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
     (
         "works/act.rs",
         &[
@@ -326,6 +340,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "works/found.rs",
         &[
+            "items mark",
             "works describe",
             "works get",
             "works claim",
@@ -379,6 +394,9 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "works/record.rs",
         &[
+            "items replace",
+            "items defer",
+            "items mark",
             "works open",
             "works describe",
             "works-import",
@@ -1204,7 +1222,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let needles: Vec<String> = codes.iter().map(|c| format!("\"{c}\"")).collect();
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
-    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow", "works"]
+    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow", "works", "items"]
         .iter()
         .flat_map(|dir| {
             fs::read_dir(src_dir().join(dir))

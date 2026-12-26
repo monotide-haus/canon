@@ -24,7 +24,7 @@ canon works search login --item "design#login"
 canon works get 5ad569a6
 ```
 
-`items list` shows what a work can be about, each with its state: `in_work`, `built` or `open`. `works search` names, for each
+`items list` shows what a work can be about, each with its state and what the state stands on. `works search` names, for each
 word, how many works each repository has, then the works and results themselves. Search with the words of the thing and with
 those of its parts, and open what you find: a title alone does not tell whether it is the same.
 
@@ -61,6 +61,44 @@ The entry's `id` member is its name (`item:` names another one), and `parent:` t
   member holds a list of ids, a list of entries with an `id`, or an object by id. An id that names another one of the source, as
   its value or under `to`, `movedTo` or `newId`, went there; several, and it is split; none, and it is dropped. Retired ids
   are no items; `items list` counts them.
+
+| state | when |
+| --- | --- |
+| `dropped`, `note` | a line says that it is not built, or that there is nothing to build |
+| `in_work` | an open work is about it |
+| `built` | a finished work delivered it; or every scenario right below it has evidence and a review, and its change shipped; or the last survey says so with a proof |
+| `deferred` | a line puts it off, and the day is not over |
+| `open` | none of these |
+
+The first that fits counts.
+
+## When the design changes
+
+An item that leaves the design says where it went. Record one line for each:
+
+```bash
+canon items replace "design#login" --same "design#sign-in" --actor ada
+canon items replace "design#login" --changed "design#sign-in" --actor ada
+canon items replace "design#login" --split "design#code" --split "design#link" --actor ada
+canon items replace "design#login" --dropped --decision "#412" --by "design#sign-in" --actor ada
+canon items replace --source screens --dropped --decision "decision:77" --actor ada
+```
+
+`--same` is for a new name or place alone: the item keeps its results. Anything else is another item, and what was finished for
+the old one has to be looked at again. A decision is something that can be opened: `decision:<reference>`, an address, `#<number>`,
+`<owner/name>#<number>`, a commit or `evidence:<id>`. A later line wins over an earlier one, and `--same` with the old id says that
+the item came back.
+
+```bash
+canon items defer "design#payment" --until 2027-01-31 --reason "after the first release" --actor ada
+canon items mark "design#principles" --note --reason "it only explains" --actor ada
+canon items mark "design#login" --changed --decision "#412" --actor ada
+canon items mark "design#login" --looked --for 5ad569a6 --actor bo
+```
+
+`mark --changed` is for an item that keeps its id and means something else now; a better wording needs no line. Its answer lists the
+works, scenarios and milestones that name the item. Until whoever works on it has looked, or the scenario is reviewed
+again, `items list` names them under `notLookedAtSince`.
 
 ## Open a work in four parts
 

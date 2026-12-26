@@ -23,8 +23,8 @@
         "path": "crates/canon-model/schemas/change.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:4a6fef94c7760d982802b571e0e1dfab07c2c590a04659ea683a80d8905279b9",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:2e1bdf7576b6f2bb59a177dc2dd852e6cd833c9fd203de66d510ca194ed08b79",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "task",
@@ -37,8 +37,8 @@
         "path": "crates/canon-model/schemas/task.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:2291aebf70d71362f2908db6cababf4ea6ff86586073b3e63db44ebc2d4c7e56",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:5490e97578af2844488a8437f7f7f3a2c22554282fb9080354c69a605a81d087",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "scenario",
@@ -51,8 +51,8 @@
         "path": "crates/canon-model/schemas/scenario.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:ffe395214d12cadf9c4df0b2af8647b7b4b989004d5baca70c20e6f350273c4d",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:3f11b2ad01f66b5389e0693fa8de02c4a750cc82ac63b453899cc6b529aef9f6",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "run",
@@ -65,8 +65,8 @@
         "path": "crates/canon-model/schemas/run.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:f4f9d9bc69b5a5d76a32f56e5b5a0d3263387f9820724840c4410cfda53ab3de",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:b89593595a0ccea2e3d5e68d55d27274d792823716800631b5e71cddf6625402",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "work_event",
@@ -79,8 +79,8 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:5ea82bae1d7ad6d152836127397ccd3332010d12b6911a71a0019f26d5ea321c",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:ba3c30c641873815aa84380265f65e76f4d5166e886bfb875b189e6b11aea977",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "review",
@@ -93,8 +93,8 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:758aa7302350144c3aac42cbf5a07e9f10c79aee07f068970a8bf082afb3f4ed",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:6d17bd299b077fc49f8ccf2291647c3b217449fc5a272aa5b4465b9cb87bb5c0",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "divergence",
@@ -107,8 +107,8 @@
         "path": "crates/canon-model/schemas/divergence.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:d8e1dd90b5c8830026838d1ea6dae819c15215a2a0fcf3b8142f59361ed69f97",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:3c3f4b9c15b8130691b08c8226732967a503ca460d278f3d6c7bd08801a6002b",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "trajectory",
@@ -121,8 +121,8 @@
         "path": "crates/canon-model/schemas/trajectory.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:fa80ddec3982780e58e1eeb4f83c6c9ae4272bce4f5cf1b204b42227a78764c8",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:8f70f97045d02197513326fef41a648fb19a6dd5a278ec0c5dcd6a388991fd09",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "strategy_item",
@@ -135,8 +135,8 @@
         "path": "crates/canon-model/schemas/strategy_item.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:781ebc8089a28a9608cd79a481f96645d6d58f66eedea07f0f3570e66735bd4b",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:8d6b38c260e2d7aa68664a3f88570fa488b169510b029b2dcb2612914fe4cf66",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "evidence",
@@ -149,8 +149,8 @@
         "path": "crates/canon-model/schemas/evidence.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:25fc653732def3475c47f440b55b9ecd1b0b92738574f1fe2440d17a66a7cf73",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:4b5a9e127950e0f14c74e6c6698c25531941a41626f109831e3f01db5e15337b",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "subject",
@@ -163,8 +163,8 @@
         "path": "crates/canon-model/schemas/subject.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:792dae31e2f1b43e3ff646c02fc26f78704e0a67036301e6c3371c5eba121ec0",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:65cffccae758538b439778cef92b88d9a495e651b245552c9a19a2f0bf008c7c",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "finding",
@@ -177,8 +177,8 @@
         "path": "crates/canon-model/schemas/finding.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:f7c919ede48c5064e54b711c7b8147d0b3df03c383dd7c1d24e53c348ceaed2c",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:c113d46fd1cc13364d6f608da8b9337100aac08e60b84f334a9440962a2a3d6a",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "change_state",
@@ -191,8 +191,8 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:14801251a15f1f836860000bb1de040471e84738e488c1204dd4708def7de7b5",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:28b02b771bb242a9f037a603c8fdf787d8ad9d483c2cf030a5385b8d1c330ca1",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "workflow_event",
@@ -205,8 +205,8 @@
         "path": "crates/canon-model/schemas/workflow_event.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:d22b566eed74603359cb6a4b28df082778841cd70f9cc74c33b3b547f00f1df2",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:4025fa1eea8bf9b1a42d636ffdc6abd8b2334663e66ca2cede49fcd80ac4cd0e",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "preservation_event",
@@ -219,8 +219,8 @@
         "path": "crates/canon-model/schemas/preservation_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:6641cc0e1a68cf5fd8261dfcb84bcbfb8372d427caae3fa6d1664b32e1098b6b",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:bffb9e78e4c028c4d308bbc4c3e62a72fea480905520b555bc5ae3e8deeb913b",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "scenario_state",
@@ -233,8 +233,8 @@
         "path": "crates/canon-model/schemas/scenario_state.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:9c04755fa8380911d18f71d338444a1f293e407387891c081af5ae3c0118d923",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:ba29521fe960e09a4da60a0476182241fa4204c990c1f08bef94b3071568333e",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "finding_settlement",
@@ -247,8 +247,22 @@
         "path": "crates/canon-model/schemas/finding_settlement.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:76d7398f54843cd1aaef68180432fcc1135dec2e53d0db5e82921c84ac9594e9",
-      "decision": "change:canon-0-64-works"
+      "schema_digest": "sha256:07fffa9553cf5fd529cf3a7baa03dc2360f462e58dde5cf520b417bdd62b54f9",
+      "decision": "change:canon-0-66-milestones"
+    },
+    {
+      "id": "item_event",
+      "name": "ItemEvent",
+      "state": "candidate",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/item_event.schema.json"
+      },
+      "generation": 1,
+      "schema_digest": "sha256:a973018a33141836289cefa00fbc894284cf32a7da7887a29e05a5698fa23e45",
+      "decision": "change:canon-0-66-milestones"
     },
     {
       "id": "session",

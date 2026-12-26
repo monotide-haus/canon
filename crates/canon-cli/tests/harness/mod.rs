@@ -593,12 +593,21 @@ pub const WORKS_EXAMPLES: [(&str, &str); 2] = [
     ("code=3f2a91bc", "code=docs/design.md"),
 ];
 
-/// An item, and a work about it in the state the example of `canon <name>` begins with.
-fn prepare_works(name: &str, repo: &Path, home: &Path) {
+/// The two items the examples of `canon items` name.
+fn prepare_items(repo: &Path) {
     let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
     let items = "items:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n";
     put(repo, "canon.yaml", &format!("{items}{config}"));
-    put(repo, "docs/design.md", "# Login {#login}\n");
+    put(
+        repo,
+        "docs/design.md",
+        "# Login {#login}\n\n## Sign in {#sign-in}\n",
+    );
+}
+
+/// An item, and a work about it in the state the example of `canon <name>` begins with.
+fn prepare_works(name: &str, repo: &Path, home: &Path) {
+    prepare_items(repo);
     put(repo, "draft.md", "half done\n");
     put(repo, "brief.md", "go on with the second half\n");
     put(
@@ -961,6 +970,7 @@ pub fn case(name: &str, base: &Path, home: &Path) -> Case {
             ok(&repo, home, &["inventory", "sync"]);
         }
         "strategies promote" => seed_strategy(&repo, STORY_STRATEGY_ID),
+        "items replace" | "items defer" | "items mark" => prepare_items(&repo),
         name if name.starts_with("works ") || name == "works-import" => {
             prepare_works(name, &repo, home);
         }

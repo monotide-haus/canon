@@ -810,8 +810,44 @@ pub(crate) fn revision_at(folder: &Path, end: &str) -> Result<u64, StoreError> {
     found.ok_or_else(|| unavailable("the last commits of the records have no revision"))
 }
 
+/// Have git know the attached files that it holds whole, because they are older than `attachments: lfs`. On a volume that was
+/// filled or copied it reads a file again, and the filter of git LFS would put a pointer to each of them into the next write.
+fn keep_whole(folder: &Path) -> Result<(), StoreError> {
+    if !lfs::takes_attached(folder)? {
+        return Ok(());
+    }
+    let args = [
+        "diff-files",
+        "--raw",
+        "--no-abbrev",
+        "--diff-filter=M",
+        "-z",
+        "--",
+        paths::ARTIFACTS_SHA256_DIR,
+    ];
+    let unknown = history(folder, &args).run()?;
+    let unknown = String::from_utf8_lossy(&unknown);
+    // `:<mode> <mode> <blob> <blob> M` and the path, each with a NUL after it
+    let mut fields = unknown.split_terminator('\0');
+    let mut files = Vec::new();
+    while let (Some(facts), Some(path)) = (fields.next(), fields.next()) {
+        files.push((facts.split(' ').nth(2).unwrap_or_default(), path));
+    }
+    let pointers = lfs::pointers(folder, files.iter().map(|(blob, _)| *blob))?;
+    files.retain(|(blob, _)| !pointers.contains_key(*blob));
+    if files.is_empty() {
+        return Ok(());
+    }
+    let whole: String = files.iter().map(|(_, path)| format!("{path}\0")).collect();
+    // git trusts no file that is as young as its index, so the index has to be written anew also when nothing in it changes
+    let args = ["update-index", "--force-write-index", "-z", "--stdin"];
+    lfs::unfiltered(history(folder, &args)).stdin(whole).run()?;
+    Ok(())
+}
+
 /// The git tree of the folder as it is, without [`LEFT_OUT`].
 pub(crate) fn folder_tree(folder: &Path) -> Result<String, StoreError> {
+    keep_whole(folder)?;
     let mut add = vec!["add", "-A", "-f", "--", "."];
     let left_out: Vec<String> = LEFT_OUT
         .iter()

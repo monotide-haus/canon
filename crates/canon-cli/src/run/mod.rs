@@ -88,13 +88,13 @@ pub fn run(cli: Cli) -> ExitCode {
                 ExitCode::from(crate::works::items::run_list(&args))
             }
             crate::cli::ItemCommand::Replace(args) => {
-                ExitCode::from(crate::items::say::run_replace(&args))
+                ExitCode::from(crate::items::replace::run_replace(&args))
             }
             crate::cli::ItemCommand::Defer(args) => {
-                ExitCode::from(crate::items::say::run_defer(&args))
+                ExitCode::from(crate::items::defer::run_defer(&args))
             }
             crate::cli::ItemCommand::Mark(args) => {
-                ExitCode::from(crate::items::say::run_mark(&args))
+                ExitCode::from(crate::items::mark::run_mark(&args))
             }
         },
         Command::Work { action } => works::run(action),

@@ -126,6 +126,11 @@
       "components": "`work_id`, `event_id`"
     },
     {
+      "id": "item-event",
+      "kind": "item_event",
+      "components": "source and item of `item` | `source` + `-`, `event_id`"
+    },
+    {
       "id": "review",
       "kind": "review",
       "components": "`project_id`, `scenario` + `scenario_id` | `change` + `change_id`"

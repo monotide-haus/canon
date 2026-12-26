@@ -1,32 +1,31 @@
-//! `canon items replace`, `defer` and `mark`: each writes one line about an item, or about a whole source.
+//! What `canon items replace`, `defer` and `mark` share: each writes one line about an item, or about a whole source.
 //!
 //! A repeat after a lost answer carries the same key, and the id of the line comes from the key, so the line an earlier call
 //! left is found among the lines themselves.
 
+use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
-use canon_model::{ItemContent, ItemEvent, SessionId, Sha, WorkId};
+use canon_model::{ItemContent, ItemEvent, SessionId, Sha};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
-use chrono::Utc;
 use rusqlite::params;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
 use super::Lines;
-use crate::cli::items::{ItemDeferArgs, ItemMarkArgs, ItemReplaceArgs};
 use crate::cli::works::KeyArgs;
 use crate::cli::{AuthorArgs, RepoArgs};
 use crate::cli_error::{failed, refused, CliError};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
-use crate::works::hold::{self, Caller};
+use crate::works::hold::Caller;
 use crate::works::items::{Items, LeftOut, SCENARIOS};
 use crate::works::place::{writer, Place};
 use crate::works::record::{self, Ids, Recorder};
 use crate::works::report::WorkLine;
-use crate::works::{act, find, found, view};
+use crate::works::{find, view};
 
 /// What an `items replace`, `items defer` or `items mark` recorded.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -58,13 +57,13 @@ pub struct ItemLineReport {
 
 impl Report for ItemLineReport {}
 
-fn not_found(field: &str, why: String, hint: &str) -> CliError {
+pub(crate) fn not_found(field: &str, why: String, hint: &str) -> CliError {
     refused("ITEM_NOT_FOUND", why)
         .field(field)
         .hint(atip::Hint::text(hint))
 }
 
-fn conflict(field: &str, why: String, hint: &str) -> CliError {
+pub(crate) fn conflict(field: &str, why: String, hint: &str) -> CliError {
     refused("ITEM_LINE_CONFLICT", why)
         .field(field)
         .hint(atip::Hint::text(hint))
@@ -109,37 +108,22 @@ pub(crate) fn check_decision(given: Option<&str>) -> Result<(), CliError> {
     )))
 }
 
-/// The items a split names, which are two or more.
-pub(crate) fn check_split(given: &[String]) -> Result<(), CliError> {
-    let first = given.first();
-    if first.is_none() || given.iter().any(|item| Some(item) != first) {
-        return Ok(());
-    }
-    Err(refused(
-        "INPUT_INVALID",
-        "an item is split into two or more, and one is named",
-    )
-    .reason("VALIDATOR")
-    .field("/split")
-    .hint(atip::Hint::text(
-        "write `--split <item>` once for each part; for one new item use `--same` or `--changed`",
-    )))
-}
-
 /// One call that writes a line.
-struct Call<'a> {
-    place: Place,
-    items: Items,
-    left_out: Vec<LeftOut>,
-    lines: Lines,
-    caller: Caller,
+pub(crate) struct Call<'a> {
+    pub(crate) place: Place,
+    pub(crate) items: Items,
+    pub(crate) left_out: Vec<LeftOut>,
+    pub(crate) lines: Lines,
+    pub(crate) caller: Caller,
     session: SessionId,
     key: Option<&'a str>,
     asked: Value,
+    /// [`Self::before`], read at most once.
+    before: OnceCell<Option<Items>>,
 }
 
 impl<'a> Call<'a> {
-    fn begin(
+    pub(crate) fn begin(
         repo: &RepoArgs,
         author: &AuthorArgs,
         key: &'a KeyArgs,
@@ -158,6 +142,7 @@ impl<'a> Call<'a> {
             session,
             key: key.idempotency_key.as_deref(),
             asked,
+            before: OnceCell::new(),
         })
     }
 
@@ -182,7 +167,7 @@ impl<'a> Call<'a> {
     }
 
     /// Records the line `say` gives, unless an earlier call with the same key did. Gives the line, and whether it is new.
-    fn record(
+    pub(crate) fn record(
         &mut self,
         say: impl FnOnce(&Self) -> Result<ItemContent, CliError>,
     ) -> Result<(ItemEvent, bool), CliError> {
@@ -206,12 +191,12 @@ impl<'a> Call<'a> {
         Ok((event, true))
     }
 
-    fn is_item(&self, id: &str) -> bool {
+    pub(crate) fn is_item(&self, id: &str) -> bool {
         self.items.items.iter().any(|item| item.id == id)
     }
 
     /// Refuses `id` when its source does not read, so that nobody can say whether it is there.
-    fn require_read(&self, field: &str, id: &str) -> Result<(), CliError> {
+    pub(crate) fn require_read(&self, field: &str, id: &str) -> Result<(), CliError> {
         let source = id.split('#').next().unwrap_or_default();
         match self.left_out.iter().find(|left| left.source == source) {
             None => Ok(()),
@@ -224,7 +209,7 @@ impl<'a> Call<'a> {
     }
 
     /// Refuses an item that is not in the files now.
-    fn require_new(&self, field: &str, id: &str) -> Result<(), CliError> {
+    pub(crate) fn require_new(&self, field: &str, id: &str) -> Result<(), CliError> {
         if self.is_item(id) {
             return Ok(());
         }
@@ -237,7 +222,7 @@ impl<'a> Call<'a> {
     }
 
     /// Refuses an item that is neither in the files nor in a line.
-    fn require_known(&self, id: &str) -> Result<(), CliError> {
+    pub(crate) fn require_known(&self, id: &str) -> Result<(), CliError> {
         if self.is_item(id) || self.lines.knows(id) {
             return Ok(());
         }
@@ -250,7 +235,7 @@ impl<'a> Call<'a> {
     }
 
     /// Refuses a word that would change nothing: the item is dropped, and that comes before it.
-    fn require_not_dropped(&self, id: &str) -> Result<(), CliError> {
+    pub(crate) fn require_not_dropped(&self, id: &str) -> Result<(), CliError> {
         match self.lines.dropped(id) {
             None => Ok(()),
             Some(line) => Err(conflict(
@@ -265,11 +250,15 @@ impl<'a> Call<'a> {
     }
 
     /// The items as they were where this branch left the default one; none when git shows no such commit.
-    fn before(&self) -> Result<Option<Items>, CliError> {
-        let Some(commit) = fork(self.repo()) else {
-            return Ok(None);
+    pub(crate) fn before(&self) -> Result<Option<&Items>, CliError> {
+        if let Some(before) = self.before.get() {
+            return Ok(before.as_ref());
+        }
+        let before = match fork(self.repo()) {
+            Some(commit) => Some(Items::read_apart_at(self.repo(), &commit)?.0),
+            None => None,
         };
-        Items::read_apart_at(self.repo(), &commit).map(|(items, _)| Some(items))
+        Ok(self.before.get_or_init(|| before).as_ref())
     }
 
     /// The ids of the works that name an item of `names`, its own repository's first.
@@ -303,7 +292,7 @@ impl<'a> Call<'a> {
     }
 
     /// The report of `event`, with what names `item` when the line asks for a look at it.
-    fn report(&self, event: &ItemEvent) -> Result<ItemLineReport, CliError> {
+    pub(crate) fn report(&self, event: &ItemEvent) -> Result<ItemLineReport, CliError> {
         let content = &event.content;
         let mut report = ItemLineReport {
             id: event.event_id.to_string(),
@@ -318,15 +307,14 @@ impl<'a> Call<'a> {
             scenarios: Vec::new(),
             milestones: Vec::new(),
         };
-        let gone;
         let names: Vec<&str> = match content {
             ItemContent::Deferred { .. }
             | ItemContent::Note { .. }
             | ItemContent::Looked { .. } => return Ok(report),
             ItemContent::SourceDropped { source, .. } => {
-                gone = self.before()?.unwrap_or_default();
+                let gone = self.before()?.into_iter().flat_map(|gone| &gone.items);
                 let mut names: Vec<&str> = Vec::new();
-                for item in self.items.items.iter().chain(&gone.items) {
+                for item in self.items.items.iter().chain(gone) {
                     if item.source == *source && !names.contains(&item.id.as_str()) {
                         names.push(&item.id);
                     }
@@ -342,7 +330,7 @@ impl<'a> Call<'a> {
         } else {
             self.before()?
         };
-        for items in [Some(&self.items), before.as_ref()].into_iter().flatten() {
+        for items in [Some(&self.items), before].into_iter().flatten() {
             for scenario in items.items.iter().filter(|item| item.source == SCENARIOS) {
                 let is_below = scenario.above.iter().any(|up| names.contains(&up.as_str()));
                 if is_below && !report.scenarios.contains(&scenario.id) {
@@ -417,220 +405,7 @@ fn milestones(repo: &Path, names: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// What an `items replace` of the item `item` says.
-fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemContent, CliError> {
-    if !call.is_item(item) && !call.lines.knows(item) {
-        let was_there = call
-            .before()?
-            .is_some_and(|before| before.items.iter().any(|held| held.id == item));
-        if !was_there {
-            call.require_read("/item", item)?;
-            return Err(not_found(
-                "/item",
-                format!("there is no item `{item}`, there was none where this branch left the default one, and no line speaks of one"),
-                "`canon items list` shows the items there are; write the old id as it was there",
-            ));
-        }
-    }
-    let (field, to): (&str, &[String]) = match (&args.same, &args.changed) {
-        (Some(to), _) => ("/same", std::slice::from_ref(to)),
-        (None, Some(to)) => ("/changed", std::slice::from_ref(to)),
-        (None, None) if args.dropped => ("/by", &args.by),
-        (None, None) => ("/split", &args.split),
-    };
-    for to in to {
-        call.require_new(field, to)?;
-        if to == item {
-            // an item that came back, or a part that kept the id
-            if args.same.is_some() || !args.split.is_empty() {
-                continue;
-            }
-            return Err(conflict(
-                field,
-                format!("`{item}` cannot take its own place"),
-                &format!("when it kept its id and means something else, use `canon items mark {item} --changed --decision <decision>`"),
-            ));
-        }
-        if call.lines.leads(to, item) {
-            return Err(conflict(
-                field,
-                format!("the lines lead from `{to}` back to `{item}`, so nobody could follow them to an end"),
-                &format!("when `{to}` is there again under its old id, say that first: `canon items replace {to} --same {to}`"),
-            ));
-        }
-    }
-    let item = item.to_string();
-    if let Some(to) = args.same.clone() {
-        return Ok(ItemContent::Same { item, to });
-    }
-    if let Some(to) = args.changed.clone() {
-        return Ok(ItemContent::ChangedInto { item, to });
-    }
-    if args.dropped {
-        return Ok(ItemContent::Dropped {
-            item,
-            decision: args.decision.clone().unwrap_or_default(),
-            by: each_once(&args.by),
-        });
-    }
-    Ok(ItemContent::Split {
-        item,
-        to: each_once(&args.split),
-    })
-}
-
-fn each_once(given: &[String]) -> Vec<String> {
-    let mut once: Vec<String> = Vec::with_capacity(given.len());
-    for item in given {
-        if !once.contains(item) {
-            once.push(item.clone());
-        }
-    }
-    once
-}
-
-/// What an `items replace --source` says.
-fn source_went(
-    call: &Call<'_>,
-    source: &str,
-    args: &ItemReplaceArgs,
-) -> Result<ItemContent, CliError> {
-    let is_of = |items: &Items| items.sources.iter().any(|held| held.id == source);
-    let is_known = is_of(&call.items)
-        || call.left_out.iter().any(|left| left.source == source)
-        || call.lines.knows_source(source)
-        || call.before()?.is_some_and(|before| is_of(&before));
-    if !is_known {
-        return Err(not_found(
-            "/source",
-            format!("there is no source `{source}`, and there was none where this branch left the default one"),
-            "`canon items list` shows the sources there are",
-        ));
-    }
-    Ok(ItemContent::SourceDropped {
-        source: source.to_string(),
-        decision: args.decision.clone().unwrap_or_default(),
-    })
-}
-
-fn replace(args: &ItemReplaceArgs) -> Result<(ItemLineReport, bool), CliError> {
-    let asked = serde_json::json!({
-        "call": "items replace", "item": args.item, "source": args.source, "same": args.same, "changed": args.changed,
-        "split": args.split, "dropped": args.dropped, "decision": args.decision, "by": args.by,
-    });
-    let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
-    let (event, new) = call.record(|call| match (&args.item, &args.source) {
-        (Some(item), _) => went(call, args, item),
-        (None, source) => source_went(call, source.as_deref().unwrap_or_default(), args),
-    })?;
-    Ok((call.report(&event)?, new))
-}
-
-fn defer(args: &ItemDeferArgs) -> Result<(ItemLineReport, bool), CliError> {
-    let until = args.until.date_naive();
-    let asked = serde_json::json!({
-        "call": "items defer", "item": args.item, "until": until, "reason": args.reason,
-    });
-    let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
-    let (event, new) = call.record(|call| {
-        call.require_known(&args.item)?;
-        call.require_not_dropped(&args.item)?;
-        let today = Utc::now().date_naive();
-        if until < today {
-            return Err(refused(
-                "ITEM_DATE_INVALID",
-                format!("{until} is past, so `{}` would not be put off", args.item),
-            )
-            .field("/until")
-            .hint(atip::Hint::text(format!(
-                "name a day from {today} (UTC) on; the item is put off until that day is over"
-            ))));
-        }
-        Ok(ItemContent::Deferred {
-            item: args.item.clone(),
-            until,
-            reason: args.reason.clone(),
-        })
-    })?;
-    Ok((call.report(&event)?, new))
-}
-
-/// The work `given` as whoever looked at `item` for it names it.
-fn looked_for(call: &Call<'_>, item: &str, given: &str) -> Result<WorkId, CliError> {
-    let place = &call.place;
-    let work = found::readable(place, "/for", given)?;
-    let names = call.lines.names(item);
-    let before = call.lines.became(item);
-    let mut is_about = place
-        .db
-        .conn()
-        .prepare_cached("SELECT 1 FROM target WHERE work = ?1 AND repository = ?2 AND item = ?3")
-        .map_err(crate::works::db::DbError::from)?;
-    let mut is_about_it = false;
-    for name in names.iter().chain(before.iter().map(|(from, _)| from)) {
-        is_about_it |= is_about
-            .exists(params![work.key, place.here, name])
-            .map_err(crate::works::db::DbError::from)?;
-    }
-    if work.hidden || !is_about_it {
-        return Err(refused(
-            "WORK_NOT_FOUND",
-            format!("no work `{given}` is about `{item}`"),
-        )
-        .field("/for")
-        .hint(atip::Hint::text(format!(
-            "`canon works list --item {item}` shows the works about it"
-        ))));
-    }
-    let holder = hold::read(place.db.conn(), &work.repository, &work.id)?
-        .filter(|held| !held.is_of(&call.caller))
-        .and_then(|held| held.holder(Utc::now(), place.silent_after))
-        .filter(|holder| !holder.silent);
-    if let Some(holder) = holder {
-        return Err(refused(
-            "WORK_HOLD_CONFLICT",
-            format!(
-                "{} holds the work {} and looks at it",
-                holder.actor, work.id
-            ),
-        )
-        .field("/for")
-        .hint(atip::Hint::text(
-            "whoever works on it says that it still fits; anybody may once nobody holds it",
-        )));
-    }
-    WorkId::parse(&work.id).map_err(|error| failed("INTERNAL", error.to_string()))
-}
-
-fn mark(args: &ItemMarkArgs) -> Result<(ItemLineReport, bool), CliError> {
-    let asked = serde_json::json!({
-        "call": "items mark", "item": args.item, "note": args.note, "changed": args.changed, "looked": args.looked,
-        "reason": args.reason, "decision": args.decision, "for": args.for_work,
-    });
-    let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
-    let (event, new) = call.record(|call| {
-        call.require_known(&args.item)?;
-        let item = args.item.clone();
-        if args.note {
-            call.require_not_dropped(&item)?;
-            return Ok(ItemContent::Note {
-                item,
-                reason: args.reason.clone().unwrap_or_default(),
-            });
-        }
-        if args.changed {
-            return Ok(ItemContent::Changed {
-                item,
-                decision: args.decision.clone().unwrap_or_default(),
-            });
-        }
-        let work = looked_for(call, &item, args.for_work.as_deref().unwrap_or_default())?;
-        Ok(ItemContent::Looked { item, work })
-    })?;
-    Ok((call.report(&event)?, new))
-}
-
-fn say(report: &ItemLineReport) {
+pub(crate) fn say(report: &ItemLineReport) {
     let what = report
         .item
         .clone()
@@ -669,16 +444,4 @@ fn say(report: &ItemLineReport) {
             crate::say!(false, "  {what} {id}");
         }
     }
-}
-
-pub(crate) fn run_replace(args: &ItemReplaceArgs) -> u8 {
-    act::emit("canon items replace", args.json, replace(args), say)
-}
-
-pub(crate) fn run_defer(args: &ItemDeferArgs) -> u8 {
-    act::emit("canon items defer", args.json, defer(args), say)
-}
-
-pub(crate) fn run_mark(args: &ItemMarkArgs) -> u8 {
-    act::emit("canon items mark", args.json, mark(args), say)
 }

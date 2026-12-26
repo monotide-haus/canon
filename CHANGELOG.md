@@ -2,6 +2,27 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.66.0 (unreleased)
+
+canon knows where an item of a design went when the design changes (`canon-0-66-milestones`).
+
+### Before you upgrade
+
+- A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=item_event/`. `canon init` and `canon migrate` add it, and `canon init-check` says when it is missing.
+
+### Added
+
+- `canon items replace` says where an item went: `--same` when only its name or place changed, `--changed`, `--split` or `--dropped` with a decision. `--source` drops a whole source. `canon items defer` puts an item off until a day is over. `canon items mark` says that there is nothing to build, that an item means something else now, or that somebody looked at it since. Each is one record of the new kind `item_event`.
+- `canon items list` knows six states instead of three: `dropped`, `note` and `deferred` are new, for the option `--item-state` too. `grounds` names what a state stands on, and `notLookedAtSince` the works and scenarios nobody looked at since the item changed.
+
+### Changed
+
+- An item is `built` also when every scenario right below it has evidence and a review and its change shipped, or when the last survey says it is done and gives a proof. Before, only a finished work counted.
+
+### Fixed
+
+- With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
+
 ## 0.65.0 (unreleased)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).

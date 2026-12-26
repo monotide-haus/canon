@@ -4,7 +4,10 @@
 //! Each such word is a record of its own, a line ([`canon_model::ItemEvent`]). [`Lines`] reads them and follows them, and
 //! [`States`] says with them and with the works which of the six states an item has. No opening of a work reads a line.
 
+pub(crate) mod defer;
 mod lines;
+pub(crate) mod mark;
+pub(crate) mod replace;
 pub(crate) mod say;
 pub(crate) mod scenarios;
 

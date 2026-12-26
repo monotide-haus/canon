@@ -1,6 +1,6 @@
 //! Persistent ATIP-0043 1 idempotency-key store (`.canon/migrate/idempotency/`).
 //!
-//! Every operation that accepts `--idempotency-key` (`idempotencyKey`), but those of `canon works` and `canon items` on a server (`works::record`, `items::say`), runs under `PLAN_LOCK`
+//! Every operation that accepts `--idempotency-key` (`idempotencyKey`), but those of `canon works` and `canon items` on a server (`works::record`), runs under `PLAN_LOCK`
 //! (`crate::write_lock::hold_for_call`). Before the handler executes, [`begin`] checks
 //! `.canon/migrate/idempotency/<key_hash>.json`:
 //!
