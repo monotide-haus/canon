@@ -141,6 +141,8 @@ impl Report for ItemListReport {}
 pub struct Items {
     pub items: Vec<Item>,
     pub sources: Vec<Source>,
+    /// Whether `canon.yaml` names a source `issues`, one that did not read too.
+    names_issues: bool,
 }
 
 /// A source that could not be read.
@@ -632,9 +634,9 @@ fn sections_of_brief(
 }
 
 impl Items {
-    /// Whether `canon.yaml` has a source `issues` that was read: an item of it is then looked up like any other.
+    /// Whether `canon.yaml` names a source `issues`: an `issues#<number>` is then looked up like any other item.
     pub(crate) fn has_issue_source(&self) -> bool {
-        self.sources.iter().any(|source| source.id == "issues")
+        self.names_issues
     }
 
     /// The items of the repository at `repo`.
@@ -681,6 +683,7 @@ impl Items {
             reading.leave_out(SCENARIOS, error, &mut left_out);
         }
         reading.standing();
+        reading.found.names_issues = configured.iter().any(|source| source.id == "issues");
         while let Err((source, error)) = reading.found.check(&left_out) {
             reading.leave_out(&source, error, &mut left_out);
         }
@@ -793,7 +796,7 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     let repo = resolve_repo_root(&args.repo);
     let items = Items::read(&repo)?;
     let states = item_state::states(&repo, &items, &[])?;
-    let Items { items, sources } = items.select(args.source.as_deref(), args.below.as_deref())?;
+    let Items { items, sources, .. } = items.select(args.source.as_deref(), args.below.as_deref())?;
     let items = items
         .into_iter()
         .map(|item| ListedItem {
