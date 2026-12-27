@@ -56,7 +56,7 @@ canon 서버에 들어오려면 지금은 사람이 `canon-server tokens create`
 
 ## Step detail
 
-User names: `workloadIssuers`, `issuer`, `jwksUrl`, `tokenFile`, `caFile`, `allow`, `namespace`, `repositories`, `CANON_TOKEN_FILE`, `credentials.json`, `url`, `signOn.issuer`, `githubActionsIssuer`, `AUTHENTICATION_REQUIRED`, `OWNER_DENIED`, `ACTOR_DENIED`, `UPSTREAM_UNAVAILABLE`, `REMOTE_CREDENTIALS_INVALID`, `EXPIRED`, `INVALID`, `pod:<namespace>/<pod>`, `/etc/canon/platform/`, `/etc/canon/platform/token`, `/etc/canon/platform/ca.crt`, `settings.workloadIssuers`, `ca.crt`, `token`, `kubernetes.io.namespace`, `kubernetes.io.pod.name`, `<owner>/<name>`, `acme/widget`, `sandboxes`, `https://kubernetes.default.svc.cluster.local`, `https://kubernetes.default.svc/openid/v1/jwks`, `pod:`, `--relayed-via`, `--approver`, `--signature-file`, `approval`, `purge`, `artifacts prune`, `ledger compact`, `canon login`
+User names: `workloadIssuers`, `issuer`, `jwksUrl`, `tokenFile`, `caFile`, `allow`, `namespace`, `repositories`, `CANON_TOKEN_FILE`, `credentials.json`, `url`, `signOn.issuer`, `githubActionsIssuer`, `AUTHENTICATION_REQUIRED`, `OWNER_DENIED`, `ACTOR_DENIED`, `UPSTREAM_UNAVAILABLE`, `REMOTE_CREDENTIALS_INVALID`, `EXPIRED`, `INVALID`, `pod:<namespace>/<pod>`, `/etc/canon/platform/`, `/etc/canon/platform/token`, `/etc/canon/platform/ca.crt`, `settings.workloadIssuers`, `ca.crt`, `token`, `kubernetes.io.namespace`, `kubernetes.io.pod.name`, `<owner>/<name>`, `acme/widget`, `sandboxes`, `https://kubernetes.default.svc.cluster.local`, `https://kubernetes.default.svc/openid/v1/jwks`, `pod:`, `--relayed-via`, `--approver`, `--signature-file`, `approval`, `purge`, `artifacts prune`, `ledger compact`, `canon login`, `progress.db`
 
 ### F1 설정
 
@@ -82,7 +82,7 @@ workloadIssuers:
 - 서버는 토큰의 `iss`가 목록의 발급자일 때 그 발급자로 검사한다. 서명(RS256, ES256), `iss`, `aud`(서버의 `url`), `exp`, `nbf`를 본다. 그 뒤 `kubernetes.io.namespace`와 `kubernetes.io.pod.name`을 읽는다. 파드에 묶이지 않은 토큰은 이름을 지을 수 없어 거절한다.
 - audience나 issuer가 다르면 `AUTHENTICATION_REQUIRED`(`INVALID`)다. 서명, `alg`, `nbf`에 걸려도 같다.
 - 만료면 `AUTHENTICATION_REQUIRED`(`EXPIRED`), 적지 않은 네임스페이스나 저장소면 `OWNER_DENIED`다.
-- 권한은 에이전트 토큰(읽기 전용이 아닌 것)과 같다. 읽기, gate, 기록 쓰기와 업로드, 일의 claim·save·hand·close, 사람의 답을 `--relayed-via`로 옮겨 적기, 정책이 위임한 승인이다. 기록을 덜어 내는 `purge`, `artifacts prune`, `ledger compact`도 지금 에이전트 토큰에 열려 있어 기계에도 열린다. 덜어 낸 것은 서버의 기록 이력에서 되살릴 수 있다. 사람의 직접 답(`--approver`만 적기, `--signature-file`, `approval`)은 `ACTOR_DENIED`이고, 웹의 승인은 사인온한 사람만 한다. ==**지금 사람만 하는 일은 하나도 더 열리지 않는다.**==
+- 권한은 에이전트 토큰(읽기 전용이 아닌 것)과 같다. 읽기, gate, 기록 쓰기와 업로드, 일의 claim·save·hand·close, 사람의 답을 `--relayed-via`로 옮겨 적기, 정책이 위임한 승인이다. 기록을 덜어 내는 `purge`, `artifacts prune`, `ledger compact`도 지금 에이전트 토큰에 열려 있어 기계에도 열린다. `artifacts prune`이 지운 파일과 `ledger compact`가 archive로 옮긴 판, `purge`가 원장에서 지운 기록은 서버의 기록 이력에 남아 되살릴 수 있다. `purge`가 `progress.db`에서 지운 것은 그 이력에 없어 이력으로는 되돌릴 수 없다. 서버 backup은 다음 번에 덮어쓰므로, 그 전의 backup이나 따로 떠 둔 볼륨 사본이 있을 때만 거기서 꺼낸다. 사람의 직접 답(`--approver`만 적기, `--signature-file`, `approval`)은 `ACTOR_DENIED`이고, 웹의 승인은 사인온한 사람만 한다. ==**지금 사람만 하는 일은 하나도 더 열리지 않는다.**==
 - 이름 `pod:<namespace>/<pod>`는 에이전트 토큰의 이름이 될 수 없다. 토큰 이름에는 `:`과 `/`를 쓸 수 없다.
 - 토큰은 세션이 아니라 파드의 것이다. 지금의 기계 토큰과 같다. 자기 일을 자기가 심사하지 못하는 규칙은 지금처럼 actor와 session으로 본다. 한 파드의 세션들은 같은 이름을 쓰므로, 거짓 session은 파드까지만 되짚을 수 있다. 문서에도 이렇게 적는다.
 - 서버의 로그와 답에는 토큰의 값이 나오지 않는다.
