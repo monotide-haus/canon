@@ -181,7 +181,7 @@ pub struct Items {
     /// and else it is a reason.
     pub(crate) retired_words: BTreeMap<String, Vec<String>>,
     /// Whether `canon.yaml` names a source `issues`, one that did not read too.
-    names_issues: bool,
+    pub(crate) names_issues: bool,
     /// The changes the flow tags of a scenario name, by the id of its item.
     pub(crate) changes: HashMap<String, Vec<String>>,
     /// The places the brief of a change links where nothing is now, by the change.
