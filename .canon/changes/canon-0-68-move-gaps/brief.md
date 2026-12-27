@@ -65,20 +65,21 @@ User names: `canon-server`, `serve`, `import`, `export`, `migrate`, `status`, `t
 
 ### F4 이름만 다른 똑같은 기록
 
-- ledger의 기록과 바이트가 같은데 이름이 내용과 맞지 않는 파일은 `migrate`와 `import`가 지우고, 다른 겹친 기록과 함께 센다.
+- 이름이 내용과 맞지 않는 파일은 `migrate`와 `import`가, 같은 내용이 제 이름으로 원장에 있을 때만 지우고, 그 기록은 남는다. 지운 것은 다른 겹친 기록과 함께 센다.
 - ==**그 내용을 가진 것이 하나뿐인 기록은 지우지 않는다.**==
 - 이름이 내용과 맞지 않고 같은 것이 ledger에 없으면 두고, `RECORD_MISNAMED` 알림이 그 파일을 말한다. `import`의 답에도 있다.
 
 ## Acceptance
 
 - F1: 빈 `data`로 켠 서버에 `status`를 물으면 503 `RECORDS_FETCHING`이 오고, 다 가져온 뒤에는 성공한다. ==**지금은 `REPOSITORY_NOT_FOUND`다.**==
-- F1 실패 경로: git host가 답하지 않으면 `RECORDS_FETCH_FAILED`이고 로그에 원인이 있다. 설정에 없는 이름은 `REPOSITORY_NOT_FOUND`다. 폴더가 빈 동안의 `import`는 거절된다.
+- F1 실패 경로: git host가 답하지 않으면 `RECORDS_FETCH_FAILED`이고 로그에 원인이 있다. 설정에 없는 이름은 `REPOSITORY_NOT_FOUND`다. git host에 기록이 있는 동안의 `import`는 거절된다.
 - F2: 420개, 2.3 MB를 물으면 한 번에 모두 온다. 지금은 `BATCH_UNSUPPORTED`다.
 - F2 실패 경로: 가운데 없는 id가 하나 있어도 호출은 성공하고 그 자리만 `error`다. 8 MiB를 넘게 물으면 다음 cursor가 온다.
 - F3: `init`한 `AGENTS.md`를 두 formatter가 그대로 둔다. 다시 `init`하면 바뀌지 않는다.
 - F3 실패 경로: 블록 밖의 글은 한 바이트도 바뀌지 않는다.
 - F4: 겹친 기록이 있는 저장소를 `import`하면 gate의 위반이 옮기기 전과 같고 답이 지운 수를 센다.
 - F4 실패 경로: 내용이 다른 파일과, 같은 내용이 그것 하나뿐인 파일은 남고 답에 이름이 나온다.
+- F4 실패 경로: 둘 다 이름이 틀리면 둘 다 남는다. 답에 둘 다 이름이 나오고, 하나도 지우지 않는다.
 
 ## Questions and assumptions
 
