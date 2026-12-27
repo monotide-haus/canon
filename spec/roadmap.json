@@ -16,42 +16,29 @@
   ],
   "milestones": [
     {
-      "id": "record-format-and-dsse",
-      "title": "기록의 형식을 하나로 정하고, 누가 승인했는지 서명으로 남긴다",
+      "id": "atip-and-core-gates",
+      "title": "증거와 리뷰와 지적이 갖춰져야 일이 끝난 것으로 본다",
       "order": 1,
       "priority": "P0",
       "stage": "proof",
       "links": {
-        "canon": [
-          "record-format",
-          "format-corpus",
-          "vocab-typed"
-        ],
         "release": {
           "tagPrefix": "v",
-          "version": "0.58.0"
+          "version": "0.49.0"
         }
       }
     },
     {
-      "id": "atip-and-core-gates",
-      "title": "증거와 리뷰와 지적이 갖춰져야 일이 끝난 것으로 본다",
+      "id": "record-format-and-dsse",
+      "title": "기록의 형식을 하나로 정하고, 누가 승인했는지 서명으로 남긴다",
       "order": 2,
       "priority": "P0",
-      "dependsOn": [
-        "record-format-and-dsse"
-      ],
       "stage": "proof",
       "links": {
-        "canon": [
-          "atip-contract",
-          "atip-schema",
-          "atip-input",
-          "gate-trust-spine",
-          "evidence-attestation",
-          "review-attestation",
-          "finding-lifecycle"
-        ]
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.58.0"
+        }
       }
     },
     {
@@ -64,12 +51,6 @@
       ],
       "stage": "proof",
       "links": {
-        "canon": [
-          "workflows"
-        ],
-        "changes": [
-          "canon-0-59-workflow-gates"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.59.0"
@@ -86,12 +67,6 @@
       ],
       "stage": "proof",
       "links": {
-        "canon": [
-          "roadmap"
-        ],
-        "changes": [
-          "canon-0-60-roadmap-gates"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.60.0"
@@ -105,11 +80,6 @@
       "priority": "P1",
       "stage": "server",
       "links": {
-        "changes": [
-          "canon-0-63-server",
-          "canon-0-63-1-records-host",
-          "canon-0-63-1-evidence-storage"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.63.1"
@@ -126,10 +96,6 @@
       ],
       "stage": "works",
       "links": {
-        "changes": [
-          "canon-0-64-works",
-          "canon-0-65-moving-in"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.65.0"
@@ -146,12 +112,6 @@
       ],
       "stage": "works",
       "links": {
-        "changes": [
-          "canon-0-66-milestones",
-          "canon-0-66-roadmap-stages",
-          "canon-0-66-deleted-tests",
-          "canon-0-66-one-change"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.66.0"
@@ -168,10 +128,6 @@
       ],
       "stage": "works",
       "links": {
-        "changes": [
-          "canon-0-67-directives",
-          "canon-0-67-approvals"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.67.0"
@@ -185,13 +141,6 @@
       "priority": "P1",
       "stage": "proof",
       "links": {
-        "changes": [
-          "canon-0-68-seen-before-shipping",
-          "canon-0-68-machine-sign-in",
-          "canon-0-68-import-vocabulary",
-          "canon-0-68-move-gaps",
-          "canon-0-68-roadmap-design"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.68.0"
@@ -205,9 +154,10 @@
       "priority": "P1",
       "stage": "server",
       "links": {
-        "changes": [
-          "canon-0-68-read-what-changed"
-        ]
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
       }
     }
   ]
