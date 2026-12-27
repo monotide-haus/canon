@@ -68,7 +68,7 @@ The answer is all or nothing. When the lake does not answer within 45 seconds, o
 
 | the log says | do |
 |---|---|
-| `the catalogue does not answer`, `the bucket does not answer` | nothing is lost. The records stay in git, and the run of the next day sends them |
+| `the catalogue does not answer`, `the bucket does not answer` | nothing is lost. The records stay in git, and the server soon tries again until a run sends them |
 | `the catalogue refuses the user or the password`, `the bucket refuses the key` | change the file in the Secret. The server reads it at the next use |
 | `the DuckLake has the format of another version than this server's DuckDB` | the lake was written by another DuckDB. The server never changes a lake's format: use the server version that wrote it, or migrate the lake yourself |
 | `"unsound":[...]` | these files hold a record canon refuses, or do not have the bytes their name says. They stay in git, and `canon gate check` names them |
