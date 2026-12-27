@@ -420,7 +420,7 @@ fn evidence_steps_09_only_a_scenario_evidence_is_required_of_turns_the_gate_red(
 }
 
 #[test]
-fn evidence_steps_10_evidence_about_a_commit_without_the_scenario_is_refused() {
+fn evidence_steps_10_evidence_about_a_commit_without_the_scenario_is_of_the_text_as_it_stands() {
     let dir = project();
     let repo = dir.path();
     let before = git(repo, &["rev-parse", "HEAD"]);
@@ -467,21 +467,32 @@ fn evidence_steps_10_evidence_about_a_commit_without_the_scenario_is_refused() {
         args.extend(rev.into_iter().flat_map(|rev| ["--rev", rev]));
         run(repo, &args)
     };
-    let ledger = repo.join(".canon/ledger/kind=evidence");
     for (command, of) in [("add", &one[..]), ("add-all", &all[..])] {
         for rev in [&before, &unreadable] {
-            let refused = body(&add(command, of, Some(rev)));
-            let error = &refused["error"];
-            assert_eq!(error["code"], "SCENARIO_NOT_FOUND", "{command}: {refused}");
-            assert!(
-                error["message"].as_str().unwrap().contains(scenario),
-                "{refused}"
-            );
-            assert!(!ledger.exists(), "{command}: nothing is written");
+            let recorded = add(command, of, Some(rev));
+            assert!(recorded.status.success(), "{}", body(&recorded));
+            assert_eq!(stale(repo), Vec::<Value>::new(), "{command}");
+            edit(repo, "Then the cart is empty", "Then the cart stays empty");
+            assert_eq!(stale(repo).len(), 1, "{command}");
+            edit(repo, "Then the cart stays empty", "Then the cart is empty");
         }
     }
-    let recorded = add("add", &one, None);
-    assert!(recorded.status.success(), "{}", body(&recorded));
-    let named = add("add-all", &all, Some("HEAD~0"));
-    assert!(named.status.success(), "{}", body(&named));
+}
+
+#[test]
+fn evidence_steps_11_a_server_takes_the_steps_from_its_records() {
+    let dir = project();
+    let repo = dir.path();
+    let commit = git(repo, &["rev-parse", "HEAD"]);
+    edit(repo, STEP_EDITS[0].0, STEP_EDITS[0].1);
+    let added = hermetic::canon()
+        .args(["evidence", "add", "--scenario", SCENARIO, "--project", "root"])
+        .args(["--class", "test-run", "--ref", "cargo test", "--rev", &commit])
+        .args(["--role", "implementer", "--actor", "impl", "--session", "s", "--json"])
+        .env("CANON_SERVED", "1")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon");
+    assert!(added.status.success(), "{}", body(&added));
+    assert_eq!(stale(repo), Vec::<Value>::new());
 }

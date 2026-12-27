@@ -294,42 +294,20 @@ fn bind_refusal(error: &crate::evidence_attach::BindError) -> CliError {
     }
 }
 
-/// [`crate::inventory::steps_digests`] of the text evidence of `scenarios` about `commit` is of (0.68). A commit `--rev` names that
-/// lacks the text of one of them, or holds it in a file that does not read, is refused: its evidence would be of steps nobody can tell.
-/// Without `--rev` such a scenario has no digest and is recorded as before.
-fn steps_digests<'a>(
+/// The steps digest of each scenario of `project`, by id, for evidence about `commit` (0.68): of the text in a commit `--rev`
+/// names, and of the text as it stands for a scenario that commit has no readable text of. A server judges every commit by the
+/// text as it stands: the scenarios are among its records, and a copy left in the product's commit is not theirs.
+fn steps_digests(
     repo: &Path,
     commit: &crate::git_rev::Bound,
     project: &ProjectId,
-    scenarios: impl IntoIterator<Item = &'a ScenarioId>,
 ) -> Result<BTreeMap<String, SpecDigest>, crate::cli_error::CliError> {
-    let at = commit.named.then(|| commit.sha.as_str());
-    let Some(digests) = crate::inventory::steps_digests(repo, project, at)? else {
-        return Ok(BTreeMap::new());
-    };
-    let Some(sha) = at else {
-        return Ok(digests);
-    };
-    let absent: Vec<String> = scenarios
-        .into_iter()
-        .filter(|id| !digests.contains_key(id.as_str()))
-        .map(|id| format!("`{}`", id.as_str()))
-        .collect();
-    if absent.is_empty() {
-        return Ok(digests);
+    let mut digests = crate::inventory::steps_digests(repo, project, None)?.unwrap_or_default();
+    if commit.named && !crate::served::served() {
+        let there = crate::inventory::steps_digests(repo, project, Some(commit.sha.as_str()))?;
+        digests.extend(there.unwrap_or_default());
     }
-    Err(crate::cli_error::refused(
-        "SCENARIO_NOT_FOUND",
-        format!(
-            "commit {sha} has no text of {} in spec root `{}` that reads, so the steps this evidence is of cannot be told; no record is written",
-            absent.join(", "),
-            project.as_str()
-        ),
-    )
-    .field("/rev")
-    .hint(atip::Hint::text(
-        "name a commit that has the scenario, or leave --rev out for evidence of the working tree",
-    )))
+    Ok(digests)
 }
 
 /// The declared evidence that waits in staging for `canon gate promote`: recorded, though no gate counts it yet. A record that
@@ -1638,7 +1616,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     };
     let steps_digest = match (&args.project_id, &args.scenario_id) {
         (Some(project), Some(scenario)) => {
-            match steps_digests(&repo, &args.commit, project, [scenario]) {
+            match steps_digests(&repo, &args.commit, project) {
                 Ok(mut digests) => digests.remove(scenario.as_str()),
                 Err(error) => return error.emit(&args.full(), args.json),
             }
@@ -3130,7 +3108,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     }
     let authority = crate::authority::for_policy(repo);
     let recorded: Vec<ScenarioId> = kept.iter().map(|&i| scenario_ids[i].clone()).collect();
-    let steps = match steps_digests(repo, &args.commit, project_id, &recorded) {
+    let steps = match steps_digests(repo, &args.commit, project_id) {
         Ok(steps) => steps,
         Err(error) => return error.emit(operation, args.json),
     };
