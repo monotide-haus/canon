@@ -308,10 +308,40 @@ pub fn write_overlay(
     decl: &OverlayDecl,
     body: RawRecord,
 ) -> Result<NamespacedWriteReceipt, OverlayWriteError> {
-    validate_overlay_body(decl, &body).map_err(OverlayWriteError::Validation)?;
-    let natural_key = derive_natural_key(decl, &body);
-    tier.write_namespaced(&decl.identity, &natural_key, body)
-        .map_err(OverlayWriteError::Store)
+    write_overlays(tier, decl, &[body])
+        .pop()
+        .expect("one answer for one body")
+}
+
+/// [`write_overlay`] for every body of one overlay, one answer for each, in order: a body that is refused or cannot be
+/// written leaves the others as they are. Their files are synced together ([`GitTier::write_namespaced_batch`]).
+pub fn write_overlays(
+    tier: &GitTier,
+    decl: &OverlayDecl,
+    bodies: &[RawRecord],
+) -> Vec<Result<NamespacedWriteReceipt, OverlayWriteError>> {
+    let checked: Vec<_> = bodies
+        .iter()
+        .map(|body| validate_overlay_body(decl, body).map(|()| derive_natural_key(decl, body)))
+        .collect();
+    let records: Vec<(&[String], &RawRecord)> = checked
+        .iter()
+        .zip(bodies)
+        .filter_map(|(key, body)| key.as_ref().ok().map(|key| (key.as_slice(), body)))
+        .collect();
+    let mut written = tier
+        .write_namespaced_batch(&decl.identity, &records)
+        .into_iter();
+    checked
+        .into_iter()
+        .map(|checked| match checked {
+            Ok(_) => written
+                .next()
+                .expect("one answer for each record")
+                .map_err(OverlayWriteError::Store),
+            Err(diagnostics) => Err(OverlayWriteError::Validation(diagnostics)),
+        })
+        .collect()
 }
 
 /// [`write_overlay`] under `--dry-run`: the same validation and refusal and

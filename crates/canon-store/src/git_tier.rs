@@ -2,6 +2,8 @@
 //! `.canon/ledger`, the store of the ten committed record kinds. It needs no
 //! network and no database.
 
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -164,6 +166,8 @@ pub struct GitTier {
     root: PathBuf,
     /// [`GitTier::before_0631`].
     one_file_a_record: bool,
+    /// What is known of the evidence files here and in the archive beside ([`crate::outline`]).
+    outline: Option<Arc<crate::outline::EvidenceOutline>>,
 }
 
 /// Re-anchor a per-record violation on the file that holds the record.
@@ -413,8 +417,11 @@ pub fn reads_under(root: &Path) -> Reads {
         })
 }
 
-/// The bytes of one record file, counted.
-fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
+/// The bytes of one record file, or of a file that says how records are judged, counted.
+///
+/// # Errors
+/// What reading the file fails with.
+pub fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
     let bytes = crate::eio::read(absolute)?;
     count_read(absolute, &bytes);
     Ok(bytes)
@@ -565,6 +572,7 @@ impl GitTier {
         Self {
             root: root.into(),
             one_file_a_record: false,
+            outline: None,
         }
     }
 
@@ -575,6 +583,7 @@ impl GitTier {
         Self {
             root: root.into(),
             one_file_a_record: true,
+            outline: None,
         }
     }
 
@@ -583,7 +592,17 @@ impl GitTier {
         Self {
             root,
             one_file_a_record: self.one_file_a_record,
+            outline: self.outline.clone(),
         }
+    }
+
+    pub(crate) fn set_outline(&mut self, outline: Arc<crate::outline::EvidenceOutline>) {
+        self.outline = Some(outline);
+    }
+
+    /// What this tier was told of the record files.
+    pub fn outline(&self) -> Option<&crate::outline::EvidenceOutline> {
+        self.outline.as_deref()
     }
 
     /// Whether `kind` is kept as evidence files here.
@@ -1156,11 +1175,82 @@ impl GitTier {
         key: &[String],
         body: RawRecord,
     ) -> Result<NamespacedWriteReceipt, StoreError> {
-        let (receipt, absolute, canonical) = self.plan_namespaced(namespaced_kind, key, &body)?;
-        if !receipt.deduped {
-            crate::atomic::write_atomic(&absolute, &canonical)?;
+        self.write_namespaced_batch(namespaced_kind, &[(key, &body)])
+            .pop()
+            .expect("one answer for one record")
+    }
+
+    /// [`GitTier::write_namespaced`] for many records of one kind, `(natural_key, body)`: one answer for each, in order, a
+    /// record that is refused or cannot be written leaving the others as they are. The files are synced together
+    /// ([`crate::atomic::write_atomic_all`]), so none is known to be on disk before the call returns.
+    pub fn write_namespaced_batch(
+        &self,
+        namespaced_kind: &str,
+        records: &[(&[String], &RawRecord)],
+    ) -> Vec<Result<NamespacedWriteReceipt, StoreError>> {
+        // what this call is about to write: a second record of one path is a resubmission of the first, or a conflict
+        let mut planned: BTreeMap<PathBuf, Vec<u8>> = BTreeMap::new();
+        let mut answers: Vec<_> = records
+            .iter()
+            .map(|(key, body)| {
+                let (mut receipt, absolute, canonical) =
+                    self.plan_namespaced(namespaced_kind, key, body)?;
+                if !receipt.deduped {
+                    match planned.entry(absolute) {
+                        Entry::Vacant(free) => {
+                            free.insert(canonical);
+                        }
+                        Entry::Occupied(taken) if *taken.get() == canonical => {
+                            receipt.deduped = true;
+                        }
+                        Entry::Occupied(_) => {
+                            return Err(StoreError::KeyConflict {
+                                location: receipt.location,
+                            })
+                        }
+                    }
+                }
+                Ok(receipt)
+            })
+            .collect();
+        let files: Vec<(&Path, &[u8])> = planned
+            .iter()
+            .map(|(path, bytes)| (path.as_path(), bytes.as_slice()))
+            .collect();
+        let failed: HashMap<&Path, std::io::Error> = files
+            .iter()
+            .zip(crate::atomic::write_atomic_all(&files))
+            .filter_map(|((path, _), written)| written.err().map(|e| (*path, e)))
+            .collect();
+        if !failed.is_empty() {
+            for answer in &mut answers {
+                let Ok(receipt) = answer else { continue };
+                if let Some(e) = failed.get(self.absolute(Path::new(&receipt.location)).as_path()) {
+                    *answer = Err(std::io::Error::new(e.kind(), e.to_string()).into());
+                }
+            }
         }
-        Ok(receipt)
+        // A record found written may be one whose call ended before its directories were synced.
+        let found: BTreeSet<PathBuf> = answers
+            .iter()
+            .flatten()
+            .filter(|receipt| receipt.deduped)
+            .flat_map(|receipt| Path::new(&receipt.location).ancestors().skip(1))
+            .map(|dir| self.root.join(dir))
+            .collect();
+        for dir in &found {
+            let Err(e) = crate::atomic::sync_dir(dir) else {
+                continue;
+            };
+            for answer in &mut answers {
+                if answer.as_ref().is_ok_and(|receipt| {
+                    receipt.deduped && self.absolute(Path::new(&receipt.location)).starts_with(dir)
+                }) {
+                    *answer = Err(std::io::Error::new(e.kind(), e.to_string()).into());
+                }
+            }
+        }
+        answers
     }
 
     /// What [`GitTier::write_namespaced`] would do, without writing: the
@@ -2593,6 +2683,34 @@ mod tests {
             "scenario_id": scenario_id,
             "covered": covered,
         }))
+    }
+
+    /// A call that ended between its renames and its directory syncs left names a power cut can still take: the next one
+    /// syncs the directories of what it finds written.
+    #[cfg(all(unix, debug_assertions))]
+    #[test]
+    fn a_resubmitted_record_has_its_directories_synced_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let tier = GitTier::new(dir.path());
+        let body = overlay_body("root", "world.hotdeal.01", true);
+        let key = ["root".to_string(), "world.hotdeal.01".to_string()];
+        tier.write_namespaced("porting.coverage", &key, body.clone())
+            .unwrap();
+        crate::atomic::trace::take();
+        let again = tier
+            .write_namespaced("porting.coverage", &key, body)
+            .unwrap();
+        assert!(again.deduped);
+        let synced = crate::atomic::trace::take();
+        for folder in [
+            dir.path().join("kind=porting.coverage"),
+            dir.path().to_path_buf(),
+        ] {
+            assert!(
+                synced.contains(&crate::atomic::trace::Event::DirSync(folder.clone())),
+                "{folder:?}: {synced:?}"
+            );
+        }
     }
 
     #[test]

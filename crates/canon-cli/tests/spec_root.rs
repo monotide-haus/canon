@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -108,7 +110,10 @@ fn written(repo: &Path) -> Vec<PathBuf> {
     walk(&repo.join(".canon"), &mut files);
     files.retain(|p| {
         let s = p.to_string_lossy();
-        !s.contains("kind=scenario") && !s.ends_with("scenario-index.lock") && !s.contains("audit")
+        !s.contains("kind=scenario")
+            && !s.ends_with("scenario-index.lock")
+            && !s.contains("audit")
+            && !records::is_derived_index(p)
     });
     files.sort();
     files

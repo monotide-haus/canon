@@ -27,6 +27,8 @@
 mod harness;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -308,13 +310,6 @@ fn age_records(repo: &Path) {
     }
 }
 
-/// The record index is rebuildable and ignored by git, so a refused or repeated call may write it (`ALLOWED_WRITES` of `read_effects.rs`).
-fn derived_index(path: &Path) -> bool {
-    [".canon/index/records.json", ".canon/index/.gitignore"]
-        .iter()
-        .any(|index| path == Path::new(index))
-}
-
 struct Snap {
     repo: std::collections::BTreeMap<PathBuf, Option<Vec<u8>>>,
     scratch: std::collections::BTreeMap<PathBuf, Option<Vec<u8>>>,
@@ -556,7 +551,7 @@ fn a_refused_write_leaves_the_tree_and_git_status_unchanged() {
             continue;
         }
         for snap in [&mut before, &mut after] {
-            snap.repo.retain(|path, _| !derived_index(path));
+            snap.repo.retain(|path, _| !records::is_derived_index(path));
         }
         let diff = differences(&before, &after);
         if !diff.is_empty() {
@@ -985,7 +980,7 @@ fn a_declared_idempotent_write_leaf_is_a_no_op_the_second_time() {
         let mut diff: Vec<PathBuf> = changed(&after_first, &tree(&c.dir));
         // sqlite's own files (the db, its WAL and shared-memory index) change with every open and close of the progress store, whatever the rows say.
         diff.retain(|p| {
-            !p.to_string_lossy().starts_with(".canon/progress.db") && !derived_index(p)
+            !p.to_string_lossy().starts_with(".canon/progress.db") && !records::is_derived_index(p)
         });
         for (leaf_name, prefix, _) in IDEMPOTENCY_ALLOWED_DIFF {
             if *leaf_name == name {

@@ -88,8 +88,8 @@ pub use manifest::schema::{AttachesTo, FieldDecl, OverlayEntry, PluginManifest};
 pub use manifest::snapshot::{OverlayDecl, PluginSnapshot, ResolvedPlugin};
 pub use manifest::types::{type_accepts, Type};
 pub use overlay::{
-    check_overlay, compose_overlay_body, validate_overlay_body, write_overlay, OverlayEnvelope,
-    OverlayWriteError,
+    check_overlay, compose_overlay_body, validate_overlay_body, write_overlay, write_overlays,
+    OverlayEnvelope, OverlayWriteError,
 };
 pub use project::project_overlay;
 pub use resolve_plugin_snapshot::resolve_plugin_snapshot;

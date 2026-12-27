@@ -110,6 +110,11 @@ impl Snapshot {
         }
     }
 
+    /// Tells the ledger tier what is known of the record files ([`crate::outline`]).
+    pub fn set_outline(&mut self, outline: Arc<crate::outline::EvidenceOutline>) {
+        self.ledger.tier.set_outline(outline);
+    }
+
     /// The ledger tier itself, for what is not a read of a record kind.
     pub fn ledger_tier(&self) -> &GitTier {
         &self.ledger.tier

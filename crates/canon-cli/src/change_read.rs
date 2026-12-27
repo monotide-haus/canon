@@ -344,11 +344,21 @@ fn record_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 impl<T> Kind<T> {
+    /// Nothing loaded yet.
+    fn none() -> Kind<T> {
+        Kind {
+            records: Vec::new(),
+            damaged: Vec::new(),
+            closed: None,
+        }
+    }
+
     /// Every file of `kind`, or those of `picked` ([`Scope`]), which hold the records asked about.
     fn load(
         ledger: &Path,
         kind: &str,
         picked: Option<Vec<PathBuf>>,
+        may: &dyn Fn(&str) -> bool,
         parse: impl Fn(&Value) -> Option<T>,
     ) -> Kind<T> {
         let mut found = Kind {
@@ -361,6 +371,11 @@ impl<T> Kind<T> {
             if let Err(e) = record_files(&ledger.join(format!("kind={kind}")), &mut files) {
                 found.closed = Some(format!("kind={kind}: {e}"));
             }
+            files.retain(|file| {
+                file.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_none_or(may)
+            });
             files.sort();
             files
         });
@@ -368,17 +383,19 @@ impl<T> Kind<T> {
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
             };
-            let read = canon_store::eio::read(&file).ok().and_then(|bytes| {
-                let body: Value = serde_json::from_slice(&bytes).ok()?;
-                let record = parse(&body)?;
-                Some(Stored {
-                    id: id.to_string(),
-                    bytes: bytes.len() as u64,
-                    sha256: sha256_hex(&bytes),
-                    record,
-                    body,
-                })
-            });
+            let read = canon_store::git_tier::read_counted(&file)
+                .ok()
+                .and_then(|bytes| {
+                    let body: Value = serde_json::from_slice(&bytes).ok()?;
+                    let record = parse(&body)?;
+                    Some(Stored {
+                        id: id.to_string(),
+                        bytes: bytes.len() as u64,
+                        sha256: sha256_hex(&bytes),
+                        record,
+                        body,
+                    })
+                });
             match read {
                 Some(stored) => found.records.push(stored),
                 None => found.damaged.push(format!("{id}.json")),
@@ -454,6 +471,15 @@ impl<T> Kind<T> {
     }
 }
 
+/// The ids of the scenarios tagged with a flow step of a change.
+fn tagged_ids(flows: &crate::brief_check::FlowIndex) -> BTreeSet<String> {
+    flows
+        .values()
+        .flatten()
+        .map(|scenario| scenario.id.as_str().to_string())
+        .collect()
+}
+
 /// Whose records are being read: a change and the scenarios tagged with its flow steps.
 struct Owner<'a> {
     change: &'a ChangeId,
@@ -497,25 +523,21 @@ impl Owner<'_> {
 
 /// How fresh a record is for the commit asked about.
 struct Freshly {
-    repo: PathBuf,
+    /// Whether freshness is asked for at all.
+    asked: bool,
     /// The code tree of the commit asked about.
     now: Option<String>,
     trees: BTreeMap<String, Option<String>>,
-    /// The trees kept between calls, for a read of one change.
-    kept: Option<CodeTrees>,
+    /// The trees kept between calls.
+    kept: CodeTrees,
 }
 
 impl Freshly {
     fn tree_of(&mut self, commit: &str) -> Option<&str> {
-        let (repo, kept) = (&self.repo, &mut self.kept);
+        let kept = &mut self.kept;
         self.trees
             .entry(commit.to_string())
-            .or_insert_with(|| match kept {
-                Some(kept) => kept.commit(commit),
-                None => crate::git_rev::code_tree(repo, Some(commit))
-                    .ok()
-                    .map(|code| code.tree),
-            })
+            .or_insert_with(|| kept.commit(commit))
             .as_deref()
     }
 
@@ -538,6 +560,9 @@ impl Freshly {
     /// Evidence that passes is judged as the gate judges it: other code need not make it stale when its declared surface
     /// stands.
     fn of_evidence(&mut self, ledger: &mut GateContext, record: &EvidenceRecord) -> Freshness {
+        if !self.asked {
+            return Freshness::Unknown;
+        }
         let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
         let by_code = self.of(commit, record.code_tree.as_deref());
         if by_code == Freshness::Current
@@ -584,8 +609,9 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    /// Reads what a view of every change takes, or with `one` what the view of that change takes.
-    fn open(repo: &'a Path, one: Option<&ChangeId>) -> Result<Reader<'a>, CliError> {
+    /// Reads what a view of every change takes, or with `one` what the view of that change takes. Without `fresh` no code
+    /// tree is built and no record is judged against one: every freshness is unknown.
+    fn open(repo: &'a Path, one: Option<&ChangeId>, fresh: bool) -> Result<Reader<'a>, CliError> {
         let ctx = crate::gate::checked_ctx(repo)?;
         let root = ctx.ledger_root.clone();
         let registry = canon_policy::SchemaRegistry::load();
@@ -596,36 +622,50 @@ impl<'a> Reader<'a> {
         let ledger = GateContext::load_over(ctx, scope.records, &registry, Utc::now())
             .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
         // The working tree, or the commit that stands for it ([`name_commit`]).
-        let mut kept = one.map(|_| CodeTrees::open(repo));
-        let now = match &mut kept {
-            Some(kept) => kept.worktree(),
-            None => crate::git_rev::code_tree(repo, None)
-                .ok()
-                .map(|code| code.tree),
-        };
-        Ok(Reader {
+        let mut kept = CodeTrees::open(repo);
+        let now = if fresh { kept.worktree() } else { None };
+        let mut reader = Reader {
             repo,
             ledger,
-            reviews: Kind::load(&root, "review", scope.reviews, |body| {
-                Review::deserialize(body).ok()
-            }),
-            findings: Kind::load(&root, "finding", scope.findings, |body| {
-                Finding::from_body(body).ok()
-            }),
+            reviews: Kind::none(),
+            findings: Kind::none(),
             evidence: Kind::load_evidence(&root, scope.evidence, |body| {
                 EvidenceRecord::deserialize(body).ok()
             }),
-            states: Kind::load(&root, "change_state", scope.states, |body| {
-                canon_model::ChangeState::deserialize(body).ok().map(|_| ())
-            }),
+            states: Kind::none(),
             features: scope.features,
             freshly: Freshly {
-                repo: repo.to_path_buf(),
+                asked: fresh,
                 now,
                 trees: BTreeMap::new(),
                 kept,
             },
-        })
+        };
+        // of a read for what does not read, [`view_all`] loads them, once the scenarios of the changes are known
+        if fresh {
+            reader.load_kinds(scope.reviews, scope.findings, scope.states, &|_| true);
+        }
+        Ok(reader)
+    }
+
+    /// The reviews, findings and decisions: the files picked, else every one whose name `may` lets by.
+    fn load_kinds(
+        &mut self,
+        reviews: Option<Vec<PathBuf>>,
+        findings: Option<Vec<PathBuf>>,
+        states: Option<Vec<PathBuf>>,
+        may: &dyn Fn(&str) -> bool,
+    ) {
+        let root = self.ledger.ctx.ledger_root.clone();
+        self.reviews = Kind::load(&root, "review", reviews, may, |body| {
+            Review::deserialize(body).ok()
+        });
+        self.findings = Kind::load(&root, "finding", findings, may, |body| {
+            Finding::from_body(body).ok()
+        });
+        self.states = Kind::load(&root, "change_state", states, may, |body| {
+            canon_model::ChangeState::deserialize(body).ok().map(|_| ())
+        });
     }
 
     /// The findings of `change`, each at its latest version, by round and seq.
@@ -786,11 +826,7 @@ impl<'a> Reader<'a> {
         let owner = Owner {
             change,
             scenarios: match scenarios.of(change) {
-                Ok(flows) => flows
-                    .values()
-                    .flatten()
-                    .map(|scenario| scenario.id.as_str().to_string())
-                    .collect(),
+                Ok(flows) => tagged_ids(flows),
                 Err(e) => {
                     lines.push(format!("evidence: the feature files do not read: {e}"));
                     BTreeSet::new()
@@ -999,7 +1035,8 @@ pub fn unreadable(repo: &Path, changes: &[ChangeId]) -> Vec<String> {
             Err(e) => lines.push(line(change.as_str(), e.message())),
         }
     }
-    match views(repo, &there) {
+    // what reads does not turn on the code, so no tree is built
+    match views(repo, &there, false) {
         Ok(views) => lines.extend(views.iter().flat_map(|view| {
             view.unreadable
                 .iter()
@@ -1034,20 +1071,21 @@ fn about(repo: &Path) -> Value {
 }
 
 /// The views of `changes`, and the ledger reading they share.
-fn views(repo: &Path, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError> {
+fn views(repo: &Path, changes: &[ChangeId], fresh: bool) -> Result<Vec<ChangeView>, CliError> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(view_all(&mut Reader::open(repo, None)?, changes))
+    let mut reader = Reader::open(repo, None, fresh)?;
+    let views = view_all(&mut reader, changes);
+    reader.freshly.kept.save();
+    Ok(views)
 }
 
 /// The view of `change` alone, from the records it turns on (#374).
 fn view_one(repo: &Path, change: &ChangeId) -> Result<Vec<ChangeView>, CliError> {
-    let mut reader = Reader::open(repo, Some(change))?;
+    let mut reader = Reader::open(repo, Some(change), true)?;
     let views = view_all(&mut reader, std::slice::from_ref(change));
-    if let Some(kept) = reader.freshly.kept.take() {
-        kept.save();
-    }
+    reader.freshly.kept.save();
     Ok(views)
 }
 
@@ -1063,6 +1101,19 @@ fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Vec<ChangeView> {
         ),
         None => FlowScenarios::lazy(repo, &states),
     };
+    // only what does not read is asked for: a record whose name says another owner is never reported, so never opened
+    if !reader.freshly.asked {
+        let owners: Vec<Owner<'_>> = changes
+            .iter()
+            .map(|change| Owner {
+                change,
+                scenarios: scenarios.of(change).map_or_default(tagged_ids),
+            })
+            .collect();
+        reader.load_kinds(None, None, None, &|name| {
+            owners.iter().any(|owner| owner.may_own(name))
+        });
+    }
     changes
         .iter()
         .map(|change| reader.view(change, &scenarios))
@@ -1160,7 +1211,7 @@ pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
                 |change| change.as_str().to_string(),
                 &args.page.page(),
             )?;
-            Ok((views(&repo, &changes)?, page, not_counted))
+            Ok((views(&repo, &changes, true)?, page, not_counted))
         });
     match listed {
         Ok((changes, page, not_counted)) => {
@@ -1218,7 +1269,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
             )
         })
         .and_then(|(changes, page)| {
-            let reader = Reader::open(&repo, None)?;
+            let reader = Reader::open(&repo, None, true)?;
             let mut complete =
                 reader.findings.damaged.is_empty() && reader.states.damaged.is_empty();
             let briefs = changes
@@ -1229,6 +1280,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
                     row
                 })
                 .collect();
+            reader.freshly.kept.save();
             Ok((BriefListReport { complete, briefs }, page))
         });
     match listed {

@@ -377,8 +377,20 @@ fn load_gate_context(repo: &Path) -> Result<GateContext, String> {
 /// [`load_gate_context`] with the scenario index as a refresh would leave it, in memory ([`crate::inventory::overlay_stale_index`]):
 /// what a writer reads, so that a refusal writes nothing; the refresh itself runs once the call is past its last refusal
 /// (`refresh_stale_index`, before the first record is staged).
-fn load_gate_context_refreshed(repo: &Path) -> Result<GateContext, String> {
-    let mut context = load_gate_context(repo)?;
+fn load_gate_context_refreshed(
+    repo: &Path,
+    picked: Option<&crate::record_scope::Scope>,
+) -> Result<GateContext, String> {
+    let mut context = match picked {
+        Some(picked) => GateContext::load_over(
+            GateCtx::from_repo(repo),
+            picked.records.clone(),
+            &SchemaRegistry::load(),
+            Utc::now(),
+        )
+        .map_err(|e| e.to_string())?,
+        None => load_gate_context(repo)?,
+    };
     crate::inventory::overlay_stale_index(&mut context);
     Ok(context)
 }
@@ -1523,7 +1535,17 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
     // 0.16 M7: nothing is attested for a subject whose brief awaits the
     // human's answer (module doc). Before anything is bound or staged.
-    let mut gate_context = match load_gate_context_refreshed(&repo) {
+    // What a scenario's evidence turns on is picked, and no other record is opened (#374); what of all the evidence does
+    // not read is told by the index, as an audit asks. A task's `next:` lists every subject, so that reads every record.
+    let picked = match (&args.task_id, &args.scenario_id) {
+        (None, Some(scenario)) => crate::record_scope::Scope::of_scenarios(
+            &repo,
+            &GateCtx::from_repo(&repo).ledger_root,
+            std::slice::from_ref(scenario),
+        ),
+        _ => None,
+    };
+    let mut gate_context = match load_gate_context_refreshed(&repo, picked.as_ref()) {
         Ok(ctx) => ctx,
         Err(e) => {
             return crate::read_cause::repo_error(e).emit(&args.full(), args.json);
@@ -1994,7 +2016,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Some(result) => format!("audit {}", result.as_str()),
         None => format!("verdict {}", verdict_slug(verdict)),
     };
-    if let Some(existing) = repeat_of_latest(&ledger_root, &body) {
+    if let Some(existing) = repeat_of_latest(&ledger_root, picked.as_ref(), &body) {
         crate::say!(args.json, "canon evidence add: unchanged — an identical record for {subject} ({outcome}) is already {}; nothing written", existing.describe());
         if args.json {
             let entry = EvidenceRecordEntry {
@@ -2173,7 +2195,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         let staging = GitTier::new(evidence_staging_dir(&ledger_root));
         match staging.write(&RawWrite(RawRecord(body))) {
             Ok(receipt) => {
-                let settled = crate::gate::promote_after_stage(
+                let settled = crate::gate::promote_after_stage_into(
+                    committed(&ledger_root, picked.as_ref()),
                     &args.full(),
                     "EVIDENCE_INCOMPLETE",
                     &ledger_root,
@@ -2250,9 +2273,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
 /// the new record says the same).
 fn repeat_of_latest(
     ledger_root: &Path,
+    picked: Option<&crate::record_scope::Scope>,
     body: &serde_json::Value,
 ) -> Option<crate::retry::Existing> {
-    repeats_of_latest(ledger_root, std::slice::from_ref(body))
+    repeats_of_latest(ledger_root, picked, std::slice::from_ref(body))
         .into_iter()
         .next()
         .flatten()
@@ -2263,14 +2287,29 @@ fn repeat_of_latest(
 /// read once for all of them, not once per body.
 fn repeats_of_latest(
     ledger_root: &Path,
+    picked: Option<&crate::record_scope::Scope>,
     bodies: &[serde_json::Value],
 ) -> Vec<Option<crate::retry::Existing>> {
-    let corpus = crate::retry::RepeatCorpus::read(
-        ledger_root,
-        Some(&evidence_staging_dir(ledger_root)),
-        RecordKind::Evidence,
-        Some(RecordKind::Review),
-    );
+    let staging = evidence_staging_dir(ledger_root);
+    let at_hand = picked.and_then(|picked| {
+        let (evidence, _) = picked.evidence.as_ref()?;
+        Some((evidence, picked.reviews.as_deref()?))
+    });
+    let corpus = match at_hand {
+        Some((evidence, reviews)) => crate::retry::RepeatCorpus::picked(
+            ledger_root,
+            &staging,
+            RecordKind::Evidence,
+            evidence,
+            (RecordKind::Review, reviews),
+        ),
+        None => crate::retry::RepeatCorpus::read(
+            ledger_root,
+            Some(&staging),
+            RecordKind::Evidence,
+            Some(RecordKind::Review),
+        ),
+    };
     bodies
         .iter()
         .map(|body| {
@@ -2286,6 +2325,15 @@ fn repeats_of_latest(
             )
         })
         .collect()
+}
+
+/// The ledger a promotion writes to, told what is known of its evidence files.
+fn committed(ledger_root: &Path, picked: Option<&crate::record_scope::Scope>) -> GitTier {
+    let tier = GitTier::new(ledger_root);
+    match picked.and_then(|picked| picked.outline.clone()) {
+        Some(outline) => tier.with_outline(outline),
+        None => tier,
+    }
 }
 
 /// Whether the stored record `stored` attests the same subject as `body`:
@@ -2973,7 +3021,7 @@ fn say_unnamed(json: bool, project: &ProjectId, unnamed: &[UnnamedScenario]) {
 
 /// `canon evidence add-all` (0.18 D1): one record per indexed
 /// scenario of `--project` that owns a case in the reports
-/// ([`crate::evidence_attach::bind_all_scenarios`]), each with its own
+/// ([`crate::evidence_attach::read_batch`]), each with its own
 /// cases and its own verdict (`--verdict` when given, else derived from
 /// its cases). The checks of the whole batch run first and refuse all of
 /// it: the fabrication scan and a claimed `faithful` verdict over any
@@ -3007,7 +3055,36 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     } else {
         None
     };
-    let mut gate_context = match load_gate_context_refreshed(repo) {
+    let scoped_artifacts: Vec<(String, PathBuf)> = args
+        .artifacts
+        .iter()
+        .filter_map(|value| {
+            let (scope, path) = crate::evidence_attach::parse_artifact(value);
+            scope.map(|scope| (scope, path))
+        })
+        .collect();
+    let read = match crate::evidence_attach::read_batch(&crate::evidence_attach::BatchRequest {
+        repo,
+        scoped_artifacts: &scoped_artifacts,
+        reports: &args.reports,
+        verdict: args.verification,
+        max_bytes: args
+            .max_artifact_mib
+            .saturating_mul(canon_gate::artifact_store::MIB),
+    }) {
+        Ok(read) => read,
+        Err(error) => {
+            return bind_refusal(&error).emit(operation, args.json);
+        }
+    };
+    // What the scenarios the reports name turn on is picked (#374).
+    let picked = crate::record_scope::Scope::of_batch(
+        repo,
+        &GateCtx::from_repo(repo).ledger_root,
+        project_id,
+        &|id| read.names(id),
+    );
+    let mut gate_context = match load_gate_context_refreshed(repo, picked.as_ref()) {
         Ok(ctx) => ctx,
         Err(e) => {
             return crate::read_cause::repo_error(e).emit(operation, args.json);
@@ -3020,29 +3097,12 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         .collect();
     indexed.sort();
     let indexed: Vec<&str> = indexed.into_iter().map(ScenarioId::as_str).collect();
-    let batch =
-        match crate::evidence_attach::bind_all_scenarios(&crate::evidence_attach::BatchRequest {
-            repo,
-            scoped_artifacts: &args
-                .artifacts
-                .iter()
-                .filter_map(|value| {
-                    let (scope, path) = crate::evidence_attach::parse_artifact(value);
-                    scope.map(|scope| (scope, path))
-                })
-                .collect::<Vec<_>>(),
-            reports: &args.reports,
-            indexed: &indexed,
-            verdict: args.verification,
-            max_bytes: args
-                .max_artifact_mib
-                .saturating_mul(canon_gate::artifact_store::MIB),
-        }) {
-            Ok(batch) => batch,
-            Err(error) => {
-                return bind_refusal(&error).emit(operation, args.json);
-            }
-        };
+    let batch = match read.bind(&indexed) {
+        Ok(batch) => batch,
+        Err(error) => {
+            return bind_refusal(&error).emit(operation, args.json);
+        }
+    };
     let scenario_ids: Vec<ScenarioId> = match batch
         .scenarios
         .iter()
@@ -3277,7 +3337,8 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         .iter()
         .map(|record| record_body(record, args))
         .collect();
-    let repeats: Vec<Option<crate::retry::Existing>> = repeats_of_latest(&ledger_root, &all_bodies);
+    let repeats: Vec<Option<crate::retry::Existing>> =
+        repeats_of_latest(&ledger_root, picked.as_ref(), &all_bodies);
     let mut unchanged = Vec::new();
     for ((record, id), repeat) in records.iter().zip(&recorded).zip(&repeats) {
         if let Some(existing) = repeat {
@@ -3334,7 +3395,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     let bodies_len = bodies.len();
     let landed = match land_batch(
         repo,
-        &ledger_root,
+        &committed(&ledger_root, picked.as_ref()),
         crate::evidence_attach::Attached {
             files: &batch.files,
             attachments,
@@ -3524,7 +3585,7 @@ type BatchWrite<'a> = dyn FnMut(
 /// [`land_batch_inner`], with the record that stopped promotion (`EVIDENCE_INCOMPLETE`, the only stop with an effect).
 fn land_batch(
     repo: &Path,
-    ledger_root: &Path,
+    committed: &GitTier,
     attached: crate::evidence_attach::Attached<'_>,
     bodies: Vec<serde_json::Value>,
     promote: bool,
@@ -3533,7 +3594,7 @@ fn land_batch(
     let mut stopped = None;
     land_batch_inner(
         repo,
-        ledger_root,
+        committed,
         attached,
         bodies,
         promote,
@@ -3545,7 +3606,7 @@ fn land_batch(
 
 fn land_batch_inner(
     repo: &Path,
-    ledger_root: &Path,
+    committed: &GitTier,
     attached: crate::evidence_attach::Attached<'_>,
     bodies: Vec<serde_json::Value>,
     promote: bool,
@@ -3573,6 +3634,7 @@ fn land_batch_inner(
             ),
         )
     })?;
+    let ledger_root = committed.root();
     let staging_root = evidence_staging_dir(ledger_root);
     let kind_dir = format!("kind={}", RecordKind::Evidence.as_str());
     let mut destinations = vec![staging_root.join(&kind_dir)];
@@ -3637,7 +3699,7 @@ fn land_batch_inner(
     };
     let mut promoted = None;
     if let Some(staged) = staged.as_deref().filter(|_| promote) {
-        match crate::gate::try_promote(ledger_root, staged) {
+        match crate::gate::try_promote_into(committed, ledger_root, staged) {
             Ok(target) => promoted = Some(target),
             Err(refusal) => {
                 let why = if refusal.lines.trim().is_empty() {
@@ -4652,7 +4714,7 @@ mod tests {
         };
         let Err((error, _)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4682,7 +4744,7 @@ mod tests {
         ];
         let Err((error, _)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4714,7 +4776,7 @@ mod tests {
         std::fs::set_permissions(&staging_kind, readonly).unwrap();
         let outcome = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4733,7 +4795,7 @@ mod tests {
 
         let landed = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4790,7 +4852,7 @@ mod tests {
         ];
         let Err((error, stopped)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4847,7 +4909,7 @@ mod tests {
         // The staged file is damaged after it was written, which the gate's earlier judgement of the bodies could not see.
         let Err((error, stopped)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,

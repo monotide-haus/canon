@@ -253,6 +253,35 @@ impl RepeatCorpus {
         Self::of(records_under(ledger_root, kind), staging, kind, later)
     }
 
+    /// [`Self::read`] over the records picked for the subjects asked about: `committed` of `kind`, and the files of the
+    /// kind that can follow it.
+    pub(crate) fn picked(
+        ledger_root: &Path,
+        staging: &Path,
+        kind: RecordKind,
+        committed: &[(PathBuf, Arc<RawRecord>)],
+        (later_kind, later_files): (RecordKind, &[PathBuf]),
+    ) -> Self {
+        let tier = GitTier::new(ledger_root);
+        let later: Vec<(String, Arc<RawRecord>)> = later_files
+            .iter()
+            .filter_map(|file| {
+                let relative = file.strip_prefix(tier.root()).ok()?;
+                let record = tier.read_body(later_kind, relative)?;
+                Some((relative.display().to_string(), record))
+            })
+            .collect();
+        let committed = committed
+            .iter()
+            .map(|(path, record)| (path.display().to_string(), Arc::clone(record)))
+            .collect();
+        let corpus = Self::of(committed, Some(staging), kind, None);
+        Self {
+            later: std::sync::OnceLock::from(later),
+            ..corpus
+        }
+    }
+
     /// [`Self::read`] with the committed records at hand.
     fn of(
         committed: Vec<(String, Arc<RawRecord>)>,

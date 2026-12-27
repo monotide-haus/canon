@@ -87,7 +87,7 @@ fn snapshot(dir: &Path) -> BTreeMap<String, Vec<u8>> {
             }
             if path.is_dir() {
                 walk(root, &path, out);
-            } else {
+            } else if !records::is_derived_index(&path) {
                 out.insert(
                     path.strip_prefix(root).unwrap().display().to_string(),
                     std::fs::read(&path).unwrap(),

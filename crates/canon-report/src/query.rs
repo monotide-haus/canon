@@ -77,6 +77,10 @@ CREATE OR REPLACE VIEW stg_strategy_items AS SELECT * FROM _canon_pinned_strateg
 CREATE OR REPLACE VIEW stg_trajectories  AS SELECT * FROM _canon_pinned_trajectories;
 ";
 
+/// One thread for a pinned read, which holds the whole corpus: each further thread held texts of the records of its
+/// own at once, 750 MB at two and 800 MB and more at eight against 530 MB at one, over 89,000 records (#374).
+const PINNED_THREADS_SQL: &str = "SET threads = 1;\n";
+
 /// The scratch files one `duckdb` invocation needs alive until it
 /// exits: the `-init` file and the directory the sqlite progress db is
 /// materialized into (`CANON_PROGRESS_ROOT`, [`Roots::materialize_progress`]).
@@ -117,6 +121,9 @@ fn base_command(
         .prefix("canon-report-views-")
         .suffix(".sql")
         .tempfile()?;
+    if pin_corpus {
+        init_file.write_all(PINNED_THREADS_SQL.as_bytes())?;
+    }
     init_file.write_all(canon_store::VIEWS_SQL.as_bytes())?;
     if pin_corpus {
         init_file.write_all(PIN_CORPUS_SQL.as_bytes())?;

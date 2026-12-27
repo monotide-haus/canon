@@ -953,14 +953,30 @@ pub fn resolve(repo: &Path) -> StatusReport {
 /// [`crate::next::scoped`] keeps the same steps of this report as of one that summarises every subject.
 pub fn resolve_for_next(repo: &Path, scope: &Scope) -> StatusReport {
     // one that cannot be picked is answered from every record
+    let ledger = || GateCtx::from_repo(repo).ledger_root;
     let picked = match scope {
-        Scope::ChangeAlone(change) => ChangeId::parse(change).ok().and_then(|change| {
-            let ledger = GateCtx::from_repo(repo).ledger_root;
-            crate::record_scope::Scope::of_subjects(repo, &ledger, &change)
-        }),
+        Scope::ChangeAlone(change) => ChangeId::parse(change)
+            .ok()
+            .and_then(|change| crate::record_scope::Scope::of_subjects(repo, &ledger(), &change)),
+        Scope::Scenarios(ids) => ids
+            .iter()
+            .map(ScenarioId::parse)
+            .collect::<Result<Vec<_>, _>>()
+            .ok()
+            .and_then(|ids| crate::record_scope::Scope::of_scenarios(repo, &ledger(), &ids)),
         _ => None,
     };
-    resolve_with(repo, true, false, Some(scope), picked)
+    let narrowed = picked.is_some() && matches!(scope, Scope::Scenarios(_));
+    let report = resolve_with(repo, true, false, Some(scope), picked);
+    // No scenario asked about has an owner: the steps of every subject are kept, and those take every record.
+    if narrowed
+        && scope
+            .subjects(&report.change_subjects, &report.scenario_owner)
+            .is_none()
+    {
+        return resolve_with(repo, true, false, Some(scope), None);
+    }
+    report
 }
 
 /// The report of `canon status` itself: it also checks the references of findings, evidence and subjects against the

@@ -390,20 +390,27 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     if let Err(error) = crate::inventory::require_spec_root(&repo, &args.project_id) {
         return error.emit(&args.full(), args.json);
     }
-    let gate_context = match GateContext::load(
-        GateCtx::from_repo(&repo),
-        &SchemaRegistry::load(),
-        Utc::now(),
-    ) {
-        Ok(mut ctx) => {
-            // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
-            crate::inventory::overlay_stale_index(&mut ctx);
-            ctx
-        }
-        Err(e) => {
-            return crate::read_cause::repo_error(e.to_string()).emit(&args.full(), args.json);
-        }
+    // The records the reviewed scenarios or change turn on; every record when those cannot be told apart (#374).
+    let ctx = GateCtx::from_repo(&repo);
+    let scope = match &args.change {
+        Some(change) => crate::record_scope::Scope::of_subjects(&repo, &ctx.ledger_root, change),
+        None => crate::record_scope::Scope::of_scenarios(&repo, &ctx.ledger_root, &scenario_ids),
     };
+    let records = match &scope {
+        Some(scope) => scope.records.clone(),
+        None => canon_store::snapshot::Snapshot::new(&ctx.ledger_root),
+    };
+    let gate_context =
+        match GateContext::load_over(ctx, records, &SchemaRegistry::load(), Utc::now()) {
+            Ok(mut ctx) => {
+                // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
+                crate::inventory::overlay_stale_index(&mut ctx);
+                ctx
+            }
+            Err(e) => {
+                return crate::read_cause::repo_error(e.to_string()).emit(&args.full(), args.json);
+            }
+        };
     if let Some(error) = args
         .change
         .as_ref()
@@ -686,19 +693,30 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
                 return None;
             }
             let body = serde_json::to_value(review).expect("a Review always serializes");
-            crate::retry::repeats_latest(
-                ledger_root,
-                None,
-                RecordKind::Review,
-                &body,
-                |stored| {
-                    ["project_id", "scenario_id", "change_id", "reviewer"]
-                        .iter()
-                        .all(|key| stored.get(key) == body.get(key))
-                        && same_review_kind(stored, &body)
-                },
-                None,
-            )
+            let same = |stored: &serde_json::Value| {
+                ["project_id", "scenario_id", "change_id", "reviewer"]
+                    .iter()
+                    .all(|key| stored.get(key) == body.get(key))
+                    && same_review_kind(stored, &body)
+            };
+            match scope.as_ref().and_then(|scope| scope.reviews.as_deref()) {
+                Some(files) => crate::retry::repeats_latest_in(
+                    files,
+                    ledger_root,
+                    None,
+                    RecordKind::Review,
+                    &body,
+                    same,
+                ),
+                None => crate::retry::repeats_latest(
+                    ledger_root,
+                    None,
+                    RecordKind::Review,
+                    &body,
+                    same,
+                    None,
+                ),
+            }
         })
         .collect();
     // The id a skipped review keeps is the stored review's (module doc).
@@ -837,7 +855,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             }),
     );
     let scope = match &args.change {
-        Some(change) => crate::next::Scope::Change(change.as_str().to_string()),
+        Some(change) => crate::next::Scope::ChangeAlone(change.as_str().to_string()),
         None => crate::next::Scope::Scenarios(
             scenario_ids
                 .iter()

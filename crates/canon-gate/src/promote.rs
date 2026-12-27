@@ -196,7 +196,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use canon_model::{
-    Divergence, EvidenceRecord, ProjectId, RawRecord, RecordKind, RoleId, ScenarioId,
+    Divergence, EvidenceRecord, ProjectId, RawRecord, RecordKind, RoleId, ScenarioId, TaskId,
 };
 use canon_store::evidence_files::{file_of, FieldText};
 use canon_store::fold::fold_latest_by_key;
@@ -469,6 +469,20 @@ fn partition_key(record: &EvidenceRecord) -> Option<(RoleId, String)> {
                 .as_ref()
                 .map(|task_id| task_id.change_id().to_string())
         })?;
+    Some((role, surface))
+}
+
+/// [`partition_key`] of a record told by what its line names.
+fn numbered_partition(
+    role: Option<&str>,
+    scenario_id: Option<&str>,
+    task_id: Option<&str>,
+) -> Option<(RoleId, String)> {
+    let role = RoleId::parse(role?).ok()?;
+    let surface = match scenario_id {
+        Some(id) => ScenarioId::parse(id).ok()?.surface_key(),
+        None => TaskId::parse(task_id?).ok()?.change_id().to_string(),
+    };
     Some((role, surface))
 }
 
@@ -1414,18 +1428,32 @@ struct EvidenceIndex<'a> {
 
 impl<'a> EvidenceIndex<'a> {
     fn read(committed: &'a GitTier) -> Result<Self, StoreError> {
-        let (records, violations) = committed.read_located(RecordKind::Evidence)?;
         let mut index = Self {
             committed,
             next_seq: HashMap::new(),
             already_committed: HashMap::new(),
             numbered: HashSet::new(),
         };
-        index.add(&records);
+        // a tier with an outline of its files says each partition's highest number without a record being opened; the
+        // records a candidate stands on are then read by [`Self::cover`], the ledger's too
+        let told = committed.evidence_numbering(|line| {
+            let Some(key) = numbered_partition(line.role, line.scenario_id, line.task_id) else {
+                return;
+            };
+            let slot = index.next_seq.entry(key).or_insert(0);
+            *slot = (*slot).max(line.run_seq);
+        })?;
+        let clean = if let Some(clean) = told {
+            clean
+        } else {
+            let (records, violations) = committed.read_located(RecordKind::Evidence)?;
+            index.add(&records);
+            violations.is_empty()
+        };
         // A ledger record that does not read may be the one that holds a
         // partition's highest number, so nothing is taken from the ledger's
         // maxima then.
-        if violations.is_empty() {
+        if clean {
             index.numbered = index.next_seq.keys().cloned().collect();
         }
         Ok(index)
@@ -1451,18 +1479,21 @@ impl<'a> EvidenceIndex<'a> {
             }
         }
         let (scenario_id, task_id) = (FieldText::new("scenario_id"), FieldText::new("task_id"));
-        let (found, _violations) = self.committed.evidence_with(&|line| {
-            scenario_id.values(line).any(|id| {
-                scenarios.contains(id)
-                    || (!surfaces.is_empty()
-                        && ScenarioId::parse(id)
-                            .is_ok_and(|id| surfaces.contains(id.surface_key().as_str())))
-            }) || task_id.values(line).any(|id| {
-                // a task's change is its surface when it names no scenario
-                tasks.contains(id)
-                    || surfaces.contains(id.split_once('#').map_or(id, |(change, _)| change))
-            })
-        })?;
+        let of_scenario = |id: &str| {
+            scenarios.contains(id)
+                || (!surfaces.is_empty()
+                    && ScenarioId::parse(id)
+                        .is_ok_and(|id| surfaces.contains(id.surface_key().as_str())))
+        };
+        // a task's change is its surface when it names no scenario
+        let of_task = |id: &str| {
+            tasks.contains(id)
+                || surfaces.contains(id.split_once('#').map_or(id, |(change, _)| change))
+        };
+        let (found, _violations) = self.committed.evidence_named(
+            &|task, scenario| scenario.is_some_and(of_scenario) || task.is_some_and(of_task),
+            &|line| scenario_id.values(line).any(of_scenario) || task_id.values(line).any(of_task),
+        )?;
         self.add(&found);
         self.numbered.extend(partitions.into_iter().cloned());
         Ok(())

@@ -46,6 +46,23 @@ const ALLOWED_WRITES: &[(&str, &[&str])] = &[
             ".canon/index/.gitignore",
         ],
     ),
+    // The code trees a list of changes computed (#374).
+    (
+        "changes list",
+        &[
+            ".canon/index/code.json",
+            ".canon/index/code.git-index",
+            ".canon/index/.gitignore",
+        ],
+    ),
+    (
+        "briefs list",
+        &[
+            ".canon/index/code.json",
+            ".canon/index/code.git-index",
+            ".canon/index/.gitignore",
+        ],
+    ),
     // That a session which holds a work called, and that one which lost it was told: neither is known without the note.
     ("works get", &[".canon/works.db"]),
     ("works list", &[".canon/works.db"]),
