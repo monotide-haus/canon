@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T17:45:07.462407069Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-plan-tasks-on-server",
+  "code_tree": "092d8b62e6380dbe6135b266de53da6fe4a89e16",
+  "digest": "sha256:5098bf8cc83d32b7017f4877cd6d5b7e42c3896f0cea5f18de8989a4f8733d56",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-plan-tasks-on-server/brief.md",
+  "kind": "finding",
+  "review_id": "01MAW9PAZ5B8CH2R9TXYYK4R9J",
+  "reviewed_sha": "2d7d76c920f12580fe45efa2e4d36c1e45f686c7",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: 'the commit --rev names, else the tip' splits by command: a server refuses evidence add without --rev (server.md #code-facts), and runs create and tasks done take no --rev, so they read the tip only and find no task of a plan that is on a branch alone, unlike a checkout. Say so.",
+  "worktree_dirty": false
+}

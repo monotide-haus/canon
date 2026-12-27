@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T17:45:04.109089856Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-leftover-works",
+  "code_tree": "092d8b62e6380dbe6135b266de53da6fe4a89e16",
+  "digest": "sha256:f7181103709bd25bfa49e440f50538c0c36f9795c9cec2bd657c30af9dd1b5fb",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-leftover-works/brief.md",
+  "kind": "finding",
+  "review_id": "01MAW9P7N9JEEZBNZ1V70T8F41",
+  "reviewed_sha": "2d7d76c920f12580fe45efa2e4d36c1e45f686c7",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: under 'every item it is about was built since', an open work whose release, review, table or decision nobody gave reads as done once any later build, fix or documentation work on the item ended; only the documentation case is stated as an assumption. Say this for --already-done readers, who withdraw from that list.",
+  "worktree_dirty": false
+}

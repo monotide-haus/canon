@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T17:45:05.567832019Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-brief-reading",
+  "code_tree": "092d8b62e6380dbe6135b266de53da6fe4a89e16",
+  "digest": "sha256:37bacf5aa51c6b3f2128d6c2139caddd2e8f22b4c379ceac5275b6f0ea46196a",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-brief-reading/brief.md",
+  "kind": "finding",
+  "review_id": "01MAW9P8WHSQBJW99H8E4D0FY6",
+  "reviewed_sha": "2d7d76c920f12580fe45efa2e4d36c1e45f686c7",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: the guide sentence quoted in Materials ('gets its brief there too ... points at the plan') is not in canon/skills/reference/canon-subject.md, which says 'gets its brief as a canon file too: ... points at the external document'; the quoted words are those of AGENTS.md.",
+  "worktree_dirty": false
+}
