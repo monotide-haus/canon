@@ -310,7 +310,8 @@ writes its items whole, `acme/shop:design#login`. A work of none is about the di
 results are a commit, `<owner/name>#<number>` or an address. Once a repository is on the server, open its works there.
 
 An issue or a pull request is one item however you write it: `acme/shop#12`, `https://github.com/acme/shop/issues/12` (or
-`/pull/12`) and `acme/shop:issues#12` are the same, and answers show the last. A work of no repository still takes the
+`/pull/12`) and `acme/shop:issues#12` are the same, and answers show the last. Where no source of items is named `issues`,
+canon does not look the number up, and the answer of an opening has it under `notVerified`. A work of no repository still takes the
 address and keeps it.
 
 `canon works list --receiver bo` shows what was given to bo, and `--for-repository acme/shop` the works of one repository.

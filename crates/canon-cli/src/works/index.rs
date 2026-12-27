@@ -184,8 +184,8 @@ fn index_listed(
     if indexed.items {
         write_items(&tx, repository, items, left_out)?;
         tx.execute(
-            "UPDATE repository SET items = ?2 WHERE id = ?1",
-            params![repository, digest],
+            "UPDATE repository SET items = ?2, issue_source = ?3 WHERE id = ?1",
+            params![repository, digest, items.has_issue_source()],
         )?;
     }
     tx.commit()?;
@@ -448,6 +448,10 @@ fn digest_of(items: &Items, left_out: &[LeftOut]) -> String {
     for source in left_out {
         add(&source.source);
         add(&source.error.to_string());
+    }
+    // a source `issues` with nothing in it says of no item that it is there, and is told apart all the same
+    if items.has_issue_source() {
+        add("issues");
     }
     sha256_hex(&held)
 }

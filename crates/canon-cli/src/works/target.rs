@@ -204,7 +204,14 @@ fn look_at(
             format!("nobody can say whether `{given}` is there: {reason}"),
         )
         .field("/items")),
-        Target::None => Err(refused("ITEM_NOT_FOUND", format!("there is no item `{given}`"))
+        Target::OfHost if is_seen(place, &item) => Ok(Named {
+            item,
+            title: None,
+            is_unverified: true,
+            address: None,
+        }),
+        // of a repository nothing here covers, only what is in this one's files is an item
+        Target::OfHost | Target::None => Err(refused("ITEM_NOT_FOUND", format!("there is no item `{given}`"))
             .field("/items")
             .hint(atip::Hint::text(
                 "`canon items list` shows the items there are; a heading becomes one with `{#name}` at its end",

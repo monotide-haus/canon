@@ -33,7 +33,7 @@ use crate::paging::PageMeta;
 use crate::reports::Report;
 use crate::works::compare::ItemRef;
 use crate::works::db::one_moment;
-use crate::works::items::{Items, LeftOut};
+use crate::works::items::{is_issue, Items, LeftOut};
 use crate::works::place::{self, db_error, Place};
 use crate::works::report::Wait;
 use crate::works::target::may_be_there;
@@ -398,6 +398,9 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
             named
                 .as_ref()
                 .map_or(&[][..], |named| named.items.items.as_slice()),
+            named
+                .as_ref()
+                .is_some_and(|named| named.items.has_issue_source()),
         ),
         lines,
         judged: &judged,
@@ -717,6 +720,12 @@ pub(crate) fn missing(
         .map(|item| item.id.as_str())
         .collect();
     let is_there = |id: &str| here.contains(id) || matches!(lines.fate(id), Fate::Dropped { .. });
+    // an issue of the git host is not missing: nobody can look it up
+    let is_of_host = |id: &str| {
+        is_issue(id)
+            && !named.items.has_issue_source()
+            && !named.left_out.iter().any(|held| held.source == "issues")
+    };
     let none = |id: &str| {
         let source = id.split('#').next().unwrap_or_default();
         match named.left_out.iter().find(|held| held.source == source) {
@@ -732,7 +741,7 @@ pub(crate) fn missing(
             match lines.fate(id) {
                 Fate::Dropped { .. } => None,
                 Fate::Unknown => Some("the lines about it lead back to where they began".into()),
-                Fate::Here => (!here.contains(id)).then(|| none(id)),
+                Fate::Here => (!here.contains(id) && !is_of_host(id)).then(|| none(id)),
                 Fate::Same(to) | Fate::Became(to) => (!here.contains(to.as_str()))
                     .then(|| format!("it is `{to}` now, and {}", none(&to))),
                 Fate::Split(parts) => (parts.iter().find(|part| !is_there(part)))

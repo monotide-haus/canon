@@ -29,7 +29,7 @@ const BUSY: Duration = Duration::from_secs(5);
 /// name, what the files of their repository say ([`crate::directives::note`]), and `repository.settled_unsure` why none of that
 /// is sure.
 const DERIVED: &str = "
-CREATE TABLE repository (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, items TEXT, directive_lines TEXT, settled_unsure TEXT, indexed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE repository (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, items TEXT, issue_source INTEGER NOT NULL DEFAULT 0, directive_lines TEXT, settled_unsure TEXT, indexed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE left_out (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, source TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (repository, source)) WITHOUT ROWID;
 CREATE TABLE item (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, id TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY (repository, id)) WITHOUT ROWID;
 CREATE TABLE above (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, item TEXT NOT NULL, above TEXT NOT NULL, PRIMARY KEY (repository, item, above)) WITHOUT ROWID;
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS request (repository TEXT NOT NULL, key TEXT NOT NULL,
 /// What a file has to say of itself to be taken as it is: this version of canon made its tables, in this schema of the
 /// database. Two builds of one version can differ in [`KEPT`], which the derived text does not show: the number is raised
 /// with every change of it.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), ", schema 3");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), ", schema 4");
 
 /// Why the database could not be used.
 #[derive(Debug, thiserror::Error)]

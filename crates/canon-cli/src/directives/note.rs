@@ -142,7 +142,7 @@ pub(crate) fn notes(
 ) -> Result<Notes, CliError> {
     let states = States::of(&place.repo, items, Lines::read(&place.repo)?, None)?;
     let lines = states.lines();
-    let tree = Tree::of(&items.items);
+    let tree = Tree::of(&items.items, items.has_issue_source());
     let unsure = states.not_compared.iter();
     let unsure = unsure.map(|out| out.reason.clone()).collect();
     let is_dropped = |id: &str| states.judged(id).state == ItemState::Dropped;

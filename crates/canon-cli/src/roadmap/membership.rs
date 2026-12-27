@@ -183,7 +183,7 @@ fn of_files(place: &Place, items: &Items, left_out: &[(String, String)]) -> Note
             .iter()
             .map(|(source, why)| format!("the source of items `{source}` does not read: {why}")),
     );
-    let tree = Tree::of(&items.items);
+    let tree = Tree::of(&items.items, items.has_issue_source());
     let below = scenarios::below(items, lines);
     let is_dropped = |id: &str| lines.dropped(id).is_some() || lines.is_retired(id);
     for milestone in roadmap {

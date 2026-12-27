@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use super::document::{Links, Release};
 use crate::items::{Fate, Ground, ItemState, Judged, Lines, Ref};
 use crate::works::compare::ItemRef;
-use crate::works::items::{Item, SCENARIOS};
+use crate::works::items::{is_issue, Item, SCENARIOS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -150,13 +150,16 @@ pub(crate) struct ChangeSeen {
 
 /// The items there are, by what is right below each. A scenario is below an item only as the ground of its state.
 pub(crate) struct Tree<'i> {
+    /// Whether `issues` is a source of items here; else an `issues#<number>` is one of the git host.
+    issue_source: bool,
     titles: HashMap<&'i str, &'i str>,
     below: HashMap<&'i str, Vec<&'i str>>,
 }
 
 impl<'i> Tree<'i> {
-    pub(crate) fn of(items: &'i [Item]) -> Tree<'i> {
+    pub(crate) fn of(items: &'i [Item], issue_source: bool) -> Tree<'i> {
         let mut tree = Tree {
+            issue_source,
             titles: HashMap::with_capacity(items.len()),
             below: HashMap::new(),
         };
@@ -310,7 +313,9 @@ impl Counting {
         };
         for target in targets {
             if !tree.titles.contains_key(target.as_str()) {
-                if !is_dropped(&target) {
+                // an issue of the git host is counted unlooked: the works about it say what became of it
+                let is_of_host = !tree.issue_source && is_issue(&target);
+                if !is_of_host && !is_dropped(&target) {
                     self.not_read
                         .push(unread(&target, "there is no item with this id"));
                 } else if self.seen.insert(target.clone()) {
@@ -626,7 +631,7 @@ mod tests {
             };
             let known = Known {
                 here: HERE,
-                tree: Tree::of(&self.items),
+                tree: Tree::of(&self.items, false),
                 lines: &lines,
                 judged: &judged,
                 unread: self.unread.clone(),

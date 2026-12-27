@@ -91,8 +91,9 @@ fn listed(
         _ => &place.here,
     };
     let item = args.item.as_deref().map(|item| ItemRef::parse(item, base));
-    if let Some(item) = &item {
-        if !may_be_there(place, item)? {
+    if let (Some(item), Some(given)) = (&item, &args.item) {
+        // an address is what a work of no repository is about, whether or not the item it names is there
+        if !given.contains("://") && !may_be_there(place, item)? {
             return Err(refused(
                 "ITEM_NOT_FOUND",
                 format!("there is no item `{}`", view::item(item, &place.here)),
