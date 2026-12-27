@@ -1,6 +1,6 @@
 //! `canon-0-68-seen-before-shipping` F1 and F3, against the built `canon` binary, reading machine fields and the commands a message names.
-//! Scenarios `gate.fix-look.01-21` (#438): a blocker closed `fixed` waits for new evidence and for one signed review by somebody who did not
-//! write the fix. Scenarios `finding.closer.11-16` (#440): a finding is dismissed by a reviewer who did not write the fix. Tests are named by
+//! Scenarios `gate.fix-look.01-27` (#438): a blocker closed `fixed` waits for new evidence and for one signed review by somebody who did not
+//! write the fix. Scenarios `finding.closer.11-17` (#440): a finding is dismissed by a reviewer who did not write the fix. Tests are named by
 //! scenario id (`gate_fix_look_03_…` proves `gate.fix-look.03`).
 //!
 //! The subject `s` stands at `verifying` with the approved change `a` and two scenarios, evidenced by `impl` in `s-impl` and reviewed by
@@ -969,8 +969,55 @@ fn staged_evidence(repo: &Path, actor: &str, session: &str) {
     }
 }
 
+/// Every file that holds evidence, staged or not.
+fn evidence_files(repo: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![repo.join(".canon")];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.to_string_lossy().contains("kind=evidence") {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// `canon evidence <command> --json` by `dev` in `s-dev`.
+fn evidence_by_dev(repo: &Path, command: &str, extra: &[&str]) -> Output {
+    let mut args = vec!["evidence", command, "--project", "root", "--json"];
+    args.extend(["--role", "implementer", "--actor", "dev"]);
+    args.extend(["--session", "s-dev"]);
+    args.extend(extra);
+    run(repo, &args)
+}
+
+/// The refusal of `dev`'s evidence of `scenario`, committed and staged, after which no file is new.
+fn dev_is_refused(repo: &Path, scenario: &str) {
+    let before = evidence_files(repo);
+    for promote in ["--promote", "--no-promote"] {
+        let one = ["--scenario", scenario, "--class", "test-run"];
+        let more = ["--ref", "their run", promote];
+        let out = evidence_by_dev(repo, "add", &[&one[..], &more].concat());
+        assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+        let error = json_of(&out)["error"].clone();
+        assert_eq!(error["code"], "EVIDENCE_DENIED", "{error}");
+        assert_eq!(error["reason"], "SELF_REVIEW", "{error}");
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains("a#1.1") && message.contains(scenario),
+            "{error}"
+        );
+        assert_eq!(evidence_files(repo), before, "nothing is written");
+    }
+}
+
 #[test]
-fn gate_fix_look_22_whoever_looks_and_then_records_the_new_evidence_has_not_looked() {
+fn gate_fix_look_22_whoever_looked_does_not_record_the_first_new_evidence() {
     for closes in [false, true] {
         let dir = fixture();
         let repo = dir.path();
@@ -986,40 +1033,88 @@ fn gate_fix_look_22_whoever_looks_and_then_records_the_new_evidence_has_not_look
             closed_by_another(repo);
             review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
         }
-        // Never settled so far, so the evidence reopens nothing.
-        let before = open_blockers(repo);
-        assert_eq!(before.len(), 1, "it waits for evidence: {before:?}");
+        for id in SCENARIOS {
+            dev_is_refused(repo, id);
+            evidence_from(repo, id, "ci run", "ci", "s-ci");
+        }
+        assert_settled(repo, "CI recorded what `dev` read");
         for id in SCENARIOS {
             evidence_from(repo, id, "their run", "dev", "s-dev");
         }
-        let found = open_blockers(repo);
-        assert_eq!(waiting(repo), ["a#1.1"], "only its author read it");
-        assert!(
-            found[0].1.contains("`dev` looked at it"),
-            "closes: {closes}: {found:?}"
-        );
-        for id in SCENARIOS {
-            evidence_from(repo, id, "ci run", "ci", "s-ci");
-        }
-        assert_eq!(waiting(repo), ["a#1.1"], "the first evidence was theirs");
-        review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
-        assert_eq!(waiting(repo), ["a#1.1"], "their second review");
-        review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
-        assert_settled(repo, "an independent review");
+        assert_settled(repo, "`dev` records as before");
     }
+    let dir = fixture();
+    let repo = dir.path();
+    let policy = POLICY.replace("{}", "{ distinct_actor: false }");
+    std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
+    closed_by_another(repo);
+    review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
+    for id in SCENARIOS {
+        evidence_from(repo, id, "their run", "dev", "s-dev");
+    }
+    assert_settled(repo, "nobody is compared");
 }
 
 #[test]
-fn gate_fix_look_23_a_fix_two_people_read_before_the_evidence_is_not_read_again() {
+fn gate_fix_look_23_a_settled_blocker_stays_settled_whatever_evidence_comes() {
+    // Evidence staged and promoted after another's.
     let dir = fixture();
     let repo = dir.path();
     closed_by_another(repo);
     review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
-    review(repo, SCENARIOS[1], "rev-1", "s-rev-1", &[]);
+    dev_is_refused(repo, SCENARIOS[0]);
+    evidence(repo, "second run");
+    assert_settled(repo, "it was looked at and evidenced");
+    staged_evidence(repo, "dev", "s-dev");
+    evidence(repo, "third run");
+    ok(repo, &["gate", "promote"]);
+    assert_settled(repo, "their staged evidence was promoted");
+
+    // A change two subjects hold, of which one ships first.
+    let dir = fixture();
+    let repo = dir.path();
+    ok(
+        repo,
+        &[
+            "subjects", "create", "--id", "t", "--domain", "dev", "--title", "T",
+        ],
+    );
+    ok(repo, &["subjects", "adopt", "t", "--change", "a"]);
+    let block = block_of(repo, SCENARIOS[1]);
+    edit_feature(repo, &block, &block.replace("@subject:s\n", "@subject:t\n"));
+    ok(repo, &["inventory", "sync"]);
+    closed_by_another(repo);
+    review(repo, SCENARIOS[1], "dev", "s-dev", &[]);
+    evidence_from(repo, SCENARIOS[0], "ci run", "ci", "s-ci");
+    review(repo, SCENARIOS[0], "rev-3", "s-rev-3", &[]);
+    ok(repo, &["subjects", "move", "s", "--to", "shipped"]);
+    dev_is_refused(repo, SCENARIOS[1]);
+    evidence_from(repo, SCENARIOS[1], "ci run", "ci", "s-ci");
+    assert_settled(repo, "both subjects have their evidence");
+    evidence_from(repo, SCENARIOS[1], "their run", "dev", "s-dev");
+    assert_settled(repo, "the shipped subject does not turn red");
+
+    // The look on one branch and its author's evidence on another meet unjudged.
+    let dir = fixture();
+    let repo = dir.path();
+    closed_by_another(repo);
+    let record = |message: &str| {
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-q", "-m", message]);
+    };
+    record("closed");
+    git(repo, &["checkout", "-q", "-b", "other"]);
     for id in SCENARIOS {
         evidence_from(repo, id, "their run", "dev", "s-dev");
     }
-    assert_settled(repo, "rev-1 read it");
+    record("their evidence");
+    git(repo, &["checkout", "-q", "main"]);
+    review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
+    evidence(repo, "second run");
+    record("looked at and evidenced");
+    assert_settled(repo, "before the merge");
+    git(repo, &["merge", "-q", "--no-edit", "other"]);
+    assert_settled(repo, "after the merge");
 }
 
 #[test]
@@ -1071,6 +1166,51 @@ fn gate_fix_look_26_a_look_in_the_archive_counts() {
         .iter()
         .all(|(_, body)| body.get("fixes_seen").is_none()));
     assert_settled(repo, "an older canon archived the look");
+}
+
+#[test]
+fn gate_fix_look_27_a_batch_skips_the_scenario_its_recorder_looked_at() {
+    let dir = fixture();
+    let repo = dir.path();
+    raise(repo, 1, &["--scenario", SCENARIOS[0]]);
+    commit(repo, "fixed");
+    close(repo, 1, &["--actor", "orch", "--session", "s-orch"]);
+    review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
+    let batch = |of: &[&str]| {
+        let cases: String = of
+            .iter()
+            .map(|id| format!("<testcase classname=\"c\" name=\"{id} works\"/>"))
+            .collect();
+        let report = format!("<testsuite name=\"s\">{cases}</testsuite>");
+        std::fs::write(repo.join(".canon/junit.xml"), report).unwrap();
+        let report = ["--report", "junit:.canon/junit.xml", "--promote"];
+        evidence_by_dev(repo, "add-all", &report)
+    };
+    let out = batch(&SCENARIOS);
+    assert!(out.status.success(), "{}", text(&out));
+    let answer = json_of(&out);
+    assert_eq!(
+        answer["data"]["lookSkipped"],
+        serde_json::json!([{"scenarioId": SCENARIOS[0], "blockers": ["a#1.1"]}]),
+        "{answer}"
+    );
+    let recorded = answer["data"]["records"].as_array().unwrap();
+    assert_eq!(recorded.len(), 1, "{answer}");
+    assert_eq!(recorded[0]["subject"], SCENARIOS[1], "{answer}");
+    assert!(
+        answer["meta"]["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|warning| warning["code"] == "EVIDENCE_SCENARIO_SKIPPED"),
+        "{answer}"
+    );
+    let before = evidence_files(repo);
+    let out = batch(&SCENARIOS[..1]);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    let error = json_of(&out)["error"].clone();
+    assert_eq!(error["code"], "EVIDENCE_DENIED", "{error}");
+    assert_eq!(evidence_files(repo), before, "nothing is written");
 }
 
 /// `canon findings close a_1_<seq> --disposition <disposition> --reason … --json`, under `env`.

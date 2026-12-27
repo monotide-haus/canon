@@ -275,6 +275,7 @@ const AUDIT: &[Row] = &[
     ("RETENTION_PURGE_INCOMPLETE", "WRITE_FAILED", "find why the purge stopped, then purge again"),
     ("REVIEW_ARGUMENT_INVALID", "ESCALATION_SHAPE", "pass the human decision's reference in one of the three shapes"),
     ("REVIEW_ARGUMENT_INVALID", "ESCALATION_UNNEEDED", "drop --escalation"),
+    ("EVIDENCE_DENIED", "SELF_REVIEW", "have whoever fixed it, or CI, record the run"),
     ("REVIEW_DENIED", "SELF_REVIEW", "have an independent reviewer in another session record the review"),
     ("REVIEW_DENIED", "SESSION_REQUIRED", "run the signed review from an independent session with --session or a harness session variable"),
     ("REVIEW_ROUND_CONFLICT", "BACKWARD", "record the round the message names"),

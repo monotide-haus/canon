@@ -351,17 +351,26 @@ pub fn scenarios_without_evidence_after_on_code<'a>(
     subject_scenarios(ctx, subject)
         .into_iter()
         .filter(|scenario| {
-            let evidence = scenario_evidence(ctx, scenario);
-            if evidence.is_empty() || !evidence.iter().all(|e| e.envelope.at <= after) {
+            if !no_evidence_after(ctx, scenario, after) {
                 return false;
             }
             let on_current_code = code_tree.is_some_and(|tree| {
-                latest_evidence(&evidence)
+                latest_evidence(&scenario_evidence(ctx, scenario))
                     .is_some_and(|latest| latest.code_tree.as_deref() == Some(tree))
             });
             !on_current_code
         })
         .collect()
+}
+
+/// Whether `scenario` has evidence and none of it was recorded after `after`.
+pub(crate) fn no_evidence_after(
+    ctx: &GateContext,
+    scenario: &Scenario,
+    after: DateTime<Utc>,
+) -> bool {
+    let evidence = scenario_evidence(ctx, scenario);
+    !evidence.is_empty() && evidence.iter().all(|e| e.envelope.at <= after)
 }
 
 /// The newest of `evidence` by `at`.

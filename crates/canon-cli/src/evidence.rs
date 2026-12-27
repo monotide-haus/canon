@@ -225,7 +225,7 @@ use crate::context::resolve_repo_root;
 use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
-use canon_gate::review_gate::{in_effect_reviews, review_gap, ReviewGapKind};
+use canon_gate::review_gate::{in_effect_reviews, looks_by, review_gap, ReviewGapKind};
 use canon_gate::{
     find_signer_by_principal, load_allowed_signers, scan_note_text, verify_and_wrap_signature,
     ApprovalError, FailureClass, GateContext, GateCtx, Violation,
@@ -321,6 +321,47 @@ pub(crate) fn staged(ledger_root: &Path) -> Result<Vec<EvidenceRecord>, CliError
     let (mut records, _) = canon_model::validate_evidence_batch(&read.records);
     records.retain(|record| !record.is_audit());
     Ok(records)
+}
+
+/// The blockers whose fix `recorder` looked at and that wait for this evidence of `scenario` (0.68), as `<change>#<round>.<seq>`.
+fn own_looks(
+    ctx: &GateContext,
+    project: &ProjectId,
+    scenario: &ScenarioId,
+    recorder: &Actor,
+) -> Vec<String> {
+    canon_gate::spec_coverage::latest_scenario(ctx, project, scenario).map_or_default(|scenario| {
+        looks_by(ctx, scenario, recorder)
+            .iter()
+            .map(canon_gate::review_gate::FixedBlocker::id)
+            .collect()
+    })
+}
+
+/// What a recorder that looked at a fix is told of `scenario`, one of whose `blockers` waits for this evidence.
+fn own_look_line(scenario: &ScenarioId, blockers: &[String], recorder: &Actor) -> String {
+    let session = recorder
+        .session_id
+        .as_ref()
+        .map_or_else(String::new, |session| format!(" (session `{session}`)"));
+    format!(
+        "`{}`{session} looked at the fix of blocker(s) {}, which wait for the first evidence of `{}` since they were closed; whoever read a fix does not record that evidence",
+        recorder.agent_id,
+        blockers.join(", "),
+        scenario.as_str()
+    )
+}
+
+const OWN_LOOK_HINT: &str = "whoever fixed it, or CI, records this run; after that you may record evidence of it as before. If you wrote the fix yourself, have another session look at it";
+
+/// The refusal of evidence its recorder may not be the first to record ([`own_looks`]), one line for each scenario.
+fn own_look_refusal(lines: &[String]) -> CliError {
+    crate::cli_error::refused(
+        "EVIDENCE_DENIED",
+        format!("{}; no record is written", lines.join("; ")),
+    )
+    .reason("SELF_REVIEW")
+    .hint(atip::Hint::text(OWN_LOOK_HINT))
 }
 
 /// The gate's view of the repository, as every check here reads it.
@@ -1084,6 +1125,16 @@ pub struct BriefSkipped {
     pub briefs: Vec<HeldBrief>,
 }
 
+/// A scenario of `evidence add-all` that was not recorded because its recorder looked at the fix of a blocker that waits for
+/// this evidence (0.68).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LookSkipped {
+    pub scenario_id: String,
+    /// The blockers, as `<change>#<round>.<seq>`.
+    pub blockers: Vec<String>,
+}
+
 /// A brief that stops a scenario: its change, its subject, and the code a single `evidence add` refuses with.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -1113,6 +1164,9 @@ pub struct EvidenceAddReport {
     /// `evidence add-all` only: the scenarios the batch skipped because a brief of theirs refuses them, empty when none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief_skipped: Option<Vec<BriefSkipped>>,
+    /// `evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look_skipped: Option<Vec<LookSkipped>>,
     /// `evidence add-all` only: cases that carry no scenario id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cases_without_scenario_id: Option<usize>,
@@ -1139,8 +1193,8 @@ pub struct UnnamedScenario {
 
 impl crate::reports::Report for EvidenceAddReport {
     /// 1.1: `reports` (a batch says how many cases each `--report` held). 1.2: `briefSkipped` (a batch says which scenarios a brief stopped).
-    /// 1.3: `unnamed`. `evidence audit` shares the type and never writes any of them.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    /// 1.3: `unnamed`. 1.4: `lookSkipped`. `evidence audit` shares the type and never writes any of them.
+    const SCHEMA_VERSION: &'static str = "1.4";
 }
 
 /// Emit only the exact signable bytes to stdout; never stage or sign.
@@ -1596,6 +1650,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                             records: Vec::new(),
                             skipped: None,
                             brief_skipped: None,
+                            look_skipped: None,
                             cases_without_scenario_id: None,
                             reports: None,
                             unnamed: None,
@@ -1615,18 +1670,24 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Err(error) => return error.emit(&args.full(), args.json),
     };
     let steps_digest = match (&args.project_id, &args.scenario_id) {
-        (Some(project), Some(scenario)) => {
-            match steps_digests(&repo, &args.commit, project) {
-                Ok(mut digests) => digests.remove(scenario.as_str()),
-                Err(error) => return error.emit(&args.full(), args.json),
-            }
-        }
+        (Some(project), Some(scenario)) => match steps_digests(&repo, &args.commit, project) {
+            Ok(mut digests) => digests.remove(scenario.as_str()),
+            Err(error) => return error.emit(&args.full(), args.json),
+        },
         _ => None,
     };
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
     if let Some(session_id) = resolved_session {
         actor = actor.with_session(session_id);
+    }
+    if let (Some(project), Some(scenario), None) = (&args.project_id, &args.scenario_id, &audit) {
+        crate::brief_findings::attach(&mut gate_context);
+        let blockers = own_looks(&gate_context, project, scenario, &actor);
+        if !blockers.is_empty() {
+            return own_look_refusal(&[own_look_line(scenario, &blockers, &actor)])
+                .emit(&args.full(), args.json);
+        }
     }
     let authority = crate::authority::for_policy(&repo);
     let env = Envelope::current(RecordKind::Evidence, at, actor).with_authority(authority);
@@ -1950,6 +2011,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                     records: vec![entry],
                     skipped: None,
                     brief_skipped: None,
+                    look_skipped: None,
                     cases_without_scenario_id: None,
                     reports: None,
                     unnamed: None,
@@ -2168,6 +2230,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                     records: vec![record],
                     skipped: None,
                     brief_skipped: None,
+                    look_skipped: None,
                     cases_without_scenario_id: None,
                     reports: None,
                     unnamed: None,
@@ -2462,6 +2525,33 @@ fn say_held_back(
                 .join("; ");
             crate::json_out::warn("BRIEF_SCENARIO_SKIPPED", format!("canon evidence add: skipped {id} — {why}; the batch records no evidence for it and `canon gate check` counts it as without evidence; run the same batch again once the brief is answered"));
             BriefSkipped { scenario_id: id.to_string(), briefs: held[i].iter().map(|hold| HeldBrief { change: hold.change.clone(), subject: hold.subject.clone(), code: hold.code }).collect() }
+        })
+        .collect()
+}
+
+/// Says `EVIDENCE_SCENARIO_SKIPPED` for each scenario of the batch its recorder may not record first ([`own_looks`]) and returns
+/// them as `data.lookSkipped`.
+fn say_looked_at(
+    scenario_ids: &[ScenarioId],
+    looked_at: Vec<(usize, Vec<String>)>,
+    recorder: &Actor,
+) -> Vec<LookSkipped> {
+    looked_at
+        .into_iter()
+        .map(|(i, blockers)| {
+            let id = &scenario_ids[i];
+            crate::json_out::warn(
+                "EVIDENCE_SCENARIO_SKIPPED",
+                format!(
+                    "canon evidence add: skipped {} — {}; {OWN_LOOK_HINT}",
+                    id.as_str(),
+                    own_look_line(id, &blockers, recorder)
+                ),
+            );
+            LookSkipped {
+                scenario_id: id.as_str().to_string(),
+                blockers,
+            }
         })
         .collect()
 }
@@ -2890,8 +2980,9 @@ fn say_unnamed(json: bool, project: &ProjectId, unnamed: &[UnnamedScenario]) {
 /// failed case. A scenario whose own briefs refuse it (0.48: unapproved,
 /// changed after approval, or in the 0.30 format) is skipped, named in
 /// `data.briefSkipped` and `BRIEF_SCENARIO_SKIPPED`, and the rest are
-/// recorded; when every scenario is skipped the batch is refused and
-/// writes nothing. The records share the stored report blob and
+/// recorded; so is one whose recorder looked at a fix that waits for its
+/// evidence (0.68, `data.lookSkipped`, `EVIDENCE_SCENARIO_SKIPPED`). When
+/// every scenario is skipped the batch is refused and writes nothing. The records share the stored report blob and
 /// `--artifact` files. Prints one line per record, then each unindexed
 /// scenario id it skipped, then any review the batch makes stale.
 fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Attachments) -> u8 {
@@ -3030,6 +3121,36 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             .collect();
         return all_held(&all).emit(operation, args.json);
     }
+    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
+    {
+        Ok(session) => session,
+        Err(error) => return error.emit(operation, args.json),
+    };
+    let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
+    if let Some(session_id) = resolved_session {
+        actor = actor.with_session(session_id);
+    }
+    // A scenario whose recorder looked at a fix that waits for its evidence is skipped like one a brief stops (0.68).
+    crate::brief_findings::attach(&mut gate_context);
+    let mut looked_at: Vec<(usize, Vec<String>)> = Vec::new();
+    let kept: Vec<usize> = kept
+        .into_iter()
+        .filter(|&i| {
+            let blockers = own_looks(&gate_context, project_id, &scenario_ids[i], &actor);
+            let free = blockers.is_empty();
+            if !free {
+                looked_at.push((i, blockers));
+            }
+            free
+        })
+        .collect();
+    if kept.is_empty() {
+        let lines: Vec<String> = looked_at
+            .iter()
+            .map(|(i, blockers)| own_look_line(&scenario_ids[*i], blockers, &actor))
+            .collect();
+        return own_look_refusal(&lines).emit(operation, args.json);
+    }
     let refusals: Vec<Vec<BriefRefusal>> = kept
         .iter()
         .map(|&i| {
@@ -3052,7 +3173,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     crate::brief::say_carried("canon evidence add", kept.iter().flat_map(|&i| &carried[i]));
     // A file only a skipped scenario binds is not stored.
     let mut batch = batch;
-    if !held_back.is_empty() {
+    if kept.len() < scenario_ids.len() {
         let mut kept_digests: std::collections::HashSet<_> = kept
             .iter()
             .flat_map(|&i| &batch.scenarios[i].attachments)
@@ -3064,6 +3185,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         }
         let dropped: std::collections::HashSet<_> = held_back
             .iter()
+            .chain(looked_at.iter().map(|(i, _)| i))
             .flat_map(|&i| &batch.scenarios[i].attachments)
             .map(|attachment| attachment.sha256.clone())
             .filter(|digest| !kept_digests.contains(digest))
@@ -3095,17 +3217,8 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         }
     };
 
-    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
-    {
-        Ok(session) => session,
-        Err(error) => return error.emit(operation, args.json),
-    };
     let at = Utc::now();
     warn_unmatched_surface_refs(repo, &args.surface_ref);
-    let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = resolved_session {
-        actor = actor.with_session(session_id);
-    }
     let authority = crate::authority::for_policy(repo);
     let recorded: Vec<ScenarioId> = kept.iter().map(|&i| scenario_ids[i].clone()).collect();
     let steps = match steps_digests(repo, &args.commit, project_id) {
@@ -3195,6 +3308,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     let unnamed = unnamed_scenarios(&gate_context, repo, project_id, &scenario_ids);
     if records.is_empty() {
         let brief_skipped = say_held_back(&scenario_ids, &held, &held_back);
+        let look_skipped = say_looked_at(&scenario_ids, looked_at, &actor);
         say_unnamed(args.json, project_id, &unnamed);
         if args.json {
             crate::json_out::mark_unchanged();
@@ -3204,6 +3318,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
                     records: unchanged,
                     skipped: Some(Vec::new()),
                     brief_skipped: Some(brief_skipped),
+                    look_skipped: Some(look_skipped),
                     cases_without_scenario_id: Some(batch.without_id),
                     reports: Some(batch.reports),
                     unnamed: Some(unnamed),
@@ -3292,6 +3407,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         );
     }
     let brief_skipped = say_held_back(&scenario_ids, &held, &held_back);
+    let look_skipped = say_looked_at(&scenario_ids, looked_at, &actor);
     say_unnamed(json, project_id, &unnamed);
     let stale = print_stale_reviews(&stale_reviews, promote, json);
     // The skipped scenarios are in the scope too: their subject's brief step is what the human `next:` should lead with.
@@ -3311,6 +3427,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             records: written,
             skipped: Some(skipped),
             brief_skipped: Some(brief_skipped),
+            look_skipped: Some(look_skipped),
             cases_without_scenario_id: Some(batch.without_id),
             reports: Some(batch.reports),
             unnamed: Some(unnamed),

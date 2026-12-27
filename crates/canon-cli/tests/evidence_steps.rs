@@ -486,9 +486,31 @@ fn evidence_steps_11_a_server_takes_the_steps_from_its_records() {
     let commit = git(repo, &["rev-parse", "HEAD"]);
     edit(repo, STEP_EDITS[0].0, STEP_EDITS[0].1);
     let added = hermetic::canon()
-        .args(["evidence", "add", "--scenario", SCENARIO, "--project", "root"])
-        .args(["--class", "test-run", "--ref", "cargo test", "--rev", &commit])
-        .args(["--role", "implementer", "--actor", "impl", "--session", "s", "--json"])
+        .args([
+            "evidence",
+            "add",
+            "--scenario",
+            SCENARIO,
+            "--project",
+            "root",
+        ])
+        .args([
+            "--class",
+            "test-run",
+            "--ref",
+            "cargo test",
+            "--rev",
+            &commit,
+        ])
+        .args([
+            "--role",
+            "implementer",
+            "--actor",
+            "impl",
+            "--session",
+            "s",
+            "--json",
+        ])
         .env("CANON_SERVED", "1")
         .current_dir(repo)
         .output()
