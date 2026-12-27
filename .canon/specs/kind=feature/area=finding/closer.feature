@@ -167,3 +167,13 @@ Feature: finding closer
     Given evidence of one session, superseded by evidence another recorded, and a blocker a third raised
     When the first session closes it rejected with --as reviewer
     Then it is refused with FINDING_ROLE_DENIED and reason SELF_REVIEW
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:20Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.17
+  Scenario: A session whose evidence waits for promotion cannot dismiss a blocker another session raised
+    Given a blocker another session raised, and evidence of its scenario that a session left in staging
+    When that session closes the blocker as rejected with the role reviewer
+    Then canon refuses with FINDING_ROLE_DENIED and nothing is written

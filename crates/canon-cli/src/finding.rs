@@ -1252,8 +1252,9 @@ fn first_fixed(
         return Ok(mark);
     }
     let ctx = subjects_context(repo, &finding.change_id)?;
+    let staged = crate::evidence::staged(&ctx.ctx.ledger_root)?;
     Ok(FirstFixed {
-        looked: closed_after_reading(&ctx, finding, closer),
+        looked: closed_after_reading(&ctx, &staged, finding, closer),
         ..mark
     })
 }
@@ -1272,12 +1273,16 @@ fn dismisses_own_blocker(
     if existing.severity != FindingSeverity::Blocker {
         return None;
     }
-    let ctx = match subjects_context(repo, &args.change_id) {
-        Ok(ctx) => ctx,
+    let read = subjects_context(repo, &args.change_id).and_then(|ctx| {
+        let staged = crate::evidence::staged(&ctx.ctx.ledger_root)?;
+        Ok((ctx, staged))
+    });
+    let (ctx, staged) = match read {
+        Ok(read) => read,
         Err(e) => return Some(e),
     };
     if !active_require_review(&ctx).is_some_and(|(rr, _)| rr.distinct_actor)
-        || !session_attested(&ctx, existing, session)
+        || !session_attested(&ctx, &staged, existing, session)
         || raised_by(&ctx, existing, session, &args.actor_id)
     {
         return None;

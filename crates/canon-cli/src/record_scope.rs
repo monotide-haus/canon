@@ -150,7 +150,7 @@ impl Keys {
             }
         };
         let text = |field: &str| raw.0[field].as_str().map(str::to_string);
-        let list = |field: &str| -> Vec<String> {
+        let list = |field: &str| {
             raw.0[field]
                 .as_array()
                 .into_iter()
@@ -170,9 +170,11 @@ impl Keys {
                     .collect()
             });
         let changes = if kind == RecordKind::Review {
-            list("fixes_seen")
-                .iter()
-                .filter_map(|finding| finding.split_once('#'))
+            raw.0["fixes_seen"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|seen| seen["finding"].as_str()?.split_once('#'))
                 .map(|(change, _)| change.to_string())
                 .collect()
         } else {

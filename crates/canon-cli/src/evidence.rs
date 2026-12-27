@@ -245,7 +245,7 @@ use canon_policy::SchemaRegistry;
 use canon_store::evidence_files::file_of;
 use canon_store::git_tier::GitTier;
 use canon_store::storage::Attachments;
-use canon_store::tier::{RawWrite, StoredRecord, Tier};
+use canon_store::tier::{RawWrite, StoredRecord, Tier, TierQuery};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -330,6 +330,19 @@ fn steps_digests<'a>(
     .hint(atip::Hint::text(
         "name a commit that has the scenario, or leave --rev out for evidence of the working tree",
     )))
+}
+
+/// The declared evidence that waits in staging for `canon gate promote`: recorded, though no gate counts it yet. A record that
+/// does not read is no record, and promotion refuses it.
+pub(crate) fn staged(ledger_root: &Path) -> Result<Vec<EvidenceRecord>, CliError> {
+    let read = GitTier::new(evidence_staging_dir(ledger_root))
+        .read_shared(&TierQuery::kind(RecordKind::Evidence))
+        .map_err(|e| {
+            crate::read_cause::repo_error(format!("the staged evidence cannot be read: {e}"))
+        })?;
+    let (mut records, _) = canon_model::validate_evidence_batch(&read.records);
+    records.retain(|record| !record.is_audit());
+    Ok(records)
 }
 
 /// The gate's view of the repository, as every check here reads it.
@@ -3959,7 +3972,6 @@ fn with_reason(error: CliError, reason: Option<&'static str>) -> CliError {
 
 #[cfg(test)]
 mod tests {
-    use canon_store::tier::TierQuery;
     use tempfile::TempDir;
 
     use super::*;
