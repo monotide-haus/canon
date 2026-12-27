@@ -1,14 +1,14 @@
 schema: agent-packs/1
 packs:
   docs:
-    version: 3.4.0
+    version: 12.3.0
     config:
       baseline: .docs-baseline.json
       exclude:
         - "docs/design/schemas/**"
         - "docs/research/**"
   writing:
-    version: 1.2.0
+    version: 2.5.0
     config:
       baseline: .writing-baseline.json
       exclude:
@@ -21,7 +21,7 @@ packs:
         - "**/.canon/**"
         - "**/*.gen.md"
   rust:
-    version: 2.0.1
+    version: 8.2.0
     # the lints canon allows repo-wide, one row each with its reason
     decisions: docs/rust-lint-decisions.md
     config:
@@ -56,7 +56,7 @@ packs:
           paths: ["crates/canon-server"]
           mayImport: [model]
   cli-design:
-    version: 3.1.0
+    version: 3.2.0
     config:
       # The binary built from this tree (`cargo build -p canon-cli`), so the check reads the surface under review.
       tool: ["target/debug/canon"]
