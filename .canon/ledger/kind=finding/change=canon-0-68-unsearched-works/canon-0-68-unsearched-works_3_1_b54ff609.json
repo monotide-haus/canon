@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T12:42:59.404842419Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-unsearched-works",
+  "code_tree": "6a474f471004ee8a7619ce735599002b9046a02e",
+  "digest": "sha256:273d483a728897cf0f3c7b6dc31e5cccf661c02357932dc79182cba121c48db7",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"of a work that was brought in: what `open` says, without the search record\" ([설계](docs/design/plan-graph.md#works-storage), `describe`) | F1. `works describe`는 알리지 않고, 그렇게 적은 일은 세지 않는다 | 맞춘다. `describe`에는 검색을 적는 옵션이 없어, 알려도 적을 길이 없다 |",
+    "prefix": "더한다. 지금은 빠졌다는 것이 어디에도 나오지 않는다 |\n",
+    "suffix": "\n| \"A row without a performer is"
+  },
+  "file_ref": ".canon/changes/canon-0-68-unsearched-works/brief.md:16",
+  "introduced_by": "fa534773af43b442882f7286f7b1245421b15356",
+  "kind": "finding",
+  "review_id": "01MAVRCW8G827ZWADVJDXYST1J",
+  "reviewed_sha": "7680be15e5891b867cc17e6c1c49eb73e39de695",
+  "reviewer": "plan-reviewer-068",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "8, 16: Row 3 of the materials table cites plan-graph.md#works-storage, but its sentence about describe stands in #work-records. The Source line names no issue for the rule on held repositories, which is issue 455. Point the row at #work-records and name 455.",
+  "worktree_dirty": false
+}
