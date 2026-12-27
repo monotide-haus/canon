@@ -2140,6 +2140,7 @@ fn server_store_33_an_import_refuses_a_vocabulary_folder_outside_the_repository(
     });
 }
 
+#[test]
 fn server_store_34_a_repository_imported_without_its_profile_is_put_right_with_texts_put() {
     let moved = Moved::with(|work, _| vocabulary(work, ".canon/vocab"));
     assert_eq!(moved.foreign_domain("before"), Value::Null);
