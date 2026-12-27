@@ -495,7 +495,15 @@ pub fn refill(
 /// [`send`] for every repository, one line of the log for each that had something to send or failed. Whether none failed.
 fn round(store: &Store, lake: &dyn OldEvidence, keep_days: u32) -> bool {
     let mut whole = true;
-    for repository in store.repositories().unwrap_or_default() {
+    let repositories = store.repositories().unwrap_or_else(|failure| {
+        whole = false;
+        eprintln!(
+            "{}",
+            json!({"event": "archive", "error": failure.to_string()})
+        );
+        Vec::new()
+    });
+    for repository in repositories {
         let line = match send(store, lake, &repository, keep_days, Utc::now()) {
             Ok(report) if report["files"] == 0 && report["unsound"].is_null() => continue,
             Ok(mut report) => {
@@ -523,13 +531,13 @@ pub fn daily(store: &Store, lake: &dyn OldEvidence, keep_days: u32, pause: Durat
         let age = ran.and_then(|at| SystemTime::now().duration_since(at).ok());
         if let Some(left) = age.and_then(|age| DAY.checked_sub(age)) {
             std::thread::sleep(left);
+            next_pause = pause;
         }
         if !round(store, lake, keep_days) {
             std::thread::sleep(next_pause);
             next_pause = (next_pause * 2).min(LONGEST_PAUSE);
             continue;
         }
-        next_pause = pause;
         let noted =
             fs::create_dir_all(store.data().join(FOLDER)).and_then(|()| fs::write(&last, ""));
         if noted.is_err() {
