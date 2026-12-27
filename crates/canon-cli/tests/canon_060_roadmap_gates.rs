@@ -1,8 +1,8 @@
 //! Integration tests for `canon-0-60-roadmap-gates` (F1-F4, 8 scenarios).
 //!
-//! Test names carry the scenario IDs (`roadmap.check.01..10`, `roadmap.status-freshness.01..04`,
+//! Test names carry the scenario IDs (`roadmap.check.01..15`, `roadmap.status-freshness.01..04`,
 //! `roadmap.coverage-hygiene.01..02`, `roadmap.dogfood.01..02`) for JUnit attestation.
-//! `roadmap.check.03..10` are of `canon-0-66-roadmap-stages`.
+//! `roadmap.check.03..10` are of `canon-0-66-roadmap-stages`, `roadmap.check.13..15` of `canon-0-68-roadmap-design`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -1077,4 +1077,222 @@ fn roadmap_check_12_without_a_roadmap_section_the_check_passes() {
     let check = run_canon(root, &["roadmap", "check", "--json"]);
     assert_eq!(check.status.code(), Some(0));
     assert_eq!(parse_json(&check)["data"]["ok"], true);
+}
+
+// ── canon-0-68-roadmap-design: roadmap.check.14 (happy) & 13, 15 (failure) ──
+
+/// [`unstaged_roadmap`] with `design` on its first milestone, and the document it may name.
+fn designed_roadmap(root: &Path, design: Value) -> Value {
+    std::fs::create_dir_all(root.join("docs/design")).expect("mkdir docs");
+    std::fs::write(
+        root.join("docs/design/talk.md"),
+        "# Talk\n\n## Come in\n\n## 돌아오는 길\n\n## Stay {#stay}\n",
+    )
+    .expect("write design");
+    let mut roadmap = unstaged_roadmap();
+    roadmap["milestones"][0]["design"] = design;
+    roadmap
+}
+
+/// The `data` of a command that succeeds.
+fn data_of(root: &Path, args: &[&str]) -> Value {
+    let out = run_canon(root, args);
+    let doc = parse_json(&out);
+    assert!(out.status.success(), "{args:?}: {doc}");
+    doc["data"].clone()
+}
+
+#[test]
+fn roadmap_check_14_design_entries_pass_and_are_shown_without_being_counted() {
+    let dir = init_stages_repo();
+    let root = dir.path();
+    let entries = json!([
+        "docs/design/talk.md",
+        "docs/design/talk.md#come-in",
+        "docs/design/talk.md#돌아오는-길",
+        "docs/design/talk.md#%EB%8F%8C%EC%95%84%EC%98%A4%EB%8A%94-%EA%B8%B8",
+        "docs/design/talk.md#stay"
+    ]);
+    let list: &[&str] = &["milestones", "list", "--json"];
+    let get: &[&str] = &["milestones", "get", "m1", "--json"];
+
+    let mut roadmap = designed_roadmap(root, entries.clone());
+    assert_eq!(violations_of(root, &roadmap), []);
+    let check = data_of(root, &["roadmap", "check", "--json"]);
+    assert_eq!(check.get("advisories"), None, "{check}");
+    let listed = data_of(root, list);
+    let mut shown = data_of(root, get);
+    assert_eq!(
+        shown.as_object_mut().expect("object").remove("design"),
+        Some(entries)
+    );
+
+    roadmap["milestones"][0]
+        .as_object_mut()
+        .expect("object")
+        .remove("design");
+    assert_eq!(violations_of(root, &roadmap), []);
+    assert_eq!(data_of(root, list), listed);
+    assert_eq!(data_of(root, get), shown);
+}
+
+/// Entries of `design`, each with whether the pattern the board and canon agreed on takes it.
+const DESIGN_EXAMPLES: &[(&str, bool)] = &[
+    ("a.md", true),
+    ("docs/a.md", true),
+    ("docs/a.md#한글-절", true),
+    (".github/a.md", true),
+    ("docs/v1.2/a.md", true),
+    ("", false),
+    ("/a.md", false),
+    ("../a.md", false),
+    ("docs/../a.md", false),
+    ("./a.md", false),
+    ("docs//a.md", false),
+    ("https://x.y/a.md", false),
+    ("a.md#", false),
+    ("a.txt", false),
+    ("a b.md", false),
+];
+
+#[test]
+fn roadmap_check_15_a_design_of_the_wrong_form_is_refused_at_its_place() {
+    let dir = init_stages_repo();
+    let root = dir.path();
+
+    // canon refuses what the pattern of the schema refuses
+    let schema = data_of(root, &["schema", "milestones.get", "--schemas", "--json"]);
+    let pattern = find_member(&schema, "design")
+        .and_then(|design| design["items"]["pattern"].as_str())
+        .unwrap_or_else(|| panic!("no pattern of `design` in {schema}"));
+    let takes = jsonschema::validator_for(&json!({"type": "string", "pattern": pattern}))
+        .expect("the pattern compiles");
+    for (entry, taken) in DESIGN_EXAMPLES {
+        assert_eq!(
+            takes.is_valid(&json!(entry)),
+            *taken,
+            "the pattern, {entry:?}"
+        );
+    }
+    let mut roadmap = designed_roadmap(root, json!([]));
+    roadmap["milestones"] = DESIGN_EXAMPLES
+        .iter()
+        .enumerate()
+        .map(|(n, (entry, _))| {
+            json!({"id": format!("m{n}"), "title": "T", "order": n + 1, "design": [entry],
+                   "links": {"canon": ["billing"]}})
+        })
+        .collect();
+    let refused: Vec<(String, String)> = DESIGN_EXAMPLES
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, taken))| !taken)
+        .map(|(n, _)| invalid_at(&format!("milestones/{n}/design/0")))
+        .collect();
+    assert_eq!(violations_of(root, &roadmap), refused);
+
+    // no list, an empty one, no string and an entry twice
+    for (design, place) in [
+        (json!("a.md"), "milestones/0/design"),
+        (json!([]), "milestones/0/design"),
+        (json!([1]), "milestones/0/design/0"),
+        (
+            json!(["docs/design/talk.md", "docs/design/talk.md"]),
+            "milestones/0/design/1",
+        ),
+    ] {
+        assert_eq!(
+            violations_of(root, &designed_roadmap(root, design.clone())),
+            [invalid_at(place)],
+            "design {design}"
+        );
+    }
+
+    // an explanation keeps no state from being told, and only well-formed entries are shown
+    for (design, shown) in [
+        (json!("a.md"), None),
+        (json!(["../a.md", 1, "a.md"]), Some(json!(["a.md"]))),
+    ] {
+        let roadmap = designed_roadmap(root, design);
+        std::fs::write(root.join("spec/roadmap.json"), roadmap.to_string()).expect("write roadmap");
+        let answer = data_of(root, &["milestones", "get", "m1", "--json"]);
+        assert_eq!(answer.get("design"), shown.as_ref(), "{answer}");
+    }
+}
+
+/// The first member `name` of an object anywhere in `value`.
+fn find_member<'v>(value: &'v Value, name: &str) -> Option<&'v Value> {
+    match value {
+        Value::Object(members) => members.get(name).or_else(|| {
+            members
+                .values()
+                .find_map(|member| find_member(member, name))
+        }),
+        Value::Array(items) => items.iter().find_map(|item| find_member(item, name)),
+        _ => None,
+    }
+}
+
+/// The code and place of each advisory of a check that passes, for the named commit when there is one.
+fn advisories_of(root: &Path, commit: Option<&str>) -> Vec<(String, String)> {
+    let mut command = hermetic::canon();
+    command
+        .current_dir(root)
+        .args(["roadmap", "check", "--json"]);
+    if let Some(commit) = commit {
+        command.env("CANON_CODE_COMMIT", commit);
+    }
+    let out = command.output().expect("spawn canon binary");
+    let doc = parse_json(&out);
+    assert!(out.status.success(), "{doc}");
+    assert_eq!(doc["data"]["roadmapHealth"], "ok", "{doc}");
+    let Some(advisories) = doc["data"]["advisories"].as_array() else {
+        return Vec::new();
+    };
+    advisories
+        .iter()
+        .map(|a| {
+            (
+                a["code"].as_str().expect("code").to_string(),
+                a["path"].as_str().expect("path").to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn roadmap_check_13_a_missing_document_or_section_is_an_advisory() {
+    let dir = init_stages_repo();
+    let root = dir.path();
+    let entries = json!([
+        "docs/design/talk.md#come-in",
+        "docs/design/gone.md",
+        "docs/design/talk.md#gone"
+    ]);
+    let roadmap = designed_roadmap(root, entries);
+    std::fs::write(root.join("spec/roadmap.json"), roadmap.to_string()).expect("write roadmap");
+    let not_found = |place: &str| {
+        (
+            "ROADMAP_DESIGN_NOT_FOUND".to_string(),
+            format!("spec/roadmap.json#/milestones/0/{place}"),
+        )
+    };
+    let two = [not_found("design"), not_found("design")];
+
+    assert_eq!(advisories_of(root, None), two);
+
+    run_git(root, &["add", "-A"]);
+    run_git(root, &["commit", "-qm", "seed"]);
+    let commit = run_git(root, &["rev-parse", "HEAD"]);
+    // the section leaves the working tree and stays in the commit
+    std::fs::write(root.join("docs/design/talk.md"), "# Talk\n").expect("write design");
+    assert_eq!(advisories_of(root, Some(&commit)), two);
+    assert_eq!(
+        advisories_of(root, None),
+        [
+            not_found("design"),
+            not_found("design"),
+            not_found("design")
+        ]
+    );
 }

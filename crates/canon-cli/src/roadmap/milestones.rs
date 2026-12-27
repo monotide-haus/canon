@@ -21,7 +21,8 @@ use super::count::{
 };
 use super::document::{self, Milestone};
 use super::{
-    collect_live_changes, contained_text, load_roadmap_section, normalize_rel_str, RoadmapUnchecked,
+    collect_live_changes, contained_text, is_design_ref, load_roadmap_section, normalize_rel_str,
+    RoadmapUnchecked, DESIGN_PATTERN,
 };
 use crate::cli::milestones::{MilestoneGetArgs, MilestoneListArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
@@ -83,13 +84,19 @@ impl Report for MilestoneListReport {}
 #[serde(rename_all = "camelCase")]
 pub struct MilestoneReport {
     pub milestone: MilestoneLine,
+    /// The documents `design` names, each `<path>.md` or `<path>.md#<section>`. They explain it and count for no state.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schemars(inner(pattern(DESIGN_PATTERN)))]
+    pub design: Vec<String>,
     /// What is counted and not finished, one by one.
     pub left: Vec<Left>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub private_not_counted: Option<usize>,
 }
 
-impl Report for MilestoneReport {}
+impl Report for MilestoneReport {
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// The items of a repository and the works about them.
 struct Named {
@@ -518,9 +525,20 @@ fn get(args: &MilestoneGetArgs) -> Result<Option<MilestoneReport>, CliError> {
     let Some(judgement) = judgements.into_iter().next() else {
         unreachable!("one judgement for each milestone asked for, and the first is this one")
     };
+    // an entry of the wrong form is `roadmap check`'s to say
+    let design = milestone
+        .design
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.as_str())
+        .filter(|entry| is_design_ref(entry))
+        .map(str::to_string)
+        .collect();
     let (milestone, left) = line(milestone, judgement, &done);
     Ok(Some(MilestoneReport {
         milestone,
+        design,
         left,
         private_not_counted: Some(private).filter(|count| *count > 0),
     }))
@@ -641,6 +659,9 @@ pub(crate) fn run_get(args: &MilestoneGetArgs) -> u8 {
                 return 0;
             }
             say(&report.milestone);
+            for entry in &report.design {
+                println!("  design: {entry}");
+            }
             for left in &report.left {
                 println!("  left: {}", left_text(left));
             }

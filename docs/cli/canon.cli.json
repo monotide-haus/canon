@@ -35446,7 +35446,8 @@
         "operation": "milestones.get",
         "outputs": [
           {
-            "schemaRef": "#/schemas/MilestoneGetReport"
+            "schemaRef": "#/schemas/MilestoneGetReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "Show one milestone: its state, what it was counted from, and what is left, each with what its state stands on",
@@ -35901,6 +35902,14 @@
           "MilestoneGetReport": {
             "description": "The `milestones get` report.",
             "properties": {
+              "design": {
+                "description": "The documents `design` names, each `<path>.md` or `<path>.md#<section>`. They explain it and count for no state.",
+                "items": {
+                  "pattern": "^(\\.?[^./:#\\s][^/:#\\s]*/)*\\.?[^./:#\\s][^/:#\\s]*\\.md(#\\S+)?$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "left": {
                 "description": "What is counted and not finished, one by one.",
                 "items": {
@@ -43267,7 +43276,8 @@
         "operation": "roadmap.check",
         "outputs": [
           {
-            "schemaRef": "#/schemas/RoadmapCheckReport"
+            "schemaRef": "#/schemas/RoadmapCheckReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only",
@@ -43309,9 +43319,36 @@
             },
             "type": "object"
           },
+          "RoadmapAdvisory": {
+            "description": "One thing `canon roadmap check` tells without failing.",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "path",
+              "message"
+            ],
+            "type": "object"
+          },
           "RoadmapCheckReport": {
             "description": "Output payload of `canon roadmap check --json`.",
             "properties": {
+              "advisories": {
+                "description": "What canon tells and does not fail for: a `design` entry whose document or section is not found.",
+                "items": {
+                  "$ref": "#/schemas/RoadmapAdvisory"
+                },
+                "type": "array"
+              },
               "milestones": {
                 "format": "uint",
                 "minimum": 0,

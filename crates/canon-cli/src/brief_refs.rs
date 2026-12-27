@@ -809,7 +809,7 @@ fn yaml_block_after(text: &str, after: usize) -> Option<String> {
 }
 
 /// `%XX` escapes of a link fragment decoded (a Korean anchor copied from a browser's address bar is written that way).
-fn percent_decoded(raw: &str) -> String {
+pub(crate) fn percent_decoded(raw: &str) -> String {
     if !raw.contains('%') {
         return raw.to_string();
     }

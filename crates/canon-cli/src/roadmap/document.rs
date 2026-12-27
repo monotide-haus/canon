@@ -14,6 +14,9 @@ pub(crate) struct Milestone {
     pub(crate) depends_on: Vec<String>,
     #[serde(default)]
     pub(crate) links: Links,
+    /// The documents that explain it. Held as written: no state reads them, so none is refused here.
+    #[serde(default)]
+    pub(crate) design: serde_json::Value,
 }
 
 /// What a milestone names. A member that is absent or empty names nothing.

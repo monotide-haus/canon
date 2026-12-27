@@ -121,3 +121,36 @@ Feature: roadmap check
     Given canon.yaml without a roadmap section
     When canon roadmap check runs
     Then it answers ok
+
+  # canon: {"schema":1,"at":"2026-12-27T08:43:04Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-68-roadmap-design.F1
+  @roadmap.check.13
+  Scenario: A design document or section the repository does not have is told as an advisory and fails nothing
+    Given a milestone that names a document the repository does not have and a section its document does not have
+    When canon roadmap check runs, in a checkout and for a named commit
+    Then it exits 0 and tells each under advisories with ROADMAP_DESIGN_NOT_FOUND
+    And for a named commit the documents of that commit are read
+
+  # canon: {"schema":1,"at":"2026-12-27T08:43:32Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:happy
+  @flow:canon-0-68-roadmap-design.F1
+  @roadmap.check.14
+  Scenario: A milestone that names design documents and sections passes, and milestones get shows them without counting them
+    Given a repository with design documents and a roadmap whose milestone names them, with and without a section
+    When canon roadmap check, milestones list and milestones get run
+    Then the check exits 0 with roadmapHealth ok and no advisory
+    And milestones get shows the design entries, and the state and the list are as without them
+
+  # canon: {"schema":1,"at":"2026-12-27T08:43:33Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:roadmap
+  @case:failure
+  @flow:canon-0-68-roadmap-design.F1
+  @roadmap.check.15
+  Scenario: A design that is no list of well-formed entries, each once, is refused at its place
+    Given design members that are no list, an empty list, entries the pattern refuses and an entry named twice
+    When canon roadmap check runs
+    Then it fails with ROADMAP_INVALID_SCHEMA at each of these places
+    And canon refuses exactly the entries that the pattern in the schema of milestones get refuses

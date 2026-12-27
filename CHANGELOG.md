@@ -22,9 +22,11 @@ A machine signs in to a canon server with the identity its platform gives it, wi
 - `canon findings close` records the session of the harness it runs under when neither `--session` nor `CANON_SESSION` is given.
 - Records written before 0.68 have no digest and are judged as before. No scenario turns red by upgrading.
 - The first read after the upgrade rewrites the scenario index, which is not committed, to hold the digest of each scenario's steps.
+- A canon older than 0.68 refuses a roadmap that has `design` on a milestone. Upgrade every checkout and CI that reads the roadmap first, and only then write it.
 
 ### Added
 
+- A milestone of `spec/roadmap.json` may name the documents that explain it in `design`, each `<path>.md` or `<path>.md#<section>`. `canon milestones get` shows them and no state counts them. `canon roadmap check` tells a document or section that is not there under `advisories` (`ROADMAP_DESIGN_NOT_FOUND`) and does not fail for it.
 - `leftInProduct` in the answer of `canon-server import`: the plan and `learn` folders that `canon.yaml` names outside `.canon/`, which the server does not have.
 - `canon.project.yaml` is a settings text of `canon texts list`, `get` and `put`. On a server its `vocabDir` stays inside the repository.
 - **`workloadIssuers`**, a server setting, lists the issuers and Kubernetes namespaces whose pods get in, and the repositories each reaches. The chart mounts the server's own token and the cluster's CA when the settings name them.

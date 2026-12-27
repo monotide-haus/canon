@@ -487,6 +487,8 @@ A milestone that is not done is `in_progress` when something counted was begun o
 
 A roadmap can also say the stages of a product, for a board to show. `stages`, beside `milestones`, is a list of stages, each with an `id` written like a milestone's, a `title` and, when it stands still, `held: {"basis": "…"}` that says why. A milestone names its stage in `stage` and says in `lacks`, one line, what it still lacks. All three are optional, and canon computes nothing from them. `canon roadmap check` reports a `stage` that no stage has (`ROADMAP_UNKNOWN_STAGE`) and two stages with one id (`ROADMAP_DUPLICATE_ID`).
 
+A milestone can name the documents that explain it in `design`: one or more, none twice, each a Markdown file of the repository (`docs/design/talk.md`), with a section after `#` if it means one (`docs/design/talk.md#come-in`), found as a brief's design reference is. A path has no `:`, no white space and no `.`, `..` or empty folder, and does not begin with `/`; anything else fails `canon roadmap check`. A document or section that is not there is told under `advisories` (`ROADMAP_DESIGN_NOT_FOUND`) and fails nothing. A canon server reads the documents from the commit it judges. `canon milestones get` shows the entries, and no state counts them. A canon older than 0.68 refuses a roadmap that has `design`.
+
 A canon older than 0.66 refuses a roadmap that has `links.items`, `links.works`, `stages`, `stage` or `lacks`. So upgrade every checkout and CI that reads the roadmap first, and only then write these members into the file. `canon roadmap check` reports an item id that leads to no item. It calls a work id none only on a canon server that read every repository; elsewhere it lists an id it cannot find as not checked.
 
 
