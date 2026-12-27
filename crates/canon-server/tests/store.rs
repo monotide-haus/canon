@@ -2265,3 +2265,27 @@ fn server_store_36_an_import_keeps_a_doubled_record_under_another_name_once_and_
         "{report:#}"
     );
 }
+
+#[test]
+fn server_store_36_an_import_stops_at_a_renamed_evidence_file_and_says_how_to_put_it_right() {
+    let name = "20261012T000000000Z_00000000.jsonl";
+    let fixture = Fixture::with(|work, reviewed| {
+        fixture::records(work, reviewed);
+        let evidence = work.join(".canon/ledger/kind=evidence");
+        let found = files(&evidence, |_| true);
+        let file = evidence.join(found.keys().next().expect("an evidence file"));
+        fs::rename(&file, file.with_file_name(name)).unwrap();
+    });
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let refused = import(&store, &code, &widget(), &plain())
+        .unwrap_err()
+        .to_string();
+    for said in [
+        "MIGRATION_INVALID",
+        name,
+        "restore the file in the product repository under its right name",
+    ] {
+        assert!(refused.contains(said), "{said}: {refused}");
+    }
+}

@@ -298,10 +298,8 @@ fn old_block(block: &str) -> String {
 /// block of an earlier canon is the blank line after the opening marker.
 #[test]
 fn authoring_init_105_the_block_init_writes_is_as_markdown_formatters_leave_it() {
-    for settings in [
-        None,
-        Some("server: https://canon.example.test\nrepository: acme/app\n"),
-    ] {
+    let pointer = "remote:\n  url: https://canon.example.test\n  repository: acme/app\n";
+    for settings in [None, Some(pointer)] {
         let dir = tempfile::tempdir().unwrap();
         if let Some(settings) = settings {
             write(dir.path(), "canon.yaml", settings);
@@ -312,6 +310,11 @@ fn authoring_init_105_the_block_init_writes_is_as_markdown_formatters_leave_it()
             std::fs::read_to_string(dir.path().join("AGENTS.md")).unwrap()
         };
         let written = init();
+        assert_eq!(
+            written.contains(canon_cli::guide::on_a_server()),
+            settings.is_some(),
+            "{written}"
+        );
         assert!(
             written.starts_with("<!-- canon:begin -->\n\n## Canon\n"),
             "{written}"

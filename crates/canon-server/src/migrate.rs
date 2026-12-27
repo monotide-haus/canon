@@ -128,12 +128,16 @@ fn run(canon: &Path, folder: &Folder<'_>, options: &[&str]) -> Result<Value, Sto
         return Ok(answer);
     }
     let error = &answer["error"];
+    let mut problem = format!(
+        "cannot be migrated: {}: {}",
+        error["code"].as_str().unwrap_or("INTERNAL"),
+        error["message"].as_str().unwrap_or_default()
+    );
+    if let Some(hint) = error["hint"]["text"].as_str() {
+        problem = format!("{problem}; {hint}");
+    }
     Err(StoreError::Invalid {
         what: "repository".to_string(),
-        problem: format!(
-            "cannot be migrated: {}: {}",
-            error["code"].as_str().unwrap_or("INTERNAL"),
-            error["message"].as_str().unwrap_or_default()
-        ),
+        problem,
     })
 }

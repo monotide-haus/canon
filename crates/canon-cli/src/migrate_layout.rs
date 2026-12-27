@@ -298,11 +298,25 @@ pub(crate) fn plan(repo: &Path) -> Result<Option<Planned>, CliError> {
                 canon_store::partition::expected_relative_path(kind, body)
                     .map_err(|violation| invalid(repo, &root.join(path), &violation.detail))
             };
+            // a file canon refuses keeps its bytes: nothing is written over it, unless the same stand under their right name
+            let refused: HashSet<PathBuf> = records
+                .unsound
+                .iter()
+                .map(|(path, _)| path.clone())
+                .filter(|path| !misnamed.copies.contains_key(&root.join(path)))
+                .collect();
+            let taken = |target: &Path, from: &Path| {
+                let why = format!("`{}` moves to this name", relative(repo, &root.join(from)));
+                invalid(repo, &root.join(target), &why)
+            };
             for (path, raw) in &records.sound {
                 let target = place(path, &raw.0)?;
                 let double = elsewhere.contains(&evidence_files::identity(&raw.0));
                 if target == *path && !double {
                     continue;
+                }
+                if !double && refused.contains(&target) {
+                    return Err(taken(&target, path));
                 }
                 if double || there.contains(&target) {
                     counts.doubles += 1;
@@ -330,6 +344,9 @@ pub(crate) fn plan(repo: &Path) -> Result<Option<Planned>, CliError> {
                     continue;
                 };
                 let target = folder.join(name);
+                if refused.contains(&target) || there.contains(&target) {
+                    return Err(taken(&target, &path));
+                }
                 counts.moved += 1;
                 writes.insert(root.join(target), bytes);
                 removals.insert(root.join(path));
@@ -739,8 +756,9 @@ fn invalid(repo: &Path, path: &Path, why: &str) -> CliError {
         format!("`{path}` does not read: {why}; nothing was changed"),
     )
     .reason("FIXITY_FAILED")
-    .hint(atip::Hint::text(format!(
-        "restore the file from git history (`git log --oneline -- {path}`), or remove it when no version of it reads, then run `canon migrate` again"
+    .hint(atip::Hint::text(crate::served::or(
+        &format!("restore the file from git history (`git log --oneline -- {path}`), or remove it when no version of it reads, then run `canon migrate` again"),
+        &format!("restore the file in the product repository under its right name (from git history: `git log --oneline -- {path}`), or remove it, push, and import again"),
     )))
 }
 

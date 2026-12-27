@@ -67,7 +67,7 @@ User names: `canon-server`, `serve`, `import`, `export`, `migrate`, `status`, `t
 
 - 이름이 내용과 맞지 않는 파일은 `migrate`와 `import`가, 같은 내용이 제 이름으로 원장에 있을 때만 지우고, 그 기록은 남는다. 지운 것은 다른 겹친 기록과 함께 센다.
 - ==**그 내용을 가진 것이 하나뿐인 기록은 지우지 않는다.**==
-- 이름이 내용과 맞지 않고 같은 것이 ledger에 없으면 두고, `RECORD_MISNAMED` 알림이 그 파일을 말한다. `import`의 답에도 있다.
+- 이름이 내용과 맞지 않고 같은 것이 ledger에 없는 evidence 파일은 잘린 파일과 구별할 수 없으므로 `migrate`와 `import`가 멈추고 그 파일을 말한다. 그 밖의 그런 기록은 두고, `RECORD_MISNAMED` 알림이 그 파일을 말한다. `import`의 답에도 있다.
 
 ## Acceptance
 

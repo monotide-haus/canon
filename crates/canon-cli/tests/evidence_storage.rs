@@ -1426,3 +1426,26 @@ fn evidence_storage_26_a_record_that_differs_or_is_the_only_one_of_its_content_s
     );
     assert!(renamed.exists());
 }
+
+#[test]
+fn evidence_storage_26_a_refused_file_where_a_record_moves_is_named() {
+    let dir = shop(2);
+    let repo = dir.path();
+    attest(repo, 1..=2);
+    let record = review("rev-1", 0);
+    put_old(repo, &record);
+    // another record lies under the name the first one has in its folder
+    let taken = path_of(repo, ".canon/ledger", &record, None);
+    put_at(&taken, format!("{}\n", review("rev-2", 1)).as_bytes());
+    commit(repo, "a refused file at the place of a move");
+    let before = tree(repo);
+    let (exit, body) = json_of(repo, &["migrate"]);
+    assert_eq!(exit, Some(2), "{body}");
+    assert_eq!(body["error"]["code"], "MIGRATION_INVALID", "{body}");
+    let name = taken.strip_prefix(repo).unwrap().to_str().unwrap();
+    assert!(
+        body["error"]["message"].as_str().unwrap().contains(name),
+        "{body}"
+    );
+    assert_eq!(tree(repo), before);
+}

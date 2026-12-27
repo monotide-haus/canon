@@ -128,11 +128,22 @@ fn server_front_32_an_id_that_cannot_be_read_is_that_entrys_error() {
     assert_eq!(ids_of(&answered), [none.as_str(), a.as_str(), b.as_str()]);
     let texts = &answered["data"]["texts"];
     assert_eq!(texts[0]["error"]["code"], "TEXT_NOT_FOUND", "{answered:#}");
-    assert_eq!(texts[0]["error"]["field"], "/0/id", "{answered:#}");
+    assert_eq!(texts[0]["error"]["field"], "/id", "{answered:#}");
     assert_eq!(texts[1]["body"], "Feature: a\n");
     assert_eq!(texts[1].get("error"), None);
     assert_eq!(texts[2]["error"]["code"], "TEXT_INVALID", "{answered:#}");
     assert_eq!(texts[2].get("body"), None);
+    assert_eq!(texts[2]["error"]["field"], "/also/1", "{answered:#}");
+    // in a batch the id is that of its element, and an element names one
+    let asked = json!([{"id": a}, {"id": none}]).to_string();
+    let batch = get(dir.path(), &["--input", &asked]);
+    assert_eq!(
+        batch["data"]["texts"][1]["error"]["field"], "/1/id",
+        "{batch:#}"
+    );
+    let two = json!([{"id": a, "also": [b]}]).to_string();
+    let refused = canon(dir.path(), &["texts", "get", "--input", &two, "--json"]);
+    assert_eq!(answer(&refused)["error"]["code"], "INPUT_INVALID");
 }
 
 #[test]

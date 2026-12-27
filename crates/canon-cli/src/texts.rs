@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use canon_model::family::FamilyKind;
 use canon_model::{paths, ChangeId};
@@ -710,6 +711,20 @@ const PAGE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// The page of the ids of `args`: one entry each, in the order asked. An id that names no text, or a text that is not UTF-8,
 /// is that entry's `error`; any other failure is the call's.
+/// Set when the ids of the call are the elements of an `--input` batch.
+pub(crate) static IDS_OF_A_BATCH: AtomicBool = AtomicBool::new(false);
+
+/// Where the id at `place` of those asked stands in the input of the call.
+fn pointer(place: usize) -> String {
+    if IDS_OF_A_BATCH.load(Ordering::Relaxed) {
+        return format!("/{place}/id");
+    }
+    match place.checked_sub(1) {
+        None => "/id".to_string(),
+        Some(further) => format!("/also/{further}"),
+    }
+}
+
 fn get_many(repo: &Path, args: &TextGetArgs) -> Result<(TextManyReport, PageMeta), CliError> {
     let page = Page {
         limit: args
@@ -761,8 +776,7 @@ fn get_many(repo: &Path, args: &TextGetArgs) -> Result<(TextManyReport, PageMeta
                 sha256: None,
                 body: None,
                 error: Some(
-                    serde_json::to_value(error.field(format!("/{place}/id")))
-                        .expect("an error serializes"),
+                    serde_json::to_value(error.field(pointer(place))).expect("an error serializes"),
                 ),
             },
             Err(error) => return Err(error),

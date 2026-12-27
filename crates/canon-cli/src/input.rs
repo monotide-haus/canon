@@ -225,7 +225,10 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
         None => atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process),
     };
     let received = received.and_then(|received| match received {
-        atip::Received::Batch(requests) if gathers => gathered(requests).map(atip::Received::One),
+        atip::Received::Batch(requests) if gathers => gathered(requests).map(|request| {
+            crate::texts::IDS_OF_A_BATCH.store(true, std::sync::atomic::Ordering::Relaxed);
+            atip::Received::One(request)
+        }),
         other => Ok(other),
     });
     match received {
@@ -307,26 +310,25 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
 fn besides(arguments: &Map<String, Value>) -> impl Iterator<Item = (&String, &Value)> {
     arguments
         .iter()
-        .filter(|(name, _)| !matches!(name.as_str(), "id" | "also" | "each"))
+        .filter(|(name, _)| !matches!(name.as_str(), "id" | "each"))
 }
 
 /// The one request a batch of `texts get` is: the ids of its elements in their order, answered with `texts` even when there is
-/// one. Nothing but the ids may differ between the elements.
+/// one. Each element names one id, and nothing else may differ between them.
 fn gathered(mut requests: Vec<atip::input::Request>) -> Result<atip::input::Request, CliError> {
     let mut ids = Vec::with_capacity(requests.len());
     for (index, request) in requests.iter().enumerate() {
-        if !besides(&request.arguments).eq(besides(&requests[0].arguments)) {
+        if request.arguments.contains_key("also")
+            || !besides(&request.arguments).eq(besides(&requests[0].arguments))
+        {
             return Err(crate::cli_error::refused(
                 "INPUT_INVALID",
-                "the elements of a `texts get` batch are the ids of one call: nothing but `id` may differ between them",
+                "the elements of a `texts get` batch are the ids of one call: each holds one `id`, and nothing else may differ between them",
             )
             .reason("CONSTRAINT")
             .field(format!("/{index}")));
         }
         ids.extend(request.arguments.get("id").cloned());
-        if let Some(Value::Array(also)) = request.arguments.get("also") {
-            ids.extend(also.iter().cloned());
-        }
     }
     // a batch that holds nothing is refused where it is framed
     let mut first = requests.swap_remove(0);
