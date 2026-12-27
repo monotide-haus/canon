@@ -181,6 +181,102 @@ fn close(id: &str) -> Vec<&str> {
     ]
 }
 
+/// Rewrites the closing record of the one blocker of `change` as a canon before 0.68 wrote it: without the mark of who
+/// looked at the fix.
+fn unmark(repo: &Path, change: &str) {
+    let folder = repo.join(format!(".canon/ledger/kind=finding/change={change}"));
+    let (path, mut body) = records::files_below(&folder)
+        .into_iter()
+        .map(|path| {
+            let held = std::fs::read_to_string(&path).unwrap();
+            (
+                path,
+                serde_json::from_str::<serde_json::Value>(&held).unwrap(),
+            )
+        })
+        .find(|(_, body)| body["disposition"] == "fixed")
+        .expect("a closed blocker");
+    body.as_object_mut()
+        .unwrap()
+        .remove("first_fixed")
+        .expect("this canon marks a close");
+    canon_model::envelope_check::seal_record(canon_model::RecordKind::Finding, &mut body).unwrap();
+    let relative =
+        canon_store::partition::expected_relative_path(canon_model::RecordKind::Finding, &body)
+            .unwrap();
+    std::fs::remove_file(path).unwrap();
+    std::fs::write(
+        repo.join(".canon/ledger").join(relative),
+        serde_json::to_string_pretty(&body).unwrap(),
+    )
+    .unwrap();
+}
+
+/// Change `g`, of `s` and `u`, with one blocker closed `fixed` without the mark.
+fn share_an_unmarked_fix(repo: &Path) {
+    ok(
+        repo,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "g",
+            "--subject",
+            "s",
+            "--title",
+            "g",
+            "--actor",
+            "author",
+            "--session",
+            "author",
+        ],
+    );
+    std::fs::write(repo.join(".canon/changes/g/brief.md"), BRIEF).unwrap();
+    ok(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            "g",
+            "--approver",
+            "Ana",
+            "--note",
+            "Go",
+        ],
+    );
+    ok(repo, &["subjects", "adopt", "u", "--change", "g"]);
+    ok(repo, &raise("g", "1", "1", None));
+    commit(repo, "fixed g");
+    ok(repo, &close("g_1_1"));
+    unmark(repo, "g");
+    // a scenario no subject owns is the one step `status` says of the whole repository, before any other
+    let feature = records::files_below(&repo.join(".canon/specs"))
+        .into_iter()
+        .find(|file| {
+            std::fs::read_to_string(file)
+                .unwrap()
+                .contains("@misc.note.01")
+        })
+        .expect("the feature of the scenario no subject owns");
+    let tagged = std::fs::read_to_string(&feature)
+        .unwrap()
+        .replace("  @misc.note.01", "  @subject:t\n  @misc.note.01");
+    std::fs::write(feature, tagged).unwrap();
+    ok(repo, &["status", "--json"]);
+    // the steps of a blocker are said of a subject that is being built
+    for subject in ["s", "u"] {
+        for status in ["specced", "building"] {
+            ok(repo, &["subjects", "move", subject, "--to", status]);
+        }
+    }
+    let policy = "spec_coverage:\n  require_evidence: true\n  require_review:\n    block_on_findings: true\n";
+    std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
+    ok(
+        repo,
+        &["policy", "approve", "--approver", "Ana", "--note", "Go"],
+    );
+}
+
 fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
@@ -422,6 +518,7 @@ fn masked(text: &str, repo: &Path) -> String {
         (r"\d{8}t\d{9}z(_[0-9a-f]{8})?", "STAMP"),
         (r"_[0-9a-f]{8}\.json", "_DIGEST.json"),
         (r"\b01[0-9A-HJKMNP-TV-Z]{24}\b", "ULID"),
+        (r"review id [0-9a-f]{8}", "review id ID"),
         (r"\b[0-9a-f]{64}\b", "SHA"),
         (r#""staging_id":"[0-9a-f]{8}""#, "STAGING"),
     ] {
@@ -454,7 +551,11 @@ fn left(repo: &Path) -> Vec<(String, String)> {
 /// Runs each command in a copy that reads what it turns on and in one that reads every record, and names every
 /// difference.
 fn same_as_a_whole_read(commands: &[Vec<&str>]) {
-    let fixture = fixture();
+    same_as_a_whole_read_of(&fixture(), commands);
+}
+
+/// [`same_as_a_whole_read`] of the repository `fixture`; what each command printed.
+fn same_as_a_whole_read_of(fixture: &TempDir, commands: &[Vec<&str>]) -> Vec<String> {
     let (picked, whole) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     for side in [picked.path(), whole.path()] {
         copy_tree(fixture.path(), side);
@@ -465,6 +566,7 @@ fn same_as_a_whole_read(commands: &[Vec<&str>]) {
     let shown: serde_json::Value = serde_json::from_str(&shown.out).unwrap();
     let digest = format!("e={}", shown["data"]["digest"].as_str().unwrap());
     let mut differences = String::new();
+    let mut printed = Vec::new();
     for args in commands {
         let args: Vec<&str> = args
             .iter()
@@ -472,6 +574,7 @@ fn same_as_a_whole_read(commands: &[Vec<&str>]) {
             .collect();
         let one = run(picked.path(), false, &args);
         let all = run(whole.path(), true, &args);
+        printed.push(all.out.clone());
         let said = |ran: &Ran, repo: &Path| {
             format!(
                 "exit {:?}\n{}\n{}",
@@ -505,6 +608,7 @@ fn same_as_a_whole_read(commands: &[Vec<&str>]) {
         }
     }
     assert!(differences.is_empty(), "{differences}");
+    printed
 }
 
 /// A change `u` shares with `s` and that no fixed finding asks about widens nothing: a review of `s`'s scenario opens
@@ -551,6 +655,33 @@ fn a_shared_change_with_no_fixed_finding_widens_nothing() {
 
     assert_eq!(reads_under(&others).files, before);
     assert!(!records::files_below(&r.join(".canon/ledger/kind=review/area=shop")).is_empty());
+}
+
+/// A blocker closed before looks were asked for, on a change `s` shares with `u`: `u`'s scenario has no evidence since
+/// the close. A write about `s` asks only for what `s` waits on and one about `u` for what `u` does, as a whole read says,
+/// so neither has to read the other holder's records.
+#[test]
+fn a_blocker_without_a_mark_asks_each_holder_for_its_own_evidence() {
+    let dir = fixture();
+    let r = dir.path();
+    share_an_unmarked_fix(r);
+    // `s` is verified again since; `u` is not
+    for (scenario, project, subject) in SCENARIOS {
+        if subject == "s" {
+            ok(r, &add(scenario, project, "after the fix", "impl"));
+        }
+    }
+    // as text, which also lists the steps that need a word of the caller's
+    let mut commands = [
+        add("shop.cart.01", "root", "once more", "impl"),
+        review("levy.vat.01", "root", "rev-1"),
+    ];
+    for command in &mut commands {
+        assert_eq!(command.pop(), Some("--json"));
+    }
+    let printed = same_as_a_whole_read_of(&dir, &commands);
+    assert!(!printed[0].contains("g#1.1"), "{}", printed[0]);
+    assert!(printed[1].contains("g#1.1"), "{}", printed[1]);
 }
 
 /// The blocker names another holder's scenario, so a review of `s`'s scenario is no look at its fix.
