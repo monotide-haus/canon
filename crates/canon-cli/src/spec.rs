@@ -188,6 +188,7 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("scenarios create", "change", "the --subject's newest adopted change"),
     ("scenarios create", "feature", "derived from the scenario tag"),
     ("findings create", "resolutionRev", "HEAD when --disposition is fixed"),
+    ("findings create", "role", "`reviewer`, and no declaration of it"),
     ("findings close", "resolutionRev", "HEAD when --disposition is fixed"),
     ("evidence add", "class", "test-run when a --report is given"),
     ("evidence add", "ref", "the --report paths, comma-separated, when one is given"),
@@ -757,7 +758,10 @@ fn op_of(root: &mut Command, path: &str, stage: Stage) -> Built<Op> {
     let mut op = match meta.effect {
         Effect::Read => Op::read(),
         Effect::Write => Op::write(idempotency()?),
-        Effect::Destructive => Op::destructive(idempotency()?),
+        // every plan command remembers the plan it showed (ATIP-0041 1.6)
+        Effect::Destructive => {
+            Op::destructive(idempotency()?).remembers(crate::plan_memory::DIRECTORY)
+        }
     };
     if let Some(note) = meta.effect_note {
         op = op.note(note);

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-26T22:23:53.981136046Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-seen-before-shipping",
+  "code_tree": "11526e2af7cb0fc2637aed86e90e76610b9916d5",
+  "digest": "sha256:e866faedcd4414165200c23e23f379e6327054602111837e97c9e3f78820cd6c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 이 변경으로 지우는 기록, 명령, 설정은 없다. 옛 기록을 고쳐 쓰지도 않는다.",
+    "prefix": " 기록을 읽는다. 지금까지 기록에 칸을 더할 때와 같다.\n",
+    "suffix": "\n\n## Out of scope\n\n- #344: 세 요청 "
+  },
+  "file_ref": ".canon/changes/canon-0-68-seen-before-shipping/brief.md:137",
+  "kind": "finding",
+  "review_id": "01MAT76K3Y3NNT1VA79QG5SFE6",
+  "reviewed_sha": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "137: no line of this brief deletes or ends a person's data or credential; I searched every line, ignoring case, for delet, destroy, erase, purge, revok, wipe, drop table, drop column, sign out, end every, end all, remove, e-mail, email, notif, send a message, token, credential, password and the Korean words for delete, discard, erase, end, cut, log out, remove, empty, contact, mail, send, notify, token, password and credential: the only matches are lines 62 and 125 (finishing a workflow step) and line 137 (which says no record, command or setting is deleted).",
+  "worktree_dirty": false
+}

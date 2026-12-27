@@ -599,6 +599,12 @@ pub struct Scenario {
     /// scenario digest never covers it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<ScenarioStep>,
+    /// What a test of the scenario runs (0.68): the steps of the inherited Backgrounds and of the scenario, with their
+    /// tables, doc strings and `Examples:`, and no title, description or tag (`canon_fmt::gherkin::FeatureDigests::steps`
+    /// defines it exactly). Evidence records it ([`EvidenceRecord::steps_digest`]). Part of the index's "unchanged" check,
+    /// so a record written before 0.68 is rewritten by the next sync.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps_digest: Option<SpecDigest>,
 }
 
 /// One step of a [`Scenario`] (0.30 `record-links`): the keyword as written
@@ -647,6 +653,7 @@ impl Scenario {
             subject_id: None,
             removed: false,
             steps: Vec::new(),
+            steps_digest: None,
         }
     }
 }
@@ -975,6 +982,19 @@ pub struct Review {
     /// scenario review and on a record of 0.61, so those reserialize byte-identically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_read: Option<BriefRead>,
+    /// The blockers closed `fixed` whose fix this review is the look at (0.68). Decided when the review is recorded, from what
+    /// was on record then. Absent when none waited for it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixes_seen: Vec<FixSeen>,
+}
+
+/// A fix a [`Review`] looked at (0.68).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FixSeen {
+    /// The blocker, as `<change>#<round>.<seq>`.
+    pub finding: String,
+    /// `first_fixed.at` of the blocker: the same blocker fixed on another branch is another fix.
+    pub first_fixed: DateTime<Utc>,
 }
 
 /// A file a [`Review`] binds (0.16 D5): what the reviewer looked at,
@@ -1076,6 +1096,19 @@ impl Escalation {
     }
 }
 
+/// When a finding was first closed `fixed`, and by whom (0.68). Its presence asks for one look at the fix by somebody else
+/// (`canon_gate::review_gate::FixedBlocker::look`). Every later close carries it, a dismissal too, so a look that was taken is
+/// not asked for again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FirstFixed {
+    pub at: DateTime<Utc>,
+    /// Who closed it, with the role the call declared: none when it declared none.
+    pub by: Actor,
+    /// A close by an independent reviewer was the look (0.68), decided when it was recorded, as [`Review::fixes_seen`] is.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub looked: bool,
+}
+
 /// The review stage a [`Finding`] belongs to (0.61): `plan` when its `review_id` names a plan review, active or
 /// archived, and `code` otherwise, `review_id` absent included. Decided once when the finding is written; a close
 /// carries it. Rounds are counted per change and per stage, so a code review starts at its own round 1.
@@ -1154,6 +1187,7 @@ impl Review {
             workflow: None,
             step: None,
             brief_read: None,
+            fixes_seen: Vec::new(),
         }
     }
 
@@ -1200,6 +1234,7 @@ impl Review {
             workflow: None,
             step: None,
             brief_read: None,
+            fixes_seen: Vec::new(),
         }
     }
 
@@ -2197,6 +2232,12 @@ pub struct EvidenceRecord {
     /// Skipped when empty, and an older canon ignores it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub approval_carried: Vec<PassedRefusal>,
+    /// The digest of the steps its scenario had when this was recorded (0.68, [`Scenario::steps_digest`]): of the commit
+    /// the call named, else of the files as they stood. The newest verification evidence of a scenario whose digest is not
+    /// the one of the steps now is `stale-evidence`. Absent on a record of no scenario and on one written before 0.68,
+    /// which are not judged; an older canon ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps_digest: Option<SpecDigest>,
 }
 
 impl EvidenceRecord {
@@ -2246,6 +2287,7 @@ impl EvidenceRecord {
             workflow: None,
             step: None,
             approval_carried: Vec::new(),
+            steps_digest: None,
         }
     }
 
@@ -2285,6 +2327,7 @@ impl EvidenceRecord {
             workflow: None,
             step: None,
             approval_carried: Vec::new(),
+            steps_digest: None,
         }
     }
 
@@ -2329,6 +2372,12 @@ impl EvidenceRecord {
     pub fn with_proof(mut self, proof: ProofLevel, environment: Option<String>) -> Self {
         self.proof = Some(proof);
         self.environment = environment;
+        self
+    }
+
+    /// Record the steps the scenario had ([`Self::steps_digest`]).
+    pub fn with_steps_digest(mut self, digest: Option<SpecDigest>) -> Self {
+        self.steps_digest = digest;
         self
     }
 
@@ -2762,6 +2811,14 @@ pub struct Finding {
         deserialize_with = "present_value"
     )]
     pub fixed_at: Option<DateTime<Utc>>,
+    /// The first `fixed` close (0.68). Its presence is what asks for a look at the fix by somebody else: a finding closed
+    /// by a canon before 0.68 has none and is asked for nothing new. A later dismissal carries it; an open finding has none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub first_fixed: Option<FirstFixed>,
     /// The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where
     /// the record belongs and never settles the step. Absent on a record written without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2851,6 +2908,8 @@ struct FindingWire {
     #[serde(default, deserialize_with = "present_value")]
     fixed_at: Option<DateTime<Utc>>,
     #[serde(default, deserialize_with = "present_value")]
+    first_fixed: Option<FirstFixed>,
+    #[serde(default, deserialize_with = "present_value")]
     workflow: Option<String>,
     #[serde(default, deserialize_with = "present_value")]
     step: Option<String>,
@@ -2889,6 +2948,7 @@ impl FindingWire {
             resolution_code_tree: self.resolution_code_tree,
             resolution_worktree_dirty: self.resolution_worktree_dirty,
             fixed_at: self.fixed_at,
+            first_fixed: self.first_fixed,
             workflow: self.workflow,
             step: self.step,
             stage: self.stage,
@@ -2969,6 +3029,7 @@ impl Finding {
             resolution_code_tree: None,
             resolution_worktree_dirty: None,
             fixed_at: None,
+            first_fixed: None,
             workflow: None,
             step: None,
             stage: None,
@@ -3046,6 +3107,12 @@ impl Finding {
     /// when `resolution_code_tree` did not change (0.58 F2 / #288).
     pub fn with_fixed_at(mut self, at: DateTime<Utc>) -> Self {
         self.fixed_at = Some(at);
+        self
+    }
+
+    /// Records the first `fixed` close ([`Finding::first_fixed`]) on this one or on a later close.
+    pub fn with_first_fixed(mut self, first_fixed: FirstFixed) -> Self {
+        self.first_fixed = Some(first_fixed);
         self
     }
 
@@ -3188,7 +3255,7 @@ impl Finding {
     /// reader that folds them to "the latest of the id" loses one.
     ///
     /// `disposition`, `resolution_sha`, `resolution_code_tree`,
-    /// `resolution_worktree_dirty`, `reason` and the `Envelope` are state,
+    /// `resolution_worktree_dirty`, `first_fixed`, `reason` and the `Envelope` are state,
     /// not identity ([`Finding::is_disposition_transition_of`]).
     pub fn identity_key(&self) -> String {
         #[derive(Serialize)]
@@ -3285,6 +3352,13 @@ impl Finding {
                     "`fixed_at` is set but disposition is `{}` — only a `fixed` finding carries `fixed_at`",
                     self.disposition.as_str()
                 ),
+            ));
+        }
+        if self.first_fixed.is_some() && self.disposition == FindingDisposition::Open {
+            return Err(EvidenceViolation::new(
+                FailureClass::Malformed,
+                "first_fixed",
+                "`first_fixed` is set but disposition is `open` — only a closed finding was ever `fixed`",
             ));
         }
         Ok(())
@@ -5121,6 +5195,11 @@ mod tests {
             .reviewing_sha(sha('a'))
             .fixed_by(sha('b'))
             .with_fixed_at(Utc::now())
+            .with_first_fixed(FirstFixed {
+                at: Utc::now(),
+                by: Actor::new("closer", RoleId::parse("reviewer").unwrap()),
+                looked: true,
+            })
             .with_introduced_by(sha('c'))
             .with_file_ref("crates/canon-model/src/records.rs:120-134")
             .with_scenario_ids([ScenarioId::parse("world.demo.01").unwrap()])

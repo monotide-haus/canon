@@ -201,6 +201,7 @@ fn close(seq: u64, disposition: &str) -> Value {
     let mut item = json!({"id": format!("add-login_1_{seq}"), "disposition": disposition});
     if matches!(disposition, "rejected" | "deferred") {
         item["reason"] = json!("decided in review");
+        item["role"] = json!("reviewer");
     }
     item
 }
@@ -248,7 +249,7 @@ fn atip_input13_01_a_document_supplies_the_required_options_and_argv_gives_the_o
             "close",
             "add-login_1_1",
             "--input",
-            r#"{"disposition":"deferred","reason":"decided in review"}"#,
+            r#"{"disposition":"deferred","reason":"decided in review","role":"reviewer"}"#,
             "--json",
         ],
     );
@@ -275,7 +276,7 @@ fn atip_input13_01_a_document_supplies_the_required_options_and_argv_gives_the_o
             "--disposition",
             "rejected",
             "--input",
-            r#"{"id":"add-login_1_2","disposition":"rejected","reason":"decided in review"}"#,
+            r#"{"id":"add-login_1_2","disposition":"rejected","reason":"decided in review","role":"reviewer"}"#,
             "--json",
         ],
     );
@@ -706,6 +707,8 @@ fn atip_input13_08_argv_refuses_the_same_integers_as_the_same_spelling_in_a_docu
     let repo = dir.path();
     let before = tree(repo);
     for value in ["9007199254740992", "9007199254740993", "-9007199254740993"] {
+        // joined to its option: a separate word that starts with `-` is no value
+        let round = format!("--round={value}");
         let (exit, code, _, field, body) = refusal(&canon(
             repo,
             &[
@@ -713,8 +716,7 @@ fn atip_input13_08_argv_refuses_the_same_integers_as_the_same_spelling_in_a_docu
                 "create",
                 "--change",
                 "add-login",
-                "--round",
-                value,
+                &round,
                 "--seq",
                 "1",
                 "--severity",

@@ -61,7 +61,7 @@ canon은 **하나의 Rust 코어**를 단일 책임 크레이트로 나눈 뒤, 
   포함되고 대시보드는 의도적으로 6개 패널만 렌더링합니다.
   [CLI surface](/ko/cli/#명령-레퍼런스)를 참고하세요.
 - **canon-cli** — 위 모든 것이 연결되는 단일 엔트리포인트 바이너리입니다.
-  CLI는 ATIP 2.0 CLI L2를 선언합니다. `canon schema --json`으로 컬렉션, operation,
+  CLI는 ATIP 2.1 CLI L2를 선언합니다. `canon schema --json`으로 컬렉션, operation,
   공유 인자를 조회할 수 있습니다. operation ID 뒤에 `--schemas`를 붙이면 JSON Schema를
   확인할 수 있습니다. [CLI 레퍼런스](/ko/cli/)의 표는 `docs/cli/canon.cli.json`에서 생성됩니다.
   `--json` 응답에는 operation ID를 담은 `meta.operation`과, 해당하는 경우 후속 호출을 담은

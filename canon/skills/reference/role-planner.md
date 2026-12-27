@@ -176,6 +176,7 @@ canon findings list --change add-login --json
 ```text
 # Settle committed findings whose change or review is gone
 usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon findings settle --json
@@ -407,6 +408,7 @@ canon workflows lock --json
 ```text
 # Retire a workflow version the changes moved off, for a newer version of the same id
 usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
@@ -712,8 +714,9 @@ ids); the human step comes after it. A policy that no longer matches its approva
 When the owner delegated the approval (`delegation:` in the approved policy; `canon status` and `canon briefs get` say so), a clean
 brief does not wait for a human: an independent reviewer records a plan review (`canon reviews brief`), and on `revise` or an open
 `blocker` you fix the brief, run `canon briefs check`, close the findings (`canon findings close <slug>_<n>_<k>
---disposition fixed`, or `rejected --reason "<why>"` for a finding you do not accept), and a new independent reviewer records the
-next round. The earlier round no longer counts once the brief's contract changes, unless it is an `approve` and the entry has `review_holds: later-edits` (0.67): then it counts until an edit adds a risk (a value in `touches`, or a line about deleting or contacting), so write `touches` before the review; after a fix outside it (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records the next round. After round 3 with P0 or P1 findings still open, stop and
+--disposition fixed`), and a new independent reviewer records the
+next round. A finding you do not accept is not yours to close: tell the reviewer why, who closes it with `--as reviewer
+--disposition rejected --reason "<why>"` from its own session (`FINDING_ROLE_DENIED` otherwise, 0.68). An open `blocker` of any round holds the approval back, also one of a review that read an older text: close each. The verdict of the earlier round no longer counts once the brief's contract changes, unless it is an `approve` and the entry has `review_holds: later-edits` (0.67): then it counts until an edit adds a risk (a value in `touches`, or a line about deleting or contacting), so write `touches` before the review; after a fix outside it (Materials, a waive, other frontmatter) the verdict still stands, so the reviewer closes the findings and records the next round. After round 3 with P0 or P1 findings still open, stop and
 report to the owner. The orchestrator then approves with `canon briefs approve <slug> --as orchestrator --actor <id> --delegated`.
 When the entry says `requires: approver-reading` (0.61.3), no plan review is needed: another session with the delegated role reads the
 brief and approves it with the same call and its own `--note`.

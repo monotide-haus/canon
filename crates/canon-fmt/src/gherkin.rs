@@ -290,6 +290,30 @@ pub fn scenario_digests(text: &str) -> BTreeMap<String, SpecDigest> {
     walk_scenarios(text).digests
 }
 
+/// Version tag at the head of every steps digest's input.
+const STEPS_DIGEST_FORMAT: &str = "canon-steps-digest/1";
+
+/// The two digests of every scenario-id tag in a `.feature` file, from one walk.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FeatureDigests {
+    /// [`scenario_digests`]: what a review pins.
+    pub scenarios: BTreeMap<String, SpecDigest>,
+    /// What a test of the scenario runs, as `Scenario.steps_digest` (0.68), which evidence records: a sha256 over the steps of
+    /// the inherited Backgrounds and of the scenario, their tables and doc strings, and the rows of its `Examples:`, rendered
+    /// as [`scenario_digests`] renders them, with one space after a step's keyword. Titles, descriptions, tags, comments and
+    /// the names of blocks never count.
+    pub steps: BTreeMap<String, SpecDigest>,
+}
+
+/// [`FeatureDigests`] of `text`.
+pub fn feature_digests(text: &str) -> FeatureDigests {
+    let walk = walk_scenarios(text);
+    FeatureDigests {
+        scenarios: walk.digests,
+        steps: walk.steps,
+    }
+}
+
 /// What one scenario says, as search reads it (0.31): its title and the text of exactly what
 /// [`scenario_digests`] covers: the inherited Feature tags and Background, the Rule header and
 /// Background, and the scenario's own tags, header, steps, doc strings, table rows and `Examples:`.
@@ -317,9 +341,9 @@ fn walk_scenarios(text: &str) -> DigestWalk {
         if let Some((delimiter, indent)) = doc_string {
             if line.starts_with(delimiter) {
                 doc_string = None;
-                walk.content(line);
+                walk.argument(line);
             } else {
-                walk.content(&doc_string_line(raw, delimiter, indent));
+                walk.argument(&doc_string_line(raw, delimiter, indent));
             }
             continue;
         }
@@ -358,7 +382,9 @@ fn walk_scenarios(text: &str) -> DigestWalk {
                     walk.content(&tags);
                 }
                 if line.starts_with('|') {
-                    walk.content(&table_row(line));
+                    let row = table_row(line);
+                    walk.content(&row);
+                    walk.tested(row);
                     continue;
                 }
                 for delimiter in ["\"\"\"", "```"] {
@@ -369,12 +395,29 @@ fn walk_scenarios(text: &str) -> DigestWalk {
                         ));
                     }
                 }
+                if doc_string.is_some() {
+                    walk.argument(line);
+                    continue;
+                }
                 walk.content(line);
+                if let Some((keyword, sentence)) = step_line(line) {
+                    walk.tested(format!("{keyword} {sentence}"));
+                } else if line.starts_with("Examples:") || line.starts_with("Scenarios:") {
+                    walk.tested("Examples".to_string());
+                }
             }
         }
     }
     walk.close();
     walk
+}
+
+/// The keyword and the sentence of a step line.
+fn step_line(line: &str) -> Option<(&str, &str)> {
+    let (keyword, sentence) = line.split_once(char::is_whitespace)?;
+    ["Given", "When", "Then", "And", "But", "*"]
+        .contains(&keyword)
+        .then(|| (keyword, sentence.trim_start()))
 }
 
 /// One doc string content line as Gherkin reads it: up to `indent`
@@ -449,8 +492,13 @@ struct DigestWalk {
     /// The open scenario's scenario-id tags and canonical lines.
     scenario_ids: Vec<String>,
     scenario_lines: Vec<String>,
+    /// What a test runs ([`FeatureDigests::steps`]), of each block `scenario_lines` and its like hold.
+    feature_background_steps: Vec<String>,
+    rule_background_steps: Vec<String>,
+    scenario_steps: Vec<String>,
     block: Block,
     digests: BTreeMap<String, SpecDigest>,
+    steps: BTreeMap<String, SpecDigest>,
     bodies: BTreeMap<String, ScenarioBody>,
 }
 
@@ -466,8 +514,10 @@ impl DigestWalk {
         self.close();
         self.feature_tags = self.take_tags().into_iter().collect();
         self.feature_background.clear();
+        self.feature_background_steps.clear();
         self.rule.clear();
         self.rule_background.clear();
+        self.rule_background_steps.clear();
         self.block = Block::Description;
     }
 
@@ -476,6 +526,7 @@ impl DigestWalk {
         self.rule = self.take_tags().into_iter().collect();
         self.rule.push(line.to_string());
         self.rule_background.clear();
+        self.rule_background_steps.clear();
         self.block = Block::Description;
     }
 
@@ -490,6 +541,9 @@ impl DigestWalk {
         *target = tags;
         target.push(line.to_string());
         self.block = block;
+        if let Some(steps) = self.block_steps() {
+            steps.clear();
+        }
     }
 
     fn scenario(&mut self, line: &str) {
@@ -503,6 +557,7 @@ impl DigestWalk {
             .collect();
         self.scenario_lines = self.take_tags().into_iter().collect();
         self.scenario_lines.push(line.to_string());
+        self.scenario_steps.clear();
         self.block = Block::Scenario;
     }
 
@@ -512,6 +567,30 @@ impl DigestWalk {
             Block::FeatureBackground => self.feature_background.push(line.to_string()),
             Block::RuleBackground => self.rule_background.push(line.to_string()),
             Block::Scenario => self.scenario_lines.push(line.to_string()),
+        }
+    }
+
+    fn block_steps(&mut self) -> Option<&mut Vec<String>> {
+        match self.block {
+            Block::Description => None,
+            Block::FeatureBackground => Some(&mut self.feature_background_steps),
+            Block::RuleBackground => Some(&mut self.rule_background_steps),
+            Block::Scenario => Some(&mut self.scenario_steps),
+        }
+    }
+
+    /// A step, a table row or the start of `Examples:` of the open block.
+    fn tested(&mut self, line: String) {
+        if let Some(steps) = self.block_steps() {
+            steps.push(line);
+        }
+    }
+
+    /// A line of a doc string: part of a step's argument once the block has a step, else of its description.
+    fn argument(&mut self, line: &str) {
+        self.content(line);
+        if let Some(steps) = self.block_steps().filter(|steps| !steps.is_empty()) {
+            steps.push(line.to_string());
         }
     }
 
@@ -561,7 +640,19 @@ impl DigestWalk {
             .collect::<Vec<_>>()
             .join("\n"),
         };
+        let mut tested = String::from(STEPS_DIGEST_FORMAT);
+        for line in self
+            .feature_background_steps
+            .iter()
+            .chain(&self.rule_background_steps)
+            .chain(&self.scenario_steps)
+        {
+            tested.push('\n');
+            tested.push_str(line);
+        }
+        let steps = SpecDigest::of(tested.as_bytes());
         for id in std::mem::take(&mut self.scenario_ids) {
+            self.steps.insert(id.clone(), steps.clone());
             self.digests.insert(id.clone(), digest.clone());
             self.bodies.insert(id, body.clone());
         }

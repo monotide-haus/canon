@@ -95,6 +95,17 @@
         "null"
       ]
     },
+    "first_fixed": {
+      "description": "The first `fixed` close (0.68). Its presence is what asks for a look at the fix by somebody else: a finding closed\nby a canon before 0.68 has none and is asked for nothing new. A later dismissal carries it; an open finding has none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FirstFixed"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "fixed_at": {
       "description": "Preserved close timestamp when a `fixed` finding's `resolution_sha` is updated to a\nsquash-merged or rebased commit with the same `resolution_code_tree` (0.58 F2 / #288).\n`canon_gate::review_gate::fixed_blockers` uses `fixed_at.unwrap_or(envelope.at)` so\npost-fix evidence recorded before the SHA update stays valid. Absent on ordinary closes.",
       "type": [
@@ -380,6 +391,28 @@
       "enum": [
         "plan",
         "code"
+      ]
+    },
+    "FirstFixed": {
+      "description": "When a finding was first closed `fixed`, and by whom (0.68). Its presence asks for one look at the fix by somebody else\n(`canon_gate::review_gate::FixedBlocker::look`). Every later close carries it, a dismissal too, so a look that was taken is\nnot asked for again.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "description": "Who closed it, with the role the call declared: none when it declared none.",
+          "$ref": "#/$defs/Actor"
+        },
+        "looked": {
+          "description": "A close by an independent reviewer was the look (0.68), decided when it was recorded, as [`Review::fixes_seen`] is.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "by"
       ]
     },
     "PassedRefusal": {

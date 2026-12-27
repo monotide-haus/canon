@@ -1110,6 +1110,16 @@ fn finding_close_81_inherits_the_scenarios_the_finding_names() {
         stderr(&out)
     );
     seed_evidence(r, "world.demo.01", Utc::now() + Duration::seconds(5));
+    // The close is of 0.68, so the fix also waits for a look, of the scenario it inherited.
+    let out = ship(r);
+    assert_eq!(out.status.code(), Some(2), "stderr: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("canon reviews scenario world.demo.01 ")
+            && !stderr(&out).contains("world.demo.02"),
+        "{}",
+        stderr(&out)
+    );
+    review_add(r, "world.demo.01");
     let out = ship(r);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 }

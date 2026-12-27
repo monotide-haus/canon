@@ -239,6 +239,8 @@ fn session_ids_on_add_and_close_land_on_each_records_actor() {
             "s43-findings-are-records_1_1",
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "by design",
             "--session",
@@ -939,7 +941,7 @@ fn closing_a_finding_to_its_current_disposition_is_unchanged() {
             "--json",
         ];
         if let Some(reason) = reason {
-            close.extend(["--reason", reason]);
+            close.extend(["--reason", reason, "--as", "reviewer"]);
         }
 
         let first = run_canon(&close, repo);
@@ -1216,6 +1218,8 @@ fn listed_repo() -> tempfile::TempDir {
             "s43-findings-are-records_1_1",
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "by design",
         ],
@@ -1229,6 +1233,8 @@ fn listed_repo() -> tempfile::TempDir {
             "closed-only_1_1",
             "--disposition",
             "deferred",
+            "--as",
+            "reviewer",
             "--reason",
             "by design",
         ],
@@ -1267,9 +1273,9 @@ fn finding_list_prints_each_committed_finding_at_its_latest_version() {
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert_eq!(
         stdout(&out),
-        "round  seq  severity    disposition  reviewer  closed by  summary\n\
-         1      1    blocker     rejected     rev-a     canon      teardown races HMR [reason: by design]\n\
-         1      2    should-fix  open         rev-b     -          the count was typed by hand\n"
+        "round  seq  severity    disposition  reviewer  closed by         summary\n\
+         1      1    blocker     rejected     rev-a     canon (reviewer)  teardown races HMR [reason: by design]\n\
+         1      2    should-fix  open         rev-b     -                 the count was typed by hand\n"
     );
     assert_eq!(
         stderr(&out),
@@ -1374,7 +1380,7 @@ fn finding_list_json_carries_the_same_rows() {
         serde_json::json!({
             "changeId": "s43-findings-are-records",
             "items": [
-                {"id": "s43-findings-are-records_1_1", "round": 1, "seq": 1, "severity": "blocker", "disposition": "rejected", "reviewer": "rev-a", "summary": "teardown races HMR", "resolutionSha": null, "fileRef": null, "reason": "by design", "closedBy": "canon", "closedRole": null},
+                {"id": "s43-findings-are-records_1_1", "round": 1, "seq": 1, "severity": "blocker", "disposition": "rejected", "reviewer": "rev-a", "summary": "teardown races HMR", "resolutionSha": null, "fileRef": null, "reason": "by design", "closedBy": "canon", "closedRole": "reviewer"},
                 {"id": "s43-findings-are-records_1_2", "round": 1, "seq": 2, "severity": "should-fix", "disposition": "open", "reviewer": "rev-b", "summary": "the count was typed by hand", "resolutionSha": null, "fileRef": null, "reason": null, "closedBy": null, "closedRole": null},
             ]
         })
@@ -1479,7 +1485,14 @@ fn finding_close_83_a_reason_is_recorded_on_the_closing_version() {
     committed_open(repo);
     let out = close(
         repo,
-        &["--disposition", "deferred", "--reason", "  next release  "],
+        &[
+            "--disposition",
+            "deferred",
+            "--as",
+            "reviewer",
+            "--reason",
+            "  next release  ",
+        ],
     );
     assert!(out.status.success(), "{}", stderr(&out));
     let staged = body_at(&staged_findings(repo)[0]);
@@ -1553,7 +1566,14 @@ fn finding_list_05_shows_the_reason_in_the_table_and_in_json() {
     assert!(run_canon(&["gate", "promote"], repo).status.success());
     assert!(close(
         repo,
-        &["--disposition", "rejected", "--reason", "works as designed"]
+        &[
+            "--disposition",
+            "rejected",
+            "--as",
+            "reviewer",
+            "--reason",
+            "works as designed"
+        ]
     )
     .status
     .success());
@@ -1786,6 +1806,8 @@ fn finding_close_02_a_close_adds_only_the_disposition_resolution_sha_reason_acto
         &[
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "works as designed",
             "--actor",
@@ -1843,7 +1865,14 @@ fn finding_close_86_a_staged_close_with_a_reason_promotes_and_a_bare_reason_chan
     committed_open(repo);
     let out = close(
         repo,
-        &["--disposition", "rejected", "--reason", "works as designed"],
+        &[
+            "--disposition",
+            "rejected",
+            "--as",
+            "reviewer",
+            "--reason",
+            "works as designed",
+        ],
     );
     assert!(
         out.status.success() && stdout(&out).contains("canon gate promote"),

@@ -650,6 +650,8 @@ fn f3_only_the_review_of_the_current_digest_counts_and_a_fixed_round_one_finding
             "a_1_1",
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "by design",
         ],
@@ -2074,6 +2076,8 @@ fn brief_contract_39_a_revise_over_a_waive_is_followed_by_an_approving_round_on_
             "a_1_1",
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "the waive is gone",
         ],
@@ -3097,7 +3101,7 @@ fn left_open(entry: &str, seqs: &[&str]) -> TempDir {
 fn close(r: &Path, id: &str, disposition: &str) {
     let mut args = vec!["findings", "close", id, "--disposition", disposition];
     if disposition != "fixed" {
-        args.extend(["--reason", "later"]);
+        args.extend(["--reason", "later", "--as", "reviewer"]);
     }
     ok(r, &args);
 }

@@ -70,9 +70,9 @@ Feature: finding closer
   @case:happy
   @flow:canon-0-38-finding-closer.F4
   @finding.closer.07
-  Scenario: A call that declares no role closes a finding and the record carries no role
+  Scenario: A call that declares no role closes a finding as fixed and the record carries no role
     Given a committed open finding and a call that declares no role and passes no --role
-    When it closes the finding with any of the three dispositions
+    When it closes the finding with --disposition fixed
     Then the close is recorded and the closing version has no role, never reviewer
 
   # canon: {"schema":1,"at":"2026-11-06T04:58:07Z","actor":{"agent_id":"impl-finding-closer","session_id":"s-0-38-finding-closer"}}
@@ -105,3 +105,75 @@ Feature: finding closer
     When canon findings list reads it
     Then it lists without an error, naming canon and reviewer as written
     And the old record's bytes are not rewritten
+
+  # canon: {"schema":1,"at":"2026-12-26T22:39:24Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.11
+  Scenario: A call that declares no role cannot close a finding rejected or deferred
+    Given a committed open blocker and a call with no --as, CANON_ROLE or --role
+    When it closes the finding rejected, then deferred, each with a reason
+    Then each is refused with FINDING_ROLE_DENIED and nothing is written, and the blocker still blocks the gate
+    And the hint names the reviewer's command and the fixed close
+
+  # canon: {"schema":1,"at":"2026-12-26T22:39:25Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.12
+  Scenario: The session that recorded the evidence cannot dismiss another session's blocker as reviewer
+    Given a blocker another session raised and evidence recorded by the closing session
+    When that session closes it rejected with --as reviewer, naming its session with --session and then only through the harness variable
+    Then each is refused with FINDING_ROLE_DENIED and reason SELF_REVIEW, and nothing is written
+    And the hint says how a reviewer started from this session names its own
+
+  # canon: {"schema":1,"at":"2026-12-26T22:39:26Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.13
+  Scenario: A reviewer of another session, a finder of the blocker, a lighter finding and a call with no session are not refused
+    Given evidence recorded by one session
+    When a reviewer inside that session's harness names its own session, the session closes a blocker it raised and a should-fix of another, and a reviewer with no session closes one
+    Then each is closed
+
+  # canon: {"schema":1,"at":"2026-12-26T22:39:27Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.14
+  Scenario: A fixed close needs no role and records the harness session
+    Given a committed open blocker and a harness that names its session
+    When a call with no role and no --session closes it fixed
+    Then the close is recorded with no role and with the harness session, and its first fixed mark names both
+
+  # canon: {"schema":1,"at":"2026-12-26T22:39:28Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.15
+  Scenario: Who raised a blocker is read from the record that raised it
+    Given a blocker another session raised, closed fixed by the session that recorded the evidence
+    When that session closes it rejected with --as reviewer
+    Then it is refused with FINDING_ROLE_DENIED
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:08Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.16
+  Scenario: A session whose evidence was superseded cannot dismiss another session's blocker
+    Given evidence of one session, superseded by evidence another recorded, and a blocker a third raised
+    When the first session closes it rejected with --as reviewer
+    Then it is refused with FINDING_ROLE_DENIED and reason SELF_REVIEW
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:20Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.17
+  Scenario: A session whose evidence waits for promotion cannot dismiss a blocker another session raised
+    Given a blocker another session raised, and evidence of its scenario that a session left in staging
+    When that session closes the blocker as rejected with the role reviewer
+    Then canon refuses with FINDING_ROLE_DENIED and nothing is written

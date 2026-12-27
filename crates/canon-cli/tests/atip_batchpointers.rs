@@ -172,6 +172,7 @@ fn close(seq: u32, disposition: &str) -> Value {
     let mut item = json!({"id": format!("add-login_1_{seq}"), "disposition": disposition});
     if matches!(disposition, "rejected" | "deferred") {
         item["reason"] = json!("decided in review");
+        item["role"] = json!("reviewer");
     }
     item
 }

@@ -1,3 +1,3 @@
-round  seq  severity    disposition  reviewer  closed by  summary
-1      1    blocker     rejected     rev-a     canon      teardown races HMR [reason: works as designed]
-1      2    should-fix  open         rev-b     -          the count was typed by hand
+round  seq  severity    disposition  reviewer  closed by         summary
+1      1    blocker     rejected     rev-a     canon (reviewer)  teardown races HMR [reason: works as designed]
+1      2    should-fix  open         rev-b     -                 the count was typed by hand
