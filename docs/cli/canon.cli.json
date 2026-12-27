@@ -5406,6 +5406,7 @@
           }
         ],
         "effect": "read",
+        "effectNote": "keeps the code trees it computed so that git is not asked for them again (writes the gitignored .canon/index/code.json, .canon/index/code.git-index and .canon/index/.gitignore when one changed or it is missing); a current file is not written, and one that cannot be written changes no answer",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
@@ -8660,6 +8661,7 @@
           }
         ],
         "effect": "read",
+        "effectNote": "keeps the code trees it computed so that git is not asked for them again (writes the gitignored .canon/index/code.json, .canon/index/code.git-index and .canon/index/.gitignore when one changed or it is missing); a current file is not written, and one that cannot be written changes no answer",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",

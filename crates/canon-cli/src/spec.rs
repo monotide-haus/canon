@@ -80,7 +80,8 @@ const ENV_VARS: &[EnvVar] = &[
 /// command a debug build runs in that process before each element, so a test writes or stops between two; `CANON_TEST_PANIC_ARG`:
 /// a debug build panics on a call that has this argument, for the test of an element that hits a bug; `CANON_TEST_READS_UNDER`,
 /// `CANON_TEST_READS_TO`: a debug build appends to the second how many record files under the first each process read, for the
-/// test of what a batch reads).
+/// test of what a batch reads; `CANON_TEST_WHOLE_READ`: a debug build reads the records of every change where it would pick
+/// those a command turns on, for the test that compares the two; a release build has no such switch).
 pub const INTERNAL_ENV: &[&str] = &[
     "CANON_ARCHIVE_ROOT",
     "CANON_BATCH_CHILD",
@@ -110,6 +111,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_SERVER_PATIENCE_MS",
     "CANON_TEST_SERVER_WAIT_MS",
     "CANON_TEST_STOP_AT",
+    "CANON_TEST_WHOLE_READ",
     "CANON_TOKEN_NAME",
     "CANON_WITNESS_DIR",
     "CANON_WORKS",
