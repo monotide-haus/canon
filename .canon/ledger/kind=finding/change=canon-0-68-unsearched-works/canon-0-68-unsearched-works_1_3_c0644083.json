@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T11:41:34.689877266Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-unsearched-works",
+  "code_tree": "6d48d0b480c6a035e9b96c930a612c44106d370c",
+  "digest": "sha256:9471c716ec56578a962d14da454c61e149152fde8d47745582abbe1b1f420012",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- Assumption: `--looked`만 주고 `--words`를 빼면 지금도 fix에서는 버려진다. 그 행은 기록이 없는 것이라 알린다.",
+    "prefix": "록을 더하는 길은 지금 없고, 이 변경이 만들지 않는다.\n",
+    "suffix": "\n\n## Out of scope\n\n열린 일에 검색 기록을 "
+  },
+  "file_ref": ".canon/changes/canon-0-68-unsearched-works/brief.md:63",
+  "kind": "finding",
+  "review_id": "01MAVMW0DTGJ5889PYVK99R6FK",
+  "reviewed_sha": "98e48965933381614e261b4cec91a78c425fa405",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "63, 67: These lines do not newly delete or end a person's data or credential, because line 63 tells that a --looked without --words is not recorded today and line 67 tells that withdrawing and reopening a work is today's only way, which this change leaves as it is.",
+  "worktree_dirty": false
+}
